@@ -2,7 +2,7 @@
 function Install-ToolArchive {
     param(
         [string] $Name, [string] $Url, [string] $Hash, [string] $Destination,
-        [string] $Probe, [int] $Strip, [string] $Member, [string] $FileName
+        [string] $Probe, [int] $Strip, [string] $Member, [string] $FileName, [long] $Size
     )
     if (!$FileName) { $FileName = [IO.Path]::GetFileName(([Uri]$Url).AbsolutePath) }
     $archive = Join-Path $cache $FileName
@@ -21,6 +21,7 @@ function Install-ToolArchive {
     } elseif ((Get-FileHash -LiteralPath $archive -Algorithm $algorithm).Hash -ne $Hash) {
         throw "Checksum mismatch for cached file $archive"
     }
+    if ($Size -and (Get-Item -LiteralPath $archive).Length -ne $Size) { throw "Wrong size for cached file $archive" }
     Write-Host "Installing $Name"
     [void][IO.Directory]::CreateDirectory($Destination)
     $options = @('-xf', $archive, '-C', $Destination)

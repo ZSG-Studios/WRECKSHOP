@@ -8,6 +8,7 @@ task("ws")
         options = {
             {nil, "offline", "k", nil, "Use cached dependencies"},
             {nil, "steam", "k", nil, "Enable Steamworks in desktop builds, tests, runs or catalog checks"},
+            {nil, "engine-tests", "k", nil, "With setup, also install the libraries for Wasmtime's full test suite"},
             {nil, "rebuild", "k", nil, "Rebuild addon artifacts"},
             {nil, "language", "kv", nil, "Comma-separated language IDs"},
             {nil, "label", "kv", nil, "Run label"},
@@ -24,6 +25,9 @@ task("ws")
         local argv = {"-NoProfile", "-File"}
         if option.get("steam") and command ~= "build" and command ~= "test" and command ~= "run" and command ~= "catalog" then
             raise("--steam applies only to build, test, run or catalog")
+        end
+        if option.get("engine-tests") and command ~= "setup" then
+            raise("--engine-tests applies only to setup")
         end
         if option.get("fetch") and command ~= "upstream" then
             raise("--fetch applies only to upstream")
@@ -68,6 +72,7 @@ task("ws")
         if subject then table.insert(argv, subject) end
         if option.get("offline") then table.insert(argv, "-Offline") end
         if option.get("steam") then table.insert(argv, "-Steam") end
+        if option.get("engine-tests") then table.insert(argv, "-EngineTests") end
         if (command == "layout" or command == "target") and (subject or option.get("offline") or option.get("rebuild") or option.get("language")) then
             raise(command .. " takes only --label and --keep")
         end

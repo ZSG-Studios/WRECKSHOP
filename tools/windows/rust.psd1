@@ -11,6 +11,13 @@
         'rust-mingw' = '54a03aa8b821b0d0bc4bc826e7e66771483ebaf896fd26d826d67a3bcdfd6006'
         'rust-std' = 'eea693227714dc4f48a582105d2cd794deaebf37dd0ee6fea5fae737d669c33a'
     }
+    # Rust's own libraries for the targets that only Wasmtime's full test suite builds for.
+    # Plain setup leaves them out. `setup --engine-tests` installs them with everything else.
+    EngineTests = @{
+        'wasm32-wasip1' = @{ Size = 24772452; Hash = '1c3f2ed2d67298a7eb30cda94c782005558855d56c8ef64990301a656f4bce62' }
+        'wasm32-wasip2' = @{ Size = 25608180; Hash = '770077f904cdcb0b10b07d5906c892547c220b540695f5a5563263e24de94c50' }
+        'wasm32-wasip3' = @{ Size = 25760224; Hash = '360b82c4ca8b01a3b9f54173fbb87a9ea004eca0ac9ad0ba65b19f877b6704bf' }
+    }
     # Windows libraries that locked crates link by name and rust-mingw does not carry.
     # Setup makes them from the definitions in the pinned Zig.
     ImportLibraries = 'advapi32','bcrypt','credui','ole32','oleaut32','secur32'
