@@ -98,14 +98,14 @@ Write-Check 'startup-worker' $(
         Set-Content -LiteralPath "$packageRoot/shared/src/addon.luau" -Value ($source -creplace 'steps \+ 1', 'steps + 2') -NoNewline
         $compilerLog = "$scratch/wrong.log"
         Invoke-InWorkspace { Build-ScriptPayload 'luau' "$packageRoot/wrong.luac" } | Out-Host
-        Test-Refusal 'a guest with a wrong reply' 'unexpected reply' $worker @('--check-addon', $script.Profile, $script.Module, "$packageRoot/wrong.luac")
+        Test-Refusal 'a guest with a wrong reply' 'wrong reply' $worker @('--check-addon', $script.Profile, $script.Module, "$packageRoot/wrong.luac")
     }
 )
 
 $dotnet = $products | Where-Object Language -ceq 'csharp'
 Write-Check 'adapter-bytes' @(
     Compare-Artifact $dotnet.Module $list.Reference['dotnet.wasm']
-    Compare-Artifact $dotnet.Payload $list.Reference['addon.egpnet']
+    Compare-Artifact $dotnet.Payload $list.Reference['addon.wrkd']
 )
 
 # The new validator must accept the built module and refuse each damaged copy for its reason.

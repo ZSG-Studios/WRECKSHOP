@@ -4,7 +4,7 @@
 . "$PSScriptRoot/consumers-artifacts.ps1"
 
 # Rows the plan and Server's review require. The check holds them, so editing the list alone fails.
-$requiredConsumers = @(1..16 | ForEach-Object { 'C{0:D2}' -f $_ }) + @(1..33 | ForEach-Object { 'D{0:D2}' -f $_ })
+$requiredConsumers = @(1..16 | ForEach-Object { 'C{0:D2}' -f $_ }) + @(1..39 | ForEach-Object { 'D{0:D2}' -f $_ })
 $requiredScenarios = 'identity', 'impairment', 'rejoin'
 # Decision, then owner, closing check, replacement and state of a rewrite.
 $rewriteByTooling = 'rewrite|Tooling & Builds|{0}|tools/addons/dotnet/pack|pending'
@@ -32,10 +32,10 @@ $frozenBadModules = [ordered]@{
     'import-module' = 'wasi_snapshot_preview9'
 }
 # SHA-256 over what the search covers: its terms, exclusions, adapter folders and folder rows.
-$scopeHash = 'D7F139508BF3702284397B78B1DC31D58702383F1DD22641D57E04E7B2D42027'
+$scopeHash = '2D265AAA78D8DC71760756749043A886084FFED8C54F14C3756885430850EADE'
 $requiredChecks = 'artifacts-current', 'exports-built', 'no-build-paths', 'startup-catalog', 'startup-worker', 'adapter-bytes', 'validator-refuses'
 # SHA-256 over every anchor's What, File and Text. Changing an anchor changes it here too.
-$anchorHash = '09412898CBCCB5E79C355A9F14D0C60E5BF93246A853F9D8988CB953C139F9A5'
+$anchorHash = '788F089C404205BB7A829BF530D076EEDB08C956DCD40976661BEDDCA4B5E004'
 # A named result stays current only if its receipt hashed at least these.
 $resultInputs = 'Cargo.lock', 'addons', 'game', 'sdk', 'tools'
 # Recording a result edits these two, so a result holds their expected values as one hash instead.
@@ -208,6 +208,7 @@ function Get-ScopeHash([hashtable] $List) {
     $text = @(
         "search $($List.Names.Search)"
         "symbol $($List.Names.SymbolPattern)"
+        "retired $($List.Names.Retired)"
         "excluded $(@($List.Excluded.Path | Sort-Object -CaseSensitive) -join ',')"
         "adapter folders $(@($List.AdapterFolders | Sort-Object -CaseSensitive) -join ',')"
         "folder rows $($folders -join ',')"
@@ -279,7 +280,7 @@ function Test-Surfaces([string] $Root, [hashtable] $List) {
         $List.Bridge 'Bridge method' 'sdk/languages/csharp/Bridge.cs'
 
     # wasi.rs supplies the Luau imports, returns, then adds the .NET ones.
-    $wasi = Get-Code "$Root/game/runtime/addon-worker/src/check/wasi.rs"
+    $wasi = Get-Code "$Root/game/runtime/addon-worker/src/guest/wasi.rs"
     $start = $wasi.IndexOf('pub(super) fn attach', [StringComparison]::Ordinal)
     $parts = @($wasi.Substring([Math]::Max($start, 0)) -split 'if profile == Profile::Luau \{')
     $profiles = 'luau', 'dotnet'
@@ -308,11 +309,13 @@ function Test-Exports([string] $Root, [hashtable] $List, [string[]] $Files) {
     $listed = @($List.Names.Exports.Values | ForEach-Object { $_ } | Where-Object { $_ -cmatch $List.Names.SymbolPattern } | Sort-Object -Unique -CaseSensitive)
     $found = foreach ($file in $Files) {
         if ($file -cmatch '^(markdowns|documents|tools/tests)/|\.md$') { continue }
-        foreach ($match in [regex]::Matches([string](Get-Content -LiteralPath "$Root/$file" -Raw), $List.Names.SymbolPattern)) {
+        foreach ($match in [regex]::Matches([string](Get-Content -LiteralPath "$Root/$file" -Raw), "$($List.Names.SymbolPattern)|$($List.Names.Retired)")) {
             $match.Value
         }
     }
     $found = @($found | Sort-Object -Unique -CaseSensitive)
+    foreach ($name in $found) { if ($name -cmatch $List.Names.Retired) { "consumers: retired name $name" } }
+    $found = @($found | Where-Object { $_ -cnotmatch $List.Names.Retired })
     foreach ($name in $found) { if ($name -cnotin $listed) { "consumers: unlisted export $name" } }
     foreach ($name in $listed) { if ($name -cnotin $found) { "consumers: listed export not in source: $name" } }
 }

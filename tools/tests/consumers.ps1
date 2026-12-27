@@ -142,26 +142,26 @@ $cases = [ordered]@{
         $list.Scenarios = @($list.Scenarios | Where-Object Name -cne 'rejoin')
         Assert-Findings (Get-Findings $copy $list) 'consumers: scenario rejoin is not mapped' }
     'export-added' = { param($copy, $list)
-        Add-Content -LiteralPath "$copy/sdk/abi/abi.h" -Value 'int egp_extra(void);'
-        Assert-Findings (Get-Findings $copy $list) 'consumers: unlisted export egp_extra' }
+        Add-Content -LiteralPath "$copy/sdk/abi/abi.h" -Value 'int wreck_extra(void);'
+        Assert-Findings (Get-Findings $copy $list) 'consumers: unlisted export wreck_extra' }
     'export-renamed' = { param($copy, $list)
         foreach ($file in $sources) {
             if ($file -cmatch '^(markdowns|documents|tools/tests)/|\.md$') { continue }
             $text = [string](Get-Content -LiteralPath "$copy/$file" -Raw)
-            if ($text.Contains('egp_managed_ticks')) {
-                Set-Content -LiteralPath "$copy/$file" -Value $text.Replace('egp_managed_ticks', 'egp_managed_tocks') -NoNewline
+            if ($text.Contains('wreck_managed_ticks')) {
+                Set-Content -LiteralPath "$copy/$file" -Value $text.Replace('wreck_managed_ticks', 'wreck_managed_tocks') -NoNewline
             }
         }
         Assert-Findings (Get-Findings $copy $list) @(
-            'consumers: unlisted export egp_managed_tocks'
+            'consumers: unlisted export wreck_managed_tocks'
             'consumers: shim export managed_ticks is gone from sdk/runtimes/dotnet/reactor.c'
             'consumers: worker vectors: managed counters is gone from game/runtime/addon-worker/src/check.rs'
-            'consumers: listed export not in source: egp_managed_ticks') }
+            'consumers: listed export not in source: wreck_managed_ticks') }
     'built-export-extra' = { param($copy, $list)
         Assert-Findings (Compare-BuiltExports 'ok' (New-Module $list.Names.Exports.direct) 'direct' $list) @()
         Assert-Findings (Compare-BuiltExports 'ok' (New-Module $list.Names.Exports.dotnet) 'dotnet' $list) @()
-        Assert-Findings (Compare-BuiltExports 'bad' (New-Module 'memory', 'egp_buffer', 'egp_exchange', 'egp_load') 'direct' $list) `
-            'consumers: bad exports egp_buffer, egp_exchange, egp_load, memory' }
+        Assert-Findings (Compare-BuiltExports 'bad' (New-Module 'memory', 'wreck_buffer', 'wreck_exchange', 'wreck_load') 'direct' $list) `
+            'consumers: bad exports memory, wreck_buffer, wreck_exchange, wreck_load' }
     'built-bytes-differ' = { param($copy, $list)
         [IO.File]::WriteAllBytes("$copy/new.bin", [byte[]](1, 2, 3))
         $hash = '039058C6F2C0CB492C533B0A4D14EF77CC0F78ABCCCED5287D84A1A2011CFB81'
@@ -239,26 +239,26 @@ $cases = [ordered]@{
             'consumers: 8 products, expected 9') }
     # Server's twenty planted faults, review of 27 December 2026.
     'fault-01-bundle-tag' = { param($copy, $list)
-        Edit-File "$copy/sdk/runtimes/dotnet/reactor.c" '"EGPD"' '"AAAA"'
-        Edit-File "$copy/tools/addons/dotnet/build.ps1" "'EGPD'" "'BBBB'"
+        Edit-File "$copy/sdk/runtimes/dotnet/reactor.c" '"WRKD"' '"AAAA"'
+        Edit-File "$copy/tools/addons/dotnet/build.ps1" "'WRKD'" "'BBBB'"
         Assert-Findings (Get-Findings $copy $list) @(
             'consumers: bundle tag check is gone from sdk/runtimes/dotnet/reactor.c'
             'consumers: bundle tag writer is gone from tools/addons/dotnet/build.ps1') }
     'fault-02-managed-names' = { param($copy, $list)
-        Edit-File "$copy/sdk/runtimes/dotnet/reactor.c" '"Egp.Managed"' '"Other.Managed"'
-        Edit-File "$copy/sdk/runtimes/dotnet/reactor.c" '"Egp.Addon.dll"' '"Other.Addon.dll"'
+        Edit-File "$copy/sdk/runtimes/dotnet/reactor.c" '"Wreck.Managed"' '"Other.Managed"'
+        Edit-File "$copy/sdk/runtimes/dotnet/reactor.c" '"Wreck.Addon.dll"' '"Other.Addon.dll"'
         Assert-Findings (Get-Findings $copy $list) @(
             'consumers: entry assembly check is gone from sdk/runtimes/dotnet/reactor.c'
             'consumers: managed namespace lookup is gone from sdk/runtimes/dotnet/reactor.c') }
     'fault-03-abi-constant' = { param($copy, $list)
         $abi = "$copy/sdk/abi/abi.h"
         $text = Get-Content -LiteralPath $abi -Raw
-        Set-Content -LiteralPath $abi -Value ($text -creplace 'EGP_CAPACITY(\s*=\s*)64', 'EGP_LIMIT${1}65') -NoNewline
+        Set-Content -LiteralPath $abi -Value ($text -creplace 'WRECK_CAPACITY(\s*=\s*)64', 'WRECK_LIMIT${1}65') -NoNewline
         Assert-Findings (Get-Findings $copy $list) @(
             'consumers: unlisted constant LIMIT=65'
             'consumers: listed constant is not in sdk/abi/abi.h: CAPACITY=64') }
     'fault-04-script-export' = { param($copy, $list)
-        Edit-File "$copy/tools/addons/scripts.ps1" ',--export=egp_load' ''
+        Edit-File "$copy/tools/addons/scripts.ps1" ',--export=wreck_load' ''
         Assert-Findings (Get-Findings $copy $list) 'consumers: script runtime export flags is gone from tools/addons/scripts.ps1' }
     'fault-05-worker-flag' = { param($copy, $list)
         Edit-File "$copy/game/runtime/addon-worker/src/main.rs" 'flag == "--check-addon"' 'flag == "--check-guest"'
@@ -312,7 +312,7 @@ $cases = [ordered]@{
         Assert-Findings (Get-Findings $copy $list) @(
             'consumers: unlisted Bridge method Missing 0 int') }
     'fault-16-wasi-import' = { param($copy, $list)
-        $wasi = "$copy/game/runtime/addon-worker/src/check/wasi.rs"
+        $wasi = "$copy/game/runtime/addon-worker/src/guest/wasi.rs"
         $text = Get-Content -LiteralPath $wasi -Raw
         Set-Content -LiteralPath $wasi -Value ($text -creplace '\s*"fd_tell",', '') -NoNewline
         Assert-Findings (Get-Findings $copy $list) 'consumers: listed dotnet WASI import is not in wasi.rs: fd_tell' }
@@ -322,29 +322,30 @@ $cases = [ordered]@{
         Assert-Findings (Get-Findings $copy $list) "consumers: register checks changed for $source" }
     'fault-18-unprefixed-export' = { param($copy, $list)
         Assert-Findings (Compare-BuiltExports 'bad' (New-Module ($list.Names.Exports.direct + 'debug_dump')) 'direct' $list) `
-            'consumers: bad exports debug_dump, egp_buffer, egp_exchange, memory' }
-    'fault-19-wreck-export' = { param($copy, $list)
-        Assert-Findings (Compare-BuiltExports 'bad' (New-Module ($list.Names.Exports.direct + 'wreck_buffer')) 'direct' $list) `
-            'consumers: bad exports egp_buffer, egp_exchange, memory, wreck_buffer' }
+            'consumers: bad exports debug_dump, memory, wreck_buffer, wreck_exchange' }
+    'fault-19-retired-export' = { param($copy, $list)
+        Assert-Findings (Compare-BuiltExports 'bad' (New-Module ($list.Names.Exports.direct + 'egp_buffer')) 'direct' $list) `
+            'consumers: bad exports egp_buffer, memory, wreck_buffer, wreck_exchange' }
     # Server's recheck, F1 to F4.
     'commented-anchor' = { param($copy, $list)
-        $vectors = "$copy/game/runtime/addon-worker/src/check.rs"
-        $start = 'let reply = [48, 2, 17, 3, 41, 7, neg, x, 16, 3, 1, 0];'
+        $vectors = "$copy/game/runtime/addon-worker/src/check/cases.rs"
+        $start = '1, 15, 2, 0], [48, 2, 17, 3, 41, 7, MINUS_1, MINUS_320, 16, 3, 1, 0]),'
         # A nested comment, which an unnested match would end early.
         Edit-File $vectors $start "/* /* */ $start */"
         Edit-File "$copy/tools/addons/scripts.ps1" "'--target=wasm32-wasip1', '-mexec-model=reactor'" `
             "# '--target=wasm32-wasip1', '-mexec-model=reactor'`n"
-        Edit-File "$copy/sdk/runtimes/dotnet/reactor.c" 'API(egp_exchange)' '// API(egp_exchange)'
+        Edit-File "$copy/sdk/runtimes/dotnet/reactor.c" 'API(wreck_exchange)' '// API(wreck_exchange)'
         Edit-File "$copy/sdk/runtimes/dotnet/framework.s" '.globl core_image' '# .globl core_image'
         Assert-Findings (Get-Findings $copy $list) @(
             'consumers: shim symbol core_image is gone from sdk/runtimes/dotnet/framework.s'
-            'consumers: worker vector: move and contact reply is gone from game/runtime/addon-worker/src/check.rs'
+            'consumers: worker vector: move and contact reply is gone from game/runtime/addon-worker/src/check/cases.rs'
+            'consumers: worker vector: move and contact request is gone from game/runtime/addon-worker/src/check/cases.rs'
             'consumers: script reactor build is gone from tools/addons/scripts.ps1'
             'consumers: shim export exchange is gone from sdk/runtimes/dotnet/reactor.c') }
     'scope-narrowed' = { param($copy, $list)
         $changed = 'consumers: the search scope differs from the one the check holds'
         $edits = @(
-            { param($l) $l.Names.Search = 'movement|egp' }
+            { param($l) $l.Names.Search = 'movement|wreck' }
             { param($l) $l.Excluded += @{ Path = 'tools/'; Reason = 'x' } }
             { param($l) $l.Consumers += @{ Id = 'D99'; Path = 'tools/'; Disposition = 'keep'; Note = 'x' } }
             { param($l) $l.AdapterFolders = @() })
@@ -376,9 +377,12 @@ $cases = [ordered]@{
         # The built checks start no program outside that limit.
         $direct = Select-String -LiteralPath "$copy/tools/tests/consumers-built.ps1" -Pattern '&\s+\$(worker|program|tool)\b'
         if ($direct) { throw "consumers-built calls a program without a limit: $($direct.Line)" } }
+    'retired-name' = { param($copy, $list)
+        Add-Content -LiteralPath "$copy/sdk/abi/abi.h" -Value 'int egp_buffer(void);'
+        Assert-Findings (Get-Findings $copy $list) 'consumers: retired name egp_buffer' }
     'fault-20-no-memory' = { param($copy, $list)
-        Assert-Findings (Compare-BuiltExports 'bad' (New-Module 'egp_buffer', 'egp_exchange') 'direct' $list) `
-            'consumers: bad exports egp_buffer, egp_exchange' }
+        Assert-Findings (Compare-BuiltExports 'bad' (New-Module 'wreck_buffer', 'wreck_exchange') 'direct' $list) `
+            'consumers: bad exports wreck_buffer, wreck_exchange' }
 }
 
 $executed = @()

@@ -6,20 +6,22 @@
 
     Names = @{
         # A tracked or new file outside engine/ that matches this is a consumer.
-        Search = 'movement|egp|sdk/runtimes|sdk/abi|--catalog|check-addon|addon\.toml|addon\.wasm|profile\.toml|experience\.toml|addons/|experiences/'
+        Search = 'movement|egp|\bwreck_|sdk/runtimes|sdk/abi|--catalog|check-addon|addon\.toml|addon\.wasm|profile\.toml|experience\.toml|addons/|experiences/'
         # Case-sensitive. Every distinct match outside documents and tools/tests/ must be listed.
-        SymbolPattern = '\begp_[a-z0-9_]+'
-        Symbol = 'egp'
-        Constant = 'EGP'
-        Type = 'Egp'
-        BundleTag = 'EGPD'
-        EntryAssembly = 'Egp.Addon.dll'
-        ManagedNamespace = 'Egp.Managed'
+        SymbolPattern = '\bwreck_[a-z0-9_]+'
+        # The prefix D-15 retired. No source outside documents and tools/tests/ may hold it.
+        Retired = '\begp_[a-z0-9_]+'
+        Symbol = 'wreck'
+        Constant = 'WRECK'
+        Type = 'Wreck'
+        BundleTag = 'WRKD'
+        EntryAssembly = 'Wreck.Addon.dll'
+        ManagedNamespace = 'Wreck.Managed'
         # The whole export list of each built module, by profile.
         Exports = @{
-            direct = 'memory', 'egp_buffer', 'egp_exchange'
-            script = 'memory', '_initialize', 'egp_buffer', 'egp_load', 'egp_exchange'
-            dotnet = 'memory', '_initialize', 'egp_buffer', 'egp_exchange', 'egp_managed_alloc', 'egp_managed_load', 'egp_managed_proof', 'egp_managed_features', 'egp_managed_ticks'
+            direct = 'memory', 'wreck_buffer', 'wreck_exchange'
+            script = 'memory', '_initialize', 'wreck_buffer', 'wreck_load', 'wreck_exchange'
+            dotnet = 'memory', '_initialize', 'wreck_buffer', 'wreck_exchange', 'wreck_managed_alloc', 'wreck_managed_load', 'wreck_managed_proof', 'wreck_managed_features', 'wreck_managed_ticks'
         }
     }
 
@@ -33,20 +35,21 @@
         dotnet = 'environ_get', 'environ_sizes_get', 'clock_res_get', 'fd_fdstat_set_flags', 'fd_filestat_get', 'fd_prestat_get', 'fd_tell', 'fd_prestat_dir_name', 'path_unlink_file', 'fd_filestat_set_size', 'fd_pread', 'fd_read', 'path_filestat_get', 'path_open', 'path_readlink', 'poll_oneoff', 'proc_exit'
     }
     # Guest products: language, profile and payload file. A direct payload is addon.wasm.
-    Products = 'rust direct', 'c direct', 'cpp direct', 'zig direct', 'odin direct', 'c3 direct', 'assemblyscript direct', 'csharp dotnet addon.egpnet', 'luau luau addon.luac'
+    Products = 'rust direct', 'c direct', 'cpp direct', 'zig direct', 'odin direct', 'c3 direct', 'assemblyscript direct', 'csharp dotnet addon.wrkd', 'luau luau addon.luac'
 
     # Literal text each entry point, startup path, export, name and worker vector rests on.
     # Whitespace is ignored. {Symbol}, {Constant}, {Type}, {BundleTag}, {EntryAssembly} and
     # {ManagedNamespace} come from Names.
     Anchors = @(
-        @{ What = 'startup path S1, windowed wreckshop'; File = 'game/main.rs'; Text = '.add_plugins((client::platform_services,client::rendering::presentation,simulation,)).run();' }
-        @{ What = 'startup path S2, --catalog'; File = 'game/main.rs'; Text = 'Some(std::ffi::OsStr::new("--catalog"))' }
+        @{ What = 'startup path S1, windowed wreckshop'; File = 'game/main.rs'; Text = '.add_plugins((client::platform_services, client::rendering::presentation, simulation,)); app_result(app.run(), "the game")' }
+        @{ What = 'startup path S2, --catalog'; File = 'game/main.rs'; Text = '(Some("--catalog"), []) => Ok(Self::Catalog(None)),' }
+        @{ What = 'startup path S4, --startup'; File = 'game/main.rs'; Text = '(Some("--startup"), [packages, experience]) => Ok(Self::Startup {' }
         @{ What = 'startup path S3, --check-addon'; File = 'game/runtime/addon-worker/src/main.rs'; Text = 'if flag == "--check-addon" => {' }
         @{ What = 'worker profile names'; File = 'game/runtime/addon-worker/src/check.rs'; Text = 'Some("direct") => Profile::Direct, Some("luau") => Profile::Luau, Some("dotnet") => Profile::Dotnet,' }
         @{ What = 'program wreckshop'; File = 'game/Cargo.toml'; Text = 'name = "wreckshop"' }
         @{ What = 'program wreckshop-worker'; File = 'game/runtime/addon-worker/Cargo.toml'; Text = 'name = "wreckshop-worker"' }
-        @{ What = 'entry point memory'; File = 'game/runtime/addon-worker/src/check.rs'; Text = '.get_memory(&mut store, "memory")' }
-        @{ What = 'entry point _initialize'; File = 'game/runtime/addon-worker/src/check.rs'; Text = '.get_typed_func::<(), ()>(&mut store, "_initialize")' }
+        @{ What = 'entry point memory'; File = 'game/runtime/addon-worker/src/guest.rs'; Text = '.get_memory(&mut store, "memory")' }
+        @{ What = 'entry point _initialize'; File = 'game/runtime/addon-worker/src/guest.rs'; Text = 'function::<(), ()>(&mut store, instance, "_initialize")?' }
         @{ What = 'script runtime export flags'; File = 'tools/addons/scripts.ps1'; Text = '-Wl,--export={Symbol}_buffer,--export={Symbol}_load,--export={Symbol}_exchange' }
         @{ What = 'C and C++ export flags'; File = 'tools/addons/direct.ps1'; Text = '--export-memory,--export={Symbol}_buffer,--export={Symbol}_exchange' }
         @{ What = 'Zig export flags'; File = 'tools/addons/direct.ps1'; Text = "'--export={Symbol}_buffer', '--export={Symbol}_exchange'" }
@@ -70,14 +73,34 @@
         @{ What = 'shim symbol copy_passive'; File = 'sdk/runtimes/dotnet/framework.s'; Text = '.globl copy_passive' }
         @{ What = 'shim symbol socket'; File = 'sdk/runtimes/dotnet/network-deny.c'; Text = 'int socket(int domain, int type, int protocol)' }
         @{ What = 'shim table entry'; File = 'tools/addons/dotnet/bindings.ps1'; Text = '$target = if ($name -ceq "SystemNative_GetNonCryptographicallySecureRandomBytes") { "guest_noncrypto_bytes" }' }
-        @{ What = 'worker vector: move and contact request'; File = 'game/runtime/addon-worker/src/check.rs'; Text = 'let x = (-320i32) as u32; let neg = (-1i32) as u32; let request = [48, 2, 17, 3, 41, 7, x, neg, 1, 15, 2, 0];' }
-        @{ What = 'worker vector: move and contact reply'; File = 'game/runtime/addon-worker/src/check.rs'; Text = 'let reply = [48, 2, 17, 3, 41, 7, neg, x, 16, 3, 1, 0];' }
-        @{ What = 'worker vector: short exchange'; File = 'game/runtime/addon-worker/src/check.rs'; Text = 'self.check("short exchange", request, 47, None)?;' }
-        @{ What = 'worker vectors: invalid words'; File = 'game/runtime/addon-worker/src/check.rs'; Text = 'for (name, word, invalid) in [("length", 0, 47),("version", 1, 3),("owner", 2, 0),("generation", 3, 0),("sequence", 4, 0),("unknown grant", 5, 8),("no move grant", 5, 6),("no read grant", 5, 5),("no contact grant", 5, 3),("position", 6, 9001),("movement", 7, 2),("contact", 8, 2),("overflow", 9, u32::MAX),("hits", 10, 16),("reserved", 11, 1),] { let mut bad = request; bad[word] = invalid; self.check(name, bad, 48, None)?;' }
-        @{ What = 'worker vector: no grants'; File = 'game/runtime/addon-worker/src/check.rs'; Text = '"no grants", [48, 2, 17, 3, 42, 0, 0, 0, 0, 16, 3, 0], 48, Some([48, 2, 17, 3, 42, 0, 0, 0, 17, 3, 0, 0]),' }
-        @{ What = 'worker vector: resume'; File = 'game/runtime/addon-worker/src/check.rs'; Text = '"resume", [48, 2, 17, 3, 43, 3, 9000, 1, 0, 17, 3, 0], 48, Some([48, 2, 17, 3, 43, 3, 1, 9000, 18, 3, 0, 0]),' }
-        @{ What = 'worker vectors: managed counters'; File = 'game/runtime/addon-worker/src/check.rs'; Text = '("{Symbol}_managed_ticks", 3, 1_000_000), ("{Symbol}_managed_proof", 1, 1_000_000), ("{Symbol}_managed_features", 0xffff, 1_200_000_000),' }
-        @{ What = 'worker reply comparison'; File = 'game/runtime/addon-worker/src/check.rs'; Text = 'ensure!(actual == reply, "{name}: unexpected reply {actual:?}"); } else { ensure!(written == 0, "{name}: invalid request accepted");' }
+        @{ What = 'worker runs the frozen cases'; File = 'game/runtime/addon-worker/src/check.rs'; Text = 'let (mut guest, passed) = cases::run(guest)?;' }
+        @{ What = 'worker runs the profile'; File = 'game/runtime/addon-worker/src/check.rs'; Text = 'exchanges(runtime.open(&module, profile, &payload)?, profile)?;' }
+        @{ What = 'worker vector: signed words'; File = 'game/runtime/addon-worker/src/check/cases.rs'; Text = 'const MINUS_1: u32 = 0xFFFF_FFFF; const MINUS_2: u32 = 0xFFFF_FFFE; const MINUS_320: u32 = 0xFFFF_FEC0;' }
+        @{ What = 'worker vector: move and contact request'; File = 'game/runtime/addon-worker/src/check/cases.rs'; Text = 'accepted("V10", [48, 2, 17, 3, 41, 7, MINUS_320, MINUS_1, 1, 15, 2, 0],' }
+        @{ What = 'worker vector: move and contact reply'; File = 'game/runtime/addon-worker/src/check/cases.rs'; Text = '1, 15, 2, 0], [48, 2, 17, 3, 41, 7, MINUS_1, MINUS_320, 16, 3, 1, 0]),' }
+        @{ What = 'worker vector: short exchange'; File = 'game/runtime/addon-worker/src/check/cases.rs'; Text = 'refused("R33", [48, 2, 7, 3, 107, 7, 750, MINUS_1, 1, 4, 1, 0], 47),' }
+        @{ What = 'worker vector: invalid length'; File = 'game/runtime/addon-worker/src/check/cases.rs'; Text = 'refused("R1", [47, 2, 7, 3, 200, 7, 750, MINUS_1, 1, 15, 2, 0], 48),' }
+        @{ What = 'worker vector: invalid version'; File = 'game/runtime/addon-worker/src/check/cases.rs'; Text = 'refused("R4", [48, 3, 7, 3, 200, 7, 750, MINUS_1, 1, 15, 2, 0], 48),' }
+        @{ What = 'worker vector: invalid owner'; File = 'game/runtime/addon-worker/src/check/cases.rs'; Text = 'refused("R5", [48, 2, 0, 3, 200, 7, 750, MINUS_1, 1, 15, 2, 0], 48),' }
+        @{ What = 'worker vector: invalid generation'; File = 'game/runtime/addon-worker/src/check/cases.rs'; Text = 'refused("R6", [48, 2, 7, 0, 200, 7, 750, MINUS_1, 1, 15, 2, 0], 48),' }
+        @{ What = 'worker vector: invalid sequence'; File = 'game/runtime/addon-worker/src/check/cases.rs'; Text = 'refused("R7", [48, 2, 7, 3, 0, 7, 750, MINUS_1, 1, 15, 2, 0], 48),' }
+        @{ What = 'worker vector: invalid unknown grant'; File = 'game/runtime/addon-worker/src/check/cases.rs'; Text = 'refused("R8", [48, 2, 7, 3, 100, 8, 0, 0, 0, 4, 1, 0], 48),' }
+        @{ What = 'worker vector: invalid no move grant'; File = 'game/runtime/addon-worker/src/check/cases.rs'; Text = 'refused("R31", [48, 2, 7, 3, 106, 6, 750, MINUS_1, 1, 4, 1, 0], 48),' }
+        @{ What = 'worker vector: invalid no read grant'; File = 'game/runtime/addon-worker/src/check/cases.rs'; Text = 'refused("R30", [48, 2, 7, 3, 105, 5, 750, MINUS_1, 1, 4, 1, 0], 48),' }
+        @{ What = 'worker vector: invalid no contact grant'; File = 'game/runtime/addon-worker/src/check/cases.rs'; Text = 'refused("R27", [48, 2, 7, 3, 103, 3, 750, MINUS_1, 1, 4, 1, 0], 48),' }
+        @{ What = 'worker vector: invalid position'; File = 'game/runtime/addon-worker/src/check/cases.rs'; Text = 'refused("R10", [48, 2, 7, 3, 200, 7, 9001, MINUS_1, 1, 15, 2, 0], 48),' }
+        @{ What = 'worker vector: invalid movement'; File = 'game/runtime/addon-worker/src/check/cases.rs'; Text = 'refused("R13", [48, 2, 7, 3, 200, 7, 750, 2, 1, 15, 2, 0], 48),' }
+        @{ What = 'worker vector: invalid contact'; File = 'game/runtime/addon-worker/src/check/cases.rs'; Text = 'refused("R16", [48, 2, 7, 3, 200, 7, 750, MINUS_1, 2, 15, 2, 0], 48),' }
+        @{ What = 'worker vector: invalid overflow'; File = 'game/runtime/addon-worker/src/check/cases.rs'; Text = 'refused("R17", [48, 2, 7, 3, 200, 7, 750, MINUS_1, 1, LAST, 2, 0], 48),' }
+        @{ What = 'worker vector: invalid hits'; File = 'game/runtime/addon-worker/src/check/cases.rs'; Text = 'refused("R18", [48, 2, 7, 3, 200, 7, 750, MINUS_1, 1, 15, 16, 0], 48),' }
+        @{ What = 'worker vector: invalid reserved'; File = 'game/runtime/addon-worker/src/check/cases.rs'; Text = 'refused("R19", [48, 2, 7, 3, 200, 7, 750, MINUS_1, 1, 15, 2, 1], 48),' }
+        @{ What = 'worker vector: unsigned limit'; File = 'game/runtime/addon-worker/src/check/cases.rs'; Text = 'const LAST: u32 = 0xFFFF_FFFF;' }
+        @{ What = 'worker vector: case totals'; File = 'game/runtime/addon-worker/src/check/cases.rs'; Text = 'const EXPECTED: Counts = Counts { accepted: 16, refused: 35, recovered: 35, };' }
+        @{ What = 'worker vector: no grants'; File = 'game/runtime/addon-worker/src/check/cases.rs'; Text = 'accepted("V11", [48, 2, 17, 3, 42, 0, 0, 0, 0, 16, 3, 0], [48, 2, 17, 3, 42, 0, 0, 0, 17, 3, 0, 0]),' }
+        @{ What = 'worker vector: resume'; File = 'game/runtime/addon-worker/src/check/cases.rs'; Text = 'accepted("V12", [48, 2, 17, 3, 43, 3, 9000, 1, 0, 17, 3, 0], [48, 2, 17, 3, 43, 3, 1, 9000, 18, 3, 0, 0]),' }
+        @{ What = 'worker vectors: managed counters'; File = 'game/runtime/addon-worker/src/check.rs'; Text = '(Query::Ticks, "{Symbol}_managed_ticks", 51), (Query::Proof, "{Symbol}_managed_proof", 1), (Query::Features, "{Symbol}_managed_features", 0xffff),' }
+        @{ What = 'worker reply comparison'; File = 'game/runtime/addon-worker/src/check/cases.rs'; Text = '(guest, Outcome::Reply(reply)) if reply == case.reply => Ok(guest),' }
+        @{ What = 'worker refusal keeps the request'; File = 'game/runtime/addon-worker/src/guest.rs'; Text = 'if after[..kept] != before[..kept] { return Err(Fault::AlteredRequest); }' }
     )
 
     # Each file needs a disposition: keep, migrate or rename. A path ending in / covers a folder.
@@ -103,7 +126,7 @@
         @{ Id = 'D03'; Path = 'game/runtime/bindings/mod.rs'; Disposition = 'rename'; Note = 'Host record types.' }
         @{ Id = 'D04'; Path = 'sdk/languages/csharp/Bridge.cs'; Disposition = 'rename'; Note = 'C# SDK.' }
         @{ Id = 'D05'; Path = 'sdk/languages/csharp/Tick.cs'; Disposition = 'rename'; Note = 'C# SDK.' }
-        @{ Id = 'D06'; Path = 'sdk/languages/csharp/Egp.Managed.Sdk.csproj'; Disposition = 'rename'; Note = 'C# SDK project; the name carries the old prefix.' }
+        @{ Id = 'D06'; Path = 'sdk/languages/csharp/Wreck.Managed.Sdk.csproj'; Disposition = 'rename'; Note = 'C# SDK project; renamed with the prefix.' }
         @{ Id = 'D07'; Path = 'tools/addons/direct.ps1'; Disposition = 'keep'; Note = 'Builds the direct guests.' }
         @{ Id = 'D08'; Path = 'tools/addons/scripts.ps1'; Disposition = 'rename'; Note = 'Builds the script guests and names exports.' }
         @{ Id = 'D09'; Path = 'tools/addons/catalog.psd1'; Disposition = 'keep'; Note = 'Language IDs and payload names.' }
@@ -126,11 +149,17 @@
         @{ Id = 'D26'; Path = 'markdowns/'; Disposition = 'rename'; Note = 'Plan and procedures. Update with the change that alters a name.' }
         @{ Id = 'D27'; Path = 'documents/'; Disposition = 'rename'; Note = 'Public guides.' }
         @{ Id = 'D28'; Path = 'game/runtime/addon-host/mod.rs'; Disposition = 'migrate'; Note = 'Reads addon.toml, experience and realm profiles and shared/src.' }
-        @{ Id = 'D29'; Path = 'game/runtime/addon-worker/src/check/wasi.rs'; Disposition = 'keep'; Note = 'Imports each fixture runtime gets, by profile.' }
+        @{ Id = 'D29'; Path = 'game/runtime/addon-worker/src/guest/wasi.rs'; Disposition = 'keep'; Note = 'Imports each fixture runtime gets, by profile.' }
         @{ Id = 'D30'; Path = 'game/shared/addons/mod.rs'; Disposition = 'keep'; Note = 'Addon manifest and profile schema.' }
         @{ Id = 'D31'; Path = 'game/shared/experiences/mod.rs'; Disposition = 'keep'; Note = 'Experience and realm profile schema.' }
         @{ Id = 'D32'; Path = 'game/shared/gamemodes/mod.rs'; Disposition = 'keep'; Note = 'Game mode schema.' }
         @{ Id = 'D33'; Path = 'tools/tests/register.psd1'; Disposition = 'keep'; Note = 'Frozen register rows.' }
+        @{ Id = 'D34'; Path = 'game/runtime/addon-worker/src/check/cases.rs'; Disposition = 'keep'; Note = 'Frozen movement ABI v2 cases, the worker vectors.' }
+        @{ Id = 'D35'; Path = 'tools/tests/startup.ps1'; Disposition = 'keep'; Note = 'CORE-00 startup cases name the movement packages.' }
+        @{ Id = 'D36'; Path = 'game/runtime/addon-worker/src/guest.rs'; Disposition = 'keep'; Note = 'Guest runtime: opens a guest and calls its exports.' }
+        @{ Id = 'D37'; Path = 'game/runtime/addon-worker/src/guest/admission.rs'; Disposition = 'keep'; Note = 'Export lists each profile must have.' }
+        @{ Id = 'D38'; Path = 'game/runtime/addon-worker/src/check/faults.rs'; Disposition = 'keep'; Note = 'Guest fault tests under the public export names.' }
+        @{ Id = 'D39'; Path = 'game/runtime/addon-worker/src/unwind.rs'; Disposition = 'keep'; Note = 'Contains host panics raised during a guest call.' }
     )
 
     # Matches the search but consumes nothing.
@@ -197,5 +226,5 @@
         @{ Id = 'import-module'; Old = 'wasi_snapshot_preview1'; New = 'wasi_snapshot_preview9'; Message = 'wasi_snapshot_preview9' }
     )
     # SHA-256 of the old packer's output, recorded before it is removed. Empty until then.
-    Reference = @{ 'dotnet.wasm' = ''; 'addon.egpnet' = '' }
+    Reference = @{ 'dotnet.wasm' = ''; 'addon.wrkd' = '' }
 }
