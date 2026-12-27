@@ -1,240 +1,39 @@
 //! Explicit development check for the WRECKSHOP movement examples.
 //! Production stdin validation never instantiates a module.
-mod wasi;
+mod cases;
+#[cfg(test)]
+pub(crate) mod faults;
 
-use crate::bindings::{Record, WIRE_BYTES};
+use crate::guest::{Guest, Profile, Query, Runtime};
 use std::{ffi::OsString, fs::File};
-use wasmtime::{
-    Config, Engine, Instance, Linker, Memory, Module, OptLevel, Result, Store, StoreLimits,
-    StoreLimitsBuilder, TypedFunc, bail, ensure, format_err,
-};
+use wasmtime::{Result, bail, ensure, format_err};
 
-const MIB: usize = 1024 * 1024;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Profile {
-    Direct,
-    Luau,
-    Dotnet,
-}
-
-impl Profile {
-    fn limits(self) -> (usize, u64) {
-        match self {
-            Self::Direct => (4 * MIB, 0),
-            Self::Luau => (4 * MIB, 16 * 1024),
-            Self::Dotnet => (64 * MIB, 4 * MIB as u64),
-        }
-    }
-}
-
-struct Guest {
-    limits: StoreLimits,
-    clock: u64,
-}
-
-struct Fixture {
-    store: Store<Guest>,
-    memory: Memory,
-    offset: usize,
-    exchange: TypedFunc<u32, u32>,
-    first_exchange: bool,
-    managed: Option<Instance>,
-}
-
-fn engine() -> Result<Engine> {
-    let mut config = Config::new();
-    config
-        .consume_fuel(true)
-        .wasm_threads(false)
-        .wasm_memory64(false)
-        .wasm_multi_memory(false)
-        .cranelift_opt_level(OptLevel::None);
-    Engine::new(&config)
-}
-
-fn instantiate(module: &Module, profile: Profile) -> Result<(Store<Guest>, Instance)> {
-    let limits = StoreLimitsBuilder::new()
-        .memory_size(profile.limits().0)
-        .memories(1)
-        .instances(1)
-        .tables(2)
-        .table_elements(65536)
-        .build();
-    let mut store = Store::new(module.engine(), Guest { limits, clock: 0 });
-    store.limiter(|state| &mut state.limits);
-    store.set_fuel(if profile == Profile::Dotnet {
-        300_000_000
-    } else {
-        20_000_000
-    })?;
-    let mut linker = Linker::new(module.engine());
-    wasi::attach(&mut linker, profile)?;
-    let instance = linker.instantiate(&mut store, module)?;
-    Ok((store, instance))
-}
-
-impl Fixture {
-    fn open(module: &Module, profile: Profile, payload: &[u8]) -> Result<Self> {
-        ensure!(
-            payload.len() as u64 <= profile.limits().1,
-            "payload too large"
-        );
-        ensure!(
-            payload.is_empty() == (profile == Profile::Direct),
-            "wrong payload for profile"
-        );
-        let (mut store, instance) = instantiate(module, profile)?;
-        let memory = instance
-            .get_memory(&mut store, "memory")
-            .ok_or_else(|| format_err!("missing memory"))?;
-        let buffer = instance.get_typed_func::<(), u32>(&mut store, "wreck_buffer")?;
-        let exchange = instance.get_typed_func::<u32, u32>(&mut store, "wreck_exchange")?;
-        if profile == Profile::Direct {
-            let pages = memory.ty(&store);
-            ensure!(
-                (pages.minimum(), pages.maximum()) == (1, Some(1)),
-                "direct guest memory must be exactly one page, found {} to {:?}",
-                pages.minimum(),
-                pages.maximum()
-            );
-        } else {
-            instance
-                .get_typed_func::<(), ()>(&mut store, "_initialize")?
-                .call(&mut store, ())?;
-            let len = payload.len() as u32;
-            let (address, loader) = if profile == Profile::Dotnet {
-                let alloc =
-                    instance.get_typed_func::<u32, u32>(&mut store, "wreck_managed_alloc")?;
-                (alloc.call(&mut store, len)?, "wreck_managed_load")
-            } else {
-                (buffer.call(&mut store, ())?, "wreck_load")
-            };
-            ensure!(address != 0, "missing payload space");
-            memory.write(&mut store, address as usize, payload)?;
-            let load = instance.get_typed_func::<u32, u32>(&mut store, loader)?;
-            let loaded = load.call(&mut store, len).map_err(|e| {
-                format_err!(
-                    "{loader} failed with {} fuel left: {e:#}",
-                    store.get_fuel().unwrap_or(0)
-                )
-            })?;
-            ensure!(loaded == 1, "guest rejected payload");
-        }
-        let offset = buffer.call(&mut store, ())? as usize;
-        ensure!(
-            offset != 0 && offset + 64 <= memory.data_size(&store),
-            "invalid exchange buffer"
-        );
-        Ok(Self {
-            store,
-            memory,
-            offset,
-            exchange,
-            first_exchange: true,
-            managed: (profile == Profile::Dotnet).then_some(instance),
-        })
-    }
-
-    fn check(
-        &mut self,
-        name: &str,
-        input: Record,
-        length: u32,
-        expected: Option<Record>,
-    ) -> Result<()> {
-        // The first tick includes lazy runtime initialization. Subsequent calls
-        // use the much smaller steady-state budget from the EGP movement fixture.
-        let fuel = if std::mem::take(&mut self.first_exchange) {
-            100_000_000
-        } else {
-            100_000
-        };
-        self.store.set_fuel(fuel)?;
-        let bytes = input.map(u32::to_le_bytes);
-        self.memory
-            .write(&mut self.store, self.offset, bytes.as_flattened())?;
-        let written = self.exchange.call(&mut self.store, length).map_err(|e| {
-            format_err!(
-                "{name}: exchange failed with {} fuel left: {e:#}",
-                self.store.get_fuel().unwrap_or(0)
-            )
-        })?;
-        if let Some(reply) = expected {
-            ensure!(
-                written == WIRE_BYTES,
-                "{name}: expected 48 bytes, got {written}"
-            );
-            let mut actual = [[0u8; 4]; 12];
-            self.memory
-                .read(&self.store, self.offset, actual.as_flattened_mut())?;
-            let actual = actual.map(u32::from_le_bytes);
-            ensure!(actual == reply, "{name}: unexpected reply {actual:?}");
-        } else {
-            ensure!(written == 0, "{name}: invalid request accepted");
-        }
-        Ok(())
-    }
-
-    fn run(&mut self) -> Result<()> {
-        // ABI v2. The signed coordinates are encoded as little-endian two's-complement words.
-        let x = (-320i32) as u32;
-        let neg = (-1i32) as u32;
-        let request = [48, 2, 17, 3, 41, 7, x, neg, 1, 15, 2, 0];
-        let reply = [48, 2, 17, 3, 41, 7, neg, x, 16, 3, 1, 0];
-        self.check("move and contact", request, 48, Some(reply))?;
-        self.check("short exchange", request, 47, None)?;
-        for (name, word, invalid) in [
-            ("length", 0, 47),
-            ("version", 1, 3),
-            ("owner", 2, 0),
-            ("generation", 3, 0),
-            ("sequence", 4, 0),
-            ("unknown grant", 5, 8),
-            ("no move grant", 5, 6),
-            ("no read grant", 5, 5),
-            ("no contact grant", 5, 3),
-            ("position", 6, 9001),
-            ("movement", 7, 2),
-            ("contact", 8, 2),
-            ("overflow", 9, u32::MAX),
-            ("hits", 10, 16),
-            ("reserved", 11, 1),
+fn exchanges(guest: Guest, profile: Profile) -> Result<()> {
+    let (mut guest, passed) = cases::run(guest)?;
+    let counts = passed.counts;
+    println!("CASES {}", passed.ids.join(" "));
+    println!(
+        "{} accepted, {} refused, {} recovered",
+        counts.accepted, counts.refused, counts.recovered
+    );
+    if profile == Profile::Dotnet {
+        // Check that rejected requests did not advance the managed counter.
+        for (query, name, expected) in [
+            (Query::Ticks, "wreck_managed_ticks", 51),
+            (Query::Proof, "wreck_managed_proof", 1),
+            (Query::Features, "wreck_managed_features", 0xffff),
         ] {
-            let mut bad = request;
-            bad[word] = invalid;
-            self.check(name, bad, 48, None)?;
+            let (answered, actual) = guest
+                .query(query)
+                .map_err(|fault| format_err!("{name} failed: {fault}"))?;
+            ensure!(
+                actual == expected,
+                "{name}: expected {expected:#x}, got {actual:#x}"
+            );
+            guest = answered;
         }
-        self.check(
-            "no grants",
-            [48, 2, 17, 3, 42, 0, 0, 0, 0, 16, 3, 0],
-            48,
-            Some([48, 2, 17, 3, 42, 0, 0, 0, 17, 3, 0, 0]),
-        )?;
-        self.check(
-            "resume",
-            [48, 2, 17, 3, 43, 3, 9000, 1, 0, 17, 3, 0],
-            48,
-            Some([48, 2, 17, 3, 43, 3, 1, 9000, 18, 3, 0, 0]),
-        )?;
-        if let Some(instance) = self.managed {
-            // Check that rejected requests did not advance the managed counter.
-            for (name, expected, fuel) in [
-                ("wreck_managed_ticks", 3, 1_000_000),
-                ("wreck_managed_proof", 1, 1_000_000),
-                ("wreck_managed_features", 0xffff, 1_200_000_000),
-            ] {
-                self.store.set_fuel(fuel)?;
-                let function = instance.get_typed_func::<(), u32>(&mut self.store, name)?;
-                let actual = function.call(&mut self.store, ())?;
-                ensure!(
-                    actual == expected,
-                    "{name}: expected {expected:#x}, got {actual:#x}"
-                );
-            }
-        }
-        Ok(())
     }
+    Ok(())
 }
 
 pub(crate) fn run(args: &[OsString]) -> Result<()> {
@@ -250,113 +49,162 @@ pub(crate) fn run(args: &[OsString]) -> Result<()> {
     );
     let bytes = super::read_limited(File::open(&args[1])?, super::MAX_INPUT_BYTES)?;
     let payload = if args.len() == 3 {
-        super::read_limited(File::open(&args[2])?, profile.limits().1)?
+        super::read_limited(File::open(&args[2])?, profile.payload_limit())?
     } else {
         Vec::new()
     };
-    let module = Module::from_binary(&engine()?, &bytes)?;
-    Fixture::open(&module, profile, &payload)?.run()?;
+    let runtime = Runtime::new()?;
+    let module = runtime.compile(&bytes)?;
+    exchanges(runtime.open(&module, profile, &payload)?, profile)?;
     println!("PASS  ABI v2 movement, permissions, malformed inputs and recovery");
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
+    use super::faults::{DIRECT_FUNCTIONS, GUEST, accept, compile, direct, fault, open};
     use super::*;
+    use crate::guest::{AdmissionError, Fault, OpenError};
+    use wasmtime::Trap;
 
-    fn compile(wat: &str) -> Module {
-        Module::new(&engine().unwrap(), wat).unwrap()
+    fn refusal(runtime: &Runtime, wat: &str, profile: Profile) -> Option<OpenError> {
+        let payload: &[u8] = if profile == Profile::Direct {
+            b""
+        } else {
+            b"x"
+        };
+        runtime.open(&compile(runtime, wat), profile, payload).err()
+    }
+
+    /// The imports passed and only the missing exports refused the module.
+    fn imports_admitted(refused: Option<OpenError>) -> bool {
+        matches!(
+            refused,
+            Some(OpenError::Admission(AdmissionError::Exports { .. }))
+        )
+    }
+
+    fn imports_refused(refused: Option<OpenError>, name: &str) -> bool {
+        matches!(
+            refused,
+            Some(OpenError::Admission(AdmissionError::Imports(message))) if message.contains(name)
+        )
     }
 
     #[test]
     fn direct_guests_cannot_import_host_functions() {
-        let module = compile(
-            r#"(module
-            (import "wasi_snapshot_preview1" "fd_close" (func (param i32) (result i32))))"#,
+        let runtime = Runtime::new().unwrap();
+        let wat = r#"(module
+            (import "wasi_snapshot_preview1" "fd_close" (func (param i32) (result i32))))"#;
+        assert_eq!(
+            refusal(&runtime, wat, Profile::Direct),
+            Some(OpenError::Admission(AdmissionError::Import(
+                "wasi_snapshot_preview1.fd_close".to_owned()
+            )))
         );
-        assert!(instantiate(&module, Profile::Direct).is_err());
-        assert!(instantiate(&module, Profile::Luau).is_ok());
+        assert!(imports_admitted(refusal(&runtime, wat, Profile::Luau)));
     }
 
     #[test]
     fn runtime_imports_are_limited_to_the_selected_profile() {
-        let module = compile(
-            r#"(module
-            (import "wasi_snapshot_preview1" "environ_get" (func (param i32 i32) (result i32))))"#,
-        );
-        assert!(instantiate(&module, Profile::Luau).is_err());
-        assert!(instantiate(&module, Profile::Dotnet).is_ok());
-        let other = compile(r#"(module (import "env" "other" (func)))"#);
-        assert!(instantiate(&other, Profile::Dotnet).is_err());
-    }
-
-    /// Opens a direct guest with these memory limits, export names and buffer address.
-    fn open(memory: &str, [buffer, exchange]: [&str; 2], address: u32) -> Result<Fixture> {
-        let module = compile(&format!(
-            r#"(module
-            (memory (export "memory") {memory})
-            (func (export "{buffer}") (result i32) i32.const {address})
-            (func (export "{exchange}") (param i32) (result i32) i32.const 0))"#,
+        let runtime = Runtime::new().unwrap();
+        let wat = r#"(module
+            (import "wasi_snapshot_preview1" "environ_get" (func (param i32 i32) (result i32))))"#;
+        assert!(imports_refused(
+            refusal(&runtime, wat, Profile::Luau),
+            "environ_get"
         ));
-        Fixture::open(&module, Profile::Direct, &[])
+        assert!(imports_admitted(refusal(&runtime, wat, Profile::Dotnet)));
+        let other = r#"(module (import "env" "other" (func)))"#;
+        assert!(imports_refused(
+            refusal(&runtime, other, Profile::Dotnet),
+            "other"
+        ));
     }
 
-    fn refused(guest: Result<Fixture>, reason: &str) {
-        let error = format!("{:#}", guest.err().expect("the guest was accepted"));
-        assert!(error.contains(reason), "expected {reason:?}, got {error:?}");
+    /// A direct guest with these memory limits and export names.
+    fn named(memory: &str, [buffer, exchange]: [&str; 2]) -> String {
+        let functions = format!(
+            r#"(func (export "{buffer}") (result i32) i32.const 1024)
+            (func (export "{exchange}") (param i32) (result i32) i32.const 0)"#
+        );
+        let memory = format!(r#"(memory (export "memory") {memory})"#);
+        direct("", &memory, &functions)
     }
 
     const NAMES: [&str; 2] = ["wreck_buffer", "wreck_exchange"];
 
     #[test]
     fn refuses_a_guest_with_other_export_names() {
-        open("1 1", NAMES, 1024).unwrap();
-        refused(
-            open("1 1", ["old_buffer", "old_exchange"], 1024),
-            "`wreck_buffer`",
-        );
-        refused(
-            open("1 1", ["wreck_buffer", "old_exchange"], 1024),
-            "`wreck_exchange`",
-        );
+        let runtime = Runtime::new().unwrap();
+        let refused = |memory, names| refusal(&runtime, &named(memory, names), Profile::Direct);
+        assert_eq!(refused("1 1", NAMES), None);
         // The name comes first, so an old guest with more memory reports it too.
-        refused(
-            open("17", ["old_buffer", "old_exchange"], 1024),
-            "`wreck_buffer`",
-        );
+        for (memory, names, absent) in [
+            ("1 1", ["old_buffer", "old_exchange"], "wreck_buffer"),
+            ("1 1", ["wreck_buffer", "old_exchange"], "wreck_exchange"),
+            ("17", ["old_buffer", "old_exchange"], "wreck_buffer"),
+        ] {
+            let refusal = refused(memory, names);
+            assert!(
+                matches!(
+                    &refusal,
+                    Some(OpenError::Admission(AdmissionError::Exports { missing, .. }))
+                        if missing.iter().any(|name| name == absent)
+                ),
+                "expected {absent} to be missing, got {refusal:?}"
+            );
+        }
     }
 
     #[test]
     fn direct_guests_declare_exactly_one_page() {
+        let runtime = Runtime::new().unwrap();
         for memory in ["0 1", "1", "1 2", "2 2", "17"] {
-            refused(open(memory, NAMES, 1024), "exactly one page");
+            let refusal = refusal(&runtime, &named(memory, NAMES), Profile::Direct);
+            assert!(
+                matches!(
+                    refusal,
+                    Some(OpenError::Admission(AdmissionError::Memory { .. }))
+                ),
+                "{memory}: {refusal:?}"
+            );
         }
     }
 
     #[test]
     fn rejects_excess_memory_and_incomplete_exchange_buffers() {
-        let module = compile("(module (memory 65))");
-        assert!(instantiate(&module, Profile::Direct).is_err());
-        open("1 1", NAMES, 65472).unwrap();
-        refused(open("1 1", NAMES, 65473), "invalid exchange buffer");
+        let runtime = Runtime::new().unwrap();
+        let large = direct("", r#"(memory (export "memory") 65 65)"#, DIRECT_FUNCTIONS);
+        assert_eq!(
+            refusal(&runtime, &large, Profile::Direct),
+            Some(OpenError::Admission(AdmissionError::Memory {
+                minimum: 65,
+                maximum: Some(65)
+            }))
+        );
+        let buffer_at = |offset: u32| {
+            let functions = format!(
+                r#"(func (export "wreck_buffer") (result i32) i32.const {offset})
+                (func (export "wreck_exchange") (param i32) (result i32) i32.const 0)"#
+            );
+            direct("", r#"(memory (export "memory") 1 1)"#, &functions)
+        };
+        assert_eq!(
+            refusal(&runtime, &buffer_at(65473), Profile::Direct),
+            Some(OpenError::InvalidBuffer)
+        );
+        assert_eq!(refusal(&runtime, &buffer_at(65472), Profile::Direct), None);
     }
 
     #[test]
     fn separate_stores_do_not_share_memory_or_fuel() {
-        let module = compile(
-            r#"(module
-            (memory (export "memory") 1)
-            (func (export "read") (result i32) i32.const 0 i32.load))"#,
-        );
-        let (mut a, first) = instantiate(&module, Profile::Direct).unwrap();
-        let (mut b, second) = instantiate(&module, Profile::Direct).unwrap();
-        let memory = first.get_memory(&mut a, "memory").unwrap();
-        memory.write(&mut a, 0, &[1]).unwrap();
-        let read_a = first.get_typed_func::<(), u32>(&mut a, "read").unwrap();
-        let read_b = second.get_typed_func::<(), u32>(&mut b, "read").unwrap();
-        assert_eq!(read_a.call(&mut a, ()).unwrap(), 1);
-        a.set_fuel(0).unwrap();
-        assert!(read_a.call(&mut a, ()).is_err());
-        assert_eq!(read_b.call(&mut b, ()).unwrap(), 0);
+        let runtime = Runtime::new().unwrap();
+        let module = compile(&runtime, GUEST);
+        let a = accept(open(&runtime, &module), 3, 1);
+        let a = accept(a, 3, 2);
+        let b = accept(open(&runtime, &module), 3, 1);
+        assert_eq!(fault(a, 2), Fault::Trap(Trap::OutOfFuel));
+        accept(b, 3, 2);
     }
 }

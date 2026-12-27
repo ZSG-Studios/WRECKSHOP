@@ -99,4 +99,4 @@ name is 5 to 127 ASCII bytes and ends in `.dll`. The entry assembly comes
 first and the rest follow in ordinal order. It refuses nonzero padding,
 trailing bytes, framework names and names that differ only by case.
 
-By default, the worker validates binary Wasm on stdin up to 64 MiB without executing it. The explicit `--check-addon` mode is a local test harness for the included examples. It limits fuel and memory, supplies only the [profile's imports](../game/runtime/addon-worker/src/check/wasi.rs) and gives the guest no filesystem or network access. The live Bevy host, addon distribution and server permission policy remain separate integration work.
+By default, the worker validates binary Wasm on stdin up to 64 MiB without executing it. The explicit `--check-addon` mode is a local test harness for the included examples. It limits fuel, time and memory, supplies only the [profile's imports](../game/runtime/addon-worker/src/guest/wasi.rs) and gives the guest no filesystem or network access. The live Bevy host, addon distribution and server permission policy remain separate integration work.

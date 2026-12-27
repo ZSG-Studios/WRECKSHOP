@@ -1,6 +1,9 @@
 #[path = "../../bindings/mod.rs"]
 mod bindings;
 mod check;
+mod guest;
+#[cfg(test)]
+mod unwind;
 
 use std::io::{self, Read};
 use wasmtime::{Engine, Module};

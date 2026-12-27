@@ -616,6 +616,15 @@ Use the [regression cases](#lessons-carried-from-egp-wasm) and these EGP limits 
 
 These are limits, not measured memory use. C# has no 2 MiB requirement or target ([D-14](decisions.md)). Measure and report its real memory use.
 
+The worker's development check allows 100 epochs for a warm call and 1,000 for
+C# startup, so a busy machine does not fail a healthy call. These are check
+limits only. The gameplay limits are set at LIVE-01.
+
+Wasm GC is off, so a guest has no second heap for GC types. Exceptions stay on
+for Luau. Wasmtime keeps their objects in a heap outside linear memory, which
+the store limit bounds separately, so a guest can hold up to one more memory
+limit there. This is a known limit.
+
 ### Lessons carried from EGP-Wasm
 
 EGP-Wasm solved these problems in a C++ test host. It is the behavior
