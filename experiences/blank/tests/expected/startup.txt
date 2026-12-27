@@ -5,3 +5,5 @@ server none
 session entered
 session left
 remaining 0
+tasks unfinished 0
+tasks local to workers unknown

@@ -5,8 +5,16 @@ use bevy::{
     ecs::{entity_disabling::Disabled, query::Allow},
     prelude::*,
     state::app::StatesPlugin,
+    tasks::{AsyncComputeTaskPool, ComputeTaskPool, IoTaskPool, TaskPool},
 };
-use std::path::Path;
+use std::{
+    path::Path,
+    thread,
+    time::{Duration, Instant},
+};
+
+/// How long tasks may take to end after the session before they count as left over.
+const TASK_LIMIT: Duration = Duration::from_secs(5);
 
 /// What happened, in order. Each line is printed at once, so a refused start
 /// prints none and a repeated entry or exit shows up.
@@ -27,7 +35,65 @@ pub fn run(packages: &Path, experience: &str) -> Result<(), String> {
     crate::app_result(
         session_app(selection).run(),
         &format!("experience {experience}: the session"),
-    )
+    )?;
+    require_idle(
+        &[
+            ("compute", ComputeTaskPool::get()),
+            ("async compute", AsyncComputeTaskPool::get()),
+            ("IO", IoTaskPool::get()),
+        ],
+        TASK_LIMIT,
+    )?;
+    println!("tasks unfinished 0");
+    println!("tasks local to workers unknown");
+    Ok(())
+}
+
+/// Waits until no pool has an unfinished task, or names the pools that still do.
+/// A task of the current thread counts for every pool. One that a worker started
+/// on its own thread is not seen.
+///
+/// Two clean passes in a row are needed, because a task can hand work to a pool
+/// that was already checked.
+fn require_idle(pools: &[(&str, &TaskPool)], limit: Duration) -> Result<(), String> {
+    let deadline = Instant::now() + limit;
+    let mut clean = 0;
+    loop {
+        let expired = Instant::now() >= deadline;
+        run_local_tasks(pools);
+        let busy: Vec<_> = pools
+            .iter()
+            .filter(|(_, pool)| !pool.is_idle())
+            .map(|(name, _)| *name)
+            .collect();
+        if busy.is_empty() {
+            clean += 1;
+            if clean == 2 {
+                return Ok(());
+            }
+            continue;
+        }
+        if expired {
+            return Err(format!(
+                "tasks unfinished after {limit:?} in: {}",
+                busy.join(", ")
+            ));
+        }
+        clean = 0;
+        thread::sleep(Duration::from_millis(1));
+    }
+}
+
+/// Tasks of the current thread advance only when it runs them. The app did that
+/// on every update and has stopped. The bound matches Bevy's own.
+fn run_local_tasks(pools: &[(&str, &TaskPool)]) {
+    for (_, pool) in pools {
+        pool.with_local_executor(|executor| {
+            for _ in 0..100 {
+                executor.try_tick();
+            }
+        });
+    }
 }
 
 /// No guest host exists before LIVE-01. Starting such an experience without its
@@ -123,6 +189,8 @@ fn finish(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use bevy::tasks::TaskPoolBuilder;
+    use std::{future::pending, sync::mpsc};
 
     fn blank_app() -> App {
         session_app(Selection {
@@ -201,5 +269,54 @@ mod tests {
         let (exit, lines) = finish_session(app);
         assert_eq!(exit, AppExit::error());
         assert_eq!(lines.last().map(String::as_str), Some("remaining 1"));
+    }
+
+    const SHORT: Duration = Duration::from_millis(100);
+
+    fn small_pool() -> TaskPool {
+        TaskPoolBuilder::new().num_threads(2).build()
+    }
+
+    #[test]
+    fn an_unfinished_worker_task_is_found() {
+        let (left, clean) = (small_pool(), small_pool());
+        let pools = [("left", &left), ("clean", &clean)];
+        let task = left.spawn(pending::<()>());
+        assert_eq!(
+            require_idle(&pools, SHORT).unwrap_err(),
+            "tasks unfinished after 100ms in: left"
+        );
+
+        drop(task);
+        assert_eq!(require_idle(&pools, TASK_LIMIT), Ok(()));
+    }
+
+    #[test]
+    fn an_unfinished_main_thread_task_is_found() {
+        let (first, second) = (small_pool(), small_pool());
+        let pools = [("first", &first), ("second", &second)];
+        let task = first.spawn_local(pending::<()>());
+        assert_eq!(
+            require_idle(&pools, SHORT).unwrap_err(),
+            "tasks unfinished after 100ms in: first, second"
+        );
+
+        drop(task);
+        assert_eq!(require_idle(&pools, TASK_LIMIT), Ok(()));
+    }
+
+    #[test]
+    fn a_task_that_ends_within_the_limit_passes() {
+        let pool = small_pool();
+        let (release, wait) = mpsc::channel::<()>();
+        pool.spawn(async move { wait.recv() }).detach();
+        assert!(!pool.is_idle());
+
+        let releaser = thread::spawn(move || {
+            thread::sleep(SHORT);
+            drop(release);
+        });
+        assert_eq!(require_idle(&[("test", &pool)], TASK_LIMIT), Ok(()));
+        releaser.join().unwrap();
     }
 }

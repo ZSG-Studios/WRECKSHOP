@@ -62,7 +62,7 @@
         @{ Id = 'movement-abi-v2'; State = 'current'; Runner = 'worker'; Abi = 2; Cases = @('shared-worker-fixture') }
         # Negative controls run by 'layout' (tools/tests/discovery.ps1).
         @{ Id = 'discovery'; State = 'current'; Runner = 'script'; Cases = @('positive-control', 'extra-member-undeclared', 'extra-member-declared', 'missing-member', 'package-moved-declared', 'package-moved-undeclared', 'second-suite-declared', 'second-suite-undeclared', 'unknown-suite', 'missing-suite', 'missing-source', 'omitted-language', 'duplicate-package', 'duplicate-case', 'unreadable-manifest', 'changed-experience', 'pending-member-early', 'unknown-addon-cli', 'member-single-quoted', 'member-path-dependency', 'member-renamed', 'empty-source', 'validation-extra-key', 'extra-source', 'extra-tests-file', 'duplicate-record', 'commands-drift', 'checks-drift', 'test-expected-run', 'test-listed-should-panic', 'test-ignored-extra', 'test-should-panic-extra', 'test-doc-extra', 'test-shared-name', 'test-total-mismatch', 'catalog-step-failure', 'receipt-missing-tool', 'check-missing-target', 'stale-report', 'diff-unicode-name', 'diff-git-failure', 'result-duplicate', 'result-missing', 'result-unexpected', 'result-none', 'changed-package-input', 'changed-shared-input', 'unrelated-change', 'runtime-key-refresh', 'unknown-package-language', 'layout-inputs-stale', 'stale-failed-receipt', 'catalog-nonzero-exit') }
-        # CORE-00: 18 pass, 19 refused, 5 controls. S0-8, its review and S0-7-protections.
+        # CORE-00, from S0-8, its review and S0-7-protections. These lists are the only count.
         @{ Id = 'startup'; State = 'current'; Check = 'CORE-00'; Runner = 'startup'
            Pass = @('blank', 'catalog-list', 'catalog-movement', 'catalog-movement-rust', 'catalog-movement-c', 'catalog-movement-cpp', 'catalog-movement-zig', 'catalog-movement-odin', 'catalog-movement-c3', 'catalog-movement-assemblyscript', 'catalog-movement-csharp', 'catalog-movement-luau', 'catalog-movement-javascript', 'catalog-movement-typescript', 'catalog-elsewhere', 'catalog-blank', 'no-guest-runtime', 'manifest-at-limit')
            Refused = @('unknown-experience', 'unknown-mode', 'empty-mode', 'missing-mode', 'mode-mismatch', 'absent-addon', 'undeclared-addon', 'unused-addon', 'wrong-realm', 'missing-profile', 'reserved-id', 'duplicate-id', 'guest-required', 'missing-argument', 'unknown-argument', 'catalog-unknown', 'catalog-blank-elsewhere', 'manifest-oversized', 'linked-package')
@@ -113,6 +113,9 @@
             'runtime::startup::tests::session_is_entered_and_left_once'
             'runtime::startup::tests::one_session_exists_while_open_and_none_after'
             'runtime::startup::tests::a_leaked_session_entity_is_counted'
+            'runtime::startup::tests::an_unfinished_worker_task_is_found'
+            'runtime::startup::tests::an_unfinished_main_thread_task_is_found'
+            'runtime::startup::tests::a_task_that_ends_within_the_limit_passes'
         )
         wreckshop_worker = @(
             'tests::accepts_an_empty_wasm_module'

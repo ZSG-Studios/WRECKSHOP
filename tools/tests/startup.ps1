@@ -297,7 +297,7 @@ $cases = [ordered]@{
             Edit-Package "$movement/$file" 'addons = ["movement-rust"]' 'addons = []'
         }
         $result = Invoke-Wreckshop '--startup', $packages, 'movement'
-        Assert-None (Test-Startup $result 'movement' (@('loaded movement') + $expectedStartup[1..6]))
+        Assert-None (Test-Startup $result 'movement' (@('loaded movement') + $expectedStartup[1..($expectedStartup.Count - 1)]))
         $problems = @(Test-Startup $result 'blank' $expectedStartup)
         if ($problems[0] -cne 'loaded movement, requested blank') { throw "Not caught: $($problems -join "`n")" } }
     'leftover-process' = {
