@@ -394,7 +394,7 @@ undeclared access. A lost compiler worker fails the request.
 | Post-processing | Declare color, depth, motion and history inputs per view. Reject cycles, hidden surfaces and cross-view leaks. |
 | Compute | Check every accessible resource, workgroup size, dispatch product, pass total, indirect work and combined limit before recording. Cover cancellation and exhaustion. |
 
-**Operations and results.** All eleven adapters offer the same operations
+**Operations and results.** All nine adapters offer the same operations
 with scoped handles and typed errors. No guest receives descriptors,
 pointers, raw live compilation or unrestricted frames. Resolve the exact
 provider, ID, parameter layout, policy and device generation, and reject

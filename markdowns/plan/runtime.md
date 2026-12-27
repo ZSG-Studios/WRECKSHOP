@@ -426,12 +426,12 @@ and restoration. Daybreak reviews this path.
 
 ### Keep the existing movement ABI
 
-The [C header](../../sdk/abi/abi.h) describes two 48-byte records, each twelve little-endian 32-bit words in a 64-byte private exchange region. Keep these v2 records and their behavior for all eleven fixtures. The [Rust bridge](../../addons/rust/movement/shared/src/bridge.rs) expects nonzero owner, generation and sequence, an X coordinate from −9000 to 9000 mm, direction −1, 0 or 1 and a begin-contact bit. Keep reserved words zero and counters within range.
+The [C header](../../sdk/abi/abi.h) describes two 48-byte records, each twelve little-endian 32-bit words in a 64-byte private exchange region. Keep these v2 records and their behavior for all nine fixtures. The [Rust bridge](../../addons/rust/movement/shared/src/bridge.rs) expects nonzero owner, generation and sequence, an X coordinate from −9000 to 9000 mm, direction −1, 0 or 1 and a begin-contact bit. Keep reserved words zero and counters within range.
 
 **Prefix.** The current code still exports `egp_buffer` and `egp_exchange`.
 Under [D-15](decisions.md) Shared renames every `egp_` symbol to `wreck_` in
 one change across the header, host, worker, guests and tests. It follows
-N0-REG and precedes the 0B-REF Rust subset. Rebuild all eleven guests and keep
+N0-REG and precedes the 0B-REF Rust subset. Rebuild all nine guests and keep
 no old alias. The record bytes and meaning stay the same.
 
 The guest echoes direction, observed X and granted actions, advances a step counter and acknowledges contacts. It does not compute a world pose. The host maps a valid direction to a bounded lane step and owns collision response. For a reproducible first trace try 10 mm per tick at 60 Hz, stopping at the lane ends. Test the limits and both signs. Document the chosen stride in the fixture. Do not add fields to v2 to carry session, tick, target or multi-command data. Correlate them in the host exchange.
@@ -485,7 +485,7 @@ removal and recovery.
 
 **Memory measurement.** For each language, run the same workload per owner at every active store count from 1 through 16. Touch private state and record steady and peak private commit across the host and all workers at each count. Report incremental bytes per store as `(steady bytes at 16 − steady bytes at 1) / 15`. Compare matching platforms and profiles. Record cold and warm conditions, mixed sessions, parked state and wake cost separately.
 
-**Language scope.** Keep Rust, C, C++, Zig, Odin, C3 and AssemblyScript direct guests. Keep C# on managed .NET 11 Mono WASI, Luau on its guest interpreter, JavaScript on QuickJS and TypeScript compiled to JavaScript for that runtime. Test every package independently. Qualify actual SDK behavior, cold and warm starts, park and wake, recovery and live instance scaling for each advertised language. A shared runtime download alone cannot prove a shared memory saving.
+**Language scope.** Keep Rust, C, C++, Zig, Odin, C3 and AssemblyScript direct guests, C# on managed .NET 11 Mono WASI and Luau on its guest interpreter. Test every package independently. Qualify actual SDK behavior, cold and warm starts, park and wake, recovery and live instance scaling for each advertised language. A shared runtime download alone cannot prove a shared memory saving.
 
 **Replication.** Default fields to local. Declare authority, recipients, precision, cadence, priority, history and prediction separately. Register these contracts through Lightyear and its Replicon backend. Provide a byte and history estimate. Give control and acknowledgements priority over bulk state, downloads and transient voice. A baseline includes visible cells, entities, constraints, ownership, active tools and animation. Bound deltas until acknowledgement. Discard obsolete views on relevance or role changes. Test idle clients, loss of history and resync.
 
@@ -522,7 +522,7 @@ player's input and aim are two further rights. Using a contract on one's own
 creature grants no read of its fields or of another target. Hide private tags
 from interaction prompts and query results. Verify each denial separately.
 
-**Reading a hinge angle** · [Proposed SDK calls in all eleven languages](abi.md#reading-a-hinge-angle)
+**Reading a hinge angle** · [Proposed SDK calls in all nine languages](abi.md#reading-a-hinge-angle)
 
 1. Give the Rust physics module sole ownership of the read through the Rapier bindings. Use the existing Bevy plugin or a thin adapter for any missing integration. Pure tool functions can run without a plugin.
 2. In headless Bevy, rotate a known hinge and verify the signed angle in radians after physics writeback. Check that a removed hinge returns a stale-handle result.
@@ -556,16 +556,16 @@ Use the declared rounding and overflow rules, rejecting nonfinite results. Reche
 
 1. Under N2 use the staged SDK to execute independently built guests through
    the real loader and worker. Start with Rust, then C++, managed C# and
-   Luau, then the remaining seven languages. Compare the same live read,
+   Luau, then the remaining five languages. Compare the same live read,
    accepted change, refusal and recovery. Extend coverage as services land.
 2. For each public SDK operation run [self-testing Wasm packages](sdk-tests.md#two-independent-verdicts)
-   in all eleven languages and applicable contexts. Compare internal
+   in all nine languages and applicable contexts. Compare internal
    assertions with independent observations of Bevy state, peers, durable
    effects or device output. Check both against separately authored results.
    A false pass with no effect must fail externally. Report a pre-start
    refusal by its diagnostic, zero starts and zero effects. Exercise editor
    operations in the authoring host and verify their absence in gameplay.
-3. Separately record all 121 language and [exercise](acceptance.md#creator-exercises)
+3. Separately record all 99 language and [exercise](acceptance.md#creator-exercises)
    pairs. Include an initial scene, rights, providers, trace, expected
    events, a denied variation and a guide. Test as a game and independent
    addon where applicable. Repeat in preview, standalone and networked play.
@@ -596,7 +596,7 @@ is admitted. First-party fixtures in earlier stages earn no isolation pass.
 2. **Run.** Separate owner stores, grants, memory, clocks, random state and failure accounting. Bound compilation, messages, resident data, compute, requested native work, expansion, network and GPU use per owner and in aggregate. Track active work and deadlines independently of fuel. Request cancellation of overdue work and reconcile pending commits. Multiple independent owners must keep making progress.
 3. **Recover.** Discard incomplete guest proposals and expire their incarnation. Reconcile unresolved durable requests. Reconstruct from declared records. Keep required guards unavailable until restored. Repeated failure returns the user to a safe menu or the operator to maintenance. Do not substitute in-process gameplay. Rebuild guest caches from authoritative state in a fresh instance. Only preview may reload a validated dependency group in place.
 4. **Measure.** Replay all eight scalar masks and boundary cases, then compare any separate grouped protocol at widths 1, 4 and 16. For pure transitions trial sixteen logical owners with two live stores and at most one cold wake per frame. Renew generations on wake. Stateful interpreters, closures and managed heaps stay resident until a distinct state migration proves equivalent behavior.
-5. **Demonstrate.** Keep one reproducible eleven-language 3D scene with declared owner and body counts. Compare interactive, headless, finite and GPU results from the same inputs. Include reset, contact, skips and four distinct views of behavior, startup, timing and live memory. Record missing counters. Preserve the original seven- and eight-owner counts only as separate comparisons.
+5. **Demonstrate.** Keep one reproducible nine-language 3D scene with declared owner and body counts. Compare interactive, headless, finite and GPU results from the same inputs. Include reset, contact, skips and four distinct views of behavior, startup, timing and live memory. Record missing counters. Preserve the original seven- and eight-owner counts only as separate comparisons.
 
 ### Managed guest checks
 
@@ -629,7 +629,7 @@ and a passing check of equal strength. Nothing here depends on the local
 reference folder being present.
 
 **Language rule.** Write the platform, host, worker and their tests in Rust.
-C and C++ remain only as creator languages, inside the Mono, QuickJS and Luau
+C and C++ remain only as creator languages, inside the Mono and Luau
 interpreters, in the smallest shim their APIs require and in
 [confirmed native libraries](libraries.md#selection-order).
 
@@ -679,7 +679,7 @@ check and still needs:
 The Odin and C3 builds also set no explicit memory maximum. Prove each result
 declares the required limit or set it.
 
-**Inherited adapters.** The Mono, QuickJS and Luau files in `sdk/runtimes/`
+**Inherited adapters.** The Mono and Luau files in `sdk/runtimes/`
 and the .NET packing scripts closely match EGP-Wasm. Treat them as inherited
 fixtures. R0 records a decision for each one: rewrite it in Rust after a
 short trial, or keep a small C or C++ shim and name the interpreter API that
@@ -878,7 +878,7 @@ Fire a predicted shot from the moving platform and reconcile it without
 touching live physics. Repeat with a missing dependency and a guest without
 replay support.
 Require a fresh baseline for the incomplete set and continued authoritative
-play for the latter. Run the applicable cases across all eleven languages. Use the [two SDK verdicts](sdk-tests.md#two-independent-verdicts)
+play for the latter. Run the applicable cases across all nine languages. Use the [two SDK verdicts](sdk-tests.md#two-independent-verdicts)
 to compare guest reports with independent world and peer observations.
 
 Start with a local player connected to a distinct server world for the

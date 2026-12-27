@@ -8,17 +8,15 @@ use std::{
     process,
 };
 
-const LANGUAGES: [&str; 11] = [
+const LANGUAGES: [&str; 9] = [
     "assemblyscript",
     "c",
     "c3",
     "cpp",
     "csharp",
-    "javascript",
     "luau",
     "odin",
     "rust",
-    "typescript",
     "zig",
 ];
 
@@ -189,7 +187,7 @@ fn distinct_realms_cover_only_declared_and_available_addons() {
 fn movement_resolves_both_realms_and_all_language_variants() {
     let catalog = Catalog::builtin().unwrap();
     assert_eq!(catalog.experiences.len(), 1);
-    assert_eq!(catalog.addons.len(), 11);
+    assert_eq!(catalog.addons.len(), 9);
     assert_eq!(
         catalog.describe(Some("movement")).unwrap(),
         "experience movement 0.1.0 | mode movement | client and server: movement-rust"
@@ -206,10 +204,16 @@ fn movement_resolves_both_realms_and_all_language_variants() {
         catalog.describe(Some("movement-unknown")).unwrap_err(),
         "unknown builtin: movement-unknown"
     );
+    for id in ["movement-javascript", "movement-typescript"] {
+        assert_eq!(
+            catalog.describe(Some(id)).unwrap_err(),
+            format!("unknown builtin: {id}")
+        );
+    }
 }
 
 #[test]
-fn catalog_lists_the_twelve_frozen_lines() {
+fn catalog_lists_the_ten_frozen_lines() {
     assert_eq!(
         Catalog::builtin().unwrap().describe(None).unwrap(),
         "movement\n\
@@ -218,11 +222,9 @@ fn catalog_lists_the_twelve_frozen_lines() {
          movement-c3\n\
          movement-cpp\n\
          movement-csharp\n\
-         movement-javascript\n\
          movement-luau\n\
          movement-odin\n\
          movement-rust\n\
-         movement-typescript\n\
          movement-zig"
     );
 }

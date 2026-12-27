@@ -37,10 +37,6 @@ pub(super) fn attach(linker: &mut Linker<Guest>, profile: Profile) -> Result<()>
     linker.func_wrap(WASI, "fd_close", |_: u32| BADF)?;
     linker.func_wrap(WASI, "fd_seek", |_: u32, _: u64, _: u32, _: u32| BADF)?;
     linker.func_wrap(WASI, "fd_write", |_: u32, _: u32, _: u32, _: u32| BADF)?;
-    if profile == Profile::QuickJs {
-        return Ok(());
-    }
-
     linker.func_wrap(WASI, "fd_fdstat_get", |_: u32, _: u32| BADF)?;
     if profile == Profile::Luau {
         return Ok(());
