@@ -99,7 +99,7 @@ function Assert-TestRun([string] $Copy, [string] $Old, [string[]] $New, [string]
 function Add-ToWorkerBlock([string] $Copy, [string] $Line) {
     $last = 'test check::tests::separate_stores_do_not_share_memory_or_fuel ... ok'
     Edit-WorkerBlock $Copy $last "$last`n$Line"
-    Edit-WorkerBlock $Copy 'running 61 tests' 'running 62 tests'
+    Edit-WorkerBlock $Copy 'running 63 tests' 'running 64 tests'
 }
 
 # Binaries can share a count line: "6 passed;" is also the end of "16 passed;".
@@ -115,6 +115,46 @@ function Edit-WorkerBlock([string] $Copy, [string] $Old, [string] $New) {
 # What a failed control saw, so a failure that does not repeat still explains itself.
 function Format-Run($Run) {
     return "exit $($Run.Exit)`nreceipt $($Run.Receipt | ConvertTo-Json -Depth 8 -Compress)`n$($Run.Output)"
+}
+
+# A launcher whose stand-in builder leaves a receipt and a worker log per guest, both ready to edit.
+function New-AbiLauncher([string] $Copy) {
+    New-Launcher $Copy
+    $text = Get-Content -LiteralPath "$Copy/tools/stub-test.txt" -Raw
+    Set-Content -LiteralPath "$Copy/tools/stub-test.txt" -Value $text.Substring($text.LastIndexOf('     Running ')) -NoNewline
+    [void][IO.Directory]::CreateDirectory("$Copy/tools/stub-guests")
+    $wire = @(1..16 | ForEach-Object { "V$_" }) + @(1..35 | ForEach-Object { "R$_" })
+    foreach ($package in (Get-Inventory).Packages | Where-Object State -eq 'current') {
+        Set-Content -LiteralPath "$Copy/tools/stub-guests/$($package.Id).log" -Value @(
+            "CASES $($wire -join ' ')", '16 accepted, 35 refused, 35 recovered')
+    }
+    Set-Content -LiteralPath "$Copy/tools/addons/build.ps1" -Value @'
+function Build-Addons($Packages, $Targets, $Inventory, [switch] $Verify) {
+    foreach ($package in $Packages) {
+        $log = "$PSScriptRoot/../stub-guests/$($package.Id).log"
+        if (!(Test-Path -LiteralPath $log)) { continue }
+        $paths = Get-RunPaths $package.Path
+        $receipt = New-RunReceipt $package.Path $launcherInvocation
+        $receipt.result = 'pass'
+        $receipt.exitCode = 0
+        if ((Get-Content -LiteralPath $log -Raw) -clike 'broken*') { $receipt.result = 'fail'; $receipt.error = 'wreckshop-worker.exe failed with code 1' }
+        [void][IO.Directory]::CreateDirectory($paths.logs)
+        Copy-Item -LiteralPath $log -Destination "$($paths.logs)/test.log"
+        Write-RunReceipt $paths $receipt
+        [ordered]@{ addon = $package.Id; result = $receipt.result }
+    }
+}
+'@
+}
+
+# Runs 'abi' and requires exactly these problems, or a pass when there are none.
+function Assert-AbiRun([string] $Copy, [string[]] $Problems) {
+    $run = Invoke-Launcher $Copy 'game/runtime/addon-worker/abi' 'abi'
+    if ([bool]$run.Exit -ne [bool]$Problems -or $run.Receipt.result -cne $(if ($Problems) { 'fail' } else { 'pass' })) {
+        throw "wrong verdict: $(Format-Run $run)"
+    }
+    Assert-Findings @("$($run.Receipt.error)" -split "`n") $Problems
+    return $run.Receipt
 }
 
 function Edit-File([string] $Path, [string] $Old, [string] $New) {
@@ -278,14 +318,14 @@ $cases = [ordered]@{
     'test-ignored-extra' = { param($copy)
         New-Launcher $copy
         Add-ToWorkerBlock $copy 'test tests::sneaky ... ignored'
-        Edit-WorkerBlock $copy '61 passed; 0 failed; 0 ignored' '61 passed; 0 failed; 1 ignored'
+        Edit-WorkerBlock $copy '63 passed; 0 failed; 0 ignored' '63 passed; 0 failed; 1 ignored'
         $run = Invoke-Launcher $copy 'workspace/test' 'test'
         if (!$run.Exit -or !"$($run.Receipt.error)".Contains('results: ignored case wreckshop_worker: tests::sneaky') -or
             $run.Receipt.skipped[0].reason -ne 'missing: Cargo printed no reason') { throw "passed or unexplained: $(Format-Run $run)" } }
     'test-should-panic-extra' = { param($copy)
         New-Launcher $copy
         Add-ToWorkerBlock $copy 'test tests::boom - should panic ... ok'
-        Edit-WorkerBlock $copy '61 passed;' '62 passed;'
+        Edit-WorkerBlock $copy '63 passed;' '64 passed;'
         $run = Invoke-Launcher $copy 'workspace/test' 'test'
         if (!$run.Exit -or !"$($run.Receipt.error)".Contains('results: unexpected case wreckshop_worker: tests::boom')) { throw $run.Output } }
     'test-doc-extra' = { param($copy)
@@ -301,11 +341,11 @@ $cases = [ordered]@{
         }
         New-Launcher $copy
         Add-ToWorkerBlock $copy 'test tests::same ... ok'
-        Edit-WorkerBlock $copy '61 passed;' '62 passed;'
+        Edit-WorkerBlock $copy '63 passed;' '64 passed;'
         $run = Invoke-Launcher $copy 'workspace/test' 'test'
         if (!$run.Exit -or !"$($run.Receipt.error)".Contains('results: missing case wreckshop: tests::same')) { throw $run.Output } }
     'test-total-mismatch' = { param($copy)
-        Assert-TestRun $copy '61 passed;' '62 passed;' 'results: wreckshop_worker lists 61 tests, Cargo announced 61 and totalled 62' }
+        Assert-TestRun $copy '63 passed;' '64 passed;' 'results: wreckshop_worker lists 63 tests, Cargo announced 63 and totalled 64' }
     'catalog-arguments' = { param($copy)
         New-Launcher $copy
         $run = Invoke-Launcher $copy 'workspace/test' 'test'
@@ -514,6 +554,61 @@ function Start-DiskSampler([string] $Path) {
         if ($changed[2] -cne $before[2]) { throw 'The managed runtime does not consume abi.h.' }
         [IO.File]::WriteAllBytes($header, $original)
         if ((@(& $keys) -join ',') -cne ($before -join ',')) { throw 'Restoring the header did not restore the key.' } }
+    'abi-expected-run' = { param($copy, $inventory)
+        New-AbiLauncher $copy
+        $receipt = Assert-AbiRun $copy @()
+        # 51 cases in each guest, then the 35 worker cases: N1-8, A1-3, B1-6, C1-6, D1-7, E1-4 and K1.
+        $guests = @($inventory.Packages | Where-Object State -eq 'current').Count
+        $counts = $receipt.counts
+        if ($counts.guests -ne $guests -or $counts.expected -ne 51 * $guests + 35 -or $counts.passed -ne $counts.expected -or
+            @($receipt.guests).Count -ne $guests -or @($receipt.guests.log).Where({ $_ })) { throw ($receipt | ConvertTo-Json -Depth 6) } }
+    'abi-case-missing' = { param($copy)
+        New-AbiLauncher $copy
+        Edit-File "$copy/tools/stub-guests/movement-c.log" ' R3 ' ' '
+        [void](Assert-AbiRun $copy 'results: missing case movement-c: R3') }
+    'abi-case-extra' = { param($copy)
+        New-AbiLauncher $copy
+        Edit-File "$copy/tools/stub-guests/movement-luau.log" ' R35' ' R35 R36'
+        [void](Assert-AbiRun $copy 'results: unexpected case movement-luau: R36') }
+    'abi-case-repeated' = { param($copy)
+        New-AbiLauncher $copy
+        Edit-File "$copy/tools/stub-guests/movement-zig.log" ' V8 ' ' V8 V8 '
+        [void](Assert-AbiRun $copy 'results: duplicate case movement-zig: V8') }
+    'abi-case-reordered' = { param($copy)
+        New-AbiLauncher $copy
+        Edit-File "$copy/tools/stub-guests/movement-csharp.log" ' R4 R5 ' ' R5 R4 '
+        [void](Assert-AbiRun $copy 'results: movement-csharp ran R5 where R4 belongs') }
+    'abi-list-missing' = { param($copy)
+        New-AbiLauncher $copy
+        Set-Content -LiteralPath "$copy/tools/stub-guests/movement-cpp.log" -Value '16 accepted, 35 refused, 35 recovered'
+        [void](Assert-AbiRun $copy 'results: movement-cpp printed 0 case lists') }
+    'abi-totals-changed' = { param($copy)
+        New-AbiLauncher $copy
+        Edit-File "$copy/tools/stub-guests/movement-odin.log" '35 recovered' '34 recovered'
+        [void](Assert-AbiRun $copy 'results: movement-odin did not report 16 accepted, 35 refused, 35 recovered') }
+    'abi-guest-not-run' = { param($copy)
+        New-AbiLauncher $copy
+        Remove-Item -LiteralPath "$copy/tools/stub-guests/movement-c3.log"
+        $receipt = Assert-AbiRun $copy 'results: missing case movement-c3'
+        if (($receipt.guests | Where-Object addon -ceq 'movement-c3').result -cne 'not run') { throw 'The receipt hides the guest.' } }
+    'abi-guest-failed' = { param($copy)
+        New-AbiLauncher $copy
+        Set-Content -LiteralPath "$copy/tools/stub-guests/movement-rust.log" -Value 'broken', 'Error: R7: the guest accepted it'
+        [void](Assert-AbiRun $copy 'results: movement-rust fail: Error: R7: the guest accepted it') }
+    'abi-worker-case-missing' = { param($copy)
+        # The name is gone from the list too, so only the frozen case ID can show the gap.
+        Edit-File "$copy/tools/tests/expected.psd1" "            'check::faults::c6_a_looping_load_ends_on_its_own_budget'`n" ''
+        New-AbiLauncher $copy
+        $gone = 'test check::faults::c6_a_looping_load_ends_on_its_own_budget ... ok'
+        $stub = "$copy/tools/stub-test.txt"
+        Set-Content -LiteralPath $stub -Value (@(Get-Content -LiteralPath $stub) -cne $gone)
+        Edit-File $stub 'running 63 tests' 'running 62 tests'
+        Edit-File $stub '63 passed;' '62 passed;'
+        [void](Assert-AbiRun $copy 'results: missing case C6') }
+    'abi-worker-case-extra' = { param($copy)
+        Edit-File "$copy/tools/tests/expected.psd1" "'E4', 'K1')" "'E4')"
+        New-AbiLauncher $copy
+        [void](Assert-AbiRun $copy 'results: unexpected case K1') }
 }
 
 $executed = @()

@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('setup','doctor','list','build','test','addons','check','check-addon','website','layout','stale')]
+    [ValidateSet('setup','doctor','list','build','test','addons','check','check-addon','website','layout','abi','stale')]
     [string] $Command = 'list',
     [Parameter(Position = 1)]
     [string] $Addon,
@@ -20,7 +20,7 @@ param(
 $ErrorActionPreference = 'Stop'
 if ($Command -in 'setup','doctor','list' -and
     ($PSBoundParameters.ContainsKey('KeepRuns') -or $PSBoundParameters.ContainsKey('RunLabel'))) {
-    throw '-KeepRuns and -RunLabel apply to build, test, addons, check, check-addon, website or layout.'
+    throw '-KeepRuns and -RunLabel apply to build, test, addons, check, check-addon, website, layout or abi.'
 }
 $launcherInvocation = @('tools/wreckshop.ps1', $Command)
 if ($Steam) {
@@ -212,7 +212,7 @@ function Invoke-LauncherRetention {
 
 $startedAt = [DateTime]::UtcNow
 $isAddonRun = $Command -in 'addons','check'
-if ($isAddonRun -and !$IsWindows) { throw 'The addon toolchain currently targets Windows x64.' }
+if (($isAddonRun -or $Command -eq 'abi') -and !$IsWindows) { throw 'The addon toolchain currently targets Windows x64.' }
 if ($isAddonRun) {
     # A language the catalog lacks stays expected, so its package fails instead of vanishing.
     $requested = if ($Language) { @($targets.Id) } else { @($inventory.Languages) }
@@ -224,6 +224,7 @@ $subjects = if ($isAddonRun) {
     foreach ($addonPackage in $addonPackages) { $addonPackage.Path }
 } elseif ($Command -eq 'website') { 'website/build' }
 elseif ($Command -eq 'layout') { 'workspace/discovery' }
+elseif ($Command -eq 'abi') { 'game/runtime/addon-worker/abi', 'game/runtime/addon-worker/build' + $addonPackages.Path }
 else { "workspace/$Command" }
 $runId = New-RunId $startedAt $subjects -Label $RunLabel
 $diskSampler = Start-DiskSampler $root
@@ -277,6 +278,69 @@ if ($Command -eq 'layout') {
     } finally { Write-RunReceipt $paths $receipt }
     Invoke-LauncherRetention
     if ($receipt.result -ne 'pass') { throw "Layout $($receipt.result). See .data/logs/workspace/discovery/$runId." }
+    return
+}
+
+if ($Command -eq 'abi') {
+    . "$PSScriptRoot/addons/build.ps1"
+    . "$PSScriptRoot/tests/abi.ps1"
+    # Build-Addons records each child beside this run.
+    $matrixPaths = Get-RunPaths $subjects[0]
+    $receipt = New-RunReceipt $subjects[0] $launcherInvocation
+    $receipt.build.role = 'addon-worker and every guest'
+    $receipt.build.compiler = Get-ToolVersion "$rust/bin/rustc.exe" '--version'
+    $receipt.build.linker = Get-ToolVersion "$rust/lib/rustlib/$($pin.Target)/bin/rust-lld.exe" '-flavor', 'gnu', '--version'
+    $receipt.required = 'compiler', 'linker', 'artifacts'
+    [void][IO.Directory]::CreateDirectory($matrixPaths.logs)
+    $log = "$($matrixPaths.logs)/test.log"
+    try {
+        $receipt.inputPaths = @(Get-AbiInputs)
+        $receipt.inputs = Get-InputHashes $root $receipt.inputPaths
+        if ((Invoke-CargoRun $subjects[1] @('build', '-p', 'wreckshop-worker')) -ne 'pass') { throw 'The worker build failed.' }
+        $worker = Get-ArtifactHash "$data/build/debug/wreckshop-worker.exe"
+        $children = @(Invoke-InWorkspace { Build-Addons -Packages $addonPackages -Targets $targets -Inventory $inventory -Verify })
+        # Read what each guest left on disk instead of trusting the list just returned.
+        $guests = foreach ($addonPackage in $addonPackages) {
+            $paths = Get-RunPaths $addonPackage.Path
+            $child = "$($paths.validation)/result.json"
+            $guest = [ordered]@{ addon = $addonPackage.Id; result = 'not run' }
+            if ($addonPackage.Id -cin $children.addon -and (Test-Path -LiteralPath $child -PathType Leaf)) {
+                $result = Get-Content -LiteralPath $child -Raw | ConvertFrom-Json
+                $guest.result = $result.result
+                $guest.error = $result.error
+                $guest.profile = $result.profile
+                $guest.receipt = Get-RunRelativePath $matrixPaths.validation $child
+                $guest.moduleSha256 = $result.moduleSha256
+                $guest.artifactSha256 = $result.artifactSha256
+                $guest.log = @(Get-Content -LiteralPath "$($paths.logs)/test.log" -ErrorAction SilentlyContinue)
+            }
+            $guest
+        }
+        $cargoArgs = @('test', '-p', 'wreckshop-worker', '--locked')
+        if ($Offline) { $cargoArgs += '--offline' }
+        "cargo $($cargoArgs -join ' ')" | Set-Content -LiteralPath $log
+        & "$PSScriptRoot/cargo.ps1" @cargoArgs 2>&1 | Tee-Object -FilePath $log -Append | Out-Host
+        $receipt.exitCode = $LASTEXITCODE
+        $lines = @(Get-Content -LiteralPath $log)
+        $artifacts = Get-TestArtifacts $lines
+        if ($artifacts -is [string]) { throw "build.artifacts $artifacts" }
+        $artifacts['wreckshop-worker'] = $worker
+        $receipt.build.artifacts = $artifacts
+        $receipt.result = if ($receipt.exitCode) { 'fail' } else { 'pass' }
+        Set-CaseResult $receipt @(Compare-AbiRun $inventory $guests $lines $receipt | Where-Object { $_ })
+        foreach ($guest in $guests) { $guest.Remove('log') }
+        $receipt.guests = @($guests)
+    } catch [Management.Automation.PipelineStoppedException], [OperationCanceledException] {
+        throw
+    } catch {
+        $receipt.result = 'fail'
+        $receipt.exitCode = 1
+        $receipt.error = $_.Exception.Message
+        $receipt.error | Tee-Object -FilePath $log -Append | Out-Host
+    } finally { Write-RunReceipt $matrixPaths $receipt }
+    Invoke-LauncherRetention
+    if ($receipt.result -ne 'pass') { throw "ABI $($receipt.result). See .data/validation/$($subjects[0])/$runId/result.json." }
+    Write-Host "ABI v2 verified: $($receipt.counts.passed) of $($receipt.counts.expected) cases, $($receipt.counts.guests) guests."
     return
 }
 

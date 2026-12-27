@@ -94,7 +94,9 @@ a finished export because later builds may replace it.
 
 ## Worker boundary
 
-The [ABI v2 header](../sdk/abi/abi.h) defines 48-byte little-endian requests and replies. `wreck_buffer()` returns a nonzero offset to 64 private bytes. `wreck_exchange(48)` returns 48 after writing a reply in place, or zero on rejection. The worker checks every reply field, missing grants, invalid arguments and a valid exchange after rejection. The C# check also verifies the managed tick counter, GC proof and feature mask.
+The [ABI v2 header](../sdk/abi/abi.h) defines 48-byte little-endian requests and replies. `wreck_buffer()` returns a nonzero offset to 64 private bytes. `wreck_exchange(48)` returns 48 after writing a reply in place, or zero on rejection. The worker sends each guest 16 valid requests and 35 invalid ones, with a valid exchange after every refusal, and checks every reply field. The C# check also verifies the managed tick counter, GC proof and feature mask.
+
+Run `.\tools\xmake.ps1 abi` to build every guest, run these cases in each one and run the worker's own tests. It fails and names any case that is missing, extra, repeated or out of order, and any guest that did not run. The case IDs are in `worker-abi` in [expected.psd1](../tools/tests/expected.psd1).
 
 **C# bundle.** The [adapter](../sdk/runtimes/dotnet/reactor.c) accepts one
 `WRKD` version 1 payload of at most 4 MiB with 1 to 32 managed images. Each

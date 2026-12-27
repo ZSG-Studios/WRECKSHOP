@@ -2,6 +2,8 @@
 //! Production stdin validation never instantiates a module.
 mod cases;
 #[cfg(test)]
+mod checkpoint;
+#[cfg(test)]
 pub(crate) mod faults;
 
 use crate::guest::{Guest, Profile, Query, Runtime};

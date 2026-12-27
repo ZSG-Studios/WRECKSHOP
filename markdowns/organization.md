@@ -347,7 +347,7 @@ receipt.
 | R0 | Testing & Validation | `workspace/consumers` (planned) | `.\tools\xmake.ps1 consumers` (planned) |
 | 0A | Engine | `game/platform/world` (planned) | `.\tools\xmake.ps1 world` (planned), building with `-p wreckshop-world` alone |
 | CORE-00 | Addons & Experiences | `experiences/blank/startup` (planned) | `.\tools\xmake.ps1 startup blank` (planned) |
-| 0B-REF, Stage 0 Rust subset | Shared | `game/runtime/addon-worker/abi` (planned) | `.\tools\xmake.ps1 abi` (planned) |
+| 0B-REF, Stage 0 Rust subset | Shared | `game/runtime/addon-worker/abi` | `.\tools\xmake.ps1 abi` |
 
 N0 needs no new runner. Until its subject exists, record the existing runs'
 IDs in `markdowns/plan/results/N0.md`. A workspace build merges features, so
