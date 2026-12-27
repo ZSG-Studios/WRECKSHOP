@@ -96,6 +96,7 @@ function Test-Consumers([string] $Root, [hashtable] $List, [hashtable] $Inventor
 # A result is a launcher receipt that passed this check on inputs that still match.
 function Test-Result([string] $Root, [hashtable] $List, [string] $Check, [string] $Path, [string] $Name) {
     if (!$Path) { return "consumers: $Name names no result" }
+    if ((Split-Path -Leaf $Path) -cne 'result.json') { return "consumers: $Name names no result.json: $Path" }
     if (!(Test-Path -LiteralPath "$Root/$Path" -PathType Leaf)) { return "consumers: $Name names a missing result: $Path" }
     try { $receipt = Get-Content -LiteralPath "$Root/$Path" -Raw | ConvertFrom-Json -ErrorAction Stop }
     catch { return "consumers: $Name names an unreadable result: $Path" }
@@ -216,10 +217,31 @@ function Get-ScopeHash([hashtable] $List) {
     return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($text)))
 }
 
+function Remove-PowerShellComments([string] $Text) {
+    $tokens = $errors = $null
+    $null = [Management.Automation.Language.Parser]::ParseInput($Text, [ref] $tokens, [ref] $errors)
+    # Comments inside an expandable string's subexpressions are nested in that string's token.
+    $pending = [Collections.Generic.Stack[object]]::new([object[]] @($tokens))
+    $comments = while ($pending.Count) {
+        $token = $pending.Pop()
+        if ($token.Kind -eq 'Comment') { $token.Extent }
+        elseif ($token -is [Management.Automation.Language.StringExpandableToken]) {
+            foreach ($nested in @($token.NestedTokens)) { if ($nested) { $pending.Push($nested) } }
+        }
+    }
+    foreach ($comment in $comments | Sort-Object StartOffset -Descending) {
+        $Text = $Text.Remove($comment.StartOffset, $comment.EndOffset - $comment.StartOffset).Insert($comment.StartOffset, ' ')
+    }
+    return $Text
+}
+
 # A source without its comments, so that commented-out code satisfies nothing. Strings are
-# matched first and kept, since they may hold comment marks.
+# matched first and kept, since they may hold comment marks. Limit: an anchor inside a plain
+# string, or in code switched off by `#if 0` or `cfg`, still counts.
 function Get-Code([string] $Path) {
     $text = [string](Get-Content -LiteralPath $Path -Raw)
+    # PowerShell's own parser decides what is a comment there.
+    if ([IO.Path]::GetExtension($Path) -match '^\.ps(d|m)?1$') { return Remove-PowerShellComments $text }
     $line = '//[^\n]*'
     $block = '/\*[\s\S]*?\*/'
     $strings = '"(?:\\[\s\S]|[^"\\])*"', '''(?:\\.|[^''\\\n])'''
@@ -232,11 +254,6 @@ function Get-Code([string] $Path) {
         '^\.cs$' { $strings = @('@"(?:""|[^"])*"') + $strings }
         '^\.(c|h|cpp|mjs|js)$' { }
         '^\.s$' { $line = '(?:#|//)[^\n]*' }
-        '^\.ps(d|m)?1$' {
-            $strings = '@"\r?\n[\s\S]*?\n"@', '@''\r?\n[\s\S]*?\n''@', '"(?:`[\s\S]|""|[^"`])*"', '''(?:''''|[^''])*'''
-            $line = '(?<![^\s;(){}|,=])#[^\n]*'
-            $block = '<#[\s\S]*?#>'
-        }
         '^\.toml$' { $strings = '"(?:\\.|[^"\\\n])*"', '''[^''\n]*'''; $line = '#[^\n]*'; $block = '(?!)' }
         '^\.(lua|luau)$' {
             $strings = '"(?:\\.|[^"\\\n])*"', '''(?:\\.|[^''\\\n])*''', '\[(?<level>=*)\[[\s\S]*?\]\k<level>\]'

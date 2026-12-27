@@ -61,7 +61,8 @@ function New-Module([string[]] $Names) {
 # A receipt as consumers-built writes it, over the copy's own inputs.
 function New-Result([string] $Copy, [string] $Check) {
     $paths = 'Cargo.lock', 'addons', 'game', 'sdk', 'tools'
-    $name = "markdowns/result-$Check.json"
+    $name = "markdowns/result-$Check/result.json"
+    [void][IO.Directory]::CreateDirectory((Split-Path -Parent "$Copy/$name"))
     @{ subject = 'workspace/consumers-built'; result = 'pass'; checks = @($Check); inputPaths = $paths
         inputs = Get-InputHashes $Copy $paths; expected = Get-ExpectedHash (Get-ConsumerList) } | ConvertTo-Json | Set-Content -LiteralPath "$Copy/$name"
     return $name
@@ -197,7 +198,9 @@ $cases = [ordered]@{
     'build-path-planted' = { param($copy, $list)
         $latin = [Text.Encoding]::Latin1
         foreach ($planted in 'D:\work\repo\src\driver.c', 'c:/work/driver.c', 'C:\driver.c',
-            '\\buildhost\share\driver.c', '/home/builder/src/driver.c', '/Users/builder/src/driver.c') {
+            '\\buildhost\share\driver.c', '/home/builder/src/driver.c', '/Users/builder/src/driver.c',
+            '/mnt/d/work/driver.c', '/c/Users/builder/driver.c', '/root/src/driver.c', 'D:\\work\\repo\\driver.c',
+            '\\?\UNC\buildhost\share\driver.c') {
             $expected = "consumers: bad holds a build path $planted"
             Assert-Findings (Test-BuildPaths 'bad' $latin.GetBytes("`0asm`0`0$planted`0")) $expected
             # The same path as UTF-16, starting at an odd byte.
@@ -208,6 +211,33 @@ $cases = [ordered]@{
         foreach ($clean in 'mono/src/driver.c', '/_/src/Program.cs', 'https://example.com/home/page/', 'R:\Sg|p5rL') {
             Assert-Findings (Test-BuildPaths 'ok' $latin.GetBytes("`0$clean`0")) @()
         } }
+    'real-folder-planted' = { param($copy, $list)
+        $latin = [Text.Encoding]::Latin1
+        # One folder under a drive matches no path shape, so only the folder search finds it.
+        foreach ($planted in 'Q:\checkout', 'q:/CHECKOUT', 'Q:\\checkout') {
+            Assert-Findings (Test-BuildPaths 'bad' $latin.GetBytes("`0$planted`0") @('Q:\checkout')) `
+                "consumers: bad holds a build path $planted"
+        }
+        Assert-Findings (Test-BuildPaths 'ok' $latin.GetBytes("`0Q:\other`0") @('Q:\checkout')) @()
+        # By default the real checkout and profile folders are the ones searched.
+        foreach ($folder in (Split-Path -Parent $toolsDirectory), $env:USERPROFILE) {
+            if (!(Test-BuildPaths 'bad' $latin.GetBytes("`0$($folder.Replace('\', '/'))`0"))) {
+                throw 'a real folder was not found'
+            }
+        } }
+    'commented-powershell' = { param($copy, $list)
+        $source = "$copy/probe.ps1"
+        $hidden = '$a = $x[0]#gone1', '$b = "x"#gone2', '$c = 1 +#gone3', '&#gone4', 'f', '"$(1 <#gone5#>)"'
+        Set-Content -LiteralPath $source -Value ($hidden + '$d = ''#kept1''', '$e = "#kept2"', 'a#kept3')
+        $code = Get-Code $source
+        if ($code -cmatch 'gone') { throw "a comment still counts: $code" }
+        foreach ($text in 'kept1', 'kept2', 'kept3') { if (!$code.Contains($text)) { throw "code was removed: $text" } } }
+    'result-name' = { param($copy, $list)
+        $row = $list.Heavy | Where-Object Id -ceq 'exports-built'
+        $row.State = 'passed'
+        $row.Result = (New-Result $copy 'exports-built') + '.tmp'
+        Copy-Item -LiteralPath "$copy/$($row.Result -replace '\.tmp$')" -Destination "$copy/$($row.Result)"
+        Assert-Findings (Get-Findings $copy $list) "consumers: exports-built names no result.json: $($row.Result)" }
     'refusal-reason' = { param($copy, $list)
         $shell = (Get-Process -Id $PID).Path
         Assert-Findings (Test-Refusal 'x' 'bad tag' $shell @('-NoProfile', '-c', 'Write-Output "bad tag"; exit 1')) @()

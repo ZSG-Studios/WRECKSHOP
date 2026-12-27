@@ -71,14 +71,23 @@ function Compare-BuiltExports([string] $Name, [byte[]] $Bytes, [string] $Profile
 # No module or runtime may hold the folder it was built in. Strings are read as bytes and as
 # UTF-16 at both alignments. A drive path needs a second separator or a file extension, so that
 # chance bytes in compressed data do not count.
-function Test-BuildPaths([string] $Name, [byte[]] $Bytes) {
+# Besides the path shapes, the real checkout and profile folders are searched for as written,
+# with either slash or doubled backslashes.
+function Test-BuildPaths([string] $Name, [byte[]] $Bytes,
+    [string[]] $Folders = @((Split-Path -Parent $PSScriptRoot), $env:USERPROFILE)) {
     $segment = '[^\x00-\x1f\x7f\\/:*?"<>|]'
     # The rest of the path, for the finding.
     $tail = '[^\x00-\x1f\x7f:*?"<>|]{0,200}'
+    $literal = foreach ($folder in $Folders | Where-Object { $_ }) {
+        $parts = $folder.TrimEnd([char[]]'\/') -split '[\\/]+' | ForEach-Object { [regex]::Escape($_) }
+        "(?i:$($parts -join '[\\/]{1,2}'))$tail"
+    }
     $pattern = @(
-        "(?<![A-Za-z0-9])[A-Za-z]:[\\/](?:$segment{1,255}[\\/]|$segment{1,255}\.[A-Za-z0-9]{1,8}(?![A-Za-z0-9]))$tail"
+        $literal
+        "\\\\\?\\UNC\\$segment{1,255}\\$segment{1,255}$tail"
+        "(?<![A-Za-z0-9])[A-Za-z]:[\\/]{1,2}(?:$segment{1,255}[\\/]|$segment{1,255}\.[A-Za-z0-9]{1,8}(?![A-Za-z0-9]))$tail"
         "\\\\[A-Za-z0-9._\-]{2,}\\[A-Za-z0-9`$._\-]{2,}$tail"
-        "(?<![A-Za-z0-9._\-])/(?:home|Users)/$segment{1,255}/$tail"
+        "(?<![A-Za-z0-9._\-])/(?:(?:home|Users|[A-Za-z]/Users)/$segment{1,255}/|root/$segment|mnt/[A-Za-z]/)$tail"
     ) -join '|'
     $views = @([Text.Encoding]::Latin1.GetString($Bytes), [Text.Encoding]::Unicode.GetString($Bytes))
     if ($Bytes.Length -gt 1) { $views += [Text.Encoding]::Unicode.GetString($Bytes, 1, $Bytes.Length - 1) }

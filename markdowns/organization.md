@@ -359,3 +359,7 @@ ignored root `old/`, read-only and optional. Comparisons live in
 `tools/tests/` and in the run folders of `workspace/consumers` and
 `workspace/consumers-built` under `.data/`, never under `addons/`,
 `experiences/`, `game/` or `sdk/`. The `consumers` command checks this.
+
+R0 finds its entry points and vectors as text in the sources, without their
+comments. Code inside a plain string, or switched off by `#if 0` or `cfg`, still
+counts. Only the built checks show that such code runs.
