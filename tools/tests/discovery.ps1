@@ -45,15 +45,18 @@ function Invoke-Git([string] $Path) {
     if ($LASTEXITCODE) { throw "git $args failed in $Path" }
 }
 
+# What Cargo prints for one test binary whose tests all pass.
+function Get-StubBlock([string] $Binary, [string[]] $Names) {
+    "     Running unittests main.rs (.data\build\debug\deps\$Binary-0123456789abcdef.exe)"
+    "running $($Names.Count) tests"
+    foreach ($name in $Names) { "test $name ... ok" }
+    "test result: ok. $($Names.Count) passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s"
+}
+
 # A copy whose launcher runs for real while Cargo and the version tools are stand-ins.
 function New-Launcher([string] $Copy) {
     $names = if ((Get-Inventory).UnitTests -is [hashtable]) { (Get-Inventory).UnitTests } else { @{} }
-    $lines = foreach ($binary in 'wreckshop', 'wreckshop_worker', 'cli') {
-        "     Running unittests main.rs (.data\build\debug\deps\$binary-0123456789abcdef.exe)"
-        "running $($names[$binary].Count) tests"
-        foreach ($name in $names[$binary]) { "test $name ... ok" }
-        "test result: ok. $($names[$binary].Count) passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s"
-    }
+    $lines = foreach ($binary in 'wreckshop', 'wreckshop_worker', 'cli') { Get-StubBlock $binary $names[$binary] }
     Set-Content -LiteralPath "$Copy/tools/stub-test.txt" -Value $lines
     Set-Content -LiteralPath "$Copy/tools/stub-catalog.txt" -Value (Get-Inventory).Catalog
     Set-Content -LiteralPath "$Copy/tools/cargo.ps1" -Value @'
@@ -128,10 +131,17 @@ function Format-Run($Run) {
 }
 
 # A launcher whose stand-in builder leaves a receipt and a worker log per guest, both ready to edit.
-function New-AbiLauncher([string] $Copy) {
+# Its Cargo prints only the worker's binaries, as 'test -p wreckshop-worker' does. -Foreign adds another
+# crate's tests before, between and after them, each named like the worker's case C6.
+function New-AbiLauncher([string] $Copy, [switch] $Foreign) {
     New-Launcher $Copy
-    $text = Get-Content -LiteralPath "$Copy/tools/stub-test.txt" -Raw
-    Set-Content -LiteralPath "$Copy/tools/stub-test.txt" -Value $text.Substring($text.IndexOf('     Running unittests main.rs (.data\build\debug\deps\wreckshop_worker-')) -NoNewline
+    $names = (Get-Inventory).UnitTests
+    Set-Content -LiteralPath "$Copy/tools/stub-test.txt" -Value @(
+        if ($Foreign) { Get-StubBlock 'foreign_before' 'c6_lent' }
+        Get-StubBlock 'wreckshop_worker' $names.wreckshop_worker
+        if ($Foreign) { Get-StubBlock 'foreign_between' 'c6_lent' }
+        Get-StubBlock 'cli' $names.cli
+        if ($Foreign) { Get-StubBlock 'foreign_after' 'c6_lent' })
     [void][IO.Directory]::CreateDirectory("$Copy/tools/stub-guests")
     $wire = @(1..16 | ForEach-Object { "V$_" }) + @(1..35 | ForEach-Object { "R$_" })
     foreach ($package in (Get-Inventory).Packages | Where-Object State -eq 'current') {
@@ -661,6 +671,25 @@ function Start-DiskSampler([string] $Path) {
         Edit-File $stub 'running 67 tests' 'running 66 tests'
         Edit-File $stub '67 passed;' '66 passed;'
         [void](Assert-AbiRun $copy 'results: missing case K1') }
+    'abi-foreign-tests' = { param($copy, $inventory)
+        New-AbiLauncher $copy -Foreign
+        $receipt = Assert-AbiRun $copy @()
+        $own = $inventory.UnitTests.wreckshop_worker.Count + $inventory.UnitTests.cli.Count
+        if ($receipt.unitTests.executed -ne $own -or $receipt.counts.passed -ne $receipt.counts.expected) { throw ($receipt | ConvertTo-Json -Depth 6) }
+        # Without the worker's own C6, the three foreign tests must not replace it.
+        $gone = 'check::faults::c6_a_looping_load_ends_on_its_own_budget'
+        Edit-File "$copy/tools/tests/expected.psd1" "            '$gone'`n" ''
+        Edit-WorkerBlock $copy "test $gone ... ok" 'test tests::other ... ok'
+        [void](Assert-AbiRun $copy @('results: missing case C6', 'results: unexpected case wreckshop_worker: tests::other')) }
+    'abi-worker-block-missing' = { param($copy, $inventory)
+        New-AbiLauncher $copy -Foreign
+        $stub = "$copy/tools/stub-test.txt"
+        $text = Get-Content -LiteralPath $stub -Raw
+        $block = [regex]::Match($text, '(?s) +Running [^\n]*\\wreckshop_worker-.*?(?= +Running )')
+        if (!$block.Success) { throw 'No worker block to remove.' }
+        Set-Content -LiteralPath $stub -Value $text.Remove($block.Index, $block.Length) -NoNewline
+        [void](Assert-AbiRun $copy (@('results: no cases executed') + @(
+            $inventory.UnitTests.wreckshop_worker | ForEach-Object { "results: missing case wreckshop_worker: $_" }))) }
     'abi-cargo-failed' = { param($copy)
         # Every test passes, but Cargo itself does not.
         New-AbiLauncher $copy
