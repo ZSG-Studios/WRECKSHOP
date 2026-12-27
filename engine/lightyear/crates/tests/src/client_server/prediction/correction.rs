@@ -1,10 +1,13 @@
+// Modified by WRECKSHOP. See markdowns/upstreams.md for the local changes.
 use super::trigger_state_rollback;
 use crate::protocol::{
     CompCorr, CompCorrectionBundleA, CompCorrectionBundleB, CompMixedCorrectionBundleA,
     CompMixedCorrectionBundleB, CompPredictionOnly,
 };
 use crate::stepper::{ClientServerStepper, StepperConfig};
+#[cfg(feature = "avian")]
 use avian2d::math::RVector;
+#[cfg(feature = "avian")]
 use avian2d::prelude::{AngularVelocity, LinearVelocity, Position, Rotation};
 use bevy::prelude::*;
 use core::time::Duration;
@@ -48,6 +51,7 @@ fn replay_mixed_correction_bundle(
     }
 }
 
+#[cfg(feature = "avian")]
 fn replay_avian_pose(
     mut components: Query<
         (
@@ -293,6 +297,7 @@ fn post_rollback_bundle_uses_member_without_previous_visual() {
 
 /// Rollback captures stale Avian velocities as decaying visual-correction errors
 /// instead of snapping them while the pose glides.
+#[cfg(feature = "avian")]
 #[test]
 fn post_rollback_correction_smooths_velocities() {
     let mut stepper = ClientServerStepper::from_config(StepperConfig::single());

@@ -1,3 +1,4 @@
+# Modified by WRECKSHOP. See markdowns/upstreams.md for the local changes.
 [package]
 name = "lightyear_tests"
 version.workspace = true
@@ -9,7 +10,13 @@ description = "Setup for integration tests for the lightyear networking library"
 repository = "https://github.com/cBournhonesque/lightyear"
 
 [features]
-default = ["std", "test_utils", "steam"]
+default = ["std", "test_utils", "steam", "avian", "leafwing"]
+avian = ["dep:avian2d", "dep:lightyear_avian2d", "lightyear/avian2d"]
+leafwing = [
+  "dep:leafwing-input-manager",
+  "dep:lightyear_inputs_leafwing",
+  "lightyear/leafwing",
+]
 std = [
   "bevy/std",
   "bytes/std",
@@ -53,13 +60,11 @@ lightyear = { workspace = true, features = [
   "client",
   "server",
   "crossbeam",
-  "avian2d",
   "frame_interpolation",
   "metrics",
   "netcode",
   "input_native",
   "input_bei",
-  "leafwing",
   "interpolation",
   "prediction",
   "raw_connection",
@@ -80,18 +85,25 @@ lightyear_sync = { workspace = true, features = ["client", "server"] }
 lightyear_prediction = { workspace = true, features = ["deterministic"] }
 lightyear_deterministic_replication.workspace = true
 lightyear_inputs = { workspace = true, features = ["client", "server"] }
-lightyear_inputs_leafwing.workspace = true
-lightyear_avian2d = { workspace = true, features = ["deterministic", "2d"] }
+lightyear_inputs_leafwing = { workspace = true, optional = true }
+lightyear_avian2d = { workspace = true, features = [
+  "deterministic",
+  "2d",
+], optional = true }
 lightyear_link.workspace = true
 lightyear_aeronet.workspace = true
 lightyear_udp = { workspace = true, features = ["server"], optional = true }
 
 bevy_replicon.workspace = true
 
-avian2d = { workspace = true, features = ["2d", "parry-f32", "serialize"] }
+avian2d = { workspace = true, features = [
+  "2d",
+  "parry-f32",
+  "serialize",
+], optional = true }
 
 # inputs
-leafwing-input-manager.workspace = true
+leafwing-input-manager = { workspace = true, optional = true }
 bevy_enhanced_input.workspace = true
 
 # utils

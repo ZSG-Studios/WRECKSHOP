@@ -74,6 +74,7 @@ Each row is a local change on top of an import, checked against Git on
 | `engine/rapier/bindings/bevy_rapier/src/plugin/plugin.rs` | `f4968d20` | Order physics around Bevy's current transform propagation system. | The Rapier pin targets the pinned Bevy API. |
 | `engine/bevy_replicon/src`: `server.rs`, `server/allow_disabling.rs`, `server/replication_query.rs`, `shared/message/server_event.rs` | `11c39280` | Adapt query access and event triggers to the pinned Bevy. Adds a conflict regression test. | The Replicon pin targets the pinned Bevy API and still passes that test. |
 | `engine/lightyear/crates`: seven files in frame interpolation, sync, deterministic replication, interpolation and prediction | `2ffe6b54` | Register system parameter access through the current Bevy API. | The Lightyear pin targets the pinned Bevy API. |
+| `engine/lightyear/crates/tests`: the manifest and six source files | This commit | Make Avian and Leafwing optional so the integration tests build without them. `avian2d` 0.8.0 and `leafwing-input-manager` 0.22.0 do not compile against the pinned Bevy. | Releases of both compile against the pinned Bevy. |
 | `engine/bevy_steamworks/Cargo.toml` | `66932cb2` | Use the local Bevy 0.20 crates instead of 0.19. | An upstream release supports the pinned Bevy. The path redirect may still be needed. |
 | `engine/wasmtime`: two `.gitmodules` files and three conformance suite references under `tests/` | `2eed6686` | Omit external test data the worker does not build. | The suites are vendored or fetched for the focused runner. |
 

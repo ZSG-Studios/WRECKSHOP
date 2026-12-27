@@ -1,3 +1,4 @@
+// Modified by WRECKSHOP. See markdowns/upstreams.md for the local changes.
 use crate::protocol::ProtocolPlugin;
 #[cfg(not(feature = "std"))]
 use alloc::vec;
@@ -10,7 +11,7 @@ use bevy::state::app::StatesPlugin;
 use bevy::time::TimeUpdateStrategy;
 use core::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
 use core::time::Duration;
-use lightyear::avian2d::plugin::AvianReplicationMode;
+use crate::protocol::AvianReplicationMode;
 use lightyear::prelude::{client::*, server::*, *};
 use lightyear_connection::host::HostClient;
 #[cfg(feature = "test_utils")]
