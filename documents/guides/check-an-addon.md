@@ -6,6 +6,8 @@ description: Run the Rust movement example in the WRECKSHOP worker on Windows.
 Use a full Git clone on Windows x64. Open PowerShell 7.2 or newer at the
 checkout root with `git`, `curl.exe` and `tar.exe` on `PATH`. Start online so
 the launcher can download the pinned tools and Cargo can cache dependencies.
+If setup stops with `Git is not on Path. Install Git for Windows.`, install it
+and open a new PowerShell window.
 
 ```powershell
 .\tools\xmake.ps1 setup

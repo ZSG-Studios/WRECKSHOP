@@ -67,7 +67,8 @@ explain how reusable platform features reach the public SDK.
 ## Windows x64
 
 Run the [portable Xmake launcher](tools/xmake.ps1) from the checkout root
-with PowerShell 7.2 or later. It provisions Xmake 3.1.3, keeps its local
+with PowerShell 7.2 or later and Git for Windows on `PATH`. Without Git, setup
+and builds stop with `Git is not on Path. Install Git for Windows.` The launcher provisions Xmake 3.1.3, keeps its local
 paths under `.data/` and calls the [workspace task](xmake.lua). Cargo
 manages Rust dependencies and compilation.
 

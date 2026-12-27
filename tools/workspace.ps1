@@ -118,6 +118,9 @@ function Invoke-InWorkspace([scriptblock] $Action, [switch] $TestAssets) {
         CARGO_HOME = "$data/cache/cargo"
         CARGO_TARGET_DIR = "$data/build"
         TEMP = "$data/tmp"; TMP = "$data/tmp"; TMPDIR = "$data/tmp"
+        # Wasmtime's build scripts write the commit they find into the worker, and Cargo does not rerun them
+        # for a new one. Git stops looking here, so they use their crate version instead.
+        GIT_CEILING_DIRECTORIES = "$root/engine"
     }
     if ($IsWindows) {
         $environment += @{
