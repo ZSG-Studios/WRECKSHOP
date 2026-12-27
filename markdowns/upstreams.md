@@ -111,7 +111,7 @@ Testing & Validation reviews the results.
 
 | Subject | Cover at least |
 | --- | --- |
-| `engine/bevy/patched` | Tests for `bevy_math`, `bevy_mesh`, `bevy_reflect`, `bevy_ecs`, `bevy_tasks` and `bevy_transform`, a `bevy_render` build, and a Windows start with `dev-dynamic-linking` |
+| `engine/bevy/patched` | Tests for `bevy_math`, `bevy_mesh`, `bevy_reflect`, `bevy_ecs`, `bevy_tasks` and `bevy_transform`, a `bevy_render` build, and a Windows start with `dev-dynamic-linking`. Turn on `multi_threaded` for `bevy_ecs`, `bevy_tasks` and `bevy_transform`, as the game does. Without it they compile Bevy's single-threaded task pool instead of the patched `task_pool.rs`. |
 | `engine/rapier/2d`, `engine/rapier/3d` | The tests of each Bevy binding, including transform sync, joints and the character controller |
 | `engine/bevy_replicon/core` | The full crate suite, including the added query conflict test |
 | `engine/lightyear/patched` | [Commands A and B](#lightyear-commands), which include the five patched crates and `lightyear_tests` |
