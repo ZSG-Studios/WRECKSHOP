@@ -255,8 +255,8 @@ in the LLVM files.
 Tools only, with no code of theirs in a guest or a host: Xmake 3.1.3, Node.js
 26.15.1, Binaryen 131 and long 5.3.2 (used by `asc`),
 `luau-compile` 0.751, the .NET SDK 11.0.101 and its WebAssembly build tasks,
-rustfmt and Cargo. On Windows the host programs also link
-MinGW-w64 C runtime objects from the pinned toolchain.
+rustfmt and Cargo. On Windows the LLVM Rust target links MinGW-w64 runtime
+objects, LLVM's libunwind and Zig's C runtime into the host programs.
 
 ### Adapted code and Rust license texts
 

@@ -66,12 +66,12 @@ function Invoke-InWorkspace([scriptblock] $Action, [switch] $TestAssets) {
             ZIG_LIB_DIR = "$($paths.zig)/lib"
             ZIG_GLOBAL_CACHE_DIR = "$data/cache/zig/global"
             ZIG_LOCAL_CACHE_DIR = "$data/cache/zig/local"
-            CC_x86_64_pc_windows_gnu = 'zig-cc.exe'
-            CXX_x86_64_pc_windows_gnu = 'zig-cxx.exe'
-            AR_x86_64_pc_windows_gnu = 'zig-ar.exe'
+            CC_x86_64_pc_windows_gnullvm = "$data/tools/bin/zig-cc.exe"
+            CXX_x86_64_pc_windows_gnullvm = "$data/tools/bin/zig-cxx.exe"
+            AR_x86_64_pc_windows_gnullvm = "$data/tools/bin/zig-ar.exe"
             # Keep debug undefined-behavior checks when Rust performs the final link.
-            CFLAGS_x86_64_pc_windows_gnu = '-fsanitize-trap=undefined'
-            CXXFLAGS_x86_64_pc_windows_gnu = '-fsanitize-trap=undefined'
+            CFLAGS_x86_64_pc_windows_gnullvm = '-fsanitize-trap=undefined'
+            CXXFLAGS_x86_64_pc_windows_gnullvm = '-fsanitize-trap=undefined'
             ODIN_ROOT = $paths.odin
             DOTNET_ROOT = $paths.dotnet
             DOTNET_CLI_HOME = "$data/cache/dotnet"

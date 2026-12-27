@@ -6,7 +6,7 @@ package IDs, their build profiles and the [C# SDK source](../sdk/languages/cshar
 The [WESL guide](../sdk/shaders/README.md) covers package placement and
 planned rendering support.
 
-Use a full Git clone on Windows x64 with PowerShell 7.2 or later and `git`, `curl.exe` and `tar.exe` on `PATH`. Start online for the first setup and worker check. [The launcher](../tools/xmake.ps1) uses the pinned tool catalog and requires no sibling checkout or `old/` archive. Place Xmake options before the command.
+Use a full Git clone on Windows x64 with PowerShell 7.2 or later and `git` on `PATH`. Setup uses the `curl.exe` and `tar.exe` that ship with Windows. Start online for the first setup and worker check. [The launcher](../tools/xmake.ps1) uses the pinned tool catalog and requires no sibling checkout or `old/` archive. Place Xmake options before the command.
 
 ```powershell
 .\tools\xmake.ps1 setup
@@ -91,10 +91,10 @@ a finished export because later builds may replace it.
 
 ## Worker boundary
 
-The [ABI v2 header](../sdk/abi/abi.h) defines 48-byte little-endian requests and replies. `egp_buffer()` returns a nonzero offset to 64 private bytes. `egp_exchange(48)` returns 48 after writing a reply in place, or zero on rejection. Shared will rename these exports to `wreck_` in [one planned change](plan/abi.md#symbol-names) that keeps the record layout. The worker checks every reply field, missing grants, invalid arguments and a valid exchange after rejection. The C# check also verifies the managed tick counter, GC proof and feature mask.
+The [ABI v2 header](../sdk/abi/abi.h) defines 48-byte little-endian requests and replies. `wreck_buffer()` returns a nonzero offset to 64 private bytes. `wreck_exchange(48)` returns 48 after writing a reply in place, or zero on rejection. The worker checks every reply field, missing grants, invalid arguments and a valid exchange after rejection. The C# check also verifies the managed tick counter, GC proof and feature mask.
 
 **C# bundle.** The [adapter](../sdk/runtimes/dotnet/reactor.c) accepts one
-`EGPD` version 1 payload of at most 4 MiB with 1 to 32 managed images. Each
+`WRKD` version 1 payload of at most 4 MiB with 1 to 32 managed images. Each
 name is 5 to 127 ASCII bytes and ends in `.dll`. The entry assembly comes
 first and the rest follow in ordinal order. It refuses nonzero padding,
 trailing bytes, framework names and names that differ only by case.

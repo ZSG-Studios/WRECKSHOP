@@ -219,7 +219,7 @@ test does not replace this check.
 
 | Need | Tools |
 | --- | --- |
-| Host build, tests and worker on Windows | Xmake, the Rust toolchain and Zig, which also compiles C and C++ and supplies the archiver and `dlltool` |
+| Host build, tests and worker on Windows | Xmake, the Rust toolchain and Zig, which also compiles C and C++ and supplies the archiver |
 | Installed prebuilt play | No author compiler |
 | Rust guest | The Wasm standard library |
 | Zig guest | Zig, already required |
@@ -242,18 +242,19 @@ builds for the affected language must name the missing tool.
 Setup also relies on host tools it does not provision: PowerShell 7.2 or later,
 Git with a full clone, and the Windows `curl.exe` and `tar.exe`. Record their
 versions in N0 and name a missing one before setup starts. Archive hashes are
-checked before extraction, but installed files are not rechecked. A planned
-doctor check compares them, with Daybreak review.
+checked before extraction. Setup records the hash of every installed Rust and
+shim program and library, and doctor compares them. The other packages are not
+rechecked yet.
 
 ### Windows target
 
-Today [rust.psd1](../../tools/windows/rust.psd1) pins `x86_64-pc-windows-gnu`.
-[D-10](decisions.md) selects `x86_64-pc-windows-gnullvm`, with neither the
-Microsoft toolchain nor GNU. Tooling & Builds switches to it after N0-REG, updating
-the Rust pin, the [target variables](../../tools/workspace.ps1) and the
-[Zig shim](../../tools/windows/zig.rs) together. The same
-change removes every GNU pin, setting and path. Fix whatever breaks until the
-workspace build, tests and one worker check pass. There is no fallback target.
+[rust.psd1](../../tools/windows/rust.psd1) pins `x86_64-pc-windows-gnullvm`
+([D-10](decisions.md)), with neither the Microsoft toolchain nor GNU. Rust's
+bundled `rust-lld` links it. The [Zig shim](../../tools/windows/zig.rs) compiles C
+and C++ through the [target variables](../../tools/workspace.ps1). Setup makes the
+few missing Windows import libraries from Zig's definitions.
+[gnu-names.psd1](../../tools/windows/gnu-names.psd1) lists each name that still
+contains "gnu" and why it stays. There is no fallback target.
 
 Before Stage 2, link GPUI, bundled DuckDB and sherpa-onnx on the new target and
 run one smoke call for each. Tooling & Builds leads with Engine; see
@@ -302,9 +303,9 @@ REL-01 open.
 
 ## Moving the guest contract
 
-EGP Technical §2 names `egp_buffer_v2`, `egp_exchange_v2`, `egp_managed_alloc_v2` and `egp_managed_load_v2`. Current code uses `egp_buffer` and `egp_exchange` in the [public header](../../sdk/abi/abi.h), with version 2 in the record. The [worker's development check](../../game/runtime/addon-worker/src/check.rs) uses `egp_managed_alloc` and `egp_managed_load` for .NET and `egp_load` for scripts.
+EGP Technical §2 names `egp_buffer_v2`, `egp_exchange_v2`, `egp_managed_alloc_v2` and `egp_managed_load_v2`. WRECKSHOP exports `wreck_buffer` and `wreck_exchange` from the [public header](../../sdk/abi/abi.h), with version 2 in the record. The [worker's development check](../../game/runtime/addon-worker/src/check.rs) uses `wreck_managed_alloc` and `wreck_managed_load` for .NET and `wreck_load` for scripts.
 
-[D-15](decisions.md) replaces the prefix. Exports become `wreck_buffer`, `wreck_exchange`, `wreck_load`, `wreck_managed_alloc`, `wreck_managed_load`, `wreck_managed_proof`, `wreck_managed_features` and `wreck_managed_ticks`. C constants become `WRECK_*`, C# names `Wreck.*` and the managed bundle tag `EGPD` becomes `WRKD`. The version 2 records keep their bytes and meaning. Shared changes header, host, worker, guests and tests in one step after N0-REG and before the 0B-REF Rust subset. Rebuild every guest and leave no old alias. Port the [wire tests](runtime.md#keep-the-existing-movement-abi) with the rename. Grouped exchanges would need a separately agreed interface. Follow the [EGP-Wasm lessons](runtime.md#lessons-carried-from-egp-wasm) for host behavior and write that host in Rust.
+[Symbol names](abi.md#symbol-names) lists every public name under [D-15](decisions.md). The version 2 records keep their bytes and meaning. No old alias remains. Port the remaining [wire tests](runtime.md#keep-the-existing-movement-abi) before the 0B-REF Rust subset passes. Grouped exchanges would need a separately agreed interface. Follow the [EGP-Wasm lessons](runtime.md#lessons-carried-from-egp-wasm) for host behavior and write that host in Rust.
 
 The [lockfile](../../Cargo.lock) resolves Wasmtime 53.0.0-dev through the Rust worker. The [Windows guest tools](../wasm.md) include Rust 1.101.0 and Luau 0.751. EGP's comparison used Wasmtime 52.0.1, Rust 1.90.0 and Luau 0.710. Rebuild comparable inputs and measure again before assigning either performance or compatibility to this workspace.
 

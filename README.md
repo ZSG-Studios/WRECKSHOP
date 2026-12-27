@@ -60,9 +60,8 @@ Linux and all later targets remain unverified until separately exercised.
 
 The first playable [session](markdowns/plan/runtime.md#first-playable-session)
 will use one host, two clients and the Rust movement addon compiled to Wasm.
-Movement ABI v2 keeps its record layout and behavior. Its export prefix
-[moves from `egp_` to `wreck_`](markdowns/plan/audit.md#moving-the-guest-contract)
-first. The [module ownership rules](markdowns/plan/bindings.md#module-ownership)
+Movement ABI v2 keeps its record layout and behavior. Its exports use the
+[`wreck_` prefix](markdowns/plan/abi.md#symbol-names). The [module ownership rules](markdowns/plan/bindings.md#module-ownership)
 explain how reusable platform features reach the public SDK.
 
 ## Windows x64

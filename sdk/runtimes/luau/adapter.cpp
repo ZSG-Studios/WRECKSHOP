@@ -6,7 +6,7 @@
 
 namespace {
 // One reactor per private store. Dropping the store releases the whole VM.
-alignas(EgpRequest) char scratch[16384];
+alignas(WreckRequest) char scratch[16384];
 constexpr size_t limit = 2 * 1024 * 1024;
 lua_State* vm = nullptr;
 size_t liveBytes = 0;
@@ -56,7 +56,7 @@ int initialize(lua_State* L) {
     lua_call(L, 0, 1);
     if (!lua_isfunction(L, -1)) luaL_error(L, "missing exchange function");
     functionRef = lua_ref(L, -1);
-    lua_newbuffer(L, sizeof(EgpRequest));
+    lua_newbuffer(L, sizeof(WreckRequest));
     bufferRef = lua_ref(L, -1);
     return 0;
 }
@@ -77,20 +77,20 @@ uint32_t load(uint32_t bytes) {
 }
 } // namespace
 
-extern "C" uint32_t egp_buffer() {
+extern "C" uint32_t wreck_buffer() {
     return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(scratch));
 }
 
-extern "C" uint32_t egp_load(uint32_t bytes) { return load(bytes); }
+extern "C" uint32_t wreck_load(uint32_t bytes) { return load(bytes); }
 
-extern "C" uint32_t egp_exchange(uint32_t bytes) {
-    if (!vm || bytes != sizeof(EgpRequest)) return 0;
+extern "C" uint32_t wreck_exchange(uint32_t bytes) {
+    if (!vm || bytes != sizeof(WreckRequest)) return 0;
     denied = false;
     lua_getref(vm, functionRef);
     lua_getref(vm, bufferRef);
     size_t size = 0;
     void* input = lua_tobuffer(vm, -1, &size);
-    if (!input || size != sizeof(EgpRequest)) {
+    if (!input || size != sizeof(WreckRequest)) {
         lua_pop(vm, 2);
         return 0;
     }
@@ -99,9 +99,9 @@ extern "C" uint32_t egp_exchange(uint32_t bytes) {
     uint32_t written = 0;
     if (lua_pcall(vm, 1, 1, 0) == LUA_OK && !denied) {
         const void* output = lua_tobuffer(vm, -1, &size);
-        if (output && size == sizeof(EgpReply)) {
+        if (output && size == sizeof(WreckReply)) {
             memcpy(scratch, output, size);
-            written = sizeof(EgpReply);
+            written = sizeof(WreckReply);
         }
     }
     lua_pop(vm, 1); // reply or protected-call error

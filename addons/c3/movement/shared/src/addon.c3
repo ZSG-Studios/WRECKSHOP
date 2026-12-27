@@ -3,12 +3,12 @@ module movement;
 // The first six words identify the request and its grants. Preserve them in the reply.
 uint[16] wire;
 
-fn uint egp_buffer() @export("egp_buffer")
+fn uint wreck_buffer() @export("wreck_buffer")
 {
     return (uint)(uptr)&wire;
 }
 
-fn uint egp_exchange(uint bytes) @export("egp_exchange")
+fn uint wreck_exchange(uint bytes) @export("wreck_exchange")
 {
     if (bytes != 48 || wire[0] != 48 || wire[1] != 2 ||
         !wire[2] || !wire[3] || !wire[4] || wire[11]) return 0;

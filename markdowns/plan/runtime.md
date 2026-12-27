@@ -428,11 +428,9 @@ and restoration. Daybreak reviews this path.
 
 The [C header](../../sdk/abi/abi.h) describes two 48-byte records, each twelve little-endian 32-bit words in a 64-byte private exchange region. Keep these v2 records and their behavior for all nine fixtures. The [Rust bridge](../../addons/rust/movement/shared/src/bridge.rs) expects nonzero owner, generation and sequence, an X coordinate from −9000 to 9000 mm, direction −1, 0 or 1 and a begin-contact bit. Keep reserved words zero and counters within range.
 
-**Prefix.** The current code still exports `egp_buffer` and `egp_exchange`.
-Under [D-15](decisions.md) Shared renames every `egp_` symbol to `wreck_` in
-one change across the header, host, worker, guests and tests. It follows
-N0-REG and precedes the 0B-REF Rust subset. Rebuild all nine guests and keep
-no old alias. The record bytes and meaning stay the same.
+**Prefix.** The guests export `wreck_buffer` and `wreck_exchange`
+([symbol names](abi.md#symbol-names)). [D-15](decisions.md) changed the prefix
+only. The record bytes and meaning stay the same and no old alias remains.
 
 The guest echoes direction, observed X and granted actions, advances a step counter and acknowledges contacts. It does not compute a world pose. The host maps a valid direction to a bounded lane step and owns collision response. For a reproducible first trace try 10 mm per tick at 60 Hz, stopping at the lane ends. Test the limits and both signs. Document the chosen stride in the fixture. Do not add fields to v2 to carry session, tick, target or multi-command data. Correlate them in the host exchange.
 
@@ -600,7 +598,7 @@ is admitted. First-party fixtures in earlier stages earn no isolation pass.
 
 ### Managed guest checks
 
-The [current worker](../../game/runtime/addon-worker/src/check.rs) and [managed reactor](../../sdk/runtimes/dotnet/reactor.c) define a development fixture. Keep its version 1 bundle checks, private assemblies, expected entry and framework inventory separate from production admission. An image prefix cannot establish that an assembly is admissible. Require a separately verified matching runtime, package contents and feature receipt. The bundle tag changes from `EGPD` to `WRKD` with the [prefix change](#keep-the-existing-movement-abi). Compare the full untrimmed .NET 11 or newer guest with deferred loading only when the same libraries and behavior remain available.
+The [current worker](../../game/runtime/addon-worker/src/check.rs) and [managed reactor](../../sdk/runtimes/dotnet/reactor.c) define a development fixture. Keep its version 1 bundle checks, private assemblies, expected entry and framework inventory separate from production admission. An image prefix cannot establish that an assembly is admissible. Require a separately verified matching runtime, package contents and feature receipt. The bundle tag is `WRKD`. Compare the full untrimmed .NET 11 or newer guest with deferred loading only when the same libraries and behavior remain available.
 
 The current worker expects the complete `0xffff` diagnostic mask. EGP's `0xefff` alternative treated compression as optional. Preserve the stricter current fixture. Report collections, LINQ, events, exceptions, reflection, async, JSON, UTF-8 streams, regular expressions, numerics, date arithmetic, GC survivors and compression separately. Record the three denied ambient-access cases independently of positive library features. Test project references, generics, virtual dispatch, delegates, surviving objects across collection and two owners with independent counters. A failing peer cannot disturb the other. Measure first-use, warm and private memory costs again after each runtime change.
 
@@ -669,7 +667,7 @@ check and still needs:
 | Gap | Close before |
 | --- | --- |
 | Epoch deadlines beside fuel | LIVE-01 |
-| Exact memory declarations. Direct guests are allowed 4 MiB instead of their fixed 64 KiB page. | LIVE-01 for Rust, 0B-REF for the rest |
+| Exact memory declarations for interpreters and C#. Direct guests are already held to one page. | 0B-REF |
 | Proof that a declined call left the request bytes unchanged | LIVE-01 |
 | Faults and recovery with live peers. Today one guest runs alone. | LIVE-01 for Rust, 0B-REF for the rest |
 | Host validation of the C# bundle and an independent check of the runtime image | 0B-REF |

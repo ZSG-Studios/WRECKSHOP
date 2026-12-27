@@ -88,18 +88,27 @@ impl Fixture {
         let memory = instance
             .get_memory(&mut store, "memory")
             .ok_or_else(|| format_err!("missing memory"))?;
-        let buffer = instance.get_typed_func::<(), u32>(&mut store, "egp_buffer")?;
-        let exchange = instance.get_typed_func::<u32, u32>(&mut store, "egp_exchange")?;
-        if profile != Profile::Direct {
+        let buffer = instance.get_typed_func::<(), u32>(&mut store, "wreck_buffer")?;
+        let exchange = instance.get_typed_func::<u32, u32>(&mut store, "wreck_exchange")?;
+        if profile == Profile::Direct {
+            let pages = memory.ty(&store);
+            ensure!(
+                (pages.minimum(), pages.maximum()) == (1, Some(1)),
+                "direct guest memory must be exactly one page, found {} to {:?}",
+                pages.minimum(),
+                pages.maximum()
+            );
+        } else {
             instance
                 .get_typed_func::<(), ()>(&mut store, "_initialize")?
                 .call(&mut store, ())?;
             let len = payload.len() as u32;
             let (address, loader) = if profile == Profile::Dotnet {
-                let alloc = instance.get_typed_func::<u32, u32>(&mut store, "egp_managed_alloc")?;
-                (alloc.call(&mut store, len)?, "egp_managed_load")
+                let alloc =
+                    instance.get_typed_func::<u32, u32>(&mut store, "wreck_managed_alloc")?;
+                (alloc.call(&mut store, len)?, "wreck_managed_load")
             } else {
-                (buffer.call(&mut store, ())?, "egp_load")
+                (buffer.call(&mut store, ())?, "wreck_load")
             };
             ensure!(address != 0, "missing payload space");
             memory.write(&mut store, address as usize, payload)?;
@@ -211,9 +220,9 @@ impl Fixture {
         if let Some(instance) = self.managed {
             // Check that rejected requests did not advance the managed counter.
             for (name, expected, fuel) in [
-                ("egp_managed_ticks", 3, 1_000_000),
-                ("egp_managed_proof", 1, 1_000_000),
-                ("egp_managed_features", 0xffff, 1_200_000_000),
+                ("wreck_managed_ticks", 3, 1_000_000),
+                ("wreck_managed_proof", 1, 1_000_000),
+                ("wreck_managed_features", 0xffff, 1_200_000_000),
             ] {
                 self.store.set_fuel(fuel)?;
                 let function = instance.get_typed_func::<(), u32>(&mut self.store, name)?;
@@ -281,17 +290,55 @@ mod tests {
         assert!(instantiate(&other, Profile::Dotnet).is_err());
     }
 
+    /// Opens a direct guest with these memory limits, export names and buffer address.
+    fn open(memory: &str, [buffer, exchange]: [&str; 2], address: u32) -> Result<Fixture> {
+        let module = compile(&format!(
+            r#"(module
+            (memory (export "memory") {memory})
+            (func (export "{buffer}") (result i32) i32.const {address})
+            (func (export "{exchange}") (param i32) (result i32) i32.const 0))"#,
+        ));
+        Fixture::open(&module, Profile::Direct, &[])
+    }
+
+    fn refused(guest: Result<Fixture>, reason: &str) {
+        let error = format!("{:#}", guest.err().expect("the guest was accepted"));
+        assert!(error.contains(reason), "expected {reason:?}, got {error:?}");
+    }
+
+    const NAMES: [&str; 2] = ["wreck_buffer", "wreck_exchange"];
+
+    #[test]
+    fn refuses_a_guest_with_other_export_names() {
+        open("1 1", NAMES, 1024).unwrap();
+        refused(
+            open("1 1", ["old_buffer", "old_exchange"], 1024),
+            "`wreck_buffer`",
+        );
+        refused(
+            open("1 1", ["wreck_buffer", "old_exchange"], 1024),
+            "`wreck_exchange`",
+        );
+        // The name comes first, so an old guest with more memory reports it too.
+        refused(
+            open("17", ["old_buffer", "old_exchange"], 1024),
+            "`wreck_buffer`",
+        );
+    }
+
+    #[test]
+    fn direct_guests_declare_exactly_one_page() {
+        for memory in ["0 1", "1", "1 2", "2 2", "17"] {
+            refused(open(memory, NAMES, 1024), "exactly one page");
+        }
+    }
+
     #[test]
     fn rejects_excess_memory_and_incomplete_exchange_buffers() {
         let module = compile("(module (memory 65))");
         assert!(instantiate(&module, Profile::Direct).is_err());
-        let truncated = compile(
-            r#"(module
-            (memory (export "memory") 1)
-            (func (export "egp_buffer") (result i32) i32.const 65473)
-            (func (export "egp_exchange") (param i32) (result i32) i32.const 0))"#,
-        );
-        assert!(Fixture::open(&truncated, Profile::Direct, &[]).is_err());
+        open("1 1", NAMES, 65472).unwrap();
+        refused(open("1 1", NAMES, 65473), "invalid exchange buffer");
     }
 
     #[test]

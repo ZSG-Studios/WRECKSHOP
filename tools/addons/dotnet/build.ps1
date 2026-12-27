@@ -92,7 +92,7 @@ function Build-ManagedPayload([string] $OutputPath, [string[]] $Assemblies) {
     if (($names -join ',') -cne ($Assemblies -join ',')) { throw "Unexpected C# assemblies: $($names -join ', ')" }
     $writer = [IO.BinaryWriter]::new([IO.File]::Create($OutputPath))
     try {
-        $writer.Write([Text.Encoding]::ASCII.GetBytes('EGPD'))
+        $writer.Write([Text.Encoding]::ASCII.GetBytes('WRKD'))
         $writer.Write([uint32]1)
         $writer.Write([uint32]$names.Count)
         $writer.Write([uint32]0)

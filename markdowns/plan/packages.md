@@ -154,16 +154,14 @@ package, decides which requests are granted under rule 4. Never grant an
 unrequested capability. An unknown capability name fails validation.
 
 The movement record needs three, mapped onto its
-[grant bits](../../sdk/abi/abi.h). The planned prefix change renames the
-current `EGP_` constants to `WRECK_` without moving a bit
-([D-15](decisions.md)). The names are proposed; Shared fixes them
-in the manifest schema.
+[grant bits](../../sdk/abi/abi.h). The capability names are proposed; Shared
+fixes them in the manifest schema.
 
 | Capability | Bit |
 | --- | --- |
-| Move | `EGP_MOVE` |
-| Read position | `EGP_READ_X` |
-| Observe contact | `EGP_CONTACT` |
+| Move | `WRECK_MOVE` |
+| Read position | `WRECK_READ_X` |
+| Observe contact | `WRECK_CONTACT` |
 
 The server can revoke and restore a grant during a running session through
 an authorized operation. It applies before the next commit, including to work

@@ -24,13 +24,13 @@ The [ABI header](../abi/abi.h) defines the shared wire format. The seven
 standalone examples implement the exchange in their own packages. The
 other two pair an addon payload with a runtime compiled to Wasm.
 
-C# currently has its own SDK source here. The [SDK project](csharp/Egp.Managed.Sdk.csproj)
+C# currently has its own SDK source here. The [SDK project](csharp/Wreck.Managed.Sdk.csproj)
 compiles [Tick.cs](csharp/Tick.cs) for the request and reply types. The
-[addon project](../../addons/csharp/movement/shared/src/Egp.Addon.csproj)
+[addon project](../../addons/csharp/movement/shared/src/Wreck.Addon.csproj)
 references that project and links [Bridge.cs](csharp/Bridge.cs) into the
 addon assembly. The Mono WASI adapter lives separately under `sdk/runtimes/`.
 For the other languages, start with the linked packages and their local
 source. There are no separate SDK projects for them.
 
-The `egp_` exports and `Egp.*` names are current. They become `wreck_` and
-`Wreck.*` in [one planned change](../../markdowns/plan/abi.md#symbol-names).
+Exports start with `wreck_` and C# names with `Wreck.`, as listed under
+[symbol names](../../markdowns/plan/abi.md#symbol-names).

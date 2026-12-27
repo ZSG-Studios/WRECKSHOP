@@ -123,7 +123,7 @@ layout with no mode or addons. It proves the platform starts without a guest.
 
 ## EGP-Wasm execution model
 
-The [WRECKSHOP Wasm toolchain](wasm.md) adapts the EGP-Wasm movement example to a Rust worker. All source required for the examples lives in this repository. Keep the movement ABI v2 records and behavior for the first live Bevy integration. Before that integration, [D-15](plan/decisions.md) replaces the current `egp_` prefix with `wreck_`. Meet the [EGP-Wasm lessons](plan/runtime.md#lessons-carried-from-egp-wasm) in idiomatic Rust.
+The [WRECKSHOP Wasm toolchain](wasm.md) adapts the EGP-Wasm movement example to a Rust worker. All source required for the examples lives in this repository. Keep the movement ABI v2 records and behavior for the first live Bevy integration. Its exports use the [`wreck_` prefix](plan/abi.md#symbol-names). Meet the [EGP-Wasm lessons](plan/runtime.md#lessons-carried-from-egp-wasm) in idiomatic Rust.
 
 - Run guests only in isolated Wasmtime workers. Give each addon instance a private Wasmtime store, memory, and grants. Share verified compiled code where supported. Keep package identity, permissions, and resource budgets in the trusted broker.
 - Use one versioned C ABI for Rust, C, C++, Zig, Odin, C3, AssemblyScript, C# and Luau. Keep the language list in the [compiler catalog](../tools/addons/catalog.psd1). Run the interpreters and managed runtime inside their Wasm guests.

@@ -10,7 +10,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
-namespace Egp.Managed;
+namespace Wreck.Managed;
 
 /// <summary>Runs on demand through the managed diagnostic export.</summary>
 public static class FeatureChecks
@@ -238,7 +238,7 @@ public static class FeatureChecks
         try
         {
             // A synthetic guest path. No content is read, even if the open is allowed.
-            using var file = File.OpenRead("/egp-managed-capability-probe/absent");
+            using var file = File.OpenRead("/wreck-managed-capability-probe/absent");
             return false;
         }
         catch (Exception error) when (error is UnauthorizedAccessException or NotSupportedException

@@ -11,8 +11,7 @@ This is a test plan. The [current builder](../../tools/addons/build.ps1) and
 [worker checks](../../game/runtime/addon-worker/src/check.rs) target movement.
 The additional packages, suite discovery, live harness and checks below are
 proposed. Keep the [movement v2 exchange](runtime.md#keep-the-existing-movement-abi),
-records and existing packages unchanged. Exports move to the `wreck_` prefix
-in [one change](delivery.md#first-run-and-parallel-work).
+records and existing packages unchanged.
 
 ## Define the expected tests first
 

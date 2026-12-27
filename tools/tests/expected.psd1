@@ -44,8 +44,8 @@
         @{ Id = 'movement-assemblyscript'; Language = 'assemblyscript'; Path = 'addons/assemblyscript/movement'; Version = '0.1.0'; Shared = 'shared/src'; Suite = 'movement-abi-v2'; State = 'current'
            Sources = @('addon.ts') }
         @{ Id = 'movement-csharp'; Language = 'csharp'; Path = 'addons/csharp/movement'; Version = '0.1.0'; Shared = 'shared/src'; Suite = 'movement-abi-v2'; State = 'current'
-           Sources = @('Egp.Addon.csproj', 'addon.cs', 'FeatureChecks.cs', 'Gameplay/Egp.Gameplay.csproj', 'Gameplay/MovementRule.cs')
-           Assemblies = 'Egp.Addon.dll', 'Egp.Gameplay.dll', 'Egp.Managed.Sdk.dll' }
+           Sources = @('Wreck.Addon.csproj', 'addon.cs', 'FeatureChecks.cs', 'Gameplay/Wreck.Gameplay.csproj', 'Gameplay/MovementRule.cs')
+           Assemblies = 'Wreck.Addon.dll', 'Wreck.Gameplay.dll', 'Wreck.Managed.Sdk.dll' }
         @{ Id = 'movement-luau'; Language = 'luau'; Path = 'addons/luau/movement'; Version = '0.1.0'; Shared = 'shared/src'; Suite = 'movement-abi-v2'; State = 'current'
            Sources = @('addon.luau') }
     )
@@ -117,6 +117,8 @@
             'tests::rejects_invalid_or_oversized_input'
             'check::tests::direct_guests_cannot_import_host_functions'
             'check::tests::runtime_imports_are_limited_to_the_selected_profile'
+            'check::tests::refuses_a_guest_with_other_export_names'
+            'check::tests::direct_guests_declare_exactly_one_page'
             'check::tests::rejects_excess_memory_and_incomplete_exchange_buffers'
             'check::tests::separate_stores_do_not_share_memory_or_fuel'
         )
@@ -153,7 +155,7 @@
         'game/runtime/mod.rs', 'game/runtime/addon-host/mod.rs', 'game/runtime/bindings/mod.rs',
         'game/runtime/addon-worker/src/main.rs', 'game/runtime/addon-worker/src/check.rs',
         'sdk/abi/abi.h', 'sdk/languages/csharp/Bridge.cs', 'sdk/languages/csharp/Tick.cs',
-        'sdk/languages/csharp/Egp.Managed.Sdk.csproj', 'sdk/runtimes/dotnet/reactor.c',
+        'sdk/languages/csharp/Wreck.Managed.Sdk.csproj', 'sdk/runtimes/dotnet/reactor.c',
         'sdk/runtimes/luau/adapter.cpp',
         'tools/workspace.ps1', 'tools/cargo.ps1', 'tools/wreckshop.ps1',
         'tools/consumers.ps1', 'tools/consumers-artifacts.ps1', 'tools/tests/consumers.ps1', 'tools/tests/consumers.psd1', 'tools/tests/consumers-built.ps1',

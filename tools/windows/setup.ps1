@@ -9,18 +9,20 @@ if (!$IsWindows -or [Runtime.InteropServices.RuntimeInformation]::OSArchitecture
 }
 . "$PSScriptRoot/archives.ps1"
 . "$PSScriptRoot/../workspace.ps1"
+. "$PSScriptRoot/toolchain.ps1"
 $cache = "$data/cache/downloads"
 $bin = "$data/tools/bin"
-foreach ($dir in $bin, $cache) { [void][IO.Directory]::CreateDirectory($dir) }
+[void][IO.Directory]::CreateDirectory($cache)
 
-Invoke-InWorkspace {
+function Install-Rust([string] $Destination) {
     $id = "$($pin.Version)-$($pin.Target)"
+    $libraries = "lib/rustlib/$($pin.Target)/lib"
     $probes = @{
         cargo = 'bin/cargo.exe'
         rustfmt = 'bin/rustfmt.exe'
         rustc = 'bin/rustc.exe'
-        'rust-mingw' = "lib/rustlib/$($pin.Target)/lib/self-contained/libstdc++.a"
-        'rust-std' = "lib/rustlib/$($pin.Target)/lib/libstd-*.rlib"
+        'rust-mingw' = "$libraries/self-contained/libunwind.a"
+        'rust-std' = "$libraries/libstd-*.rlib"
         'wasm-std' = 'lib/rustlib/wasm32-unknown-unknown/lib/libcore-*.rlib'
     }
     foreach ($name in $pin.Components.Keys) {
@@ -32,24 +34,39 @@ Invoke-InWorkspace {
             $component = 'rust-std-wasm32-unknown-unknown'
         }
         $url = "https://static.rust-lang.org/dist/$($pin.Date)/$base.tar.xz"
-        Install-ToolArchive $name $url $pin.Components[$name] $rust $probes[$name] 2 "$base/$component"
+        Install-ToolArchive $name $url $pin.Components[$name] $Destination $probes[$name] 2 "$base/$component"
     }
+    foreach ($name in $pin.ImportLibraries) { New-ImportLibrary $name "$Destination/$libraries/self-contained" }
+}
+
+Invoke-InWorkspace {
     foreach ($name in ($packages.Keys | Sort-Object)) {
         $p = $packages[$name]
         Install-ToolArchive $name $p.Url $p.Hash $paths[$name] $p.Probe $p.Strip -FileName $p.FileName
     }
 
-    $shim = Join-Path $PSScriptRoot 'zig.rs'
-    $stamp = "$bin/.launcher"
-    $key = "$id-$((Get-FileHash -LiteralPath $shim).Hash)"
-    $names = 'dlltool','zig-cc','zig-cxx','zig-ar'
-    $missing = $names | Where-Object { !(Test-Path -LiteralPath "$bin/$_.exe") }
-    if ($missing -or !(Test-Path -LiteralPath $stamp) -or (Get-Content -LiteralPath $stamp -Raw) -ne $key) {
-        Invoke-Compiler "$rust/bin/rustc.exe" --edition 2024 $shim -o "$bin/dlltool.exe"
-        foreach ($name in $names[1..3]) {
-            Copy-Item -LiteralPath "$bin/dlltool.exe" -Destination "$bin/$name.exe" -Force
+    # A folder under its final name is complete and recorded. An interrupted install starts over.
+    if (!(Test-Path -LiteralPath $rust)) {
+        $partial = "$rust.partial"
+        if (Test-Path -LiteralPath $partial) { Remove-Item -LiteralPath $partial -Recurse -Force }
+        Install-Rust $partial
+        Write-ToolRecord $partial (Get-RustPins)
+        [IO.Directory]::Move($partial, $rust)
+    }
+    $findings = @(Compare-ToolRecord $rust (Get-RustPins))
+    if ($findings) { throw "$($findings -join "`n")`nRemove $rust and run setup again." }
+
+    if (Compare-ToolRecord $bin (Get-ShimPins)) {
+        if (Test-Path -LiteralPath $bin) { Remove-Item -LiteralPath $bin -Recurse -Force }
+        [void][IO.Directory]::CreateDirectory($bin)
+        # Cargo's settings do not reach a direct rustc call, so name the linker here too.
+        $linker = "$rust/lib/rustlib/$($pin.Target)/bin/rust-lld.exe"
+        Invoke-Compiler "$rust/bin/rustc.exe" --edition 2024 -C "linker=$linker" -C link-self-contained=yes `
+            "$PSScriptRoot/zig.rs" -o "$bin/zig-cc.exe"
+        foreach ($name in 'zig-cxx','zig-ar') {
+            Copy-Item -LiteralPath "$bin/zig-cc.exe" -Destination "$bin/$name.exe"
         }
-        [IO.File]::WriteAllText($stamp, $key)
+        Write-ToolRecord $bin (Get-ShimPins)
     }
     Write-Host 'Windows toolchain ready under .data/tools.'
 }

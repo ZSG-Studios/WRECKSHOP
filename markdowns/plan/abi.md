@@ -112,11 +112,9 @@ shared memory. Follow [service dispatch rules](service-boundary.md#admission-and
 
 ## Symbol names
 
-Every public symbol uses the `wreck_` prefix ([D-15](decisions.md)). Current
-code still uses `egp_`. Shared renames it in one change after N0-REG and
-before the 0B-REF Rust subset.
+Every public symbol uses the `wreck_` prefix ([D-15](decisions.md)).
 
-| Kind | Name after the change |
+| Kind | Name |
 | --- | --- |
 | Movement exports | `wreck_buffer`, `wreck_exchange` |
 | Script payload export | `wreck_load` |
@@ -125,9 +123,9 @@ before the 0B-REF Rust subset.
 | C# names | `Wreck.*` |
 | Managed bundle tag | `WRKD` |
 
-Change the header, host, worker, adapters, all nine examples, build scripts
-and tests together. Rebuild every guest and keep no old alias. The version 2
-records keep their bytes and meaning. Pass only if all nine rebuilt fixtures
+Change a name in the header, host, worker, adapters, all nine examples, build
+scripts and tests together, and keep no old alias. The version 2 records keep
+their bytes and meaning. The rename passes only if all nine rebuilt fixtures
 match the existing byte vectors, a guest exporting only the old names is
 refused by name and no old public name remains in WRECKSHOP source. "EGP"
 remains the name of the old project.

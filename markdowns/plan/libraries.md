@@ -269,12 +269,11 @@ Keep service implementations and vendor adapters out of the guest SDK.
 ### Windows link checks
 
 Windows builds use the LLVM target `x86_64-pc-windows-gnullvm`
-([D-10](decisions.md)). Tooling & Builds switches to it after N0-REG and removes
-the current [GNU pin](../../tools/windows/rust.psd1) in the same change. Neither
+([D-10](decisions.md)) from the [Rust pin](../../tools/windows/rust.psd1). Neither
 GNU nor the Microsoft toolchain is an option.
 
-No selected library below has been linked on this target. After the switch,
-link each one before stage 2 uses it. Tooling & Builds leads and Engine supplies
+No selected library below has been linked on this target. Link each one before
+stage 2 uses it. Tooling & Builds leads and Engine supplies
 the test call.
 
 | Library | Build input | Smallest real call |
