@@ -1,0 +1,12 @@
+{
+  "name": "wreckshop-website",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@astrojs/starlight": "0.43.4",
+    "@tailwindcss/vite": "4.3.5",
+    "astro": "7.5.3",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.1.2"
+  }
+}

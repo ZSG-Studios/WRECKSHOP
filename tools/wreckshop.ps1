@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('setup','doctor','list','build','test','addons','check','check-addon')]
+    [ValidateSet('setup','doctor','list','build','test','addons','check','check-addon','website')]
     [string] $Command = 'list',
     [Parameter(Position = 1)]
     [string] $Addon,
@@ -152,7 +152,8 @@ $subjects = if ($isAddonRun) {
     'workspace/addons'
     if ($Command -eq 'check') { 'game/runtime/addon-worker/build' }
     foreach ($target in $targets) { "addons/$($target.Id)/movement" }
-} else { "workspace/$Command" }
+} elseif ($Command -eq 'website') { 'website/build' }
+else { "workspace/$Command" }
 $runId = New-RunId $startedAt $subjects -Label $RunLabel
 $sourceIdentity = [ordered]@{
     commit = git -C $root rev-parse HEAD
@@ -161,6 +162,13 @@ $sourceIdentity = [ordered]@{
     toolPinsSha256 = (Get-FileHash -LiteralPath "$PSScriptRoot/windows/packages.psd1").Hash
 }
 Write-Host "WRECKSHOP $Command run $runId"
+
+if ($Command -eq 'website') {
+    . "$PSScriptRoot/website/build.ps1"
+    try { Invoke-InWorkspace { Build-Website } }
+    finally { Invoke-LauncherRetention }
+    return
+}
 
 if (!$isAddonRun) {
     $workspaceResult = Invoke-CargoRun "workspace/$Command" @($Command, '--workspace')
