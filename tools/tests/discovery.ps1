@@ -41,7 +41,7 @@ function Invoke-Git([string] $Path) {
 # A copy whose launcher runs for real while Cargo and the version tools are stand-ins.
 function New-Launcher([string] $Copy) {
     $names = if ((Get-Inventory).UnitTests -is [hashtable]) { (Get-Inventory).UnitTests } else { @{} }
-    $lines = foreach ($binary in 'wreckshop', 'wreckshop_worker') {
+    $lines = foreach ($binary in 'wreckshop', 'wreckshop_worker', 'wreckshop_world', 'world') {
         "     Running unittests main.rs (.data\build\debug\deps\$binary-0123456789abcdef.exe)"
         "running $($names[$binary].Count) tests"
         foreach ($name in $names[$binary]) { "test $name ... ok" }
@@ -216,11 +216,11 @@ $cases = [ordered]@{
         Set-Content -LiteralPath "$copy/game/extra/src/lib.rs" -Value ''
         Assert-Findings (Compare-Inventory $copy $inventory) 'inventory: unexpected member game/extra' }
     'member-path-dependency' = { param($copy, $inventory)
-        [void][IO.Directory]::CreateDirectory("$copy/game/shared/world/src")
-        Set-Content -LiteralPath "$copy/game/shared/world/Cargo.toml" -Value "[package]`nname = `"wreckshop-world`"`nversion = `"0.0.0`""
-        Set-Content -LiteralPath "$copy/game/shared/world/src/lib.rs" -Value ''
-        Add-Content -LiteralPath "$copy/game/Cargo.toml" -Value "`n[dependencies.wreckshop-world]`npath = `"shared/world`""
-        Assert-Findings (Compare-Inventory $copy $inventory) 'inventory: unexpected member game/shared/world' }
+        [void][IO.Directory]::CreateDirectory("$copy/game/shared/extra/src")
+        Set-Content -LiteralPath "$copy/game/shared/extra/Cargo.toml" -Value "[package]`nname = `"wreckshop-extra`"`nversion = `"0.0.0`""
+        Set-Content -LiteralPath "$copy/game/shared/extra/src/lib.rs" -Value ''
+        Add-Content -LiteralPath "$copy/game/Cargo.toml" -Value "`n[dependencies.wreckshop-extra]`npath = `"shared/extra`""
+        Assert-Findings (Compare-Inventory $copy $inventory) 'inventory: unexpected member game/shared/extra' }
     'member-renamed' = { param($copy, $inventory)
         Edit-File "$copy/game/Cargo.toml" "[package]`nname = `"wreckshop`"" "[package]`nname = `"renamed`""
         Assert-Findings (Compare-Inventory $copy $inventory) 'inventory: mismatch game/Cargo.toml: name' }

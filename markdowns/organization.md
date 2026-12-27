@@ -321,7 +321,7 @@ use. The disk figure samples the whole volume, so other processes count too.
 A value that cannot be read is stored as `missing:` with the reason. A build or
 test cannot pass without its compiler and artifact identities.
 
-`layout`, `build`, `test` and addon package receipts list their inputs and
+`layout`, `build`, `test`, `world` and addon package receipts list their inputs and
 hashes. `stale` reports which retained results no longer match the checkout and
 marks a receipt that did not pass.
 Matrix receipts hold no inputs of their own, so `stale` reports them as such;

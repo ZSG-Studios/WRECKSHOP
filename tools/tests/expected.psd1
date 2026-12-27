@@ -68,7 +68,7 @@
            Refused = @('unknown-experience', 'unknown-mode', 'empty-mode', 'missing-mode', 'mode-mismatch', 'absent-addon', 'undeclared-addon', 'unused-addon', 'wrong-realm', 'missing-profile', 'reserved-id', 'duplicate-id', 'guest-required', 'missing-argument', 'unknown-argument', 'catalog-unknown', 'manifest-oversized', 'linked-package')
            Control = @('fallback-movement', 'leftover-process', 'catalog-changed') }
         # 0A: 22 rule cases, 6 outside checks, 5 controls (S0-6).
-        @{ Id = 'world'; State = 'current'; Check = '0A'; Runner = 'world'; Cases = @('0A-W01', '0A-W02', '0A-W03', '0A-W04', '0A-W05', '0A-W06', '0A-W07', '0A-W08', '0A-W09', '0A-W10', '0A-W11', '0A-W12', '0A-W13', '0A-W14', '0A-W15', '0A-W16', '0A-W17', '0A-W18', '0A-W19', '0A-W20', '0A-W21', '0A-W22', '0A-P1', '0A-P2', '0A-P3', '0A-P4', '0A-G1', '0A-M1', '0A-N1', '0A-N2', '0A-N3', '0A-N4', '0A-N5') }
+        @{ Id = 'world'; State = 'current'; Check = '0A'; Runner = 'world'; Cases = @('0A-W01', '0A-W02', '0A-W03', '0A-W04', '0A-W05', '0A-W06', '0A-W07', '0A-W08', '0A-W09', '0A-W10', '0A-W11', '0A-W12', '0A-W13', '0A-W14', '0A-W15', '0A-W16', '0A-W17', '0A-W18', '0A-W19', '0A-W20', '0A-W21', '0A-W22', '0A-W23', '0A-W24', '0A-P1', '0A-P2', '0A-P3', '0A-P4', '0A-G1', '0A-M1', '0A-N1', '0A-N2', '0A-N3', '0A-N4', '0A-N5') }
         # 0B-REF Rust subset: wire cases V, R, N (S0-7) and protection cases A to E (Daybreak).
         @{ Id = 'worker-abi'; State = 'pending'; Check = '0B-REF'; Runner = 'worker'; Cases = @('V1', 'V2', 'V3', 'V4', 'V5', 'V6', 'V7', 'V8', 'V9', 'V10', 'V11', 'V12', 'V13', 'V14', 'V15', 'V16', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12', 'R13', 'R14', 'R15', 'R16', 'R17', 'R18', 'R19', 'R20', 'R21', 'R22', 'R23', 'R24', 'R25', 'R26', 'R27', 'R28', 'R29', 'R30', 'R31', 'R32', 'R33', 'R34', 'R35', 'N1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7', 'N8', 'N9', 'A1', 'A2', 'A3', 'B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'E1', 'E2', 'E3', 'E4') }
     )
@@ -145,6 +145,8 @@
             'w20_detach_without_a_parent_is_refused'
             'w21_invalid_move_changes_nothing'
             'w22_reparent_event_names_child_and_parent'
+            'w23_detach_of_a_sheared_pose_is_refused'
+            'w24_detach_from_an_unequal_scale_keeps_an_unsheared_pose'
         )
     }
     # "binary: name" of each test allowed to be ignored. None today.

@@ -2,14 +2,21 @@
 # 0A checks. Dot-sourced by tools/wreckshop.ps1, which owns the run and its receipt.
 # Expected values are written here or in world.txt, never read from the package.
 
-$worldManifest = 'game/shared/world/Cargo.toml'
 $worldExpected = 'game/shared/world/tests/expected/world.txt'
+$worldRequired = 'compiler', 'linker', 'artifacts'
 $worldDependencies = 'bevy_app', 'bevy_ecs', 'bevy_tasks', 'bevy_transform'
 # The hierarchy must run without rendering, assets, addons, storage or other engine parts.
 $worldForbidden = '^(?:bevy_(?:render|window|winit|asset|scene|world_serialization|reflect|audio|replicon|rapier.*)|' +
     'wgpu.*|naga|winit|ash|serde|toml|wreckshop|wreckshop-worker|wasmtime.*|cranelift.*|' +
     'duckdb|libduckdb-sys|rusqlite|libsqlite3-sys|lightyear.*|rapier.*|steamworks.*)$'
 $worldForbiddenModules = '^(?:vulkan-1|d3d11|d3d12|dxgi|opengl32|duckdb|steam_api64)\.dll$'
+
+# Every file this result depends on. N3 reads the game's graph, which spans all engines.
+function Get-WorldInputs {
+    Get-BuildInputs
+    'game/Cargo.toml', 'game/runtime/addon-worker/Cargo.toml', 'game/shared/world', 'engine'
+    'tools/tests/world.ps1', 'tools/tests/expected.psd1'
+}
 
 function Invoke-WorldCargo([string[]] $CargoArgs) {
     $CargoArgs += '--locked'
@@ -57,6 +64,7 @@ function Invoke-Probe([string] $File, [string[]] $Arguments, [int] $Seconds = 30
     $start = [Diagnostics.ProcessStartInfo]::new($File)
     foreach ($argument in $Arguments) { $start.ArgumentList.Add($argument) }
     $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
     $start.RedirectStandardInput = $true
     $start.RedirectStandardOutput = $true
     $start.RedirectStandardError = $true
@@ -80,9 +88,11 @@ function Invoke-Probe([string] $File, [string[]] $Arguments, [int] $Seconds = 30
         $process.Refresh()
         $probe.Window = [long]$process.MainWindowHandle
         $probe.Modules = @($process.Modules.FileName)
-        # Windows reuses process IDs, so an older process is not a child.
+        # Windows reuses process IDs, so an older process is not a child. Its own console
+        # host is one, because CreateNoWindow gives the probe a hidden console.
         $probe.Children = @(Get-CimInstance Win32_Process -Filter "ParentProcessId = $($process.Id)" -ErrorAction Stop |
-            Where-Object CreationDate -ge $process.StartTime | ForEach-Object Name)
+            Where-Object { $_.CreationDate -ge $process.StartTime -and
+                $_.ExecutablePath -ne "$env:SystemRoot\System32\conhost.exe" } | ForEach-Object Name)
 
         $process.StandardInput.Close()
         $rest = $process.StandardOutput.ReadToEndAsync()
@@ -141,7 +151,8 @@ function Test-ProbeProcess([string] $File, [hashtable] $Probe) {
 
 # Fills $Cases with an empty string for a pass or the reason for a failure.
 # A step that throws leaves its cases out, and the caller reports them missing.
-function Invoke-WorldCases([Collections.IDictionary] $Cases, [Collections.IDictionary] $Receipt, [string] $LogDirectory) {
+function Invoke-WorldCases([Collections.IDictionary] $Cases, [Collections.IDictionary] $Receipt,
+    [string] $LogDirectory, [hashtable] $Inventory) {
     $record = { param($id, $problems)
         $Cases[$id] = @($problems | Where-Object { $_ }) -join '; '
         Write-Host $(if ($Cases[$id]) { "FAIL $id $($Cases[$id])" } else { "PASS $id" })
@@ -163,11 +174,20 @@ function Invoke-WorldCases([Collections.IDictionary] $Cases, [Collections.IDicti
         }
     }
 
+    # Names, counts and totals as Cargo printed them, for this package's two test binaries.
+    $lines = @(Get-Content -LiteralPath $log)
+    $own = @{ IgnoredTests = $Inventory.IgnoredTests; UnitTests = @{} }
+    foreach ($binary in 'wreckshop_world', 'world') { $own.UnitTests[$binary] = $Inventory.UnitTests[$binary] }
+    $tests = Compare-CargoTests $lines $own
+    $Receipt.unitTests = $tests.Counts
+    $Receipt.skipped = $tests.Skipped
+    if ($tests.Problems) { throw ($tests.Problems -join "`n") }
+
     $file = [IO.Path]::GetFullPath("$data/build/debug/examples/world-probe.exe")
-    $Receipt.artifacts = @{
-        'world-probe.exe' = (Get-FileHash -LiteralPath $file).Hash
-        'world.txt' = (Get-FileHash -LiteralPath "$root/$worldExpected").Hash
-    }
+    $artifacts = Get-TestArtifacts $lines
+    if ($artifacts -is [string]) { throw "build.artifacts $artifacts" }
+    $artifacts['world-probe.exe'] = Get-ArtifactHash $file
+    $Receipt.build.artifacts = $artifacts
     $expected = @(Get-Content -LiteralPath "$root/$worldExpected")
     $ascending = '101 102 103 104 105 106 107 108'
     $descending = '108 107 106 105 104 103 102 101'
@@ -207,6 +227,8 @@ function Complete-WorldRun([hashtable] $Run, [Collections.IDictionary] $Receipt,
     [Collections.IDictionary] $Cases, [string[]] $Problems) {
     $Problems += @(Compare-Cases $Expected @($Cases.Keys))
     $Problems += @($Cases.Keys | Where-Object { $Cases[$_] } | ForEach-Object { "$_ $($Cases[$_])" })
+    # Write-RunReceipt checks the build fields. Inputs are what 'stale' compares later.
+    if (!$Receipt.inputPaths -or !$Receipt.inputs.Count) { $Problems += 'Receipt lacks a required field: inputs' }
     $passed = @($Cases.Values | Where-Object { !$_ }).Count
     $Receipt.cases = $Cases
     $Receipt.counts = @{
@@ -221,26 +243,41 @@ function Complete-WorldRun([hashtable] $Run, [Collections.IDictionary] $Receipt,
     }
 }
 
-# Finishes a run whose cases all passed, then the same run with one more expected case.
-# Only the second may fail, in its receipt and by throwing, which fails the command.
+# Finishes a complete run, then the same run with one more expected case, then without
+# each required field. Only the first may pass. The others must fail in their receipt
+# and by throwing, which fails the command.
 function Test-MissingCase([hashtable] $Run, [string[]] $Expected) {
     $cases = [ordered]@{}
     foreach ($id in $Expected) { $cases[$id] = '' }
     foreach ($control in @(
-        @{ Name = 'complete'; Extra = @(); Result = 'pass'; ExitCode = 0; Error = $null }
-        @{ Name = 'missing'; Extra = @('0A-EXTRA'); Result = 'fail'; ExitCode = 1; Error = 'results: missing case 0A-EXTRA' }
+        @{ Name = 'complete'; Result = 'pass' }
+        @{ Name = 'missing'; Extra = '0A-EXTRA'; Result = 'fail'; Error = 'results: missing case 0A-EXTRA' }
+        @{ Name = 'compiler'; Result = 'fail'; Error = 'Receipt lacks a required field: build.compiler' }
+        @{ Name = 'linker'; Result = 'fail'; Error = 'Receipt lacks a required field: build.linker' }
+        @{ Name = 'artifacts'; Result = 'fail'; Error = 'Receipt lacks a required field: build.artifacts' }
+        @{ Name = 'inputs'; Result = 'fail'; Error = 'Receipt lacks a required field: inputs' }
     )) {
         $paths = $Run.Clone()
         $paths.validation = "$($Run.testing)/n5-$($control.Name)"
+        $receipt = New-RunReceipt 'game/platform/world' $launcherInvocation
+        $receipt.required = $worldRequired
+        $receipt.build.compiler = $receipt.build.linker = 'stand-in'
+        $receipt.build.artifacts = @{ standIn = 'stand-in' }
+        $receipt.inputPaths = @('stand-in')
+        $receipt.inputs = @{ standIn = 'stand-in' }
+        switch ($control.Name) {
+            { $_ -in 'compiler', 'linker' } { $receipt.build[$_] = 'missing: control' }
+            'artifacts' { $receipt.build.artifacts = @{ standIn = 'missing: control' } }
+            'inputs' { $receipt.inputs = @{} }
+        }
         $threw = $false
         try {
-            Complete-WorldRun $paths (New-RunReceipt 'game/platform/world' $launcherInvocation) `
-                ($Expected + $control.Extra) $cases @() 6>$null
+            Complete-WorldRun $paths $receipt @($Expected; if ($control.Extra) { $control.Extra }) $cases @() 6>$null
         } catch { $threw = $true }
         $saved = Get-Content -LiteralPath "$($paths.validation)/result.json" -Raw | ConvertFrom-Json -AsHashtable
-        if ($saved.result -cne $control.Result -or $saved.exitCode -ne $control.ExitCode -or
-            $saved.error -cne $control.Error -or $threw -ne [bool]$control.ExitCode) {
-            "$($control.Name) run: $($saved.result), exit $($saved.exitCode), threw $threw, $($saved.error)"
+        if ($saved.result -cne $control.Result -or $saved.error -cne $control.Error -or
+            $threw -ne ($control.Result -ne 'pass')) {
+            "$($control.Name) run: $($saved.result), threw $threw, $($saved.error)"
         }
     }
 }
@@ -248,8 +285,10 @@ function Test-MissingCase([hashtable] $Run, [string[]] $Expected) {
 function Invoke-WorldCheck([hashtable] $Inventory) {
     $run = Get-RunPaths 'game/platform/world'
     $receipt = New-RunReceipt 'game/platform/world' $launcherInvocation
-    $receipt.cargoLockSha256 = (Get-FileHash -LiteralPath "$root/Cargo.lock").Hash
-    $receipt.packageManifestSha256 = (Get-FileHash -LiteralPath "$root/$worldManifest").Hash
+    $receipt.required = $worldRequired
+    $receipt.build.role = 'object world library and its probe'
+    $receipt.build.compiler = Get-ToolVersion "$rust/bin/rustc.exe" '--version'
+    $receipt.build.linker = Get-ToolVersion "$rust/lib/rustlib/$($pin.Target)/bin/rust-lld.exe" '-flavor', 'gnu', '--version'
     [void][IO.Directory]::CreateDirectory($run.logs)
     # cargo.ps1 reads this, so test files stay with this run.
     $testAssetsPath = $run.testing
@@ -258,7 +297,9 @@ function Invoke-WorldCheck([hashtable] $Inventory) {
     $problems = @()
     try {
         try {
-            Invoke-WorldCases $cases $receipt $run.logs
+            $receipt.inputPaths = @(Get-WorldInputs)
+            $receipt.inputs = Get-InputHashes $root $receipt.inputPaths
+            Invoke-WorldCases $cases $receipt $run.logs $Inventory
             $cases['0A-N5'] = @(Test-MissingCase $run $expected) -join '; '
         } catch [Management.Automation.PipelineStoppedException], [OperationCanceledException] { throw }
         catch { $problems += $_.Exception.Message }
