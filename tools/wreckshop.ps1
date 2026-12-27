@@ -192,7 +192,9 @@ function Set-CaseResult($Receipt, [string[]] $Problems) {
 function Compare-Catalog {
     $cargo = @('run', '--quiet', '--locked', '-p', 'wreckshop')
     if ($Offline) { $cargo += '--offline' }
-    $lines = @(& "$PSScriptRoot/cargo.ps1" @cargo -- --catalog)
+    # PowerShell drops a bare -- when it calls a script, so it goes in the array.
+    $cargo += '--', '--catalog'
+    $lines = @(& "$PSScriptRoot/cargo.ps1" @cargo)
     if ($LASTEXITCODE) { return "results: --catalog exited with code $LASTEXITCODE" }
     if (($lines -join "`n") -cne ($inventory.Catalog -join "`n")) {
         return "results: --catalog differs: $($lines -join ', ')"
