@@ -76,8 +76,8 @@ Each row is a local change on top of an import, checked against Git on
 | `engine/lightyear/crates`: seven files in frame interpolation, sync, deterministic replication, interpolation and prediction | `2ffe6b54` | Register system parameter access through the current Bevy API. | The Lightyear pin targets the pinned Bevy API. |
 | `engine/bevy_steamworks/Cargo.toml` | `66932cb2` | Use the local Bevy 0.20 crates instead of 0.19. | An upstream release supports the pinned Bevy. The path redirect may still be needed. |
 | `engine/wasmtime`: two `.gitmodules` files and three conformance suite references under `tests/` | `2eed6686` | Omit external test data the worker does not build. | The suites are vendored or fetched for the focused runner. |
-| `engine/bevy/.gitattributes`: the `* text=auto` line | pending | It overrides the root `* -text`, so `core.autocrlf=true` changed Bevy bytes on checkout. | The root rule outranks nested attribute files, which Git does not offer. Until then, drop the line again after every Bevy update. |
-| `engine/bevy/examples/mobile/android/.gitattributes`: the `*.bat text eol=crlf` line | pending | It checked out `gradlew.bat` with other bytes than its blob. | As above. Drop it again after every Bevy update. |
+| `engine/bevy/.gitattributes`: the `* text=auto` line | `8f9cb0e8` | It overrides the root `* -text`, so `core.autocrlf=true` changed Bevy bytes on checkout. | The root rule outranks nested attribute files, which Git does not offer. Until then, drop the line again after every Bevy update. |
+| `engine/bevy/examples/mobile/android/.gitattributes`: the `*.bat text eol=crlf` line | `8f9cb0e8` | It checked out `gradlew.bat` with other bytes than its blob. | As above. Drop it again after every Bevy update. |
 
 **Line endings after an update.** A merge can restore conversion rules in any subtree. The `line-endings-fixed` discovery control names each file a clone could change. Remove the rule that does it, in a commit of its own.
 
