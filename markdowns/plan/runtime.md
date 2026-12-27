@@ -556,7 +556,7 @@ Use the declared rounding and overflow rules, rejecting nonfinite results. Reche
 
 1. Under N2 use the staged SDK to execute independently built guests through
    the real loader and worker. Start with Rust, then C++, managed C# and
-   Luau, then the remaining seven languages. Compare the same live read,
+   Luau, then the remaining five languages. Compare the same live read,
    accepted change, refusal and recovery. Extend coverage as services land.
 2. For each public SDK operation run [self-testing Wasm packages](sdk-tests.md#two-independent-verdicts)
    in all nine languages and applicable contexts. Compare internal

@@ -220,7 +220,7 @@ then C++, C# and Luau, through the live worker. Require all of the following.
   offline with dependencies cached and no earlier SDK output.
 - All nine movement v2 fixtures keep their record bytes and results.
 
-Add the other seven languages for N2. Keep exchange 1.0 experimental until it
+Add the other five languages for N2. Keep exchange 1.0 experimental until it
 meets the [promotion rule](acceptance.md#release-and-compatibility).
 
 ## Compatibility and values
