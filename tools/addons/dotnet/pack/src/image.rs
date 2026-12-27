@@ -2,11 +2,11 @@
 //! segment and gives `copy_passive` the `memory.init` that reads it. No index
 //! changes: every other section keeps its bytes.
 
-use std::{fs::File, io::Write as _, ops::Range, path::Path};
+use std::{ops::Range, path::Path};
 
 use wasmparser::{ExternalKind, Parser, Payload, Validator};
 
-use crate::{Result, files};
+use crate::{Result, files, output, shown};
 
 /// The linked module must be smaller than this.
 const LINKED_LIMIT: usize = 16 * 1024 * 1024;
@@ -31,7 +31,7 @@ const DATA_COUNT: u8 = 12;
 
 /// `image` command. `list` names one framework assembly per line, in the order
 /// of `framework.h`. CoreLib is its last line and is linked in, not packed.
-pub fn write(linked: &Path, list: &Path, folder: &Path, output: &Path) -> Result<String> {
+pub fn write(linked: &Path, list: &Path, folder: &Path, module: &Path) -> Result<String> {
     let linked = files::read(linked, LINKED_LIMIT)?;
     let list = String::from_utf8(files::read(list, LIST_LIMIT)?)
         .map_err(|_| "the framework list is not text".to_string())?;
@@ -60,9 +60,7 @@ pub fn write(linked: &Path, list: &Path, folder: &Path, output: &Path) -> Result
     }
 
     let packed = pack(&linked, IMPORTS, &framework)?;
-    File::create_new(output)
-        .and_then(|mut file| file.write_all(&packed))
-        .map_err(|error| format!("cannot write {}: {error}", output.display()))?;
+    output::create(module, &packed)?;
     Ok(format!(
         "packed {} framework bytes into {} module bytes",
         framework.len(),
@@ -101,7 +99,9 @@ fn read(bytes: &[u8]) -> Result<Linked<'_>> {
     if !bytes.starts_with(HEADER) {
         return Err("the linked file is not a core Wasm module".into());
     }
-    let fail = |error: wasmparser::BinaryReaderError| format!("invalid linked module: {error}");
+    let fail = |error: wasmparser::BinaryReaderError| {
+        format!("invalid linked module: {}", shown(&error.to_string()))
+    };
     Validator::new().validate_all(bytes).map_err(fail)?;
 
     let mut linked = Linked::default();
@@ -252,9 +252,12 @@ fn pack(bytes: &[u8], imports: u32, framework: &[u8]) -> Result<Vec<u8>> {
     if packed.len() > IMAGE_LIMIT {
         return Err(format!("the packed module exceeds {IMAGE_LIMIT} bytes"));
     }
-    Validator::new()
-        .validate_all(&packed)
-        .map_err(|error| format!("the packed module is invalid: {error}"))?;
+    Validator::new().validate_all(&packed).map_err(|error| {
+        format!(
+            "the packed module is invalid: {}",
+            shown(&error.to_string())
+        )
+    })?;
     Ok(packed)
 }
 
@@ -392,6 +395,18 @@ mod tests {
             DATA_ONE,
         ]);
         refused(&module, 1, "not the trapping placeholder");
+    }
+
+    #[test]
+    fn refuses_too_many_sections() {
+        // `linked` has seven sections. Each empty custom section adds one.
+        let with_custom = |count: usize| {
+            let mut module = linked();
+            module.extend([0, 1, 0].repeat(count));
+            module
+        };
+        pack(&with_custom(SECTION_LIMIT - 7), 1, FRAMEWORK).unwrap();
+        refused(&with_custom(SECTION_LIMIT - 6), 1, "more than 128 sections");
     }
 
     #[test]

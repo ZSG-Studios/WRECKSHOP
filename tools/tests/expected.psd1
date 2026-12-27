@@ -120,6 +120,13 @@
             'image::tests::refuses_truncated_and_foreign_files'
             'image::tests::refuses_an_oversized_module'
             'image::tests::accepts_only_plain_assembly_names'
+            'image::tests::refuses_too_many_sections'
+            'check::tests::escapes_a_name_from_the_input'
+            'files::tests::read_stops_past_the_limit'
+            'files::tests::lists_no_more_than_the_limit'
+            'files::tests::skips_a_link'
+            'output::tests::removes_only_the_failed_output_it_created'
+            'tests::refuses_an_argument_that_is_not_unicode'
         )
         wreckshop = @(
             'tests::physics_and_network_plugins_update_without_a_window_or_connection'

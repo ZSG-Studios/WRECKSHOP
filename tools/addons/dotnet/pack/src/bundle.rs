@@ -2,9 +2,9 @@
 //! `u32`: `WRKD`, version 1, image count, total size, then per image its name
 //! length, its size, the name and the image, each padded with zeros to 4 bytes.
 
-use std::{fs, path::Path};
+use std::path::Path;
 
-use crate::{Result, files};
+use crate::{Result, files, output, shown};
 
 /// The same bounds as `MaxImages`, `MaxBytes` and the name rule in `reactor.c`.
 const IMAGE_COUNT: usize = 32;
@@ -13,16 +13,17 @@ const NAME_BYTES: std::ops::RangeInclusive<usize> = 5..=127;
 
 /// `bundle` command. The entry assembly comes first, the rest in ordinal order,
 /// and the folder must hold exactly the `expected` assemblies in that order.
-pub fn write(output: &Path, folder: &Path, entry: &str, expected: &[&str]) -> Result<String> {
+pub fn write(bundle: &Path, folder: &Path, entry: &str, expected: &[&str]) -> Result<String> {
     let mut names = files::assemblies(folder, IMAGE_COUNT)?;
     let at = names
         .iter()
         .position(|name| name == entry)
-        .ok_or_else(|| format!("no entry assembly {entry}"))?;
+        .ok_or_else(|| format!("no entry assembly {}", shown(entry)))?;
     let entry = names.remove(at);
     names.insert(0, entry);
     if names != expected {
-        return Err(format!("unexpected C# assemblies: {}", names.join(", ")));
+        let found = shown(&names.join(", "));
+        return Err(format!("unexpected C# assemblies: {found}"));
     }
 
     let mut images = Vec::with_capacity(names.len());
@@ -31,8 +32,7 @@ pub fn write(output: &Path, folder: &Path, entry: &str, expected: &[&str]) -> Re
         images.push((name, image));
     }
     let bytes = encode(&images)?;
-    fs::write(output, &bytes)
-        .map_err(|error| format!("cannot write {}: {error}", output.display()))?;
+    output::create(bundle, &bytes)?;
     Ok(format!(
         "bundled {} assemblies, {} bytes",
         images.len(),

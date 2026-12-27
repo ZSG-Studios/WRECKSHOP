@@ -388,6 +388,7 @@ function Get-AddonInputs([hashtable] $Record, [string] $Profile) {
 function Get-WorkspaceInputs {
     Get-BuildInputs
     'game', 'engine', 'addons', 'experiences', 'tools/tests/expected.psd1'
+    'tools/addons/dotnet/pack' # a workspace member whose tests `test` runs
 }
 
 function Get-LayoutInputs([hashtable] $Inventory) {

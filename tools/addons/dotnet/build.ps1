@@ -6,9 +6,21 @@ function Invoke-DotnetPack([string[]] $Arguments) {
     $argsCargo = @('run', '--locked', '--manifest-path', "$root/Cargo.toml", '--package', 'wreckshop-dotnet-pack')
     if ($Offline) { $argsCargo += '--offline' }
     $argsCargo += @('--') + $Arguments
-    Invoke-Compiler "$rust/bin/cargo.exe" @argsCargo
-
+    # Cargo reads .cargo/config.toml from the current folder, so run at the repository root.
+    Push-Location -LiteralPath $root
+    try { Invoke-Compiler "$rust/bin/cargo.exe" @argsCargo }
+    finally { Pop-Location }
 }
+
+# Checks a new output and removes it if the check fails. The writer creates it, so this run owns it.
+function Test-DotnetOutput([string] $OutputPath, [string[]] $Arguments) {
+    try { Invoke-DotnetPack $Arguments }
+    catch {
+        Remove-Item -LiteralPath $OutputPath
+        throw
+    }
+}
+
 function Build-ManagedRuntime([string] $OutputPath) {
     $stage = (Get-Location).Path
     $runtime = "$($paths.monowasi)/runtimes/wasi-wasm"
@@ -74,7 +86,7 @@ function Build-ManagedRuntime([string] $OutputPath) {
     Invoke-Compiler "$($paths.wasi)/bin/clang++.exe" $target '-mexec-model=reactor' @objects framework.o @libs @link -o linked.wasm
     $framework = "$runtime/lib/net11.0"
     Invoke-DotnetPack 'image', "$stage/linked.wasm", "$stage/framework.txt", $framework, $OutputPath
-    Invoke-DotnetPack 'check-image', $OutputPath, $framework
+    Test-DotnetOutput $OutputPath 'check-image', $OutputPath, $framework
 }
 
 function Build-ManagedPayload([string] $OutputPath, [string[]] $Assemblies) {
@@ -94,6 +106,8 @@ function Build-ManagedPayload([string] $OutputPath, [string[]] $Assemblies) {
     Invoke-Compiler "$($paths.dotnet)/dotnet.exe" @argsBuild
     # The entry assembly is first. Dependencies follow in ordinal order.
     $entry = "$($projects[0].BaseName).dll"
+    # An earlier failed run may have left this fixed name, and the writer only creates new files.
+    if (Test-Path -LiteralPath $OutputPath) { Remove-Item -LiteralPath $OutputPath }
     Invoke-DotnetPack (@('bundle', $OutputPath, "$stage/assemblies", $entry) + $Assemblies)
-    Invoke-DotnetPack (@('check-bundle', $OutputPath, "$stage/assemblies") + $Assemblies)
+    Test-DotnetOutput $OutputPath (@('check-bundle', $OutputPath, "$stage/assemblies") + $Assemblies)
 }

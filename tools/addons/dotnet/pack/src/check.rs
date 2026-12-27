@@ -8,7 +8,7 @@ use wasmparser::{
     Validator,
 };
 
-use crate::{Result, files};
+use crate::{Result, files, shown};
 
 const IMAGE_LIMIT: usize = 40 * 1024 * 1024;
 const BUNDLE_LIMIT: usize = 4 * 1024 * 1024;
@@ -111,7 +111,9 @@ fn image(module: &[u8], framework: &[u8]) -> Result<String> {
     if !module.starts_with(b"\0asm\x01\0\0\0") {
         return Err("not a core Wasm module".into());
     }
-    let fail = |error: wasmparser::BinaryReaderError| format!("invalid module: {error}");
+    let fail = |error: wasmparser::BinaryReaderError| {
+        format!("invalid module: {}", shown(&error.to_string()))
+    };
     Validator::new().validate_all(module).map_err(fail)?;
 
     let mut types = Vec::new();
@@ -137,14 +139,15 @@ fn image(module: &[u8], framework: &[u8]) -> Result<String> {
                     let import = import.map_err(fail)?;
                     let name = import.name;
                     if import.module != WASI {
-                        return Err(format!("unexpected import module {}", import.module));
+                        let module = shown(import.module);
+                        return Err(format!("unexpected import module {module}"));
                     }
                     let TypeRef::Func(index) = import.ty else {
-                        return Err(format!("import {name} is not a function"));
+                        return Err(format!("import {} is not a function", shown(name)));
                     };
                     let Some(&(_, allowed)) = ALLOWED_IMPORTS.iter().find(|(n, _)| *n == name)
                     else {
-                        return Err(format!("unexpected WASI import {name}"));
+                        return Err(format!("unexpected WASI import {}", shown(name)));
                     };
                     if imports.contains(&name) {
                         return Err(format!("duplicate WASI import {name}"));
@@ -211,7 +214,7 @@ fn image(module: &[u8], framework: &[u8]) -> Result<String> {
                         continue;
                     }
                     let Some(&(_, expected)) = EXPORTS.iter().find(|(n, _)| *n == name) else {
-                        return Err(format!("unexpected export {name}"));
+                        return Err(format!("unexpected export {}", shown(name)));
                     };
                     let index = export.index as usize;
                     if export.kind != ExternalKind::Func || index < imports.len() {
@@ -292,8 +295,8 @@ pub fn bundle_file(file: &Path, folder: &Path, expected: &[&str]) -> Result<Stri
     if found != wanted {
         return Err(format!(
             "the assembly folder holds {}, expected {}",
-            found.join(", "),
-            wanted.join(", ")
+            shown(&found.join(", ")),
+            shown(&wanted.join(", "))
         ));
     }
     let mut images = Vec::with_capacity(expected.len());
@@ -352,16 +355,17 @@ fn bundle(bytes: &[u8], images: &[(&str, Vec<u8>)]) -> Result<String> {
         let found = take(&mut rest, name_length)?;
         if found != name.as_bytes() {
             return Err(format!(
-                "expected assembly {name}, found {}",
-                String::from_utf8_lossy(found)
+                "expected assembly {}, found {}",
+                shown(name),
+                shown(&String::from_utf8_lossy(found))
             ));
         }
         let found = take(&mut rest, size)?;
         if found != image.as_slice() {
-            return Err(format!("assembly {name} changed"));
+            return Err(format!("assembly {} changed", shown(name)));
         }
         if !found.starts_with(b"MZ") {
-            return Err(format!("{name} is not an assembly"));
+            return Err(format!("{} is not an assembly", shown(name)));
         }
     }
     if !rest.is_empty() {
@@ -564,6 +568,14 @@ mod tests {
         let module = Module::default().bytes();
         refused(&module[..module.len() - 1], "invalid module");
         refused(&vec![0; IMAGE_LIMIT + 1], "exceeds");
+    }
+
+    #[test]
+    fn escapes_a_name_from_the_input() {
+        let mut module = Module::default();
+        module.exports.push(("a\n\u{1b}b", 0));
+        let error = image(&module.bytes(), FRAMEWORK).unwrap_err();
+        assert_eq!(error, r"unexpected export a\n\u{1b}b");
     }
 
     /// `a.dll` holding `MZ1` and `b.dll` holding `MZ22`.
