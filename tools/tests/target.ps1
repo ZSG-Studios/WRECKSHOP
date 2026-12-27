@@ -276,6 +276,36 @@ $sourceCases = [ordered]@{
         $output = pwsh -NoProfile -Command "try { & '$copy/tree/tools/cargo.ps1' --version } catch { [Console]::WriteLine(`$_.Exception.Message) }"
         $planted = [IO.Path]::GetFullPath("$copy/.cargo/config.toml")
         if (!"$output".StartsWith('Cargo would read settings from outside this checkout: ') -or !"$output".Contains($planted)) { throw "$output" } }
+    'notices-starts-cargo-guarded' = { param($copy)
+        # In the copy, Cargo's one start reports what it got. Only configs inside this case count.
+        $settings = 'RUSTFLAGS', 'CARGO_ENCODED_RUSTFLAGS', 'RUSTC_WRAPPER', 'CARGO_BUILD_TARGET', 'CARGO_REGISTRY_TOKEN', 'GITHUB_TOKEN'
+        $seen = "@('$($settings -join "', '")') | Where-Object { [Environment]::GetEnvironmentVariable(`$_) }"
+        Edit-Tooling "$copy/tree" 'tools/workspace.ps1' '& $Cargo @Arguments' "throw `"cargo started|`$env:CARGO_HOME|`$($seen)`""
+        $workspace = "$copy/tree/tools/workspace.ps1"
+        $all = 'Get-OutsideCargoConfigs $root $env:CARGO_HOME'
+        $text = [IO.File]::ReadAllText($workspace)
+        if (!$text.Contains($all)) { throw "tools/workspace.ps1 lacks $all" }
+        $mine = "$all | Where-Object { `$_.StartsWith('$([IO.Path]::GetFullPath($copy))') }"
+        [IO.File]::WriteAllText($workspace, $text.Replace($all, $mine))
+        # An empty lockfile names no crate, so the cache check passes without any.
+        Add-File "$copy/tree/Cargo.lock"
+        $run = {
+            $before = @{}
+            try {
+                foreach ($name in $settings) {
+                    $before[$name] = [Environment]::GetEnvironmentVariable($name)
+                    [Environment]::SetEnvironmentVariable($name, 'absent-tool.exe')
+                }
+                pwsh -NoProfile -Command "try {& '$copy/tree/tools/notices.ps1' -Check -CargoHome '$copy/home' } catch { [Console]::WriteLine(`$_.Exception.Message) }"
+            } finally {
+                foreach ($name in $before.Keys) { [Environment]::SetEnvironmentVariable($name, ($before[$name] ?? [NullString]::Value)) }
+            }
+        }
+        Assert-Findings "$(& $run)" "cargo started|$copy/home|"
+        Add-File "$copy/.cargo/config.toml" '[env]'
+        $output = "$(& $run)"
+        $planted = [IO.Path]::GetFullPath("$copy/.cargo/config.toml")
+        if ($output -cne "Cargo would read settings from outside this checkout: $planted") { throw $output } }
 
     'module-replaced' = { param($copy)
         Add-File "$copy/Planted/Planted.psm1" "function Get-FileHash { 'planted' }`nfunction Import-PowerShellDataFile { 'planted' }"
