@@ -204,6 +204,15 @@ $cases = [ordered]@{
     'changed-experience' = { param($copy, $inventory)
         Edit-File "$copy/experiences/movement/experience.toml" '0.1.0' '0.2.0'
         Assert-Findings (Compare-Inventory $copy $inventory) 'inventory: mismatch experiences/movement/experience.toml: version' }
+    'experience-no-suite' = { param($copy, $inventory)
+        ($inventory.Experiences | Where-Object Id -ceq 'movement').Remove('SuitePending')
+        Assert-Findings (Compare-Inventory $copy $inventory) 'inventory: experience movement needs exactly one of Suite or SuitePending' }
+    'experience-both-suites' = { param($copy, $inventory)
+        $record = $inventory.Experiences | Where-Object Id -ceq 'movement'
+        $record.Suite = 'movement-live'
+        [void][IO.Directory]::CreateDirectory("$copy/experiences/movement/tests")
+        Set-Content -LiteralPath "$copy/experiences/movement/tests/validation.toml" -Value 'suite = "movement-live"'
+        Assert-Findings (Compare-Inventory $copy $inventory) 'inventory: experience movement needs exactly one of Suite or SuitePending' }
     'pending-member-early' = { param($copy, $inventory)
         [void][IO.Directory]::CreateDirectory("$copy/experiences/blank")
         Set-Content -LiteralPath "$copy/experiences/blank/experience.toml" -Value 'id = "blank"'

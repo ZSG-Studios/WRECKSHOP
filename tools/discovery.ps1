@@ -219,6 +219,9 @@ function Compare-Inventory([string] $Root, [hashtable] $Inventory) {
     $experienceFolders = @(Get-PackageFolders $Root 'experiences' 1 'experience.toml')
     Compare-Set 'experience' $Inventory.Experiences $experienceFolders
     foreach ($record in $Inventory.Experiences | Where-Object State -eq 'current') {
+        if ([bool]$record.Suite -eq [bool]$record.SuitePending) {
+            "inventory: experience $($record.Id) needs exactly one of Suite or SuitePending"
+        }
         if ($experienceFolders.Path -ccontains $record.Path) { Test-Experience $Root $record }
     }
 }

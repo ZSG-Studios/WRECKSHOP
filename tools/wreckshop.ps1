@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('setup','doctor','list','build','test','addons','check','check-addon','website','layout','stale')]
+    [ValidateSet('setup','doctor','list','build','test','addons','check','check-addon','website','layout','consumers','stale')]
     [string] $Command = 'list',
     [Parameter(Position = 1)]
     [string] $Addon,
@@ -20,7 +20,7 @@ param(
 $ErrorActionPreference = 'Stop'
 if ($Command -in 'setup','doctor','list' -and
     ($PSBoundParameters.ContainsKey('KeepRuns') -or $PSBoundParameters.ContainsKey('RunLabel'))) {
-    throw '-KeepRuns and -RunLabel apply to build, test, addons, check, check-addon, website or layout.'
+    throw '-KeepRuns and -RunLabel apply to build, test, addons, check, check-addon, website, layout or consumers.'
 }
 $launcherInvocation = @('tools/wreckshop.ps1', $Command)
 if ($Steam) {
@@ -217,12 +217,17 @@ if ($isAddonRun) {
     $requested = if ($Language) { @($targets.Id) } else { @($inventory.Languages) }
     $addonPackages = @($addonPackages | Where-Object { $_.Language -in $requested })
 }
+# Commands that run source checks and their controls; each prints PASS or FAIL per control.
+$scriptRuns = @{
+    layout = @{ Subject = 'workspace/discovery'; Suite = 'discovery'; Scripts = 'tests/layout.ps1', 'tests/discovery.ps1' }
+    consumers = @{ Subject = 'workspace/consumers'; Suite = 'consumers'; Scripts = @('tests/consumers.ps1') }
+}
 $subjects = if ($isAddonRun) {
     'workspace/addons'
     if ($Command -eq 'check') { 'game/runtime/addon-worker/build' }
     foreach ($addonPackage in $addonPackages) { $addonPackage.Path }
 } elseif ($Command -eq 'website') { 'website/build' }
-elseif ($Command -eq 'layout') { 'workspace/discovery' }
+elseif ($scriptRuns.ContainsKey($Command)) { $scriptRuns[$Command].Subject }
 else { "workspace/$Command" }
 $runId = New-RunId $startedAt $subjects -Label $RunLabel
 $diskSampler = Start-DiskSampler $root
@@ -239,31 +244,39 @@ $sourceIdentity = [ordered]@{
 }
 Write-Host "WRECKSHOP $Command run $runId"
 
-if ($Command -eq 'layout') {
-    $paths = Get-RunPaths 'workspace/discovery'
-    $receipt = New-RunReceipt 'workspace/discovery' $launcherInvocation
+if ($scriptRuns.ContainsKey($Command)) {
+    $run = $scriptRuns[$Command]
+    $paths = Get-RunPaths $run.Subject
+    $receipt = New-RunReceipt $run.Subject $launcherInvocation
     $receipt.build.role = 'source checks'
     $receipt.build.compiler = 'missing: this command compiles nothing'
     $receipt.build.linker = 'missing: this command links nothing'
     $receipt.build.artifacts = 'missing: this command builds nothing'
     [void][IO.Directory]::CreateDirectory($paths.logs)
     $log = "$($paths.logs)/validation.log"
-    $expected = @(($inventory.Suites | Where-Object Id -ceq 'discovery').Cases)
+    $expected = @(($inventory.Suites | Where-Object Id -ceq $run.Suite).Cases)
     $executed = @()
     try {
         $receipt.inputPaths = @(Get-LayoutInputs $inventory)
+        if ($Command -eq 'consumers') {
+            . "$PSScriptRoot/consumers.ps1"
+            $receipt.inputPaths += 'README.md', 'AGENTS.md', 'CLAUDE.md', 'THIRD-PARTY-NOTICES.md', 'documents', 'editor', 'website', 'markdowns'
+            $receipt.skipped = @((Get-ConsumerList).Heavy | ForEach-Object { @{ what = $_.Id; reason = "$($_.State): needs built artifacts and HEAVY" } })
+        }
         $receipt.inputs = Get-InputHashes $root $receipt.inputPaths
-        & "$PSScriptRoot/tests/layout.ps1" *>&1 | Tee-Object -FilePath $log | Out-Host
-        & "$PSScriptRoot/tests/discovery.ps1" *>&1 | Tee-Object -FilePath $log -Append | Out-Host
+        Set-Content -LiteralPath $log -Value "$Command checks"
+        foreach ($script in $run.Scripts) {
+            & "$PSScriptRoot/$script" *>&1 | Tee-Object -FilePath $log -Append | Out-Host
+        }
         $executed = @(Select-String -LiteralPath $log -CaseSensitive -Pattern '^(?:PASS|FAIL) (\S+)$' |
             ForEach-Object { $_.Matches[0].Value.Split(' ')[1] })
         $passed = @(Select-String -LiteralPath $log -CaseSensitive -Pattern '^PASS (\S+)$')
         $receipt.counts = @{ expected = $expected.Count; executed = $executed.Count; passed = $passed.Count
-            failed = $executed.Count - $passed.Count; skipped = 0 }
+            failed = $executed.Count - $passed.Count; skipped = @($receipt.skipped).Count }
         $receipt.result = 'pass'
         $receipt.exitCode = 0
         $problems = @(Compare-Cases $expected $executed)
-        if ($passed.Count -ne $executed.Count) { $problems += 'results: a discovery control failed' }
+        if ($passed.Count -ne $executed.Count) { $problems += 'results: a control failed' }
         Set-CaseResult $receipt $problems
     } catch {
         $receipt.result = 'fail'
@@ -272,7 +285,7 @@ if ($Command -eq 'layout') {
         $receipt.error | Tee-Object -FilePath $log -Append | Out-Host
     } finally { Write-RunReceipt $paths $receipt }
     Invoke-LauncherRetention
-    if ($receipt.result -ne 'pass') { throw "Layout $($receipt.result). See .data/logs/workspace/discovery/$runId." }
+    if ($receipt.result -ne 'pass') { throw "$Command $($receipt.result). See .data/logs/$($run.Subject)/$runId." }
     return
 }
 

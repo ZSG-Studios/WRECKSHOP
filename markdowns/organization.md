@@ -343,7 +343,7 @@ receipt.
 | --- | --- | --- | --- |
 | N0 | Tooling & Builds | `workspace/baseline` (planned) | Existing `doctor`, `upstream`, `layout`, `build`, `test` and `check` through `.\tools\xmake.ps1` |
 | N0-REG | Testing & Validation | `workspace/discovery` | `.\tools\xmake.ps1 layout` |
-| R0 | Testing & Validation | `workspace/consumers` (planned) | `.\tools\xmake.ps1 consumers` (planned) |
+| R0 | Testing & Validation | `workspace/consumers` | `.\tools\xmake.ps1 consumers` |
 | 0A | Engine | `game/platform/world` (planned) | `.\tools\xmake.ps1 world` (planned), building with `-p wreckshop-world` alone |
 | CORE-00 | Addons & Experiences | `experiences/blank/startup` (planned) | `.\tools\xmake.ps1 startup blank` (planned) |
 | 0B-REF, Stage 0 Rust subset | Shared | `game/runtime/addon-worker/abi` (planned) | `.\tools\xmake.ps1 abi` (planned) |
