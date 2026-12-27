@@ -18,6 +18,8 @@ enum {
  * x_mm is a signed lane coordinate in millimetres. contact is a begin-touch
  * event in that lane (0 or 1). caps and actions use the capability bits above.
  * The host zeroes inputs outside the grant. Both reserved words are zero.
+ * hits never exceeds steps: an exchange adds one step and at most one hit.
+ * steps in a request is below UINT32_MAX, so the reply can hold the next count.
  */
 typedef struct {
     uint32_t bytes, version, owner, generation, sequence, caps;

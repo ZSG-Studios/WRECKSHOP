@@ -426,7 +426,7 @@ and restoration. Daybreak reviews this path.
 
 ### Keep the existing movement ABI
 
-The [C header](../../sdk/abi/abi.h) describes two 48-byte records, each twelve little-endian 32-bit words in a 64-byte private exchange region. Keep these v2 records and their behavior for all eleven fixtures. The [Rust bridge](../../addons/rust/movement/shared/src/bridge.rs) expects nonzero owner, generation and sequence, an X coordinate from −9000 to 9000 mm, direction −1, 0 or 1 and a begin-contact bit. Keep reserved words zero and counters within range: `hits` never exceeds `steps`, and a request's `steps` stays below 4294967295 so the next count fits.
+The [C header](../../sdk/abi/abi.h) describes two 48-byte records, each twelve little-endian 32-bit words in a 64-byte private exchange region. Keep these v2 records and their behavior for all eleven fixtures. The [Rust bridge](../../addons/rust/movement/shared/src/bridge.rs) expects nonzero owner, generation and sequence, an X coordinate from −9000 to 9000 mm, direction −1, 0 or 1 and a begin-contact bit. Keep reserved words zero and counters within range, as the header states: `hits` never exceeds `steps`, and a request's `steps` stays below 4294967295 so the next count fits.
 
 **Prefix.** The guests export `wreck_buffer` and `wreck_exchange`
 ([symbol names](abi.md#symbol-names)). [D-15](decisions.md) changed the prefix

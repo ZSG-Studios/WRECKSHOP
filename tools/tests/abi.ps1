@@ -69,6 +69,8 @@ function Compare-AbiRun([hashtable] $Inventory, [object[]] $Guests, [string[]] $
     $Receipt.unitTests = $tests.Counts
     $Receipt.skipped = $tests.Skipped
     $tests.Problems
+    # Cargo can fail although every test it printed passed.
+    if ($Receipt.exitCode) { "results: cargo test exited with code $($Receipt.exitCode)" }
     $expected = @($suite | Where-Object { $_ -cnotin $wire })
     $covered = @((Read-CargoTests $TestLines).Blocks.Tests | Where-Object Status -ceq 'ok' |
         ForEach-Object { Get-TestCase $_.Name } | Select-Object -Unique)
