@@ -36,6 +36,11 @@ $scopeHash = '2D265AAA78D8DC71760756749043A886084FFED8C54F14C3756885430850EADE'
 $requiredChecks = 'artifacts-current', 'exports-built', 'no-build-paths', 'startup-catalog', 'startup-worker', 'adapter-bytes', 'validator-refuses'
 # SHA-256 over every anchor's What, File and Text. Changing an anchor changes it here too.
 $anchorHash = '00220C1CAAF4F1C5D9E78A35CF7C48B5C4ABA39A979C794CCA832B5DEF6DE090'
+# D-22 retired the JavaScript and TypeScript fixtures and the QuickJS runtime. They stay gone:
+# no file in their folders, and no source names them outside the loader's refusal cases.
+$retiredFolders = 'addons/javascript/', 'addons/typescript/', 'sdk/runtimes/quickjs/'
+$retiredNames = '(?i)\b(movement-(java|type)script|quickjs)\b'
+$retiredNamedIn = 'game/runtime/addon-host/tests.rs', 'tools/consumers.ps1'
 # A named result stays current only if its receipt hashed at least these.
 $resultInputs = 'Cargo.lock', 'addons', 'game', 'sdk', 'tools'
 # Recording a result edits these two, so a result holds their expected values as one hash instead.
@@ -337,6 +342,17 @@ function Test-Exports([string] $Root, [hashtable] $List, [string[]] $Files) {
     foreach ($name in $listed) { if ($name -cnotin $found) { "consumers: listed export not in source: $name" } }
 }
 
+function Test-Retired([string] $Root, [string[]] $Files) {
+    foreach ($file in $Files) {
+        if ($retiredFolders.Where({ $file.StartsWith($_, [StringComparison]::OrdinalIgnoreCase) })) {
+            "consumers: retired consumer is back: $file"
+        } elseif ($file -cnotmatch '^(markdowns|documents|tools/tests)/|\.md$' -and $file -cnotin $retiredNamedIn -and
+            [string](Get-Content -LiteralPath "$Root/$file" -Raw) -match $retiredNames) {
+            "consumers: retired consumer named in $file"
+        }
+    }
+}
+
 # Fixture register: every row as frozen, each link with a real heading.
 function Test-Register([string] $Root, [hashtable] $List, [string[]] $Frozen) {
     $folder = "$Root/markdowns/plan/coverage"
@@ -416,6 +432,7 @@ function Compare-Consumers([string] $Root, [hashtable] $List, [hashtable] $Inven
     Test-Consumers $Root $List $Inventory $files
     Test-Adapters $Root $List $files
     Test-Exports $Root $List $files
+    Test-Retired $Root $files
     Test-Anchors $Root $List
     Test-Surfaces $Root $List
     Test-Products $Root $List $Inventory

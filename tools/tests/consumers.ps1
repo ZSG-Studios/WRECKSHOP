@@ -252,6 +252,27 @@ $cases = [ordered]@{
         $row.Result = (New-Result $copy 'exports-built') + '.tmp'
         Copy-Item -LiteralPath "$copy/$($row.Result -replace '\.tmp$')" -Destination "$copy/$($row.Result)"
         Assert-Findings (Get-Findings $copy $list) "consumers: exports-built names no result.json: $($row.Result)" }
+    'retired-consumer-back' = { param($copy, $list)
+        $planted = 'addons/javascript/movement/addon.toml', 'addons/typescript/movement/shared/src/addon.ts',
+            'sdk/runtimes/quickjs/adapter.c'
+        foreach ($file in $planted) {
+            [void][IO.Directory]::CreateDirectory((Split-Path -Parent "$copy/$file"))
+            Set-Content -LiteralPath "$copy/$file" -Value ''
+        }
+        Assert-Findings (Test-Retired $copy $planted) @($planted.ForEach({ "consumers: retired consumer is back: $_" }))
+        # The whole check reports them too.
+        $found = Get-Findings $copy $list
+        foreach ($file in $planted) {
+            if ("consumers: retired consumer is back: $file" -cnotin $found) { throw "not reported: $file" }
+        } }
+    'retired-consumer-named' = { param($copy, $list)
+        foreach ($name in 'movement-javascript', 'movement-TypeScript', 'QuickJS') {
+            Set-Content -LiteralPath "$copy/probe.ps1" -Value "`$x = '$name'"
+            Assert-Findings (Test-Retired $copy @('probe.ps1')) 'consumers: retired consumer named in probe.ps1'
+        }
+        # A crate that only holds the name, and TypeScript as AssemblyScript and the website use it.
+        Set-Content -LiteralPath "$copy/probe.ps1" -Value "'rquickjs', 'typescript'"
+        Assert-Findings (Test-Retired $copy @('probe.ps1')) @() }
     'refusal-reason' = { param($copy, $list)
         $shell = (Get-Process -Id $PID).Path
         Assert-Findings (Test-Refusal 'x' 'bad tag' $shell @('-NoProfile', '-c', 'Write-Output "bad tag"; exit 1')) @()
