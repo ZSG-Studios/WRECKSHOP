@@ -1,0 +1,56 @@
+[package]
+name = "lightyear_serde"
+version = "0.31.0"
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "IO primitives for the lightyear networking library"
+repository = "https://github.com/cBournhonesque/lightyear"
+
+[features]
+default = ["std", "bevy"]
+std = ["bytes/std", "no_std_io2/std"]
+# Serialization of Bevy types (entities and their maps, maps, the message registry). Without it
+# the crate holds the byte-level readers and writers, varints and the `ToBytes` trait.
+bevy = [
+  "dep:bevy_derive",
+  "dep:bevy_ecs",
+  "dep:bevy_platform",
+  "dep:bevy_ptr",
+  "dep:bevy_reflect",
+  "dep:bevy_utils",
+  "dep:tracing",
+]
+
+[dependencies]
+# utils
+bytes.workspace = true
+smallvec.workspace = true
+thiserror.workspace = true
+tracing = { workspace = true, optional = true }
+variadics_please.workspace = true
+
+# serde
+postcard.workspace = true
+serde.workspace = true
+
+# bevy
+bevy_derive = { workspace = true, optional = true }
+bevy_ecs = { workspace = true, optional = true, features = ["bevy_reflect"] }
+bevy_platform = { workspace = true, optional = true }
+bevy_ptr = { workspace = true, optional = true }
+bevy_reflect = { workspace = true, optional = true }
+bevy_utils = { workspace = true, optional = true }
+
+# no_std
+no_std_io2.workspace = true
+
+[dev-dependencies]
+test-log.workspace = true
+
+[lints]
+workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
