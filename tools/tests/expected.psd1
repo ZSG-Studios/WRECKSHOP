@@ -131,6 +131,7 @@
             'check::faults::d2_memory_cannot_grow_past_one_page'
             'check::faults::d2_control_growth_succeeds_under_a_two_page_limit'
             'check::faults::d2_luau_memory_grows_to_its_limit_and_no_further'
+            'check::faults::d2_csharp_memory_grows_to_its_limit_and_no_further'
             'check::faults::d3_a_direct_guest_imports_nothing'
             'check::faults::d4_exports_and_signatures_must_match_exactly'
             'check::faults::d5_shared_wide_and_second_memories_are_refused'

@@ -92,7 +92,7 @@ function Assert-TestRun([string] $Copy, [string] $Old, [string[]] $New, [string]
 function Add-ToWorkerBlock([string] $Copy, [string] $Line) {
     $last = 'test check::tests::separate_stores_do_not_share_memory_or_fuel ... ok'
     Edit-File "$Copy/tools/stub-test.txt" $last "$last`n$Line"
-    Edit-File "$Copy/tools/stub-test.txt" 'running 34 tests' 'running 35 tests'
+    Edit-File "$Copy/tools/stub-test.txt" 'running 35 tests' 'running 36 tests'
 }
 
 function Edit-File([string] $Path, [string] $Old, [string] $New) {
@@ -256,14 +256,14 @@ $cases = [ordered]@{
     'test-ignored-extra' = { param($copy)
         New-Launcher $copy
         Add-ToWorkerBlock $copy 'test tests::sneaky ... ignored'
-        Edit-File "$copy/tools/stub-test.txt" '34 passed; 0 failed; 0 ignored' '34 passed; 0 failed; 1 ignored'
+        Edit-File "$copy/tools/stub-test.txt" '35 passed; 0 failed; 0 ignored' '35 passed; 0 failed; 1 ignored'
         $run = Invoke-Launcher $copy 'workspace/test' 'test'
         if (!$run.Exit -or !"$($run.Receipt.error)".Contains('results: ignored case wreckshop_worker: tests::sneaky') -or
             $run.Receipt.skipped[0].reason -ne 'missing: Cargo printed no reason') { throw "passed or unexplained: $($run.Output)" } }
     'test-should-panic-extra' = { param($copy)
         New-Launcher $copy
         Add-ToWorkerBlock $copy 'test tests::boom - should panic ... ok'
-        Edit-File "$copy/tools/stub-test.txt" '34 passed;' '35 passed;'
+        Edit-File "$copy/tools/stub-test.txt" '35 passed;' '36 passed;'
         $run = Invoke-Launcher $copy 'workspace/test' 'test'
         if (!$run.Exit -or !"$($run.Receipt.error)".Contains('results: unexpected case wreckshop_worker: tests::boom')) { throw $run.Output } }
     'test-doc-extra' = { param($copy)
@@ -279,11 +279,11 @@ $cases = [ordered]@{
         }
         New-Launcher $copy
         Add-ToWorkerBlock $copy 'test tests::same ... ok'
-        Edit-File "$copy/tools/stub-test.txt" '34 passed;' '35 passed;'
+        Edit-File "$copy/tools/stub-test.txt" '35 passed;' '36 passed;'
         $run = Invoke-Launcher $copy 'workspace/test' 'test'
         if (!$run.Exit -or !"$($run.Receipt.error)".Contains('results: missing case wreckshop: tests::same')) { throw $run.Output } }
     'test-total-mismatch' = { param($copy)
-        Assert-TestRun $copy '34 passed;' '35 passed;' 'results: wreckshop_worker lists 34 tests, Cargo announced 34 and totalled 35' }
+        Assert-TestRun $copy '35 passed;' '36 passed;' 'results: wreckshop_worker lists 35 tests, Cargo announced 35 and totalled 36' }
     'catalog-step-failure' = { param($copy)
         New-Launcher $copy
         Set-Content -LiteralPath "$copy/tools/stub-catalog-throws" -Value 'x'
