@@ -10,7 +10,5 @@
         @{ Id = 'assemblyscript'; Name = 'AssemblyScript'; Profile = 'direct';  Tool = 'asc' }
         @{ Id = 'csharp';         Name = 'C#'; Alias = 'cs';             Profile = 'dotnet';  Tool = '.NET 11'; File = 'addon.egpnet' }
         @{ Id = 'luau';           Name = 'Luau';           Profile = 'luau';    Tool = 'luau-compile'; File = 'addon.luac' }
-        @{ Id = 'javascript';     Name = 'JavaScript'; Alias = 'js';     Profile = 'quickjs'; Tool = 'JavaScript source'; File = 'addon.js' }
-        @{ Id = 'typescript';     Name = 'TypeScript'; Alias = 'ts';     Profile = 'quickjs'; Tool = 'tsc'; File = 'addon.js' }
     )
 }

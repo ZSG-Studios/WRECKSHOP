@@ -52,7 +52,7 @@ editor/                 Standalone native Rust editor, planned
 sdk/
   abi/                  Shared guest ABI
   languages/            Language integration guides
-  runtimes/             .NET, Luau and QuickJS adapters
+  runtimes/             .NET and Luau adapters
   shaders/              Reserved for shader support
 addons/<language>/<type>/
   addon.toml
@@ -249,15 +249,14 @@ readable after its `.data/` run is gone.
 | Game host | `game/platform/<suite>` | Client, shared, server or combined host behavior |
 | Game worker | `game/runtime/addon-worker/<suite>` | Worker process and ABI checks |
 | Editor | `editor/<module>` | Planned interface, viewport, input, scene, assets and play checks |
-| Shared Wasm support | `sdk/<component>` | ABI, dotnet, Luau or QuickJS adapter |
+| Shared Wasm support | `sdk/<component>` | ABI, dotnet or Luau adapter |
 | Tooling | `tools/<tool>/<suite>` | Setup, compiler, packaging or launcher checks |
 | Website | `website/build` | Static site build and guide checks |
 | Workspace | `workspace/<suite>` | Combined Cargo, addon matrix or integration summary |
 
-Use stable lowercase IDs. All eleven languages have separate paths even when
-they share a runtime. Use the [catalog](../tools/addons/catalog.psd1) IDs
-`rust`, `c`, `cpp`, `zig`, `odin`, `c3`, `assemblyscript`, `csharp`, `luau`,
-`javascript` and `typescript`. Resolve aliases before creating directories.
+Use stable lowercase IDs. All nine languages have separate paths. Use the [catalog](../tools/addons/catalog.psd1) IDs
+`rust`, `c`, `cpp`, `zig`, `odin`, `c3`, `assemblyscript`, `csharp` and `luau`.
+Resolve aliases before creating directories.
 For the existing `movement-rust` package the language is `rust` and the type
 is `movement`. Use the manifest and a stable suite mapping, never a filename
 split. Give distinct packages in one language distinct type IDs where needed.

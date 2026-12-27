@@ -56,7 +56,7 @@ binaries in addition to the individual operation tests.
 | Custom C++ UI for every surface | Use Bevy UI for players and a standalone native Rust editor with GPUI Community Edition, Bevy viewport and input. |
 | Native C++ editor extensions | Keep commands, panels, inspectors, gizmos, document edits, imports and diagnostic tools. Run every creator extension as a locally activated Wasm guest, including C++ compiled to Wasm. Use [editor-only operations on the common public C ABI](abi.md#authoring-and-gameplay-operations). Exclude creator DLLs, direct Bevy links and native API mirrors. |
 | Slang embedded in Wasm and Vulkan on both targets | WESL assets beside Wasm, through Bevy/wgpu. Add Metal for macOS. Keep independent admission, device budgets, protected surfaces, native resolution and visual comparisons. |
-| Eight guest languages with three priority SDKs | Retain all eleven WRECKSHOP fixtures. Rust goes first for live movement. C++, managed C# and Luau prove independent tool, sensor and alarm interoperability. Qualify each supported operation in every language and applicable context, including authoring. |
+| Eight guest languages with three priority SDKs | Retain all nine WRECKSHOP fixtures. Rust goes first for live movement. C++, managed C# and Luau prove independent tool, sensor and alarm interoperability. Qualify each supported operation in every language and applicable context, including authoring. |
 | Hinged gate as the first demo and 120 FPS required for launch | Prove one shared moving object first. Measure 128 builders at 60 Hz and native 1440p at 144 Hz as stretch targets. Preserve EGP's measurement rigor. |
 | Legacy engine pin repair and deletion program | Maintain six vendored Git subtrees, Cargo patches and a shared Xmake entry point. Preserve provenance and fixture intent. No EGP source, removal work or team procedures become build inputs. |
 
@@ -101,7 +101,7 @@ In that same baseline, `dev-remote` added `bevy_remote` with HTTP support and `b
 
 | Area | Evidence at this revision | What the platform still needs |
 | --- | --- | --- |
-| Startup and catalog | [main](../../game/main.rs) opens a window or calls the [embedded catalog](../../game/runtime/addon-host/mod.rs) and exits. The catalog lists eleven movement packages and one experience. Its validation requires the literal ID `movement` and a nonempty addon list. The smoke test advances a minimal app twice and counts physics contexts. | Keep fixture assertions in tests and generalize selection. A blank experience must load without any Sandbox data. Compare the selected project, addon graph, effective settings and realm profiles with the [actual Play session](runtime.md#selected-project-and-play). Separate windowless tests from real sessions and packaged dedicated servers. |
+| Startup and catalog | [main](../../game/main.rs) opens a window or calls the [embedded catalog](../../game/runtime/addon-host/mod.rs) and exits. The catalog lists nine movement packages and one experience. Its validation requires the literal ID `movement` and a nonempty addon list. The smoke test advances a minimal app twice and counts physics contexts. | Keep fixture assertions in tests and generalize selection. A blank experience must load without any Sandbox data. Compare the selected project, addon graph, effective settings and realm profiles with the [actual Play session](runtime.md#selected-project-and-play). Separate windowless tests from real sessions and packaged dedicated servers. |
 | ECS and scheduling | Bevy [default plugins](../../engine/bevy/crates/bevy_internal/src/default_plugins.rs) supply task, time, state, transform and other services according to features. | Define tick order, stable game identities, command visibility, rollback limits and snapshot formats. Avoid a parallel ECS or custom general scheduler. |
 | Multiplayer | [Both roles](../../game/shared/networking/mod.rs) register Lightyear 0.31.0 plugins. Selected features include UDP, netcode, prediction, interpolation and replication. The [shared plugin](../../engine/lightyear/crates/core/lightyear/src/shared.rs) installs the Replicon backend (0.45.11). | Start explicit endpoints, define messages, entity and component replication, input routing, relevance and correction. No session or gameplay protocol exists. No second Replicon stack. Native input helpers, Steam transport and a Rapier prediction adapter are not established by this graph. |
 | Steam services | The [desktop client](../../game/client/mod.rs) can enable the optional `steam` feature, owns callbacks and retains local mode if initialization fails. The [catalog](../../game/main.rs) returns first. | Test provider presence and absence, distribution rights, packaged libraries and a real session separately. Lightyear Steam transport remains disabled. Neither Workshop operation nor live account behavior follows from source. |
@@ -170,7 +170,7 @@ in the same migration.
 1. Freeze the expected roles, packages and suites independently of discovery.
    Compare Cargo membership, manifests, realm profiles, validation definitions
    and CLI selectors with that inventory. Keep the current movement constraints
-   in their own regression cases, including offline `--catalog`, all eleven
+   in their own regression cases, including offline `--catalog`, all nine
    languages and independent `movement-rust` selection.
 2. In temporary copies, prove a declared extra member, a different loader
    layout and a second declared suite can be discovered. Remove a required
@@ -226,7 +226,6 @@ test does not replace this check.
 | C and C++ guests | WASI SDK |
 | Odin and C3 guests | Their own compiler |
 | AssemblyScript guest | Node, AssemblyScript, Binaryen and Long |
-| JavaScript and TypeScript guests | WASI SDK and QuickJS source, plus the TypeScript compiler for TypeScript |
 | Luau guest | WASI SDK, Luau source and the Luau compiler |
 | C# guest | .NET SDK, the three Mono WASI packages, WASI SDK and Node |
 | Website | Node |
@@ -307,7 +306,7 @@ EGP Technical §2 names `egp_buffer_v2`, `egp_exchange_v2`, `egp_managed_alloc_v
 
 [D-15](decisions.md) replaces the prefix. Exports become `wreck_buffer`, `wreck_exchange`, `wreck_load`, `wreck_managed_alloc`, `wreck_managed_load`, `wreck_managed_proof`, `wreck_managed_features` and `wreck_managed_ticks`. C constants become `WRECK_*`, C# names `Wreck.*` and the managed bundle tag `EGPD` becomes `WRKD`. The version 2 records keep their bytes and meaning. Shared changes header, host, worker, guests and tests in one step after N0-REG and before the 0B-REF Rust subset. Rebuild every guest and leave no old alias. Port the [wire tests](runtime.md#keep-the-existing-movement-abi) with the rename. Grouped exchanges would need a separately agreed interface. Follow the [EGP-Wasm lessons](runtime.md#lessons-carried-from-egp-wasm) for host behavior and write that host in Rust.
 
-The [lockfile](../../Cargo.lock) resolves Wasmtime 53.0.0-dev through the Rust worker. The [Windows guest tools](../wasm.md) include Rust 1.101.0, Luau 0.751 and TypeScript 7.1.2. EGP's comparison used Wasmtime 52.0.1, Rust 1.90.0, Luau 0.710 and TypeScript 5.9.3. Rebuild comparable inputs and measure again before assigning either performance or compatibility to this workspace.
+The [lockfile](../../Cargo.lock) resolves Wasmtime 53.0.0-dev through the Rust worker. The [Windows guest tools](../wasm.md) include Rust 1.101.0 and Luau 0.751. EGP's comparison used Wasmtime 52.0.1, Rust 1.90.0 and Luau 0.710. Rebuild comparable inputs and measure again before assigning either performance or compatibility to this workspace.
 
 The development check caps linear memory at 4 MiB for direct and script fixtures and 64 MiB for managed C#. Script payloads are limited to 16 KiB and the managed payload to 4 MiB. These are fixture limits. Fuel accounting and store limits alone do not measure process memory, guarantee a response deadline or demonstrate recovery.
 

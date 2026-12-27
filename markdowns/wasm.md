@@ -1,7 +1,7 @@
 # Wasm addon tooling
 
 The [creator SDK](../sdk/README.md) contains the ABI and runtime adapters.
-Use the [language index](../sdk/languages/README.md) to find all eleven
+Use the [language index](../sdk/languages/README.md) to find all nine
 package IDs, their build profiles and the [C# SDK source](../sdk/languages/csharp/).
 The [WESL guide](../sdk/shaders/README.md) covers package placement and
 planned rendering support.
@@ -19,7 +19,7 @@ Use a full Git clone on Windows x64 with PowerShell 7.2 or later and `git`, `cur
 .\tools\xmake.ps1 check
 ```
 
-`addons` builds the selected examples. `check` also builds the Wasmtime worker and runs the movement test. Both accept the display names or IDs from [the catalog](../tools/addons/catalog.psd1). The aliases `cs`, `js` and `ts` also work. Omitting `--language` selects all eleven. `--rebuild` forces the selected shared runtimes to recompile. After a successful online setup and check, use `--offline` to repeat the check with cached inputs. The separate [cache-only bootstrap proof](plan/audit.md#build-readiness) starts without installed tools or prior build output.
+`addons` builds the selected examples. `check` also builds the Wasmtime worker and runs the movement test. Both accept the display names or IDs from [the catalog](../tools/addons/catalog.psd1). The alias `cs` also works. Omitting `--language` selects all nine. `--rebuild` forces the selected shared runtimes to recompile. After a successful online setup and check, use `--offline` to repeat the check with cached inputs. The separate [cache-only bootstrap proof](plan/audit.md#build-readiness) starts without installed tools or prior build output.
 
 ## Independent packages
 
@@ -47,13 +47,10 @@ This is a fixture check. It does not load arbitrary TOML packages.
 | AssemblyScript | [addon.ts](../addons/assemblyscript/movement/shared/src/addon.ts) | [asc](https://www.assemblyscript.org/compiler.html) 0.28.21, static buffer |
 | C# | [addon.cs](../addons/csharp/movement/shared/src/addon.cs) | .NET SDK 11.0.101, Mono WASI 11.0.1 |
 | Luau | [addon.luau](../addons/luau/movement/shared/src/addon.luau) | Luau 0.751 compiler and matching VM |
-| JavaScript | [addon.js](../addons/javascript/movement/shared/src/addon.js) | QuickJS 2026-06-04 |
-| TypeScript | [addon.ts](../addons/typescript/movement/shared/src/addon.ts) | TypeScript 7.1.2 to JavaScript, then QuickJS |
 
 The first seven produce standalone Wasm modules with no host imports. The
-other four pair a payload with a runtime compiled to Wasm. Mono WASI runs
-the C# bundle, the Luau VM runs bytecode and QuickJS runs JavaScript supplied
-directly or emitted by TypeScript. Each guest has its own Wasmtime store.
+other two pair a payload with a runtime compiled to Wasm. Mono WASI runs
+the C# bundle and the Luau VM runs bytecode. Each guest has its own Wasmtime store.
 Node is a build tool. Only use Luau bytecode produced by the pinned compiler
 from trusted source for these local checks.
 
@@ -66,7 +63,7 @@ in the worker. They do not verify live gameplay or shader execution.
 ## Files and builds
 
 - [Rust pins](../tools/windows/rust.psd1) and [package pins](../tools/windows/packages.psd1) track archive URLs and hashes in Git. Setup verifies cached or downloaded archives before extraction. Official portable compiler distributions live in `.data/tools/`. The Windows Cargo shims compile from [Rust source](../tools/windows/zig.rs).
-- The [runtime builders](../tools/addons) compile QuickJS and the Luau VM from pinned upstream sources. The .NET builder compiles the adapter and links Microsoft's Mono WASI libraries with the managed framework. WRECKSHOP's [runtime adapters](../sdk/runtimes) and [movement examples](../addons) are adapted from EGP-Wasm.
+- The [runtime builders](../tools/addons) compile the Luau VM from pinned upstream sources. The .NET builder compiles the adapter and links Microsoft's Mono WASI libraries with the managed framework. WRECKSHOP's [runtime adapters](../sdk/runtimes) and [movement examples](../addons) are adapted from EGP-Wasm.
 - `.data/cache/downloads/` holds archives. Cargo and Zig use their own directories under `.data/cache/`. Intermediate addon builds go to `.data/build/addons/<language>/movement/`.
 - `.data/exports/addons/<language>/movement/` contains the finished module or payload. Shared runtime modules live in `.data/exports/addons/runtimes/`.
 
