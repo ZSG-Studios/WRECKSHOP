@@ -667,7 +667,7 @@ check and still needs:
 | Gap | Close before |
 | --- | --- |
 | Epoch deadlines beside fuel | LIVE-01 |
-| Exact memory declarations. Direct guests are allowed 4 MiB instead of their fixed 64 KiB page. | LIVE-01 for Rust, 0B-REF for the rest |
+| Exact memory declarations for interpreters and C#. Direct guests are already held to one page. | 0B-REF |
 | Proof that a declined call left the request bytes unchanged | LIVE-01 |
 | Faults and recovery with live peers. Today one guest runs alone. | LIVE-01 for Rust, 0B-REF for the rest |
 | Host validation of the C# bundle and an independent check of the runtime image | 0B-REF |

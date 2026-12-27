@@ -116,6 +116,8 @@
             'tests::rejects_invalid_or_oversized_input'
             'check::tests::direct_guests_cannot_import_host_functions'
             'check::tests::runtime_imports_are_limited_to_the_selected_profile'
+            'check::tests::refuses_a_guest_with_other_export_names'
+            'check::tests::direct_guests_declare_exactly_one_page'
             'check::tests::rejects_excess_memory_and_incomplete_exchange_buffers'
             'check::tests::separate_stores_do_not_share_memory_or_fuel'
         )
