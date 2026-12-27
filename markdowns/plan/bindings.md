@@ -101,7 +101,7 @@ not require unloading native code from a running process.
 | --- | --- | --- |
 | Steamworks SDK | [bevy-steamworks 0.17.0](../../engine/bevy_steamworks/Cargo.toml) with the [local Bevy patch](../upstreams.md#steamworks-compatibility), `steamworks` 0.13.1 and `steamworks-sys` 0.13.0 in the [lockfile](../../Cargo.lock). | Keep the optional [client plugin](../../game/client/mod.rs) before rendering. It exposes the client resource and pumps callbacks in `First`. Do not add a second callback loop. A packaged native redistributable and a live Steam session require separate evidence. |
 | Wasmtime | The [isolated worker](../../game/runtime/addon-worker/Cargo.toml) uses the Rust API directly. | The game communicates through the addon host. Keep runtime internals outside Bevy components. |
-| .NET Mono, Luau, QuickJS | The [language adapters](../../sdk/languages/README.md) run inside guest Wasm. JavaScript and TypeScript share one adapter implementation. | No native Bevy scripting plugin or host CLR. Preserve the guest ABI and independent package and realm state. |
+| .NET Mono, Luau | The [language adapters](../../sdk/languages/README.md) run inside guest Wasm. | No native Bevy scripting plugin or host CLR. Preserve the guest ABI and independent package and realm state. |
 | C/C++, Zig and other guest compilers | [SDK tooling](../wasm.md) supplies compilers and guest adapters. | Compiler orchestration belongs to tooling. Compiling a guest does not require a native binding in the player. |
 
 ### Physics features

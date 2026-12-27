@@ -106,9 +106,6 @@ if ($Command -eq 'doctor') {
         Invoke-Compiler "$($paths.node)/node.exe" --version
         Write-Host 'AssemblyScript ' -NoNewline
         Invoke-Compiler "$($paths.node)/node.exe" "$($paths.asc)/bin/asc.js" --version
-        Write-Host 'TypeScript ' -NoNewline
-        Invoke-Compiler "$($paths.ts)/lib/tsc.exe" --version
-        Write-Host "QuickJS $((Get-Content -LiteralPath "$($paths.quickjs)/VERSION" -Raw).Trim())"
         Write-Host "Luau $($packages.luau.Directory.Split('/')[1]) compiler and VM sources"
     }
     return
@@ -234,6 +231,9 @@ elseif ($scriptRuns.ContainsKey($Command)) { $scriptRuns[$Command].Subject }
 else { "workspace/$Command" }
 $runId = New-RunId $startedAt $subjects -Label $RunLabel
 $diskSampler = Start-DiskSampler $root
+# Git also searches upward. Without its own repository this folder would record another checkout's commit.
+$prefix = git -C $root rev-parse --show-prefix
+if ($LASTEXITCODE -or $prefix) { throw "$root is not the top of a Git checkout, so a run cannot name its commit." }
 $sourceIdentity = [ordered]@{
     commit = git -C $root rev-parse HEAD
     dirty = [bool](git --no-optional-locks -C $root status --porcelain | Select-Object -First 1)

@@ -64,7 +64,7 @@ selects the [Rust implementation](../addons/rust/movement/addon.toml).
 
 Client code handles input, presentation and prediction. Shared code owns
 contracts and deterministic rules. The server owns authoritative decisions.
-All eleven examples select the same local shared source from both realm
+All nine examples select the same local shared source from both realm
 profiles. Each worker check exercises the movement module once. Separate
 client and server instances, permissions and live sessions still require
 runtime integration.
@@ -126,6 +126,6 @@ layout with no mode or addons. It proves the platform starts without a guest.
 The [WRECKSHOP Wasm toolchain](wasm.md) adapts the EGP-Wasm movement example to a Rust worker. All source required for the examples lives in this repository. Keep the movement ABI v2 records and behavior for the first live Bevy integration. Before that integration, [D-15](plan/decisions.md) replaces the current `egp_` prefix with `wreck_`. Meet the [EGP-Wasm lessons](plan/runtime.md#lessons-carried-from-egp-wasm) in idiomatic Rust.
 
 - Run guests only in isolated Wasmtime workers. Give each addon instance a private Wasmtime store, memory, and grants. Share verified compiled code where supported. Keep package identity, permissions, and resource budgets in the trusted broker.
-- Use one versioned C ABI for Rust, C, C++, Zig, Odin, C3, AssemblyScript, C#, Luau, JavaScript and TypeScript. Keep the language list in the [compiler catalog](../tools/addons/catalog.psd1). Run the interpreters and managed runtime inside their Wasm guests.
+- Use one versioned C ABI for Rust, C, C++, Zig, Odin, C3, AssemblyScript, C# and Luau. Keep the language list in the [compiler catalog](../tools/addons/catalog.psd1). Run the interpreters and managed runtime inside their Wasm guests.
 - Read authorized Bevy ECS snapshots and submit bounded command batches through opaque handles. Validate a whole batch before the host applies it at the appropriate point in Bevy's schedule. The server owns shared state and connects committed changes to Rapier and Lightyear.
 - The worker checks movement replies, missing grants and invalid request fields. The next integration step is to route the same exchanges through the Bevy host, including stale handles, atomic batch rejection and recovery after a worker failure.
