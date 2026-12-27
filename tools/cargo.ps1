@@ -11,5 +11,5 @@ if ($IsWindows) {
         if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Run tools/windows/setup.ps1 first.' }
     }
 }
-Invoke-InWorkspace -TestAssets:$TestAssets { & $cargo @arguments }
+Invoke-InWorkspace -TestAssets:$TestAssets { Invoke-Cargo $cargo $arguments }
 exit $LASTEXITCODE

@@ -2,6 +2,9 @@
 # Reads what the checkout declares and compares it with tools/tests/expected.psd1.
 # Package and experience IDs come from manifests, never from folder names.
 
+# Loaded before workspace.ps1, so it sets the same module folder.
+$env:PSModulePath = "$PSHOME/Modules"
+
 function Get-Inventory([string] $Path = "$PSScriptRoot/tests/expected.psd1") {
     return Import-PowerShellDataFile -LiteralPath $Path
 }

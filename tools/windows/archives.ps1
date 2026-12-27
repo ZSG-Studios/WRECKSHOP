@@ -11,7 +11,8 @@ function Install-ToolArchive {
     if (!(Test-Path -LiteralPath $archive)) {
         if ($Offline) { throw "Missing offline archive $FileName" }
         Write-Host "Downloading $FileName"
-        & "$env:SystemRoot/System32/curl.exe" --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 2 --output "$archive.partial" $Url
+        # --disable comes first, or curl reads the user's own settings.
+        & "$([Environment]::SystemDirectory)/curl.exe" --disable --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 2 --output "$archive.partial" $Url
         if ($LASTEXITCODE) { throw "Download failed for $FileName" }
         if ((Get-FileHash -LiteralPath "$archive.partial" -Algorithm $algorithm).Hash -ne $Hash) {
             throw "Checksum mismatch for $FileName"
@@ -25,6 +26,6 @@ function Install-ToolArchive {
     $options = @('-xf', $archive, '-C', $Destination)
     if ($Strip) { $options += @('--strip-components', $Strip) }
     if ($Member) { $options += $Member }
-    & "$env:SystemRoot/System32/tar.exe" @options
+    & "$([Environment]::SystemDirectory)/tar.exe" @options
     if ($LASTEXITCODE -or !(Test-Path -Path $required)) { throw "Extraction failed for $Name ($required)" }
 }

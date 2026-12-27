@@ -3,4 +3,5 @@ target-dir = ".data/build"
 
 # tools/workspace.ps1 names Rust's bundled LLVM linker by its full path.
 [target.x86_64-pc-windows-gnullvm]
-rustflags = ["-C", "link-self-contained=yes"]
+rustflags = ["-C", "link-self-contained=yes", "-C", "link-arg=--stack=8388608", "-C", "link-arg=-Xlink=-lldignoreenv"]
+# 8 MiB matches the usual main thread on Linux and macOS. The last flag makes LLD ignore LINK.
