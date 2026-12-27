@@ -17,7 +17,10 @@ enum {
  * bytes is the record length. owner, generation and sequence are nonzero.
  * x_mm is a signed lane coordinate in millimetres. contact is a begin-touch
  * event in that lane (0 or 1). caps and actions use the capability bits above.
- * The host zeroes inputs outside the grant. Both reserved words are zero.
+ * A guest refuses a request whose caps has any bit outside WRECK_ALL.
+ * The host zeroes inputs outside the grant, and a guest refuses a nonzero one:
+ * dx needs WRECK_MOVE, x_mm needs WRECK_READ_X, contact needs WRECK_CONTACT.
+ * Both reserved words are zero.
  * hits never exceeds steps: an exchange adds one step and at most one hit.
  * steps in a request is below UINT32_MAX, so the reply can hold the next count.
  */
@@ -77,7 +80,9 @@ extern "C" {
 
 /* Wasm i32 exports. The buffer offset is nonzero and names WRECK_CAPACITY
  * private bytes. Exchange consumes a 48-byte request there and returns
- * 48 for an in-place reply or zero for invalid input. */
+ * 48 for an in-place reply or zero for invalid input. Returning zero is a refusal
+ * and leaves the 48-byte record unchanged. A guest without an interpreter also
+ * leaves the 16 bytes behind the record unchanged. */
 uint32_t wreck_buffer(void);
 uint32_t wreck_exchange(uint32_t bytes);
 

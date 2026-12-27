@@ -428,6 +428,8 @@ and restoration. Daybreak reviews this path.
 
 The [C header](../../sdk/abi/abi.h) describes two 48-byte records, each twelve little-endian 32-bit words in a 64-byte private exchange region. Keep these v2 records and their behavior for all nine fixtures. The [Rust bridge](../../addons/rust/movement/shared/src/bridge.rs) expects nonzero owner, generation and sequence, an X coordinate from −9000 to 9000 mm, direction −1, 0 or 1 and a begin-contact bit. Keep reserved words zero and counters within range, as the header states: `hits` never exceeds `steps`, and a request's `steps` stays below 4294967295 so the next count fits.
 
+The header also states three refusal rules. A guest refuses a request whose `caps` has any bit outside `WRECK_ALL` (7). It refuses a nonzero input outside its grant: `dx` needs `WRECK_MOVE`, `x_mm` needs `WRECK_READ_X` and `contact` needs `WRECK_CONTACT`. A refusal returns zero and leaves the 48-byte record unchanged. A guest without an interpreter also leaves the 16 bytes behind the record unchanged. The worker ends a guest whose refusal changes any of these bytes.
+
 **Prefix.** The guests export `wreck_buffer` and `wreck_exchange`
 ([symbol names](abi.md#symbol-names)). [D-15](decisions.md) changed the prefix
 only. The record bytes and meaning stay the same and no old alias remains.
