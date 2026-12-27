@@ -6,7 +6,8 @@ use bevy::{
         query::FilteredAccess,
         storage::{Column, ComponentSparseSet, TableId},
         system::{
-            ReadOnlySystemParam, SystemAccess, SystemMeta, SystemParam, SystemParamValidationError,
+            ReadOnlySystemParam, SystemAccess, SystemMeta, SystemParam, SystemParamAccessConflict,
+            SystemParamValidationError,
         },
         world::unsafe_world_cell::UnsafeWorldCell,
     },
@@ -145,14 +146,16 @@ unsafe impl SystemParam for ReplicationQuery<'_, '_> {
         let marker_id = world.register_component::<Replicated>();
         component_access.add_read(marker_id);
 
+        // Only the marker is required by every replicated archetype. Register optional
+        // reads without adding a With filter that would hide overlapping writers.
         let priority_id = world.register_component::<ReplicatePriority>();
-        component_access.add_read(priority_id);
+        component_access.access_mut().add_read(priority_id);
 
         let rules = world.resource::<ReplicationRules>();
         debug!("initializing with {} replication rules", rules.len());
         for rule in rules.iter() {
             for component in &rule.components {
-                component_access.add_read(component.id);
+                component_access.access_mut().add_read(component.id);
             }
         }
 
@@ -164,19 +167,12 @@ unsafe impl SystemParam for ReplicationQuery<'_, '_> {
 
     fn init_access(
         state: &Self::State,
-        system_meta: &mut SystemMeta,
+        _system_meta: &mut SystemMeta,
         system_access: &mut SystemAccess,
-        _world: &mut World,
-    ) {
-        match system_access.try_add(state.component_access.clone()) {
-            Ok(()) => {}
-            Err(_) => {
-                panic!(
-                    "replicated components in system `{}` shouldn't be in conflict with other system parameters",
-                    system_meta.name(),
-                );
-            }
-        }
+    ) -> Result<(), SystemParamAccessConflict> {
+        system_access
+            .try_extend_single(state.component_access.clone())
+            .map_err(SystemParamAccessConflict::new::<Self>)
     }
 
     unsafe fn get_param<'world, 'state>(
@@ -192,9 +188,7 @@ unsafe impl SystemParam for ReplicationQuery<'_, '_> {
 unsafe impl ReadOnlySystemParam for ReplicationQuery<'_, '_> {}
 
 pub(crate) struct ReplicationQueryState {
-    /// All replicated components.
-    ///
-    /// Used only in debug to check component access.
+    /// Reads registered with the scheduler and checked during debug builds.
     component_access: FilteredAccess,
 
     /// ID of [`ReplicatePriority`] component.
@@ -210,7 +204,7 @@ mod tests {
     use crate::shared::replication::registry::ReplicationRegistry;
 
     #[test]
-    #[should_panic]
+    #[should_panic(expected = "error[B0007]")]
     fn query_after() {
         let mut app = App::new();
         app.init_resource::<ReplicationRegistry>()
@@ -223,7 +217,7 @@ mod tests {
     }
 
     #[test]
-    #[should_panic]
+    #[should_panic(expected = "error[B0007]")]
     fn query_before() {
         let mut app = App::new();
         app.init_resource::<ReplicationRegistry>()
@@ -231,6 +225,22 @@ mod tests {
             .init_resource::<ReplicationRules>()
             .replicate::<Test>()
             .add_systems(Update, |_: Query<&mut Test>, _: ReplicationQuery| {});
+
+        app.update();
+    }
+
+    #[test]
+    #[should_panic(expected = "error[B0007]")]
+    fn writer_without_priority_still_conflicts() {
+        let mut app = App::new();
+        app.init_resource::<ReplicationRegistry>()
+            .init_resource::<ProtocolHasher>()
+            .init_resource::<ReplicationRules>()
+            .replicate::<Test>()
+            .add_systems(
+                Update,
+                |_: ReplicationQuery, _: Query<&mut Test, Without<ReplicatePriority>>| {},
+            );
 
         app.update();
     }
