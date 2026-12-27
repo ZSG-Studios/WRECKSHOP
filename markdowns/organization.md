@@ -320,7 +320,7 @@ use. The disk figure samples the whole volume, so other processes count too.
 A value that cannot be read is stored as `missing:` with the reason. A build or
 test cannot pass without its compiler and artifact identities.
 
-`layout`, `build`, `test` and addon package receipts list their inputs and
+`layout`, `build`, `test`, `world` and addon package receipts list their inputs and
 hashes. `stale` reports which retained results no longer match the checkout and
 marks a receipt that did not pass. It names a receipt it cannot read as invalid
 and still lists the rest. Each receipt is written beside its place and renamed
@@ -345,9 +345,10 @@ receipt.
 | --- | --- | --- | --- |
 | N0 | Tooling & Builds | `workspace/baseline` (planned) | Existing `doctor`, `upstream`, `layout`, `build`, `test` and `check` through `.\tools\xmake.ps1` |
 | N0-REG | Testing & Validation | `workspace/discovery` | `.\tools\xmake.ps1 layout` |
+| Windows LLVM target | Tooling & Builds | `workspace/target` | `.\tools\xmake.ps1 target`, after a build |
 | R0 | Testing & Validation | `workspace/consumers` | `.\tools\xmake.ps1 consumers`, `.\tools\xmake.ps1 consumers-built` |
-| 0A | Engine | `game/platform/world` (planned) | `.\tools\xmake.ps1 world` (planned), building with `-p wreckshop-world` alone |
-| CORE-00 | Addons & Experiences | `experiences/blank/startup` (planned) | `.\tools\xmake.ps1 startup blank` (planned) |
+| 0A | Engine | `game/platform/world` | `.\tools\xmake.ps1 world`, building with `-p wreckshop-world` alone |
+| CORE-00 | Addons & Experiences | `experiences/blank/startup` | `.\tools\xmake.ps1 startup blank` |
 | 0B-REF, Stage 0 Rust subset | Shared | `game/runtime/addon-worker/abi` | `.\tools\xmake.ps1 abi` |
 
 N0 needs no new runner. Until its subject exists, record the existing runs'

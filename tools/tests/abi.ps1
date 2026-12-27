@@ -72,8 +72,11 @@ function Compare-AbiRun([hashtable] $Inventory, [object[]] $Guests, [string[]] $
     # Cargo can fail although every test it printed passed.
     if ($Receipt.exitCode) { "results: cargo test exited with code $($Receipt.exitCode)" }
     $expected = @($suite | Where-Object { $_ -cnotin $wire })
-    $covered = @((Read-CargoTests $TestLines).Blocks.Tests | Where-Object Status -ceq 'ok' |
-        ForEach-Object { Get-TestCase $_.Name } | Select-Object -Unique)
+    # Another crate's test never stands in for a case, even when it is named like one.
+    $read = Read-CargoTests $TestLines
+    $covered = @(for ($index = 0; $index -lt $read.Blocks.Count; $index++) {
+        if ($read.Binaries[$index] -cin $own.UnitTests.Keys) { $read.Blocks[$index].Tests }
+    }) | Where-Object Status -ceq 'ok' | ForEach-Object { Get-TestCase $_.Name } | Select-Object -Unique
     Compare-Cases $expected $covered
     $passed += @($expected | Where-Object { $_ -cin $covered }).Count
 

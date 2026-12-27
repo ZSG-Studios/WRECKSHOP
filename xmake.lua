@@ -13,7 +13,7 @@ task("ws")
             {nil, "label", "kv", nil, "Run label"},
             {nil, "keep", "kv", nil, "Completed runs to keep"},
             {nil, "fetch", "k", nil, "Refresh upstream refs for comparison without merging"},
-            {nil, "command", "v", "list", "setup, doctor, list, build, test, run, catalog, addons, check, check-addon, website, layout, consumers, consumers-built, startup, abi, run-history, upstream, target, stale"},
+            {nil, "command", "v", "list", "setup, doctor, list, build, test, run, catalog, addons, check, check-addon, website, layout, consumers, consumers-built, abi, target, world, startup, run-history, upstream, stale"},
             {nil, "subject", "v", nil, "Addon or experience ID, catalog selection or upstream project name"}
         }
     }
@@ -68,7 +68,7 @@ task("ws")
         if subject then table.insert(argv, subject) end
         if option.get("offline") then table.insert(argv, "-Offline") end
         if option.get("steam") then table.insert(argv, "-Steam") end
-        if (command == "layout" or command == "consumers") and
+        if (command == "layout" or command == "target" or command == "consumers") and
             (subject or option.get("offline") or option.get("rebuild") or option.get("language")) then
             raise(command .. " takes only --label and --keep")
         end

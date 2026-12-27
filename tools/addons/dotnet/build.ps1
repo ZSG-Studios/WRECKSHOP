@@ -58,8 +58,11 @@ function Build-ManagedRuntime([string] $OutputPath) {
     # Generate interpreter bindings from the pinned runtime, with no project restore.
     $argsMSBuild = @(
         'msbuild', "$PSScriptRoot/bindings.proj", '/t:Generate', '/nologo', '/nr:false', '/m:1',
-        "/p:SdkPack=$($paths.monosdk)", "/p:Runtime=$runtime", "/p:Out=$stage"
+        "/p:SdkPack=$($paths.monosdk)", "/p:Runtime=$runtime", "/p:Out=$stage",
+        '-noAutoResponse', '-p:ImportDirectoryBuildProps=false', '-p:ImportDirectoryBuildTargets=false',
+        '-p:ImportDirectoryPackagesProps=false', "-p:MSBuildUserExtensionsPath=$stage/no-user-extensions"
     )
+    Assert-NoOutsideSdk $stage, $PSScriptRoot
     Invoke-Compiler "$($paths.dotnet)/dotnet.exe" @argsMSBuild
     & "$PSScriptRoot/bindings.ps1" "$stage/pinvoke-table.h" "$stage/pinvoke-tables-default.h"
     $bytes = [IO.File]::ReadAllBytes("$stage/runtimeconfig.bin")
@@ -93,6 +96,12 @@ function Build-ManagedRuntime([string] $OutputPath) {
     Test-DotnetOutput $OutputPath 'check-image', $OutputPath, $framework
 }
 
+# A global.json in or above these folders chooses another .NET SDK, and no option turns it off.
+function Assert-NoOutsideSdk([string[]] $Folders) {
+    $found = @($Folders | ForEach-Object { Get-FilesAbove "$_/project" 'global.json' } | Select-Object -Unique)
+    if ($found) { throw "The C# build would read $($found -join ', ')" }
+}
+
 function Build-ManagedPayload([string] $OutputPath, [string[]] $Assemblies) {
     $stage = (Get-Location).Path
     $projects = @(Get-ChildItem -LiteralPath "$packageRoot/shared/src" -Filter '*.csproj' -File)
@@ -106,9 +115,12 @@ function Build-ManagedPayload([string] $OutputPath, [string[]] $Assemblies) {
         '--output', "$stage/assemblies", '--nologo', '--disable-build-servers', '-m:1',
         "-p:RestoreConfigFile=$stage/NuGet.Config", '-p:NuGetAudit=false', '-p:UseSharedCompilation=false',
         '-p:DebugType=None', '-p:DebugSymbols=false',
+        '-noAutoResponse', '-p:ImportDirectoryBuildProps=false', '-p:ImportDirectoryBuildTargets=false',
+        '-p:ImportDirectoryPackagesProps=false', "-p:MSBuildUserExtensionsPath=$stage/no-user-extensions",
         # The SDK would add the Git commit to every assembly, so each commit would change the payload.
         '-p:IncludeSourceRevisionInInformationalVersion=false'
     )
+    Assert-NoOutsideSdk $stage, (Split-Path -Parent $project)
     Invoke-Compiler "$($paths.dotnet)/dotnet.exe" @argsBuild
     # The entry assembly is first. Dependencies follow in ordinal order.
     $entry = "$($projects[0].BaseName).dll"

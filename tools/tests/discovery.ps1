@@ -45,20 +45,21 @@ function Invoke-Git([string] $Path) {
     if ($LASTEXITCODE) { throw "git $args failed in $Path" }
 }
 
+# What Cargo prints for one test binary whose tests all pass.
+function Get-StubBlock([string] $Binary, [string[]] $Names) {
+    "     Running unittests main.rs (.data\build\debug\deps\$Binary-0123456789abcdef.exe)"
+    "running $($Names.Count) tests"
+    foreach ($name in $Names) { "test $name ... ok" }
+    "test result: ok. $($Names.Count) passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s"
+}
+
 # A copy whose launcher runs for real while Cargo and the version tools are stand-ins.
 # The worker count comes from the frozen list, so adding a test changes one file.
 $workers = @((Get-Inventory).UnitTests.wreckshop_worker).Count
 
-# The worker and cli binaries stay last: the abi controls keep the output from the worker on,
-# which is what 'test -p wreckshop-worker' prints.
 function New-Launcher([string] $Copy) {
     $names = if ((Get-Inventory).UnitTests -is [hashtable]) { (Get-Inventory).UnitTests } else { @{} }
-    $lines = foreach ($binary in 'wreckshop', 'wreckshop_dotnet_pack', 'wreckshop_worker', 'cli') {
-        "     Running unittests main.rs (.data\build\debug\deps\$binary-0123456789abcdef.exe)"
-        "running $($names[$binary].Count) tests"
-        foreach ($name in $names[$binary]) { "test $name ... ok" }
-        "test result: ok. $($names[$binary].Count) passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s"
-    }
+    $lines = foreach ($binary in 'wreckshop', 'wreckshop_worker', 'cli', 'wreckshop_dotnet_pack', 'wreckshop_world', 'world') { Get-StubBlock $binary $names[$binary] }
     Set-Content -LiteralPath "$Copy/tools/stub-test.txt" -Value $lines
     Set-Content -LiteralPath "$Copy/tools/stub-catalog.txt" -Value (Get-Inventory).Catalog
     Set-Content -LiteralPath "$Copy/tools/cargo.ps1" -Value @'
@@ -73,7 +74,10 @@ if ($args -contains 'run') {
     Get-Content "$PSScriptRoot/stub-catalog.txt"
     if (Test-Path "$PSScriptRoot/stub-catalog-exit") { exit 3 }
 } elseif ($args -contains 'test') {
-    Get-Content "$PSScriptRoot/stub-test.txt"
+    # The abi stand-in prints the whole workspace unless the command names the worker's package.
+    $whole = "$PSScriptRoot/stub-test-workspace.txt"
+    $worker = "$args" -cmatch '(^| )-p wreckshop-worker( |$)'
+    Get-Content $(if ($worker -or !(Test-Path $whole)) { "$PSScriptRoot/stub-test.txt" } else { $whole })
     if (Test-Path "$PSScriptRoot/stub-test-exit") { exit 101 }
 }
 exit 0
@@ -133,10 +137,18 @@ function Format-Run($Run) {
 }
 
 # A launcher whose stand-in builder leaves a receipt and a worker log per guest, both ready to edit.
-function New-AbiLauncher([string] $Copy) {
+# Its Cargo prints only the worker's binaries, and only for 'test -p wreckshop-worker'. -Foreign adds another
+# crate's tests before, between and after them, each named like the worker's case C6.
+function New-AbiLauncher([string] $Copy, [switch] $Foreign) {
     New-Launcher $Copy
-    $text = Get-Content -LiteralPath "$Copy/tools/stub-test.txt" -Raw
-    Set-Content -LiteralPath "$Copy/tools/stub-test.txt" -Value $text.Substring($text.IndexOf('     Running unittests main.rs (.data\build\debug\deps\wreckshop_worker-')) -NoNewline
+    $names = (Get-Inventory).UnitTests
+    Copy-Item -LiteralPath "$Copy/tools/stub-test.txt" -Destination "$Copy/tools/stub-test-workspace.txt"
+    Set-Content -LiteralPath "$Copy/tools/stub-test.txt" -Value @(
+        if ($Foreign) { Get-StubBlock 'foreign_before' 'c6_lent' }
+        Get-StubBlock 'wreckshop_worker' $names.wreckshop_worker
+        if ($Foreign) { Get-StubBlock 'foreign_between' 'c6_lent' }
+        Get-StubBlock 'cli' $names.cli
+        if ($Foreign) { Get-StubBlock 'foreign_after' 'c6_lent' })
     [void][IO.Directory]::CreateDirectory("$Copy/tools/stub-guests")
     $wire = @(1..16 | ForEach-Object { "V$_" }) + @(1..35 | ForEach-Object { "R$_" })
     foreach ($package in (Get-Inventory).Packages | Where-Object State -eq 'current') {
@@ -161,6 +173,8 @@ function Build-Addons($Packages, $Targets, $Inventory, [switch] $Verify) {
 }
 '@
 }
+
+$foreignFindings = 'before', 'between', 'after' | ForEach-Object { "results: unexpected case foreign_${_}: c6_lent" }
 
 # Runs 'abi' and requires exactly these problems, or a pass when there are none.
 function Assert-AbiRun([string] $Copy, [string[]] $Problems) {
@@ -300,11 +314,11 @@ $cases = [ordered]@{
         Set-Content -LiteralPath "$copy/game/extra/src/lib.rs" -Value ''
         Assert-Findings (Compare-Inventory $copy $inventory) 'inventory: unexpected member game/extra' }
     'member-path-dependency' = { param($copy, $inventory)
-        [void][IO.Directory]::CreateDirectory("$copy/game/shared/world/src")
-        Set-Content -LiteralPath "$copy/game/shared/world/Cargo.toml" -Value "[package]`nname = `"wreckshop-world`"`nversion = `"0.0.0`""
-        Set-Content -LiteralPath "$copy/game/shared/world/src/lib.rs" -Value ''
-        Add-Content -LiteralPath "$copy/game/Cargo.toml" -Value "`n[dependencies.wreckshop-world]`npath = `"shared/world`""
-        Assert-Findings (Compare-Inventory $copy $inventory) 'inventory: unexpected member game/shared/world' }
+        [void][IO.Directory]::CreateDirectory("$copy/game/shared/extra/src")
+        Set-Content -LiteralPath "$copy/game/shared/extra/Cargo.toml" -Value "[package]`nname = `"wreckshop-extra`"`nversion = `"0.0.0`""
+        Set-Content -LiteralPath "$copy/game/shared/extra/src/lib.rs" -Value ''
+        Add-Content -LiteralPath "$copy/game/Cargo.toml" -Value "`n[dependencies.wreckshop-extra]`npath = `"shared/extra`""
+        Assert-Findings (Compare-Inventory $copy $inventory) 'inventory: unexpected member game/shared/extra' }
     'member-renamed' = { param($copy, $inventory)
         Edit-File "$copy/game/Cargo.toml" "[package]`nname = `"wreckshop`"" "[package]`nname = `"renamed`""
         Assert-Findings (Compare-Inventory $copy $inventory) 'inventory: mismatch game/Cargo.toml: name' }
@@ -725,6 +739,28 @@ function Start-DiskSampler([string] $Path) {
         Edit-File $stub "running $workers tests" "running $($workers - 1) tests"
         Edit-File $stub "$workers passed;" "$($workers - 1) passed;"
         [void](Assert-AbiRun $copy 'results: missing case K1') }
+    'abi-package-missing' = { param($copy, $inventory)
+        New-AbiLauncher $copy
+        Edit-File "$copy/tools/wreckshop.ps1" "@('test', '-p', 'wreckshop-worker', '--locked')" "@('test', '--locked')"
+        [void](Assert-AbiRun $copy @(foreach ($binary in $inventory.UnitTests.Keys | Where-Object { $_ -cnotin 'wreckshop_worker', 'cli' }) {
+            $inventory.UnitTests[$binary] | ForEach-Object { "results: unexpected case ${binary}: $_" } })) }
+    'abi-foreign-tests' = { param($copy)
+        New-AbiLauncher $copy -Foreign
+        [void](Assert-AbiRun $copy $foreignFindings)
+        # Without the worker's own C6, the three foreign tests must not replace it.
+        $gone = 'check::faults::c6_a_looping_load_ends_on_its_own_budget'
+        Edit-File "$copy/tools/tests/expected.psd1" "            '$gone'`n" ''
+        Edit-WorkerBlock $copy "test $gone ... ok" 'test tests::other ... ok'
+        [void](Assert-AbiRun $copy ($foreignFindings + 'results: missing case C6' + 'results: unexpected case wreckshop_worker: tests::other')) }
+    'abi-worker-block-missing' = { param($copy, $inventory)
+        New-AbiLauncher $copy -Foreign
+        $stub = "$copy/tools/stub-test.txt"
+        $text = Get-Content -LiteralPath $stub -Raw
+        $block = [regex]::Match($text, '(?s) +Running [^\n]*\\wreckshop_worker-.*?(?= +Running )')
+        if (!$block.Success) { throw 'No worker block to remove.' }
+        Set-Content -LiteralPath $stub -Value $text.Remove($block.Index, $block.Length) -NoNewline
+        [void](Assert-AbiRun $copy ($foreignFindings + 'results: no cases executed' + @(
+            $inventory.UnitTests.wreckshop_worker | ForEach-Object { "results: missing case wreckshop_worker: $_" }))) }
     'abi-cargo-failed' = { param($copy)
         # Every test passes, but Cargo itself does not.
         New-AbiLauncher $copy

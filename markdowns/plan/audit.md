@@ -242,9 +242,10 @@ builds for the affected language must name the missing tool.
 Setup also relies on host tools it does not provision: PowerShell 7.2 or later,
 Git with a full clone, and the Windows `curl.exe` and `tar.exe`. Record their
 versions in N0 and name a missing one before setup starts. Archive hashes are
-checked before extraction. Setup records the hash of every installed Rust and
-shim program and library, and doctor compares them. The other packages are not
-rechecked yet.
+checked before extraction. Setup records the hash of every installed file of
+every pinned tool, prints any difference and reinstalls that tool. Doctor and
+the `target` check compare the same records. A build does not, so run doctor
+before a build used as evidence.
 
 ### Windows target
 
@@ -254,7 +255,10 @@ bundled `rust-lld` links it. The [Zig shim](../../tools/windows/zig.rs) compiles
 and C++ through the [target variables](../../tools/workspace.ps1). Setup makes the
 few missing Windows import libraries from Zig's definitions.
 [gnu-names.psd1](../../tools/windows/gnu-names.psd1) lists each name that still
-contains "gnu" and why it stays. There is no fallback target.
+contains "gnu" and why it stays. Finished records in `results/` are exempt, since
+they name the toolchain they ran on. There is no fallback target. After a build, run
+`.\tools\xmake.ps1 target` to check the installed tools, the resolved crates and
+both programs.
 
 Before Stage 2, link GPUI, bundled DuckDB and sherpa-onnx on the new target and
 run one smoke call for each. Tooling & Builds leads with Engine; see

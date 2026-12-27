@@ -11,10 +11,13 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$root = Split-Path -Parent $PSScriptRoot
-if (!$Data) { $Data = Join-Path $root '.data' }
-if (!$CargoHome) { $CargoHome = Join-Path $Data 'cache/cargo' }
-$pin = Import-PowerShellDataFile (Join-Path $PSScriptRoot 'windows/rust.psd1')
+$toolData = $Data
+. "$PSScriptRoot/workspace.ps1"
+if ($toolData) {
+    $data = $toolData
+    $rust = "$data/tools/rust/$($pin.Version)-$($pin.Target)"
+}
+if (!$CargoHome) { $CargoHome = Join-Path $data 'cache/cargo' }
 $noticesPath = Join-Path $root 'THIRD-PARTY-NOTICES.md'
 $textsPath = Join-Path $root 'LICENSES/third-party/rust-crates.txt'
 
@@ -38,26 +41,14 @@ function Assert-CratesCached {
     }
 }
 
-function Invoke-Cargo([string[]] $Arguments) {
-    $bin = Join-Path $Data "tools/rust/$($pin.Version)-$($pin.Target)/bin"
-    $environment = @{ CARGO_HOME = $CargoHome; RUSTC = Join-Path $bin 'rustc.exe' }
-    $previous = @{}
-    Push-Location -LiteralPath $root
-    try {
-        foreach ($name in $environment.Keys) {
-            $previous[$name] = [Environment]::GetEnvironmentVariable($name)
-            [Environment]::SetEnvironmentVariable($name, $environment[$name], 'Process')
-        }
-        $output = & (Join-Path $bin 'cargo.exe') @Arguments --locked --offline
+function Read-Cargo([string[]] $Arguments) {
+    Invoke-InWorkspace {
+        $env:CARGO_HOME = $CargoHome
+        $output = Invoke-Cargo "$rust/bin/cargo.exe" ($Arguments + '--locked', '--offline')
         if ($LASTEXITCODE) {
             throw "cargo $($Arguments[0]) failed. Cargo.lock must match the manifests and every locked crate must be fetched."
         }
         $output
-    } finally {
-        foreach ($name in $previous.Keys) {
-            [Environment]::SetEnvironmentVariable($name, $previous[$name], 'Process')
-        }
-        Pop-Location
     }
 }
 
@@ -65,7 +56,7 @@ function Invoke-Cargo([string[]] $Arguments) {
 # features as a build does. cargo metadata also lists optional packages that stay off.
 function Get-WindowsBuildKeys {
     $keys = [Collections.Generic.HashSet[string]]::new()
-    $tree = Invoke-Cargo 'tree', '--workspace', '--target', $pin.Target, '--edges', 'normal,build',
+    $tree = Read-Cargo 'tree', '--workspace', '--target', $pin.Target, '--edges', 'normal,build',
         '--prefix', 'none', '--format', '{p}'
     foreach ($line in $tree) {
         if ($line -match '^(\S+) v(\S+)') { [void] $keys.Add("$($Matches[1]) $($Matches[2])") }
@@ -288,7 +279,7 @@ function Set-Block([string] $Document, [string] $Name, [string[]] $Lines) {
 
 Assert-CratesCached
 # --all-features covers every WRECKSHOP feature. No platform filter covers every target.
-$metadata = Invoke-Cargo 'metadata', '--format-version', '1', '--all-features'
+$metadata = Read-Cargo 'metadata', '--format-version', '1', '--all-features'
 $packages = @(Get-ResolvedPackages ($metadata | ConvertFrom-Json -AsHashtable -Depth 64))
 $built = Get-WindowsBuildKeys
 $windows = @($packages | Where-Object { $built.Contains("$($_.name) $($_.version)") })

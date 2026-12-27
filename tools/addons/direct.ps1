@@ -21,6 +21,7 @@ function Build-DirectGuest([string] $Id, [string] $OutputPath) {
                 '-C', 'link-arg=-z', '-C', 'link-arg=stack-size=4096',
                 '-C', 'link-arg=--initial-memory=65536', '-C', 'link-arg=--max-memory=65536'
             )
+            Assert-RecordedCompiler
             Invoke-Compiler "$rust/bin/rustc.exe" @flags "$src/bridge.rs" -o $OutputPath
         }
         'zig' {

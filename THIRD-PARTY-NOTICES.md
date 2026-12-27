@@ -47,7 +47,11 @@ WRECKSHOP has changed these upstream files.
   `replication/interpolation/src/archetypes.rs`,
   `replication/interpolation/src/timeline.rs`,
   `replication/prediction/src/archetypes.rs` and
-  `replication/prediction/src/correction.rs`.
+  `replication/prediction/src/correction.rs`. Also in `tests`: `Cargo.toml`,
+  `src/protocol.rs`, `src/stepper.rs`, `src/client_server/mod.rs`,
+  `src/client_server/input/mod.rs`,
+  `src/client_server/prediction/correction.rs` and
+  `src/host_server/input/mod.rs`.
 - `engine/bevy_replicon/src`: `server.rs`, `server/allow_disabling.rs`,
   `server/replication_query.rs` and `shared/message/server_event.rs`.
 - `engine/bevy_steamworks`: `Cargo.toml`.
@@ -330,8 +334,9 @@ in `sdk/runtimes/` and the sources in `tools/addons/` call the public
 interfaces of Luau and Mono. These files come from the EGP-Wasm project,
 see [open items](#open-items): the Luau adapter; `reactor.c`,
 `defer.h`, `framework.s`, `network-deny.c` and `noncrypto.h` in
-`sdk/runtimes/dotnet`; and `pack.mjs`, `validate.mjs`, `bindings.ps1` and
-`bindings.proj` in `tools/addons/dotnet`.
+`sdk/runtimes/dotnet`; `bindings.ps1` and `bindings.proj` in `tools/addons/dotnet`; and
+`tools/addons/dotnet/pack`, rewritten in Rust from that project's
+`pack.mjs` and `validate.mjs`.
 
 ## Rust packages
 
@@ -350,9 +355,9 @@ or Apache-2.0, not LGPL.
 
 ### Used by the Windows build
 
-Default features on x86_64-pc-windows-gnu.
+Default features on x86_64-pc-windows-gnullvm.
 
-547 packages.
+546 packages.
 
 #### (Apache-2.0 OR MIT) AND BSD-3-Clause (1)
 
@@ -941,7 +946,7 @@ Default features on x86_64-pc-windows-gnu.
 | windows-sys | 0.61.2 | crates.io |
 | windows-targets | 0.52.6 | crates.io |
 | windows-threading | 0.2.1 | crates.io |
-| windows_x86_64_gnu | 0.52.6 | crates.io |
+| windows_x86_64_gnullvm | 0.52.6 | crates.io |
 
 #### MIT OR Apache-2.0 OR Zlib (2)
 
@@ -965,7 +970,7 @@ Default features on x86_64-pc-windows-gnu.
 | encase_derive | 0.13.0 | crates.io |
 | encase_derive_impl | 0.13.0 | crates.io |
 
-#### MIT/Apache-2.0 (22)
+#### MIT/Apache-2.0 (21)
 
 | Name | Version | Source |
 | --- | --- | --- |
@@ -990,7 +995,6 @@ Default features on x86_64-pc-windows-gnu.
 | vec_map | 0.8.2 | crates.io |
 | version_check | 0.9.5 | crates.io |
 | winapi | 0.3.9 | crates.io |
-| winapi-x86_64-pc-windows-gnu | 0.4.0 | crates.io |
 
 #### MPL-2.0 (1)
 
@@ -1065,7 +1069,7 @@ Default features on x86_64-pc-windows-gnu.
 
 Not part of the default Windows build. Linux, macOS, web, mobile and optional features bring these in.
 
-379 packages.
+380 packages.
 
 #### Apache-2.0 (16)
 
@@ -1484,7 +1488,7 @@ Not part of the default Windows build. Linux, macOS, web, mobile and optional fe
 | windows_i686_gnu | 0.52.6 | crates.io |
 | windows_i686_gnullvm | 0.52.6 | crates.io |
 | windows_i686_msvc | 0.52.6 | crates.io |
-| windows_x86_64_gnullvm | 0.52.6 | crates.io |
+| windows_x86_64_gnu | 0.52.6 | crates.io |
 | windows_x86_64_msvc | 0.52.6 | crates.io |
 | wl-clipboard-rs | 0.9.5 | crates.io |
 | wtransport | 0.7.2 | crates.io |
@@ -1509,7 +1513,7 @@ Not part of the default Windows build. Linux, macOS, web, mobile and optional fe
 | lru-slab | 0.1.3 | crates.io |
 | xkeysym | 0.2.1 | crates.io |
 
-#### MIT/Apache-2.0 (19)
+#### MIT/Apache-2.0 (20)
 
 | Name | Version | Source |
 | --- | --- | --- |
@@ -1532,6 +1536,7 @@ Not part of the default Windows build. Linux, macOS, web, mobile and optional fe
 | tikv-jemalloc-sys | 0.5.4+5.3.0-patched | crates.io |
 | tikv-jemallocator | 0.5.4 | crates.io |
 | winapi-i686-pc-windows-gnu | 0.4.0 | crates.io |
+| winapi-x86_64-pc-windows-gnu | 0.4.0 | crates.io |
 
 #### MPL-2.0 (1)
 

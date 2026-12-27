@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('setup','doctor','list','build','test','addons','check','check-addon','website','layout','consumers','consumers-built','startup','abi','stale')]
+    [ValidateSet('setup','doctor','list','build','test','addons','check','check-addon','website','layout','consumers','consumers-built','target','abi','world','startup','stale')]
     [string] $Command = 'list',
     [Parameter(Position = 1)]
     [string] $Addon,
@@ -20,7 +20,7 @@ param(
 $ErrorActionPreference = 'Stop'
 if ($Command -in 'setup','doctor','list' -and
     ($PSBoundParameters.ContainsKey('KeepRuns') -or $PSBoundParameters.ContainsKey('RunLabel'))) {
-    throw '-KeepRuns and -RunLabel apply to build, test, addons, check, check-addon, website, layout, consumers, consumers-built, startup or abi.'
+    throw '-KeepRuns and -RunLabel apply to build, test, addons, check, check-addon, website, layout, consumers, consumers-built, target, abi, world or startup.'
 }
 $launcherInvocation = @('tools/wreckshop.ps1', $Command)
 if ($Steam) {
@@ -89,17 +89,10 @@ if ($Command -eq 'stale') {
     return
 }
 if ($Command -eq 'doctor') {
+    . "$PSScriptRoot/windows/toolchain.ps1"
     Invoke-InWorkspace {
-        foreach ($name in $packages.Keys) {
-            $path = Join-Path $paths[$name] $packages[$name].Probe
-            if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing $name. Run setup." }
-        }
-        foreach ($file in 'bin/rustc.exe','bin/cargo.exe','bin/rustfmt.exe','lib/rustlib/wasm32-unknown-unknown/lib/libcore-*.rlib') {
-            if (!(Test-Path -Path "$rust/$file")) { throw "Missing Rust component $file. Run setup." }
-        }
-        foreach ($tool in 'dlltool','zig-cc','zig-cxx','zig-ar') {
-            if (!(Test-Path -LiteralPath "$data/tools/bin/$tool.exe")) { throw "Missing $tool. Run setup." }
-        }
+        $findings = @(Get-ToolchainFindings)
+        if ($findings) { throw "$($findings -join "`n")`nRun setup." }
         Invoke-Compiler "$rust/bin/rustc.exe" --version
         Invoke-Compiler "$rust/bin/cargo.exe" --version
         Invoke-Compiler "$($paths.wasi)/bin/clang.exe" --version
@@ -220,6 +213,7 @@ function Invoke-LauncherRetention {
 $startedAt = [DateTime]::UtcNow
 $isAddonRun = $Command -in 'addons','check'
 if (($isAddonRun -or $Command -eq 'abi') -and !$IsWindows) { throw 'The addon toolchain currently targets Windows x64.' }
+if ($Command -eq 'world' -and !$IsWindows) { throw 'The world check currently targets Windows x64.' }
 if ($isAddonRun) {
     # A language the catalog lacks stays expected, so its package fails instead of vanishing.
     $requested = if ($Language) { @($targets.Id) } else { @($inventory.Languages) }
@@ -228,6 +222,7 @@ if ($isAddonRun) {
 # Commands that run source checks and their controls; each prints PASS or FAIL per control.
 $scriptRuns = @{
     layout = @{ Subject = 'workspace/discovery'; Suite = 'discovery'; Scripts = 'tests/layout.ps1', 'tests/discovery.ps1' }
+    target = @{ Subject = 'workspace/target'; Suite = 'target-source', 'target-installed'; Scripts = @('tests/target.ps1') }
     consumers = @{ Subject = 'workspace/consumers'; Suite = 'consumers'; Scripts = @('tests/consumers.ps1') }
     'consumers-built' = @{ Subject = 'workspace/consumers-built'; Suite = 'consumers-built'; Scripts = @('tests/consumers-built.ps1') }
 }
@@ -239,6 +234,7 @@ $subjects = if ($isAddonRun) {
 elseif ($scriptRuns.ContainsKey($Command)) { $scriptRuns[$Command].Subject }
 elseif ($Command -eq 'startup') { "$($experience[0].Path)/startup" }
 elseif ($Command -eq 'abi') { 'game/runtime/addon-worker/abi', 'game/runtime/addon-worker/build' + $addonPackages.Path }
+elseif ($Command -eq 'world') { 'game/platform/world' }
 else { "workspace/$Command" }
 $runId = New-RunId $startedAt $subjects -Label $RunLabel
 $diskSampler = Start-DiskSampler $root
@@ -262,16 +258,24 @@ if ($scriptRuns.ContainsKey($Command)) {
     $run = $scriptRuns[$Command]
     $paths = Get-RunPaths $run.Subject
     $receipt = New-RunReceipt $run.Subject $launcherInvocation
-    $receipt.build.role = 'source checks'
+    if ($Command -eq 'target') {
+        $receipt.build.role = 'checks of the installed tools and the last build'
+        $receipt.build.artifacts = [ordered]@{}
+        foreach ($name in 'wreckshop', 'wreckshop-worker') {
+            $receipt.build.artifacts[$name] = Get-ArtifactHash "$data/build/debug/$name.exe"
+        }
+    } else {
+        $receipt.build.role = 'source checks'
+        $receipt.build.artifacts = 'missing: this command builds nothing'
+    }
     $receipt.build.compiler = 'missing: this command compiles nothing'
     $receipt.build.linker = 'missing: this command links nothing'
-    $receipt.build.artifacts = 'missing: this command builds nothing'
     [void][IO.Directory]::CreateDirectory($paths.logs)
     $log = "$($paths.logs)/validation.log"
-    $expected = @(($inventory.Suites | Where-Object Id -ceq $run.Suite).Cases)
+    $expected = @($inventory.Suites | Where-Object Id -cin $run.Suite | ForEach-Object Cases)
     $executed = @()
     try {
-        $receipt.inputPaths = @(Get-LayoutInputs $inventory)
+        $receipt.inputPaths = @(if ($Command -eq 'target') { Get-TargetInputs $root } else { Get-LayoutInputs $inventory })
         if ($Command -eq 'consumers') {
             . "$PSScriptRoot/consumers.ps1"
             $receipt.inputPaths += 'README.md', 'AGENTS.md', 'CLAUDE.md', 'THIRD-PARTY-NOTICES.md', 'documents', 'editor', 'website', 'markdowns'
@@ -314,59 +318,6 @@ if ($scriptRuns.ContainsKey($Command)) {
     } finally { Write-RunReceipt $paths $receipt }
     Invoke-LauncherRetention
     if ($receipt.result -ne 'pass') { throw "$Command $($receipt.result). See .data/logs/$($run.Subject)/$runId." }
-    return
-}
-
-if ($Command -eq 'startup') {
-    $startupPaths = Get-RunPaths $subjects
-    $receipt = New-RunReceipt $subjects $launcherInvocation
-    $suite = $inventory.Suites | Where-Object Id -ceq 'startup'
-    $expected = @($suite.Pass) + @($suite.Refused) + @($suite.Control)
-    [void][IO.Directory]::CreateDirectory($startupPaths.logs)
-    $buildLog = "$($startupPaths.logs)/build.log"
-    $testLog = "$($startupPaths.logs)/test.log"
-    $cargoFlags = @('--locked', '-p', 'wreckshop')
-    if ($Offline) { $cargoFlags += '--offline' }
-    $receipt.build.role = 'client executable, started without a window'
-    $receipt.build.compiler = Get-ToolVersion "$rust/bin/rustc.exe" '--version'
-    $receipt.build.linker = Get-ToolVersion "$rust/lib/rustlib/$($pin.Target)/bin/rust-lld.exe" '-flavor', 'gnu', '--version'
-    $receipt.required = 'compiler', 'linker', 'artifacts'
-    try {
-        $receipt.inputPaths = @(Get-WorkspaceInputs; 'tools/tests/startup.ps1', 'tools/tests/ProcessTree.cs')
-        $receipt.inputs = Get-InputHashes $root $receipt.inputPaths
-        $declared = (Read-Manifest $root "$($experience[0].Path)/tests/validation.toml").suite
-        if ($declared -cne 'startup') { throw "inventory: unknown suite $declared in $($experience[0].Path)" }
-        & "$PSScriptRoot/cargo.ps1" build @cargoFlags 2>&1 | Tee-Object -FilePath $buildLog | Out-Host
-        if ($LASTEXITCODE) { throw "Cargo build failed with code $LASTEXITCODE" }
-        $dependencies = @(& "$PSScriptRoot/cargo.ps1" tree @cargoFlags --prefix none --edges normal)
-        if ($LASTEXITCODE) { throw 'Cargo could not list the dependencies.' }
-        $program = "$data/build/debug/wreckshop.exe"
-        $receipt.build.artifacts = [ordered]@{ wreckshop = Get-ArtifactHash $program }
-        & "$PSScriptRoot/tests/startup.ps1" -Program $program -Dependencies $dependencies -Work $startupPaths.testing *>&1 |
-            Tee-Object -FilePath $testLog | Out-Host
-        $receipt.result = 'pass'
-        $receipt.exitCode = 0
-    } catch [Management.Automation.PipelineStoppedException], [OperationCanceledException] {
-        throw
-    } catch {
-        $receipt.result = 'fail'
-        $receipt.exitCode = 1
-        $receipt.error = $_.Exception.Message
-        $receipt.error | Tee-Object -FilePath $testLog -Append | Out-Host
-    } finally {
-        if (Test-Path -LiteralPath $testLog) {
-            $executed = @(Select-String -LiteralPath $testLog -CaseSensitive -Pattern '^(PASS|FAIL) (\S+)$')
-            $passed = @($executed | Where-Object { $_.Matches[0].Groups[1].Value -ceq 'PASS' })
-            $receipt.counts = @{ expected = $expected.Count; executed = $executed.Count; passed = $passed.Count
-                failed = $executed.Count - $passed.Count; skipped = 0 }
-            if ($receipt.result -eq 'pass') {
-                Set-CaseResult $receipt @(Compare-Cases $expected @($passed | ForEach-Object { $_.Matches[0].Groups[2].Value }))
-            }
-        }
-        Write-RunReceipt $startupPaths $receipt
-    }
-    Invoke-LauncherRetention
-    if ($receipt.result -ne 'pass') { throw "Startup $($receipt.result). See .data/logs/$subjects/$runId." }
     return
 }
 
@@ -430,6 +381,66 @@ if ($Command -eq 'abi') {
     Invoke-LauncherRetention
     if ($receipt.result -ne 'pass') { throw "ABI $($receipt.result). See .data/validation/$($subjects[0])/$runId/result.json." }
     Write-Host "ABI v2 verified: $($receipt.counts.passed) of $($receipt.counts.expected) cases, $($receipt.counts.guests) guests."
+    return
+}
+
+if ($Command -eq 'world') {
+    . "$PSScriptRoot/tests/world.ps1"
+    try { Invoke-WorldCheck $inventory }
+    finally { Invoke-LauncherRetention }
+    return
+}
+
+if ($Command -eq 'startup') {
+    $startupPaths = Get-RunPaths $subjects
+    $receipt = New-RunReceipt $subjects $launcherInvocation
+    $suite = $inventory.Suites | Where-Object Id -ceq 'startup'
+    $expected = @($suite.Pass) + @($suite.Refused) + @($suite.Control)
+    [void][IO.Directory]::CreateDirectory($startupPaths.logs)
+    $buildLog = "$($startupPaths.logs)/build.log"
+    $testLog = "$($startupPaths.logs)/test.log"
+    $cargoFlags = @('--locked', '-p', 'wreckshop')
+    if ($Offline) { $cargoFlags += '--offline' }
+    $receipt.build.role = 'client executable, started without a window'
+    $receipt.build.compiler = Get-ToolVersion "$rust/bin/rustc.exe" '--version'
+    $receipt.build.linker = Get-ToolVersion "$rust/lib/rustlib/$($pin.Target)/bin/rust-lld.exe" '-flavor', 'gnu', '--version'
+    $receipt.required = 'compiler', 'linker', 'artifacts'
+    try {
+        $receipt.inputPaths = @(Get-WorkspaceInputs; 'tools/tests/startup.ps1', 'tools/tests/ProcessTree.cs')
+        $receipt.inputs = Get-InputHashes $root $receipt.inputPaths
+        $declared = (Read-Manifest $root "$($experience[0].Path)/tests/validation.toml").suite
+        if ($declared -cne 'startup') { throw "inventory: unknown suite $declared in $($experience[0].Path)" }
+        & "$PSScriptRoot/cargo.ps1" build @cargoFlags 2>&1 | Tee-Object -FilePath $buildLog | Out-Host
+        if ($LASTEXITCODE) { throw "Cargo build failed with code $LASTEXITCODE" }
+        $dependencies = @(& "$PSScriptRoot/cargo.ps1" tree @cargoFlags --prefix none --edges normal)
+        if ($LASTEXITCODE) { throw 'Cargo could not list the dependencies.' }
+        $program = "$data/build/debug/wreckshop.exe"
+        $receipt.build.artifacts = [ordered]@{ wreckshop = Get-ArtifactHash $program }
+        & "$PSScriptRoot/tests/startup.ps1" -Program $program -Dependencies $dependencies -Work $startupPaths.testing *>&1 |
+            Tee-Object -FilePath $testLog | Out-Host
+        $receipt.result = 'pass'
+        $receipt.exitCode = 0
+    } catch [Management.Automation.PipelineStoppedException], [OperationCanceledException] {
+        throw
+    } catch {
+        $receipt.result = 'fail'
+        $receipt.exitCode = 1
+        $receipt.error = $_.Exception.Message
+        $receipt.error | Tee-Object -FilePath $testLog -Append | Out-Host
+    } finally {
+        if (Test-Path -LiteralPath $testLog) {
+            $executed = @(Select-String -LiteralPath $testLog -CaseSensitive -Pattern '^(PASS|FAIL) (\S+)$')
+            $passed = @($executed | Where-Object { $_.Matches[0].Groups[1].Value -ceq 'PASS' })
+            $receipt.counts = @{ expected = $expected.Count; executed = $executed.Count; passed = $passed.Count
+                failed = $executed.Count - $passed.Count; skipped = 0 }
+            if ($receipt.result -eq 'pass') {
+                Set-CaseResult $receipt @(Compare-Cases $expected @($passed | ForEach-Object { $_.Matches[0].Groups[2].Value }))
+            }
+        }
+        Write-RunReceipt $startupPaths $receipt
+    }
+    Invoke-LauncherRetention
+    if ($receipt.result -ne 'pass') { throw "Startup $($receipt.result). See .data/logs/$subjects/$runId." }
     return
 }
 

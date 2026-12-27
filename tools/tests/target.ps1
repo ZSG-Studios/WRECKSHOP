@@ -1,0 +1,518 @@
+#Requires -Version 7.2
+# Prove that Windows uses only the pinned LLVM tools. -Source skips what needs a finished build.
+param([switch] $Source)
+$ErrorActionPreference = 'Stop'
+$toolsDirectory = Split-Path -Parent $PSScriptRoot
+. "$toolsDirectory/discovery.ps1"
+. "$toolsDirectory/workspace.ps1"
+. "$toolsDirectory/windows/toolchain.ps1"
+. "$toolsDirectory/windows/target.ps1"
+. "$toolsDirectory/windows/archives.ps1"
+$inventory = Get-Inventory
+
+$files = @(git -C $root ls-files --cached --others --exclude-standard)
+if ($LASTEXITCODE -or !$files) { throw 'Cannot list the source files.' }
+$subset = @($files | Where-Object { $_ -like 'tools/*' -or $_ -like '.cargo/*' })
+$fixtureParent = [IO.Directory]::CreateDirectory("$data/tmp").FullName
+$fixture = Join-Path $fixtureParent "target-$([guid]::NewGuid().ToString('N'))"
+
+function Assert-Findings([string[]] $Actual, [string[]] $Expected) {
+    $difference = Compare-Object @($Expected | Where-Object { $_ }) @($Actual | Where-Object { $_ }) -CaseSensitive
+    if ($difference) { throw ($difference | Out-String -Width 300) }
+}
+
+# A copy of the tooling with one text replaced.
+function Edit-Tooling([string] $Copy, [string] $File, [string] $Old, [string] $New) {
+    foreach ($path in $subset) {
+        [void][IO.Directory]::CreateDirectory((Split-Path -Parent "$Copy/$path"))
+        [IO.File]::Copy("$root/$path", "$Copy/$path")
+    }
+    $text = [IO.File]::ReadAllText("$Copy/$File")
+    if (!$text.Contains($Old)) { throw "$File lacks $Old" }
+    [IO.File]::WriteAllText("$Copy/$File", $text.Replace($Old, $New))
+}
+
+# A recorded folder shaped like the pinned Zig.
+function New-Tool([string] $Folder) {
+    [void][IO.Directory]::CreateDirectory("$Folder/lib/libc")
+    foreach ($name in 'zig.exe', 'lib/libc/advapi32.def') { [IO.File]::WriteAllText("$Folder/$name", $name) }
+    Write-ToolRecord $Folder 'pins'
+}
+
+# The smallest 64-bit program with the given imports. The compiler plays no part in it.
+function New-Program([string] $Path, [int] $Flags, [string[]] $Imports, [string[]] $Delayed, [long] $Stack = 0x800000) {
+    [void][IO.Directory]::CreateDirectory((Split-Path -Parent $Path))
+    $image = [byte[]]::new(0x1000)
+    $put = { param($at, $value) [BitConverter]::GetBytes($value).CopyTo($image, $at) }
+    & $put 0 ([uint16]0x5a4d); & $put 0x3c 0x40; & $put 0x40 0x4550
+    & $put 0x44 ([uint16]0x8664); & $put 0x46 ([uint16]1); & $put 0x54 ([uint16]240); & $put 0x56 ([uint16]0x22)
+    & $put 0x58 ([uint16]0x20b); & $put 0x78 0x1000; & $put 0x7c 0x200; & $put 0x90 0x2000; & $put 0x94 0x200
+    & $put 0x9c ([uint16]3); & $put 0x9e ([uint16]$Flags); & $put 0xa0 ([long]$Stack); & $put 0xc4 16
+    # One section at address 0x1000: import table, delay-import table, then names.
+    & $put 0x150 0xe00; & $put 0x154 0x1000; & $put 0x158 0xe00; & $put 0x15c 0x200; & $put 0x16c 0x40000040
+    $name = 0x600
+    foreach ($table in @(0xd0, 0x200, 20, 12, $Imports), @(0x130, 0x400, 32, 4, $Delayed)) {
+        $directory, $entry, $size, $field, $libraries = $table
+        if (!$libraries) { continue }
+        & $put $directory ($entry + 0xe00); & $put ($directory + 4) (($libraries.Count + 1) * $size)
+        foreach ($library in $libraries) {
+            if ($size -eq 32) { & $put $entry 1 }
+            & $put ($entry + $field) ($name + 0xe00)
+            [Text.Encoding]::ASCII.GetBytes($library).CopyTo($image, $name)
+            $entry += $size; $name += $library.Length + 1
+        }
+    }
+    [IO.File]::WriteAllBytes($Path, $image)
+}
+$runtime = 'KERNEL32.dll', 'api-ms-win-crt-runtime-l1-1-0.dll'
+
+# Settings that could replace a tool, a flag, a library or the target, then one no tool knows.
+$inherited = 'RUSTFLAGS', 'CARGO_ENCODED_RUSTFLAGS', 'RUSTC_WRAPPER', 'RUSTC_WORKSPACE_WRAPPER', 'CARGO_BUILD_TARGET',
+    'CARGO_BUILD_RUSTFLAGS', 'CARGO_BUILD_RUSTC_WRAPPER', 'CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_RUSTFLAGS',
+    'CC', 'CXX', 'AR', 'CFLAGS', 'CXXFLAGS', 'TARGET_CC', 'HOST_CC', 'CC_x86_64-pc-windows-gnullvm',
+    'CXX_x86_64-pc-windows-gnullvm', 'AR_x86_64-pc-windows-gnullvm',
+    'CPATH', 'C_INCLUDE_PATH', 'CPLUS_INCLUDE_PATH', 'STEAM_SDK_LOCATION',
+    'LINK', '_LINK_', 'ZIG_LIBC', 'CCC_OVERRIDE_OPTIONS', 'CRATE_CC_NO_DEFAULTS', 'NIX_CFLAGS_COMPILE', 'LLD_REPRODUCE',
+    'RUSTC_BOOTSTRAP', 'CARGO_PROFILE_DEV_PANIC', 'ICU4X_DATA_DIR', 'WINAPI_NO_BUNDLED_LIBRARIES', 'NODE_OPTIONS',
+    'WRECKSHOP_UNLISTED_SETTING'
+# Settings the tools need from the machine or the developer.
+$passedOn = 'SystemRoot', 'PATHEXT', 'USERPROFILE', 'LOCALAPPDATA', 'ProgramFiles(x86)',
+    'HTTPS_PROXY', 'CARGO_BUILD_JOBS', 'RUST_BACKTRACE', 'RUST_LOG'
+# Settings the workspace replaces, with the value it must give them.
+$replaced = @{
+    CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER = "$rust/lib/rustlib/$($pin.Target)/bin/rust-lld.exe"
+    ComSpec = "$([Environment]::SystemDirectory)\cmd.exe"
+}
+
+function Invoke-Git([string] $Path) {
+    git -C $Path -c core.autocrlf=false -c user.name=control -c user.email=control@example.invalid @args 2>&1 | Out-Null
+    if ($LASTEXITCODE) { throw "git $args failed in $Path" }
+}
+
+# A main checkout with a worktree in .data/tmp, like ours, and one empty CARGO_HOME.
+function New-Checkout([string] $Copy) {
+    foreach ($folder in 'main/.cargo', 'home') { [void][IO.Directory]::CreateDirectory("$Copy/$folder") }
+    [IO.File]::WriteAllText("$Copy/main/.cargo/config.toml", "[build]`n")
+    Invoke-Git "$Copy/main" init -q
+    Invoke-Git "$Copy/main" add -A
+    Invoke-Git "$Copy/main" commit -q -m control
+    Invoke-Git "$Copy/main" worktree add -q --detach "$Copy/main/.data/tmp/tree"
+}
+
+# The refused files inside this case. The real checkouts above the fixture are not part of it.
+function Get-RefusedConfigs([string] $Copy, [string] $Tree = "$Copy/main/.data/tmp/tree") {
+    $top = [IO.Path]::GetFullPath($Copy)
+    Get-OutsideCargoConfigs $Tree "$Copy/home" | Where-Object { $_.StartsWith($top) } |
+        ForEach-Object { $_.Substring($top.Length + 1).Replace('\', '/') }
+}
+
+function Add-File([string] $Path, [string] $Text = '') {
+    [void][IO.Directory]::CreateDirectory((Split-Path -Parent $Path))
+    [IO.File]::WriteAllText($Path, $Text)
+}
+
+# In the copy, Cargo's one start reports a message instead. Only configs inside this case count.
+function Edit-CargoStart([string] $Copy, [string] $Message) {
+    Edit-Tooling "$Copy/tree" 'tools/workspace.ps1' '& $Cargo @Arguments' "throw `"$Message`""
+    $workspace = "$Copy/tree/tools/workspace.ps1"
+    $all = 'Get-OutsideCargoConfigs $root $env:CARGO_HOME'
+    $text = [IO.File]::ReadAllText($workspace)
+    if (!$text.Contains($all)) { throw "tools/workspace.ps1 lacks $all" }
+    $mine = "$all | Where-Object { `$_.StartsWith('$([IO.Path]::GetFullPath($Copy))') }"
+    [IO.File]::WriteAllText($workspace, $text.Replace($all, $mine))
+}
+
+# A copy of the tooling with small stand-ins for the compilers, recorded as setup would.
+function New-Toolchain([string] $Copy) {
+    Edit-CargoStart $Copy 'cargo started'
+    $installed = "$Copy/tree/$([IO.Path]::GetRelativePath($root, $rust))"
+    foreach ($file in "$installed/bin/cargo.exe", "$installed/bin/rustc.exe", "$installed/lib/libcore.rlib",
+        "$Copy/tree/.data/tools/bin/zig-cc.exe", "$Copy/tree/$([IO.Path]::GetRelativePath($root, $paths.zig))/zig.exe") {
+        Add-File $file (Split-Path -Leaf $file)
+    }
+    Write-ToolRecord $installed (Get-RustPins)
+    Write-ToolRecord "$Copy/tree/.data/tools/bin" (Get-ShimPins)
+    return $installed
+}
+
+# What tools/cargo.ps1 in the copy says to each command line.
+function Get-CargoAnswers([string] $Copy, [string[]] $Commands) {
+    $script = $Commands | ForEach-Object { "try { & '$Copy/tree/tools/cargo.ps1' $_ } catch { [Console]::WriteLine(`$_.Exception.Message) }" }
+    pwsh -NoProfile -Command ($script -join "`n")
+}
+$compiling = 'build', 'test --locked', 'run --locked -p wreckshop', 'rustc -p wreckshop', '-v build'
+$refused = 'Nothing was compiled. The Rust toolchain differs from what setup recorded: '
+
+$sourceCases = [ordered]@{
+    'source-names' = { Assert-Findings (Get-SourceFindings $root $files) @() }
+    'result-names-gnu' = { param($copy)
+        # A finished result is history. 'plan-names-gnu' has the same line one folder higher.
+        Edit-Tooling $copy '.cargo/config.toml' 'windows-gnullvm' 'windows-gnullvm'
+        $line = '| Target | `x86_64-pc-windows-gnu` |'
+        Add-File "$copy/markdowns/plan/results/N0.md" $line
+        Assert-Findings (Get-SourceFindings $copy ($subset + 'markdowns/plan/results/N0.md')) @() }
+    'plan-names-gnu' = { param($copy)
+        Edit-Tooling $copy '.cargo/config.toml' 'windows-gnullvm' 'windows-gnullvm'
+        $line = '| Target | `x86_64-pc-windows-gnu` |'
+        Add-File "$copy/markdowns/plan/N0.md" $line
+        Assert-Findings (Get-SourceFindings $copy ($subset + 'markdowns/plan/N0.md')) "source: markdowns/plan/N0.md:1 $line" }
+    'gnu-linker-table' = { param($copy)
+        Edit-Tooling $copy '.cargo/config.toml' 'windows-gnullvm' 'windows-gnu'
+        Assert-Findings (Get-SourceFindings $copy $subset) 'source: .cargo/config.toml:5 [target.x86_64-pc-windows-gnu]' }
+    'linker-arguments' = { Assert-Findings (Get-LinkerFindings $root) @() }
+    'linker-no-stack' = { param($copy)
+        Edit-Tooling $copy '.cargo/config.toml' ', "-C", "link-arg=--stack=8388608"' ''
+        Assert-Findings (Get-LinkerFindings $copy) 'linker: .cargo/config.toml lacks --stack=8388608' }
+    'linker-other-stack' = { param($copy)
+        Edit-Tooling $copy '.cargo/config.toml' '--stack=8388608' '--stack=1048576'
+        Assert-Findings (Get-LinkerFindings $copy) 'linker: .cargo/config.toml lacks --stack=8388608' }
+    'linker-reads-environment' = { param($copy)
+        Edit-Tooling $copy '.cargo/config.toml' ', "-C", "link-arg=-Xlink=-lldignoreenv"' ''
+        Assert-Findings (Get-LinkerFindings $copy) 'linker: .cargo/config.toml lacks -Xlink=-lldignoreenv' }
+    'linker-flags-commented' = { param($copy)
+        Edit-Tooling $copy '.cargo/config.toml' 'rustflags = ' '# rustflags = '
+        Assert-Findings (Get-LinkerFindings $copy) @('linker: .cargo/config.toml lacks --stack=8388608',
+            'linker: .cargo/config.toml lacks -Xlink=-lldignoreenv') }
+    'gnu-pin' = { param($copy)
+        Edit-Tooling $copy 'tools/windows/rust.psd1' "windows-gnullvm'" "windows-gnu'"
+        Assert-Findings (Get-SourceFindings $copy $subset) "source: tools/windows/rust.psd1:5 Target = 'x86_64-pc-windows-gnu'" }
+    'gnu-variable' = { param($copy)
+        Edit-Tooling $copy 'tools/workspace.ps1' ' CC_x86_64_pc_windows_gnullvm' ' CC_x86_64_pc_windows_gnu'
+        Assert-Findings @(Get-SourceFindings $copy $subset | ForEach-Object { $_ -replace ':\d+ .*', '' }) 'source: tools/workspace.ps1' }
+    'unused-exception' = { param($copy)
+        Edit-Tooling $copy 'tools/windows/zig.rs' '--target=x86_64-pc-windows-gnu' '--target=x86_64-pc-windows-gnullvm'
+        Assert-Findings (Get-SourceFindings $copy $subset) 'source: kept name found 0 times, tools/windows/zig.rs: if arg == "--target=x86_64-pc-windows-gnu" {' }
+
+    'leftover-install' = { param($copy)
+        foreach ($folder in 'tools/rust/1.0.0-x86_64-pc-windows-gnu', 'tools/rust/1.0.0-x86_64-pc-windows-gnullvm', 'tools/bin', 'cache/downloads') {
+            [void][IO.Directory]::CreateDirectory("$copy/$folder")
+        }
+        foreach ($file in 'tools/bin/dlltool.exe', 'cache/downloads/rustc-1.0.0-x86_64-pc-windows-gnu.tar.xz',
+            'cache/downloads/rust-mingw-1.0.0-x86_64-pc-windows-gnullvm.tar.xz') { [IO.File]::WriteAllText("$copy/$file", '') }
+        Assert-Findings (Get-InstallFindings $copy 'CC_x86_64_pc_windows_gnu', 'CC_x86_64_pc_windows_gnullvm') @(
+            'install: tools/rust/1.0.0-x86_64-pc-windows-gnu', 'install: tools/bin/dlltool.exe',
+            'install: cache/downloads/rustc-1.0.0-x86_64-pc-windows-gnu.tar.xz', 'setting: CC_x86_64_pc_windows_gnu') }
+    'gnu-graph' = {
+        Assert-Findings (Get-GraphFindings 'winit v0.30.13', 'windows_x86_64_gnu v0.52.6') @(
+            'graph: windows_x86_64_gnullvm is not resolved', 'graph: windows_x86_64_gnu') }
+
+    'record-intact' = { param($copy) New-Tool $copy; Assert-Findings (Compare-ToolRecord $copy 'pins') @() }
+    'record-other-pins' = { param($copy)
+        New-Tool $copy
+        Assert-Findings (Compare-ToolRecord $copy 'other') "$copy was installed from other pins" }
+    'record-missing-folder' = { param($copy) Assert-Findings (Compare-ToolRecord $copy 'pins') "missing folder $copy" }
+    'record-changed-byte' = { param($copy)
+        New-Tool $copy
+        $bytes = [IO.File]::ReadAllBytes("$copy/lib/libc/advapi32.def"); $bytes[0]++
+        [IO.File]::WriteAllBytes("$copy/lib/libc/advapi32.def", $bytes)
+        Assert-Findings (Compare-ToolRecord $copy 'pins') "changed file $copy/lib/libc/advapi32.def" }
+    'record-deleted-file' = { param($copy)
+        New-Tool $copy
+        Remove-Item -LiteralPath "$copy/lib/libc/advapi32.def"
+        Assert-Findings (Compare-ToolRecord $copy 'pins') "missing file $copy/lib/libc/advapi32.def" }
+    'record-extra-script' = { param($copy)
+        New-Tool $copy
+        [IO.File]::WriteAllText("$copy/git.bat", '')
+        Assert-Findings (Compare-ToolRecord $copy 'pins') "unexpected file $copy/git.bat" }
+    'record-extra-metadata' = { param($copy)
+        New-Tool $copy
+        [IO.File]::WriteAllText("$copy/lib/libcore.rmeta", '')
+        Assert-Findings (Compare-ToolRecord $copy 'pins') "unexpected file $copy/lib/libcore.rmeta" }
+    'record-hidden-file' = { param($copy)
+        New-Tool $copy
+        [IO.File]::WriteAllText("$copy/lib/hidden.dll", '')
+        [IO.File]::SetAttributes("$copy/lib/hidden.dll", 'Hidden, System')
+        Assert-Findings (Compare-ToolRecord $copy 'pins') "unexpected file $copy/lib/hidden.dll" }
+    'record-link' = { param($copy)
+        New-Tool $copy
+        [void][IO.Directory]::CreateDirectory("$copy-elsewhere")
+        [IO.File]::WriteAllText("$copy-elsewhere/cc.exe", '')
+        [void](New-Item -ItemType Junction -Path "$copy/lib/linked" -Target "$copy-elsewhere")
+        Assert-Findings (Compare-ToolRecord $copy 'pins') "refused link $copy/lib/linked"
+        $refused = try { Write-ToolRecord $copy 'pins'; 'recorded' } catch { $_.Exception.Message }
+        Assert-Findings $refused "refused link $copy/lib/linked" }
+    'install-replaces-unrecorded' = { param($copy)
+        [void][IO.Directory]::CreateDirectory($copy)
+        [IO.File]::WriteAllText("$copy/old.exe", '')
+        [void][IO.Directory]::CreateDirectory("$copy-elsewhere")
+        [IO.File]::WriteAllText("$copy-elsewhere/kept.txt", 'kept')
+        [void](New-Item -ItemType Junction -Path "$copy/linked" -Target "$copy-elsewhere")
+        [void][IO.Directory]::CreateDirectory("$copy.partial")
+        [IO.File]::WriteAllText("$copy.partial/half.exe", '')
+        Install-ToolFolder $copy 'pins' { param($folder) [IO.File]::WriteAllText("$folder/new.exe", 'new') } 6>$null
+        Assert-Findings (Get-ChildItem -LiteralPath $copy -Name -Force) '.record', 'new.exe'
+        Assert-Findings (Compare-ToolRecord $copy 'pins') @()
+        Assert-Findings ([IO.File]::ReadAllText("$copy-elsewhere/kept.txt")) 'kept'
+        Install-ToolFolder $copy 'pins' { throw 'A recorded folder was installed again.' } }
+    'install-keeps-old-on-failure' = { param($copy)
+        New-Tool $copy
+        $failure = try { Install-ToolFolder $copy 'other' { throw 'stopped' } 6>$null } catch { $_.Exception.Message }
+        Assert-Findings $failure 'stopped'
+        Assert-Findings (Compare-ToolRecord $copy 'pins') @() }
+
+    'inherited-settings' = {
+        $before = @{}
+        try {
+            foreach ($name in $inherited + $replaced.Keys + $passedOn) {
+                $before[$name] = [Environment]::GetEnvironmentVariable($name)
+                [Environment]::SetEnvironmentVariable($name, 'absent-tool.exe')
+            }
+            # A literal table ignores letter case, as Windows does.
+            $inside = @{}
+            Invoke-InWorkspace {
+                foreach ($name in $before.Keys) { $inside[$name] = [Environment]::GetEnvironmentVariable($name) }
+            }
+            Assert-Findings @($inherited | Where-Object { $null -ne $inside[$_] }) @()
+            Assert-Findings @($passedOn | Where-Object { $inside[$_] -cne 'absent-tool.exe' }) @()
+            foreach ($name in $replaced.Keys) { Assert-Findings $inside[$name] $replaced[$name] }
+            Assert-Findings @($inherited + $replaced.Keys + $passedOn | Where-Object {
+                    [Environment]::GetEnvironmentVariable($_) -cne 'absent-tool.exe' }) @()
+        } finally {
+            foreach ($name in $before.Keys) { [Environment]::SetEnvironmentVariable($name, ($before[$name] ?? [NullString]::Value)) }
+        } }
+
+    'cargo-config-worktree' = { param($copy)
+        New-Checkout $copy
+        Assert-Findings (Get-RefusedConfigs $copy) @() }
+    'cargo-config-edited' = { param($copy)
+        New-Checkout $copy
+        Add-Content -LiteralPath "$copy/main/.cargo/config.toml" -Value '[env]'
+        Assert-Findings (Get-RefusedConfigs $copy) 'main/.cargo/config.toml'
+        # Neither staging the edit nor telling git to ignore it may hide it.
+        Invoke-Git "$copy/main" add -A
+        Assert-Findings (Get-RefusedConfigs $copy) 'main/.cargo/config.toml'
+        Invoke-Git "$copy/main" reset -q
+        Invoke-Git "$copy/main" update-index --assume-unchanged .cargo/config.toml
+        Assert-Findings (Get-RefusedConfigs $copy) 'main/.cargo/config.toml' }
+    'cargo-config-uncommitted' = { param($copy)
+        New-Checkout $copy
+        Invoke-Git "$copy/main" rm -q --cached .cargo/config.toml
+        Invoke-Git "$copy/main" commit -q -m removed
+        Assert-Findings (Get-RefusedConfigs $copy) 'main/.cargo/config.toml' }
+    'cargo-config-above' = { param($copy)
+        New-Checkout $copy
+        foreach ($folder in '.cargo', 'main/.data/.cargo') {
+            foreach ($name in 'config', 'config.toml') { Add-File "$copy/$folder/$name" }
+        }
+        Add-File "$copy/main/.cargo/config"
+        Assert-Findings (Get-RefusedConfigs $copy) @('.cargo/config', '.cargo/config.toml', 'main/.cargo/config',
+            'main/.data/.cargo/config', 'main/.data/.cargo/config.toml') }
+    'cargo-config-home' = { param($copy)
+        New-Checkout $copy
+        foreach ($name in 'config', 'config.toml') { Add-File "$copy/home/$name" }
+        Assert-Findings (Get-RefusedConfigs $copy) 'home/config', 'home/config.toml' }
+    'cargo-config-own' = { param($copy)
+        New-Checkout $copy
+        Add-File "$copy/main/.data/tmp/tree/.cargo/config"
+        Assert-Findings (Get-RefusedConfigs $copy) 'main/.data/tmp/tree/.cargo/config' }
+    'cargo-config-clone' = { param($copy)
+        New-Checkout $copy
+        Invoke-Git "$copy/main" clone -q "$copy/main" "$copy/main/.data/tmp/clone"
+        Assert-Findings (Get-RefusedConfigs $copy "$copy/main/.data/tmp/clone") 'main/.cargo/config.toml' }
+    'cargo-config-stops-cargo' = { param($copy)
+        Edit-Tooling "$copy/tree" 'tools/cargo.ps1' 'throw' 'throw'
+        Add-File "$copy/.cargo/config.toml" '[env]'
+        # Empty stand-ins pass the setup check. Starting one would fail with another message.
+        foreach ($exe in "$rust/bin/cargo.exe", "$data/tools/bin/zig-cc.exe", "$($paths.zig)/zig.exe") {
+            Add-File "$copy/tree/$([IO.Path]::GetRelativePath($root, $exe))"
+        }
+        $output = pwsh -NoProfile -Command "try { & '$copy/tree/tools/cargo.ps1' tree } catch { [Console]::WriteLine(`$_.Exception.Message) }"
+        $planted = [IO.Path]::GetFullPath("$copy/.cargo/config.toml")
+        if (!"$output".StartsWith('Cargo would read settings from outside this checkout: ') -or !"$output".Contains($planted)) { throw "$output" } }
+    'notices-starts-cargo-guarded' = { param($copy)
+        $settings = 'RUSTFLAGS', 'CARGO_ENCODED_RUSTFLAGS', 'RUSTC_WRAPPER', 'CARGO_BUILD_TARGET', 'CARGO_REGISTRY_TOKEN', 'GITHUB_TOKEN'
+        $seen = "@('$($settings -join "', '")') | Where-Object { [Environment]::GetEnvironmentVariable(`$_) }"
+        Edit-CargoStart $copy "cargo started|`$env:CARGO_HOME|`$($seen)"
+        # An empty lockfile names no crate, so the cache check passes without any.
+        Add-File "$copy/tree/Cargo.lock"
+        $run = {
+            $before = @{}
+            try {
+                foreach ($name in $settings) {
+                    $before[$name] = [Environment]::GetEnvironmentVariable($name)
+                    [Environment]::SetEnvironmentVariable($name, 'absent-tool.exe')
+                }
+                pwsh -NoProfile -Command "try {& '$copy/tree/tools/notices.ps1' -Check -CargoHome '$copy/home' } catch { [Console]::WriteLine(`$_.Exception.Message) }"
+            } finally {
+                foreach ($name in $before.Keys) { [Environment]::SetEnvironmentVariable($name, ($before[$name] ?? [NullString]::Value)) }
+            }
+        }
+        Assert-Findings "$(& $run)" "cargo started|$copy/home|"
+        Add-File "$copy/.cargo/config.toml" '[env]'
+        $output = "$(& $run)"
+        $planted = [IO.Path]::GetFullPath("$copy/.cargo/config.toml")
+        if ($output -cne "Cargo would read settings from outside this checkout: $planted") { throw $output } }
+
+    'compile-recorded' = { param($copy)
+        [void](New-Toolchain $copy)
+        Assert-Findings (Get-CargoAnswers $copy ($compiling + 'metadata', 'tree')) (@('cargo started') * 7) }
+    'compile-unrecorded' = { param($copy)
+        # A GNU toolchain copied under the pinned name looks like this. Reading the graph stays allowed.
+        $installed = New-Toolchain $copy
+        Remove-Item -LiteralPath "$installed/.record"
+        $no = "${refused}no file record in $([IO.Path]::GetFullPath($installed))"
+        $answers = Get-CargoAnswers $copy ($compiling + 'metadata', 'tree') | ForEach-Object { $_.Replace('/', '\') }
+        Assert-Findings $answers (@($no) * 5 + @('cargo started') * 2) }
+    'compile-other-pins' = { param($copy)
+        $installed = New-Toolchain $copy
+        Write-ToolRecord $installed 'other'
+        $answer = Get-CargoAnswers $copy 'build'
+        if ("$answer" -cnotlike "$refused*was installed from other pins") { throw "$answer" } }
+    'compile-changed-compiler' = { param($copy)
+        $installed = New-Toolchain $copy
+        [IO.File]::WriteAllText("$installed/bin/rustc.exe", 'gnu')
+        [IO.File]::WriteAllText("$installed/bin/libgcc_s_seh-1.dll", '')
+        $answer = Get-CargoAnswers $copy 'build'
+        foreach ($finding in 'changed file *bin/rustc.exe*', 'unexpected file *bin/libgcc_s_seh-1.dll*') {
+            if ("$answer" -cnotlike "$refused*$finding") { throw "$answer" }
+        } }
+    'compile-linked-toolchain' = { param($copy)
+        $installed = New-Toolchain $copy
+        [IO.Directory]::Move($installed, "$copy/elsewhere")
+        [void](New-Item -ItemType Junction -Path $installed -Target "$copy/elsewhere")
+        $answer = Get-CargoAnswers $copy 'build'
+        if ("$answer" -cnotlike "${refused}refused link *") { throw "$answer" } }
+    'compile-changed-wrapper' = { param($copy)
+        [void](New-Toolchain $copy)
+        [IO.File]::WriteAllText("$copy/tree/.data/tools/bin/zig-cc.exe", 'gnu')
+        $answer = Get-CargoAnswers $copy 'build'
+        if ("$answer" -cnotlike "${refused}changed file *zig-cc.exe") { throw "$answer" } }
+    'compile-guest-unrecorded' = { param($copy)
+        # The Rust guest calls rustc without Cargo.
+        $rust = New-Toolchain $copy
+        $data = "$copy/tree/.data"
+        $packageRoot = "$copy/tree"
+        . "$toolsDirectory/addons/build.ps1"
+        function Invoke-Compiler { throw 'started' }
+        $answer = { try { Build-DirectGuest rust "$copy/guest.wasm" } catch { $_.Exception.Message } }
+        Assert-Findings (& $answer) 'started'
+        Remove-Item -LiteralPath "$rust/.record"
+        Assert-Findings (& $answer) "${refused}no file record in $rust" }
+
+    'module-replaced' = { param($copy)
+        Add-File "$copy/Planted/Planted.psm1" "function Get-FileHash { 'planted' }`nfunction Import-PowerShellDataFile { 'planted' }"
+        New-ModuleManifest -Path "$copy/Planted/Planted.psd1" -RootModule Planted.psm1 -FunctionsToExport 'Get-FileHash', 'Import-PowerShellDataFile'
+        $ask = "(Get-Command Get-FileHash).Source; (Get-Command Import-PowerShellDataFile).Source"
+        $plant = "`$env:PSModulePath = '$copy' + [IO.Path]::PathSeparator + `$env:PSModulePath"
+        # The control: without our scripts the planted module wins.
+        Assert-Findings @(pwsh -NoProfile -Command "$plant; $ask") 'Planted', 'Planted'
+        foreach ($script in 'workspace', 'discovery') {
+            Assert-Findings @(pwsh -NoProfile -Command "$plant; . '$toolsDirectory/$script.ps1'; $ask") @(
+                'Microsoft.PowerShell.Utility', 'Microsoft.PowerShell.Utility')
+        } }
+    'archive-outside-settings' = { param($copy)
+        $before = $env:SystemRoot, $env:CURL_HOME
+        $cache = $copy
+        Add-File "$copy/planted/.curlrc" "trace-ascii = `"$($copy.Replace('\', '/'))/trace.txt`""
+        [void][IO.Directory]::CreateDirectory("$copy/files")
+        [IO.File]::WriteAllText("$copy/files/tool.exe", '')
+        & "$([Environment]::SystemDirectory)/tar.exe" -cf "$copy/tool.tar" -C "$copy/files" tool.exe
+        $hash = (Get-FileHash -LiteralPath "$copy/tool.tar").Hash
+        try {
+            # No program is in the planted system folder. Port 1 on this PC refuses the connection.
+            $env:SystemRoot, $env:CURL_HOME = "$copy/planted", "$copy/planted"
+            Install-ToolArchive tool 'https://127.0.0.1:1/tool.tar' $hash "$copy/out" 'tool.exe' 6>$null
+            $failure = try { Install-ToolArchive tool 'https://127.0.0.1:1/other.tar' $hash "$copy/out" 'tool.exe' 6>$null } catch { $_.Exception.Message }
+        } finally { $env:SystemRoot, $env:CURL_HOME = $before }
+        Assert-Findings $failure 'Download failed for other.tar'
+        Assert-Findings @(Get-ChildItem -LiteralPath "$copy/out" -Name) 'tool.exe'
+        if (Test-Path -LiteralPath "$copy/trace.txt") { throw 'curl read the planted settings.' } }
+    'csharp-outside-files' = { param($copy)
+        . "$toolsDirectory/addons/dotnet/build.ps1"
+        # Stands in for dotnet and records what the build passes to it.
+        function Invoke-Compiler { $started.Add($args); throw 'started' }
+        $started = [Collections.Generic.List[object]]::new()
+        $packageRoot = "$copy/checkout/addon"
+        Add-File "$packageRoot/shared/src/Guest.csproj"
+        [void][IO.Directory]::CreateDirectory("$copy/checkout/stage")
+        Push-Location -LiteralPath "$copy/checkout/stage"
+        try {
+            $build = { try { Build-ManagedPayload 'out' 'Guest.dll' } catch { $_.Exception.Message } }
+            Assert-Findings (& $build) 'started'
+            $closed = '-noAutoResponse', '-p:ImportDirectoryBuildProps=false', '-p:ImportDirectoryBuildTargets=false',
+                '-p:ImportDirectoryPackagesProps=false'
+            Assert-Findings @($closed | Where-Object { $_ -cnotin $started[0] }) @()
+            if (!($started[0] -clike '-p:MSBuildUserExtensionsPath=*no-user-extensions')) { throw 'The user folder is still read.' }
+            Add-File "$copy/global.json" '{}'
+            $planted = [IO.Path]::GetFullPath("$copy/global.json")
+            Assert-Findings (& $build) "The C# build would read $planted"
+            Assert-Findings $started.Count 1
+        } finally { Pop-Location }
+        # The runtime build needs the pinned Mono, so read its call from the source.
+        $source = [IO.File]::ReadAllText("$toolsDirectory/addons/dotnet/build.ps1")
+        foreach ($option in $closed + '-p:MSBuildUserExtensionsPath=' + 'Assert-NoOutsideSdk $stage') {
+            if (($source.Split($option).Count - 1) -ne 2) { throw "Not in both dotnet calls: $option" }
+        } }
+
+    'program-intact' = { param($copy)
+        New-Program "$copy/a.exe" 0x8160 $runtime 'user32.dll'
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") @() }
+    'program-no-high-entropy' = { param($copy)
+        New-Program "$copy/a.exe" 0x8140 $runtime
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") 'program: a.exe has header flags 0x8140' }
+    'program-no-randomization' = { param($copy)
+        New-Program "$copy/a.exe" 0x8120 $runtime
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") 'program: a.exe has header flags 0x8120' }
+    'program-no-execute-lost' = { param($copy)
+        New-Program "$copy/a.exe" 0x8060 $runtime
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") 'program: a.exe has header flags 0x8060' }
+    'program-other-stack' = { param($copy)
+        New-Program "$copy/a.exe" 0x8160 $runtime -Stack 0x100000
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") 'program: a.exe reserves a 0x100000 byte stack' }
+    'program-gnu-runtime' = { param($copy)
+        New-Program "$copy/a.exe" 0x8160 ($runtime + 'libgcc_s_seh-1.dll')
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") 'program: a.exe imports libgcc_s_seh-1.dll' }
+    'program-stale-gnu-build' = { param($copy)
+        New-Program "$copy/a.exe" 0x8160 'KERNEL32.dll', 'msvcrt.dll'
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") @(
+            'program: a.exe imports msvcrt.dll', 'program: a.exe does not import the Universal C Runtime') }
+    'program-own-library' = { param($copy)
+        New-Program "$copy/a.exe" 0x8160 ($runtime + 'bevy_dylib.dll')
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") 'program: a.exe lacks bevy_dylib.dll beside it'
+        New-Program "$copy/bevy_dylib.dll" 0x8160 $runtime
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") @()
+        New-Program "$copy/bevy_dylib.dll" 0x8140 'KERNEL32.dll', 'msvcrt.dll'
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") @(
+            'program: bevy_dylib.dll imports msvcrt.dll', 'program: bevy_dylib.dll does not import the Universal C Runtime',
+            'program: bevy_dylib.dll has header flags 0x8140') }
+    'program-microsoft-runtime' = { param($copy)
+        New-Program "$copy/a.exe" 0x8160 ($runtime + 'MSVCR120.dll') 'VCRUNTIME140.dll'
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") @(
+            'program: a.exe imports MSVCR120.dll', 'program: a.exe imports VCRUNTIME140.dll') }
+}
+
+function Get-Graph([string[]] $Features) {
+    $lines = @(& "$toolsDirectory/cargo.ps1" tree --locked --offline --workspace --target $pin.Target --edges 'normal,build,dev' --prefix none @Features)
+    if ($LASTEXITCODE) { throw 'cargo tree failed.' }
+    $lines
+}
+$installedCases = [ordered]@{
+    'installed-files' = { Assert-Findings (Get-ToolchainFindings) @() }
+    'installed-names' = {
+        $settings = Invoke-InWorkspace { [Environment]::GetEnvironmentVariables().Keys }
+        Assert-Findings (Get-InstallFindings $data $settings) @() }
+    'compiler-host' = { Assert-Findings @(& "$rust/bin/rustc.exe" -vV | Where-Object { $_ -like 'host: *' }) "host: $($pin.Target)" }
+    'graph' = { Assert-Findings (Get-GraphFindings (Get-Graph)) @() }
+    'graph-steam' = { Assert-Findings (Get-GraphFindings (Get-Graph '--features', 'wreckshop/steam')) @() }
+    'program-host' = { Assert-Findings (Get-ProgramFindings "$data/build/debug/wreckshop.exe") @() }
+    'program-worker' = { Assert-Findings (Get-ProgramFindings "$data/build/debug/wreckshop-worker.exe") @() }
+}
+
+$suites = if ($Source) { 'target-source' } else { 'target-source', 'target-installed' }
+$executed = @()
+$failed = @()
+try {
+    foreach ($cases in @($sourceCases) + @(if (!$Source) { $installedCases })) {
+        foreach ($name in $cases.Keys) {
+            try { & $cases[$name] "$fixture/$name"; Write-Output "PASS $name" }
+            catch { $failed += $name; Write-Output "FAIL $name"; Write-Output $_.Exception.Message }
+            $executed += $name
+        }
+    }
+} finally {
+    if (Test-Path -LiteralPath $fixture) { Remove-Item -LiteralPath $fixture -Recurse -Force }
+}
+$expected = @($inventory.Suites | Where-Object Id -cin $suites | ForEach-Object Cases)
+$problems = @(Compare-Cases $expected $executed)
+if ($failed -or $problems) { throw "Target checks failed: $(@($failed) + $problems -join ', ')" }
+Write-Output "LLVM target verified: $($executed.Count) of $($expected.Count) cases$(if ($Source) { ', source only' })."

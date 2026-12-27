@@ -4,7 +4,7 @@
 . "$PSScriptRoot/consumers-artifacts.ps1"
 
 # Rows the plan and Server's review require. The check holds them, so editing the list alone fails.
-$requiredConsumers = @(1..16 | ForEach-Object { 'C{0:D2}' -f $_ }) + @(1..43 | ForEach-Object { 'D{0:D2}' -f $_ })
+$requiredConsumers = @(1..16 | ForEach-Object { 'C{0:D2}' -f $_ }) + @(1..44 | ForEach-Object { 'D{0:D2}' -f $_ })
 $requiredScenarios = 'identity', 'impairment', 'rejoin'
 # Decision, then owner, closing check, replacement and state of a rewrite.
 $rewriteByTooling = 'rewrite|Tooling & Builds|{0}|tools/addons/dotnet/pack|replaced'

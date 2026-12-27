@@ -2,6 +2,9 @@
 # Reads what the checkout declares and compares it with tools/tests/expected.psd1.
 # Package and experience IDs come from manifests, never from folder names.
 
+# Loaded before workspace.ps1, so it sets the same module folder.
+$env:PSModulePath = "$PSHOME/Modules"
+
 function Get-Inventory([string] $Path = "$PSScriptRoot/tests/expected.psd1") {
     return Import-PowerShellDataFile -LiteralPath $Path
 }
@@ -415,6 +418,13 @@ function Get-WorkspaceInputs {
 function Get-LayoutInputs([hashtable] $Inventory) {
     $Inventory.Files
     'Cargo.toml', 'Cargo.lock', '.cargo', 'engine', 'tools', 'game', 'addons', 'experiences', 'sdk', 'markdowns/plan/delivery.md'
+}
+
+# The target check reads every source file outside engine/ and the programs built from all of them.
+function Get-TargetInputs([string] $Root) {
+    Get-WorkspaceInputs
+    'documents', 'editor', 'markdowns', 'sdk', 'tools', 'xmake.lua'
+    git -C $Root ls-files website
 }
 
 # Compares one stored receipt with the checkout.

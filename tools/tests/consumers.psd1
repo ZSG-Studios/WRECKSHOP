@@ -164,6 +164,7 @@
         @{ Id = 'D39'; Path = 'game/runtime/addon-worker/src/unwind.rs'; Disposition = 'keep'; Note = 'Contains host panics raised during a guest call.' }
         @{ Id = 'D40'; Path = 'game/runtime/addon-worker/src/check/checkpoint.rs'; Disposition = 'keep'; Note = 'Checkpoint case K1 runs the movement guests.' }
         @{ Id = 'D41'; Path = 'game/runtime/addon-worker/tests/cli.rs'; Disposition = 'keep'; Note = 'Worker command tests, the --check-addon entry.' }
+        @{ Id = 'D44'; Path = 'tools/tests/target.ps1'; Disposition = 'keep'; Note = 'Windows LLVM target checks name a movement guest.' }
     )
 
     # Matches the search but consumes nothing.

@@ -10,17 +10,17 @@ $Offline = $taskArgs -contains '--offline'
 if ($taskArgs -cmatch '^(-P|-F|--project(=|$)|--file(=|$))') { throw 'This launcher chooses the project folder. Drop -P, -F, --project and --file.' }
 . "$PSScriptRoot/windows/archives.ps1"
 . "$PSScriptRoot/workspace.ps1"
+. "$PSScriptRoot/windows/toolchain.ps1"
 $cache = "$data/cache/downloads"
 [void][IO.Directory]::CreateDirectory($cache)
-$package = $packages.xmake
-Install-ToolArchive xmake $package.Url $package.Hash $paths.xmake $package.Probe $package.Strip
+Install-ToolPackage xmake
 $previousGlobal = $env:XMAKE_GLOBALDIR
 $previousConfig = $env:XMAKE_CONFIGDIR
 Push-Location -LiteralPath $root
 try {
     $env:XMAKE_GLOBALDIR = "$data/cache/xmake"
     $env:XMAKE_CONFIGDIR = "$data/build/xmake"
-    $xmake = Join-Path $paths.xmake $package.Probe
+    $xmake = Join-Path $paths.xmake $packages.xmake.Probe
     # Without -P, Xmake takes the outermost xmake.lua above the folder, so a nested checkout would run the outer one.
     $project = "$(& $xmake l -P $root -c 'print(os.projectdir())')".Trim()
     if ($LASTEXITCODE -or !$project -or [IO.Path]::GetFullPath($project) -ne $root) {

@@ -1,4 +1,6 @@
 # Shared by setup, Cargo and the addon builders. Never persist an absolute checkout path.
+# Load commands only from PowerShell itself. A module elsewhere could replace Get-FileHash.
+$env:PSModulePath = "$PSHOME/Modules"
 $root = Split-Path -Parent $PSScriptRoot
 $data = Join-Path $root '.data'
 $pin = Import-PowerShellDataFile "$PSScriptRoot/windows/rust.psd1"
@@ -19,6 +21,44 @@ function Invoke-Compiler([string] $Executable) {
         if ($receipt) { $receipt.exitCode = $LASTEXITCODE }
         throw "$([IO.Path]::GetFileName($Executable)) failed with code $LASTEXITCODE"
     }
+}
+
+# Every file with one of these relative names in the folders above a path, nearest first.
+function Get-FilesAbove([string] $Path, [string[]] $Names) {
+    for ($folder = [IO.Directory]::GetParent($Path); $folder; $folder = $folder.Parent) {
+        foreach ($name in $Names) {
+            $file = Join-Path $folder.FullName $name
+            if (Test-Path -LiteralPath $file) { $file }
+        }
+    }
+}
+
+# Cargo settings from outside the checkout. Cargo also reads every folder above it and CARGO_HOME.
+# A worktree sits inside the main checkout, so that one file may stay while it equals its commit.
+function Get-OutsideCargoConfigs([string] $Tree, [string] $CargoHome) {
+    $git = git -C $Tree rev-parse --path-format=absolute --git-common-dir
+    $shared = if (!$LASTEXITCODE) { Join-Path (Split-Path -Parent $git) '.cargo/config.toml' }
+    $files = @(
+        foreach ($name in 'config', 'config.toml') { "$CargoHome/$name" }
+        # Without a suffix, this file would replace our own config.toml.
+        "$Tree/.cargo/config"
+    ) | Where-Object { Test-Path -LiteralPath $_ }
+    foreach ($file in @($files) + @(Get-FilesAbove $Tree '.cargo/config', '.cargo/config.toml')) {
+        if (!$file) { continue }
+        if ($shared -and [IO.Path]::GetFullPath($file) -eq [IO.Path]::GetFullPath($shared)) {
+            $main = Split-Path -Parent (Split-Path -Parent $shared)
+            $committed = git -C $main rev-parse --verify --quiet 'HEAD:.cargo/config.toml'
+            if ($committed -and (git -C $main hash-object -- .cargo/config.toml) -ceq $committed) { continue }
+        }
+        [IO.Path]::GetFullPath($file)
+    }
+}
+
+# Run Cargo inside Invoke-InWorkspace.
+function Invoke-Cargo([string] $Cargo, [string[]] $Arguments) {
+    $outside = @(Get-OutsideCargoConfigs $root $env:CARGO_HOME)
+    if ($outside) { throw "Cargo would read settings from outside this checkout: $($outside -join ', ')" }
+    & $Cargo @Arguments
 }
 
 # Invoke-Compiler with a wall-clock limit, so a hung program fails the run instead of stalling it.
@@ -61,11 +101,13 @@ function Invoke-InWorkspace([scriptblock] $Action, [switch] $TestAssets) {
     if ($IsWindows) {
         $environment += @{
             Path = "$data/tools/bin;$rust/bin;$rust/lib/rustlib/$($pin.Target)/bin;$($paths.zig);$($paths.node);$env:Path"
+            ComSpec = "$([Environment]::SystemDirectory)\cmd.exe"
             RUSTC = "$rust/bin/rustc.exe"
             RUSTDOC = "$rust/bin/rustdoc.exe"
             ZIG_LIB_DIR = "$($paths.zig)/lib"
             ZIG_GLOBAL_CACHE_DIR = "$data/cache/zig/global"
             ZIG_LOCAL_CACHE_DIR = "$data/cache/zig/local"
+            CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER = "$rust/lib/rustlib/$($pin.Target)/bin/rust-lld.exe"
             CC_x86_64_pc_windows_gnullvm = "$data/tools/bin/zig-cc.exe"
             CXX_x86_64_pc_windows_gnullvm = "$data/tools/bin/zig-cxx.exe"
             AR_x86_64_pc_windows_gnullvm = "$data/tools/bin/zig-ar.exe"
@@ -88,6 +130,15 @@ function Invoke-InWorkspace([scriptblock] $Action, [switch] $TestAssets) {
             NUGET_PLUGINS_CACHE_PATH = "$data/cache/nuget/plugins"
             NUGET_SCRATCH = "$data/tmp"
         }
+        # Build tools read far too many settings to name the bad ones, so pass on only these:
+        # Windows itself, proxies for downloads, the job count and diagnostics.
+        $passedOn = '^(SystemRoot|windir|SystemDrive|PATHEXT|OS|NUMBER_OF_PROCESSORS|PROCESSOR_\w+|' +
+            'COMPUTERNAME|USERNAME|USERDOMAIN|USERPROFILE|HOMEDRIVE|HOMEPATH|APPDATA|LOCALAPPDATA|PUBLIC|' +
+            'ProgramData|ALLUSERSPROFILE|(Common)?Program(Files(\(x86\))?|W6432)|PSModulePath|' +
+            '(HTTP|HTTPS|ALL|NO)_PROXY|CARGO_BUILD_JOBS|RUST_BACKTRACE|RUST_LOG)$'
+        foreach ($name in [Environment]::GetEnvironmentVariables().Keys -notmatch $passedOn) {
+            if (!$environment.ContainsKey($name)) { $environment[$name] = $null }
+        }
     }
     if ($TestAssets) {
         if (!$testAssetsPath) {
@@ -102,7 +153,7 @@ function Invoke-InWorkspace([scriptblock] $Action, [switch] $TestAssets) {
     try {
         foreach ($name in $environment.Keys) {
             $previous[$name] = [Environment]::GetEnvironmentVariable($name)
-            [Environment]::SetEnvironmentVariable($name, $environment[$name], 'Process')
+            [Environment]::SetEnvironmentVariable($name, ($environment[$name] ?? [NullString]::Value), 'Process')
         }
         & $Action
     } finally {

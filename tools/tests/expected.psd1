@@ -8,7 +8,7 @@
         @{ Path = 'game';                      Name = 'wreckshop';        State = 'current' }
         @{ Path = 'game/runtime/addon-worker'; Name = 'wreckshop-worker'; State = 'current' }
         @{ Path = 'tools/addons/dotnet/pack'; Name = 'wreckshop-dotnet-pack'; State = 'current' }
-        @{ Path = 'game/shared/world';         Name = 'wreckshop-world';  State = 'pending'; Check = '0A' }
+        @{ Path = 'game/shared/world';         Name = 'wreckshop-world';  State = 'current'; Check = '0A' }
         @{ Path = 'tools/abi';                 Name = '';                 State = 'pending'; Check = '0B-REF' }
     )
     Excluded = 'engine/bevy', 'engine/bevy_replicon', 'engine/bevy_steamworks', 'engine/lightyear',
@@ -65,7 +65,10 @@
         # One case per package: the shared worker fixture. Client and server execution is later.
         @{ Id = 'movement-abi-v2'; State = 'current'; Runner = 'worker'; Abi = 2; Cases = @('shared-worker-fixture') }
         # Negative controls run by 'layout' (tools/tests/discovery.ps1).
-        @{ Id = 'discovery'; State = 'current'; Runner = 'script'; Cases = @('positive-control', 'extra-member-undeclared', 'extra-member-declared', 'missing-member', 'package-moved-declared', 'package-moved-undeclared', 'second-suite-declared', 'second-suite-undeclared', 'unknown-suite', 'missing-suite', 'missing-source', 'omitted-language', 'duplicate-package', 'duplicate-case', 'unreadable-manifest', 'changed-experience', 'pending-member-early', 'pin-unknown', 'pin-renamed', 'line-endings-fixed', 'large-disk-use', 'failed-receipt-exit-code', 'nested-checkout', 'unknown-addon-cli', 'removed-language', 'member-single-quoted', 'member-path-dependency', 'member-renamed', 'empty-source', 'validation-extra-key', 'extra-source', 'extra-tests-file', 'duplicate-record', 'commands-drift', 'checks-drift', 'test-expected-run', 'test-listed-should-panic', 'test-ignored-extra', 'test-should-panic-extra', 'test-doc-extra', 'test-shared-name', 'test-total-mismatch', 'catalog-step-failure', 'receipt-missing-tool', 'check-missing-target', 'stale-report', 'diff-unicode-name', 'diff-git-failure', 'result-duplicate', 'result-missing', 'result-unexpected', 'result-none', 'changed-package-input', 'changed-shared-input', 'unrelated-change', 'runtime-key-refresh', 'unknown-package-language', 'layout-inputs-stale', 'stale-failed-receipt', 'stale-broken-receipt', 'receipt-replaced-whole', 'catalog-nonzero-exit', 'guest-timeout', 'experience-no-suite', 'experience-both-suites', 'catalog-arguments', 'abi-expected-run', 'abi-case-missing', 'abi-case-extra', 'abi-case-repeated', 'abi-case-reordered', 'abi-list-missing', 'abi-totals-changed', 'abi-guest-not-run', 'abi-guest-failed', 'abi-worker-case-missing', 'abi-worker-case-extra', 'abi-worker-control-only', 'abi-cargo-failed') }
+        @{ Id = 'discovery'; State = 'current'; Runner = 'script'; Cases = @('positive-control', 'extra-member-undeclared', 'extra-member-declared', 'missing-member', 'package-moved-declared', 'package-moved-undeclared', 'second-suite-declared', 'second-suite-undeclared', 'unknown-suite', 'missing-suite', 'missing-source', 'omitted-language', 'duplicate-package', 'duplicate-case', 'unreadable-manifest', 'changed-experience', 'pending-member-early', 'pin-unknown', 'pin-renamed', 'line-endings-fixed', 'large-disk-use', 'failed-receipt-exit-code', 'nested-checkout', 'unknown-addon-cli', 'removed-language', 'member-single-quoted', 'member-path-dependency', 'member-renamed', 'empty-source', 'validation-extra-key', 'extra-source', 'extra-tests-file', 'duplicate-record', 'commands-drift', 'checks-drift', 'test-expected-run', 'test-listed-should-panic', 'test-ignored-extra', 'test-should-panic-extra', 'test-doc-extra', 'test-shared-name', 'test-total-mismatch', 'catalog-arguments', 'catalog-step-failure', 'receipt-missing-tool', 'check-missing-target', 'stale-report', 'diff-unicode-name', 'diff-git-failure', 'result-duplicate', 'result-missing', 'result-unexpected', 'result-none', 'changed-package-input', 'changed-shared-input', 'unrelated-change', 'runtime-key-refresh', 'unknown-package-language', 'layout-inputs-stale', 'stale-failed-receipt', 'catalog-nonzero-exit', 'abi-expected-run', 'abi-case-missing', 'abi-case-extra', 'abi-case-repeated', 'abi-case-reordered', 'abi-list-missing', 'abi-totals-changed', 'abi-guest-not-run', 'abi-guest-failed', 'abi-worker-case-missing', 'abi-worker-case-extra', 'abi-worker-control-only', 'abi-cargo-failed', 'stale-broken-receipt', 'receipt-replaced-whole', 'guest-timeout', 'experience-no-suite', 'experience-both-suites', 'abi-foreign-tests', 'abi-worker-block-missing', 'abi-package-missing') }
+        # S0-4, tools/tests/target.ps1. The first suite needs no toolchain, the second a finished build.
+        @{ Id = 'target-source'; State = 'current'; Runner = 'script'; Cases = @('source-names', 'gnu-linker-table', 'linker-arguments', 'linker-no-stack', 'linker-other-stack', 'linker-reads-environment', 'linker-flags-commented', 'gnu-pin', 'gnu-variable', 'unused-exception', 'leftover-install', 'gnu-graph', 'record-intact', 'record-other-pins', 'record-missing-folder', 'record-changed-byte', 'record-deleted-file', 'record-extra-script', 'record-extra-metadata', 'record-hidden-file', 'record-link', 'install-replaces-unrecorded', 'install-keeps-old-on-failure', 'inherited-settings', 'cargo-config-worktree', 'cargo-config-edited', 'cargo-config-uncommitted', 'cargo-config-above', 'cargo-config-home', 'cargo-config-own', 'cargo-config-clone', 'cargo-config-stops-cargo', 'notices-starts-cargo-guarded', 'module-replaced', 'archive-outside-settings', 'csharp-outside-files', 'program-intact', 'program-no-high-entropy', 'program-no-randomization', 'program-no-execute-lost', 'program-other-stack', 'program-gnu-runtime', 'program-stale-gnu-build', 'program-own-library', 'program-microsoft-runtime', 'compile-recorded', 'compile-unrecorded', 'compile-other-pins', 'compile-changed-compiler', 'compile-linked-toolchain', 'compile-changed-wrapper', 'compile-guest-unrecorded', 'result-names-gnu', 'plan-names-gnu') }
+        @{ Id = 'target-installed'; State = 'current'; Runner = 'script'; Cases = @('installed-files', 'installed-names', 'compiler-host', 'graph', 'graph-steam', 'program-host', 'program-worker') }
         # R0 light controls run by 'consumers' (tools/tests/consumers.ps1).
         @{ Id = 'consumers'; State = 'current'; Runner = 'script'; Cases = @('positive-control', 'register-row-removed', 'register-row-removed-both', 'register-row-duplicated', 'register-disposition-empty', 'register-anchor-broken', 'consumer-new-file', 'consumer-file-deleted', 'consumer-row-removed', 'consumer-note-empty', 'fixture-unowned-file', 'adapter-new-file', 'adapter-decision-empty', 'adapter-api-empty', 'adapter-removed-early', 'adapter-old-kept', 'scenario-unmapped', 'export-added', 'export-renamed', 'built-export-extra', 'built-bytes-differ', 'anchor-removed', 'result-current', 'open-work', 'archive-exposed', 'product-dropped', 'refusal-reason', 'bad-modules', 'fault-01-bundle-tag', 'fault-02-managed-names', 'fault-03-abi-constant', 'fault-04-script-export', 'fault-05-worker-flag', 'fault-06-generic-consumer', 'fault-07-reader-in-addons', 'fault-08-register-source', 'fault-09-register-disposition', 'fault-10-rewrite-kept', 'fault-11-done-with-readme', 'fault-12-rewrite-owner', 'fault-13-heavy-passed', 'fault-14-shim-to-rewrite', 'fault-15-bridge-method', 'fault-16-wasi-import', 'fault-17-register-link', 'fault-18-unprefixed-export', 'fault-19-retired-export', 'fault-20-no-memory', 'build-path-planted', 'commented-anchor', 'scope-narrowed', 'bad-message-weakened', 'failed-receipt', 'hung-program', 'retired-name', 'real-folder-planted', 'real-folder-msys', 'commented-powershell', 'result-name', 'retired-consumer-back', 'retired-consumer-named') }
         # R0 built checks run by 'consumers-built' in the HEAVY slot.
@@ -75,8 +78,8 @@
            Pass = @('blank', 'catalog-list', 'catalog-movement', 'catalog-movement-rust', 'catalog-movement-c', 'catalog-movement-cpp', 'catalog-movement-zig', 'catalog-movement-odin', 'catalog-movement-c3', 'catalog-movement-assemblyscript', 'catalog-movement-csharp', 'catalog-movement-luau', 'catalog-elsewhere', 'catalog-blank', 'no-guest-runtime', 'manifest-at-limit')
            Refused = @('unknown-experience', 'unknown-mode', 'empty-mode', 'missing-mode', 'mode-mismatch', 'absent-addon', 'undeclared-addon', 'unused-addon', 'wrong-realm', 'missing-profile', 'reserved-id', 'duplicate-id', 'guest-required', 'missing-argument', 'unknown-argument', 'catalog-unknown', 'catalog-blank-elsewhere', 'manifest-oversized', 'linked-package')
            Control = @('fallback-movement', 'leftover-process', 'leftover-grandchild', 'guest-runtime', 'catalog-changed') }
-        # 0A: 17 rule cases, 6 outside checks, 5 controls (S0-6).
-        @{ Id = 'world'; State = 'pending'; Check = '0A'; Runner = 'world'; Cases = @('0A-W01', '0A-W02', '0A-W03', '0A-W04', '0A-W05', '0A-W06', '0A-W07', '0A-W08', '0A-W09', '0A-W10', '0A-W11', '0A-W12', '0A-W13', '0A-W14', '0A-W15', '0A-W16', '0A-W17', '0A-P1', '0A-P2', '0A-P3', '0A-P4', '0A-G1', '0A-M1', '0A-N1', '0A-N2', '0A-N3', '0A-N4', '0A-N5') }
+        # 0A: 22 rule cases, 6 outside checks, 5 controls (S0-6).
+        @{ Id = 'world'; State = 'current'; Check = '0A'; Runner = 'world'; Cases = @('0A-W01', '0A-W02', '0A-W03', '0A-W04', '0A-W05', '0A-W06', '0A-W07', '0A-W08', '0A-W09', '0A-W10', '0A-W11', '0A-W12', '0A-W13', '0A-W14', '0A-W15', '0A-W16', '0A-W17', '0A-W18', '0A-W19', '0A-W20', '0A-W21', '0A-W22', '0A-W23', '0A-W24', '0A-P1', '0A-P2', '0A-P3', '0A-P4', '0A-G1', '0A-M1', '0A-N1', '0A-N2', '0A-N3', '0A-N4', '0A-N5') }
         # 0B-REF: V and R run in every guest. N, A to E and checkpoint case K1 are worker tests.
         @{ Id = 'worker-abi'; State = 'current'; Check = '0B-REF'; Runner = 'worker'; Cases = @('V1', 'V2', 'V3', 'V4', 'V5', 'V6', 'V7', 'V8', 'V9', 'V10', 'V11', 'V12', 'V13', 'V14', 'V15', 'V16', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12', 'R13', 'R14', 'R15', 'R16', 'R17', 'R18', 'R19', 'R20', 'R21', 'R22', 'R23', 'R24', 'R25', 'R26', 'R27', 'R28', 'R29', 'R30', 'R31', 'R32', 'R33', 'R34', 'R35', 'N1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7', 'N8', 'A1', 'A2', 'A3', 'B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'E1', 'E2', 'E3', 'E4', 'K1') }
     )
@@ -87,9 +90,9 @@
     # xmake's command list and the launcher's ValidateSet, compared by 'layout'.
     Commands = @{
         Xmake = 'setup', 'doctor', 'list', 'build', 'test', 'run', 'catalog', 'addons', 'check', 'check-addon',
-            'website', 'layout', 'consumers', 'consumers-built', 'startup', 'abi', 'run-history', 'upstream', 'target', 'stale'
+            'website', 'layout', 'consumers', 'consumers-built', 'abi', 'target', 'world', 'startup', 'run-history', 'upstream', 'stale'
         Launcher = 'setup', 'doctor', 'list', 'build', 'test', 'addons', 'check', 'check-addon', 'website',
-            'layout', 'consumers', 'consumers-built', 'startup', 'abi', 'stale'
+            'layout', 'consumers', 'consumers-built', 'abi', 'target', 'world', 'startup', 'stale'
     }
 
     # Keyed by the test binary Cargo names; a repeated name must run that many times.
@@ -229,6 +232,35 @@
             'unwind::host_panic_is_caught_and_the_peer_answers'
             'unwind::control_an_uncaught_host_panic_ends_its_thread'
         )
+        # The package's own unit tests, then its tests/world.rs.
+        wreckshop_world = @(
+            'registry::tests::w10_each_wrong_field_is_named'
+            'registry::tests::w16_last_generation_retires_its_slot'
+            'world::tests::w17_shutdown_joins_threads_and_drops_the_world_once'
+        )
+        world = @(
+            'w01_child_pose_follows_its_parent'
+            'w02_rotated_parent_turns_forward_to_negative_x'
+            'w03_cycle_changes_nothing'
+            'w04_self_parent_changes_nothing'
+            'w05_detach_before_any_update_keeps_the_world_pose'
+            'w06_detach_keeps_position_and_rotation'
+            'w07_destroying_a_parent_is_refused'
+            'w08_destroyed_slot_is_reused_with_a_new_generation'
+            'w09_old_handle_is_refused_by_every_operation'
+            'w11_invalid_create_adds_nothing'
+            'w12_snapshot_holds_only_live_objects'
+            'w13_restore_uses_a_new_epoch'
+            'w14_invalid_snapshot_is_refused'
+            'w15_first_difference_names_the_line'
+            'w18_detach_from_a_zero_scale_parent_is_refused'
+            'w19_detach_that_overflows_is_refused'
+            'w20_detach_without_a_parent_is_refused'
+            'w21_invalid_move_changes_nothing'
+            'w22_reparent_event_names_child_and_parent'
+            'w23_detach_of_a_sheared_pose_is_refused'
+            'w24_detach_from_an_unequal_scale_keeps_an_unsheared_pose'
+        )
     }
     # "binary: name" of each test allowed to be ignored. None today.
     IgnoredTests = @()
@@ -241,10 +273,11 @@
         @{ Id = 'game/runtime/addon-worker/build'; State = 'current' }
         @{ Id = 'website/build';                   State = 'current' }
         @{ Id = 'workspace/discovery';             State = 'current'; Check = 'N0-REG' }
+        @{ Id = 'workspace/target';                State = 'current' }
         @{ Id = 'workspace/baseline';              State = 'pending'; Check = 'N0' }
         @{ Id = 'workspace/consumers';             State = 'current'; Check = 'R0' }
         @{ Id = 'workspace/consumers-built';       State = 'current'; Check = 'R0' }
-        @{ Id = 'game/platform/world';             State = 'pending'; Check = '0A' }
+        @{ Id = 'game/platform/world';             State = 'current'; Check = '0A' }
         @{ Id = 'experiences/blank/startup';       State = 'current'; Check = 'CORE-00' }
         @{ Id = 'game/runtime/addon-worker/abi';   State = 'current'; Check = '0B-REF' }
         @{ Id = 'game/platform/client';            State = 'pending' }
@@ -267,8 +300,10 @@
         'sdk/runtimes/luau/adapter.cpp',
         'tools/workspace.ps1', 'tools/cargo.ps1', 'tools/wreckshop.ps1',
         'tools/consumers.ps1', 'tools/consumers-artifacts.ps1', 'tools/tests/consumers.ps1', 'tools/tests/consumers.psd1', 'tools/tests/consumers-built.ps1',
-        'tools/discovery.ps1', 'tools/runs.ps1', 'tools/retention.ps1', 'tools/tests/discovery.ps1',
-        'tools/tests/startup.ps1', 'tools/tests/ProcessTree.cs', 'tools/tests/abi.ps1'
+        'tools/discovery.ps1', 'tools/runs.ps1', 'tools/retention.ps1', 'tools/tests/discovery.ps1', 'tools/tests/abi.ps1',
+        'tools/tests/target.ps1', 'tools/windows/target.ps1', 'tools/windows/toolchain.ps1',
+        'tools/tests/world.ps1', 'game/shared/world/tests/expected/world.txt',
+        'tools/tests/startup.ps1', 'tools/tests/ProcessTree.cs'
     )
 
     # Compared with delivery.md "Qualification order". All open: listing a check claims no result.

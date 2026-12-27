@@ -1,5 +1,7 @@
+// Modified by WRECKSHOP. See markdowns/upstreams.md for the local changes.
 #[cfg(not(feature = "std"))]
 use alloc::string::String;
+#[cfg(feature = "avian")]
 use avian2d::prelude::*;
 use bevy::ecs::entity::MapEntities;
 use bevy::ecs::error::Result;
@@ -9,8 +11,12 @@ use bevy_replicon::bytes::Bytes;
 use bevy_replicon::postcard_utils;
 use bevy_replicon::shared::replication::diff::Diffable as RepliconDiffable;
 use bevy_replicon::shared::replication::registry::ctx::{SerializeCtx, WriteCtx};
+#[cfg(feature = "leafwing")]
 use leafwing_input_manager::Actionlike;
-use lightyear::avian2d::plugin::AvianReplicationMode;
+#[cfg(feature = "avian")]
+pub use lightyear::avian2d::plugin::AvianReplicationMode;
+#[cfg(not(feature = "avian"))]
+pub type AvianReplicationMode = ();
 use lightyear::frame_interpolation::FrameInterpolationPlugin;
 use lightyear::prelude::input::*;
 use lightyear::prelude::*;
@@ -230,11 +236,13 @@ impl MapEntities for NativeInput {
 }
 
 // Leafwing Inputs
+#[cfg(feature = "leafwing")]
 #[derive(Serialize, Deserialize, Debug, PartialEq, Eq, Clone, Copy, Hash, Reflect, Actionlike)]
 pub enum LeafwingInput1 {
     Jump,
 }
 
+#[cfg(feature = "leafwing")]
 #[derive(Serialize, Deserialize, Debug, PartialEq, Eq, Clone, Copy, Hash, Reflect, Actionlike)]
 pub enum LeafwingInput2 {
     Crouch,
@@ -356,6 +364,7 @@ impl Plugin for ProtocolPlugin {
                 ..default()
             },
         });
+        #[cfg(feature = "leafwing")]
         app.add_plugins(leafwing::InputPlugin::<LeafwingInput1> {
             config: InputConfig::<LeafwingInput1> {
                 rebroadcast_inputs: true,
@@ -371,10 +380,12 @@ impl Plugin for ProtocolPlugin {
         app.register_input_action::<BEIAction1>();
         app.register_input_action::<BEIActionVec2>();
 
+        #[cfg(feature = "avian")]
         app.add_plugins(lightyear::avian2d::plugin::LightyearAvianPlugin {
             replication_mode: self.avian_mode,
             ..default()
         });
+        #[cfg(feature = "avian")]
         app.add_plugins(
             PhysicsPlugins::default()
                 .build()
@@ -389,6 +400,7 @@ impl Plugin for ProtocolPlugin {
             app.add_plugins(FrameInterpolationPlugin);
         }
 
+        #[cfg(feature = "avian")]
         if self.avian_mode == AvianReplicationMode::Transform {
             app.component::<Transform>()
                 .replicate()
