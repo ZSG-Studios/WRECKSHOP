@@ -1,0 +1,47 @@
+pose 2 at 2 3 0
+refused cycle 1 under 2
+pose 2 at 2 3 0
+slot reused
+refused old generation
+world 1 server
+event created 1
+event created 2 parent 1
+event detached 2 from 1
+event destroyed 1
+event created 3
+object 2 prop owner 1 parent none local 2 3 0 rotation 0 0 0 1 scale 1 1 1 world 2 3 0 rotation 0 0 0 1 scale 1 1 1
+object 3 prop owner 1 parent none local -4 1 0 rotation 0 0 0 1 scale 1 1 1 world -4 1 0 rotation 0 0 0 1 scale 1 1 1
+restored
+refused old epoch
+refused old epoch
+refused old epoch
+unknown 1
+world 1 server
+object 2 prop owner 1 parent none local 2 3 0 rotation 0 0 0 1 scale 1 1 1 world 2 3 0 rotation 0 0 0 1 scale 1 1 1
+object 3 prop owner 1 parent none local -4 1 0 rotation 0 0 0 1 scale 1 1 1 world -4 1 0 rotation 0 0 0 1 scale 1 1 1
+ordering
+world 2 server
+event created 101
+event created 102
+event created 103
+event created 104
+event created 105
+event created 106
+event created 107
+event created 108
+event moved 101
+event moved 102
+event moved 103
+event moved 104
+event moved 105
+event moved 106
+event moved 107
+event moved 108
+object 101 prop owner 1 parent none local 1 1 0 rotation 0 0 0 1 scale 1 1 1 world 1 1 0 rotation 0 0 0 1 scale 1 1 1
+object 102 prop owner 1 parent none local 2 4 0 rotation 0 0 0 1 scale 1 1 1 world 2 4 0 rotation 0 0 0 1 scale 1 1 1
+object 103 prop owner 1 parent none local 3 9 0 rotation 0 0 0 1 scale 1 1 1 world 3 9 0 rotation 0 0 0 1 scale 1 1 1
+object 104 prop owner 1 parent none local 4 16 0 rotation 0 0 0 1 scale 1 1 1 world 4 16 0 rotation 0 0 0 1 scale 1 1 1
+object 105 prop owner 1 parent none local 5 25 0 rotation 0 0 0 1 scale 1 1 1 world 5 25 0 rotation 0 0 0 1 scale 1 1 1
+object 106 prop owner 1 parent none local 6 36 0 rotation 0 0 0 1 scale 1 1 1 world 6 36 0 rotation 0 0 0 1 scale 1 1 1
+object 107 prop owner 1 parent none local 7 49 0 rotation 0 0 0 1 scale 1 1 1 world 7 49 0 rotation 0 0 0 1 scale 1 1 1
+object 108 prop owner 1 parent none local 8 64 0 rotation 0 0 0 1 scale 1 1 1 world 8 64 0 rotation 0 0 0 1 scale 1 1 1

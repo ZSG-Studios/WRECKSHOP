@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('setup','doctor','list','build','test','addons','check','check-addon','website','layout')]
+    [ValidateSet('setup','doctor','list','build','test','addons','check','check-addon','website','layout','world')]
     [string] $Command = 'list',
     [Parameter(Position = 1)]
     [string] $Addon,
@@ -20,7 +20,7 @@ param(
 $ErrorActionPreference = 'Stop'
 if ($Command -in 'setup','doctor','list' -and
     ($PSBoundParameters.ContainsKey('KeepRuns') -or $PSBoundParameters.ContainsKey('RunLabel'))) {
-    throw '-KeepRuns and -RunLabel apply to build, test, addons, check, check-addon, website or layout.'
+    throw '-KeepRuns and -RunLabel apply to build, test, addons, check, check-addon, website, layout or world.'
 }
 $launcherInvocation = @('tools/wreckshop.ps1', $Command)
 if ($Steam) {
@@ -180,12 +180,14 @@ function Invoke-LauncherRetention {
 $startedAt = [DateTime]::UtcNow
 $isAddonRun = $Command -in 'addons','check'
 if ($isAddonRun -and !$IsWindows) { throw 'The addon toolchain currently targets Windows x64.' }
+if ($Command -eq 'world' -and !$IsWindows) { throw 'The world check currently targets Windows x64.' }
 $subjects = if ($isAddonRun) {
     'workspace/addons'
     if ($Command -eq 'check') { 'game/runtime/addon-worker/build' }
     foreach ($addonPackage in $addonPackages) { $addonPackage.Path }
 } elseif ($Command -eq 'website') { 'website/build' }
 elseif ($Command -eq 'layout') { 'workspace/discovery' }
+elseif ($Command -eq 'world') { 'game/platform/world' }
 else { "workspace/$Command" }
 if ($isAddonRun) {
     $addonPackages = @($addonPackages | Where-Object { $_.Language -in $targets.Id })
@@ -232,6 +234,13 @@ if ($Command -eq 'layout') {
     } finally { Write-RunReceipt $paths $receipt }
     Invoke-LauncherRetention
     if ($receipt.result -ne 'pass') { throw "Layout $($receipt.result). See .data/logs/workspace/discovery/$runId." }
+    return
+}
+
+if ($Command -eq 'world') {
+    . "$PSScriptRoot/tests/world.ps1"
+    try { Invoke-WorldCheck $inventory }
+    finally { Invoke-LauncherRetention }
     return
 }
 

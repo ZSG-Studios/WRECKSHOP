@@ -7,7 +7,7 @@
     Members = @(
         @{ Path = 'game';                      Name = 'wreckshop';        State = 'current' }
         @{ Path = 'game/runtime/addon-worker'; Name = 'wreckshop-worker'; State = 'current' }
-        @{ Path = 'game/shared/world';         Name = 'wreckshop-world';  State = 'pending'; Check = '0A' }
+        @{ Path = 'game/shared/world';         Name = 'wreckshop-world';  State = 'current'; Check = '0A' }
         @{ Path = 'tools/abi';                 Name = '';                 State = 'pending'; Check = '0B-REF' }
     )
     Excluded = 'engine/bevy', 'engine/bevy_replicon', 'engine/bevy_steamworks', 'engine/lightyear',
@@ -66,8 +66,8 @@
            Pass = @('blank', 'catalog-list', 'catalog-movement', 'catalog-movement-rust', 'catalog-movement-c', 'catalog-movement-cpp', 'catalog-movement-zig', 'catalog-movement-odin', 'catalog-movement-c3', 'catalog-movement-assemblyscript', 'catalog-movement-csharp', 'catalog-movement-luau', 'catalog-movement-javascript', 'catalog-movement-typescript', 'catalog-elsewhere', 'manifest-at-limit')
            Refused = @('unknown-experience', 'unknown-mode', 'empty-mode', 'missing-mode', 'mode-mismatch', 'absent-addon', 'undeclared-addon', 'unused-addon', 'wrong-realm', 'missing-profile', 'reserved-id', 'duplicate-id', 'guest-required', 'missing-argument', 'unknown-argument', 'catalog-unknown', 'manifest-oversized', 'linked-package')
            Control = @('fallback-movement', 'leftover-process', 'catalog-changed') }
-        # 0A: 17 rule cases, 6 outside checks, 5 controls (S0-6).
-        @{ Id = 'world'; State = 'pending'; Check = '0A'; Runner = 'world'; Cases = @('0A-W01', '0A-W02', '0A-W03', '0A-W04', '0A-W05', '0A-W06', '0A-W07', '0A-W08', '0A-W09', '0A-W10', '0A-W11', '0A-W12', '0A-W13', '0A-W14', '0A-W15', '0A-W16', '0A-W17', '0A-P1', '0A-P2', '0A-P3', '0A-P4', '0A-G1', '0A-M1', '0A-N1', '0A-N2', '0A-N3', '0A-N4', '0A-N5') }
+        # 0A: 22 rule cases, 6 outside checks, 5 controls (S0-6).
+        @{ Id = 'world'; State = 'current'; Check = '0A'; Runner = 'world'; Cases = @('0A-W01', '0A-W02', '0A-W03', '0A-W04', '0A-W05', '0A-W06', '0A-W07', '0A-W08', '0A-W09', '0A-W10', '0A-W11', '0A-W12', '0A-W13', '0A-W14', '0A-W15', '0A-W16', '0A-W17', '0A-W18', '0A-W19', '0A-W20', '0A-W21', '0A-W22', '0A-P1', '0A-P2', '0A-P3', '0A-P4', '0A-G1', '0A-M1', '0A-N1', '0A-N2', '0A-N3', '0A-N4', '0A-N5') }
         # 0B-REF Rust subset: wire cases V, R, N (S0-7) and protection cases A to E (Daybreak).
         @{ Id = 'worker-abi'; State = 'pending'; Check = '0B-REF'; Runner = 'worker'; Cases = @('V1', 'V2', 'V3', 'V4', 'V5', 'V6', 'V7', 'V8', 'V9', 'V10', 'V11', 'V12', 'V13', 'V14', 'V15', 'V16', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12', 'R13', 'R14', 'R15', 'R16', 'R17', 'R18', 'R19', 'R20', 'R21', 'R22', 'R23', 'R24', 'R25', 'R26', 'R27', 'R28', 'R29', 'R30', 'R31', 'R32', 'R33', 'R34', 'R35', 'N1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7', 'N8', 'N9', 'A1', 'A2', 'A3', 'B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'E1', 'E2', 'E3', 'E4') }
     )
@@ -101,6 +101,28 @@
         'check::tests::runtime_imports_are_limited_to_the_selected_profile'
         'check::tests::rejects_excess_memory_and_incomplete_exchange_buffers'
         'check::tests::separate_stores_do_not_share_memory_or_fuel'
+        'registry::tests::w10_each_wrong_field_is_named'
+        'registry::tests::w16_last_generation_retires_its_slot'
+        'world::tests::w17_shutdown_joins_threads_and_drops_the_world_once'
+        'w01_child_pose_follows_its_parent'
+        'w02_rotated_parent_turns_forward_to_negative_x'
+        'w03_cycle_changes_nothing'
+        'w04_self_parent_changes_nothing'
+        'w05_detach_before_any_update_keeps_the_world_pose'
+        'w06_detach_keeps_position_and_rotation'
+        'w07_destroying_a_parent_is_refused'
+        'w08_destroyed_slot_is_reused_with_a_new_generation'
+        'w09_old_handle_is_refused_by_every_operation'
+        'w11_invalid_create_adds_nothing'
+        'w12_snapshot_holds_only_live_objects'
+        'w13_restore_uses_a_new_epoch'
+        'w14_invalid_snapshot_is_refused'
+        'w15_first_difference_names_the_line'
+        'w18_detach_from_a_zero_scale_parent_is_refused'
+        'w19_detach_that_overflows_is_refused'
+        'w20_detach_without_a_parent_is_refused'
+        'w21_invalid_move_changes_nothing'
+        'w22_reparent_event_names_child_and_parent'
     )
 
     # Every current package also has the subject equal to its Path.
@@ -113,7 +135,7 @@
         @{ Id = 'workspace/discovery';             State = 'current'; Check = 'N0-REG' }
         @{ Id = 'workspace/baseline';              State = 'pending'; Check = 'N0' }
         @{ Id = 'workspace/consumers';             State = 'pending'; Check = 'R0' }
-        @{ Id = 'game/platform/world';             State = 'pending'; Check = '0A' }
+        @{ Id = 'game/platform/world';             State = 'current'; Check = '0A' }
         @{ Id = 'experiences/blank/startup';       State = 'pending'; Check = 'CORE-00' }
         @{ Id = 'game/runtime/addon-worker/abi';   State = 'pending'; Check = '0B-REF' }
         @{ Id = 'game/platform/client';            State = 'pending' }
@@ -134,7 +156,8 @@
         'sdk/languages/csharp/Egp.Managed.Sdk.csproj', 'sdk/runtimes/dotnet/reactor.c',
         'sdk/runtimes/luau/adapter.cpp', 'sdk/runtimes/quickjs/adapter.c',
         'tools/workspace.ps1', 'tools/cargo.ps1', 'tools/wreckshop.ps1',
-        'tools/discovery.ps1', 'tools/runs.ps1', 'tools/retention.ps1', 'tools/tests/discovery.ps1'
+        'tools/discovery.ps1', 'tools/runs.ps1', 'tools/retention.ps1', 'tools/tests/discovery.ps1',
+        'tools/tests/world.ps1', 'game/shared/world/tests/expected/world.txt'
     )
 
     # delivery.md "Qualification order". All open: listing a check here claims no result.
