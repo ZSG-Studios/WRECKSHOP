@@ -7,6 +7,7 @@
     Members = @(
         @{ Path = 'game';                      Name = 'wreckshop';        State = 'current' }
         @{ Path = 'game/runtime/addon-worker'; Name = 'wreckshop-worker'; State = 'current' }
+        @{ Path = 'tools/addons/dotnet/pack'; Name = 'wreckshop-dotnet-pack'; State = 'current' }
         @{ Path = 'game/shared/world';         Name = 'wreckshop-world';  State = 'pending'; Check = '0A' }
         @{ Path = 'tools/abi';                 Name = '';                 State = 'pending'; Check = '0B-REF' }
     )
@@ -94,6 +95,40 @@
     # Keyed by the test binary Cargo names; a repeated name must run that many times.
     # Names come from source, not from the plan. Compare them with the N0 report.
     UnitTests = @{
+        wreckshop_dotnet_pack = @(
+            'bundle::tests::encodes_the_envelope_byte_for_byte'
+            'bundle::tests::refuses_what_the_loader_would_refuse'
+            'bundle::tests::refuses_an_oversized_bundle'
+            'check::tests::accepts_the_whole_mono_abi'
+            'check::tests::refuses_a_missing_export'
+            'check::tests::refuses_an_extra_export'
+            'check::tests::refuses_a_wrong_export_signature'
+            'check::tests::refuses_a_wrong_import'
+            'check::tests::refuses_wrong_memory_limits'
+            'check::tests::refuses_a_start_function'
+            'check::tests::refuses_a_missing_changed_or_reordered_framework'
+            'check::tests::refuses_truncated_and_oversized_modules'
+            'check::tests::accepts_the_matching_bundle'
+            'check::tests::refuses_a_missing_changed_or_reordered_assembly'
+            'check::tests::refuses_a_truncated_bundle'
+            'check::tests::refuses_a_wrong_tag_version_and_padding'
+            'check::tests::refuses_an_oversized_bundle'
+            'image::tests::packs_a_small_module_to_the_expected_bytes'
+            'image::tests::updates_an_existing_data_count'
+            'image::tests::refuses_another_import_count'
+            'image::tests::refuses_a_missing_marker'
+            'image::tests::refuses_a_marker_with_another_body'
+            'image::tests::refuses_truncated_and_foreign_files'
+            'image::tests::refuses_an_oversized_module'
+            'image::tests::accepts_only_plain_assembly_names'
+            'image::tests::refuses_too_many_sections'
+            'check::tests::escapes_a_name_from_the_input'
+            'files::tests::read_stops_past_the_limit'
+            'files::tests::lists_no_more_than_the_limit'
+            'files::tests::skips_a_link'
+            'output::tests::removes_only_the_failed_output_it_created'
+            'tests::refuses_an_argument_that_is_not_unicode'
+        )
         wreckshop = @(
             'tests::physics_and_network_plugins_update_without_a_window_or_connection'
             'runtime::addon_host::tests::distinct_realms_cover_only_declared_and_available_addons'

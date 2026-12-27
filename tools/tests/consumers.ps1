@@ -130,15 +130,13 @@ $cases = [ordered]@{
         (Get-Row $list.Adapters 'sdk/runtimes/luau/adapter.cpp').Serves = ''
         Assert-Findings (Get-Findings $copy $list) 'consumers: shim names nothing it serves: sdk/runtimes/luau/adapter.cpp' }
     'adapter-removed-early' = { param($copy, $list)
-        Remove-Item -LiteralPath "$copy/tools/addons/dotnet/pack.mjs"
-        Assert-Findings (Get-Findings $copy $list) 'consumers: adapter removed before its rewrite was recorded: tools/addons/dotnet/pack.mjs' }
-    'adapter-old-kept' = { param($copy, $list)
-        $row = Get-Row $list.Adapters 'tools/addons/dotnet/pack.mjs'
-        $row.State = 'replaced'
-        $row.Replacement = 'tools/addons/dotnet/bindings.proj'
+        (Get-Row $list.Adapters 'tools/addons/dotnet/pack.mjs').State = 'pending'
         Assert-Findings (Get-Findings $copy $list) @(
             'consumers: adapter decision, owner or state changed: tools/addons/dotnet/pack.mjs'
-            'consumers: old adapter still beside its replacement: tools/addons/dotnet/pack.mjs') }
+            'consumers: adapter removed before its rewrite was recorded: tools/addons/dotnet/pack.mjs') }
+    'adapter-old-kept' = { param($copy, $list)
+        Set-Content -LiteralPath "$copy/tools/addons/dotnet/pack.mjs" -Value ''
+        Assert-Findings (Get-Findings $copy $list) 'consumers: old adapter still beside its replacement: tools/addons/dotnet/pack.mjs' }
     'scenario-unmapped' = { param($copy, $list)
         $list.Scenarios = @($list.Scenarios | Where-Object Name -cne 'rejoin')
         Assert-Findings (Get-Findings $copy $list) 'consumers: scenario rejoin is not mapped' }
@@ -189,12 +187,15 @@ $cases = [ordered]@{
         $row.Result = New-Result $copy 'startup-catalog'
         Assert-Findings (Get-Findings $copy $list) 'consumers: exports-built names a result that did not pass exports-built' }
     'open-work' = { param($copy, $list)
-        Assert-Findings (Get-OpenWork $list) @(
-            'rewrite pending: tools/addons/dotnet/pack.mjs'
-            'rewrite pending: tools/addons/dotnet/validate.mjs'
-            'rewrite pending: tools/addons/dotnet/build.ps1 Build-ManagedPayload'
-            'not run: artifacts-current', 'not run: exports-built', 'not run: startup-catalog'
-            'not run: startup-worker', 'not run: adapter-bytes', 'not run: validator-refuses', 'not run: no-build-paths') }
+        $unrun = 'not run: artifacts-current', 'not run: exports-built', 'not run: startup-catalog',
+            'not run: startup-worker', 'not run: adapter-bytes', 'not run: validator-refuses', 'not run: no-build-paths'
+        $rewrites = 'tools/addons/dotnet/pack.mjs', 'tools/addons/dotnet/validate.mjs',
+            'tools/addons/dotnet/build.ps1 Build-ManagedPayload'
+        # A replaced adapter stays open until its closing check has a result.
+        Assert-Findings (Get-OpenWork $list) @($rewrites.ForEach({ "rewrite replaced: $_" }) + $unrun)
+        (Get-Row $list.Adapters 'tools/addons/dotnet/validate.mjs').State = 'pending'
+        Assert-Findings (Get-OpenWork $list) @(@("rewrite replaced: $($rewrites[0])", "rewrite pending: $($rewrites[1])",
+                "rewrite replaced: $($rewrites[2])") + $unrun) }
     'build-path-planted' = { param($copy, $list)
         $latin = [Text.Encoding]::Latin1
         foreach ($planted in 'D:\work\repo\src\driver.c', 'c:/work/driver.c', 'C:\driver.c',
@@ -270,10 +271,10 @@ $cases = [ordered]@{
     # Server's twenty planted faults, review of 27 December 2026.
     'fault-01-bundle-tag' = { param($copy, $list)
         Edit-File "$copy/sdk/runtimes/dotnet/reactor.c" '"WRKD"' '"AAAA"'
-        Edit-File "$copy/tools/addons/dotnet/build.ps1" "'WRKD'" "'BBBB'"
+        Edit-File "$copy/tools/addons/dotnet/pack/src/bundle.rs" 'b"WRKD"' 'b"BBBB"'
         Assert-Findings (Get-Findings $copy $list) @(
             'consumers: bundle tag check is gone from sdk/runtimes/dotnet/reactor.c'
-            'consumers: bundle tag writer is gone from tools/addons/dotnet/build.ps1') }
+            'consumers: bundle tag writer is gone from tools/addons/dotnet/pack/src/bundle.rs') }
     'fault-02-managed-names' = { param($copy, $list)
         Edit-File "$copy/sdk/runtimes/dotnet/reactor.c" '"Wreck.Managed"' '"Other.Managed"'
         Edit-File "$copy/sdk/runtimes/dotnet/reactor.c" '"Wreck.Addon.dll"' '"Other.Addon.dll"'
@@ -308,13 +309,14 @@ $cases = [ordered]@{
         Edit-File "$copy/$register" 'Recreate the interaction and instanced drone blend as a public package with WESL. No host gameplay script.' 'TBD'
         Assert-Findings (Get-Findings $copy $list) "consumers: register disposition changed for $source" }
     'fault-10-rewrite-kept' = { param($copy, $list)
+        # With the old file back, the relabelled decision is the only fault.
+        Set-Content -LiteralPath "$copy/tools/addons/dotnet/pack.mjs" -Value ''
         $row = Get-Row $list.Adapters 'tools/addons/dotnet/pack.mjs'
         $row.Decision = 'keep'
         $row.Reason = 'Works.'
         Assert-Findings (Get-Findings $copy $list) 'consumers: adapter decision, owner or state changed: tools/addons/dotnet/pack.mjs' }
     'fault-11-done-with-readme' = { param($copy, $list)
         $expected = foreach ($path in 'tools/addons/dotnet/pack.mjs', 'tools/addons/dotnet/validate.mjs') {
-            Remove-Item -LiteralPath "$copy/$path"
             $row = Get-Row $list.Adapters $path
             $row.State = 'done'
             $row.Replacement = 'README.md'

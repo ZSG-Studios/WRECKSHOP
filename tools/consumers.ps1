@@ -4,10 +4,10 @@
 . "$PSScriptRoot/consumers-artifacts.ps1"
 
 # Rows the plan and Server's review require. The check holds them, so editing the list alone fails.
-$requiredConsumers = @(1..16 | ForEach-Object { 'C{0:D2}' -f $_ }) + @(1..41 | ForEach-Object { 'D{0:D2}' -f $_ })
+$requiredConsumers = @(1..16 | ForEach-Object { 'C{0:D2}' -f $_ }) + @(1..43 | ForEach-Object { 'D{0:D2}' -f $_ })
 $requiredScenarios = 'identity', 'impairment', 'rejoin'
 # Decision, then owner, closing check, replacement and state of a rewrite.
-$rewriteByTooling = 'rewrite|Tooling & Builds|{0}|tools/addons/dotnet/pack|pending'
+$rewriteByTooling = 'rewrite|Tooling & Builds|{0}|tools/addons/dotnet/pack|replaced'
 $frozenAdapters = @{
     'sdk/runtimes/luau/adapter.cpp' = 'shim'
     'sdk/runtimes/dotnet/reactor.c' = 'shim'
@@ -35,7 +35,7 @@ $frozenBadModules = [ordered]@{
 $scopeHash = '2D265AAA78D8DC71760756749043A886084FFED8C54F14C3756885430850EADE'
 $requiredChecks = 'artifacts-current', 'exports-built', 'no-build-paths', 'startup-catalog', 'startup-worker', 'adapter-bytes', 'validator-refuses'
 # SHA-256 over every anchor's What, File and Text. Changing an anchor changes it here too.
-$anchorHash = '788F089C404205BB7A829BF530D076EEDB08C956DCD40976661BEDDCA4B5E004'
+$anchorHash = '00220C1CAAF4F1C5D9E78A35CF7C48B5C4ABA39A979C794CCA832B5DEF6DE090'
 # A named result stays current only if its receipt hashed at least these.
 $resultInputs = 'Cargo.lock', 'addons', 'game', 'sdk', 'tools'
 # Recording a result edits these two, so a result holds their expected values as one hash instead.

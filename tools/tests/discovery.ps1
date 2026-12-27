@@ -51,7 +51,7 @@ $workers = @((Get-Inventory).UnitTests.wreckshop_worker).Count
 
 function New-Launcher([string] $Copy) {
     $names = if ((Get-Inventory).UnitTests -is [hashtable]) { (Get-Inventory).UnitTests } else { @{} }
-    $lines = foreach ($binary in 'wreckshop', 'wreckshop_worker', 'cli') {
+    $lines = foreach ($binary in 'wreckshop', 'wreckshop_worker', 'cli', 'wreckshop_dotnet_pack') {
         "     Running unittests main.rs (.data\build\debug\deps\$binary-0123456789abcdef.exe)"
         "running $($names[$binary].Count) tests"
         foreach ($name in $names[$binary]) { "test $name ... ok" }
@@ -408,11 +408,14 @@ function Build-DirectGuest([string] $Id, [string] $OutputPath) { Set-Content -Li
         $state = { (Invoke-Launcher $copy '' 'stale').Output.Trim() }
         $now = & $state
         if ($now -cnotmatch '^workspace/test/\S+ current$') { throw "fresh receipt: $now" }
-        foreach ($file in 'engine/wasmtime/crates/wasmtime/src/lib.rs', '.cargo/config.toml', 'tools/cargo.ps1', 'tools/wreckshop.ps1') {
+        foreach ($file in 'engine/wasmtime/crates/wasmtime/src/lib.rs', '.cargo/config.toml', 'tools/cargo.ps1', 'tools/wreckshop.ps1',
+                'tools/addons/dotnet/pack/src/main.rs') {
             $original = [IO.File]::ReadAllBytes("$copy/$file")
             Add-Content -LiteralPath "$copy/$file" -Value '# changed'
             $now = & $state
-            $expected = if ($file -clike 'engine/*') { 'engine' } else { $file }
+            $expected = if ($file -clike 'engine/*') { 'engine' }
+                elseif ($file -clike 'tools/addons/dotnet/pack/*') { 'tools/addons/dotnet/pack' }
+                else { $file }
             if ($now -cnotmatch " stale: $([regex]::Escape($expected))") { throw "after $file changed: $now" }
             [IO.File]::WriteAllBytes("$copy/$file", $original)
         }

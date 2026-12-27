@@ -64,7 +64,7 @@
         @{ What = 'script reactor build'; File = 'tools/addons/scripts.ps1'; Text = "'--target=wasm32-wasip1', '-mexec-model=reactor'" }
         @{ What = 'Luau entry contract'; File = 'addons/luau/movement/shared/src/addon.luau'; Text = 'return function(data)' }
         @{ What = 'bundle tag check'; File = 'sdk/runtimes/dotnet/reactor.c'; Text = 'memcmp(payload, "{BundleTag}", 4)' }
-        @{ What = 'bundle tag writer'; File = 'tools/addons/dotnet/build.ps1'; Text = "GetBytes('{BundleTag}')" }
+        @{ What = 'bundle tag writer'; File = 'tools/addons/dotnet/pack/src/bundle.rs'; Text = 'let mut out = b"{BundleTag}".to_vec();' }
         @{ What = 'entry assembly check'; File = 'sdk/runtimes/dotnet/reactor.c'; Text = 'strcmp(names[i], "{EntryAssembly}")' }
         @{ What = 'managed namespace lookup'; File = 'sdk/runtimes/dotnet/reactor.c'; Text = 'mono_wasm_assembly_find_class(entry, "{ManagedNamespace}", "Bridge")' }
         @{ What = 'managed namespace'; File = 'sdk/languages/csharp/Bridge.cs'; Text = 'namespace {ManagedNamespace};' }
@@ -154,6 +154,8 @@
         @{ Id = 'D31'; Path = 'game/shared/experiences/mod.rs'; Disposition = 'keep'; Note = 'Experience and realm profile schema.' }
         @{ Id = 'D32'; Path = 'game/shared/gamemodes/mod.rs'; Disposition = 'keep'; Note = 'Game mode schema.' }
         @{ Id = 'D33'; Path = 'tools/tests/register.psd1'; Disposition = 'keep'; Note = 'Frozen register rows.' }
+        @{ Id = 'D42'; Path = 'Cargo.toml'; Disposition = 'keep'; Note = 'Workspace members name the packer.' }
+        @{ Id = 'D43'; Path = 'tools/addons/dotnet/pack/src/check.rs'; Disposition = 'keep'; Note = 'Packer checks on the built module and bundle.' }
         @{ Id = 'D34'; Path = 'game/runtime/addon-worker/src/check/cases.rs'; Disposition = 'keep'; Note = 'Frozen movement ABI v2 cases, the worker vectors.' }
         @{ Id = 'D35'; Path = 'tools/tests/startup.ps1'; Disposition = 'keep'; Note = 'CORE-00 startup cases name the movement packages.' }
         @{ Id = 'D36'; Path = 'game/runtime/addon-worker/src/guest.rs'; Disposition = 'keep'; Note = 'Guest runtime: opens a guest and calls its exports.' }
@@ -182,9 +184,9 @@
         @{ Path = 'sdk/runtimes/dotnet/noncrypto.h'; Decision = 'shim'; Serves = 'Generated pinvoke table entry SystemNative_GetNonCryptographicallySecureRandomBytes' }
         # State: pending (old file present), replaced (old gone, closing check open) or
         # done (needs Result, a current passing receipt).
-        @{ Path = 'tools/addons/dotnet/pack.mjs'; Decision = 'rewrite'; Owner = 'Tooling & Builds'; ClosedBy = 'adapter-bytes'; Replacement = 'tools/addons/dotnet/pack'; State = 'pending' }
-        @{ Path = 'tools/addons/dotnet/validate.mjs'; Decision = 'rewrite'; Owner = 'Tooling & Builds'; ClosedBy = 'validator-refuses'; Replacement = 'tools/addons/dotnet/pack'; State = 'pending' }
-        @{ Path = 'tools/addons/dotnet/build.ps1'; Part = 'Build-ManagedPayload'; Decision = 'rewrite'; Owner = 'Tooling & Builds'; ClosedBy = 'adapter-bytes'; Replacement = 'tools/addons/dotnet/pack'; State = 'pending' }
+        @{ Path = 'tools/addons/dotnet/pack.mjs'; Decision = 'rewrite'; Owner = 'Tooling & Builds'; ClosedBy = 'adapter-bytes'; Replacement = 'tools/addons/dotnet/pack'; State = 'replaced' }
+        @{ Path = 'tools/addons/dotnet/validate.mjs'; Decision = 'rewrite'; Owner = 'Tooling & Builds'; ClosedBy = 'validator-refuses'; Replacement = 'tools/addons/dotnet/pack'; State = 'replaced' }
+        @{ Path = 'tools/addons/dotnet/build.ps1'; Part = 'Build-ManagedPayload'; Decision = 'rewrite'; Owner = 'Tooling & Builds'; ClosedBy = 'adapter-bytes'; Replacement = 'tools/addons/dotnet/pack'; State = 'replaced' }
         @{ Path = 'tools/addons/dotnet/bindings.ps1'; Decision = 'keep'; Reason = 'Filters the table from the MSBuild generator.' }
         @{ Path = 'tools/addons/dotnet/bindings.proj'; Decision = 'keep'; Reason = 'Drives the MSBuild generator.' }
     )

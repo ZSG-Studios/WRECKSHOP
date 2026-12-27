@@ -227,7 +227,7 @@ test does not replace this check.
 | Odin and C3 guests | Their own compiler |
 | AssemblyScript guest | Node, AssemblyScript, Binaryen and Long |
 | Luau guest | WASI SDK, Luau source and the Luau compiler |
-| C# guest | .NET SDK, the three Mono WASI packages, WASI SDK and Node |
+| C# guest | .NET SDK, the three Mono WASI packages and WASI SDK |
 | Website | Node |
 
 Setup currently installs the whole catalog, and doctor stops at the first
