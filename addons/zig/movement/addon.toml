@@ -1,0 +1,6 @@
+id = "movement-zig"
+version = "0.1.0"
+language = "zig"
+shared = "shared/src"
+client = "client/profile.toml"
+server = "server/profile.toml"

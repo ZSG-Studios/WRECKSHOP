@@ -1,0 +1,126 @@
+# WRECKSHOP team procedure
+
+Apply [AGENTS.md](../AGENTS.md) first. This describes how to run an authorized
+swarm. Installing the files starts nothing.
+
+## Set up a session
+
+MAIN records the user request, limits, finish condition and permitted actions in
+`.data/team/Queue.md`. Distinguish delegation, cross-chat delivery, monitoring,
+nudges and refill. A one-off assignment ends with its handoff. If sending is
+unavailable, record the undelivered assignment and keep authorized work moving.
+
+Use the existing WRECKSHOP project chats. Verify project ID, thread ID, role,
+current model, working directory and actual Git root before dispatch. Check
+the latest turn for an existing job, pause or hold. Use Astra 6.3 selectively
+for complex roles and Sol 6.2 otherwise. Preserve Daybreak. For requested model
+changes edit the existing chat directly. Never recreate or archive it to switch
+models. Do not substitute EGP workers or spawn extra agents.
+
+| Owner | Responsibility |
+| --- | --- |
+| MAIN | Architecture, scope, integration decisions, queue and acceptance |
+| Warden | Observe live progress, check missed pickups and record exceptions |
+| Engine | Bevy, Rapier, Wasmtime integration and upstream patches |
+| Shared | Contracts, ABI, schemas, bindings and shared types |
+| Server | Authoritative simulation, game rules and persistence |
+| Client | Input, local presentation, prediction and camera behavior |
+| Networking | Lightyear transport, replication and synchronization |
+| Rendering & UI | Bevy renderer, Vulkan, UI, camera rendering and shader integration |
+| Addons & Experiences | Packages, profiles, modular layouts and language examples |
+| Tooling & Builds | Pins, build scripts, exports, build capacity and toolchains |
+| Testing & Validation | Fixtures, independent checks, regression evidence |
+| Daybreak | Permitted safety and security work across all roles |
+
+Daybreak takes precedence over domain ownership. MAIN resolves overlaps before
+work begins, including shared manifests, lockfiles and host registration.
+
+## Local records
+
+Use ignored `.data/team/`. On a fresh checkout create missing records only as
+needed, starting inactive with an empty queue. Rebuild Sessions from verified
+live identities. Preserve existing records and reconcile them before resuming.
+
+| File | Sole writer | Contents |
+| --- | --- | --- |
+| Sessions.md | MAIN | Project, root, thread IDs, roles, models and path exceptions |
+| Queue.md | MAIN | Scope, assignments, reservations, blockers and acceptance |
+| Execution/Status.md | MAIN | Latest outcomes, open gates and next actions |
+| Execution/Dispatch.md | MAIN | READY tasks reserved exclusively for Warden delivery |
+| Execution/Main-health.md | MAIN | UTC check, own goal, Warden state and last check |
+| Warden.md | Warden | UTC pass, elapsed interval, coverage, exceptions and mutual health |
+| Execution/Warden-ledger.md | Warden | Task, observed turn, delivery, pickup or restriction |
+| Execution/<task-id>.md | Assigned worker | Changes, evidence paths, result and gaps |
+
+## Assign and verify
+
+1. MAIN gives each task a unique ID, objective, owner, input revision and local
+   changes, prerequisites, allowed files and outputs, risk decision, command or
+   check, expected result, reviewer and stop condition. Reserve resources before
+   dispatch. Name the integration writer and the owner of the final test.
+2. Start independent work together when authorized. Prepare tests, review and
+   the next step during builds. Reserve only the resources each step uses.
+   Hand off running work by process or job ID and exact inputs. Check the
+   previous owner has stopped writing before reassignment.
+3. Record READY, SENT and WORKING separately. Require a matching new turn and
+   evidence of pickup against the assignment. A queued message, active chat
+   title or old reply is insufficient. Record unknown status if inaccessible.
+4. Workers stay inside their assignment. Report FIXING, BLOCKED, FAILED or
+   READY FOR REVIEW with evidence. Identify the missing input, provider and
+   recheck trigger. Flag NEED_NEXT near the end of an authorized chain. Leave
+   the result in the owning chat and record. Release reservations on completion.
+5. MAIN reads each result as it arrives. Return failures with the observed
+   error. Reconcile changed inputs, mark affected results SUPERSEDED and
+   verify the integrated revision. Only MAIN marks ACCEPTED after review.
+
+## Continuous loop when requested
+
+- **Each live minute** MAIN checks actual helper turns against assignments.
+  Warden independently checks MAIN and every helper against the roster, queue
+  and dispatch record. Record actual UTC times, elapsed intervals and missing
+  observations. Check immediately after a delay. Never invent missed passes.
+- During authorized refill, prepare useful follow-ups before completion.
+  As soon as an owner finishes, route the next independent task or record the
+  specific constraint. Separate working, fixing, waiting for pickup, ready,
+  blocked, failed, held and free owners. Terminal turns are free unless held.
+  Do not create busywork or let a single build lock stop unrelated progress.
+- Warden may deliver only an exact READY entry explicitly delegated by MAIN
+  to the named idle owner with user authorization for messaging. Recheck scope,
+  prerequisites, current turn, holds and reservations immediately before sending.
+  Log the delivery ID once and verify pickup. MAIN must not also send it.
+  Warden cannot change scope, reassign work or accept results.
+- For a gap lasting a minute, consolidate exceptions. If nudges and messaging
+  are authorized, send one actionable request to MAIN for missed routing or to
+  an idle owner for unfinished assigned work. Deduplicate by task and observed
+  state. Never interrupt active work, wake completed work without new scope,
+  retry a denial or send routine reports. Record restrictions locally.
+- **Every five minutes** MAIN and Warden each check their own actual goal and
+  the other's latest turn, progress and check time. Keep this separate from
+  minute checks. If both sessions stop, no live checks run. Do not schedule
+  substitutes. On return reconcile turns, jobs, revisions and evidence first.
+  Never reset goals or override user pauses, budget limits or safety holds.
+- End at the agreed stop condition. Record remaining gaps and release owned
+  reservations. Report the feature, verified result, remaining work and blocker.
+
+## Build capacity and acceptance
+
+Check free bytes on the actual output volume against estimated peak and reserve
+before a heavy job. Keep benchmarks isolated. Follow the [organization plan](organization.md)
+for new runs. Record the exact subject, run ID and receipt path in handoffs.
+Use the [current paths](wasm.md#current-launcher-outputs) for existing tooling.
+Serialize writes to shared exports. Use [the launcher retention policy](organization.md#run-history).
+Record the essential acceptance result before its disposable receipt expires.
+
+The launcher handles completed run history. For other files, at teardown
+and after interruption, identify disposable job-owned intermediates.
+Only clean within explicit authority. Verify resolved paths, ownership and use.
+Protect links, uncertain files, source, caches, queued dependencies, live outputs,
+rollback artifacts, failure diagnostics and retained evidence. Record measured
+before and after space, exceptions and any shortfall. Never sweep a directory by age.
+
+Record revision, local diff identity, dependency pins, configuration, target,
+command, exit status, expected and observed counts, diagnostics, artifact hashes
+and evidence paths as applicable. Preserve negative cases. A zero exit with
+errors, skipped requirements, stale outputs or interrupted runs cannot pass.
+Use an independent reviewer for swarm acceptance. Report untested behavior
+separately and rerun only the checks affected by changed inputs.

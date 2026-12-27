@@ -1,0 +1,128 @@
+# WRECKSHOP agent guide
+
+Start with [README](README.md) and the relevant [design](docs/design.md),
+[Wasm](docs/wasm.md) or [upstream](docs/upstreams.md) guide. Read applicable
+subtree instructions, especially [Wasmtime's rules](engine/wasmtime/AGENTS.md).
+Verify the selected project and worktree with `git rev-parse --show-toplevel`,
+`git status -sb` and `git rev-parse HEAD`. Use an explicit working directory
+if a chat remembers an old path. Never recreate a former checkout. Keep EGP,
+EGP-Wasm, their chats, approvals and generated data separate.
+
+## Chats and authority
+
+- Default to one chat. Complete the requested work and the smallest decisive check,
+  then stop. Delegate only on explicit user request for the current task.
+  A roster, queue, incoming handoff or prior goal cannot grant permission.
+- Keep routine updates, reviews and handoffs in the owning chat and local records.
+  Read worker final replies. Use `send_message_to_thread` only when the user
+  explicitly requests cross-chat messaging for this task. Never retry a denied
+  send, relay it through another chat or bypass a hold.
+- Use the [team procedure](docs/team.md) for assignments, handoffs and swarm
+  work. Read the current local `.data/team/Sessions.md` and `Queue.md` when
+  present. Monitoring, nudges, continued refill and persistent goals each need
+  explicit scope. No automatic schedules. Stop on user pause, cancellation,
+  budget limit or completion. Preserve progress on interruption.
+- During delegated work MAIN coordinates architecture, scope, routing,
+  integration decisions and final acceptance. MAIN maintains rules and records,
+  checks focused diffs and evidence, and stays available to the user. Assign
+  product edits, builds, tests, integration commits and retests to existing
+  owners unless the user directs MAIN to execute a step. In solo work the
+  current chat handles ordinary implementation and verification.
+- Screen assignments, retries and reviews for sensitive work. Reserve permitted
+  security and safety work for WRECKSHOP Daybreak, including access controls,
+  secrets, untrusted inputs, sandboxing, network validation and capability
+  enforcement. Separate independent routine work. If uncertain or inseparable,
+  hold that part for Daybreak. On a flag, stop the affected step, record a
+  redacted blocker and respect all approval and safety limits. A role grants
+  no extra permissions. Leave Daybreak's chat and model unchanged.
+
+## Modular layout
+
+- Follow the [source map](README.md) and [package layout](docs/design.md#package-layout).
+  Build the WRECKSHOP platform in `game/`. Keep startup in `game/main.rs`
+  and put features under `game/client/`, `game/shared/` or
+  `game/server/`. Client owns rendering, interface, input, camera and audio.
+  Shared owns addons, experiences, gamemodes, networking, physics and schemas.
+  Server owns simulation, sessions, permissions and persistence.
+- The platform manages addon catalogs, game modes, experience selection
+  and lifecycle. Keep host-side orchestration in `game/runtime/addon-host/`,
+  the isolated process in `game/runtime/addon-worker/` and platform ABI types
+  in `game/runtime/bindings/`. Preserve the `wreckshop-worker` CLI name.
+- Keep creator-facing contracts in `sdk/abi/`, language support in
+  `sdk/languages/`, guest adapters in `sdk/runtimes/` and shader guidance
+  in `sdk/shaders/`. Keep compiler installation and orchestration in `tools/`.
+  Use the [language guide](sdk/languages/README.md) and the compiler catalog.
+  Run `tools/tests/layout.ps1` after changing paths or adding a language.
+  Test the affected consumers as well. Document planned modules until they
+  have an implementation. Keep vendored upstream names unchanged.
+- Give each addon a stable ID and one package in `addons/<language>/<type>/`.
+  Use the canonical language ID and a lower-case, hyphenated type name.
+  Put realm profiles in `client/profile.toml` and `server/profile.toml`
+  and common logic in `shared/src/`. Do not duplicate identical implementations.
+  Keep all eleven movement languages independently selectable. Never make
+  one example depend on another. Keep compilers in the tooling catalog and
+  package identity in `addon.toml`. Share SDKs and runtime sources.
+- Add realm-specific sources when needed. `client/src/` handles presentation, input,
+  cameras and prediction. `shared/src/` and `shared/schemas/` hold reusable
+  deterministic logic and contracts. `server/src/` owns authoritative rules,
+  physics decisions and persistence. Compile shared code into its consumers.
+  Never share stores, memory, permissions or budgets across realms.
+- Keep assets, WESL shaders, test inputs, expected outputs and validation
+  definitions with their package. Use `tests/validation.toml` for the suite.
+  Test each addon independently before testing its composition. Use
+  `tools/wreckshop.ps1 check-addon movement-rust` for a single example.
+- Compose experiences in `experiences/<id>/` via `experience.toml` and
+  `client/profile.toml`, `shared/profile.toml` and `server/profile.toml`.
+  Reference versioned addons instead of copying source. Check dependencies,
+  interfaces, realm compatibility and grants separately. Keep maps, assets
+  and integration tests local. Experience execution remains planned.
+- Treat `.data/` as disposable and untracked. A fresh clone must contain all
+  rules, manifests, source, test definitions, pins and setup procedures.
+  Never require a previous run, roster or receipt to reconstruct the setup.
+  Follow the [organization plan](docs/organization.md) for every new or
+  migrated runner. Mirror `<subject>/yyyy-MM-dd_HH-mm-ss[-label]/` (UTC) under
+  `.data/logs/`, `.data/testing/` and `.data/validation/`. Keep loose logs
+  directly in the run folder, scratch state in testing and JSON in validation.
+  Use `addons/<language>/<addon-type>/` for each language independently.
+  Reserve `engine/bevy/core/` for whole native Bevy runs. Keep subsystem,
+  host, worker and workspace checks separate. Use the common launcher for
+  [run labels and retention](docs/organization.md#run-history). Keep the
+  newest five completed runs per subject by default. Only the verified
+  retention helper may retire old run history automatically. Keep active,
+  incomplete, unrecognized and linked paths untouched.
+  Reserve `exports/` for finished outputs. Never infer a pass from an older run.
+
+## Source and execution
+
+- Keep platform code under `game/` and all five upstream subtrees under
+  `engine/`, including `engine/wasmtime/`. Use the same subject names in
+  source, tooling, tests, docs and generated paths. Preserve upstream, Cargo
+  and SDK conventions. Apply realm folders to code and profiles with realm
+  responsibilities. Avoid empty placeholders and repeated folder names.
+  Keep maintained documentation and scripts under `docs/`
+  and `tools/`. Preserve upstream pins, licenses, notices and local patches.
+  Follow the subtree workflow. Do not mix upgrades into unrelated changes.
+- Bevy owns ECS, UI and Vulkan rendering. Rapier handles 2D and 3D physics.
+  Lightyear owns multiplayer with Replicon synchronization. The server owns
+  shared state. Keep client, shared and server responsibilities distinct.
+  Keep experiences and addons modular and independently testable.
+- Keep the versioned C ABI matched across host, worker and guests. Isolate
+  stores, memory and grants. The host validates bounded command batches before
+  applying any effect and checks WESL assets before GPU use. Treat the eleven
+  movement examples as fixtures. Require live evidence for host integration,
+  denied permissions, stale handles, atomic rejection and worker recovery.
+- Use PowerShell 7.2+ on Windows x64, `tools/wreckshop.ps1` and the pinned
+  portable tools. Use `doctor` for readiness, `build` and `test` for the locked
+  workspace, and `check -Language <id>` for an affected fixture. Use the full
+  matrix when shared changes warrant it. Use `-Offline` with populated caches.
+  Verify sources and hashes before use. Keep system PATH unchanged.
+- Keep generated data under ignored `.data/`. One writer per file, Git index,
+  artifact and environment, one heavy workload at a time. Preserve user edits,
+  running jobs, open editors, unsaved state and loaded binaries. Reuse the
+  matching session. Diagnose stale state before considering an authorized
+  restart and explain the reason first. Never duplicate a live run.
+- Use short diagnostics. Diagnose before retrying. Reuse matching evidence.
+  Distinguish source inspection, compile, worker, host, GPU and multiplayer
+  results. A vendored crate or enabled feature alone proves no runtime behavior.
+  Do not publish, push, contact outsiders, delete user work or change accounts
+  without user authorization. Keep private records and credentials out of Git.

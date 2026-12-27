@@ -1,0 +1,6 @@
+id = "movement-luau"
+version = "0.1.0"
+language = "luau"
+shared = "shared/src"
+client = "client/profile.toml"
+server = "server/profile.toml"

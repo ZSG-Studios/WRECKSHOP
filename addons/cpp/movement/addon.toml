@@ -1,0 +1,6 @@
+id = "movement-cpp"
+version = "0.1.0"
+language = "cpp"
+shared = "shared/src"
+client = "client/profile.toml"
+server = "server/profile.toml"

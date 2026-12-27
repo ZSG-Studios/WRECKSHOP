@@ -1,0 +1,6 @@
+id = "movement-odin"
+version = "0.1.0"
+language = "odin"
+shared = "shared/src"
+client = "client/profile.toml"
+server = "server/profile.toml"

@@ -4,7 +4,7 @@ function Build-ManagedRuntime([string] $OutputPath) {
     $stage = (Get-Location).Path
     $runtime = "$($paths.monowasi)/runtimes/wasi-wasm"
     $native = "$runtime/native"
-    $src = "$wasm/runtimes/dotnet"
+    $src = "$sdkRoot/runtimes/dotnet"
     $cc = "$($paths.wasi)/bin/clang.exe"
     $node = "$($paths.node)/node.exe"
 
@@ -70,11 +70,11 @@ function Build-ManagedRuntime([string] $OutputPath) {
 
 function Build-ManagedPayload([string] $OutputPath) {
     $stage = (Get-Location).Path
-    $project = "$wasm/addons/csharp/Egp.Addon.csproj"
+    $project = "$packageRoot/shared/src/Egp.Addon.csproj"
     '<configuration><packageSources><clear /></packageSources></configuration>' | Set-Content NuGet.Config
     $argsBuild = @(
         'build', $project, '--configuration', 'Release', '--artifacts-path', "$stage/artifacts",
-        '--output', "$stage/assemblies", '--nologo', '--disable-build-servers',
+        '--output', "$stage/assemblies", '--nologo', '--disable-build-servers', '-m:1',
         "-p:RestoreConfigFile=$stage/NuGet.Config", '-p:NuGetAudit=false', '-p:UseSharedCompilation=false',
         '-p:DebugType=None', '-p:DebugSymbols=false'
     )

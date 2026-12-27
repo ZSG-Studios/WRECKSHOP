@@ -10347,6 +10347,8 @@ dependencies = [
  "bevy_rapier2d",
  "bevy_rapier3d",
  "lightyear",
+ "serde",
+ "toml",
 ]
 
 [[package]]

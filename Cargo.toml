@@ -1,8 +1,8 @@
 [workspace]
 resolver = "3"
 members = [
-    "game/host",
-    "game/worker",
+    "game",
+    "game/runtime/addon-worker",
 ]
 exclude = [
     "engine/bevy",
@@ -10,7 +10,7 @@ exclude = [
     "engine/lightyear",
     "engine/rapier",
     "engine/rapier/bindings/bevy_rapier",
-    "libraries/wasmtime",
+    "engine/wasmtime",
 ]
 
 [workspace.package]
@@ -30,7 +30,7 @@ bevy = { path = "engine/bevy", features = [
 bevy_rapier2d = { path = "engine/rapier/bindings/bevy_rapier/bevy_rapier2d" }
 bevy_rapier3d = { path = "engine/rapier/bindings/bevy_rapier/bevy_rapier3d" }
 lightyear = { path = "engine/lightyear/crates/core/lightyear", features = ["netcode", "udp"] }
-wasmtime = { path = "libraries/wasmtime/crates/wasmtime" }
+wasmtime = { path = "engine/wasmtime/crates/wasmtime" }
 
 # Redirect engine dependencies of plugins to the same local engine as the host.
 [patch.crates-io]

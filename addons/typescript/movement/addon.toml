@@ -1,0 +1,6 @@
+id = "movement-typescript"
+version = "0.1.0"
+language = "typescript"
+shared = "shared/src"
+client = "client/profile.toml"
+server = "server/profile.toml"

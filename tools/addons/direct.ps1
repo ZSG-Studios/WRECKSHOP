@@ -1,6 +1,6 @@
 # Direct guests have no WASI imports. Keep compiler intermediates in the current build directory.
 function Build-DirectGuest([string] $Id, [string] $OutputPath) {
-    $src = "$wasm/addons/$Id"
+    $src = "$packageRoot/shared/src"
     switch ($Id) {
         { $_ -in 'c','cpp' } {
             $compiler = if ($Id -eq 'cpp') { 'clang++.exe' } else { 'clang.exe' }

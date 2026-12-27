@@ -1,0 +1,6 @@
+id = "movement-c3"
+version = "0.1.0"
+language = "c3"
+shared = "shared/src"
+client = "client/profile.toml"
+server = "server/profile.toml"

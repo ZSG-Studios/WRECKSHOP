@@ -1,0 +1,20 @@
+# Experiences
+
+An experience selects a game mode and addons by ID. The local
+[movement example](movement/experience.toml) selects the movement mode and
+[the Rust movement addon](../addons/rust/movement/addon.toml) for both realms.
+
+| File | Purpose |
+| --- | --- |
+| [experience.toml](movement/experience.toml) | Experience ID, version, game mode and selected addon IDs |
+| [shared/profile.toml](movement/shared/profile.toml) | Game mode shared by both realms |
+| [client/profile.toml](movement/client/profile.toml) | Addons selected for the client |
+| [server/profile.toml](movement/server/profile.toml) | Addons selected for the server |
+
+Each addon profile resolves its module from the addon package root. Both
+movement profiles use the same shared source. The profiles describe local
+composition. They do not start a session or run guest code. The
+[worker checks](../docs/wasm.md) exercise individual movement fixtures.
+
+Keep experience-specific maps, assets and tests under the experience folder.
+Follow the [organization plan](../docs/organization.md) for generated results.

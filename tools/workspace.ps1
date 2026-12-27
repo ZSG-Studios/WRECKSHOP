@@ -6,14 +6,23 @@ $packages = Import-PowerShellDataFile "$PSScriptRoot/windows/packages.psd1"
 $rust = "$data/tools/rust/$($pin.Version)-$($pin.Target)"
 $paths = @{}
 foreach ($key in $packages.Keys) { $paths[$key] = "$data/tools/$($packages[$key].Directory)" }
+. "$PSScriptRoot/runs.ps1"
 
 function Invoke-Compiler([string] $Executable) {
-    & $Executable @args | Out-Host
-    if ($LASTEXITCODE) { throw "$([IO.Path]::GetFileName($Executable)) failed with code $LASTEXITCODE" }
+    if ($compilerLog) {
+        "$Executable $($args -join ' ')" | Add-Content -LiteralPath $compilerLog
+        & $Executable @args 2>&1 | Tee-Object -FilePath $compilerLog -Append | Out-Host
+    } else {
+        & $Executable @args | Out-Host
+    }
+    if ($LASTEXITCODE) {
+        if ($receipt) { $receipt.exitCode = $LASTEXITCODE }
+        throw "$([IO.Path]::GetFileName($Executable)) failed with code $LASTEXITCODE"
+    }
 }
 
 function Invoke-InWorkspace([scriptblock] $Action, [switch] $TestAssets) {
-    foreach ($dir in 'build','cache/cargo','exports','logs','testing','tmp','tools','validation') {
+    foreach ($dir in 'build','cache/cargo','tmp') {
         [void][IO.Directory]::CreateDirectory((Join-Path $data $dir))
     }
     $environment = @{
@@ -52,7 +61,14 @@ function Invoke-InWorkspace([scriptblock] $Action, [switch] $TestAssets) {
             NUGET_SCRATCH = "$data/tmp"
         }
     }
-    if ($TestAssets) { $environment.BEVY_ASSET_ROOT = "$data/testing" }
+    if ($TestAssets) {
+        if (!$testAssetsPath) {
+            $testRun = New-RunId ([DateTime]::UtcNow) 'workspace/test'
+            $testAssetsPath = "$data/testing/workspace/test/$testRun"
+        }
+        $environment.BEVY_ASSET_ROOT = $testAssetsPath
+        [void][IO.Directory]::CreateDirectory($environment.BEVY_ASSET_ROOT)
+    }
     $previous = @{}
     Push-Location -LiteralPath $root
     try {

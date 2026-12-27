@@ -1,0 +1,6 @@
+id = "movement-c"
+version = "0.1.0"
+language = "c"
+shared = "shared/src"
+client = "client/profile.toml"
+server = "server/profile.toml"

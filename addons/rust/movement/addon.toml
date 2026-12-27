@@ -1,0 +1,6 @@
+id = "movement-rust"
+version = "0.1.0"
+language = "rust"
+shared = "shared/src"
+client = "client/profile.toml"
+server = "server/profile.toml"

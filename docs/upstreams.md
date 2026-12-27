@@ -2,6 +2,8 @@
 
 Bevy, Rapier, Lightyear, Bevy Replicon and Wasmtime are squashed Git subtrees. The imported files and local patches are ordinary commits in WRECKSHOP. Each import records its exact upstream SHA in a `git-subtree-split` trailer.
 
+Wasmtime now lives at `engine/wasmtime`. Until that path has a subtree record, `tools/upstream.ps1` reads the pin from the original `libraries/wasmtime` history. Git's `subtree merge --squash` looks up the current prefix independently. Before the first Wasmtime update, verify that the new prefix has a subtree record linking it to the original import.
+
 ## Review updates
 
 List the pins, then fetch the branch you want to review. Fetching restores the upstream remote on a fresh clone and leaves the working tree alone.

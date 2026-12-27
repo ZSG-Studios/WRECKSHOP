@@ -12,7 +12,7 @@ $sources = [ordered]@{
     'bevy-replicon' = @('engine/bevy_replicon', 'simgine/bevy_replicon', 'master')
     lightyear = @('engine/lightyear', 'cBournhonesque/lightyear', 'main')
     rapier = @('engine/rapier', 'dimforge/rapier', 'master')
-    wasmtime = @('libraries/wasmtime', 'bytecodealliance/wasmtime', 'main')
+    wasmtime = @('engine/wasmtime', 'bytecodealliance/wasmtime', 'main')
 }
 
 function Invoke-SourceGit {
@@ -26,6 +26,9 @@ foreach ($name in $sources.Keys) {
     $remote = "upstream-$name"
     $url = "https://github.com/$repository.git"
     $record = Invoke-SourceGit log -1 "--grep=^git-subtree-dir: $path/*$" '--format=%b' HEAD
+    if (!$record -and $name -eq 'wasmtime') {
+        $record = Invoke-SourceGit log -1 '--grep=^git-subtree-dir: libraries/wasmtime/*$' '--format=%b' HEAD
+    }
     $line = $record | Where-Object { $_ -match '^git-subtree-split: [a-f0-9]{40}$' }
     if (!$line) { throw "Missing subtree history for $path. Use a full WRECKSHOP clone." }
     $pin = $line.Split(' ')[1]

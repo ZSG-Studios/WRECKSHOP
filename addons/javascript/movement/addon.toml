@@ -1,0 +1,6 @@
+id = "movement-javascript"
+version = "0.1.0"
+language = "javascript"
+shared = "shared/src"
+client = "client/profile.toml"
+server = "server/profile.toml"

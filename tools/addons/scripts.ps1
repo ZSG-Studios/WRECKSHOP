@@ -17,7 +17,7 @@ function Build-ScriptRuntime([string] $Runtime, [string] $OutputPath) {
             '-Wl,-z,stack-size=131072'
         )
         $sources = foreach ($name in 'quickjs.c','libregexp.c','libunicode.c','cutils.c','dtoa.c') { "$qjs/$name" }
-        Invoke-Compiler "$($paths.wasi)/bin/clang.exe" @flags "$wasm/runtimes/quickjs/adapter.c" @sources -lsetjmp -lm -o $OutputPath
+        Invoke-Compiler "$($paths.wasi)/bin/clang.exe" @flags "$sdkRoot/runtimes/quickjs/adapter.c" @sources -lsetjmp -lm -o $OutputPath
     } elseif ($Runtime -eq 'luau') {
         $luau = $paths.luau
         $flags += @(
@@ -25,16 +25,16 @@ function Build-ScriptRuntime([string] $Runtime, [string] $OutputPath) {
             "-I$luau/VM/include", "-I$luau/Common/include", '-Wl,-z,stack-size=65536'
         )
         $sources = (Get-ChildItem -LiteralPath "$luau/Common/src","$luau/VM/src" -Filter '*.cpp' -File | Sort-Object FullName).FullName
-        Invoke-Compiler "$($paths.wasi)/bin/clang++.exe" @flags "$wasm/runtimes/luau/adapter.cpp" @sources -lsetjmp -lwasi-emulated-process-clocks -o $OutputPath
+        Invoke-Compiler "$($paths.wasi)/bin/clang++.exe" @flags "$sdkRoot/runtimes/luau/adapter.cpp" @sources -lsetjmp -lwasi-emulated-process-clocks -o $OutputPath
     } else { throw "Unknown interpreter $Runtime" }
 }
 
 function Build-ScriptPayload([string] $Id, [string] $OutputPath) {
-    $src = "$wasm/addons/$Id"
+    $src = "$packageRoot/shared/src"
     switch ($Id) {
         'javascript' { Copy-Item -LiteralPath "$src/addon.js" -Destination $OutputPath -Force }
         'typescript' {
-            Invoke-Compiler "$($paths.ts)/lib/tsc.exe" --project "$wasm/runtimes/quickjs/tsconfig.json" --outDir (Split-Path -Parent $OutputPath)
+            Invoke-Compiler "$($paths.ts)/lib/tsc.exe" --project "$src/tsconfig.json" --outDir (Split-Path -Parent $OutputPath)
         }
         'luau' {
             # Copy raw stdout. PowerShell versions before 7.4 transcode binary redirection.
@@ -42,14 +42,22 @@ function Build-ScriptPayload([string] $Id, [string] $OutputPath) {
             $start.UseShellExecute = $false
             $start.CreateNoWindow = $true
             $start.RedirectStandardOutput = $true
+            $start.RedirectStandardError = $true
             foreach ($arg in '--binary','-O2','-g0',"$src/addon.luau") { $start.ArgumentList.Add($arg) }
+            "$($start.FileName) $($start.ArgumentList -join ' ')" | Add-Content -LiteralPath $compilerLog
             $stream = [IO.File]::Create($OutputPath)
             try {
                 $proc = [Diagnostics.Process]::Start($start)
                 try {
+                    $stderr = $proc.StandardError.ReadToEndAsync()
                     $proc.StandardOutput.BaseStream.CopyTo($stream)
                     $proc.WaitForExit()
-                    if ($proc.ExitCode) { throw "Luau compile failed with code $($proc.ExitCode)" }
+                    $diagnostics = $stderr.GetAwaiter().GetResult()
+                    if ($diagnostics) { $diagnostics.TrimEnd() | Tee-Object -FilePath $compilerLog -Append | Out-Host }
+                    if ($proc.ExitCode) {
+                        $receipt.exitCode = $proc.ExitCode
+                        throw "Luau compile failed with code $($proc.ExitCode)"
+                    }
                 } finally { $proc.Dispose() }
             } finally { $stream.Dispose() }
         }
