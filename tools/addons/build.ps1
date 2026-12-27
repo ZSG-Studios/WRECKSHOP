@@ -44,6 +44,33 @@ function Get-RuntimeModule([string] $Profile) {
     } finally { Pop-Location }
 }
 
+# Compiler and linker that produced one language's guest, as the tools report them.
+function Get-GuestTools([string] $Language) {
+    $wasi = "$($paths.wasi)/bin"
+    $clang = Get-ToolVersion "$wasi/clang.exe" '--version'
+    $wasmLd = Get-ToolVersion "$wasi/wasm-ld.exe" '--version'
+    $own = 'missing: the linker is built into the compiler and reports no version'
+    switch ($Language) {
+        'rust' {
+            Get-ToolVersion "$rust/bin/rustc.exe" '--version'
+            Get-ToolVersion "$rust/lib/rustlib/$($pin.Target)/bin/rust-lld.exe" '-flavor', 'wasm', '--version'
+        }
+        { $_ -in 'c', 'cpp', 'luau', 'javascript' } { $clang; $wasmLd }
+        'typescript' {
+            $tsc = Get-ToolVersion "$($paths.ts)/lib/tsc.exe" '--version'
+            if ($tsc.StartsWith('missing:') -or $clang.StartsWith('missing:')) { "missing: tsc: $tsc; clang: $clang" }
+            else { "$tsc; runtime: $clang" }
+            $wasmLd
+        }
+        'zig' { Get-ToolVersion "$($paths.zig)/zig.exe" 'version'; $own }
+        'odin' { Get-ToolVersion "$($paths.odin)/odin.exe" 'version'; $own }
+        'c3' { Get-ToolVersion "$($paths.c3)/c3c.exe" '--version'; $own }
+        'assemblyscript' { Get-ToolVersion "$($paths.node)/node.exe" "$($paths.asc)/bin/asc.js", '--version'; $own }
+        'csharp' { Get-ToolVersion "$($paths.dotnet)/dotnet.exe" '--version'; $wasmLd }
+        default { "missing: no compiler is recorded for $Language"; $own }
+    }
+}
+
 function Build-Addons {
     param([object[]] $Packages, [object[]] $Targets, [hashtable] $Inventory,
         [switch] $Verify, [switch] $Rebuild, [string] $BlockedBy)
@@ -52,7 +79,7 @@ function Build-Addons {
     foreach ($addonPackage in $Packages) {
         $id = $addonPackage.Language
         $target = $Targets | Where-Object Id -eq $id
-        $profile = $target.Profile
+        $profile = if ($target) { $target.Profile } else { 'none' }
         $suite = $Inventory.Suites | Where-Object Id -ceq $addonPackage.Suite
         $subject = $addonPackage.Path
         $packageRoot = "$root/$subject"
@@ -66,8 +93,11 @@ function Build-Addons {
         $receipt.suite = $addonPackage.Suite
         $receipt.realm = 'shared'
         $receipt.counts = @{ fixtures = 0; passed = 0 }
-        $receipt.skipped = @('client and server execution')
-        if (!$Verify) { $receipt.skipped += 'shared worker fixture' }
+        $receipt.skipped = @(@{ what = 'client and server execution'; reason = 'no live host until LIVE-01' })
+        if (!$Verify) { $receipt.skipped += @{ what = 'shared worker fixture'; reason = 'the addons command only builds' } }
+        $receipt.build.role = 'guest'
+        $receipt.build.target = 'wasm32'
+        $receipt.required = 'compiler', 'artifacts'
 
         $work = "$data/build/$subject"
         $file = if ($profile -eq 'direct') { 'addon.wasm' } else { $target.File }
@@ -75,10 +105,11 @@ function Build-Addons {
         $destination = "$data/exports/$subject/$file"
         $compilerLog = $null
         try {
+            if (!$target) { throw "No compiler target for $($addonPackage.Id)" }
             if ($BlockedBy) {
                 $receipt.result = 'blocked'
                 $receipt.blockedBy = Get-RunRelativePath $runPaths.validation $BlockedBy
-                $receipt.skipped += 'package build and shared worker fixture'
+                $receipt.skipped += @{ what = 'package build and shared worker fixture'; reason = 'the worker build failed' }
             } else {
                 [void][IO.Directory]::CreateDirectory($runPaths.logs)
                 $receipt.stage = 'metadata'
@@ -87,16 +118,12 @@ function Build-Addons {
                 $problems = @(Test-Package $root $addonPackage $Inventory)
                 if ($problems) { throw ($problems -join "`n") }
                 if ($suite.Runner -cne 'worker') { throw "No runner for suite $($addonPackage.Suite)" }
-                $receipt.inputs = Get-InputHashes $root (@(Get-SharedAddonInputs) + $subject)
+                $receipt.inputPaths = @(Get-AddonInputs $addonPackage $profile)
+                $receipt.inputs = Get-InputHashes $root $receipt.inputPaths
+                $receipt.recordSha256 = Get-RecordHash $Inventory $addonPackage.Id
                 $receipt.realmProfiles = @('client', 'server')
                 'Validated the shared source path and client and server realm declarations.' |
                     Add-Content -LiteralPath $compilerLog
-                $receipt.packageInputs = [ordered]@{}
-                foreach ($inputFile in (Get-ChildItem -LiteralPath $packageRoot -Recurse -File | Sort-Object FullName)) {
-                    $relativeInput = Get-RunRelativePath $packageRoot $inputFile.FullName
-                    $receipt.packageInputs[$relativeInput] = (Get-FileHash -LiteralPath $inputFile.FullName).Hash
-                }
-
                 $receipt.stage = 'build'
                 $compilerLog = "$($runPaths.logs)/build.log"
                 "Building $($receipt.addon) ($runId)" | Tee-Object -FilePath $compilerLog | Out-Host
@@ -116,6 +143,8 @@ function Build-Addons {
 
                 $receipt.moduleSha256 = (Get-FileHash -LiteralPath $module).Hash
                 $receipt.artifactSha256 = (Get-FileHash -LiteralPath $staged).Hash
+                $receipt.build.artifacts = [ordered]@{ module = $receipt.moduleSha256; payload = $receipt.artifactSha256 }
+                $receipt.build.compiler, $receipt.build.linker = Get-GuestTools $id
                 if ($Verify) {
                     $receipt.stage = 'worker'
                     $compilerLog = "$($runPaths.logs)/test.log"

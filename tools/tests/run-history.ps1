@@ -125,6 +125,19 @@ try {
     $afterStale = New-RunId $staleTime @($testSubject)
     if ($afterStale -cne '2025-12-27_13-00-00_02') { throw "Stale claim was reused: $afterStale" }
 
+    # Retention drops day-old claims and keeps fresh and unrecognized files.
+    $claims = "$data/tmp/run-claims"
+    [void](Request-RunName '2025-12-27_13-00-09')
+    Set-Content -LiteralPath "$claims/notes.txt" -Value 'not a claim'
+    foreach ($name in '2025-12-27_13-00-00', 'notes.txt') {
+        (Get-Item -LiteralPath "$claims/$name").LastWriteTimeUtc = [DateTime]::UtcNow.AddDays(-2)
+    }
+    $trimmed = Invoke-RunRetention -DataRoot $data -Subjects $newSubject -CurrentRun $fixtureRuns[6]
+    if ($trimmed.ClaimsRemoved -ne 1 -or (Test-Path -LiteralPath "$claims/2025-12-27_13-00-00") -or
+        !(Test-Path -LiteralPath "$claims/2025-12-27_13-00-09") -or !(Test-Path -LiteralPath "$claims/notes.txt")) {
+        throw "Unexpected claim trimming: $($trimmed | ConvertTo-Json -Compress)"
+    }
+
     # Two processes ask for names in the same millisecond. No run folder exists, so only
     # the claim can keep them apart.
     $go = "$data/go"
