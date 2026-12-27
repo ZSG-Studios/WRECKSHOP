@@ -322,7 +322,8 @@ A value that cannot be read is stored as `missing:` with the reason. A build or
 test cannot pass without its compiler and artifact identities.
 
 `layout`, `build`, `test` and addon package receipts list their inputs and
-hashes. `stale` reports which retained results no longer match the checkout.
+hashes. `stale` reports which retained results no longer match the checkout and
+marks a receipt that did not pass.
 Matrix receipts hold no inputs of their own, so `stale` reports them as such;
 read their package results. `layout` counts expected, executed, passed and
 failed cases, `test` compares Cargo's test names by test binary and then the

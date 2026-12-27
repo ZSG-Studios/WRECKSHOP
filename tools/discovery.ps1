@@ -154,6 +154,11 @@ function Test-InventoryRecords([hashtable] $Inventory) {
             "inventory: duplicate record $kind $($group.Name)"
         }
     }
+    foreach ($package in $Inventory.Packages | Where-Object State -eq 'current') {
+        if ($package.Language -cnotin $Inventory.Languages) {
+            "inventory: unknown language $($package.Language) for package $($package.Id)"
+        }
+    }
     foreach ($suite in $Inventory.Suites) {
         $cases = @($suite.Cases) + @($suite.Pass) + @($suite.Refused) + @($suite.Control) | Where-Object { $_ }
         foreach ($group in $cases | Group-Object -CaseSensitive | Where-Object Count -gt 1) {
@@ -395,7 +400,7 @@ function Get-WorkspaceInputs {
 
 function Get-LayoutInputs([hashtable] $Inventory) {
     $Inventory.Files
-    'Cargo.toml', 'tools', 'game', 'addons', 'experiences', 'sdk', 'markdowns/plan/delivery.md'
+    'Cargo.toml', 'Cargo.lock', '.cargo', 'engine', 'tools', 'game', 'addons', 'experiences', 'sdk', 'markdowns/plan/delivery.md'
 }
 
 # The target check reads every source file outside engine/ and the programs built from all of them.
