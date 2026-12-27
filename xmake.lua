@@ -13,7 +13,7 @@ task("ws")
             {nil, "label", "kv", nil, "Run label"},
             {nil, "keep", "kv", nil, "Completed runs to keep"},
             {nil, "fetch", "k", nil, "Refresh upstream refs for comparison without merging"},
-            {nil, "command", "v", "list", "setup, doctor, list, build, test, run, catalog, addons, check, check-addon, website, layout, run-history, upstream, stale"},
+            {nil, "command", "v", "list", "setup, doctor, list, build, test, run, catalog, addons, check, check-addon, website, layout, run-history, upstream, target, stale"},
             {nil, "subject", "v", nil, "Addon ID, catalog selection or upstream project name"}
         }
     }
@@ -48,7 +48,7 @@ task("ws")
             os.execv("pwsh", argv)
             return
         end
-        if command == "upstream" or command == "run-history" then
+        if command == "upstream" or command == "run-history" or command == "target" then
             if option.get("offline") or option.get("rebuild") or option.get("language") or option.get("label") or option.get("keep") then
                 raise("Build options do not apply to " .. command)
             end

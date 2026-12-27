@@ -86,12 +86,9 @@ if ($Command -eq 'doctor') {
             $path = Join-Path $paths[$name] $packages[$name].Probe
             if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing $name. Run setup." }
         }
-        foreach ($file in 'bin/rustc.exe','bin/cargo.exe','bin/rustfmt.exe','lib/rustlib/wasm32-unknown-unknown/lib/libcore-*.rlib') {
-            if (!(Test-Path -Path "$rust/$file")) { throw "Missing Rust component $file. Run setup." }
-        }
-        foreach ($tool in 'dlltool','zig-cc','zig-cxx','zig-ar') {
-            if (!(Test-Path -LiteralPath "$data/tools/bin/$tool.exe")) { throw "Missing $tool. Run setup." }
-        }
+        . "$PSScriptRoot/windows/toolchain.ps1"
+        $findings = @(Get-ToolchainFindings)
+        if ($findings) { throw "$($findings -join "`n")`nRun setup." }
         Invoke-Compiler "$rust/bin/rustc.exe" --version
         Invoke-Compiler "$rust/bin/cargo.exe" --version
         Invoke-Compiler "$($paths.wasi)/bin/clang.exe" --version
