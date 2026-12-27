@@ -378,7 +378,7 @@ $sourceCases = [ordered]@{
         }
         Assert-Findings $answers (@('Drop --%. PowerShell would pass on the rest of the line unread.') * 3) }
     'planted-git' = { param($copy)
-        # The check before Cargo reads neither the Zig nor the Node folder, and both come before Git on Path.
+        # The check before Cargo reads neither the Zig nor the Node folder.
         [void](New-Toolchain $copy)
         $marker = [IO.Path]::GetFullPath("$copy/ran.txt")
         foreach ($folder in $paths.zig, $paths.node) {
@@ -389,10 +389,33 @@ $sourceCases = [ordered]@{
         # Addon builds hash the engine inside the same environment.
         $tools = "$copy/tree/tools"
         pwsh -NoProfile -Command ". '$tools/discovery.ps1'; . '$tools/workspace.ps1'; Invoke-InWorkspace { Get-TreeIdentity '$root' '.cargo' }" | Out-Null
-        if ($LASTEXITCODE -or (Test-Path -LiteralPath $marker)) { throw 'The engine hash started the planted git.' }
-        # The control: by name alone, the planted one wins.
-        pwsh -NoProfile -Command ". '$tools/workspace.ps1'; Invoke-InWorkspace { git --version }" | Out-Null
-        if (!(Test-Path -LiteralPath $marker)) { throw 'The planted git is not first on Path.' } }
+        if ($LASTEXITCODE -or (Test-Path -LiteralPath $marker)) { throw 'The engine hash started the planted git.' } }
+    'planted-git-by-name' = { param($copy)
+        # Wasmtime's build scripts ask for git by name, so Windows looks it up on Path.
+        [void](New-Toolchain $copy)
+        $planted = foreach ($folder in "$data/tools/bin", "$rust/bin", $paths.zig, $paths.node) {
+            [IO.Path]::GetFullPath("$copy/tree/$([IO.Path]::GetRelativePath($root, $folder))/git.exe")
+        }
+        foreach ($file in $planted) { Add-File $file }
+        $where = "$([Environment]::SystemDirectory)/where.exe"
+        $found = @(pwsh -NoProfile -Command ". '$copy/tree/tools/workspace.ps1'; Invoke-InWorkspace { & '$where' git }" |
+            ForEach-Object { [IO.Path]::GetFullPath($_) })
+        Assert-Findings $found[0] $gitProgram
+        # The control: the lookup does see every planted one, only later.
+        Assert-Findings @($planted | Where-Object { $_ -notin $found }) @() }
+    'git-in-shared-folder' = { param($copy)
+        Edit-Tooling "$copy/tree" 'tools/cargo.ps1' 'throw' 'throw'
+        Add-File "$copy/shims/git.cmd"
+        $folder = [IO.Path]::GetFullPath("$copy/shims")
+        $pinned = 'cargo.exe', 'rustc.exe', 'zig.exe', 'node.exe', 'xmake.exe', 'clang.exe', 'dotnet.exe', 'zig.cmd'
+        $script = "`$env:Path = '$folder;' + `$env:Path; . '$copy/tree/tools/workspace.ps1'
+            foreach (`$name in '', '$($pinned -join "', '")') {
+                if (`$name) { [IO.File]::WriteAllText('$folder/' + `$name, '') }
+                try { Invoke-InWorkspace { 'ran' } } catch { `$_.Exception.Message }
+                if (`$name) { [IO.File]::Delete('$folder/' + `$name) }
+            }"
+        Assert-Findings @(pwsh -NoProfile -Command $script) (@('ran') + @($pinned | ForEach-Object {
+            "$folder holds $_ beside git, which would run before the pinned tools. Put a folder with only Git first on Path." })) }
 
     'compile-recorded' = { param($copy)
         [void](New-Toolchain $copy)
