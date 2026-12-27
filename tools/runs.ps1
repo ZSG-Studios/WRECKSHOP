@@ -150,6 +150,8 @@ function Write-RunReceipt($RunPaths, $Receipt) {
     if (Test-Path -LiteralPath $RunPaths.testing -PathType Container) {
         $Receipt.testing = Get-RunRelativePath $RunPaths.validation $RunPaths.testing
     }
-    $Receipt | ConvertTo-Json -Depth 8 |
-        Set-Content -LiteralPath "$($RunPaths.validation)/result.json" -Encoding utf8
+    # Written beside the receipt and renamed over it, so a stopped run cannot cut one off.
+    $final = "$($RunPaths.validation)/result.json"
+    $Receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath "$final.tmp" -Encoding utf8
+    [IO.File]::Move("$final.tmp", $final, $true)
 }

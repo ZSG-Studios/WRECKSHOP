@@ -5,6 +5,7 @@ $ErrorActionPreference = 'Stop'
 $toolsDirectory = Split-Path -Parent $PSScriptRoot
 $root = Split-Path -Parent $toolsDirectory
 . "$toolsDirectory/consumers.ps1"
+. "$toolsDirectory/workspace.ps1"
 
 $problems = @(Compare-Consumers $root (Get-ConsumerList) (Get-Inventory))
 if ($problems) { throw "R0 findings:`n$($problems -join "`n")" }
@@ -61,7 +62,7 @@ function New-Module([string[]] $Names) {
 function New-Result([string] $Copy, [string] $Check) {
     $paths = 'Cargo.lock', 'addons', 'game', 'sdk', 'tools'
     $name = "markdowns/result-$Check.json"
-    @{ subject = 'workspace/consumers-built'; checks = @($Check); inputPaths = $paths
+    @{ subject = 'workspace/consumers-built'; result = 'pass'; checks = @($Check); inputPaths = $paths
         inputs = Get-InputHashes $Copy $paths; expected = Get-ExpectedHash (Get-ConsumerList) } | ConvertTo-Json | Set-Content -LiteralPath "$Copy/$name"
     return $name
 }
@@ -325,6 +326,56 @@ $cases = [ordered]@{
     'fault-19-wreck-export' = { param($copy, $list)
         Assert-Findings (Compare-BuiltExports 'bad' (New-Module ($list.Names.Exports.direct + 'wreck_buffer')) 'direct' $list) `
             'consumers: bad exports egp_buffer, egp_exchange, memory, wreck_buffer' }
+    # Server's recheck, F1 to F4.
+    'commented-anchor' = { param($copy, $list)
+        $vectors = "$copy/game/runtime/addon-worker/src/check.rs"
+        $start = 'let reply = [48, 2, 17, 3, 41, 7, neg, x, 16, 3, 1, 0];'
+        # A nested comment, which an unnested match would end early.
+        Edit-File $vectors $start "/* /* */ $start */"
+        Edit-File "$copy/tools/addons/scripts.ps1" "'--target=wasm32-wasip1', '-mexec-model=reactor'" `
+            "# '--target=wasm32-wasip1', '-mexec-model=reactor'`n"
+        Edit-File "$copy/sdk/runtimes/dotnet/reactor.c" 'API(egp_exchange)' '// API(egp_exchange)'
+        Edit-File "$copy/sdk/runtimes/dotnet/framework.s" '.globl core_image' '# .globl core_image'
+        Assert-Findings (Get-Findings $copy $list) @(
+            'consumers: shim symbol core_image is gone from sdk/runtimes/dotnet/framework.s'
+            'consumers: worker vector: move and contact reply is gone from game/runtime/addon-worker/src/check.rs'
+            'consumers: script reactor build is gone from tools/addons/scripts.ps1'
+            'consumers: shim export exchange is gone from sdk/runtimes/dotnet/reactor.c') }
+    'scope-narrowed' = { param($copy, $list)
+        $changed = 'consumers: the search scope differs from the one the check holds'
+        $edits = @(
+            { param($l) $l.Names.Search = 'movement|egp' }
+            { param($l) $l.Excluded += @{ Path = 'tools/'; Reason = 'x' } }
+            { param($l) $l.Consumers += @{ Id = 'D99'; Path = 'tools/'; Disposition = 'keep'; Note = 'x' } }
+            { param($l) $l.AdapterFolders = @() })
+        foreach ($edit in $edits) {
+            $narrowed = Get-ConsumerList
+            & $edit $narrowed
+            if ($changed -cnotin @(Get-Findings $copy $narrowed)) { throw "scope edit passed: $edit" }
+        } }
+    'bad-message-weakened' = { param($copy, $list)
+        $list.BadModules[0].Message = ''
+        $list.BadModules[1].Message = 'module'
+        Assert-Findings (Get-Findings $copy $list) @(
+            "consumers: bad module message changed: $($list.BadModules[0].Id)"
+            "consumers: bad module message changed: $($list.BadModules[1].Id)") }
+    'failed-receipt' = { param($copy, $list)
+        $row = $list.Heavy | Where-Object Id -ceq 'exports-built'
+        $row.State = 'passed'
+        $row.Result = New-Result $copy 'exports-built'
+        Edit-File "$copy/$($row.Result)" '"result": "pass"' '"result": "fail"'
+        Assert-Findings (Get-Findings $copy $list) "consumers: exports-built names a result that did not pass: $($row.Result)"
+        Set-Content -LiteralPath "$copy/$($row.Result)" -Value '{ "subject": "work'
+        Assert-Findings (Get-Findings $copy $list) "consumers: exports-built names an unreadable result: $($row.Result)" }
+    'hung-program' = { param($copy, $list)
+        $shell = (Get-Process -Id $PID).Path
+        $found = @(Test-Refusal 'x' 'bad tag' $shell @('-NoProfile', '-c', 'Start-Sleep 60') 3)
+        if ($found.Count -ne 1 -or $found[0] -cnotmatch '^consumers: x failed for another reason: .*did not finish within 3 seconds') {
+            throw "a hung program gave: $found"
+        }
+        # The built checks start no program outside that limit.
+        $direct = Select-String -LiteralPath "$copy/tools/tests/consumers-built.ps1" -Pattern '&\s+\$(worker|program|tool)\b'
+        if ($direct) { throw "consumers-built calls a program without a limit: $($direct.Line)" } }
     'fault-20-no-memory' = { param($copy, $list)
         Assert-Findings (Compare-BuiltExports 'bad' (New-Module 'egp_buffer', 'egp_exchange') 'direct' $list) `
             'consumers: bad exports egp_buffer, egp_exchange' }

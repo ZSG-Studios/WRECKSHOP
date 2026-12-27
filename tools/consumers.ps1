@@ -21,7 +21,18 @@ $frozenAdapters = @{
     'tools/addons/dotnet/bindings.ps1' = 'keep'
     'tools/addons/dotnet/bindings.proj' = 'keep'
 }
-$requiredBadModules = 'wrong-magic', 'truncated', 'framework-byte', 'export-renamed', 'memory-renamed', 'import-renamed', 'import-module'
+# The word each damaged module's refusal must hold. An empty one would accept any refusal.
+$frozenBadModules = [ordered]@{
+    'wrong-magic' = 'not a core Wasm module'
+    'truncated' = 'invalid module'
+    'framework-byte' = 'framework segment'
+    'export-renamed' = '{Symbol}_managed_tocks'
+    'memory-renamed' = 'memorz'
+    'import-renamed' = 'proc_exix'
+    'import-module' = 'wasi_snapshot_preview9'
+}
+# SHA-256 over what the search covers: its terms, exclusions, adapter folders and folder rows.
+$scopeHash = 'D7F139508BF3702284397B78B1DC31D58702383F1DD22641D57E04E7B2D42027'
 $requiredChecks = 'artifacts-current', 'exports-built', 'no-build-paths', 'startup-catalog', 'startup-worker', 'adapter-bytes', 'validator-refuses'
 # SHA-256 over every anchor's What, File and Text. Changing an anchor changes it here too.
 $anchorHash = '09412898CBCCB5E79C355A9F14D0C60E5BF93246A853F9D8988CB953C139F9A5'
@@ -68,7 +79,7 @@ function Test-Consumers([string] $Root, [hashtable] $List, [hashtable] $Inventor
             "consumers: no disposition for $($row.Path)"
         }
         if (!(Test-Path -LiteralPath "$Root/$($row.Path)")) { "consumers: listed path is gone: $($row.Path)" }
-        elseif ($row.Holds -and (Get-Content -LiteralPath "$Root/$($row.Path)" -Raw) -cnotmatch [regex]::Escape($row.Holds)) {
+        elseif ($row.Holds -and (Get-Code "$Root/$($row.Path)") -cnotmatch [regex]::Escape($row.Holds)) {
             "consumers: $($row.Path) no longer holds $($row.Holds)"
         }
     }
@@ -86,7 +97,9 @@ function Test-Consumers([string] $Root, [hashtable] $List, [hashtable] $Inventor
 function Test-Result([string] $Root, [hashtable] $List, [string] $Check, [string] $Path, [string] $Name) {
     if (!$Path) { return "consumers: $Name names no result" }
     if (!(Test-Path -LiteralPath "$Root/$Path" -PathType Leaf)) { return "consumers: $Name names a missing result: $Path" }
-    $receipt = Get-Content -LiteralPath "$Root/$Path" -Raw | ConvertFrom-Json
+    try { $receipt = Get-Content -LiteralPath "$Root/$Path" -Raw | ConvertFrom-Json -ErrorAction Stop }
+    catch { return "consumers: $Name names an unreadable result: $Path" }
+    if ($receipt.result -cne 'pass') { return "consumers: $Name names a result that did not pass: $Path" }
     if ($receipt.subject -cne 'workspace/consumers-built' -or $Check -cnotin @($receipt.checks)) {
         return "consumers: $Name names a result that did not pass $Check"
     }
@@ -131,7 +144,7 @@ function Test-Adapters([string] $Root, [hashtable] $List, [string[]] $Files) {
         elseif ($frozenAdapters[$name] -cne $decision) { "consumers: adapter decision, owner or state changed: $name" }
         $exists = Test-Path -LiteralPath "$Root/$($row.Path)" -PathType Leaf
         if ($row.Part -and $exists) {
-            $exists = (Get-Content -LiteralPath "$Root/$($row.Path)" -Raw) -cmatch "function $([regex]::Escape($row.Part))\b"
+            $exists = (Get-Code "$Root/$($row.Path)") -cmatch "function $([regex]::Escape($row.Part))\b"
         }
         switch -CaseSensitive ($row.Decision) {
             'shim' { if (!$row.Serves) { "consumers: shim names nothing it serves: $name" }; if (!$exists) { "consumers: adapter is gone: $name" } }
@@ -152,7 +165,12 @@ function Test-Adapters([string] $Root, [hashtable] $List, [string[]] $Files) {
     }
     foreach ($name in $frozenAdapters.Keys) { if ($name -cnotin $names) { "consumers: frozen adapter has no decision: $name" } }
     foreach ($id in $requiredChecks) { if ($id -cnotin $List.Heavy.Id) { "consumers: missing closing check $id" } }
-    foreach ($id in $requiredBadModules) { if ($id -cnotin $List.BadModules.Id) { "consumers: missing bad module $id" } }
+    foreach ($id in $frozenBadModules.Keys) {
+        $bad = @($List.BadModules | Where-Object Id -ceq $id)
+        if (!$bad) { "consumers: missing bad module $id" }
+        elseif ($bad.Count -ne 1 -or $bad[0].Message -cne $frozenBadModules[$id]) { "consumers: bad module message changed: $id" }
+    }
+    foreach ($id in $List.BadModules.Id) { if (!$frozenBadModules.Contains($id)) { "consumers: bad module is not frozen: $id" } }
     foreach ($check in $List.Heavy) {
         if ($check.State -ceq 'passed') { Test-Result $Root $List $check.Id $check.Result $check.Id }
         elseif ($check.State -cne 'not run') { "consumers: unknown state of $($check.Id)" }
@@ -185,6 +203,51 @@ function Compare-Names([string[]] $Found, [string[]] $Listed, [string] $What, [s
     foreach ($name in $Listed) { if ($name -cnotin $Found) { "consumers: listed $What is not in ${Where}: $name" } }
 }
 
+function Get-ScopeHash([hashtable] $List) {
+    $folders = @($List.Consumers.Path) + @($List.Adapters.Path) | Where-Object { $_ -and $_.EndsWith('/') } | Sort-Object -CaseSensitive
+    $text = @(
+        "search $($List.Names.Search)"
+        "symbol $($List.Names.SymbolPattern)"
+        "excluded $(@($List.Excluded.Path | Sort-Object -CaseSensitive) -join ',')"
+        "adapter folders $(@($List.AdapterFolders | Sort-Object -CaseSensitive) -join ',')"
+        "folder rows $($folders -join ',')"
+    ) -join "`n"
+    return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($text)))
+}
+
+# A source without its comments, so that commented-out code satisfies nothing. Strings are
+# matched first and kept, since they may hold comment marks.
+function Get-Code([string] $Path) {
+    $text = [string](Get-Content -LiteralPath $Path -Raw)
+    $line = '//[^\n]*'
+    $block = '/\*[\s\S]*?\*/'
+    $strings = '"(?:\\[\s\S]|[^"\\])*"', '''(?:\\.|[^''\\\n])'''
+    switch -Regex ([IO.Path]::GetExtension($Path)) {
+        '^\.rs$' {
+            $strings = @('r(?<hash>#*)"[\s\S]*?"\k<hash>') + $strings
+            # Rust block comments nest.
+            $block = '/\*(?>/\*(?<depth>)|\*/(?<-depth>)|(?!/\*|\*/)[\s\S])*(?(depth)(?!))\*/'
+        }
+        '^\.cs$' { $strings = @('@"(?:""|[^"])*"') + $strings }
+        '^\.(c|h|cpp|mjs|js)$' { }
+        '^\.s$' { $line = '(?:#|//)[^\n]*' }
+        '^\.ps(d|m)?1$' {
+            $strings = '@"\r?\n[\s\S]*?\n"@', '@''\r?\n[\s\S]*?\n''@', '"(?:`[\s\S]|""|[^"`])*"', '''(?:''''|[^''])*'''
+            $line = '(?<![^\s;(){}|,=])#[^\n]*'
+            $block = '<#[\s\S]*?#>'
+        }
+        '^\.toml$' { $strings = '"(?:\\.|[^"\\\n])*"', '''[^''\n]*'''; $line = '#[^\n]*'; $block = '(?!)' }
+        '^\.(lua|luau)$' {
+            $strings = '"(?:\\.|[^"\\\n])*"', '''(?:\\.|[^''\\\n])*''', '\[(?<level>=*)\[[\s\S]*?\]\k<level>\]'
+            $line = '--(?!\[=*\[)[^\n]*'
+            $block = '--\[(?<mark>=*)\[[\s\S]*?\]\k<mark>\]'
+        }
+        default { return $text }
+    }
+    $pattern = "(?<comment>$block|$line)|(?<string>$($strings -join '|'))"
+    return [regex]::Replace($text, $pattern, { param($match) $match.Groups['comment'].Success ? ' ' : $match.Value })
+}
+
 # Entry points, startup paths, names and worker vectors, read from the sources that hold them.
 function Test-Anchors([string] $Root, [hashtable] $List) {
     if ((Get-AnchorHash $List) -cne $anchorHash) { 'consumers: the anchor list differs from the one the check holds' }
@@ -192,7 +255,7 @@ function Test-Anchors([string] $Root, [hashtable] $List) {
     foreach ($anchor in $List.Anchors) {
         $file = "$Root/$($anchor.File)"
         if (!$text.ContainsKey($file)) {
-            $text[$file] = (Test-Path -LiteralPath $file) ? ((Get-Content -LiteralPath $file -Raw) -replace '\s') : ''
+            $text[$file] = (Test-Path -LiteralPath $file) ? ((Get-Code $file) -replace '\s') : ''
         }
         if (!$text[$file].Contains((Expand-Name $anchor.Text $List) -replace '\s', [StringComparison]::Ordinal)) {
             "consumers: $($anchor.What) is gone from $($anchor.File)"
@@ -202,21 +265,21 @@ function Test-Anchors([string] $Root, [hashtable] $List) {
 
 function Test-Surfaces([string] $Root, [hashtable] $List) {
     $constant = [regex]::Escape($List.Names.Constant)
-    $abi = [string](Get-Content -LiteralPath "$Root/sdk/abi/abi.h" -Raw)
+    $abi = Get-Code "$Root/sdk/abi/abi.h"
     Compare-Names @([regex]::Matches($abi, "\b${constant}_([A-Z0-9_]+)\s*=\s*(\d+)") |
         ForEach-Object { "$($_.Groups[1].Value)=$($_.Groups[2].Value)" }) $List.Constants 'constant' 'sdk/abi/abi.h'
 
-    $reactor = [string](Get-Content -LiteralPath "$Root/sdk/runtimes/dotnet/reactor.c" -Raw)
+    $reactor = Get-Code "$Root/sdk/runtimes/dotnet/reactor.c"
     Compare-Names @([regex]::Matches($reactor, 'resolve\(bridge,\s*"(\w+)",\s*(\d+),\s*MONO_TYPE_(\w+)') |
         ForEach-Object { "$($_.Groups[1].Value) $($_.Groups[2].Value) $($_.Groups[3].Value -ceq 'I4' ? 'int' : $_.Groups[3].Value.ToLowerInvariant())" }) `
         $List.Bridge 'Bridge method' 'sdk/runtimes/dotnet/reactor.c'
-    $bridge = [string](Get-Content -LiteralPath "$Root/sdk/languages/csharp/Bridge.cs" -Raw)
+    $bridge = Get-Code "$Root/sdk/languages/csharp/Bridge.cs"
     Compare-Names @([regex]::Matches($bridge, 'public static (int|void) (\w+)\(([^)]*)\)') | ForEach-Object {
             "$($_.Groups[2].Value) $($_.Groups[3].Value ? $_.Groups[3].Value.Split(',').Count : 0) $($_.Groups[1].Value)" }) `
         $List.Bridge 'Bridge method' 'sdk/languages/csharp/Bridge.cs'
 
     # wasi.rs supplies the Luau imports, returns, then adds the .NET ones.
-    $wasi = [string](Get-Content -LiteralPath "$Root/game/runtime/addon-worker/src/check/wasi.rs" -Raw)
+    $wasi = Get-Code "$Root/game/runtime/addon-worker/src/check/wasi.rs"
     $start = $wasi.IndexOf('pub(super) fn attach', [StringComparison]::Ordinal)
     $parts = @($wasi.Substring([Math]::Max($start, 0)) -split 'if profile == Profile::Luau \{')
     $profiles = 'luau', 'dotnet'
@@ -329,6 +392,7 @@ function Compare-Consumers([string] $Root, [hashtable] $List, [hashtable] $Inven
     $Root = [IO.Path]::GetFullPath($Root)
     $files = @(Get-CheckoutFiles $Root)
     if (!$files) { return 'consumers: the checkout lists no files' }
+    if ((Get-ScopeHash $List) -cne $scopeHash) { 'consumers: the search scope differs from the one the check holds' }
     Test-Consumers $Root $List $Inventory $files
     Test-Adapters $Root $List $files
     Test-Exports $Root $List $files

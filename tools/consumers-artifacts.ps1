@@ -1,11 +1,31 @@
 #Requires -Version 7.2
 # R0 checks on built files. A named result hashes this file, so a change here stales it.
 
+# A hung guest or program fails its check instead of stalling the run.
+$programSeconds = 600
+
+# One program call under that limit, through Invoke-Bounded from workspace.ps1.
+function Invoke-Captured([string] $Executable, [string[]] $Arguments, [int] $Seconds = $programSeconds) {
+    $compilerLog = [IO.Path]::GetTempFileName()
+    $receipt = $null
+    try {
+        $failure = $null
+        try { Invoke-Bounded $Seconds $Executable $Arguments | Out-Null } catch { $failure = $_.Exception.Message }
+        # The first line of the log is the command itself.
+        $output = @(Get-Content -LiteralPath $compilerLog | Select-Object -Skip 1)
+        return @{ Failure = $failure; Output = $output }
+    } finally { Remove-Item -LiteralPath $compilerLog -Force }
+}
+
 # A nonzero exit counts as a refusal only with the expected message.
-function Test-Refusal([string] $Name, [string] $Message, [string] $Executable, [string[]] $Arguments) {
-    $output = (& $Executable @Arguments 2>&1 | Out-String)
-    if (!$LASTEXITCODE) { "consumers: $Name was accepted" }
-    elseif (!$output.Contains($Message, [StringComparison]::Ordinal)) { "consumers: $Name failed for another reason: $($output.Trim())" }
+function Test-Refusal([string] $Name, [string] $Message, [string] $Executable, [string[]] $Arguments,
+    [int] $Seconds = $programSeconds) {
+    $run = Invoke-Captured $Executable $Arguments $Seconds
+    $output = ($run.Output | Out-String).Trim()
+    if (!$run.Failure) { "consumers: $Name was accepted" }
+    elseif ($run.Failure.Contains('did not finish within') -or !$output.Contains($Message, [StringComparison]::Ordinal)) {
+        "consumers: $Name failed for another reason: $($output ? $output : $run.Failure)"
+    }
 }
 
 # Export names of a core Wasm module, read from its export section.

@@ -69,16 +69,16 @@ Write-Check 'no-build-paths' $(
 )
 
 Write-Check 'startup-catalog' $(
-    $catalog = @(& $program --catalog)
-    if ($LASTEXITCODE -or ($catalog -join "`n") -cne ($inventory.Catalog -join "`n")) { 'consumers: --catalog differs' }
+    $run = Invoke-Captured $program @('--catalog')
+    if ($run.Failure -or ($run.Output -join "`n").Trim() -cne ($inventory.Catalog -join "`n")) { 'consumers: --catalog differs' }
     Test-Refusal 'an absent selector' 'unknown builtin' $program @('--catalog', 'movement-absent')
 )
 
 Write-Check 'startup-worker' $(
     foreach ($product in $products) {
         $arguments = @('--check-addon', $product.Profile) + @($(if (!$product.Direct) { $product.Module }))
-        & $worker @arguments $product.Payload | Out-Null
-        if ($LASTEXITCODE) { "consumers: worker refused movement-$($product.Language)" }
+        $run = Invoke-Captured $worker ($arguments + $product.Payload)
+        if ($run.Failure) { "consumers: worker refused movement-$($product.Language): $($run.Failure)" }
         # Control: a damaged first byte, refused while loading.
         $bytes = [IO.File]::ReadAllBytes($product.Payload)
         $bytes[0] = $bytes[0] -bxor 0xFF
@@ -119,8 +119,8 @@ Write-Check 'validator-refuses' $(
             if ($Offline) { $cargo += '--offline' }
             Invoke-Compiler "$rust/bin/cargo.exe" @cargo
         }
-        & $tool check-image $dotnet.Module $framework | Out-Null
-        if ($LASTEXITCODE) { 'consumers: the validator refused the built module' }
+        $run = Invoke-Captured $tool @('check-image', $dotnet.Module, $framework)
+        if ($run.Failure) { "consumers: the validator refused the built module: $($run.Failure)" }
         $bytes = [IO.File]::ReadAllBytes($dotnet.Module)
         foreach ($bad in $list.BadModules) {
             $file = "$scratch/$($bad.Id).wasm"

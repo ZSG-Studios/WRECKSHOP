@@ -74,9 +74,13 @@ if ($Command -eq 'stale') {
         foreach ($run in Get-ChildItem -LiteralPath "$data/validation/$subject" -Directory -ErrorAction SilentlyContinue) {
             $file = "$($run.FullName)/result.json"
             if (!(Test-Path -LiteralPath $file -PathType Leaf)) { Write-Output "$subject/$($run.Name) stale: no receipt"; continue }
-            $receipt = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json
-            $failure = if ($receipt.result -cne 'pass') { ", receipt result $($receipt.result)" }
-            Write-Output "$subject/$($run.Name) $(Get-ReceiptState $root $inventory $receipt)$failure"
+            # One broken receipt must not hide the rest.
+            try {
+                $receipt = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json -ErrorAction Stop
+                if (!$receipt.result) { throw 'no result' }
+                $failure = if ($receipt.result -cne 'pass') { ", receipt result $($receipt.result)" }
+                Write-Output "$subject/$($run.Name) $(Get-ReceiptState $root $inventory $receipt)$failure"
+            } catch { Write-Output "$subject/$($run.Name) invalid: the receipt cannot be read" }
         }
     }
     return
