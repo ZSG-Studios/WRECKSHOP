@@ -4,7 +4,8 @@ $ErrorActionPreference = 'Stop'
 if (!$IsWindows -or [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64') {
     throw 'The portable Xmake bootstrap targets Windows x64.'
 }
-$taskArgs = $args
+# PowerShell parses unquoted comma-separated values as a nested array.
+$taskArgs = @(foreach ($arg in $args) { $arg -join ',' })
 $Offline = $taskArgs -contains '--offline'
 . "$PSScriptRoot/windows/archives.ps1"
 . "$PSScriptRoot/workspace.ps1"

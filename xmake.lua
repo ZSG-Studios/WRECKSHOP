@@ -12,8 +12,8 @@ task("ws")
             {nil, "label", "kv", nil, "Run label"},
             {nil, "keep", "kv", nil, "Completed runs to keep"},
             {nil, "fetch", "k", nil, "Refresh upstream refs for comparison without merging"},
-            {nil, "command", "v", "list", "setup, doctor, list, build, test, addons, check, check-addon, website, layout, run-history, upstream"},
-            {nil, "subject", "v", nil, "Addon ID for check-addon or project name for upstream"}
+            {nil, "command", "v", "list", "setup, doctor, list, build, test, run, catalog, addons, check, check-addon, website, layout, run-history, upstream"},
+            {nil, "subject", "v", nil, "Addon ID, catalog selection or upstream project name"}
         }
     }
     on_run(function ()
@@ -23,6 +23,22 @@ task("ws")
         local argv = {"-NoProfile", "-File"}
         if option.get("fetch") and command ~= "upstream" then
             raise("--fetch applies only to upstream")
+        end
+        if command == "run" or command == "catalog" then
+            if option.get("rebuild") or option.get("language") or option.get("label") or option.get("keep") then
+                raise("Only --offline is supported for " .. command)
+            end
+            argv = {"-NoProfile", "-File", path.join(tools, "cargo.ps1"), "run", "--locked", "-p", "wreckshop"}
+            if option.get("offline") then table.insert(argv, "--offline") end
+            if command == "catalog" then
+                table.insert(argv, "--")
+                table.insert(argv, "--catalog")
+                if subject then table.insert(argv, subject) end
+            elseif subject then
+                raise("run takes no subject")
+            end
+            os.execv("pwsh", argv)
+            return
         end
         if command == "upstream" or command == "layout" or command == "run-history" then
             if option.get("offline") or option.get("rebuild") or option.get("language") or option.get("label") or option.get("keep") then
