@@ -168,6 +168,11 @@ Naming it also adds `lightyear_inputs` to `lightyear`, which turns on its
 The first run of A lacked the feature: `lightyear_inputs` did not compile and
 none of the tests ran. The command was at fault, not the source.
 
+**A does not test the game's own feature set.** The game takes `lightyear` with
+its defaults, `netcode` and `udp`, and pulls in no input crate. A selects 25
+packages at once and resolves a larger, unified set. Check the game's set through
+the game's own build and tests.
+
 Command B needs the [test crate patch](#local-patches). Expect 204 tests run and
 5 ignored.
 
