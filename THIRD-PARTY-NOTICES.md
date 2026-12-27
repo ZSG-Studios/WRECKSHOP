@@ -75,7 +75,8 @@ These carry their own notices in the named files. Keep them in place.
 These are the origins a keyword search of the engine source found. It is not a
 complete list: code copied without a comment, or with wording the search did not
 look for, is not here. Terms were read at the revision the comment cites, or else
-at the revision in the download table below.
+at the revision in the download table below. One differs: the `wasm-tools` text
+was read at `c42b6f1e`, while `single_inst_module.rs` cites `6c127a6`.
 
 | Path under `engine/` | Origin | License and text |
 | --- | --- | --- |
@@ -127,9 +128,10 @@ at the revision in the download table below.
 | `wasmtime/cranelift/codegen/src/isa/x64/lower.isle`, one conversion sequence | LLVM | [Apache-2.0 WITH LLVM-exception](LICENSES/third-party/llvm-compiler-rt-LICENSE.txt) |
 | `wasmtime/cranelift/control/src/chaos.rs` | Documentation example of [rust-fuzz/arbitrary](https://github.com/rust-fuzz/arbitrary) | [MIT](LICENSES/third-party/adapted/arbitrary-LICENSE-MIT.txt) or Apache-2.0 |
 | `wasmtime/crates/fuzzing/src/generators/single_inst_module.rs` | `wasm-smith`, [bytecodealliance/wasm-tools](https://github.com/bytecodealliance/wasm-tools) | [MIT](LICENSES/third-party/adapted/wasm-tools-LICENSE-MIT.txt) or Apache-2.0 |
-| `wasmtime/crates/wasmtime/src/runtime/vm/parking_spot.rs`, tests | [Amanieu/parking_lot](https://github.com/Amanieu/parking_lot) | [MIT](LICENSES/third-party/adapted/parking-lot-LICENSE-MIT.txt) or Apache-2.0 |
+| `wasmtime/crates/wasmtime/src/runtime/vm/parking_spot.rs` | A simplified version of `parking_lot_core` from [Amanieu/parking_lot](https://github.com/Amanieu/parking_lot) | [MIT](LICENSES/third-party/adapted/parking-lot-LICENSE-MIT.txt) or Apache-2.0 |
 | `wasmtime/crates/wasi/witx/p0` | Content derived from [NuxiNL/cloudabi](https://github.com/NuxiNL/cloudabi) | [BSD-2-Clause](LICENSES/third-party/adapted/cloudabi-LICENSE.txt) |
 | `wasmtime/examples/memory.c`, `multi.c` | Examples from [WebAssembly/wasm-c-api](https://github.com/WebAssembly/wasm-c-api) | [Apache-2.0](LICENSES/third-party/adapted/wasm-c-api-LICENSE.txt) |
+| `rapier/src/data/graph.rs`, `bevy/crates/bevy_ecs/src/schedule/graph/graph_map.rs`, `tarjan_scc.rs` | [petgraph/petgraph](https://github.com/petgraph/petgraph) | [MIT or Apache-2.0, petgraph in the Rust texts](LICENSES/third-party/rust-crates.txt) |
 
 #### Terms not confirmed
 
@@ -159,6 +161,7 @@ at the revision in the download table below.
 | `wasmtime/cranelift/codegen/src/isa/aarch64/spec/primitives.isle` | Arm architecture pseudocode | No license looked up |
 | `wasmtime/winch/codegen/src/isa/x64/masm.rs` | A SpiderMonkey instruction sequence is cited | Whether code was copied is not determined |
 | `wasmtime/crates/*/wit/deps` | WASI interface definitions vendored from WebAssembly repositories | No license file looked up |
+| `bevy/crates/bevy_pbr/src/render/fog.wesl`, fog formulas | "Fog formulas adapted from" Microsoft documentation, a catlikecoding tutorial and an iquilezles.org article | No license looked up |
 
 [Bevy's credits](engine/bevy/CREDITS.md) also name `hecs`, `legion_transform`,
 the `wgpu-rs` examples and `yaks` as adapted code.
@@ -2147,7 +2150,8 @@ Nothing was removed.
    It also needs the license texts of the C runtime linked into it, MinGW-w64
    today or LLVM after the planned move. The MinGW-w64 texts are not collected
    here. A distributed website
-   needs the texts of the npm code it includes, which are not collected here.
+   needs [website-bundle.txt](LICENSES/third-party/website-bundle.txt), which
+   holds the license texts of the code it includes.
 7. **Crates without a license file.** Some crates.io packages ship only a
    license name. [rust-crates.txt](LICENSES/third-party/rust-crates.txt) lists
    them at the top. Their copyright lines and texts are not collected.
