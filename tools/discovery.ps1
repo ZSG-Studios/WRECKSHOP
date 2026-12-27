@@ -194,12 +194,26 @@ function Test-Checks([string] $Root, [hashtable] $Inventory) {
     foreach ($row in $listed) { if ($row -cnotin $rows) { "inventory: unexpected check $row" } }
 }
 
+# Pin names against the hand-written list, so a pin left in or brought back is named.
+function Compare-Pins([string] $Root, [hashtable] $Inventory) {
+    $found = @{
+        'tools/windows/packages.psd1' = @((Import-PowerShellDataFile -LiteralPath "$Root/tools/windows/packages.psd1").Keys)
+        'tools/windows/rust.psd1' = @((Import-PowerShellDataFile -LiteralPath "$Root/tools/windows/rust.psd1").Components.Keys)
+    }
+    foreach ($file in $found.Keys) {
+        $expected = @($Inventory.Pins[$file])
+        foreach ($name in $found[$file]) { if ($name -cnotin $expected) { "inventory: unexpected pin $name in $file" } }
+        foreach ($name in $expected) { if ($name -cnotin $found[$file]) { "inventory: missing pin $name in $file" } }
+    }
+}
+
 # Returns every disagreement. An empty result means the checkout matches the inventory.
 function Compare-Inventory([string] $Root, [hashtable] $Inventory) {
     $Root = [IO.Path]::GetFullPath($Root)
     Test-InventoryRecords $Inventory
     Test-Commands $Root $Inventory
     Test-Checks $Root $Inventory
+    Compare-Pins $Root $Inventory
 
     $members = @(Get-CargoMembers $Root)
     $expected = @($Inventory.Members | Where-Object State -eq 'current')
@@ -386,7 +400,6 @@ function Get-AddonInputs([hashtable] $Record, [string] $Profile) {
             'tools/addons/direct.ps1'
             if ($Record.Language -in 'c', 'cpp') { 'sdk/abi' }
         }
-        'quickjs' { 'tools/addons/scripts.ps1', 'sdk/abi', 'sdk/runtimes/quickjs' }
         'luau' { 'tools/addons/scripts.ps1', 'sdk/abi', 'sdk/runtimes/luau' }
         'dotnet' { 'tools/addons/dotnet', 'sdk/abi', 'sdk/languages/csharp', 'sdk/runtimes/dotnet' }
     }

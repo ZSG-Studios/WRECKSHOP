@@ -14,7 +14,6 @@ const MIB: usize = 1024 * 1024;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Profile {
     Direct,
-    QuickJs,
     Luau,
     Dotnet,
 }
@@ -23,7 +22,7 @@ impl Profile {
     fn limits(self) -> (usize, u64) {
         match self {
             Self::Direct => (4 * MIB, 0),
-            Self::QuickJs | Self::Luau => (4 * MIB, 16 * 1024),
+            Self::Luau => (4 * MIB, 16 * 1024),
             Self::Dotnet => (64 * MIB, 4 * MIB as u64),
         }
     }
@@ -232,10 +231,9 @@ impl Fixture {
 pub(crate) fn run(args: &[OsString]) -> Result<()> {
     let profile = match args.first().and_then(|s| s.to_str()) {
         Some("direct") => Profile::Direct,
-        Some("quickjs") => Profile::QuickJs,
         Some("luau") => Profile::Luau,
         Some("dotnet") => Profile::Dotnet,
-        _ => bail!("expected direct, quickjs, luau or dotnet"),
+        _ => bail!("expected direct, luau or dotnet"),
     };
     ensure!(
         args.len() == if profile == Profile::Direct { 2 } else { 3 },
@@ -268,7 +266,7 @@ mod tests {
             (import "wasi_snapshot_preview1" "fd_close" (func (param i32) (result i32))))"#,
         );
         assert!(instantiate(&module, Profile::Direct).is_err());
-        assert!(instantiate(&module, Profile::QuickJs).is_ok());
+        assert!(instantiate(&module, Profile::Luau).is_ok());
     }
 
     #[test]
@@ -278,7 +276,6 @@ mod tests {
             (import "wasi_snapshot_preview1" "environ_get" (func (param i32 i32) (result i32))))"#,
         );
         assert!(instantiate(&module, Profile::Luau).is_err());
-        assert!(instantiate(&module, Profile::QuickJs).is_err());
         assert!(instantiate(&module, Profile::Dotnet).is_ok());
         let other = compile(r#"(module (import "env" "other" (func)))"#);
         assert!(instantiate(&other, Profile::Dotnet).is_err());

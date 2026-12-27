@@ -111,7 +111,7 @@ original caller has left. Never deliver a callback to a replacement instance.
 | Choose a relay · session service | Server, activation | Declare the WRECKSHOP relay, an independent provider or direct connections only. Read the path in use and its status. Guests open no socket and hold no relay credential. | Play through each provider, then stop the relay. Report it by name and leave direct play working. OPS-01 |
 | Protect a mode · fair-play service | Server, decide and publish | Declare valid ranges and rates, mark protected actions and report a suspicious event. Subscribe to permitted [findings](core.md#what-anti-cheat-covers) for this session and refuse or remove a player from it. Raw client scans, device data and platform-wide sanctions stay unavailable. | Break a declared rate and observe a refusal and one report. Repeat with a permitted accessibility input and no report. Another experience's findings stay hidden. FAIR-01 |
 | Assign voice channels · voice service | Server assigns, client presents | Assign players to declared team, radio or spatial channels. Read only permitted speaking and mute state. Guests receive no audio, transcript or microphone control. Player mute and block always win. | Change team with audio queued and hear nothing stale. Attempt to unmute a blocked player and observe a refusal. OPS-01 |
-| Draw random values · SDK over a host stream | Both, any gameplay callback | Open a declared stream and draw typed values. Follow the [random value rules](#random-values). | Replay, save mid-sequence and reject one reply. Compare draws in all eleven languages. N3, R4 |
+| Draw random values · SDK over a host stream | Both, any gameplay callback | Open a declared stream and draw typed values. Follow the [random value rules](#random-values). | Replay, save mid-sequence and reject one reply. Compare draws in all nine languages. N3, R4 |
 
 ### Random values
 
@@ -141,7 +141,7 @@ host call per value.
   Never use them for credentials, tokens or other security decisions.
 
 Compare the first 1,000 draws of each type with independently produced vectors
-in all eleven languages. Include both range ends, a zero-width range, counter
+in all nine languages. Include both range ends, a zero-width range, counter
 wrap refusal, save and restore between two draws and one rejected reply. As a
 control, a stream that advances after rejection must fail the comparison.
 
@@ -182,7 +182,7 @@ control, a stream that advances after rejection must fail the comparison.
    measured gain exceeds its crossing and copy cost. Give it a stable result
    order, declared cost and per-item errors. Leave game policy in the guest.
 5. Define a new public operation once in its [feature schema](abi.md#one-definition-per-feature).
-   Generate the C declarations, Rust records, eleven language bindings,
+   Generate the C declarations, Rust records, nine language bindings,
    editor completions, docs and examples together. Compare behavior with
    independently authored expectations and measure crossings, copies and
    latency before release.
@@ -198,7 +198,7 @@ Reuse one unchanged addon, such as the crane, in a second independently authored
 Compare package digests, outcomes, refusals and cleanup. Any platform edit,
 private Sandbox call or replacement native gameplay code fails the exercise.
 
-Keep this end-to-end proof alongside the [121 language and exercise pairs](acceptance.md#gameplay-editor-and-services).
+Keep this end-to-end proof alongside the [99 language and exercise pairs](acceptance.md#gameplay-editor-and-services).
 Apply [binding acceptance](abi.md#binding-acceptance) and the relevant row
 checks before advertising an operation on a target. Follow the existing
 [qualification order](delivery.md#qualification-order) and

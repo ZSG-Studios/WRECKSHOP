@@ -19,7 +19,14 @@
         @{ Id = 'server'; State = 'pending'; Subject = 'game/platform/server' }
     )
 
-    Languages = 'rust', 'c', 'cpp', 'zig', 'odin', 'c3', 'assemblyscript', 'csharp', 'luau', 'javascript', 'typescript'
+    Languages = 'rust', 'c', 'cpp', 'zig', 'odin', 'c3', 'assemblyscript', 'csharp', 'luau'
+
+    # Every pinned download by name, written by hand. A pin added, removed or renamed changes this list.
+    Pins = @{
+        'tools/windows/packages.psd1' = 'xmake', 'zig', 'odin', 'wasi', 'c3', 'node', 'asc', 'binaryen', 'long',
+            'dotnet', 'monowasi', 'monosdk', 'monotargets', 'luau', 'luauc'
+        'tools/windows/rust.psd1' = 'cargo', 'rustc', 'rustfmt', 'rust-std', 'rust-mingw', 'wasm-std'
+    }
 
     Packages = @(
         @{ Id = 'movement-rust'; Language = 'rust'; Path = 'addons/rust/movement'; Version = '0.1.0'; Shared = 'shared/src'; Suite = 'movement-abi-v2'; State = 'current'
@@ -41,10 +48,6 @@
            Assemblies = 'Egp.Addon.dll', 'Egp.Gameplay.dll', 'Egp.Managed.Sdk.dll' }
         @{ Id = 'movement-luau'; Language = 'luau'; Path = 'addons/luau/movement'; Version = '0.1.0'; Shared = 'shared/src'; Suite = 'movement-abi-v2'; State = 'current'
            Sources = @('addon.luau') }
-        @{ Id = 'movement-javascript'; Language = 'javascript'; Path = 'addons/javascript/movement'; Version = '0.1.0'; Shared = 'shared/src'; Suite = 'movement-abi-v2'; State = 'current'
-           Sources = @('addon.js') }
-        @{ Id = 'movement-typescript'; Language = 'typescript'; Path = 'addons/typescript/movement'; Version = '0.1.0'; Shared = 'shared/src'; Suite = 'movement-abi-v2'; State = 'current'
-           Sources = @('addon.ts', 'tsconfig.json') }
     )
 
     Experiences = @(
@@ -54,20 +57,20 @@
            Suite = 'startup'; Addons = @(); Client = @(); Server = @() }
     )
 
-    # --catalog stays these 12 lines. 'blank' is loaded from its folder, never listed here.
-    Catalog = 'movement', 'movement-assemblyscript', 'movement-c', 'movement-c3', 'movement-cpp', 'movement-csharp', 'movement-javascript', 'movement-luau', 'movement-odin', 'movement-rust', 'movement-typescript', 'movement-zig'
+    # --catalog stays these 10 lines. 'blank' is loaded from its folder, never listed here.
+    Catalog = 'movement', 'movement-assemblyscript', 'movement-c', 'movement-c3', 'movement-cpp', 'movement-csharp', 'movement-luau', 'movement-odin', 'movement-rust', 'movement-zig'
 
     Suites = @(
         # One case per package: the shared worker fixture. Client and server execution is later.
         @{ Id = 'movement-abi-v2'; State = 'current'; Runner = 'worker'; Abi = 2; Cases = @('shared-worker-fixture') }
         # Negative controls run by 'layout' (tools/tests/discovery.ps1).
-        @{ Id = 'discovery'; State = 'current'; Runner = 'script'; Cases = @('positive-control', 'extra-member-undeclared', 'extra-member-declared', 'missing-member', 'package-moved-declared', 'package-moved-undeclared', 'second-suite-declared', 'second-suite-undeclared', 'unknown-suite', 'missing-suite', 'missing-source', 'omitted-language', 'duplicate-package', 'duplicate-case', 'unreadable-manifest', 'changed-experience', 'pending-member-early', 'line-endings-fixed', 'large-disk-use', 'failed-receipt-exit-code', 'nested-checkout', 'unknown-addon-cli', 'member-single-quoted', 'member-path-dependency', 'member-renamed', 'empty-source', 'validation-extra-key', 'extra-source', 'extra-tests-file', 'duplicate-record', 'commands-drift', 'checks-drift', 'test-expected-run', 'test-listed-should-panic', 'test-ignored-extra', 'test-should-panic-extra', 'test-doc-extra', 'test-shared-name', 'test-total-mismatch', 'catalog-arguments', 'catalog-step-failure', 'receipt-missing-tool', 'check-missing-target', 'stale-report', 'diff-unicode-name', 'diff-git-failure', 'result-duplicate', 'result-missing', 'result-unexpected', 'result-none', 'changed-package-input', 'changed-shared-input', 'unrelated-change', 'runtime-key-refresh', 'unknown-package-language', 'layout-inputs-stale', 'stale-failed-receipt', 'catalog-nonzero-exit') }
+        @{ Id = 'discovery'; State = 'current'; Runner = 'script'; Cases = @('positive-control', 'extra-member-undeclared', 'extra-member-declared', 'missing-member', 'package-moved-declared', 'package-moved-undeclared', 'second-suite-declared', 'second-suite-undeclared', 'unknown-suite', 'missing-suite', 'missing-source', 'omitted-language', 'duplicate-package', 'duplicate-case', 'unreadable-manifest', 'changed-experience', 'pending-member-early', 'pin-unknown', 'pin-renamed', 'line-endings-fixed', 'large-disk-use', 'failed-receipt-exit-code', 'nested-checkout', 'unknown-addon-cli', 'removed-language', 'member-single-quoted', 'member-path-dependency', 'member-renamed', 'empty-source', 'validation-extra-key', 'extra-source', 'extra-tests-file', 'duplicate-record', 'commands-drift', 'checks-drift', 'test-expected-run', 'test-listed-should-panic', 'test-ignored-extra', 'test-should-panic-extra', 'test-doc-extra', 'test-shared-name', 'test-total-mismatch', 'catalog-arguments', 'catalog-step-failure', 'receipt-missing-tool', 'check-missing-target', 'stale-report', 'diff-unicode-name', 'diff-git-failure', 'result-duplicate', 'result-missing', 'result-unexpected', 'result-none', 'changed-package-input', 'changed-shared-input', 'unrelated-change', 'runtime-key-refresh', 'unknown-package-language', 'layout-inputs-stale', 'stale-failed-receipt', 'catalog-nonzero-exit') }
         # S0-4, tools/tests/target.ps1. The first suite needs no toolchain, the second a finished build.
         @{ Id = 'target-source'; State = 'current'; Runner = 'script'; Cases = @('source-names', 'gnu-linker-table', 'linker-arguments', 'linker-no-stack', 'linker-other-stack', 'linker-reads-environment', 'linker-flags-commented', 'gnu-pin', 'gnu-variable', 'unused-exception', 'leftover-install', 'gnu-graph', 'record-intact', 'record-other-pins', 'record-missing-folder', 'record-changed-byte', 'record-deleted-file', 'record-extra-script', 'record-extra-metadata', 'record-hidden-file', 'record-link', 'install-replaces-unrecorded', 'install-keeps-old-on-failure', 'inherited-settings', 'cargo-config-worktree', 'cargo-config-edited', 'cargo-config-uncommitted', 'cargo-config-above', 'cargo-config-home', 'cargo-config-own', 'cargo-config-clone', 'cargo-config-stops-cargo', 'notices-starts-cargo-guarded', 'module-replaced', 'archive-outside-settings', 'csharp-outside-files', 'program-intact', 'program-no-high-entropy', 'program-no-randomization', 'program-no-execute-lost', 'program-other-stack', 'program-gnu-runtime', 'program-stale-gnu-build', 'program-own-library', 'program-microsoft-runtime') }
         @{ Id = 'target-installed'; State = 'current'; Runner = 'script'; Cases = @('installed-files', 'installed-names', 'compiler-host', 'graph', 'graph-steam', 'program-host', 'program-worker') }
-        # CORE-00: 16 pass, 18 refused, 3 controls. S0-8 and S0-7-protections.
+        # CORE-00: 14 pass, 18 refused, 3 controls. S0-8 and S0-7-protections.
         @{ Id = 'startup'; State = 'pending'; Check = 'CORE-00'; Runner = 'startup'
-           Pass = @('blank', 'catalog-list', 'catalog-movement', 'catalog-movement-rust', 'catalog-movement-c', 'catalog-movement-cpp', 'catalog-movement-zig', 'catalog-movement-odin', 'catalog-movement-c3', 'catalog-movement-assemblyscript', 'catalog-movement-csharp', 'catalog-movement-luau', 'catalog-movement-javascript', 'catalog-movement-typescript', 'catalog-elsewhere', 'manifest-at-limit')
+           Pass = @('blank', 'catalog-list', 'catalog-movement', 'catalog-movement-rust', 'catalog-movement-c', 'catalog-movement-cpp', 'catalog-movement-zig', 'catalog-movement-odin', 'catalog-movement-c3', 'catalog-movement-assemblyscript', 'catalog-movement-csharp', 'catalog-movement-luau', 'catalog-elsewhere', 'manifest-at-limit')
            Refused = @('unknown-experience', 'unknown-mode', 'empty-mode', 'missing-mode', 'mode-mismatch', 'absent-addon', 'undeclared-addon', 'unused-addon', 'wrong-realm', 'missing-profile', 'reserved-id', 'duplicate-id', 'guest-required', 'missing-argument', 'unknown-argument', 'catalog-unknown', 'manifest-oversized', 'linked-package')
            Control = @('fallback-movement', 'leftover-process', 'catalog-changed') }
         # 0A: 17 rule cases, 6 outside checks, 5 controls (S0-6).
@@ -100,7 +103,7 @@
             'tests::physics_and_network_plugins_update_without_a_window_or_connection'
             'runtime::addon_host::tests::distinct_realms_cover_only_declared_and_available_addons'
             'runtime::addon_host::tests::movement_resolves_both_realms_and_all_language_variants'
-            'runtime::addon_host::tests::catalog_lists_the_twelve_frozen_lines'
+            'runtime::addon_host::tests::catalog_lists_the_ten_frozen_lines'
             'runtime::addon_host::tests::folder_and_embedded_movement_definitions_agree'
             'runtime::addon_host::tests::blank_selects_no_mode_and_no_addons'
             'runtime::addon_host::tests::blank_is_described_from_its_folder_and_never_replaced'
@@ -156,7 +159,7 @@
         'game/runtime/addon-worker/src/main.rs', 'game/runtime/addon-worker/src/check.rs',
         'sdk/abi/abi.h', 'sdk/languages/csharp/Bridge.cs', 'sdk/languages/csharp/Tick.cs',
         'sdk/languages/csharp/Egp.Managed.Sdk.csproj', 'sdk/runtimes/dotnet/reactor.c',
-        'sdk/runtimes/luau/adapter.cpp', 'sdk/runtimes/quickjs/adapter.c',
+        'sdk/runtimes/luau/adapter.cpp',
         'tools/workspace.ps1', 'tools/cargo.ps1', 'tools/wreckshop.ps1',
         'tools/discovery.ps1', 'tools/runs.ps1', 'tools/retention.ps1', 'tools/tests/discovery.ps1',
         'tools/tests/target.ps1', 'tools/windows/target.ps1', 'tools/windows/toolchain.ps1'

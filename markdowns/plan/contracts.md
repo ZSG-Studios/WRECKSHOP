@@ -110,7 +110,7 @@ contract and realm. Each part declares only its own dependencies.
 | Rust game inventory | server | `inventory v1` | — | — |
 | C# crafting | server | `crafting v1` | `inventory v1` | — |
 | Rust game round controller | server | — | `crafting v1` | — |
-| TypeScript workbench | server | — | `crafting v1` | — |
+| AssemblyScript workbench | server | — | `crafting v1` | — |
 | C# crafting | client | `crafting v1` | — | — |
 | Luau HUD | client | — | — | `crafting v1` read and event |
 
@@ -150,7 +150,7 @@ ancestor. The inventory handler proposes a reservation against the observed
 quantity and revision. The host rechecks the revision at commit.
 A stale revision or insufficient stock returns a typed refusal without a change.
 
-**Addon to addon.** A TypeScript workbench guest on the server imports
+**Addon to addon.** An AssemblyScript workbench guest on the server imports
 the same `crafting v1` reference as the Rust game. On a workbench action
 it queues `prepare(recipe)` on the C# addon and records the returned
 request ID against the job. In a later invocation it matches the typed
@@ -191,7 +191,7 @@ to a replacement as a new reservation.
 ## Acceptance
 
 Extend PLAY-03 and PLAY-04 with the packaged Rust game, C# crafting addon,
-TypeScript workbench and Luau HUD in editor play and networked packaged play.
+AssemblyScript workbench and Luau HUD in editor play and networked packaged play.
 Apply the [inventory acceptance cases](service-boundary.md#inventory-acceptance-cases),
 each under the check named in its row. Retry after host transfer closes under
 PLAY-05 and never holds PLAY-03 or PLAY-04 open.
