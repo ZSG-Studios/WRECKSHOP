@@ -49,7 +49,7 @@
     Experiences = @(
         @{ Id = 'movement'; Path = 'experiences/movement'; Version = '0.1.0'; GameMode = 'movement'; State = 'current'
            Addons = @('movement-rust'); Client = @('movement-rust'); Server = @('movement-rust') }
-        @{ Id = 'blank'; Path = 'experiences/blank'; Version = '0.1.0'; GameMode = 'none'; State = 'pending'; Check = 'CORE-00'
+        @{ Id = 'blank'; Path = 'experiences/blank'; Version = '0.1.0'; GameMode = 'none'; State = 'current'; Check = 'CORE-00'
            Suite = 'startup'; Addons = @(); Client = @(); Server = @() }
     )
 
@@ -62,7 +62,7 @@
         # Negative controls run by 'layout' (tools/tests/discovery.ps1).
         @{ Id = 'discovery'; State = 'current'; Runner = 'script'; Cases = @('positive-control', 'extra-member-undeclared', 'extra-member-declared', 'missing-member', 'package-moved-declared', 'package-moved-undeclared', 'second-suite-declared', 'second-suite-undeclared', 'unknown-suite', 'missing-suite', 'missing-source', 'omitted-language', 'duplicate-package', 'duplicate-case', 'unreadable-manifest', 'changed-experience', 'pending-member-early', 'unknown-addon-cli', 'result-duplicate', 'result-missing', 'result-unexpected', 'result-none', 'changed-package-input', 'changed-shared-input', 'unrelated-change', 'runtime-key-refresh') }
         # CORE-00: 16 pass, 18 refused, 3 controls. S0-8 and S0-7-protections.
-        @{ Id = 'startup'; State = 'pending'; Check = 'CORE-00'; Runner = 'startup'
+        @{ Id = 'startup'; State = 'current'; Check = 'CORE-00'; Runner = 'startup'
            Pass = @('blank', 'catalog-list', 'catalog-movement', 'catalog-movement-rust', 'catalog-movement-c', 'catalog-movement-cpp', 'catalog-movement-zig', 'catalog-movement-odin', 'catalog-movement-c3', 'catalog-movement-assemblyscript', 'catalog-movement-csharp', 'catalog-movement-luau', 'catalog-movement-javascript', 'catalog-movement-typescript', 'catalog-elsewhere', 'manifest-at-limit')
            Refused = @('unknown-experience', 'unknown-mode', 'empty-mode', 'missing-mode', 'mode-mismatch', 'absent-addon', 'undeclared-addon', 'unused-addon', 'wrong-realm', 'missing-profile', 'reserved-id', 'duplicate-id', 'guest-required', 'missing-argument', 'unknown-argument', 'catalog-unknown', 'manifest-oversized', 'linked-package')
            Control = @('fallback-movement', 'leftover-process', 'catalog-changed') }
@@ -95,6 +95,8 @@
         'runtime::addon_host::tests::inconsistent_packages_are_refused_by_name'
         'runtime::addon_host::tests::definition_files_stop_at_the_size_limit'
         'runtime::addon_host::tests::links_below_the_package_root_are_refused'
+        'runtime::startup::tests::session_is_entered_and_left_once'
+        'runtime::startup::tests::a_leaked_session_entity_is_counted'
         'tests::accepts_an_empty_wasm_module'
         'tests::rejects_invalid_or_oversized_input'
         'check::tests::direct_guests_cannot_import_host_functions'
@@ -114,7 +116,7 @@
         @{ Id = 'workspace/baseline';              State = 'pending'; Check = 'N0' }
         @{ Id = 'workspace/consumers';             State = 'pending'; Check = 'R0' }
         @{ Id = 'game/platform/world';             State = 'pending'; Check = '0A' }
-        @{ Id = 'experiences/blank/startup';       State = 'pending'; Check = 'CORE-00' }
+        @{ Id = 'experiences/blank/startup';       State = 'current'; Check = 'CORE-00' }
         @{ Id = 'game/runtime/addon-worker/abi';   State = 'pending'; Check = '0B-REF' }
         @{ Id = 'game/platform/client';            State = 'pending' }
         @{ Id = 'game/platform/server';            State = 'pending' }
@@ -129,12 +131,14 @@
         'website/astro.config.mjs', 'website/src/content.config.ts', 'website/package-lock.json',
         'game/main.rs', 'game/client/mod.rs', 'game/shared/mod.rs', 'game/server/mod.rs',
         'game/runtime/mod.rs', 'game/runtime/addon-host/mod.rs', 'game/runtime/bindings/mod.rs',
+        'game/runtime/startup.rs', 'game/server/sessions/mod.rs', 'experiences/blank/tests/expected/startup.txt',
         'game/runtime/addon-worker/src/main.rs', 'game/runtime/addon-worker/src/check.rs',
         'sdk/abi/abi.h', 'sdk/languages/csharp/Bridge.cs', 'sdk/languages/csharp/Tick.cs',
         'sdk/languages/csharp/Egp.Managed.Sdk.csproj', 'sdk/runtimes/dotnet/reactor.c',
         'sdk/runtimes/luau/adapter.cpp', 'sdk/runtimes/quickjs/adapter.c',
         'tools/workspace.ps1', 'tools/cargo.ps1', 'tools/wreckshop.ps1',
-        'tools/discovery.ps1', 'tools/runs.ps1', 'tools/retention.ps1', 'tools/tests/discovery.ps1'
+        'tools/discovery.ps1', 'tools/runs.ps1', 'tools/retention.ps1', 'tools/tests/discovery.ps1',
+        'tools/tests/startup.ps1'
     )
 
     # delivery.md "Qualification order". All open: listing a check here claims no result.

@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('setup','doctor','list','build','test','addons','check','check-addon','website','layout')]
+    [ValidateSet('setup','doctor','list','build','test','addons','check','check-addon','website','layout','startup')]
     [string] $Command = 'list',
     [Parameter(Position = 1)]
     [string] $Addon,
@@ -20,7 +20,7 @@ param(
 $ErrorActionPreference = 'Stop'
 if ($Command -in 'setup','doctor','list' -and
     ($PSBoundParameters.ContainsKey('KeepRuns') -or $PSBoundParameters.ContainsKey('RunLabel'))) {
-    throw '-KeepRuns and -RunLabel apply to build, test, addons, check, check-addon, website or layout.'
+    throw '-KeepRuns and -RunLabel apply to build, test, addons, check, check-addon, website, layout or startup.'
 }
 $launcherInvocation = @('tools/wreckshop.ps1', $Command)
 if ($Steam) {
@@ -42,7 +42,10 @@ if ($Command -eq 'check-addon') {
     if ($addonPackages.Count -ne 1) { throw "unknown addon $Addon" }
     $Language = $addonPackages[0].Language
     $Command = 'check'
-} elseif ($Addon) { throw 'An addon ID applies only to check-addon.' }
+} elseif ($Command -eq 'startup') {
+    $experience = @($inventory.Experiences | Where-Object { $_.Id -ceq $Addon -and $_.State -eq 'current' -and $_.Suite -ceq 'startup' })
+    if ($experience.Count -ne 1) { throw "Use startup <experience-id>. No startup suite for '$Addon'." }
+} elseif ($Addon) { throw 'A package ID applies only to check-addon or startup.' }
 if ($Language -and $Command -notin 'list','addons','check') { throw '-Language applies to list, addons or check.' }
 if ($Rebuild -and $Command -notin 'addons','check') { throw '-Rebuild applies to addons or check.' }
 if ($Command -eq 'setup') {
@@ -186,6 +189,7 @@ $subjects = if ($isAddonRun) {
     foreach ($addonPackage in $addonPackages) { $addonPackage.Path }
 } elseif ($Command -eq 'website') { 'website/build' }
 elseif ($Command -eq 'layout') { 'workspace/discovery' }
+elseif ($Command -eq 'startup') { "$($experience[0].Path)/startup" }
 else { "workspace/$Command" }
 if ($isAddonRun) {
     $addonPackages = @($addonPackages | Where-Object { $_.Language -in $targets.Id })
@@ -232,6 +236,56 @@ if ($Command -eq 'layout') {
     } finally { Write-RunReceipt $paths $receipt }
     Invoke-LauncherRetention
     if ($receipt.result -ne 'pass') { throw "Layout $($receipt.result). See .data/logs/workspace/discovery/$runId." }
+    return
+}
+
+if ($Command -eq 'startup') {
+    $startupPaths = Get-RunPaths $subjects
+    $receipt = New-RunReceipt $subjects $launcherInvocation
+    $suite = $inventory.Suites | Where-Object Id -ceq 'startup'
+    $expected = @($suite.Pass) + @($suite.Refused) + @($suite.Control)
+    [void][IO.Directory]::CreateDirectory($startupPaths.logs)
+    $buildLog = "$($startupPaths.logs)/build.log"
+    $testLog = "$($startupPaths.logs)/test.log"
+    $cargoFlags = @('--locked', '-p', 'wreckshop')
+    if ($Offline) { $cargoFlags += '--offline' }
+    try {
+        $declared = (Read-Manifest $root "$($experience[0].Path)/tests/validation.toml").suite
+        if ($declared -cne 'startup') { throw "inventory: unknown suite $declared in $($experience[0].Path)" }
+        & "$PSScriptRoot/cargo.ps1" build @cargoFlags 2>&1 | Tee-Object -FilePath $buildLog | Out-Host
+        if ($LASTEXITCODE) { throw "Cargo build failed with code $LASTEXITCODE" }
+        # The platform must not contain a guest runtime. Only the worker may.
+        $graph = @(& "$PSScriptRoot/cargo.ps1" tree @cargoFlags --prefix none --edges normal)
+        if ($LASTEXITCODE -or !($graph -cmatch '^wreckshop v')) { throw 'Cargo could not list the dependencies.' }
+        if ($graph -cmatch '^wasmtime') { throw 'The platform links wasmtime.' }
+        $program = "$data/build/debug/wreckshop.exe"
+        $receipt.programSha256 = (Get-FileHash -LiteralPath $program).Hash
+        $receipt.inputs = Get-InputHashes $root 'Cargo.toml', 'Cargo.lock', 'game', 'experiences', 'addons', 'tools/tests/startup.ps1', 'tools/tests/expected.psd1'
+        & "$PSScriptRoot/tests/startup.ps1" -Program $program -Work $startupPaths.testing *>&1 |
+            Tee-Object -FilePath $testLog | Out-Host
+        $receipt.result = 'pass'
+        $receipt.exitCode = 0
+    } catch [Management.Automation.PipelineStoppedException], [OperationCanceledException] {
+        throw
+    } catch {
+        $receipt.result = 'fail'
+        $receipt.exitCode = 1
+        $receipt.error = $_.Exception.Message
+        $receipt.error | Tee-Object -FilePath $testLog -Append | Out-Host
+    } finally {
+        if (Test-Path -LiteralPath $testLog) {
+            $executed = @(Select-String -LiteralPath $testLog -CaseSensitive -Pattern '^(PASS|FAIL) (\S+)$')
+            $passed = @($executed | Where-Object { $_.Matches[0].Groups[1].Value -ceq 'PASS' })
+            $receipt.counts = @{ expected = $expected.Count; executed = $executed.Count; passed = $passed.Count
+                failed = $executed.Count - $passed.Count; skipped = 0 }
+            if ($receipt.result -eq 'pass') {
+                Set-CaseResult $receipt @(Compare-Cases $expected @($passed | ForEach-Object { $_.Matches[0].Groups[2].Value }))
+            }
+        }
+        Write-RunReceipt $startupPaths $receipt
+    }
+    Invoke-LauncherRetention
+    if ($receipt.result -ne 'pass') { throw "Startup $($receipt.result). See .data/logs/$subjects/$runId." }
     return
 }
 

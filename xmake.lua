@@ -13,8 +13,8 @@ task("ws")
             {nil, "label", "kv", nil, "Run label"},
             {nil, "keep", "kv", nil, "Completed runs to keep"},
             {nil, "fetch", "k", nil, "Refresh upstream refs for comparison without merging"},
-            {nil, "command", "v", "list", "setup, doctor, list, build, test, run, catalog, addons, check, check-addon, website, layout, run-history, upstream"},
-            {nil, "subject", "v", nil, "Addon ID, catalog selection or upstream project name"}
+            {nil, "command", "v", "list", "setup, doctor, list, build, test, run, catalog, addons, check, check-addon, website, layout, startup, run-history, upstream"},
+            {nil, "subject", "v", nil, "Addon or experience ID, catalog selection or upstream project name"}
         }
     }
     on_run(function ()

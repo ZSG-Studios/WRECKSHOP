@@ -133,8 +133,7 @@ $cases = [ordered]@{
         Edit-File "$copy/experiences/movement/experience.toml" '0.1.0' '0.2.0'
         Assert-Findings (Compare-Inventory $copy $inventory) 'inventory: mismatch experiences/movement/experience.toml: version' }
     'pending-member-early' = { param($copy, $inventory)
-        [void][IO.Directory]::CreateDirectory("$copy/experiences/blank")
-        Set-Content -LiteralPath "$copy/experiences/blank/experience.toml" -Value 'id = "blank"'
+        ($inventory.Experiences | Where-Object Id -ceq 'blank').State = 'pending'
         Assert-Findings (Compare-Inventory $copy $inventory) 'inventory: unexpected experience blank at experiences/blank' }
     'unknown-addon-cli' = {
         $validation = "$root/.data/validation"

@@ -8,6 +8,7 @@ use crate::shared::{
     experiences::{Experience, RealmProfile},
     gamemodes::GameMode,
 };
+use bevy::prelude::Resource;
 use sources::Sources;
 use std::{collections::BTreeMap, path::Path};
 
@@ -36,8 +37,9 @@ struct ExperiencePackage {
 }
 
 /// The validated choices of one experience. Only `Catalog::select` creates it.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Resource, Debug, PartialEq, Eq)]
 pub struct Selection {
+    pub experience: String,
     pub mode: Option<String>,
     pub client: Vec<String>,
     pub server: Vec<String>,
@@ -207,6 +209,7 @@ impl Catalog {
             }
         }
         Ok(Selection {
+            experience: package.manifest.id.clone(),
             mode: (mode != NO_MODE).then(|| mode.clone()),
             client: client.clone(),
             server: server.clone(),
@@ -250,6 +253,7 @@ impl Catalog {
             mode,
             client,
             server,
+            ..
         } = self.select(id)?;
         let names = |addons: &[String]| {
             if addons.is_empty() {

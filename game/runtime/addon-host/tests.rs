@@ -109,6 +109,7 @@ fn repository() -> &'static Path {
 
 fn no_guests() -> Selection {
     Selection {
+        experience: "blank".into(),
         mode: None,
         client: Vec::new(),
         server: Vec::new(),
@@ -332,6 +333,7 @@ fn addon_lists_must_match_in_every_realm() {
     assert_eq!(
         packages.select("blank"),
         Ok(Selection {
+            experience: "blank".into(),
             mode: None,
             client: addons.clone(),
             server: addons,
