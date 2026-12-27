@@ -85,6 +85,11 @@ Pin both sources, patches and target build options. Store generator and recipe v
 
 Compare scalar reference samples and full grids on adjacent tiles and on both sides of the origin. Test procedural 2D textures and 3D fields, repeated generation, dispatch on supported CPU paths, warm and cold time, memory and boundary continuity. Define precision and determinism requirements before comparison. Verify editor preview, cook and runtime agree for each supported target. Qualify large-world scale independently of the generator choice.
 
+Use a generated 3D texture with distinct values along each axis. Check
+dimensions, slice order, seams, graph identity and sampled values after
+preview, cook, reload and packaged playback. Compare [arithmetic profiles](bindings.md#fastnoise2-and-fastsimd)
+separately for authoritative terrain and visual textures.
+
 ## Make the separation testable
 
 1. **Generalize selection.** Today's [catalog](../../game/runtime/addon-host/mod.rs) embeds one experience, checks the literal ID `movement`, requires at least one addon and formats movement-specific paths. Keep these checks in fixture tests. Resolve the requested experience and its actual realm profiles in the general path. Keep offline catalog inspection available.
@@ -92,6 +97,16 @@ Compare scalar reference samples and full grids on adjacent tiles and on both si
 3. **Run movement.** Use the same platform binaries to load [movement](../../experiences/movement/experience.toml) with the Rust module and perform the [two-client proof](runtime.md#first-playable-session). The lane, sensor placement and movement defaults come from this fixture. No special-case game mode belongs in the platform loop.
 4. **Install Sandbox independently.** Resolve its declared packages, build the gate and replace its tool using a normal profile. Load a vehicle course using the same general joint operation and a different tool. Test refusal of the same unauthorized operation in both.
 5. **Switch and remove.** Leave the world and start the blank experience again. Check for leaked entities, constraints, handlers, camera state, UI, guest work or inputs. Repeat on a clean installation without the Sandbox package. Preserve saves and other packages. Record core, addon and experience results separately.
+
+**Starter experiences.** In a blank mode use the free camera and replace
+movement, spawn, tool, HUD and round providers. An inactive provider
+contributes no input, UI, timers or callbacks. Install the Sandbox blueprint
+browser in a game lacking build history. Identify the missing contract
+without calling private Sandbox code. In the shared race mode, test grid
+spawn, controls, checkpoints, lap timing, standings and finish. Restart into
+building and verify race handlers are gone. Keep the starter templates for
+a blank mode, Sandbox, a guest tool, a library, a service and code-free
+content distinct from the native editor tool template.
 
 These are planned checks. The existing checkout contains movement fixtures. It has no packaged Sandbox or live experience switcher yet.
 

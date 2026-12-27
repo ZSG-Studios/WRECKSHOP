@@ -74,11 +74,53 @@ until the host confirms it.
    older supported guests unchanged. Publish migration examples and the
    supported range. An unavailable operation cannot silently succeed.
 
+## Compatibility and values
+
+For new features, negotiate the highest common supported minor in the requested
+major at load. Check each required operation and version before activation.
+Discover optional operations individually. Missing optional support reports
+`unavailable`. An incompatible major, an unknown required field or an absent
+required operation blocks activation. Identify the affected package and
+supported range. Reject a required operation with no common minor.
+Keep the current movement v2 exchange fixed. Never reinterpret its reserved
+words as a version handshake.
+
+Map unknown status codes to a typed unknown result carrying the original
+number. Never infer success, retry a write or read an undefined output
+from an unfamiliar status. Agree on the meaning of newly optional fields
+before using them. Preserve unknown optional data through a round trip.
+
+Keep signed and unsigned 64-bit fields exact. Use the language's exact integer
+type when available. Otherwise generate a value type with two 32-bit halves
+and lossless decimal conversion. Give JavaScript and TypeScript a BigInt
+interface where the pinned guest supports it. Luau gets the exact value type.
+Keep ID construction and comparisons in the SDK. Reject implicit conversion
+to or from an imprecise floating-point number.
+
+For future angle queries define a zero pose and a positive joint axis.
+Return signed radians. Convert to degrees only for display. Declare wrap
+interval, precision, tolerance, tie rounding and overflow for each operation.
+Use exact comparisons for IDs, ticks, counters and encoded integer coordinates.
+A visual tolerance never decides who owns an object or whether a command ran.
+
+## Commands and completion
+
+Ship a second short example in each language. A guest requests a change to a
+hinge motor and receives a pending receipt. It displays the committed state
+only after a matching completion. A cancellation before commit can finish the
+request without an effect. If commit wins the race, return the existing
+completion. Deliver one terminal result per request. Repeat the example
+with a delayed reply, duplicate receipt and removed hinge. The example
+should require no manual callback registry or busy loop.
+
 ## Cost of a call
 
 - Resolve exports once per instance. Prepare a bounded read view for the
   current phase. Read individual values from that view without another host
-  round trip per field. Release borrowed views at the end of the phase.
+  round trip per field. A view expires at the end of its phase or earlier
+  if the backing storage changes. Never retain a borrowed address across
+  guest execution, memory growth, re-entry or process communication. Reacquire
+  a fresh view after the transition. Copy only needed values for deferred work.
 - Keep scalar reads straightforward. Reuse exchange storage. For many items,
   submit a bounded batch and preserve input order and individual statuses.
   A group of independent queries and a transaction that commits together
@@ -101,6 +143,8 @@ checks individual movement fixtures only.
 | Discoverability | From the shipped SDK and editor, find the hinge read, identify its units, handle a missing hinge and run the example without opening bridge source or writing exchange code. Test a creator unfamiliar with the binding. Record the first point of confusion and revise the example or API. |
 | Layout | Compare independent expected bytes with the C header, host and every language. Check size, alignment, offsets, signedness, byte order and limits. Preserve both 48-byte movement records, the 64-byte region and the existing exports. |
 | Behavior | Run the same [eleven language fixtures](../../sdk/languages/README.md) with all eight movement masks, coordinate extremes, counter boundaries and a valid request after rejection. For new reads distinguish zero, absent, stale, denied and unavailable. Compare actual results in preview and packaged play. |
-| Overhead | Compare the generated binding with a direct exchange of identical records in the same runtime. Separate first load from steady state. Record calls, allocations, copied bytes, live memory, throughput, median, p95 and p99 latency. Include widths 1, 4 and 16 for a future grouped protocol. Do not change v2 for this comparison. |
+| Values and lifetimes | In all eleven bindings, compare independent vectors for 2⁵³ − 1, 2⁵³, 2⁵³ + 1, signed and unsigned limits, out-of-range and fractional conversions, nonfinite values, UTF-8, radians, degree display, wrap boundaries, half-unit ties and coordinate round trips. Verify that views expire on phase exit, growth, re-entry or IPC and that owned copies retain their original values. |
+| Commands | Run generated submit, pending, complete and cancel examples in all eleven languages. Match each request ID to one terminal result. Distinguish stale, denied, cancelled and committed outcomes. Count one effect on commit and zero on refusal or successful cancellation. Repeated observations cannot repeat an effect. |
+| Overhead | Compare a generated call with the same records exchanged directly. Separate wrapper overhead, standalone guest exchange, worker transport and end-to-end time. Split cold and warm samples. Record calls, allocations, copied bytes, live memory, throughput, median, p95 and p99 latency. Compare widths 1, 4 and 16 for a future grouped protocol. Keep v2 unchanged. |
 | Regression | Declare budgets before measuring each target. Flag extra boundary crossings per field, unexpected per-item allocations or copies, changed result ordering and missed budgets. Investigate regressions before shipping a binding. Keep guest runtime startup independent of wrapper costs. |
-| Compatibility | Run the last supported guest against the new host. Remove and restore a provider. Exercise the same package and operation in Sandbox and a second experience. Compile the published examples against the shipped bindings, including every supported target and language. |
+| Compatibility | Run unchanged guest binaries across the promised range, including a previous-minor guest with an omitted optional operation, an unsupported major and an unknown status. Remove and restore a provider. Exercise the same package in Sandbox and a second experience. Compile and run the published examples against each shipped language binding on its supported targets. |

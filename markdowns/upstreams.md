@@ -2,7 +2,7 @@
 
 Bevy, Rapier, Lightyear, Bevy Replicon, Bevy Steamworks and Wasmtime are squashed Git subtrees. The imported files and local patches are ordinary commits in WRECKSHOP. Each import records its exact upstream SHA in a `git-subtree-split` trailer.
 
-Wasmtime now lives at `engine/wasmtime`. Until that path has a subtree record, `tools/upstream.ps1` reads the pin from the original `libraries/wasmtime` history. Git's `subtree merge --squash` looks up the current prefix independently. Before the first Wasmtime update, verify that the new prefix has a subtree record linking it to the original import.
+Wasmtime now lives at `engine/wasmtime`. Until that path has a subtree record, `tools/upstream.ps1` reads the pin from the original `libraries/wasmtime` history. Git's `subtree merge --squash` looks up the current prefix independently.
 
 ## Review updates
 
@@ -48,6 +48,8 @@ client with its sockets resource and keep a single callback owner. Test a live
 session, overlay and Workshop operations separately from compile checks.
 
 ## Merge a reviewed commit
+
+**First Wasmtime update.** Before merging, use `git log --format=full --grep='^git-subtree-dir: engine/wasmtime/*$'` to check the current prefix. If its history is missing, establish and review a subtree record for `engine/wasmtime` tied to the original import before applying any upstream changes. Verify the original split against `libraries/wasmtime` history and compare the vendored tree before and after recording the new prefix to confirm it retains all local patches. Record the pre-update revision as the recovery point, then review the target revision and resulting lockfile.
 
 Start from a clean working tree on a branch of your choice. The command uses the exact commit just reviewed. Git performs a three-way merge with the local patches. Resolve any conflicts in that subtree before updating the lockfile.
 

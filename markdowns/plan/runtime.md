@@ -35,11 +35,11 @@ Implement these phases as ordered system sets in Bevy's existing [schedules](../
 
 | Phase | Work and observable boundary |
 | --- | --- |
-| Collect | Read session changes, sequenced client intents and ready work. Drop duplicates, stale sessions and expired input. Resolve actor, target and revision. Choose the current controller before invoking a guest. |
+| Collect | At the start of `FixedPreUpdate`, take a bounded batch of ready route and geometry results for previously committed goals. Discard stale cell, mesh and target revisions. Run [navigation](bindings.md#wreckshop-movement-handoff) before the current fixed simulation. Collect sequenced player input and session changes. Resolve the current controller before invoking a guest. |
 | Prepare | Apply previously approved structural work. Freeze a read view at the tick boundary. Supply only granted data. Record command order and a bounded deadline for each result. |
-| Decide | Correlate the worker reply, recheck ownership, grants, limits and current revisions. Stage all effects of one transaction. Reserve resources and validate every command before changing the live world. |
-| Simulate | Commit each accepted transaction once. Order control changes before Rapier `SyncBackend`, then `StepSimulation` and `Writeback`. Run each active space once per tick. A rejected transaction has no observable effects. |
-| Finish | Normalize contacts, update transforms and descendant poses, queue structural work for its next safe boundary and assign stable event IDs. Feed begin-touch into the next permitted guest snapshot. |
+| Decide | Match the worker reply, recheck ownership, grants, limits and revisions, and validate every command before changing the world. A newly accepted AI goal enters the next navigation pass. Cancel or discard stale steering before applying it. |
+| Simulate | Commit accepted transactions once. Select one motion source per controlled body. Feed an eligible steering result or player intent into Rapier before `SyncBackend`, then `StepSimulation` and `Writeback`. Run each active space once per committed tick. A rejected transaction has no effects. |
+| Finish | After writeback, pass actual displacement over the fixed interval to the next agent update. Normalize contacts, update poses, queue structural work and assign stable event IDs. Supply begin-touch on the next permitted guest snapshot. |
 | Publish | Replicate committed state by audience. Record separate cursors for saves, connections, diagnostics and observers. Dispatch asynchronous services with receipts. Never block the simulation indefinitely waiting for a worker, disk or network. |
 
 Keep authoritative physics in world space. Use forces, motors and joints for dynamic bodies. Use validated poses for static or kinematic bodies and explicit rules for teleportation. Reject unsupported scaled shapes. Report late or skipped work rather than silently changing tick length.
@@ -87,9 +87,13 @@ Reject a reply containing the hidden position. Verify the sequence, counters and
 
 ## From movement to construction
 
+At stage 2, first trial the required C++, C# and Luau guest operations. Use minimal Sandbox and blank-mode fixtures built with the ordinary SDK for partial construction checks, early speech tests and transfer probes. Complete the functional gate and reuse checks at stage 3 in editor preview and packaged development builds.
+
 - Build spawn, grab, rotate, snap, freeze, duplicate, weld, hinge, remove and undo as public operations. Record actor, affected IDs, previous state and revision. Reject excessive range, quota overflow and undo after conflicting edits. Keep private undo history scoped to its owner.
-- Make a hinged gate using a replaceable C++ tool. A C# sensor watches an angle threshold and emits a typed event. A separate Luau alarm consumes it. One crossing produces one sound. Save the gate partly open, restart, reconnect and verify the same joint, ownership and pose without a repeated cue.
+- Build a gate with a replaceable C++ tool compiled to Wasm. A C# sensor in the managed Wasm guest emits a typed threshold event. A separate Luau alarm plays one sound per crossing. Save partly open, restart and reconnect. Verify the joint, ownership and pose without replaying the cue.
+- Let two builders share a mechanism, transfer control during a drag and revoke it before commit. Try one selection that includes a non-editable part. Verify the whole action is refused, a conflicting undo changes nothing and restart restores the recorded ownership without restoring an expired drag.
 - Use one unchanged sensor digest on the Sandbox gate, a steering arm in a vehicle course and a rotating bridge in a puzzle room. Author the three experiences independently with no sensor-specific game code. Remove the alarm and demonstrate a working gate and sensor. Swap the tool through its public contract. Run the same race mode and checkpoint framework in Sandbox and the vehicle course without edits. A closed experience refuses activation for its world even when the mode is compatible.
+- In a separate provider swap, have a second author independently implement a compatible replacement for the C# sensor. Select it through the profile. In launcher and standalone play, record both provider digests and verify the alarm and experience digests stay unchanged. Cross the threshold once with each provider and observe one event and one sound, with no callback from the retired provider.
 - Expand Sandbox to precision alignment, grid and angular snapping, collaborative ownership, blueprints, vehicles, seats, steering, motors and suspension. Paste a contraption twice with remapped IDs, rebind external references explicitly and delete one copy independently. Race two drivers for the same seat and cross a cell boundary. Revoke control on voluntary exit or disconnect. Allow immediate takeover by an eligible driver without consuming any stale input from the previous one.
 - Qualify compact static building blocks, dirty-region collision and replication, streamed cells, support and damage, bounded collapse and resumed destruction separately. Keep gameplay fragments authoritative. Test these workloads independently from the dynamic yard.
 
@@ -180,6 +184,30 @@ Use [Lightyear's shared registration](../../engine/lightyear/crates/core/lightye
 - **Transfer.** Preserve logical server and session identity, current assignment, checkpoint, journal, timer state, input acknowledgments, permissions, bans, undo ownership and receipts. Change term, endpoint and connection generations. Recheck eligible consent and transferable state. Do not transfer personal credentials or operator powers. Keep package identity unchanged and notify SDK observers after takeover. No authority follows from elapsed time or a directory entry.
 - **Failure.** Compare three peers split across a host loss, an undecidable two-peer case and a separately coordinated session. Require exclusive authority for admission, durable writes and external effects. Halt disputed writes and explain loss of readiness. Predeclare participant counts, devices, network conditions, workload, failure point and continuity limits. Compare host loss during grab, weld, item transfer and save to a matched uninterrupted run. Record every attempt, authoritative tick progression, worst input-to-result gap, visible frame intervals, missed inputs, correction size, audio, recovery time, bandwidth and standby cost. Continued local animation over a stalled world cannot establish seamless migration.
 
+### Correction and reconnect checks
+
+The pinned [Lightyear correction loop](../../engine/lightyear/crates/replication/prediction/src/rollback.rs#L1329)
+runs `FixedMain` again. Give prediction its own world or gate all live systems
+during replay. Replay recorded movement intents against the matching collision
+state. Do not advance live Landmass agents, drain live completions, tick the
+authoritative Rapier world, commit guest actions, persist records, send packets
+or replay presentation cues. Close a door and replace its navmesh during a
+correction. Assert one live update per committed tick. Missing historical
+geometry for a replayed intent requires a new baseline.
+
+Start with a local player connected to a distinct server world for the
+listen-host comparison. Compare input, ownership, confirmed transforms and
+one-shot events for the local player and a remote player against dedicated
+play. If using Lightyear's [same-world host](../../engine/lightyear/crates/replication/replication/src/server.rs#L75),
+account for the local visibility path and [absence of host prediction](../../engine/lightyear/crates/replication/prediction/src/plugin.rs#L32).
+Verify actual replication independently on a remote client.
+
+On ordinary reconnect replace the old connection generation, release seat
+control and temporary leases, preserve the player ID and send a fresh baseline.
+Delay an old input and disconnect notification until after reconnection.
+Neither may affect the new session. After takeover, refresh the directory
+destination and expire stale invitations before accepting new joins.
+
 Apply [fair-play requirements](core.md#fair-play) separately. The server validates all shared outcomes under the current rules regardless of any detection result.
 
 ## Character navigation
@@ -207,4 +235,6 @@ Keep [Oxidized Navigation](https://github.com/TheGrimsey/oxidized_navigation) as
 1. Run a 2D maze with a narrow corridor, moving blockers, opposing crowds, unreachable goals and different agent radii. Check arrival, refusal, partial paths, cancellation and recovery from no progress.
 2. Put a street below a bridge and connect floors by stairs, ramps, one-way drops, ladders and a lift. Check correct floor selection, allowable transitions, headroom, slopes and path continuity as cells unload. Fail any route that jumps between disconnected surfaces.
 3. Close a door, move a platform and edit a construction while agents navigate. Separate temporary avoidance from durable obstacle and mesh changes. Check tile versions, stale replies, bounded replans and the result of actual collision-limited movement.
-4. Compare generation time, query and replan tails, memory, tick impact, peak moving agents and invalid routes in the same headless worlds. Begin on Windows, then Linux CPU. Keep debug visualizations and editor interactions as separate graphical checks. Record issues against the selected plugins and isolate any gap before comparing alternatives.
+
+4. Drive a bounded behavior tree from the experience's Wasm logic using public sensing and navigation operations. Track work per agent and batch in the platform. Remove the target during a query, observe one cancellation and one task exit, ignore a late result and restore only declared state. Compare a save and resume with a continuous run.
+5. Compare generation time, query and replan tails, memory, tick impact, peak moving agents and invalid routes in the same headless worlds. Begin on Windows, then Linux CPU. Keep debug visualizations and editor interactions as separate graphical checks. Record issues against the selected plugins and isolate any gap before comparing alternatives.

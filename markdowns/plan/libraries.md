@@ -49,6 +49,15 @@ against the actual Bevy revision before shipping.
 | Text, languages and vectors | Use [Bevy text with Parley and Swash](../../engine/bevy/crates/bevy_text/Cargo.toml), existing input and accessibility services, and GPUI's editor text path. Test complex script features and shared translation keys. | Trial targeted HarfBuzz, FreeType, ICU or msdfgen support only for reproduced shaping, fallback, locale or scaling gaps. Cook SVG icons first. Compare RTL, IME, mixed fonts, controller navigation, screen reader output and world panel clarity. |
 | Lighting and shaders | Bevy PBR, lightmaps, rendering tools, wgpu, WESL and Naga. Use Rapier queries for gameplay and Bevy picking for authoring. Evaluate Solari on qualifying hardware. | Check stock lighting first and add an offline baker only for uncovered lightmap production. Keep native resolution. No custom NRI, D3D12-only backend, CUDA requirement, FSR upscaler or shader graph. Slang, glslang, SPIRV-Tools, SPIRV-Headers and SPIRV-Reflect are historical toolchain inputs. Keep any offline comparison separate from shipping paths. Do not remove transitive wgpu tooling by name. |
 
+**Compressed meshes.** Test KHR and EXT meshopt compression with
+[Bevy's glTF decoder](../../engine/bevy/crates/bevy_gltf/Cargo.toml#L16).
+Exercise required extensions, optional extensions with uncompressed fallback
+and missing or invalid fallback data. Report unsupported required inputs
+at import. Compare vertex attributes, indices and bounds after a clean
+cook and export. Decoding a compressed buffer and generating
+[meshlets](../../engine/bevy/crates/bevy_pbr/Cargo.toml#L30) are separate
+jobs. Inspect the shared meshopt dependency before adding an optimizer.
+
 ### Character navigation integrations
 
 Use the existing plugins together. Follow the [plugin authors' examples and WRECKSHOP schedule](bindings.md#navigation-with-community-bevy-plugins) for the two dimensions.

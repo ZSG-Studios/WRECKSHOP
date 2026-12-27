@@ -124,6 +124,17 @@ the chosen header if the published ones differ.
   loading and handle release. Compare the active CPU paths on identical seeds
   and check the [terrain requirements](libraries.md#terrain-and-procedural-textures).
 
+**Reproducibility.** Record the [native floating-point options](https://github.com/Auburn/FastNoise2/blob/v1.1.1/CMakeLists.txt),
+including `FASTNOISE2_STRICT_FP` at the reviewed version, CPU features,
+compiler and active dispatch. Compare strict and relaxed profiles separately.
+The authoritative cooked terrain and collision data define the shared world.
+Allow local regeneration only when its gameplay output matches the canonical
+artifact. Otherwise deliver the cooked data. Bound visual-only differences
+with predeclared tolerances. Pin physics features independently. The
+[Rapier feature check](../../engine/rapier/src/lib.rs#L19) rejects `simd8`
+together with `enhanced-determinism`. Compare valid configurations on the
+same restore and network correction traces.
+
 ## DuckDB
 
 Use [DuckDB's Rust client](https://duckdb.org/docs/current/clients/rust/overview).
@@ -284,7 +295,13 @@ defaults. Verify schedule alignment before claiming integration.
    Divide by the fixed interval and provide the resulting
    [actual velocity](https://docs.rs/bevy_landmass/0.13.0/bevy_landmass/struct.Velocity.html)
    before Landmass next synchronizes. Ignore stale output from a previous tick.
+   The pinned controller adds translation to a local transform. Start with
+   unparented physics bodies. For a rotated parent, require an explicit
+   world-to-local conversion or reject the unsupported arrangement. Compare
+   world displacement, platform motion and velocity feedback on a rotating
+   support. Count support motion once.
 4. Exercise blocked motion, release, moving supports, cancellation, streamed
    seams and zero or multiple ticks per rendered frame. Check 2D and 3D
    independently. Verify a single owner of movement and one physics step
-   per active space per committed tick.
+   per active space per committed tick. Include the [correction test](runtime.md#correction-and-reconnect-checks)
+   to catch duplicate updates when Lightyear reruns fixed schedules.

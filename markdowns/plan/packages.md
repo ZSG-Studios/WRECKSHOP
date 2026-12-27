@@ -12,6 +12,10 @@ Apply the [Wasm gameplay boundary](core.md#wasm-gameplay-boundary) to every exec
 
 Declare either a standalone Wasm module or a Wasm runtime paired with its managed or script payload for each executable entry. A package containing only data, assets or WESL needs no gameplay entry. Keep WESL in the rendering path. A package combining effects and gameplay declares each separately.
 
+**Independent modes.** A mode author packages and versions the mode separately from its host experience. Declare required contracts, provider slots and client and server profiles identifying each applicable guest entry. Validate the package and each realm through the same guest loader and public ABI as addons. Install the unchanged race mode in Sandbox and the vehicle course. Verify each realm starts only its selected entry under the existing experience root. A missing required entry or incompatible contract must leave the active selection intact.
+
+Reuse player identity and compatible packages across experiences. Keep saves, characters, inventories and grants scoped to their own game. Switch games with the same player and mode, then return and verify each game retains its own state.
+
 - Identify publisher, stable package ID, kind, immutable release version, host and schema ranges, dependencies, public contracts, supported games, permission requests, resource limits, settings, migration range, license and notices. Keep provider metadata such as a Workshop item ID separate. Reject different bytes claiming the same release artifact.
 - Enumerate files, side, target, size, exact digest and signature evidence. Separate client and server payloads, immutable shared runtime and private script or managed payload. Declare full asset and WESL source dependencies. Permit code-free content. Keep gameplay source and debugging symbols optional. Local authoring must work without a public listing.
 - Derive public contracts from real uses such as picking, placing, connecting bodies and displaying a prompt. Map each to a native Bevy feature and document units, data, result and refusal cases. Add player, damage and screen operations as experiences require them. Keep the old EGP namespace examples as references only. A compatible schema without a running provider cannot deliver a sensor event.
@@ -50,6 +54,13 @@ Keep packages, provider order and maximum capabilities fixed through the session
 | Clear caches | Release one profile's references, invalidate one package, or clear all disposable caches. Reclaim after readers and GPU work finish. Prevent stale writers from restoring cleared entries. Preserve installations, settings, history and saves. |
 | Uninstall unused | Preview package versions and reclaimable bytes. Recheck inactive profiles, sessions, dependencies and recovery leases after confirmation. Skip newly required files. Preserve durable data and provider-owned files. Report actual reclaimed space. |
 
+**Returning on a second device.** Import the eligible profile on a machine
+with different display, controls and audio devices. Restore the same player
+and world records. Retain the second device's display mode, input hardware,
+output and microphone selections. Cancel a join, disconnect and restart
+separately. Each path must clear temporary session overrides without
+changing either local setup or the saved profile.
+
 **Separate the histories.** Development uses [five completed runs per subject](../organization.md#run-history) by default. The product retains the last **20 committed configurations per profile** plus the last successful activation, counting an overlap once. Start world recovery tests with **two verified checkpoints and the committed journal**. Profile undo creates a new checked revision and never rewinds a player's inventory or a world.
 
 Development outputs belong under the checkout's disposable `.data/`. Installed products need a player-owned library outside that checkout. Keep each package's immutable releases, staging, scratch, rebuildable cache, durable generations and settings separated under its own managed identity. Only declared release files ship. Share rebuildable artifacts within one package when all relevant inputs match. Durable state survives cache clearing and reinstall. Reuse across games requires independent authorization and separate writable state.
@@ -83,9 +94,17 @@ Evaluate the required Android and iOS follow-ups independently of desktop Worksh
 
 **Persistence.** Keep one authoritative committer for each world history. Permit concurrent independent transactions in hosted services. Queue bounded I/O outside simulation. Key durable records by game, world, package, scope, record and schema. Preserve player ownership, timers, unloaded cells, receipts and cross-package references. Restore missing required versions exactly or migrate an explicit copy. Disabled optional records stay dormant. Verify export, deletion, backup and restore through authorized operations.
 
-1. Check a caller's stable operation ID, normalized input, expected parent and current rights. Identical retries can recover the earlier authorized result. Reject a conflicting reuse.
+1. Look up the caller's receipt by game, world, operation and request ID before applying new-write preconditions. Require matching normalized input and expected revision. Return a completed result only if still permitted. Coalesce matching in-flight retries. Reject conflicting reuse. For a new ID, reserve it and check the parent generation, profile revision, epoch and writer term.
 2. Prepare verified immutable generations inside each package. Publish one durable record referencing the entire checkpoint, journal, authority term, locks, settings, migrations and receipt. Acknowledge only after publication. For policies promising crash recovery, first ensure the checkpoint, ordered journal and deduplication receipt are independently recoverable if the active host disappears. Never rely on separate file renames becoming visible together.
 3. Recover the committed position and replay each committed change once. Test full disks, mid-write loss, duplicate requests, missing generations, migration failure, interrupted backup, and a player transfer whose response is lost. Restore on a clean host. Preserve all acknowledged progress.
+
+**Retry window.** Publish the supported retry window and retain matching
+receipts through it. Persist a sequence floor or retired request epoch so
+an expired ID remains stale after its receipt is pruned, including across
+restart and host transfer. Drop a transfer reply, retry after a parent
+revision change and verify the original outcome. Prune the receipt, repeat
+the old ID and verify there is no second debit or credit. An unknown
+outcome after timeout needs reconciliation before any new operation.
 
 ### One database engine
 
@@ -109,12 +128,19 @@ One world authority can publish a coherent checkpoint without assuming separate 
 
 Support offline solo, LAN discovery, direct IP, listen hosts and headless dedicated packages. WRECKSHOP owns its directory, issue tracker, compatibility reports and maker dashboards. Provide favorites, friends, invitations, presence and shared collections. Recheck listing freshness, endpoint, capacity, policy and compatibility on admission. Keep independent local paths working when the directory, Steam or an optional registry is unavailable and rights can be verified locally.
 
+**Before joining**, show the game and version, eligible package download
+size, population and capacity, rules, compatibility, identity mode and
+available direct or relay path. Recheck full, expired, removed and offline
+listings. Drop a relay, reconnect the provider and compare the refreshed
+choices with the current server. After takeover publish the new destination
+and expire invitations that still name the old one.
+
 Steam is the first planned verified identity provider. A game can permit public guests and a server can narrow that choice. Distinguish guests, offline profiles, LAN and verified accounts. Show identity requirements before joining. Keep player identity separate from a display name or listing. Never silently downgrade a verified-only session.
 
 | Listen-host policy | Evidence before offering it |
 | --- | --- |
 | Save and close | Finish the committed checkpoint, close and reopen the matching session state. |
-| Planned transfer | A consenting eligible successor catches up through the final tick. A failed transfer leaves the current owner in control when available. |
+| Planned transfer | A consenting eligible successor catches up through the final tick. Lose the handoff confirmation after publication. Both hosts consult the durable authority term before writing. Only the recorded winner resumes. The prior owner continues only if the handoff demonstrably did not commit. |
 | Automatic crash recovery | One successor recovers the committed checkpoint, receipts and ordered changes. A visible pause and reconnect are allowed. |
 | Seamless migration | A ready standby continues interactive play with no visible interruption, lost input, duplicate effect, manual reconnect or lost acknowledged state. Record the worst gap against an uninterrupted run. |
 
@@ -128,9 +154,22 @@ Keep one authoritative history. Verify consent for each transferable record, rea
 
 **Communications.** Plan moderated text, spatial, team and radio voice, Opus, push-to-talk, mute, block, captions and protected indicators. Keep the voice codec, speech inference, audio mixing, captions and screen reader interfaces independently testable.
 
+**Voice transition check.** Join late under packet loss. Change team or
+radio channel with audio still queued, unplug capture and playback devices,
+then restore them. Mute while captions and synthesis are pending. Verify
+visible status, no stale audio, text or synthesized playback and responsive
+gameplay throughout. Repeat voice chat without speech packs to prove the
+codec and capture path work independently.
+
 ### Offline speech
 
 Use [sherpa-onnx](libraries.md#offline-speech) for **both speech recognition and text-to-speech** with CPU ONNX Runtime. English is required at launch. Qualify each target and language pack separately. Evaluate streaming Zipformer for recognition and VITS for synthesis as candidate models. Pin each model, vocabulary, tokenizer, voice, locale and dependency separately. Record size, origin, version, digest, license and distribution rights before shipping each pack. No implicit downloads, author cache, cloud or CUDA requirement.
+
+Provide both approved English packs on offline installation media or in
+a pinned local installer bundle. With empty user caches and networking
+disabled, install recognition and synthesis separately and together. Test
+cold start and cancellation during construction at stage 2. Record quality,
+latency and cost at stage 4 and repeat with the final shipped packs.
 
 Test spoken tool selection, local captions and cancellation while building. Keep recording indicators and user control available. Expose only authorized final intents to addons. The server decides shared outcomes. For playback test voice enumeration, locale, volume, rate, pause, resume, stop, status, cancellation and one audible result. Bind requests to the right player, package and session. Stop obsolete work on permission loss, exit or disconnect.
 
