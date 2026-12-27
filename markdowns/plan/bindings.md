@@ -55,6 +55,7 @@ operation needs no Bevy plugin.
 | [Speech and voice](#speech-and-voice) | Client services own recognition, synthesis and codec state. Small Bevy systems route actions, results and audio. | Supported speech requests, status and channel controls. No inference or device handles. |
 | Wasmtime and language runtimes | The host supervises the Rust worker. Guest adapters stay inside Wasm. | The SDK exchange itself. No second scripting or plugin loader. |
 | Editor extensions | The editor hosts first-party and community Wasm tools. The core owns document state and retires each tool's contributions when disabled. | Register commands, panels and gizmos, inspect typed records and propose edits while enabled in the editor. |
+| Construction, session, settings and localization | Platform Rust services own these rules' primitives over Bevy, Rapier, Lightyear and the settings store. See the [creator task map](creator-api.md). | Bounded edits, roster and rights reads, effective settings and translated text. No raw entities, connections or player files. |
 | Asset cookers, Git and compilers | Own the underlying services outside the player dependency graph. Optional editor tools use public authoring operations to access them. | An authoring guest can propose an import recipe. The stock importer produces ordinary project assets. Gameplay consumes packaged artifacts. |
 
 ### Adding or removing a feature
@@ -71,7 +72,9 @@ operation needs no Bevy plugin.
 3. Inspect the resolved Cargo features, native link inputs and packaged files
    for each target. Compare the graph with the feature enabled and omitted.
    Explain duplicate versions and remove redundant providers, double builds,
-   repeated plugin registrations and extra callback loops. A comparison
+   repeated plugin registrations and extra callback loops. After changing
+   the role or features, compare the incremental output with a clean build
+   and reject stale files. A comparison
    library must stay outside the shipped graph. Keep shared transitive
    dependencies that another feature still uses.
 4. On shutdown, stop submissions, drain or cancel work, release resources
@@ -80,6 +83,12 @@ operation needs no Bevy plugin.
    affected package with a diagnostic. An optional one reports unavailable.
    Restore the feature and rerun the same guest without recompiling it.
    Keep stable operation IDs and saved data across the change.
+
+**Retiring an implementation.** Before deleting it, find every caller in source,
+generated code, build flags, settings, docs and installed files, and give each
+a working replacement or a recorded reason. Test an upgrade from a real older
+install. Remove only files the installer owns, keep authored content and prove
+the old code cannot load again. Keep a restore point. R6 records the result.
 
 Use a feature-disabled test profile to exercise removal of a required release
 feature. That build cannot qualify a product which promises the feature.
@@ -94,6 +103,22 @@ not require unloading native code from a running process.
 | Wasmtime | The [isolated worker](../../game/runtime/addon-worker/Cargo.toml) uses the Rust API directly. | The game communicates through the addon host. Keep runtime internals outside Bevy components. |
 | .NET Mono, Luau, QuickJS | The [language adapters](../../sdk/languages/README.md) run inside guest Wasm. JavaScript and TypeScript share one adapter implementation. | No native Bevy scripting plugin or host CLR. Preserve the guest ABI and independent package and realm state. |
 | C/C++, Zig and other guest compilers | [SDK tooling](../wasm.md) supplies compilers and guest adapters. | Compiler orchestration belongs to tooling. Compiling a guest does not require a native binding in the player. |
+
+### Physics features
+
+Turn off the default features of both Rapier bindings and name them per
+[role](runtime.md#before-the-first-session). Their defaults enable
+`async-collider`, `debug-render`, `picking-backend` and `to-bevy-mesh`, which
+pull in Bevy rendering.
+
+- **Server.** Enable none of those four. Supply cooked collider shapes, since
+  building colliders from mesh assets at runtime needs `async-collider`.
+- **Client and editor.** Add picking or debug drawing only where used.
+- **Snapshots and determinism.** `serde-serialize` and `enhanced-determinism`
+  are not enabled today. Follow the [snapshot and determinism trials](runtime.md#correction-and-reconnect-checks)
+  before R4 and N3 close, then record the chosen features here for every role.
+
+Engine owns the feature selection.
 
 ## Glaze
 
@@ -157,7 +182,9 @@ same restore and network correction traces.
 Use [DuckDB's Rust client](https://duckdb.org/docs/current/clients/rust/overview).
 The reviewed [duckdb 1.20001.0](https://docs.rs/crate/duckdb/1.20001.0)
 targets DuckDB 2.0.1 with a matching `libduckdb-sys`. Check both versions
-together at adoption. No compatible dedicated Bevy plugin was verified.
+together at adoption and follow the [database rules](packages.md#one-database-engine)
+before any engine upgrade. No compatible dedicated Bevy plugin was verified.
+Run the [Windows link trial](libraries.md#windows-link-trials) first.
 
 - **Desktop build candidate.** Xmake runs Cargo. The `bundled` feature lets
   `libduckdb-sys` compile the native source once. If a target needs an
@@ -188,12 +215,14 @@ and the upstream C API they wrap. No compatible sherpa-backed Bevy plugin
 was verified. The [bevy_tts](https://github.com/lightsoutgames/bevy_tts)
 backend differs from the selected engine.
 
-1. Use Cargo for the official `sherpa-onnx` crate. Have Xmake stage the matched
-   native libraries or drive their upstream build. Set `SHERPA_ONNX_LIB_DIR`
+1. Use Cargo for the official `sherpa-onnx` crate. Have Xmake build the matched
+   native libraries from pinned source. Set `SHERPA_ONNX_LIB_DIR`
    per the [linking guide](https://github.com/k2-fsa/sherpa-onnx/blob/master/rust-api-examples/for-advanced-users.md)
-   to use the pinned artifacts. Let sherpa own the
+   to that output. Let sherpa own the
    [CPU ONNX Runtime](https://onnxruntime.ai/docs/build/inferencing.html#cpu)
-   integration. Avoid linking another inference runtime.
+   integration. Avoid linking another inference runtime. Its build script
+   downloads libraries when that variable is unset, so fail the build if it
+   is missing. Complete the [Windows link trial](libraries.md#windows-link-trials) first.
 2. Expose a client service to Bevy through request and result channels.
    Keep inference on a background thread. Use `OnlineRecognizer` for
    partial and final streaming results, `OfflineRecognizer` for batch input
@@ -220,8 +249,8 @@ Choose one route per target. [bevy_voice_chat 0.3.0](https://docs.rs/crate/bevy_
 targets an earlier Bevy and CPAL pair and uses a different optional codec.
 [bevy_opus_audio](https://docs.rs/bevy-opus-audio/latest/bevy_opus_audio/)
 decodes Ogg Opus assets. Neither is a verified live voice path for this
-checkout. Test packet loss, reset, mute, device switching, latency and spatial
-routing independently of speech inference.
+checkout. Test packet loss, malformed and missing frames, reset, cancellation, mute,
+device switching, latency and spatial routing independently of speech inference.
 
 ## Navigation with community Bevy plugins
 
@@ -245,6 +274,33 @@ will unify with them. The engine math path uses `glam` 0.33.12. Check the
 [Rerecast core](https://docs.rs/crate/bevy_rerecast_core/0.6.1) vector conversions.
 Reject duplicate incompatible Bevy types at a shared boundary. Record the
 resolved versions, features and target in the integration evidence.
+
+**Make the plugins use the local Bevy.** The reviewed plugins ask for `^0.20`
+of `bevy_asset`, `bevy_camera`, `bevy_gizmos`, `bevy_light`, `bevy_mesh` and
+`bevy_tasks`, among others. The local copies of these six are `0.20.0-dev`,
+which that range excludes, and the root manifest does not redirect them. Cargo
+would add registry copies whose types do not match ours. Engine completes this
+before the navigation part of R2.
+
+1. Resolve the plugins in a disposable copy with the chosen features. List every
+   `bevy_*` package that comes from the registry and also exists under
+   `engine/bevy/crates/`. Optional features can add crates such as
+   `bevy_material`, `bevy_pbr` or `bevy_render`.
+2. For each one, set the local crate version to `0.20.1+wreckshop` and add its
+   path to `[patch.crates-io]` in the root manifest. Extend the version row in
+   [Local patches](../upstreams.md#local-patches) in the same change.
+3. Resolve again and repeat until no such duplicate remains. Unrelated registry
+   plugins may stay. Fail the check on any duplicate or unused redirect.
+4. Compile an app that passes one `Handle<Mesh>`, transform and gizmo type
+   between our code and each plugin. Then run the
+   [affected upstream suites](../upstreams.md#focused-upstream-suites).
+
+Landmass 0.9.4 uses `glam` 0.30 internally. That second copy is acceptable
+only if its vectors are converted inside the plugin and never reach our types.
+`bevy_rerecast_core` always requires `bevy_camera` and `bevy_light`, which bring
+in `bevy_window` and `wgpu-types`. The [server role](runtime.md#before-the-first-session)
+allows these type-only crates. It still forbids the renderer, window backend and
+GPU device.
 
 ### 3D mesh generation
 

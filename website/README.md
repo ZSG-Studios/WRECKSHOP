@@ -27,8 +27,8 @@ configured. A sitemap needs a confirmed public URL.
 
 ## Tooling plan
 
-Use [Xmake](../xmake.lua) as the common entry point. Run `xmake ws --help`
-for tasks and flags. The existing PowerShell launcher handles Windows
+Use [Xmake](../xmake.lua) as the common entry point. Run
+`.\tools\xmake.ps1 --help` for tasks and flags. The existing PowerShell launcher handles Windows
 setup, build records and retention. Cargo owns Rust dependencies and
 incremental compilation. Keep language-specific compilers in the tool
 catalog. Plan native library management through Xmake for dependencies

@@ -10,17 +10,13 @@ MAIN records the user request, limits, finish condition and permitted actions in
 nudges and refill. A one-off assignment ends with its handoff. If sending is
 unavailable, record the undelivered assignment and keep authorized work moving.
 
-Use the existing Claude Code sessions titled `WRECKSHOP · <role>`. Verify
-session ID, role, current model, working directory and actual Git root before
-dispatch. Check the latest turn for an existing job, pause or hold. Use
-Opus 5.6 for MAIN, Voice, Engine, Shared, Networking and Addons & Experiences.
-Use Sonnet 5.6 for the other roles. Preserve Daybreak. For requested model
-changes edit the existing session directly. Never recreate or archive it to
-switch models. Do not substitute EGP workers or spawn extra agents.
+Follow the guide for the app in use. Each covers its own chats and models.
 
-These sessions replace the earlier Codex threads. Leave those threads untouched
-and never run one alongside its Claude Code counterpart on the same files.
-All sessions share one checkout, so reserve files before writing.
+- [Codex](team-codex.md)
+- [Claude Code](team-claude.md)
+
+Both apps share one checkout. Reserve files before writing and never run a role
+in both apps on the same files.
 
 | Owner | Responsibility |
 | --- | --- |
@@ -29,26 +25,23 @@ All sessions share one checkout, so reserve files before writing.
 | Warden | Observe authorized work and handle assigned Git checkpoints |
 | Engine | Bevy, Rapier, Wasmtime integration and upstream patches |
 | Shared | Contracts, ABI, schemas, bindings and shared types |
-| Server | Authoritative simulation, game rules and persistence |
-| Client | Input, local presentation, prediction and camera behavior |
+| Server | Authoritative simulation, server build and operation, game rules, persistence and hosted services |
+| Client | Input, camera behavior, local presentation, prediction, settings, audio, voice, speech, accessibility and client diagnostics |
 | Networking | Lightyear transport, replication and synchronization |
-| Rendering & UI | Bevy/wgpu Vulkan and Metal, game UI, camera rendering, editor viewport and shader integration |
+| Rendering & UI | Bevy/wgpu Vulkan and Metal, game UI, camera rendering, shader integration and the standalone editor |
 | Addons & Experiences | Packages, profiles, modular layouts and language examples |
-| Tooling & Builds | Pins, build scripts, exports, build capacity and toolchains |
+| Tooling & Builds | Pins, build scripts, cook and packaging tools, exports, build capacity and toolchains |
 | Testing & Validation | Fixtures, independent checks, regression evidence |
 | Daybreak | Permitted safety and security work across all roles |
 
 Voice is a planning chat. When the user starts a voice discussion, pick up
 questions saved for voice mode and summarize the answers in that chat.
-Keep undecided items open. MAIN uses confirmed decisions when updating the plan.
+Keep undecided items open. MAIN records answers in the
+[decisions](plan/decisions.md) and updates the plan.
 Exclude Voice from dispatch, worker checks and refill.
 
 Route outstanding project questions through Voice. Resolve them from recorded
-decisions first. For the EGP plan review, MAIN checks all six documents in the
-[source record](plan/audit.md#source-record) against current WRECKSHOP
-decisions before raising questions. Carry forward compatible answers and
-record conflicts or missing decisions in the plan. Voice asks the user only
-about those remaining decisions, one at a time.
+decisions first. Voice asks the user only about what remains, one at a time.
 
 Daybreak takes precedence over domain ownership. MAIN resolves overlaps before
 work begins, including shared manifests, lockfiles and host registration.
@@ -81,7 +74,7 @@ live identities. Preserve existing records and reconcile them before resuming.
 
 | File | Sole writer | Contents |
 | --- | --- | --- |
-| Sessions.md | MAIN | Project, root, session IDs, roles, models and path exceptions |
+| Sessions.md | MAIN | Project, root, thread or session IDs, roles, models and path exceptions |
 | Queue.md | MAIN | Scope, assignments, reservations, blockers and acceptance |
 | Execution/Status.md | MAIN | Latest outcomes, open gates and next actions |
 | Execution/Dispatch.md | MAIN | READY tasks reserved exclusively for Warden delivery |

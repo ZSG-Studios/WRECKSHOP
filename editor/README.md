@@ -8,7 +8,8 @@ It has no executable or Cargo target yet.
 GPUI Community Edition owns the desktop window, panels, text editing and focus.
 Bevy crates handle the 2D and 3D viewport and gameplay input. Route input to the active
 view so typing in a property field cannot also move the camera. The game keeps
-its Bevy UI. The editor does not use SDL3.
+its Bevy UI. The editor does not use SDL3. GPUI Community Edition has no
+fallback ([D-18](../markdowns/plan/decisions.md)).
 
 Creators target WRECKSHOP. Native Rust owns the Bevy integrations and diagnostic
 collection. Creator-written development tools and editor extensions compile to
@@ -46,36 +47,18 @@ for optional views and links to external art, audio, source editing and Git tool
 ## Proposed module boundaries
 
 Keep startup limited to application setup and module registration. Add each
-feature when its implementation lands. Follow the [project layout](../markdowns/organization.md)
-for source names, tooling, tests and generated files.
+feature when its implementation lands. The [module table](../markdowns/plan/editor.md#editor-modules)
+names each planned module, its first test and its owner. Follow the
+[project layout](../markdowns/organization.md) for source names, tooling,
+tests and generated files. Game and server builds remain independent of GPUI.
 
-| Module | Responsibility |
-| --- | --- |
-| `interface` | GPUI window, docking, scene tree and property panels |
-| `viewport` | Bevy render target, camera, picking and transform handles |
-| `input` | Focus, capture and routing to editor tools or play mode |
-| `scene` | Authored state, selection, edit commands, undo, redo and save |
-| `assets` | Import and reimport through the shared asset pipeline |
-| Editor tool host | Discover, activate and retire locally selected Wasm tools |
-| `play` | Start and stop the standard platform session from an authored snapshot |
-
-Panels and viewport tools submit edits through the same scene commands so
-one undo history covers both. The [Wasm editor tool exercise](../markdowns/plan/editor.md#creator-workflows)
-covers discovery, explicit local activation, gizmos, undo, reimport, cleanup,
-safe mode and reopening the authored project without the tool. The
-[creator API](../markdowns/plan/creator-api.md) and [SDK tests](../markdowns/plan/sdk-tests.md)
-define the public route and evidence. Use [typed diagnostics](../markdowns/plan/diagnostics.md)
-to inspect the live package graph, active and failed instances, settings and
-timings, and follow a slow sample to its addon and matching source when available.
-Game and server builds remain independent of GPUI.
+Panels and viewport tools submit edits through the same scene commands so one
+undo history covers both. The [Wasm editor tool exercise](../markdowns/plan/editor.md#creator-workflows),
+[creator API](../markdowns/plan/creator-api.md), [SDK tests](../markdowns/plan/sdk-tests.md)
+and [typed diagnostics](../markdowns/plan/diagnostics.md) define the public
+route and its evidence.
 
 ## Proposed first check
 
-Start on Windows hardware. Open a scene, resize the viewport and navigate with
-the mouse. Release capture on Escape or loss of focus. Edit a property, save,
-enter play through the standard loader and move an object through the Wasm
-guest path. After stopping, verify that the saved edit remains and the play-mode
-movement is gone. Follow with Linux CPU-side document, import and input-routing
-checks and headless play through the same loader. Defer graphics testing outside
-Windows for this phase. Qualify the Linux viewport on hardware before launch
-and the Apple silicon viewport for its follow-up release.
+Follow the [first viewport steps and EDIT-01](../markdowns/plan/editor.md#first-viewport),
+starting on Windows hardware.

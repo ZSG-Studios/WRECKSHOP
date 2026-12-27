@@ -24,6 +24,11 @@ never a shared Wasm function, memory, native pointer or Bevy object. Preserve
 qualified worker separation wherever access or private-data boundaries differ.
 [Wasmtime Store ownership](https://docs.wasmtime.dev/api/wasmtime/struct.Store.html#cross-store-usage-of-items)
 
+Give guests no general URL operation. No guest names a URL, host address or
+socket. Platform services own network access and offer only declared, typed
+operations. Admit no third-party content until
+[ISO-01](acceptance.md#wreckshop-checks) passes for worker containment.
+
 ## Admission and authority
 
 - Declare publisher-qualified typed exports and imports, versions, realm,
@@ -82,7 +87,8 @@ receipt and return its permitted result. A lost reply or expired wait leaves
 the outcome unresolved. Query that request rather than issuing the same
 intent with a new ID. Retain receipt identity and a stale-ID rejection floor
 through pruning, restart and supported host transfer. Notifications observe
-commits and cannot repeat them.
+commits and cannot repeat them. Report each result with the shared
+[outcome codes](abi.md#outcome-codes).
 
 Revocation stops new and queued unauthorized work; delivery and commit use
 current rights. Disable, replacement, disconnect and reload retire instance
@@ -94,25 +100,28 @@ the owning authority's declared expiry or cancellation rules.
 
 ## Inventory acceptance cases
 
-Extend PLAY-03 and PLAY-04; retain the existing acceptance IDs. Use independently
-built game inventory, crafting and HUD guests through their public contracts
-in preview and packaged sessions. Exercise all supported language and platform
-paths as they qualify. Observe authorized receipts, revisions, events and
-public counts. No privileged test hook or direct database mutation is needed.
+Each case closes under the check in its row, within the existing acceptance
+IDs. Use independently built game inventory, crafting and HUD guests through
+their public contracts in preview and packaged sessions. Exercise all
+supported language and platform paths as they qualify. Observe authorized
+receipts, revisions, events and public counts. No privileged test hook or
+direct database mutation is needed.
 
-| Case | Required observation |
-| --- | --- |
-| Permitted reservation | With two available items and permission for one, reserve one. One receipt and one committed revision leave one available. The scoped result reaches the intended caller. |
-| Deliberate service authority | A caller allowed to reserve but denied direct inventory writes succeeds through the declared service. An unrelated edit remains denied; private inventory state is undisclosed. |
-| Narrow delegation | An explicitly granted one-item scope succeeds for its recipient. A different recipient, resource, realm or greater quantity is refused without additional effects. |
-| Player and resource rights | Reserve an owned or explicitly shared resource successfully. Refuse the equivalent request for another player's unshared resource. |
-| Contention | Two eligible requests compete for the final item. The declared order yields one reservation and one refusal, with no negative stock. |
-| Current authorization | An unchanged grant succeeds. Revoke it through normal authorized administration before delivery or commit; pending work has no unauthorized effect or disclosure. |
-| Version and lifecycle | A compatible live provider works. Required mismatch blocks activation; missing optional support leaves independent work usable. Replacement retires old results and subscriptions. |
-| Bounded work | A declared in-budget request completes. An oversized or expired uncommitted request is refused with no partial reservation; an unrelated valid caller still progresses. |
-| Cancellation race | Cancel before commitment and observe zero reservation. For a committed reservation, cancellation or a lost reply reconciles to the original outcome without a second reservation. |
-| Retry and recovery | Retry the original ID after delay, receipt pruning, restart and supported host transfer. Return an authorized known result or stale/unresolved status, with no repeated effect. |
-| Realm separation | Approved authoring operations work in the enabled editor scope. Gameplay guests cannot invoke them or activate tools; tools cannot turn editor grants into server inventory rights. |
+| Case | Check | Required observation |
+| --- | --- | --- |
+| Permitted reservation | PLAY-03 | With two available items and permission for one, reserve one. One receipt and one committed revision leave one available. The scoped result reaches the intended caller. |
+| Deliberate service authority | PLAY-03 | A caller allowed to reserve but denied direct inventory writes succeeds through the declared service. An unrelated edit remains denied; private inventory state is undisclosed. |
+| Narrow delegation | PLAY-03 | An explicitly granted one-item scope succeeds for its recipient. A different recipient, resource, realm or greater quantity is refused without additional effects. |
+| Player and resource rights | PLAY-03 | Reserve an owned or explicitly shared resource successfully. Refuse the equivalent request for another player's unshared resource. |
+| Contention | PLAY-04 | Two eligible requests compete for the final item. The declared order yields one reservation and one refusal, with no negative stock. |
+| Current authorization | PLAY-04 | An unchanged grant succeeds. Revoke it through normal authorized administration before delivery or commit; pending work has no unauthorized effect or disclosure. |
+| Version and lifecycle | PLAY-03 | A compatible live provider works. Required mismatch blocks activation; missing optional support leaves independent work usable. Replacement retires old results and subscriptions. |
+| Bounded work | PLAY-04 | A declared in-budget request completes. An oversized or expired uncommitted request is refused with no partial reservation; an unrelated valid caller still progresses. |
+| Cancellation race | PLAY-04 | Cancel before commitment and observe zero reservation. For a committed reservation, cancellation or a lost reply reconciles to the original outcome without a second reservation. |
+| Retry and recovery | PLAY-04 | Retry the original ID after delay, receipt pruning and restart. Return an authorized known result or stale/unresolved status, with no repeated effect. |
+| Retry after host transfer | PLAY-05 | Retry the original ID under each [listen-host policy](packages.md#hosting-and-community) that transfers authority, including after receipt pruning. Return an authorized known result or stale/unresolved status, with no repeated effect. |
+| Gameplay realm separation | PLAY-03 | Gameplay guests cannot invoke authoring operations or activate tools. |
+| Authoring realm separation | TOOL-02 | Approved authoring operations work in the enabled editor scope. Tools cannot turn editor grants into server inventory rights. |
 
 Daybreak owns defensive review with the service, SDK and runtime owners.
 Record expected and observed outcomes, policy scope, artifacts, limits and

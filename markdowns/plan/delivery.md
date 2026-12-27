@@ -1,6 +1,6 @@
 # Check order and owners
 
-[Milestones](README.md#delivery-order) · [Acceptance criteria](acceptance.md) · [Source decisions](coverage/acceptance.md) · [Team procedure](../team.md)
+[Milestones](README.md#delivery-order) · [Acceptance criteria](acceptance.md) · [Decisions](decisions.md) · [Team procedure](../team.md)
 
 Use this order to decide when a result can count. Independent work can start
 as soon as its inputs exist. **Stage** is the functional decision point for
@@ -13,6 +13,10 @@ The lead is the responsible discipline. MAIN coordinates acceptance, Testing
 review. The table assigns no live work. Keep one writer per output, a single
 owner for integration and separate results for each target and role.
 
+Nobody reviews their own result. MAIN names a reviewer who did not do the
+work, including for checks that Testing & Validation leads. Durable records
+follow the [evidence rules](acceptance.md#evidence-rules).
+
 ## First run and parallel work
 
 1. **Stage 0, inventory.** N0 freezes [available inputs and products](audit.md#build-readiness).
@@ -22,23 +26,56 @@ owner for integration and separate results for each target and role.
    checks, preserve all eleven movement selectors and verify discovery
    against the [expected inventory](sdk-tests.md#define-the-expected-tests-first).
    Record current consumers and replacement cases under R0.
-2. **Stage 0, independent controls.** Engine proves 0A in memory, without
-   a loader, addon framework, SDK, database or renderer. Shared checks the
-   unchanged Rust v2 scalar exchange under 0B-REF. Addons & Experiences
-   checks a separate empty experience from startup through exit with zero
-   guests and Sandbox absent. Preserve the offline catalog. Plan Linux,
+   Then make these two changes. Neither adds a check ID.
+   - **Symbol prefix** ([D-15](decisions.md)). Shared starts from a passing
+     N0-REG and renames `egp_` to `wreck_` in one change across the header,
+     host, worker, guests and tests, before the 0B-REF Rust subset. Current
+     code still uses `egp_`. It passes when all guests are rebuilt, no old
+     alias remains, every worker fixture passes and the v2 records keep their
+     bytes and meaning.
+   - **Windows target** ([D-10](decisions.md)). Tooling & Builds starts from
+     a passing N0-REG and trials `x86_64-pc-windows-gnullvm`. It passes when
+     the workspace build, the tests and one worker check succeed on that
+     target. The GNU pin stays until then.
+2. **Stage 0, independent controls.** Engine proves [0A](runtime.md#before-the-first-session)
+   in memory, without a loader, addon framework, SDK, database or renderer.
+   Shared checks the Rust subset of 0B-REF over the unchanged v2 records. It covers all
+   eight masks, bounds, rejection and recovery. Hidden-field replies, replay
+   and stale generations wait for the stage 1 host validator. Addons &
+   Experiences checks [CORE-00](acceptance.md#wreckshop-checks) separately.
+   Loading movement, the menu and the camera belong to stage 1. Plan Linux,
    the editor viewport and local packages in parallel.
-3. **Stage 1, Windows first.** Networking leads the [movement session](runtime.md#first-playable-session).
+3. **Stage 1, Windows first.** Networking leads LIVE-01, the [movement session](runtime.md#first-playable-session).
    One headless authority at 60 Hz, one supervised server worker and two
    graphical clients must agree after contact, contention, faults and rejoin.
    Trace Rust requests from the host without changing v2. Report client
-   guest execution separately. This is partial N2, R4 and PLAY-02. Follow
-   with Linux CPU and headless checks. Leave Linux GPU results open.
-4. **Stage 2, construction trials.** First prove the C++ tool, managed C#
+   guest execution separately. This is partial N2, R4 and PLAY-02. Complete
+   the [stage 1 handoffs](#stage-1-handoffs) first. Follow with Linux CPU and
+   headless checks. Tooling & Builds supplies the pinned Linux tools before
+   them. Leave Linux GPU results open.
+4. **Stage 2, construction trials.** First settle the [first public exchange](abi.md#first-public-exchange)
+   and a versioned manifest schema, led by Shared, with the existing manifests
+   migrated by Addons & Experiences. Complete each [Windows link trial](libraries.md#windows-link-trials)
+   before its library is used. Then prove the C++ tool, managed C#
    sensor and Luau alarm separately through Wasm. Use minimal public-SDK
-   Sandbox and blank-mode fixtures. Check a local install, save, reopen,
-   undo and lost connection. Begin speech, transfer and scale trials.
+   Sandbox and blank-mode fixtures. Run EDIT-01. Check a local install, save,
+   reopen, undo and lost connection. Begin speech, transfer and scale trials.
    These checks leave full construction and reuse open.
+
+## Stage 1 handoffs
+
+Supply these before the LIVE-01 session. A missing handoff leaves it partial.
+
+| Producer | Handoff and observable result |
+| --- | --- |
+| Engine | Split the client and server role builds. Supply the [live worker](runtime.md#live-worker-exchange) process with its deadline and restart. |
+| Shared | Define the worker exchange messages. Daybreak reviews the exchange. |
+| Server | Check the server dependency graph. Drive the authoritative tick. Supply session grants, revocation and the host reply validator for hidden-field replies, replay and stale generations, reviewed by Daybreak. Supply tick records and declare the supported load. |
+| Tooling & Builds | Supply the [frame and tick recorder](diagnostics.md#frame-and-tick-recorder) and both role builds in the launcher. |
+| Networking | Supply the Lightyear session and [input admission](runtime.md#input-admission), including clean leave and crash rejoin. |
+| Client | Supply input, camera, menu and presentation. Supply frame and input records and declare the proposed minimum client profile and limits. |
+| Addons & Experiences | Move from the blank experience to movement on the same binaries. |
+| Testing & Validation | Supply the seeded network impairment proxy and the independent observations. |
 
 ## Development candidates
 
@@ -53,7 +90,7 @@ leaves the affected check partial.
 | Shared | Supply the versioned development SDK and reference vectors. Check the declared and invoked operations per language and role. |
 | Tooling & Builds | Package the CLI, role binaries, worker, templates, launcher and independent standalone export. Run the same prebuilt guest without compilers on both clean installations. |
 | Addons & Experiences | Supply the selected project, blank mode, saved gate and reuse fixtures. Compare the requested graph, effective settings and realm profiles with the loader’s actual session. |
-| Rendering & UI | Run editor Play on a disposable snapshot through the standard loader. Stop and reopen with the authored revision unchanged. |
+| Rendering & UI | Run editor Play on a disposable snapshot through the standard loader, using the viewport path proven by EDIT-01. Stop and reopen with the authored revision unchanged. |
 | Server | Supply the headless authority and checkpoint. Reopen the saved gate with matching ownership, pose and revision. |
 | Networking | Connect two fresh clients. Compare each with the authority at matching confirmed ticks before and after reconnect. |
 | Client | Show the gate to both players. Check input ownership and compare visible poses and one-shot cue counts with the authority. |
@@ -71,6 +108,10 @@ acceptance and genuine prior-minor comparisons at their later gates.
 
 ## Qualification order
 
+Six rows are WRECKSHOP checks, separate from the 57 EGP IDs: CORE-00,
+LIVE-01, EDIT-01, ISO-01, CORE-01 and FAIR-01. Their pass and fail conditions
+are in the [register](acceptance.md#wreckshop-checks).
+
 Each entry names earlier **results** needed to close the check. Where a row
 needs a provider, template or installed candidate, build that input first.
 Creating a candidate and signing off its conformance are separate steps.
@@ -84,6 +125,9 @@ when unavailable. All applicable mandatory results must pass.
 | [N0-REG](acceptance.md#native-and-guest-foundation) | Layout migration and expected test inventory | Testing & Validation | 0 | N0 |
 | [R0](acceptance.md#native-and-guest-foundation) | Legacy consumers and fixture decisions | Testing & Validation | 0 | N0, N0-REG |
 | [0A](acceptance.md#native-and-guest-foundation) | Isolated in-memory hierarchy | Engine | 0 | N0, N0-REG |
+| [CORE-00](acceptance.md#wreckshop-checks) | Guest-free startup and exit | Addons & Experiences | 0 | N0, N0-REG |
+| [LIVE-01](acceptance.md#wreckshop-checks) | First live movement session | Networking | 1 | 0A, CORE-00, recorded 0B-REF Rust subset |
+| [EDIT-01](acceptance.md#wreckshop-checks) | GPUI and Bevy viewport trial | Rendering & UI | 2 | N0, N0-REG |
 | [S0](acceptance.md#graphics) | Renderer and producer inventory | Rendering & UI | 2 | N0 |
 | [N1](acceptance.md#native-and-guest-foundation) | Startup by product role | Tooling & Builds | 3 | N0, 0A |
 | [0B-REF](acceptance.md#native-and-guest-foundation) | Wire and worker conformance | Shared | 3 | N0, N0-REG |
@@ -92,13 +136,15 @@ when unavailable. All applicable mandatory results must pass.
 | [0B-CS](acceptance.md#native-and-guest-foundation) | Managed guest conformance | Shared | 3 | N2 |
 | [R1](acceptance.md#native-and-guest-foundation) | Feature ownership and lifecycle | Engine | 3 | N1, N2 |
 | [R2](acceptance.md#native-and-guest-foundation) | Service integrations | Engine | 3 | R1 |
-| [R3](acceptance.md#native-and-guest-foundation) | Authoring and cook round trip | Rendering & UI | 3 | 0A, R1, R2 |
+| [ISO-01](acceptance.md#wreckshop-checks) | Guest, asset and compiler worker containment | Engine | 3 | N2 |
+| [R3](acceptance.md#native-and-guest-foundation) | Authoring and cook round trip | Rendering & UI | 3 | 0A, R1, R2, EDIT-01 |
 | [R4](acceptance.md#native-and-guest-foundation) | Multiplayer correctness | Networking | 3 | N2, R3 |
 | [PROFILE-01](acceptance.md#distribution-and-operations) | Local dependencies and removal | Addons & Experiences | 3 | R3 |
 | [STORE-01](acceptance.md#gameplay-editor-and-services) | Offline durability and recovery | Server | 3 | R3 |
 | [PLAY-01](acceptance.md#gameplay-editor-and-services) | Steam-free installation | Addons & Experiences | 3 | 0A, N2, R2, R3, PROFILE-01 |
 | [PLAY-02](acceptance.md#gameplay-editor-and-services) | Shared construction and blank mode | Addons & Experiences | 3 | PLAY-01, R4, STORE-01 |
 | [PLAY-03](acceptance.md#gameplay-editor-and-services) | Cross-game reuse and replacement | Addons & Experiences | 3 | PLAY-02 |
+| [CORE-01](acceptance.md#wreckshop-checks) | Core independence and Wasm boundary | Addons & Experiences | 4 | PLAY-03 |
 | [PROFILE-02](acceptance.md#distribution-and-operations) | Collection, cache and profile history | Addons & Experiences | 3 | PROFILE-01, PLAY-01 |
 | [S1](acceptance.md#graphics) | WESL source and diagnostics | Rendering & UI | 3 | S0 |
 | [N3](acceptance.md#native-and-guest-foundation) | World and correction regressions | Testing & Validation | 4 | R3, R4 |
@@ -110,10 +156,10 @@ when unavailable. All applicable mandatory results must pass.
 | [OPS-02](acceptance.md#distribution-and-operations) | Four listen-host policies | Networking | 4 | R4, STORE-01 |
 | [STORE-03](acceptance.md#gameplay-editor-and-services) | Hosted data, analytics and recovery | Server | 4 | STORE-02, OPS-02 |
 | [PROFILE-03](acceptance.md#distribution-and-operations) | Update policy and server assignment | Addons & Experiences | 4 | PROFILE-01, R4 |
-| [OPS-03](acceptance.md#distribution-and-operations) | Functional Workshop and standalone delivery | Addons & Experiences | 4 | PLAY-01, PROFILE-02 |
+| [OPS-03](acceptance.md#distribution-and-operations) | Functional Workshop and standalone delivery | Addons & Experiences | 4 | PLAY-01, PROFILE-02, ISO-01 |
 | [COMPAT-01](acceptance.md#release-and-compatibility) | Versioned fixture migrations and rollback | Shared | 4 | R3 |
 | [PLAY-04](acceptance.md#gameplay-editor-and-services) | Composition, conflict and rollback | Addons & Experiences | 4 | PLAY-01, PLAY-02, PLAY-03, STORE-01, COMPAT-01 |
-| [PLAY-05](acceptance.md#gameplay-editor-and-services) | Launcher and standalone join, update and reconnect | Networking | 4 | PLAY-04, OPS-01, OPS-02, OPS-03, PROFILE-03, STORE-03 |
+| [PLAY-05](acceptance.md#gameplay-editor-and-services) | Launcher and standalone join, update and reconnect | Networking | 4 | PLAY-04, ISO-01, OPS-01, OPS-02, OPS-03, PROFILE-03, STORE-03 |
 | [TOOL-01](acceptance.md#gameplay-editor-and-services) | Installed editor and CLI journey | Tooling & Builds | 5 | R3 |
 | [TOOL-02](acceptance.md#gameplay-editor-and-services) | Wasm authoring tools and stock reopen | Rendering & UI | 5 | TOOL-01 |
 | [TOOL-03](acceptance.md#gameplay-editor-and-services) | Git and project recovery | Tooling & Builds | 5 | TOOL-01 |
@@ -128,6 +174,7 @@ when unavailable. All applicable mandatory results must pass.
 | [S6](acceptance.md#graphics) | Renderer parity, shipped path and native output | Rendering & UI | 5 | S5 |
 | [PLAY-06](acceptance.md#gameplay-editor-and-services) | Second-machine creator journey | Addons & Experiences | 5 | PLAY-05, CREATOR-01, CREATOR-02, TOOL-01, TOOL-02, TOOL-03, UI-01, N4, R5 |
 | [SPEECH-01](acceptance.md#gameplay-editor-and-services) | Offline speech packs and both directions | Client | 5 | N2, PLAY-02, PLAY-03, PLAY-04, PLAY-05, PLAY-06 |
+| [FAIR-01](acceptance.md#wreckshop-checks) | Fair-play verdicts | Server | 5 | R4, ISO-01, OPS-01 |
 | [PERF-01](acceptance.md#performance-method) | Full yard workload record | Server | 5 | R4 |
 | [PERF-02](acceptance.md#performance-method) | Server timing verdict | Server | 5 | PERF-01 |
 | [PERF-03](acceptance.md#performance-method) | Normal client frame verdict | Client | 5 | S5, S6, UI-01 |
@@ -140,6 +187,17 @@ when unavailable. All applicable mandatory results must pass.
 
 ## Handoffs that span stages
 
+- **Security boundaries.** Engine builds ISO-01 and Server builds FAIR-01.
+  Daybreak designs and reviews both. Daybreak records the FAIR-01 protected
+  properties before the stage 3 candidates. Admit no third-party content
+  before ISO-01 passes. Host nothing outside development before the
+  [network protections](runtime.md#network-and-authority) are checked.
+- **Hosted services.** Server leads the directory, issue records, dashboards,
+  presence, friend data, privacy handling and [dedicated server operation](packages.md#dedicated-server-operation).
+  Client leads their in-game surfaces. Networking leads any relay or
+  traversal, including the WRECKSHOP relay and the provider interface for
+  1.0 ([D-03](decisions.md)). Zachary operates the public services
+  ([D-04](decisions.md)).
 - **Creator conformance.** As each provider lands, exercise [public operations](creator-api.md)
   with [executable test addons](sdk-tests.md#two-independent-verdicts) and
   independent Bevy observations. Prove removal and restoration. Repeat on
@@ -190,7 +248,9 @@ when unavailable. All applicable mandatory results must pass.
 When the order changes, compare the table with the acceptance register.
 Require one row per check, a named lead from the team roster and a stage
 within the check's development window. Each prerequisite must appear earlier
-in the table and close by that stage. Expand the launch row to include every
+in the table and close by that stage. The one exception is a named partial
+result, such as LIVE-01's 0B-REF Rust subset, which counts only for what it
+records. Expand the launch row to include every
 preceding check. Trace back from V1-01 and reject cycles or unreachable rows.
 Check for implicit dependencies in the instructions as well.
 

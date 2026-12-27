@@ -37,6 +37,54 @@ Apply the [service admission and authority rules](service-boundary.md#admission-
 to every hop. Only a [missing engine primitive](creator-api.md#reviewing-a-missing-operation)
 needs native implementation.
 
+### Rights to a contract
+
+Declare a separate right for each use: call an operation, attach to an object,
+read or write a field, send or receive a message, run a check, and add a
+modifier. Holding one never implies another. Holding a contract gives no right
+to a particular player or object.
+
+A provider with an empty export list contributes nothing. Report that
+separately from a game closed to outside addons and from a missing provider.
+Under PLAY-03 grant each right alone and refuse the other uses, then check the
+three reports name different causes.
+
+### Publish values for others to read
+
+A declared read returns a value its provider published earlier. It never
+runs provider code. The planned publish operation works the same in every
+language.
+
+- **Publish.** The provider submits typed values by contract member and key,
+  or removes a key, in the same transaction group as the effect they
+  describe. The first publication supplies the complete set for that
+  generation. Later ones change only the named keys. A rejected effect
+  publishes nothing.
+- **Stamp.** The host records the commit tick and a revision that only rises
+  for that key. A guest supplies neither. An unchanged value keeps its revision.
+- **See it.** A value committed at tick N appears in read views prepared for
+  N+1. All values from one commit appear together and stay fixed for that view.
+- **Before a value exists.** Return `unavailable` with no live provider,
+  `pending` before its first complete set and `absent` when the set lacks
+  the key. A key outside the reader's audience returns `denied`, the same as
+  any other key that reader may not probe. Never return zero for any of these. Codes have the
+  [shared meanings](abi.md#outcome-codes).
+- **Limit it.** Declare maximum keys, bytes and changes per tick. Refuse an
+  excess publication whole as `exhausted`. Filter by the declared audience
+  before a reader or client receives anything.
+- **Replace or restore.** Retire the old provider's set with its generation.
+  Readers get `pending` until the new owner publishes from its declared
+  records. Continue each key's revision so an old value cannot look new.
+- **On clients.** A client provider publishes from confirmed replicated
+  state and keeps the server's tick and revision. A predicted value is
+  separately typed and never satisfies a confirmed read.
+
+Shared defines the operation, Server commits it and Networking replicates it.
+Under PLAY-03 read before the first set, for a missing key, in the commit tick
+and one tick later. Reject an effect with a publication attached, then replace
+the provider. Compare every status, value, tick and revision with a list
+written beforehand, and count zero provider calls caused by reads.
+
 ## Reserve ingredients
 
 Proposed signatures below omit publisher prefixes. The game provides
@@ -44,16 +92,17 @@ Proposed signatures below omit publisher prefixes. The game provides
 addon reads confirmed stock and observes changes.
 
 ```text
-inventory v1   server  read     stock(ItemId) -> Stock { available: u32, revision: Revision }
+inventory v1   server  read     stock(ItemId) -> Stock { available: u32, revision: Revision } | pending | absent
 inventory v1   server  command  reserve(ItemId, count: u32, Revision) -> Pending<Reservation>
 crafting  v1   server  command  prepare(RecipeId) -> Pending<Reservation>
-crafting  v1   client  read     confirmed_stock(ItemId) -> Stock | pending
+crafting  v1   client  read     confirmed_stock(ItemId) -> Stock | pending | absent
 crafting  v1   client  event    item_changed(ItemId, available: u32, Revision)
 ```
 
 **Proposed manifest declarations.** Each row describes one part and its
-imports in a single realm. These are schema examples. Manifest key names
-remain open. The game root selects the parts and binds one provider per
+imports in a single realm. These are schema examples. The
+[manifest schema](packages.md#manifest-schema) will fix the key names before
+the stage 2 trials. The game root selects the parts and binds one provider per
 contract and realm. Each part declares only its own dependencies.
 
 | Part | Realm | Provides | Requires | Optional import |
@@ -85,12 +134,15 @@ reserves one ingredient type. It does not award a finished item.
 Pending<Reservation> Prepare(RecipeId recipe)
 {
     var need = recipes.Ingredient(recipe);
-    var stock = inventory.Stock(need.Item);
+    if (!inventory.Stock(need.Item).TryGet(out var stock))
+        return Refuse<Reservation>(Reason.StockNotReady);
     return inventory.Reserve(need.Item, need.Count, stock.Revision);
 }
 ```
 
-`Stock` reads an immutable, tick-stamped view without invoking game code.
+`Stock` reads the [published value](#publish-values-for-others-to-read), an
+immutable, tick-stamped view, without invoking game code. With no value yet,
+`Prepare` refuses with its own reason instead of assuming zero.
 `Reserve` queues a child request and returns immediately. The SDK correlates
 its result to `Prepare`. Neither guest blocks or synchronously reenters the
 other. Bound request chains and reject a dependency on an outstanding
@@ -140,7 +192,9 @@ to a replacement as a new reservation.
 
 Extend PLAY-03 and PLAY-04 with the packaged Rust game, C# crafting addon,
 TypeScript workbench and Luau HUD in editor play and networked packaged play.
-Apply the [inventory acceptance cases](service-boundary.md#inventory-acceptance-cases).
+Apply the [inventory acceptance cases](service-boundary.md#inventory-acceptance-cases),
+each under the check named in its row. Retry after host transfer closes under
+PLAY-05 and never holds PLAY-03 or PLAY-04 open.
 Build consumers offline from references alone. Verify the startup order
 above with shuffled discovery. Test missing inventory, wrong realm,
 incompatible version, missing optional events and an absent HUD.

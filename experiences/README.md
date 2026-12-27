@@ -7,13 +7,17 @@ rules as an independently authored experience. Its maps, presets and default
 tools belong to the package. Keep other experiences runnable without it.
 See [core game and Sandbox](../markdowns/design.md#core-game-and-sandbox).
 
-Follow the planned [Wasm gameplay boundary](../markdowns/plan/core.md#wasm-gameplay-boundary)
-for all experience, mode and addon logic, including first-party projects.
-Even when written in Rust, gameplay runs as a Wasm guest through the same
-public C ABI in editor play, on clients and on servers. Keep profiles
-declarative. An experience can select existing packages without supplying
-its own code. If an operation is missing, request a reusable public SDK
-operation instead of adding an experience-specific Bevy plugin.
+All gameplay here follows the planned [Wasm gameplay boundary](../markdowns/plan/core.md#wasm-gameplay-boundary),
+including first-party projects written in Rust. Keep profiles declarative.
+An experience can select existing packages without supplying its own code.
+If an operation is missing, request a reusable public SDK operation instead
+of adding an experience-specific Bevy plugin.
+
+Game modes live here too. A mode shared by several experiences is its own
+package with its own ID, version and tests. See the
+[package folders](../markdowns/design.md#package-layout). The planned
+[blank experience](../markdowns/plan/core.md#the-blank-experience) selects no
+mode or addons and proves the platform starts without a guest.
 
 An experience selects a game mode and addons by ID. The local
 [movement example](movement/experience.toml) selects the movement mode and

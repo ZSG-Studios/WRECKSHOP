@@ -1,8 +1,8 @@
 # Fixture and validation decisions
 
-[Review method](README.md) · [Embedded audit](embedded.md) · [Acceptance register](../acceptance.md)
+[Plan](../README.md) · [Check order](../delivery.md) · [Acceptance register](../acceptance.md)
 
-Use this index to find the intended WRECKSHOP check for each item grouped in the archived embedded audit. E numbers identify physical lines in that audit. The paths and IDs name historical inputs. A replacement describes a planned test. Its implementation, owner, matched execution result and recovery point remain necessary before closing a gate. No EGP project file, test driver or registry is a WRECKSHOP build dependency.
+Use this index to find the intended WRECKSHOP check for each item grouped in the archived embedded audit. E numbers are that audit's group labels. The paths and IDs name historical inputs. A replacement describes a planned test. Its implementation, owner, matched execution result and recovery point remain necessary before closing a gate. CORE-00 is a WRECKSHOP check separate from the EGP check IDs. C08 names a [creator exercise](../acceptance.md#creator-exercises). No EGP project file, test driver or registry is a WRECKSHOP build dependency.
 
 The source lists **48 scenes and resources**, **35 supporting files** and **45 validation IDs**. New tests may share setup. They must retain separately observable outcomes for every relevant behavior. Preserve negative expectations and record any approved difference when transferring an actual test.
 
@@ -22,7 +22,7 @@ The source lists **48 scenes and resources**, **35 supporting files** and **45 v
 | E477 | `egp-validation/physics-2d/main.tscn` | [N3](../acceptance.md#native-and-guest-foundation) | Exercise Rapier 2D rotation, contacts, query ordering, restore and sleep behavior independently of 3D. |
 | E477 | `egp-validation/project-overlay/tests/physics_api_boundaries/test_physics_api_boundaries.tscn` | [N2](../acceptance.md#native-and-guest-foundation) | Verify typed query and mutation limits with a positive operation and a denied target. |
 | E477 | `egp-validation/project-overlay/tests/test_ecs_physics.tscn` | [R3](../acceptance.md#native-and-guest-foundation) | Confirm a single ECS body binding, transform, contact sequence and balanced removal. |
-| E478 | `egp-validation/new-project-check/main.tscn` | [N1](../acceptance.md#native-and-guest-foundation) | Create a clean blank project without Sandbox, editor tools or host .NET. |
+| E478 | `egp-validation/new-project-check/main.tscn` | [CORE-00](../acceptance.md#wreckshop-checks) · [N1](../acceptance.md#native-and-guest-foundation) | Start and exit the [blank experience](../core.md#the-blank-experience) with no Sandbox under CORE-00. Under N1 create a clean blank project without Sandbox, editor tools or host .NET. |
 | E478 | `egp-validation/project-overlay/tests/harness/harness_smoke.tscn` | [N1](../acceptance.md#native-and-guest-foundation) · [N0-REG](../acceptance.md#native-and-guest-foundation) | Select and execute one named fixture, then intentionally fail it and verify a nonzero exit. |
 | E478 | `egp-validation/project-overlay/tests/harness/release_test_entry.tscn` | [N4](../acceptance.md#native-and-guest-foundation) | Start the installed release entry without authoring services, test hooks or stale project settings. |
 | E478 | `egp-validation/project-overlay/tests/index/test_level_index.tscn` | [N0-REG](../acceptance.md#native-and-guest-foundation) | Discover every expected ID exactly once. Report missing, unexpected and skipped tests separately. |
@@ -30,11 +30,11 @@ The source lists **48 scenes and resources**, **35 supporting files** and **45 v
 | E479 | `egp-validation/project-overlay/demos/friflo_ecs/test_multi_mesh.tscn` | [S2](../acceptance.md#graphics) | Check instanced transforms, colors and visibility against a matching scene after batched extraction. |
 | E479 | `egp-validation/project-overlay/tests/friflo_ecs/test_friflo_ecs_host.tscn` | [0A](../acceptance.md#native-and-guest-foundation) | Replace the Friflo host with Bevy entities. Check hierarchy, stable identity and stale handle failure. |
 | E479 | `egp-validation/project-overlay/tests/scene-integration/friflo_main_scene.tscn` | [R3](../acceptance.md#native-and-guest-foundation) | Load a hierarchy through the authored scene model. Confirm only one simulation owns each object. |
-| E480 | `egp-validation/project-overlay/tests/addon_contracts/limbo_plan.tres` | [R3](../acceptance.md#native-and-guest-foundation) | Reauthor the behavior resource as typed data. Refuse unresolved task and state references. |
-| E480 | `egp-validation/project-overlay/tests/addon_contracts/test_limbo_contracts.tscn` | [CREATOR-02](../acceptance.md#gameplay-editor-and-services) | Exercise C08 through the declared task contract, including missing access and cancellation. |
-| E480 | `egp-validation/project-overlay/tests/gameplay_libraries/test_limboai_debugger.tscn` | [TOOL-01](../acceptance.md#gameplay-editor-and-services) | Inspect an active behavior tree and transitions read-only. Closing the view cannot advance simulation. |
-| E480 | `egp-validation/project-overlay/tests/gameplay_libraries/test_limboai_level.tscn` | [R3](../acceptance.md#native-and-guest-foundation) | Exercise sensing, path changes and cancellation while the target moves and disappears. |
-| E480 | `egp-validation/project-overlay/tests/test_limboai.tscn` | [R3](../acceptance.md#native-and-guest-foundation) | Check ordered transitions and exactly one interruption or completion with no LimboAI dependency. |
+| E480 | `egp-validation/project-overlay/tests/addon_contracts/limbo_plan.tres` | [R3](../acceptance.md#native-and-guest-foundation) · [CREATOR-02](../acceptance.md#gameplay-editor-and-services) · [C08](../acceptance.md#creator-exercises) | Reauthor the behavior resource as typed data and round-trip it under R3. Refuse unresolved task and state references before C08 runs it. |
+| E480 | `egp-validation/project-overlay/tests/addon_contracts/test_limbo_contracts.tscn` | [CREATOR-02](../acceptance.md#gameplay-editor-and-services) · [C08](../acceptance.md#creator-exercises) | Exercise C08 through the declared task contract, including missing access and cancellation. |
+| E480 | `egp-validation/project-overlay/tests/gameplay_libraries/test_limboai_debugger.tscn` | [TOOL-01](../acceptance.md#gameplay-editor-and-services) | Inspect an active behavior tree and its transitions through a read-only [diagnostics view](../diagnostics.md#acceptance). Closing the view cannot advance simulation. |
+| E480 | `egp-validation/project-overlay/tests/gameplay_libraries/test_limboai_level.tscn` | [CREATOR-02](../acceptance.md#gameplay-editor-and-services) · [C08](../acceptance.md#creator-exercises) | Exercise sensing, path changes and cancellation while the target moves and disappears. |
+| E480 | `egp-validation/project-overlay/tests/test_limboai.tscn` | [CREATOR-02](../acceptance.md#gameplay-editor-and-services) · [C08](../acceptance.md#creator-exercises) | Check ordered transitions and exactly one interruption or completion with no LimboAI dependency. |
 | E481 | `egp-validation/project-overlay/tests/addon_contracts/test_opus_contracts.tscn` | [R2](../acceptance.md#native-and-guest-foundation) | Test stateful voice encoder and decoder setup, packet progression and reset. |
 | E481 | `egp-validation/project-overlay/tests/addon_contracts/test_opus_errors.tscn` | [R2](../acceptance.md#native-and-guest-foundation) | Exercise malformed and missing frames and verify controlled recovery. |
 | E481 | `egp-validation/project-overlay/tests/gameplay_libraries/test_opus_level.tscn` | [OPS-01](../acceptance.md#distribution-and-operations) | Verify voice routing, mute and cancellation through a live session with changing recipients. |
@@ -104,22 +104,22 @@ The source lists **48 scenes and resources**, **35 supporting files** and **45 v
 | Source | Historical ID | Check | WRECKSHOP disposition |
 | --- | --- | --- | --- |
 | E545 | `build-engine-generator` | [N1](../acceptance.md#native-and-guest-foundation) · [R1](../acceptance.md#native-and-guest-foundation) | Compare cold and incremental native service registration and generated binding outputs. |
-| E545 | `build-cpp-cache` | [R1](../acceptance.md#native-and-guest-foundation) | Retire GDE-specific cache rules. Test actual Rust and guest build cache invalidation on consumed headers or schemas. |
+| E545 | `build-cpp-cache` | [N0-REG](../acceptance.md#native-and-guest-foundation) | Retire GDE-specific cache rules. Test actual Rust and guest build cache invalidation on consumed headers or schemas. |
 | E545 | `build-generator-cli-ownership` | [R5](../acceptance.md#native-and-guest-foundation) | Use one generator owner through the workspace CLI. Compare editor and CLI output and reject conflicting writers. |
-| E546 | `build-ci-evidence` | [N0](../acceptance.md#native-and-guest-foundation) | Record revision, toolchain, profile, artifact and execution receipts for every expected job. |
+| E546 | `build-ci-evidence` | [N0](../acceptance.md#native-and-guest-foundation) | Record revision, toolchain, profile, artifact and execution receipts for every expected job run locally. Hosted builds on the private repository are only an extra check ([D-12](../decisions.md)). |
 | E546 | `build-ecosystem-output` | [R0](../acceptance.md#native-and-guest-foundation) | Compare expected products to files in the correct source, build and release locations. |
 | E546 | `build-registry-contract` | [N0-REG](../acceptance.md#native-and-guest-foundation) | Verify unique test IDs, complete required inputs and proper failure on missing fixtures. |
 | E546 | `tests-internal-cpu-contract` | [N0](../acceptance.md#native-and-guest-foundation) | Run internal CPU tests without a display and retain actual command, output and exit evidence. |
 | E546 | `secondary-physical-evidence` | [R5](../acceptance.md#native-and-guest-foundation) | Require execution on each claimed physical target separately from cross-build or simulator evidence. |
 | E547 | `build-adapter-python` | [N1](../acceptance.md#native-and-guest-foundation) | Replace the Python-specific adapter with tested argument flow from the workspace launcher to the owning build tool. |
-| E547 | `build-windows-resolver` | [R1](../acceptance.md#native-and-guest-foundation) | Resolve the intended portable Windows tools without depending on a globally installed SDK. |
-| E547 | `build-adapter-flag-argv` | [R1](../acceptance.md#native-and-guest-foundation) | Verify exact compiler and warning flags and invalidate evidence when warning policy changes. |
-| E547 | `build-adapter-link-plan` | [R1](../acceptance.md#native-and-guest-foundation) | Compare the planned links to effective features, libraries and actual runtime dependencies per target. |
+| E547 | `build-windows-resolver` | [N1](../acceptance.md#native-and-guest-foundation) | Resolve the intended portable Windows tools without depending on a globally installed SDK. |
+| E547 | `build-adapter-flag-argv` | [N1](../acceptance.md#native-and-guest-foundation) | Verify exact compiler and warning flags and invalidate evidence when warning policy changes. |
+| E547 | `build-adapter-link-plan` | [N1](../acceptance.md#native-and-guest-foundation) | Compare the planned links to effective features, libraries and actual runtime dependencies per target. |
 | E548 | `libraries-inventory` | [N0-REG](../acceptance.md#native-and-guest-foundation) | Verify full source and patch receipts plus acquisition and provenance inputs. |
 | E548 | `libraries-engine-profile` | [R0](../acceptance.md#native-and-guest-foundation) · [R2](../acceptance.md#native-and-guest-foundation) | Match client, server, editor and worker selections to actual registered and installed services. |
 | E548 | `build-module-input-hashes` | [N0-REG](../acceptance.md#native-and-guest-foundation) | Change a consumed module and then an unrelated input. Only dependent evidence loses validity. |
 | E548 | `build-vendor-patches` | [R2](../acceptance.md#native-and-guest-foundation) | Verify upstream revision, patches, resulting tree and all consumed recipes including relevant audio inputs. |
-| E548 | `build-offline-driver` | [R1](../acceptance.md#native-and-guest-foundation) | Run with prepared offline inputs and diagnose a missing dependency without silently changing sources. |
+| E548 | `build-offline-driver` | [N1](../acceptance.md#native-and-guest-foundation) | Run with prepared offline inputs and diagnose a missing dependency without silently changing sources. |
 | E549 | `managed-dotnet-contract` | [N2](../acceptance.md#native-and-guest-foundation) | Verify managed guest toolchain and deployed runtime match the catalog and ABI. |
 | E549 | `tooling-package-cache` | [N2](../acceptance.md#native-and-guest-foundation) | Validate offline compiler feed reuse, a missing pack and an incomplete cache independently of the game. |
 | E549 | `managed-received-sdk-policy` | [N4](../acceptance.md#native-and-guest-foundation) | Retire the old Godot SDK assertion. Verify the native host never asks for a managed feed or SDK. |

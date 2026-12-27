@@ -2,30 +2,30 @@
 
 [Plan](README.md) · [Rust bindings and Bevy integration](bindings.md) · [Source record](audit.md#source-record) · [Core](core.md) · [Editor](editor.md) · [Operations](packages.md) · [Acceptance](acceptance.md)
 
-This register translates EGP Master §19, Embedded Source Audit §§5–6 and 8, and the library decisions in Roadmap Coverage. The archive is optional. A candidate below is a proposal for comparison, never an installed dependency or a second runtime selected automatically.
+This register names the library for each job, the check that decides it and the alternatives worth comparing. A candidate is a proposal for comparison. It is never an installed dependency or a second runtime selected automatically.
 
 ## Selection order
 
 1. Name the user task, consuming module, target profile, test inputs and required behavior. Inspect the pinned Bevy examples, tools, plugins and optional features first. Do the same for the selected Rapier, Lightyear, Replicon and Wasmtime integrations. Distinguish available source from enabled features in the target graph.
 2. Try configuration and a small Rust system around existing APIs. Keep reusable services in the platform. Leave experience policy in packages. Avoid a second representation of the same world, transport, UI surface or asset database.
-3. For a demonstrated gap, evaluate a maintained Rust crate with the same inputs. Check compatibility with the vendored Bevy revision before adopting any plugin. A Rust binding still brings its native dependencies.
-4. Follow the [native integration procedure](#native-integration) for a confirmed native choice such as [Glaze](#glaze-and-world-data) or [FastNoise2](#terrain-and-procedural-textures), or a requirement the Rust path cannot meet. Preserve the working implementation until the replacement passes. Document scope, costs and evidence.
+3. For a demonstrated gap in an unconfirmed choice, evaluate a maintained Rust crate with the same inputs. Check compatibility with the vendored Bevy revision before adopting any plugin. A Rust binding still brings its native dependencies.
+4. Follow the [native integration procedure](#native-integration) for a confirmed native choice such as [Glaze](#glaze-and-world-data) or [FastNoise2](#terrain-and-procedural-textures), or a requirement the Rust path cannot meet. The [confirmed integrations](README.md#confirmed-scope) need no further proof of a gap. They still need every qualification check. Preserve the working implementation until the replacement passes. Document scope, costs and evidence.
 
 Launch on Windows and Linux. Test Windows hardware graphics first and Linux CPU and headless behavior next. Defer non-Windows graphics tests for now. Keep Linux graphics unverified until measured. Apple silicon Mac client, editor and headless server and full-parity Android and iOS clients are required follow-ups. Use Vulkan on Windows and Linux and Metal on Mac. Headless startup requires no display, GPU, microphone or editor. Intel Macs have no launch commitment.
 
 ## Platform decisions
 
-| EGP choice or comparison | WRECKSHOP choice | Decisive check and fallback |
+| Alternatives considered | WRECKSHOP choice | Decisive check and fallback |
 | --- | --- | --- |
 | Custom C++ archetypes, Friflo, Flecs, EnTT, SceneTree callbacks | Use Bevy ECS, relationships, schedules, command barriers and task pools. | Compare headless traces and tail latency during physics, streaming, downloads and inference. Tune pool ownership and allocation before testing Taskflow or mimalloc for a measured bottleneck. |
 | PackedScene and editor mirrors | Use Bevy scene composition, assets, reflection and world serialization. Keep authored IDs, migrations, nested overrides and undo in Rust. | Save and reload a nested prefab after a schema change. Use a typed adapter for missing fields. No dependence on a future BSN file loader. |
-| Controls, custom C++ UI, SDL3 | Bevy UI in game. GPUI Community Edition for the editor with Bevy viewport, input, picking and scene tools. Evaluate existing widgets, inspector, camera controllers and gamepad plugin first. | Exercise docking, IME, controller input, mouse capture, DPI and accessibility. Solve any window integration gap in the editor adapter. Exclude SDL3. |
+| Controls, custom C++ UI, SDL3 | Bevy UI in game. GPUI Community Edition for the editor with Bevy viewport, input, picking and scene tools. Evaluate existing widgets, inspector, camera controllers and gamepad plugin first. | Exercise docking, IME, controller input, mouse capture, DPI and accessibility. Fix any window integration gap in the editor adapter. There is no fallback toolkit ([D-18](decisions.md)). Exclude SDL3. |
 | Jolt, JoltLN, Box2D, Box3D, BoxLN, PhysX | Rapier 2D and 3D with one authoritative CPU step. Keep cosmetic GPU work independent. | Compare contacts, constraints, motors, ragdolls, restore and corrections. Require a named missing joint behavior before considering more articulation support. |
 | GameNetworkingSockets, LiteNetLib, LiteEntitySystem, custom replication | Use Lightyear with its Replicon backend. Keep relevance, authority and correction policy in WRECKSHOP. Preserve unrelated debugger and HTTPS clients. | Replay identical loss, join and recovery traces, separating transport from replication. Consider an alternate provider only for unmet connectivity needs. Review its OpenSSL and protobuf inputs separately. No legacy shipping failover. |
 | Animation resources and mixer | Bevy animation, transforms, graphs and glTF clips first. | Check skeleton reimport, blend, root motion and event timing. Revisit ozz-animation only for measured fidelity or cost. Retargeting is a separate trial. |
 | Git | Use installed Git first and optional Git LFS. Consider [git2](https://docs.rs/git2/latest/git2/) and libgit2 only for a proven deployment or API gap. | Test missing tools, offline edits, asset conflicts and recovery. |
 | Tracy, doctest, spdlog, engine debugger | Use Rust tests, Bevy diagnostics, logging and [optional Tracy support](../../engine/bevy/Cargo.toml) behind WRECKSHOP's typed [diagnostics](diagnostics.md). | Measure tracing overhead for schedules, worker calls and I/O. Preserve inspector data and source diagnostics. Exclude remote profiling from releases. Revisit Crashpad only for a missing local diagnostic. |
-| EGP native editor extensions | Use the [editor-only Wasm operation set](core.md#creator-tools-and-project-play) for all creator tools, including C++ compiled to Wasm. The [native editor](editor.md) owns windowing, Bevy integration and desktop-only internal libraries. | Install and activate an editor-tool guest locally. Exercise a command, panel, inspector, gizmo, import and typed diagnostic view through the [public SDK](creator-api.md). Disable the guest and verify its callbacks stop. Play the authored result through the standard project loader with the tool absent. |
+| Native editor extensions | Use the [editor-only Wasm operation set](core.md#creator-tools-and-project-play) for all creator tools, including C++ compiled to Wasm. The [native editor](editor.md) owns windowing, Bevy integration and desktop-only internal libraries. | Install and activate an editor-tool guest locally. Exercise a command, panel, inspector, gizmo, import and typed diagnostic view through the [public SDK](creator-api.md). Disable the guest and verify its callbacks stop. Play the authored result through the standard project loader with the tool absent. |
 
 ## Navigation, terrain and authoring
 
@@ -44,11 +44,11 @@ against the actual Bevy revision before shipping.
 | Avoidance and AI | Use Landmass for local avoidance. Use ECS state and bounded requests for behavior, with editor views for state machines and behavior trees. | Check opposing crowds, blocked doors, floor separation and step budgets. Keep one steering owner per agent. Preserve LimboAI scenarios. Compare dodgy_2d, DetourCrowd or RVO2 only for a demonstrated gap. |
 | Terrain and procedural textures | Use [FastNoise2 with FastSIMD](#terrain-and-procedural-textures) for seeded graph and grid sampling on Bevy tasks. | Compare point samples, complete grids, tiled seams and CPU dispatch. Preserve edited cells. Use the Rust noise crate and FastNoiseLite only as comparison inputs. |
 | Scene, grid and solid editing | Use Bevy scenes, mesh data, picking, transforms and editor commands. Model grid placement and tile layers as authoring tools. | Evaluate a mesh boolean library only for named CSG operations. Check manifold output, material boundaries, snapping, undo and export. Avoid a second scene graph. |
-| Source import | Use Bevy glTF first with Blender GLB, extras, animation and normalized metadata. Preserve a reproducible export recipe. | Consider fastgltf only for a measured glTF gap. Use ufbx in a separate cooker if direct FBX becomes required. Keep any Blender authoring RPC separate from download services. Check pivots, scale, skins, dependencies and overrides after reimport. |
+| Source import | Use Bevy glTF first with Blender GLB, extras, animation and normalized metadata. Preserve a reproducible export recipe. Any later Blender conversion is an explicit, isolated author action that asset contents can never start. | Consider fastgltf only for a measured glTF gap. Use ufbx in a separate cooker if direct FBX becomes required. Keep any Blender authoring RPC separate from download services. Check pivots, scale, skins, dependencies and overrides after reimport. |
 | Mesh processing | Inspect the [Bevy meshlet processor](../../engine/bevy/crates/bevy_pbr/Cargo.toml) and [Rapier convex decomposition](../../engine/rapier/bindings/bevy_rapier/src/geometry/collider_impl.rs) before adding tools. | Evaluate meshoptimizer through meshopt for unmet optimization tasks, xatlas for missing lightmap UVs and a separate V-HACD cooker only if existing decomposition fails. Compare silhouettes, UV overlap, collision quality, determinism and memory. Keep source processors out of player and server builds. |
 | Images and texture streaming | Check [Bevy image features](../../engine/bevy/Cargo.toml) per target, including JPEG, WebP, EXR, Basis Universal and KTX2. Test embedded and external images. Separate mip residency from world streaming. | Convert in the cooker when runtime formats are unnecessary. Compare libktx, Basis encoders or TinyEXR only where feature coverage fails. Measure alpha, color space, HDR range, mip quality, memory and device formats. No default SDL_image dependency. |
-| Text, languages and vectors | Use [Bevy text with Parley and Swash](../../engine/bevy/crates/bevy_text/Cargo.toml), existing input and accessibility services, and GPUI's editor text path. Test complex script features and shared translation keys. | Trial targeted HarfBuzz, FreeType, ICU or msdfgen support only for reproduced shaping, fallback, locale or scaling gaps. Cook SVG icons first. Compare RTL, IME, mixed fonts, controller navigation, screen reader output and world panel clarity. |
-| Lighting and shaders | Bevy PBR, lightmaps, rendering tools, wgpu, WESL and Naga. Use Rapier queries for gameplay and Bevy picking for authoring. Evaluate Solari on qualifying hardware. | Check stock lighting first and add an offline baker only for uncovered lightmap production. Keep native resolution. No custom NRI, D3D12-only backend, CUDA requirement, FSR upscaler or shader graph. Slang, glslang, SPIRV-Tools, SPIRV-Headers and SPIRV-Reflect are historical toolchain inputs. Keep any offline comparison separate from shipping paths. Do not remove transitive wgpu tooling by name. |
+| Text, languages and vectors | Use [Bevy text with Parley and Swash](../../engine/bevy/crates/bevy_text/Cargo.toml), existing input and accessibility services, and GPUI's editor text path. Test complex script features and shared translation keys under the [localization rules](packages.md#localization). | Trial targeted HarfBuzz, FreeType, ICU or msdfgen support only for reproduced shaping, fallback, locale or scaling gaps. Cook SVG icons first. Compare RTL, IME, mixed fonts, controller navigation, screen reader output and world panel clarity. |
+| Lighting and shaders | Bevy PBR, lightmaps, rendering tools, wgpu, WESL and Naga. Use Rapier queries for gameplay and Bevy picking for authoring. Evaluate Solari on qualifying hardware. | Check stock lighting first and add an offline baker only for uncovered lightmap production. Keep native resolution. No custom NRI, D3D12-only backend, CUDA requirement, FSR upscaler or shader graph. Keep any offline compiler comparison out of shipping paths. Do not remove transitive wgpu tooling by name. |
 
 **Compressed meshes.** Test KHR and EXT meshopt compression with
 [Bevy's glTF decoder](../../engine/bevy/crates/bevy_gltf/Cargo.toml#L16).
@@ -145,9 +145,9 @@ and detection are separate responsibilities. Preserve offline and modded play.
 | Offline English recognition and synthesis | [sherpa-onnx](#offline-speech) is the official engine for speech-to-text and text-to-speech. Use CPU ONNX Runtime. Evaluate Rust bindings first, then a small native adapter for missing operations. | Qualify recognition and synthesis independently. Preserve captions and screen readers. Require offline operation without implicit downloads, a cloud account or dedicated-server inference. |
 | Data and conversion | Use [Glaze](#glaze-and-world-data) for high-performance structured data, queries and conversion. Keep the existing Serde and TOML reader for current package definitions during qualification. | Compare identical records, exact large IDs, finite values, Unicode, ordering, errors, latency and memory. Keep archive import and platform schemas distinct. |
 | Persistence and reporting | [DuckDB](#one-database-engine) is the official database for every role. Use Rust services and separate stores for live records, local worlds, hosted workloads and rebuildable indexes. | Verify offline play, concurrent transactions, analytical queries, service failure, backups and restore on the same engine. |
-| Distribution and networking providers | Use local packages first. Evaluate [Steamworks Rust bindings](https://docs.rs/steamworks/latest/steamworks/) for Workshop after testing existing integration points. Keep Steam delivery separate from online sessions and any relay provider. | Verify free publication, subscriptions, collections, updates, unavailable pins, interruption and offline recovery. Use the native Steamworks SDK through an adapter if bindings lack required operations. Check platform redistribution and provider access separately. No Steam dependency for local play. |
-| HTTPS, updater and hosted APIs | Use one platform download client for launcher, editor and updater. Compare a maintained Rust HTTP client with libcurl for unmet proxy, resume or cancellation requirements. Prefer a Rust service for the directory, issues and compatibility reports. | Keep Drogon as a backend-only comparison. No second registry or obligatory package archive. Test status reporting, recovery and service cost. Keep TLS and release decisions with Daybreak. |
-| Content IDs and release metadata | Retain EGP's BLAKE3 content-ID candidate and existing SHA-256 source receipts as separate concerns. Record libsodium manifest signatures and TUF platform updates for Daybreak review. | Keep package publisher identity, platform updates, transport and grants independent. Manual verified platform releases remain the baseline until unattended updates qualify. No automatic provider substitution or custom cryptography. |
+| Distribution and networking providers | Use local packages first. Evaluate [Steamworks Rust bindings](https://docs.rs/steamworks/latest/steamworks/) for Workshop after testing existing integration points. Keep Steam delivery separate from online sessions and any relay provider. | Verify free publication, subscriptions, collections, updates, unavailable pins, interruption and offline recovery. Use the native Steamworks SDK through an adapter if bindings lack required operations. Check platform redistribution and provider access separately. No Steam dependency for local play. WRECKSHOP runs its own [relay](packages.md#hosting-and-community) at launch and developers may supply another ([D-03](decisions.md)). Its software is not yet selected. Compare maintained options before writing one. |
+| HTTPS, updater and hosted APIs | Use one platform download client for launcher, editor and updater. Compare a maintained Rust HTTP client with libcurl for unmet proxy, resume or cancellation requirements. Prefer a Rust service for the directory, issues and compatibility reports. | Keep Drogon as a backend-only comparison. No second registry or obligatory package archive. Test status reporting, recovery and service cost. Give every transfer a named platform purpose. Offer guests no general URL operation. Test the [transfer cases](packages.md#activation-and-recovery). Keep TLS and release decisions with Daybreak. |
+| Content IDs and release metadata | Verify every package by its exact digest. Sign only the game itself ([D-07](decisions.md)). Compare BLAKE3 for content IDs and keep the existing SHA-256 source receipts separate. Verify the chosen digest with published vectors and equal cooks. Daybreak reviews libsodium and TUF as candidates for signing game updates. | Keep package publisher identity, platform updates, transport and grants independent. Manual verified platform releases remain the baseline until unattended updates qualify. No automatic provider substitution or custom cryptography. Creators need no key. Players and hosts learn of a blocked release when they next connect. |
 | Compression and archives | Reuse the selected Bevy KTX2 and Zstd path for textures. Evaluate LZ4 only for a separate workload with measured latency and size. | Keep trusted authoring archives separate from installed packages. Review actual zstd, zlib and minizip inputs and patches with Daybreak. No Godot PCK dependency or archive mounting as a game. |
 | Asset and platform extensions | Keep full OpenUSD, Eigen, Rhubarb, Blast, Flow, SDF collision and advanced fluid effects outside the initial distribution. Evaluate Bevy tone mapping before a separate AgX path. | Reopen with an owned scene and measured requirement. Start with authored fracture pieces, ordinary physics and material effects. Use native-resolution comparisons. |
 
@@ -222,34 +222,31 @@ trips before comparing speed. Record unsupported operations explicitly.
 
 ## Guest toolchains
 
-Use the [language catalog](../../sdk/languages/README.md), [worker contract](runtime.md#keep-the-existing-movement-abi) and [historical comparison](audit.md#moving-the-guest-contract). Cargo links the local Wasmtime Rust crate in the isolated worker. Do not import EGP's C API host or install a CLR in the game.
+Use the [language catalog](../../sdk/languages/README.md) and [worker contract](runtime.md#keep-the-existing-movement-abi). Cargo links the local Wasmtime Rust crate in the isolated worker. Do not import EGP's C API host or install a CLR in the game.
 
-- Keep C and C++ on Clang/LLVM and WASI SDK 29 for the baseline. SDK 35 is a separate comparison. Build Rust and Zig guests with their own pins. Preserve C3, Odin and AssemblyScript independently of the historical eight languages.
-- Use the current Luau and QuickJS Wasm interpreters. Keep emitted TypeScript and JavaScript tests separate. Treat Luau 0.710 and Wasmtime 52.0.1 as historical controls. No native script fallback.
-- Keep managed C# on .NET 11 Mono inside Wasm with an external compiler, shared distribution artifacts and private payloads. NativeAOT-LLVM is a historical comparison. Measure live memory per instance, load time, disposal and failures independently of download size.
+- Keep C and C++ on Clang/LLVM and WASI SDK 29 for the baseline. SDK 35 is a separate comparison. Build Rust and Zig guests with their own pins. Keep C3, Odin and AssemblyScript independently buildable.
+- Use the current Luau and QuickJS Wasm interpreters. Keep emitted TypeScript and JavaScript tests separate. No native script fallback.
+- Keep managed C# on .NET 11 Mono inside Wasm with an external compiler, shared distribution artifacts and private payloads. C# has no fixed memory target ([D-14](decisions.md)). Measure and report live memory per instance, load time, disposal and failures independently of download size.
 - Compile, package, load, edit, reload, restart and roll back the same stateful tool across all supported targets. Test individual languages before composition. Preserve ABI fixtures and keep WIT as derived documentation where useful. Record tool, sysroot, runtime, import surface, export names and actual payload identity. A failed target stays unqualified.
 
-## Profile register for the 46 historical modules
+## Import, media and tool features
 
-Source key order follows Embedded Source Audit §6. These are responsibilities from the old editor profile. New player, server and tool builds have their own dependency graphs. Record each selected consumer, generated output, dynamic load and installed artifact. Do not ship a whole editor module to recover one feature.
+Each build role has its own dependency graph. Record the consumer, generated
+output, dynamic loads and installed files for every feature it selects. Do not
+ship a whole editor module to recover one feature.
 
-| EGP module keys | Disposition and test |
+| Feature | Requirement and test |
 | --- | --- |
-| `mono` | Remove the engine host requirement. Preserve managed Wasm guests. Start a clean player without a host .NET installation. |
-| `noise` | Preserve texture and grid generation through the terrain API. Reproduce saved seed and edit behavior. |
-| `jolt_physics` | Replace with Rapier. Check both dimensions and restore under one step owner. |
-| `navigation_2d`, `navigation_3d` | Preserve route queries and steering independently of AI. Include a headless query for each dimension. |
-| `freetype`, `msdfgen`, `text_server_adv`, `svg` | Replace services at the text and icon boundary. Check both UIs against the same multilingual samples. |
-| `astcenc`, `basis_universal`, `bcdec`, `betsy`, `cvtt`, `dds`, `etcpak`, `ktx`, `texture_streaming` | Map source formats to target cooks. Require supported device formats, fallback textures and bounded residency. Retain tooling exclusions for betsy and cvtt. |
-| `bmp`, `hdr`, `jpg`, `tga`, `tinyexr`, `webp` | Check decoding in the selected profile or convert at import. Preserve PNG and compare a reference image per supported format. |
-| `csg`, `fbx`, `gltf`, `gridmap`, `meshoptimizer`, `vhacd`, `xatlas_unwrap` | Start with glTF. Qualify editing, optimization, convex cooking and UV creation separately. Keep xatlas in authoring only. Verify a clean export without source tools. |
-| `glslang` | Use Bevy’s WESL pipeline. Audit generated stages, compiler dependencies and packaged artifacts. |
-| `lightmapper_rd`, `raycast` | Keep baking in the editor and runtime consumption separate. Test UVs, selection, collision queries and packaged lighting. |
-| `visual_shader` | Retire legacy shader graphs and converters. Verify WESL source editing, material previews and visual results. |
-| `interactive_music`, `mp3`, `ogg`, `theora`, `vorbis` | Evaluate Bevy playback per format and test transitions, seeking and synchronization. Treat Theora video as a separate import or conversion decision. Keep Opus independent. |
-| `mbedtls`, `zip` | Inventory actual HTTPS, platform and tooling callers. Daybreak owns release review. Neither legacy module is a default runtime dependency. |
-| `objectdb_profiler` | Development inspection only. Verify diagnostics in development and absence of the legacy profiler in release. |
-| `tilemap`, `camera`, `openxr` | Evaluate tile authoring, device camera capture and XR separately. A Bevy view camera does not implement camera capture. No new device or XR launch promise. |
+| Text, fonts and SVG icons | Check the game and editor UIs against the same multilingual samples. |
+| Texture compression and streaming | Map source formats to target cooks. Require supported device formats, fallback textures and bounded residency. Keep encoders in tools. |
+| BMP, HDR, JPEG, TGA, EXR and WebP images | Decode in the selected profile or convert at import. Preserve PNG and compare a reference image per supported format. |
+| Solid editing, FBX, grids, mesh optimization, convex cooking and UV creation | Start with glTF. Qualify each separately and keep UV creation in authoring only. Verify a clean export without the source tools. |
+| Lightmap baking and ray queries | Keep baking in the editor and runtime use separate. Test UVs, selection, collision queries and packaged lighting. |
+| Interactive music, MP3, Ogg and Vorbis | Evaluate Bevy playback per format. Test transitions, seeking and synchronization. Keep Opus voice independent. |
+| Theora video | Decide import or conversion separately. |
+| TLS and ZIP | Inventory actual HTTPS, platform and tool callers. Daybreak owns release review. |
+| Object inspection | Development builds only. Verify its absence from release. |
+| Tilemaps, device cameras and XR | Evaluate each separately. A Bevy view camera captures no device camera. Launch promises neither device capture nor XR. |
 
 ## Native integration
 
@@ -257,11 +254,50 @@ Use [one Rust owner per feature](bindings.md#module-ownership). Verify each
 gameplay operation from Bevy before publishing a [guest binding](abi.md).
 Keep service implementations and vendor adapters out of the guest SDK.
 
-1. Document the failing Rust or Bevy case, including target, input, expected output and cost ceiling. Prefer a supported binding over a new wrapper. For heavy authoring tasks, consider a standalone cooker so the player reads only cooked assets.
-2. Assign a single owner for each native build. Cargo manages the Rust dependency graph. Use Xmake for external native sources outside Cargo. Avoid compiling the same library through both. Record source revision, archive and patch digests, licenses, notices, compiler, features, transitive inputs, ABI, link mode, target and installed hashes. Review the later EGP pins before reusing a recipe. Never treat a historical trial revision as a release lock.
+1. For an unconfirmed dependency, document the failing Rust or Bevy case, including target, input, expected output and cost ceiling. For a confirmed one, document the consumer, target, inputs, expected output and cost ceiling. Prefer a supported binding over a new wrapper. For heavy authoring tasks, consider a standalone cooker so the player reads only cooked assets.
+2. Assign a single owner for each native build. Cargo manages the Rust dependency graph. Use Xmake for external native sources outside Cargo. Avoid compiling the same library through both. Record source revision, archive and patch digests, licenses, notices, compiler, features, transitive inputs, ABI options, link mode, target, installed hashes and the consumers tested. A missing entry for a shipped feature blocks its release. Never treat a trial revision as a release lock.
 3. When a C or C++ adapter is required, keep the native boundary behind a Rust API with explicit lifetimes, buffer ownership, errors and shutdown. Scope it to the owning platform tool or service. Editor-only native dependencies belong to the built-in desktop host. Creator tools consume typed WRECKSHOP operations through Wasm. Keep Daybreak review separate for protected decisions.
-4. Compare cold and warm runs, memory, latency distributions, correctness and recovery at equal durability and quality. Test offline rebuilds, clean packaged startup, missing optional components, removal and rollback to the last verified manifest. Reject an incomplete dependency record. If a required capability cannot be delivered, take the scope tradeoff to Voice.
-5. Validate each target profile independently. Stage 0 covers ownership and source evidence, stage 1 the live worker and transport, stage 2 authoring and local saves, stage 3 creator tools and distribution, stage 4 hosted operations and speech, stage 5 clean release packages and stage 6 compatibility. Use the [acceptance register](acceptance.md) for evidence. None of these comparisons grants a pass by itself.
+4. Compare cold and warm runs, memory, latency distributions, correctness and recovery at equal durability and quality. Reject a faster result that changes the outcome. Test offline rebuilds, clean packaged startup, missing optional components, a missing or incompatible native library that the error names, removal and rollback to the last verified manifest. Reject an incomplete dependency record. If a required capability cannot be delivered, take the scope tradeoff to Voice.
+5. Validate each target profile independently. Follow the [check order](delivery.md#qualification-order) for stages and prerequisites. Use the [acceptance register](acceptance.md) for evidence. None of these comparisons grants a pass by itself.
+
+### Windows link trials
+
+Windows moves to the LLVM target `x86_64-pc-windows-gnullvm`
+([D-10](decisions.md)). Tooling & Builds trials it after N0-REG. The current
+[GNU pin](../../tools/windows/rust.psd1) stays until the workspace build, tests
+and one worker check pass on the new target. The Microsoft toolchain is not an
+option.
+
+No selected library below has been linked on the new target. Once that trial
+passes, run one link trial for each before stage 2 uses it. Tooling & Builds
+leads and Engine supplies the test call. A result from the GNU target does not
+carry over.
+
+| Library | Trial input | Smallest real call |
+| --- | --- | --- |
+| DuckDB | `bundled` source build | Commit, reopen and read one row |
+| sherpa-onnx with ONNX Runtime | Source build of both | Load a model and process one short clip |
+| GPUI Community Edition | Cargo build at the editor pin | Open, draw and close a window. EDIT-01 covers the rest. |
+| Glaze adapter | C++23 source build | Read a valid record and return one parse error |
+| FastNoise2 with FastSIMD | Source build | Generate one grid and release its handle |
+| Opus | Each [binding route](bindings.md#opus-voice-chat) considered | Encode and decode one frame |
+
+- **One toolchain.** Compile C and C++ with the pinned LLVM tools and the same C
+  runtime and C++ library throughout. Never link Microsoft C++ objects.
+- **Published libraries.** The sherpa-onnx Windows archives are named for the
+  static Microsoft runtime (`MT`), so expect them to target MSVC. Use them only
+  to compare results and never ship them.
+- **Generators.** `fastnoise2-sys` 0.2.0 declares `bindgen` and `cmake` as
+  dependencies. Pin CMake and libclang, or use checked-in bindings that need
+  neither.
+- **Pass.** Build offline from pinned inputs, run the call on Windows without
+  the build tools on `PATH`, shut down cleanly and list every loaded DLL. A
+  compile alone, a missing symbol, an unlisted DLL or an implicit download
+  fails the trial. Record the compiler, target, C++ runtime and link mode.
+- **If one fails.** Record the exact error and try a source patch or a separate
+  DLL with a plain C interface, built by the same LLVM tools. The side that
+  allocates memory frees it. If neither works, take the measured gap to Voice.
+  A passing trial is link evidence only.
 
 ## Mobile client parity
 
@@ -275,4 +311,4 @@ Android and iOS clients have the same addon-facing contract as desktop. Qualify 
 | Distribution | Evaluate bundled and downloaded packages independently for each channel. Record unresolved restrictions as blockers. Keep local and modded play independent of optional online protection. No assumption that an SDK's general OS support extends to its anti-cheat client. |
 
 Mobile clients are required after Windows and Linux launch. Dates, mobile
-editors and mobile dedicated servers remain open.
+editors and mobile dedicated servers remain uncommitted.

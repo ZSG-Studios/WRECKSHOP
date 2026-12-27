@@ -13,9 +13,9 @@ public C ABI as community projects in editor play, clients and servers.
 Only data, assets and WESL ship outside Wasm as non-gameplay content.
 
 Read the [engine and platform plan](markdowns/plan/README.md) for milestones and
-release targets. The [EGP review](markdowns/plan/coverage/README.md) maps each source decision
-and the [source audit](markdowns/plan/audit.md) distinguishes current
-features from work still needed. See the [project layout](markdowns/organization.md)
+release targets. The [source audit](markdowns/plan/audit.md) distinguishes
+current features from work still needed, and the
+[recorded decisions](markdowns/plan/decisions.md) settle product choices. See the [project layout](markdowns/organization.md)
 for source ownership, language-first addon runs and native engine checks.
 
 The plan selects [DuckDB](markdowns/plan/packages.md#one-database-engine)
@@ -59,8 +59,10 @@ this phase. Linux CPU and headless checks follow immediately. Graphics on
 Linux and all later targets remain unverified until separately exercised.
 
 The first playable [session](markdowns/plan/runtime.md#first-playable-session)
-will use one host, two clients and the Rust movement addon compiled to Wasm
-with movement ABI v2 unchanged. The [module ownership rules](markdowns/plan/bindings.md#module-ownership)
+will use one host, two clients and the Rust movement addon compiled to Wasm.
+Movement ABI v2 keeps its record layout and behavior. Its export prefix
+[moves from `egp_` to `wreck_`](markdowns/plan/audit.md#moving-the-guest-contract)
+first. The [module ownership rules](markdowns/plan/bindings.md#module-ownership)
 explain how reusable platform features reach the public SDK.
 
 ## Windows x64

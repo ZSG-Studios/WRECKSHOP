@@ -11,12 +11,15 @@ This is a test plan. The [current builder](../../tools/addons/build.ps1) and
 [worker checks](../../game/runtime/addon-worker/src/check.rs) target movement.
 The additional packages, suite discovery, live harness and checks below are
 proposed. Keep the [movement v2 exchange](runtime.md#keep-the-existing-movement-abi),
-exports, records and existing packages unchanged.
+records and existing packages unchanged. Exports move to the `wreck_` prefix
+in [one change](delivery.md#first-run-and-parallel-work).
 
 ## Define the expected tests first
 
-For N0-REG, freeze a reviewed inventory before running discovery. List each
-public operation by stable ID, version, required or optional capability,
+For N0-REG, freeze a reviewed inventory before running discovery. Testing &
+Validation writes it as `tools/tests/expected.psd1`, still to be created,
+and Tooling & Builds reviews it. List each public operation by stable ID,
+version, required or optional capability,
 units, valid realms, outcomes, lifecycle, applicable targets and acceptance
 case. Compare discovery with the expected cases for the current stage.
 Record future cases as pending. N0-REG needs no installed SDK. As schemas,
@@ -263,7 +266,8 @@ Mirror the same run ID under `.data/logs/`, `.data/testing/` and
 `addons/<language>/<type>/<run>/result.json` in validation. Link from
 `workspace/addons/<run>/result.json` to each child and related experience,
 worker or hardware evidence. Preserve release decisions outside disposable
-history before the default five completed runs per subject roll over.
+history before the default five completed runs per subject roll over. Use the
+[durable records](acceptance.md#evidence-rules).
 
 Record the frozen inventory, revision and local changes, command, toolchain,
 SDK, ABI, worker, package and artifact identities, role, device, case ID,

@@ -1,0 +1,34 @@
+# Decisions
+
+[Plan](README.md) · [Check order](delivery.md) · [Team procedure](../team.md)
+
+Zachary made these choices. An answer settles the choice. The linked checks
+still have to prove it. Voice takes any new question to Zachary and MAIN
+records the answer here with its date, then updates the linked section.
+
+No question is open.
+
+## Answered
+
+| ID | Answered | Answer | Section |
+| --- | --- | --- | --- |
+| D-01 | 27 December 2026 | A disaster may lose at most about five minutes of world progress. Keep hourly backups for a day and daily ones for 30 days. The world owner may roll back and may let trusted co-administrators do so. Log every rollback. | [Backup and rollback](packages.md#backup-and-world-rollback) |
+| D-02 | 27 December 2026 | Each experience's developer decides what happens when the host drops out. WRECKSHOP supplies the tools and still guarantees that two hosts never own one session. | [Hosting](packages.md#hosting-and-community) |
+| D-03 | 27 December 2026 | A relay ships with 1.0. WRECKSHOP runs and pays for its own service. Developers may use it or supply their own through the SDK. | [Hosting](packages.md#hosting-and-community) |
+| D-04 | 27 December 2026 | Zachary operates the hosted services. No budget is set at this stage. | [Hosting](packages.md#hosting-and-community) |
+| D-05 | 27 December 2026 | Hosted services are for ages 13 and up and offered worldwide. Players can see, export and delete their account data. Addons and experiences carry their own age ratings, and the highest one applies. | [Privacy](packages.md#privacy-and-personal-data) · [Age ratings](packages.md#age-ratings) |
+| D-06 | 27 December 2026 | Built-in anti-cheat covers every listed [kind of cheating](core.md#what-anti-cheat-covers) at launch. It uses no kernel component, can be updated as cheats change and gives addon and experience makers tools to protect their own modes. Public claims name only what FAIR-01 has shown. | [Fair play](core.md#fair-play) |
+| D-07 | 27 December 2026 | Only the game itself is signed, and Zachary holds the keys and accounts. Addon and experience makers need no key. Verify every package by its exact digest. Players and hosts learn about a blocked release when they next connect. | [Distribution](packages.md#distribution) |
+| D-08 | 27 December 2026 | Ship a critical security fix within 24 to 48 hours of confirming it is a real security issue. Ship other security fixes within seven days. Support only the latest version. Everyone updates to keep playing online. Older versions get no fixes. Existing saves, projects and addons keep their [migration checks](acceptance.md#release-and-compatibility) so they can move forward. | [Upstreams](../upstreams.md) |
+| D-09 | 27 December 2026 | Launch may ship the pinned Bevy revision, development snapshot or not. Freeze it before launch. Review engine updates about every quarter. | [Upstreams](../upstreams.md) |
+| D-10 | 27 December 2026 | Build Windows with LLVM. Depend on neither the Microsoft toolchain nor GNU. The target is `x86_64-pc-windows-gnullvm`. The GNU pin stays only until the replacement passes its trial. | [Native integration](libraries.md#native-integration) |
+| D-11 | 27 December 2026 | Use `addons/`, `experiences/`, `content/` and `editor-tools/`. There is no `modes/` folder. A game mode lives in `experiences/`. | [Package layout](../design.md#package-layout) |
+| D-12 | 27 December 2026 | Local builds and checks come first. Hosted GitHub builds may run on the private repository as an extra check. | [Build readiness](audit.md#build-readiness) |
+| D-13 | 27 December 2026 | Keep release builds in private GitHub releases with a copy on a second drive. | [Build readiness](audit.md#build-readiness) |
+| D-14 | 27 December 2026 | C# has no 2 MiB requirement or target. Measure and report its real memory use. | [Performance](acceptance.md#performance-method) |
+| D-15 | 27 December 2026 | Use `wreck_` everywhere and drop `egp_`, including in the existing movement code and all eleven examples. The version 2 record layout and behavior stay the same. | [ABI](abi.md) |
+| D-16 | 27 December 2026 | Launch in English with every string ready for translation. | [Localization](packages.md#localization) |
+| D-17 | 27 December 2026 | No split-screen. One local player per client. | [World services](runtime.md#world-services) |
+| D-18 | 27 December 2026 | GPUI Community Edition is the editor UI, with no fallback. Fix whatever EDIT-01 finds until it passes. | [First viewport](editor.md#first-viewport) |
+| D-19 | 27 December 2026 | Ratings are 13+, 16+ and 18+. Creators rate their own work, moderators can correct a rating and players enter a birth date. | [Age ratings](packages.md#age-ratings) |
+| D-20 | 27 December 2026 | Open the SDK, examples and editor first, then most of the platform by 1.0. Private anti-cheat tuning and server secrets stay closed. Zachary picks the license before anything is published. | [Fair play](core.md#fair-play) |

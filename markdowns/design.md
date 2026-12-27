@@ -30,8 +30,8 @@ The [native Rust platform loader](plan/core.md#wasm-gameplay-boundary) is
 the sole integration between gameplay and Bevy or its libraries. All
 executable experience, game mode and addon logic runs as Wasm guests.
 Sandbox and every other first-party project use the same versioned public
-C ABI as community projects in editor play, clients and servers. Only data,
-assets and WESL travel outside Wasm. None can supply gameplay logic.
+C ABI as community projects. Only data, assets and WESL travel outside Wasm.
+None can supply gameplay logic.
 
 If the hinge tool needs a missing capability, add the reusable operation
 to the platform and expose it through the public ABI. Test it in another
@@ -56,11 +56,11 @@ package. An [experience](../experiences) selects a mode and packages by ID.
 For example, the [movement experience](../experiences/movement/experience.toml)
 selects the [Rust implementation](../addons/rust/movement/addon.toml).
 
-| Responsibility | Platform | Addon | Experience |
+| Responsibility | Platform | Addon | Experience or mode |
 | --- | --- | --- | --- |
-| Client | `game/client/` | `client/profile.toml` and optional `client/src/` | `client/profile.toml` |
-| Shared | `game/shared/` | `shared/src/` and optional `shared/schemas/` | `shared/profile.toml` |
-| Server | `game/server/` | `server/profile.toml` and optional `server/src/` | `server/profile.toml` |
+| Client | `game/client/` | `client/profile.toml` and optional `client/src/` | `client/profile.toml` and optional `client/src/` |
+| Shared | `game/shared/` | `shared/src/` and optional `shared/schemas/` | `shared/profile.toml` and optional `shared/src/` |
+| Server | `game/server/` | `server/profile.toml` and optional `server/src/` | `server/profile.toml` and optional `server/src/` |
 
 Client code handles input, presentation and prediction. Shared code owns
 contracts and deterministic rules. The server owns authoritative decisions.
@@ -69,12 +69,45 @@ profiles. Each worker check exercises the movement module once. Separate
 client and server instances, permissions and live sessions still require
 runtime integration.
 
+**Package IDs.** Name an addon `<type>-<language>`, using its folder's type
+and [catalog](../tools/addons/catalog.psd1) language ID. For example,
+`addons/rust/movement/` is `movement-rust` and a planned `addons/cpp/hinge-tool/`
+would be `hinge-tool-cpp`. Use the folder name as an experience's ID. Write
+both in lowercase with single hyphens and keep an ID unique across every
+package kind. The manifest is authoritative. Read the type and language from
+the package path and manifest, and never split the ID to recover them.
+Keep a published ID after a rename or move.
+
+**Package folders.** [D-11](plan/decisions.md) sets one home for each kind.
+Add `content/` and `editor-tools/` with their first real package.
+
+| Kind | Source folder | ID |
+| --- | --- | --- |
+| Addon | `addons/<language>/<type>/` | `<type>-<language>` |
+| Experience or game mode | `experiences/<id>/` | Folder name |
+| Content-only pack | `content/<id>/` | Folder name |
+| Editor tool | `editor-tools/<language>/<type>/` | `<type>-<language>` |
+
+- A mode shared by several experiences is its own package in `experiences/`,
+  with its own version, tests and manifest kind. Other experiences select it by
+  ID and version and never copy its source. Its manifest names the guest language.
+- A content pack holds data, assets or WESL. It has no language, guest entry
+  or Wasm stub. Never invent a language to fit it under `addons/`.
+- An editor tool declares its Wasm entry in `editor/profile.toml`. It has no
+  client or server profile, and no game package depends on it.
+
 Keep package content in `assets/` and `shaders/`, test inputs in
 `tests/fixtures/` and expected results in `tests/expected/`. The
 [current checks](wasm.md) recognize a fixed movement fixture format.
-Full packages will also declare versioned dependencies, interfaces, requested
+Today's manifests select addons by bare ID and carry no format version.
+The planned [package schema](plan/packages.md#one-package-model) adds both a
+format version and exact addon versions. Migrate the checked-in manifests with
+it. Full packages will also declare versioned dependencies, interfaces, requested
 capabilities, resource limits and content. Keep session policy independent of
 package requests.
+
+The planned [blank experience](plan/core.md#the-blank-experience) uses the same
+layout with no mode or addons. It proves the platform starts without a guest.
 
 ## Engine and creator API
 
@@ -84,15 +117,15 @@ package requests.
 - Qualify [Glaze for typed platform data](plan/core.md#platform-data) through a private adapter. Keep Serde/TOML for current manifests until migration checks pass. Bevy owns world serialization. Persistence owns durable transactions.
 - Keep game UI in Bevy. Build the [standalone Rust editor](plan/editor.md) with GPUI Community Edition for the desktop UI and Bevy crates for the viewport and input. Use Bevy/wgpu Vulkan on Windows and Linux and Metal on Apple silicon macOS. Launch the client, editor and headless dedicated server on Windows and Linux. Apple silicon macOS gets all three afterward. Android and iOS game clients also follow with [full addon parity](plan/acceptance.md#mobile-client-parity).
 - Follow [module ownership](plan/bindings.md#module-ownership). Verify library bindings, then give each feature one independently removable Rust owner. Prove its single implementation through an existing Bevy plugin or a thin adapter before exposing gameplay operations through the public Wasm C ABI. Pure tooling functions need no Bevy plugin.
-- Run guests in isolated Wasmtime workers. Generate SDK bindings from a shared API definition and keep Rust layouts private.
+- Generate SDK bindings from a shared API definition and keep Rust layouts private.
 - Expose selected Bevy capabilities through typed queries, validated commands, and bounded events. The host owns the live world, rendering, and server authority.
 - Keep WESL in the owning package's `shaders/` directory. Ship it alongside Wasm gameplay or in a source-only pack with no guest language or stub. A scripted game can select a separate pack through its ordinary profile and request its public effect through the C ABI. The standard loader resolves the pack in preview and installed play. Bevy compiles and runs the shader after the host checks the declared stages and resource needs. See the [package model](plan/packages.md#one-package-model), [SDK shader guidance](../sdk/shaders/README.md) and [S4 checks](plan/acceptance.md#graphics).
 
 ## EGP-Wasm execution model
 
-The [WRECKSHOP Wasm toolchain](wasm.md) adapts the EGP-Wasm movement example to a Rust worker. All source required for the examples lives in this repository. Keep movement ABI v2 unchanged for the first live Bevy integration.
+The [WRECKSHOP Wasm toolchain](wasm.md) adapts the EGP-Wasm movement example to a Rust worker. All source required for the examples lives in this repository. Keep the movement ABI v2 records and behavior for the first live Bevy integration. Before that integration, [D-15](plan/decisions.md) replaces the current `egp_` prefix with `wreck_`. Meet the [EGP-Wasm lessons](plan/runtime.md#lessons-carried-from-egp-wasm) in idiomatic Rust.
 
-- Give each addon instance a private Wasmtime store, memory, and grants. Share verified compiled code where supported. Keep package identity, permissions, and resource budgets in the trusted broker.
+- Run guests only in isolated Wasmtime workers. Give each addon instance a private Wasmtime store, memory, and grants. Share verified compiled code where supported. Keep package identity, permissions, and resource budgets in the trusted broker.
 - Use one versioned C ABI for Rust, C, C++, Zig, Odin, C3, AssemblyScript, C#, Luau, JavaScript and TypeScript. Keep the language list in the [compiler catalog](../tools/addons/catalog.psd1). Run the interpreters and managed runtime inside their Wasm guests.
 - Read authorized Bevy ECS snapshots and submit bounded command batches through opaque handles. Validate a whole batch before the host applies it at the appropriate point in Bevy's schedule. The server owns shared state and connects committed changes to Rapier and Lightyear.
 - The worker checks movement replies, missing grants and invalid request fields. The next integration step is to route the same exchanges through the Bevy host, including stale handles, atomic batch rejection and recovery after a worker failure.

@@ -67,7 +67,8 @@ and the displayed frame for presentation.
 Resolve availability per role at load using the [version rules](abi.md#compatibility-and-values).
 An unavailable required operation blocks that composition. An optional one
 returns `unavailable` and leaves unrelated operations usable. A supported
-operation may return `pending` while a particular resource loads.
+operation may return `pending` while a particular resource loads. Every row
+uses the shared [outcome codes](abi.md#outcome-codes).
 
 Read views expire with their phase. Live handles also require a matching
 world, realm, owner and generation. Save durable IDs and resolve fresh
@@ -85,12 +86,14 @@ original caller has left. Never deliver a callback to a replacement instance.
 | Read and edit entities · world service | Both read at prepare, server commits | Select declared component fields and filters. Read bounded rows and change cursors. Submit spawn, edit or remove commands with target revisions. Provisional IDs resolve on commit. | Check parent and child poses, reject a cycle atomically and invalidate a recycled slot. One reader advancing leaves another unchanged. 0A, N2 |
 | Convert a document · Glaze adapter | Both, load or queued job | Pass a schema ID, bounded bytes and field selection. Receive owned typed values or a field and byte offset. | Round-trip a large integer and Unicode. Distinguish missing fields from malformed input. Retain [current TOML readers](core.md#platform-data) through migration. R2 |
 | Generate terrain · terrain sampler | Both, queued before cell activation | Submit a versioned graph, seed, region and spacing. Collect a tile by request ID and cell revision. Server owns collision inputs. | Compare shared edges against the declared tolerance. Discard a completion after a region edit. R2, R3 |
+| Read addon settings · settings service | Both, read at prepare | Read a declared setting's effective value, source and revision. Subscribe to changes until unsubscribe or unload. A client may read permitted [player settings](packages.md#client-settings) such as locale and reduced motion. Change values through authorized configuration only. | Override a setting on the server and leave. Observe the override, then the player's own value, with one event each. A client cannot read a private server setting. PROFILE-01, PLAY-06 |
+| Show translated text · localization service | Client, presentation | Pass a package string key and typed arguments. Receive text for the current locale or its [fallback](packages.md#localization). A server guest sends the key and arguments, never finished text. | Change locale with a panel open. Show a plural, a missing key and long pseudo-locale text. UI-01 |
 
 ## Play a round
 
 | Task and Rust owner | Realm and phase | Guest input, result and lifetime | Decisive check and gate |
 | --- | --- | --- | --- |
-| Bind controls · input | Client, frame capture then collect | Bind an action per player and device. Read the current prompt and sequenced press, hold, release or cancel for that binding. | Rebind while a menu is open. Unplug during a drag. Observe one cancellation and no world action. C06, UI-01 |
+| Bind controls · input | Client, frame capture then collect | Bind an action per device for the one local player. Read the current prompt and sequenced press, hold, release or cancel for that binding. | Rebind while a menu is open. Unplug during a drag. Observe one cancellation and no world action. C06, UI-01 |
 | Build a HUD · Bevy UI | Client, presentation | Construct keyed widgets from guest calls or layout data. Subscribe to typed events and request focus for the mounted view. | Open and close a modal, restore focus and route one action once. Removing a captured panel cancels its drag. UI-01, C10 |
 | Aim and pick · camera | Client, displayed frame | Supply a camera pose, priority and viewport. Use the returned frame ID and pointer to obtain a ray or an expired-frame result. | After a cut or resize, pick against the displayed pose. Reject a retired frame. PLAY-02, UI-01 |
 | Move and build · Rapier physics | Both query at prepare, server commits before simulation | Batch 2D or 3D casts against the [post-Collect view](runtime.md#time-and-collision-checks). Match sample tick and collision revision or return `unavailable`. Request body motion or joint edits by handle. Read [sampled hinge angles](abi.md#reading-a-hinge-angle) and contact events. | Return one ordered result per cast, including misses. Reject a stale joint. Count one hit per entry and one step per active space. N3, C01, C03 |
@@ -98,6 +101,49 @@ original caller has left. Never deliver a callback to a replacement instance.
 | Manage spawns · world service | Server, decide then commit | Query active, reserved and dormant residents. Submit a conditional prefab spawn against the population revision. Release the reservation on failure. The mode chooses the quota. | Race two spawners for slot five. Reload a cell and reject one prefab. Never exceed five residents or retain a failed reservation. C09 |
 | Exchange multiplayer state · Lightyear integration | Client sends intent, server collects and publishes | Declare message and replicated field schemas. Submit sequenced input with a stable action key. Read confirmed revisions, corrections and session events for the current connection. | Race two players with equal sequences. [Reverse arrival and completion](runtime.md#public-gameplay-contracts) without changing the winner. Rejoin during a pickup. Receive one current baseline, no replayed pickup cue and no effect from old input. R4, C05 |
 | Track a round · simulation clock | Both read at prepare, server schedules | Read tick, effective interval and simulated duration. Schedule or cancel a versioned event by scoped timer ID and target. Persist due time with the world. | Save two seconds into a five-second respawn. Pause, restore and fire once after three more simulated seconds, including across [rate changes](runtime.md#time-and-collision-checks). C04, PLAY-04 |
+| Grab and move an object · construction service | Server, decide then commit | Request a grab by entity, expected revision and hit point. Hold a lease that ends on release, revocation, disconnect or expiry. Submit target pose, rotation, snap or freeze under that lease. The host moves the body through physics. | Race two builders for one object. Revoke during a drag, exceed range and send a late release. One holder remains and the rest change nothing. PLAY-02 |
+| Build a mechanism · construction service | Server, decide then commit | Duplicate or paste a selection, weld, hinge or remove parts as one transaction group. Receive a local-to-persistent ID map on commit. Rebind external references explicitly. Copies carry no rights. | Paste twice, delete one copy and keep the other working. Include one part the actor may not edit, then exceed quota. Each refusal leaves zero partial parts. PLAY-02, PLAY-03 |
+| Undo an edit · construction service | Server, decide then commit | List and undo the actor's own committed edits by edit ID and current revisions. The host builds the inverse and rechecks rights. Receive one outcome for the whole edit. | Undo a weld, then try to undo an edit another builder has since changed. The second is refused and changes nothing. Another player's history stays private. PLAY-02 |
+| Read players and rights · session service | Both read at prepare, server decides | List permitted players by session-scoped player ID, with join, ready, leaving and left events. Test one named right for one player and target. Player IDs survive rejoin; connections do not. Personal account data stays out. | Rejoin during a round and keep one roster entry. Revoke a right between the read and commit. The host still refuses. A name change alters no identity. R4, OPS-01 |
+| Follow the session · session service | Both, publish | Declare what the experience does when its host drops out, from the supported [host policies](packages.md#hosting-and-community). Read the active policy, readiness and authority term. Receive transfer started, completed or failed. Completed arrives only after a verified takeover. No choice or event grants authority or permits two owners. | Refuse an unsupported policy before the session opens. Transfer with a request pending. Observe one completion, fresh handles and the original request's result. A failed transfer sends no completed event. OPS-02, PLAY-05 |
+| Handle a lost host · session service | Declared by the experience, server decides | Choose a [host policy](packages.md#hosting-and-community), rank eligible successors, set the wait and supply a message. The platform validates the choice and owns the authority term. | Rank an ineligible successor and see it skipped with a reason. Cut both hosts off from the coordinator. Neither writes. OPS-02 |
+| Protect a mode · fair-play service | Server | Declare valid ranges and rates, mark protected actions, report a suspicious event and read permitted findings for this session. Refuse or remove a player from this session only. Follow the [fair-play rules](core.md#what-anti-cheat-covers). | Send a permitted action and one outside the declared range. Only the second is refused and reported. Attempt to read another session's findings and see it denied. FAIR-01 |
+| Choose a relay · session service | Server, activation | Declare the WRECKSHOP relay, an independent provider or direct connections only. Read the path in use and its status. Guests open no socket and hold no relay credential. | Play through each provider, then stop the relay. Report it by name and leave direct play working. OPS-01 |
+| Protect a mode · fair-play service | Server, decide and publish | Declare valid ranges and rates, mark protected actions and report a suspicious event. Subscribe to permitted [findings](core.md#what-anti-cheat-covers) for this session and refuse or remove a player from it. Raw client scans, device data and platform-wide sanctions stay unavailable. | Break a declared rate and observe a refusal and one report. Repeat with a permitted accessibility input and no report. Another experience's findings stay hidden. FAIR-01 |
+| Assign voice channels · voice service | Server assigns, client presents | Assign players to declared team, radio or spatial channels. Read only permitted speaking and mute state. Guests receive no audio, transcript or microphone control. Player mute and block always win. | Change team with audio queued and hear nothing stale. Attempt to unmute a blocked player and observe a refusal. OPS-01 |
+| Draw random values · SDK over a host stream | Both, any gameplay callback | Open a declared stream and draw typed values. Follow the [random value rules](#random-values). | Replay, save mid-sequence and reject one reply. Compare draws in all eleven languages. N3, R4 |
+
+### Random values
+
+Chance needs the same answer in replay, after a save and in every language.
+The host owns each stream. The SDK draws from it inside the guest without a
+host call per value.
+
+- **Identify.** Declare a stable stream ID in the package. The host derives a
+  server stream's key with a reviewed derivation from a secret seed, plus the
+  package, realm, stream ID and an optional persistent entity ID. The secret
+  seed never leaves the authority and is never reused for terrain or shared
+  streams, which have their own seeds. Adding one stream never shifts another.
+- **Draw.** Each invocation receives the key and a 64-bit counter. Use one
+  versioned counter-based algorithm for every language, chosen by Shared with
+  published test vectors. Define integer ranges without bias and floating
+  point conversion exactly.
+- **Advance.** Return the new counter with the reply. The host stores it only
+  if it accepts the reply. A rejected, late or lost reply leaves it unchanged.
+  Refuse a counter that moves backward or beyond the declared draw limit.
+- **Save and replay.** Store the algorithm version, seed and counters with the
+  world. Replay and host transfer continue from them. An upgrade keeps the old
+  algorithm for existing streams until an explicit migration.
+- **Keep secrets.** Never send a server stream's key, counter or future draws
+  to a client. Prediction uses a separate stream declared as shared, for
+  results that may be known early. Presentation uses a local client stream.
+- **Stay in bounds.** These values are predictable to anyone with the key.
+  Never use them for credentials, tokens or other security decisions.
+
+Compare the first 1,000 draws of each type with independently produced vectors
+in all eleven languages. Include both range ends, a zero-width range, counter
+wrap refusal, save and restore between two draws and one rejected reply. As a
+control, a stream that advances after rejection must fail the comparison.
 
 ## Present results and leave
 
@@ -121,6 +167,8 @@ original caller has left. Never deliver a callback to a replacement instance.
 2. Check the pinned Bevy crates, enabled Cargo features, role-specific
    registrations and selected library bindings. Record the source path,
    version, owner and actual result. A vendor symbol alone grants no SDK call.
+   Review each operation, return and callback for realm, phase, rights,
+   affinity, lifetime and cost.
 3. Classify the gap. A reusable gameplay operation follows the
    [Rust owner and Bevy proof](bindings.md#module-ownership). An editor
    contribution belongs to its authoring owner and runs only there. A material or
@@ -128,7 +176,12 @@ original caller has left. Never deliver a callback to a replacement instance.
    ECS storage, GPU devices and database connections stay internal. For a
    deferred or excluded request record why, the affected task and the
    condition for reconsideration. Keep a blocked required task visible.
-4. Define a new public operation once in its [feature schema](abi.md#one-definition-per-feature).
+4. Before adding a call only for speed, profile the guest version of the work.
+   This covers batched transforms, casts, vectors, noise, meshes, sorting,
+   codecs and spatial queries. Add one bounded batch operation only when the
+   measured gain exceeds its crossing and copy cost. Give it a stable result
+   order, declared cost and per-item errors. Leave game policy in the guest.
+5. Define a new public operation once in its [feature schema](abi.md#one-definition-per-feature).
    Generate the C declarations, Rust records, eleven language bindings,
    editor completions, docs and examples together. Compare behavior with
    independently authored expectations and measure crossings, copies and

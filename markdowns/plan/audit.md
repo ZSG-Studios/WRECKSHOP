@@ -4,11 +4,9 @@
 
 ## Source record
 
-The [line-by-line review](coverage/README.md) records the disposition of each source requirement. The [fixture index](coverage/fixtures.md) separates the individual scenes, supporting files and registry IDs. Use the [library register](libraries.md) to compare Bevy capabilities, Rust options and native fallbacks.
+The six EGP Draft 11 planning documents were reviewed on 27 December 2026, and their requirements now live in the plan sections below. The [fixture index](coverage/fixtures.md) separates the individual scenes, supporting files and registry IDs. Use the [library register](libraries.md) to compare Bevy capabilities, Rust options and native fallbacks.
 
-Reviewed the six Draft 11 planning documents in full on 27 December 2026. WRECKSHOP runtime baseline `10953cb26b52e7ebf9aaf1086ca662bca5e21fad`. The editor brief, Xmake and public documentation changes through `ed2064dd` leave the runtime sources and Cargo graph unchanged. The separate EnhancedGodotProject reference was at `250464515e856dde6c06e39b7cde4b2c8e73c6fd`. Its `Plan/` tree was `b6c7ebca49e44a560bbd641b50b348bc25755503`. The tree identifies the six inputs independently of later engine commits. The ignored local archive is optional.
-
-The source inventory was refreshed at WRECKSHOP `61b9121c` for the sixth subtree, [Bevy Steamworks](../upstreams.md#steamworks-compatibility), and the renamed documentation. The original dependency measurements below describe the earlier graph. This planning pass did not rebuild the project or repeat feature resolution.
+The reviewed EnhancedGodotProject reference was commit `250464515e856dde6c06e39b7cde4b2c8e73c6fd`, with `Plan/` tree `b6c7ebca49e44a560bbd641b50b348bc25755503`. The ignored local archive is read-only, optional and unnecessary for building, testing or using WRECKSHOP. Its proposals, schedules, staff instructions and test outcomes are historical. They cannot override a current decision or count as a result. Reviewing a source establishes no playability, performance, compatibility, packaging, store acceptance or release readiness.
 
 | EGP input | What transfers | WRECKSHOP disposition |
 | --- | --- | --- |
@@ -24,7 +22,7 @@ The source inventory was refreshed at WRECKSHOP `61b9121c` for the sixth subtree
 | `EGP-Embedded-Source-Audit.md` §§1–3, 4–8, 9–11 | Evidence discipline, library overlap, scene and addon behavior, regression ownership | Inventory the six local upstream trees and WRECKSHOP fixtures. Keep behavior tests for reused concepts. Exclude Godot module counts, obsolete removals and inherited pass totals. |
 | `EGP-Roadmap-Coverage.md` §§1–5, 6–9 | Older framework goals, API exercises, missing evidence and historical regressions | Use as a gap check. Preserve reusable frameworks, offline play and creator journeys. Superseded proposals and missing historical inputs confer no current support. |
 
-**Review limits.** The six files contain 2,870 lines in this tree. The roadmap traces 26 earlier chapters, 188 subordinate headings, 48 inherited items and 37 API findings. That is secondary coverage. The roadmap reports that the separate December 5 original and the live Gantril plan were unavailable. Neither is counted as an independently reviewed source here.
+The separate December 5 original and the live Gantril plan were unavailable, so neither counts as a reviewed source.
 
 ## Where WRECKSHOP differs
 
@@ -122,7 +120,7 @@ In that same baseline, `dev-remote` added `bevy_remote` with HTTP support and `b
 | Addons | [Worker main](../../game/runtime/addon-worker/src/main.rs) validates up to 64 MiB from stdin without execution. [Explicit checks](../../game/runtime/addon-worker/src/check.rs) instantiate guests and test known movement cases. [Bindings](../../game/runtime/bindings/mod.rs) currently define a record and byte count. | Add live exchange, supervision, capability decisions and a commit boundary. Compare guest assertions with independent checks of actual Bevy effects. A false guest pass must fail the case. A rejected zero generation cannot prove rejection of a superseded nonzero generation. A later valid request cannot demonstrate process recovery. |
 | Portability | [Workspace setup](../../tools/workspace.ps1) has Windows pins. [Launcher](../../tools/wreckshop.ps1) dispatches Windows setup and rejects non-Windows addon runs. | Add native tool manifests, setup and checks for Linux first, then Apple silicon macOS clients, editor and dedicated servers. Verify actual guest runtimes, dynamic libraries and installations. |
 
-**Historical evidence.** Local Windows receipts on 27 December reported a build, nine workspace tests and eleven successful addon checks. Their recorded source was a dirty tree based on `bf07800c`, before the layout commit. They describe fixture coverage only. The dependency inspection above used the locked layout commit. No fresh gameplay, GPU, Linux, Mac or clean-release test is claimed.
+The dependency figures above come from the `ed2064dd` baseline, before the Steamworks subtree was added. No current tree has a recorded build, gameplay, GPU, Linux, Mac or clean-release result. N0 records the first baseline.
 
 ## Build readiness
 
@@ -134,11 +132,40 @@ entry points and expected differences. Reproduce current paths where
 available. The following clean-clone and target checks expand as each
 runner and product lands. Future templates and installs remain open.
 
+Write the baseline to the [durable result](../organization.md#durable-results)
+`markdowns/plan/results/N0.md`. Include the six pins,
+[local patches](../upstreams.md#local-patches), lockfile, generators, features,
+licenses, tool and host tool versions, [build capacity](#build-capacity),
+expected differences and recovery point required by the
+[N0 row](acceptance.md#native-and-guest-foundation).
+
 **N0-REG precedes workspace, loader and fixture changes.** The current
 [layout checks](../../tools/tests/layout.ps1) require exactly two Cargo
 members, an embedded movement definition and a literal language list.
 The [builder](../../tools/addons/build.ps1) checks movement-specific
 manifests and suite names. Generalize these checks first.
+
+Testing & Validation writes the expected inventory to the planned
+`tools/tests/expected.psd1`. Tooling & Builds reviews it. Migrate every
+hard-coded site below and keep its movement case as a regression.
+
+| Site | Fixed assumption to remove |
+| --- | --- |
+| [layout.ps1](../../tools/tests/layout.ps1) | Two Cargo members, fixed file and source lists, the language list and the movement experience text |
+| [build.ps1](../../tools/addons/build.ps1) | `movement` subjects, package metadata, suite name and version |
+| [dotnet/build.ps1](../../tools/addons/dotnet/build.ps1) | Movement assembly names in the managed payload |
+| [wreckshop.ps1](../../tools/wreckshop.ps1) | `movement-<language>` selection and subjects, `--workspace` only builds and no role or package selector |
+| [retention.ps1](../../tools/retention.ps1) | Fixed subject allow list, which skips new addon types, experiences and roles |
+| [runs.ps1](../../tools/runs.ps1) | Run names tested for but not [claimed atomically](../organization.md#run-history) |
+| [run-history.ps1](../../tools/tests/run-history.ps1) | No new-subject or concurrent-launch case |
+| [xmake.lua](../../xmake.lua) | Fixed command list without [Stage 0 selectors](../organization.md#stage-0-runs) |
+| [Addon host](../../game/runtime/addon-host/mod.rs) | Embedded movement definitions, required ID and nonempty addon list. Change this loader after its checks migrate. |
+
+The inventory includes the planned `wreckshop-world` member, later the
+`tools/abi/` [generator](abi.md#first-public-exchange) crate, the
+`experiences/blank/` package, both role builds and every Stage 0 subject. Add
+the [receipt fields and counts](../organization.md#receipt-fields-and-counts)
+in the same migration.
 
 1. Freeze the expected roles, packages and suites independently of discovery.
    Compare Cargo membership, manifests, realm profiles, validation definitions
@@ -159,17 +186,125 @@ manifests and suite names. Generalize these checks first.
    independently under `engine/bevy/core`. Root workspace tests cannot
    qualify the vendored engine.
 
-- **Clean-clone proof.** On each launch OS, use a full clone with empty `.data/` and no `old/`. Use the [documented Windows launcher](../wasm.md). The planned Linux entry is `xmake ws setup` followed by `xmake ws doctor`. Provision pinned Xmake and PowerShell first, then implement Linux dispatch for the Rust, linker, system package and guest tool manifests. Run layout, locked host build and tests, catalog, worker and headless lifecycle checks. Record a warm offline rerun with existing tools separately from a cache-only bootstrap. For cache-only proof, seed only tool archives and reusable dependency caches into another clean clone. Run setup and the baseline offline without installed tools or build outputs, then remove a required archive in a separate fixture and check that setup names it. Windows hardware checks precede Linux CPU and headless checks. Fedora on WSL can exercise Linux CPU jobs. Qualify native Linux packaging and graphics on target hardware before launch.
-- **Compiler readiness.** The current Windows `setup` provisions the full catalog and `doctor` checks it. For N1, report host build, installed prebuilt play and each selected guest compiler separately. Omit one optional author compiler, verify that host build, prebuilt play and the other guest paths still work, and confirm that source builds for the affected language identify the missing tool.
+- **Clean-clone proof.** On each launch OS, use a full clone with empty `.data/` and no `old/`. Use the [documented Windows launcher](../wasm.md), with the [planned Linux setup](#linux-setup) on Linux. Run layout, locked host build and tests, catalog, worker and headless lifecycle checks. Record a warm offline rerun with existing tools separately from a cache-only bootstrap. For cache-only proof, seed only tool archives and reusable dependency caches into another clean clone. Run setup and the baseline offline without installed tools or build outputs, then remove a required archive in a separate fixture and check that setup names it. Windows hardware checks precede Linux CPU and headless checks. Fedora on WSL can exercise Linux CPU jobs. Qualify native Linux packaging and graphics on target hardware before launch.
 - **Target evidence.** At N0 for available artifacts and at N4 for installed candidates, record the actual compiler, linker and Cargo target, OS, product role, feature set, pinned inputs and artifact identities. Inspect installed client, editor and dedicated packages independently. A windowless workspace test covers the shared harness. The dedicated package needs its own startup and dependency check without display or GPU.
 - **Stage 3 candidates.** Follow the [producer handoffs](delivery.md#development-candidates). Compare the same saved gate, SDK, templates, guest digests and effective content lock across editor Play, dedicated sessions and development exports through both launcher and standalone. Record missing paths as partial. R5 and N4 still qualify the installed release candidates.
-- **Candidate retention.** Before N4 and REL-01, preserve each candidate outside rolling `.data/` outputs with a manifest of file hashes, source and lock identities, resolved tools, target, product role and features. Build another variant for the same target and verify that the first retained candidate still matches its manifest and installs independently. Preserve original guest binaries and populated fixtures across the promised compatibility window. Recheck these retained inputs for V1-01 and subsequent same-major updates.
 - **Public documentation evidence.** The current `website` task checks a disposable preview. For release, retain the exact reviewed site output, packaged help and SDK examples with a manifest identifying their source revision, tool and dependency pins, and matching product artifacts. Verify guide routes, redirects, search and SDK examples from the retained copy after routine cleanup. Publication requires a separate decision.
 - **Xmake coverage.** Expose each new check, cook, SDK generation, package, migration, install rehearsal, upstream comparison and rollback test through the shared [workspace task](../../xmake.lua) before calling its workflow complete. Record the exact target and option list. Keep Cargo responsible for Rust and native build ownership [unambiguous](bindings.md#module-ownership). Existing maintenance commands remain implementation references until their Xmake tasks are available.
 
+### Role builds
+
+The current build has one `wreckshop` binary with default Bevy features. The
+plan keeps one `wreckshop` package with `client` (default) and `server` Cargo
+features. Engine owns the manifest split: turn off the workspace defaults for
+Bevy and both Rapier bindings and name each role's features. Server owns the
+dependency graph check. Both precede LIVE-01.
+
+Build each role in its own invocation, because one invocation merges features.
+Tooling & Builds adds these planned launcher builds under the
+`game/platform/client` and `game/platform/server` subjects:
+
+```text
+cargo build --locked -p wreckshop
+cargo build --locked -p wreckshop --no-default-features --features server
+```
+
+The server graph forbids `bevy_render`, `bevy_winit`, `winit`, `wgpu`,
+`bevy_audio`, `cpal` and GPUI. It may include the type-only `bevy_camera`,
+`bevy_light`, `bevy_window` and `wgpu-types` when a selected library needs
+them. Fail on any forbidden crate and record the resolved graph. A windowless
+test does not replace this check.
+
+### Required and optional tools
+
+| Need | Tools |
+| --- | --- |
+| Host build, tests and worker on Windows | Xmake, the Rust toolchain and Zig, which also compiles C and C++ and supplies the archiver and `dlltool` |
+| Installed prebuilt play | No author compiler |
+| Rust guest | The Wasm standard library |
+| Zig guest | Zig, already required |
+| C and C++ guests | WASI SDK |
+| Odin and C3 guests | Their own compiler |
+| AssemblyScript guest | Node, AssemblyScript, Binaryen and Long |
+| JavaScript and TypeScript guests | WASI SDK and QuickJS source, plus the TypeScript compiler for TypeScript |
+| Luau guest | WASI SDK, Luau source and the Luau compiler |
+| C# guest | .NET SDK, the three Mono WASI packages, WASI SDK and Node |
+| Website | Node |
+
+Setup currently installs the whole catalog, and doctor stops at the first
+missing package. Planned setup selects languages. Planned doctor reports every
+tool and fails for a missing required or selected tool.
+
+**Omitted compiler.** For N1, report host build, installed prebuilt play and
+each selected guest compiler separately. Omit one optional author compiler.
+Host build, prebuilt play and the other guest paths must still work, and source
+builds for the affected language must name the missing tool.
+
+Setup also relies on host tools it does not provision: PowerShell 7.2 or later,
+Git with a full clone, and the Windows `curl.exe` and `tar.exe`. Record their
+versions in N0 and name a missing one before setup starts. Archive hashes are
+checked before extraction, but installed files are not rechecked. A planned
+doctor check compares them, with Daybreak review.
+
+### Windows target
+
+Today [rust.psd1](../../tools/windows/rust.psd1) pins `x86_64-pc-windows-gnu`.
+[D-10](decisions.md) selects `x86_64-pc-windows-gnullvm`, with neither the
+Microsoft toolchain nor GNU. Tooling & Builds trials it after N0-REG, updating
+the Rust pin, the [target variables](../../tools/workspace.ps1) and the
+[Zig shim](../../tools/windows/zig.rs) together. The GNU pin stays until the
+workspace build, tests and one worker check pass on the new target.
+
+Before Stage 2, link GPUI, bundled DuckDB and sherpa-onnx on the new target and
+run one smoke call for each. Tooling & Builds leads with Engine; see
+[native integration](libraries.md#native-integration). A library that does not
+link or run fails its trial and keeps the affected work open.
+
+### Build capacity
+
+No current tool records capacity. For each heavy job, record free bytes on the
+output volume, peak added bytes under `.data/`, duration, processor count and
+memory, separately for clean and warm runs. Record installed tool, cache and
+build sizes in N0. Apply the [capacity rule](../team.md#build-capacity-and-acceptance)
+before a heavy job. Until a job has a measured peak, the proposed starting
+point is 100 GB free.
+
+### Linux setup
+
+Tooling & Builds delivers this planned step before the Linux CPU and headless
+checks that follow Stage 1. Provision pinned Xmake and PowerShell, then add
+Linux dispatch for the Rust, linker, system package and guest tool manifests.
+The entry is `xmake ws setup` followed by `xmake ws doctor`. Build the server
+and worker with receipts under `tools/setup/linux`. The step passes on a clean
+clone with an empty `.data/`. An unpinned `cargo` from `PATH` or a missing
+manifest entry fails it. Fedora on WSL can serve these CPU checks. Native
+graphics remain unverified.
+
+### CI and retained candidates
+
+[D-12](decisions.md): local builds and checks come first and supply the required
+evidence. Hosted GitHub builds may run on the private repository as an extra
+check. A hosted pass never replaces a local result. A check that compares local
+and hosted results stays open until both exist.
+
+[D-13](decisions.md): keep release builds in private GitHub releases with a copy
+on a second drive. Before N4 and REL-01, Tooling & Builds preserves each
+candidate outside rolling `.data/` outputs through a planned Xmake task. Its
+manifest holds file hashes, source and lock identities, resolved tools, target,
+product role and features. Verify both copies against it, then build another
+variant for the same target and check that the first retained candidate still
+matches and installs independently. Each upload needs the user's authorization.
+Preserve original guest binaries and populated fixtures across the promised
+compatibility window and recheck them for V1-01 and later same-major updates.
+Record each candidate's location and hashes in its durable result without
+machine paths. A candidate that cannot be retrieved and verified leaves N4 or
+REL-01 open.
+
 ## Moving the guest contract
 
-EGP Technical §2 names `egp_buffer_v2`, `egp_exchange_v2`, `egp_managed_alloc_v2` and `egp_managed_load_v2`. WRECKSHOP already uses `egp_buffer` and `egp_exchange` in its [public header](../../sdk/abi/abi.h), with version 2 in the record. The [worker's development check](../../game/runtime/addon-worker/src/check.rs) uses `egp_managed_alloc` and `egp_managed_load` for .NET and `egp_load` for scripts. Keep the current exports. Port the [wire tests](runtime.md#keep-the-existing-movement-abi) against those names. Grouped exchanges would need a separately agreed interface.
+EGP Technical §2 names `egp_buffer_v2`, `egp_exchange_v2`, `egp_managed_alloc_v2` and `egp_managed_load_v2`. Current code uses `egp_buffer` and `egp_exchange` in the [public header](../../sdk/abi/abi.h), with version 2 in the record. The [worker's development check](../../game/runtime/addon-worker/src/check.rs) uses `egp_managed_alloc` and `egp_managed_load` for .NET and `egp_load` for scripts.
+
+[D-15](decisions.md) replaces the prefix. Exports become `wreck_buffer`, `wreck_exchange`, `wreck_load`, `wreck_managed_alloc`, `wreck_managed_load`, `wreck_managed_proof`, `wreck_managed_features` and `wreck_managed_ticks`. C constants become `WRECK_*`, C# names `Wreck.*` and the managed bundle tag `EGPD` becomes `WRKD`. The version 2 records keep their bytes and meaning. Shared changes header, host, worker, guests and tests in one step after N0-REG and before the 0B-REF Rust subset. Rebuild every guest and leave no old alias. Port the [wire tests](runtime.md#keep-the-existing-movement-abi) with the rename. Grouped exchanges would need a separately agreed interface. Follow the [EGP-Wasm lessons](runtime.md#lessons-carried-from-egp-wasm) for host behavior and write that host in Rust.
 
 The [lockfile](../../Cargo.lock) resolves Wasmtime 53.0.0-dev through the Rust worker. The [Windows guest tools](../wasm.md) include Rust 1.101.0, Luau 0.751 and TypeScript 7.1.2. EGP's comparison used Wasmtime 52.0.1, Rust 1.90.0, Luau 0.710 and TypeScript 5.9.3. Rebuild comparable inputs and measure again before assigning either performance or compatibility to this workspace.
 
@@ -177,7 +312,7 @@ The development check caps linear memory at 4 MiB for direct and script fixtures
 
 ## Later experiments
 
-- Compare 64, 128 and 256 metre cells on the same route. Measure time to safe arrival, frame stalls, memory, bytes and recook cost. Keep IDs and hand edits stable as terrain, procedural scattering, roads, rivers and spline junctions regenerate.
+- Compare 64, 128 and 256 metre cells on the same route. Measure time to safe arrival, frame stalls, memory, bytes and recook cost. Keep IDs and hand edits stable as terrain, procedural scattering, roads, rivers and spline junctions regenerate. Keep exclusion masks too, and include caves, wind and bridges.
 - Trial the inherited 8 × 8 km terrain with a detailed 1 × 1 km region. Measure a 5,000-piece base and 500,000-piece world separately from active rigid bodies. Keep exploratory 256-player and 400–500 FPS trials separate from [the agreed yard and native frame targets](acceptance.md#performance-method).
 - Defer paid distribution, cloud saves, agent workflows and automatic traversal authoring beyond the initial launch scope. Full OpenUSD interchange and the historical advanced effects program, including fluid and distance-field experiments, are outside launch and 1.0 requirements. Revisit them for a specific creator workflow.
 

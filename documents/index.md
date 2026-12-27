@@ -1,6 +1,6 @@
 ---
 title: WRECKSHOP
-description: Learn to build and check addons for the WRECKSHOP multiplayer sandbox.
+description: Learn to build and check addons for the WRECKSHOP multiplayer game platform.
 template: splash
 hero:
   title: WRECKSHOP

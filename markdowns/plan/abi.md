@@ -36,8 +36,8 @@ without acquiring an editor interface. Verify the split with
 ## Reading a hinge angle
 
 The examples below sketch the proposed SDK. The current
-[movement ABI v2](runtime.md#keep-the-existing-movement-abi) remains unchanged.
-Hinge queries are planned.
+[movement ABI v2](runtime.md#keep-the-existing-movement-abi) keeps its record
+layout and behavior. Hinge queries are planned.
 
 At tick N, read the signed angle in radians from the previous committed
 post-physics sample (N−1). Return the sample tick with the angle. A new
@@ -60,7 +60,7 @@ examples. The operation and its meaning are shared.
 | Guest | Proposed read | How the caller handles failure |
 | --- | --- | --- |
 | Rust | `view.physics.hinge_angle(hinge)?` | Match a typed error or propagate it. |
-| C | `ws_hinge_angle(view, hinge, &angle)` | Check the status before reading the output. |
+| C | `wreck_hinge_angle(view, hinge, &angle)` | Check the status before reading the output. |
 | C++ | `view.physics().hinge_angle(hinge)` | Inspect the result value or its error. |
 | C# | `view.Physics.GetHingeAngle(hinge)` | Inspect a typed result struct with a status and value. |
 | TypeScript | `view.physics.hingeAngle(hinge)` | Narrow the result by its tag to read the value or error. |
@@ -112,6 +112,119 @@ shared memory. Follow [service dispatch rules](service-boundary.md#admission-and
    older supported guests unchanged. Publish migration examples and the
    supported range. An unavailable operation cannot silently succeed.
 
+## Symbol names
+
+Every public symbol uses the `wreck_` prefix ([D-15](decisions.md)). Current
+code still uses `egp_`. Shared renames it in one change after N0-REG and
+before the 0B-REF Rust subset.
+
+| Kind | Name after the change |
+| --- | --- |
+| Movement exports | `wreck_buffer`, `wreck_exchange` |
+| Script payload export | `wreck_load` |
+| Managed exports | `wreck_managed_alloc`, `wreck_managed_load`, `wreck_managed_proof`, `wreck_managed_features`, `wreck_managed_ticks` |
+| C constants | `WRECK_*` |
+| C# names | `Wreck.*` |
+| Managed bundle tag | `WRKD` |
+
+Change the header, host, worker, adapters, all eleven examples, build scripts
+and tests together. Rebuild every guest and keep no old alias. The version 2
+records keep their bytes and meaning. Pass only if all eleven rebuilt fixtures
+match the existing byte vectors, a guest exporting only the old names is
+refused by name and no old public name remains in WRECKSHOP source. "EGP"
+remains the name of the old project.
+
+## First public exchange
+
+**Planned. Shared leads.** Movement v2 carries one fixed record and cannot
+carry a hinge read or a motor request. Build the first general exchange
+before the stage 2 C++, C# and Luau trials. Engine supplies the worker,
+Testing & Validation writes the vectors and Daybreak reviews the validation.
+Start after N0-REG and the [symbol change](#symbol-names), with the [live worker exchange](runtime.md#live-worker-exchange)
+from stage 1. Call it exchange 1.0. Its version is separate from movement v2.
+
+**Definitions and generator**
+
+- Track one TOML file per feature in `sdk/abi/definitions/`. Use the pinned
+  `toml` parser and reject unknown keys. Record operation IDs, versions,
+  realms, phases, fields, units, bounds and outcomes. Publisher contracts use
+  the same format in their own packages.
+- Write one Rust generator in `tools/abi/`. It emits the C header, host
+  records, eleven bindings, editor hints and reference pages. Keep the output
+  order stable. Add the crate to the [expected inventory](audit.md#build-readiness) first.
+- Have the consuming Cargo crates call the generator library from `build.rs`
+  and write host records to `OUT_DIR`. A fresh clone then builds offline from
+  tracked definitions and the usual dependency cache. Expose SDK generation
+  as an Xmake task that writes to `.data/build/sdk/`. Commit no generated file.
+
+**Guest exports.** A module implements this exchange or movement v2, named in
+its manifest. Never guess from its exports. Require no host import for an
+operation. Refuse an undeclared import or export and any Wasm start function.
+The host calls the declared initializer explicitly, with its limits already set.
+
+| Export | Purpose |
+| --- | --- |
+| `wreck_describe` | Return the offset and length of a descriptor with the exchange range, SDK version, buffer capacity and each required or optional operation range. |
+| `wreck_region` | Return the offset of the private exchange region. Fetch it again after any guest execution and check the whole span. |
+| `wreck_call` | Take the request length. Return the reply length, or zero when the guest rejects the request. |
+
+Keep the payload load and initialization exports of the Luau, QuickJS and
+Mono adapters as an internal runtime interface. Creators never call them.
+
+**Envelope.** Start each message with a 40-byte header. Follow it with
+records, each a 32-byte header and its payload, aligned to eight bytes. Encode everything little-endian. Zero all padding and
+reserved fields, and reject nonzero ones.
+
+| Message header | Type | Record header | Type |
+| --- | --- | --- | --- |
+| Total bytes | `u32` | Operation ID | `u32` |
+| Exchange major, minor | `u16`, `u16` | Operation major, minor | `u16`, `u16` |
+| Message kind | `u32` | Request ID | `u64` |
+| Record count | `u32` | [Outcome code](#outcome-codes), zero in a request | `u32` |
+| Sequence | `u64` | Contract reason, zero if none | `u32` |
+| Tick | `u64` | Payload bytes | `u32` |
+| Round | `u32` | Transaction group, zero if none | `u32` |
+| Reserved | `u32` | | |
+
+The [worker envelope](runtime.md#live-worker-exchange) holds the session, owner
+and generation. The host binds these and the current grants, and rechecks
+grants at commit. A guest never supplies them.
+
+**One invocation**
+
+1. After load, read the descriptor and negotiate each operation. Send the
+   selected versions and grants before any gameplay callback. A failed
+   required operation stops activation with zero callbacks.
+2. Write the read view and due completions, then call `wreck_call`. The guest
+   reads fields from that view and returns queries and commands together.
+3. Answer queries that belong to the same phase in another round. Stop at
+   the round limit and return `exhausted` for the rest. Never leave a guest
+   suspended while the host works.
+4. Validate the whole reply first. Malformed framing rejects every record.
+   Otherwise return one outcome per independent request, in input order. A
+   transaction group commits together or changes nothing.
+
+**Proposed starting limits, unmeasured.** Allow 64 KiB in each direction,
+including the worker's own envelope, 256 records and three rounds per invocation. Use the smaller of the host limit
+and the guest capacity. Record the measured limits before stage 3.
+
+**Ready for stage 2.** Run the hinge read and motor request from Rust first,
+then C++, C# and Luau, through the live worker. Require all of the following.
+
+- Bytes and decoded values match vectors written by hand, including zero,
+  absent, `2⁵³ + 1`, an empty batch and a full batch.
+- A short header, wrong total, overlapping or unaligned record, unknown
+  required operation and nonzero reserved field each fail by name with no
+  effect. The next valid exchange succeeds.
+- A bad final record in a transaction group changes nothing. An unrelated
+  request in the same reply still gets its own outcome.
+- Two fresh roots generate identical bytes. A fresh clone builds the host
+  offline with dependencies cached and no earlier SDK output.
+- All eleven movement v2 fixtures keep their record bytes and results.
+
+Add the other seven languages for N2. Keep exchange 1.0 experimental until it
+meets the [promotion rule](acceptance.md#release-and-compatibility).
+
 ## Compatibility and values
 
 Negotiate each operation at load. Select the highest common minor within
@@ -152,6 +265,41 @@ interval, precision, tolerance, tie rounding and overflow for each operation.
 Use exact comparisons for IDs, ticks, counters and encoded integer coordinates.
 A visual tolerance never decides who owns an object or whether a command ran.
 
+### Outcome codes
+
+**This is the only list of platform outcomes.** Every operation, service and
+binding uses these planned codes. Movement v2 keeps its own zero or 48 result.
+**Final** means the code settles that request ID.
+
+| Code | Name | Meaning | Final | What the caller may do |
+| ---: | --- | --- | --- | --- |
+| 0 | `unset` | No outcome was written. Always an error in a reply. | No | Report a binding or host fault. Never treat it as success. |
+| 1 | `ok` | A read or query returned its value, including zero or a miss. | Yes | Use the value and its sample tick. |
+| 2 | `committed` | The effect was applied once at the reported tick. | Yes | Continue. The same ID returns the same result. |
+| 3 | `pending` | Work was accepted, or a resource or first snapshot is not ready. | No | Wait for the completion or read a later view. |
+| 4 | `unresolved` | The wait ended or a reply was lost. The effect may have committed. | No | Query the original request ID. Never send the intent under a new one. |
+| 5 | `absent` | The target is valid but has no value or sample. | Yes | Read a later view. |
+| 6 | `unavailable` | The operation, provider or requested view is missing here. | Yes | Continue without it, or ask again after availability changes. |
+| 7 | `busy` | A conflicting change holds the target. Nothing happened. | Yes | Try later with a new ID and a fresh revision. |
+| 8 | `denied` | Current rights or policy forbid it. | Yes | Do not retry until rights change. |
+| 9 | `stale` | The handle, revision, generation or expired request ID is out of date. | Yes | Resolve fresh state first. Reconcile durable work before a new intent. |
+| 10 | `invalid` | A field, range or record is malformed. | Yes | Fix the request. |
+| 11 | `exhausted` | A budget, quota or limit was reached. Nothing happened. | Yes | Reduce the work or try after the budget renews, with a new ID. |
+| 12 | `timed_out` | The owner ruled out commit at its deadline. | Yes | A new ID is safe. |
+| 13 | `cancelled` | The owner confirmed cancellation before commit. | Yes | A new ID is safe. |
+| 14 | `incompatible` | Versions or required features do not match. | Yes | Change the package or provider version. |
+| 15 | `refused` | A gameplay rule said no, such as insufficient stock. | Yes | Read the contract reason. |
+| 16 | `failed` | The owner confirmed failure with no effect. | Yes | Follow the diagnostic. A new ID is safe. |
+
+- Reserve 0–255 for the platform. Never reuse a code. Contracts add detail
+  in the separate reason field and cannot redefine a code.
+- A caller's expired wait gives `unresolved`. Only the owner can report
+  `timed_out`.
+- Withhold private detail. If the existence of a target is private, return
+  the same `denied` result whether or not it exists.
+- In all eleven bindings test every code plus an unknown code of 200. Prove
+  that `unset`, `absent` and `unresolved` cannot decode as success.
+
 ## Commands and completion
 
 Ship a second short example in each language. A guest requests a change to a
@@ -168,6 +316,11 @@ reply is lost, retain the request ID and reconcile the [original receipt](packag
 Do not issue a new write on an unknown outcome. Test a committed transfer
 with a lost reply, worker replacement and repeated cancellation. Require
 one debit, one credit and the same committed result on reconciliation.
+
+Set separate limits for one call, one tick and all outstanding requests. An
+interrupted guest call discards everything it proposed and keeps its cost
+charged. Independent transactions already accepted stand. A failure after
+commit never reverses the effect. Undoing it takes a new authorized request.
 
 ## Cost of a call
 
@@ -197,11 +350,18 @@ checks individual movement fixtures only.
 | Check | Required evidence |
 | --- | --- |
 | Discoverability | From the shipped SDK and editor, find the hinge read, identify its units, handle a missing hinge and run the example without opening bridge source or writing exchange code. Test a creator unfamiliar with the binding. Record the first point of confusion and revise the example or API. |
-| Layout | Compare independent expected bytes with the C header, host and every language. Check size, alignment, offsets, signedness, byte order and limits. Preserve both 48-byte movement records, the 64-byte region and the existing exports. |
+| Layout | Compare independent expected bytes with the C header, host and every language. Check size, alignment, offsets, signedness, byte order and limits. Preserve both 48-byte movement records and the 64-byte region. Check the exact [export names](#symbol-names). |
 | Behavior | Run the same [eleven language fixtures](../../sdk/languages/README.md) with all eight movement masks, coordinate extremes, counter boundaries and a valid request after rejection. For new reads distinguish zero, absent, stale, denied and unavailable. Compare gameplay results in preview and packaged play. Check editor operations in the installed editor and their absence from play. |
 | Values and lifetimes | In all eleven bindings, compare independent vectors for 2⁵³ − 1, 2⁵³, 2⁵³ + 1, signed and unsigned limits, out-of-range and fractional conversions, nonfinite values, UTF-8, radians, degree display, wrap boundaries, half-unit ties and coordinate round trips. Use an ordinary typed [guest observation](sdk-tests.md#two-independent-verdicts) to verify the decoded status, value, sample revision and exact 64-bit tick. Require a deliberately faulty decoder that maps absent to zero or rounds a tick to fail independently. Verify that views expire on phase exit, growth, re-entry or IPC and that owned copies retain their original values. |
 | Commands | Run generated submit, pending, complete and cancel examples in all eleven languages. Match each request ID to one terminal result. Distinguish stale, denied, cancelled and committed outcomes. Count one effect on commit and zero on refusal or successful cancellation. Repeated observations cannot repeat an effect. |
-| Overhead | Compare a generated call with the same records exchanged directly. Separate wrapper overhead, standalone guest exchange, worker transport and end-to-end time. Split cold and warm samples. Record calls, allocations, copied bytes, live memory, throughput, median, p95 and p99 latency. Compare widths 1, 4 and 16 for a future grouped protocol. Keep v2 unchanged. |
+| Overhead | Compare a generated call with the same records exchanged directly. Separate wrapper overhead, standalone guest exchange, worker transport and end-to-end time. Split cold and warm samples. Record calls, allocations, copied bytes, live memory, throughput, median, p95 and p99 latency. Compare widths 1, 4 and 16 in the grouped trial below. |
 | Regression | Declare budgets before measuring each target. Flag extra boundary crossings per field, unexpected per-item allocations or copies, changed result ordering and missed budgets. Investigate regressions before shipping a binding. Keep guest runtime startup independent of wrapper costs. |
-| Live memory | For each language separately, measure every active store count from 1 through 16 with the same pinned runtime, module, payload and workload per owner. Touch private state and record steady private commit across host and workers, plus peaks at each count. Report (commit at 16 − commit at 1) / 15. Compare C# with the 0B-CS 2 MiB trial. Report mixed-language runs and two-resident-store parking trials separately. Neither qualifies the active-store measurement. |
+| Live memory | For each language separately, measure every active store count from 1 through 16 with the same pinned runtime, module, payload and workload per owner. Touch private state and record steady private commit across host and workers, plus peaks at each count. Report (commit at 16 − commit at 1) / 15. C# has no memory target ([D-14](decisions.md)). Report its measured use. Report mixed-language runs and two-resident-store parking trials separately. Neither qualifies the active-store measurement. |
 | Compatibility | Run the live highest-common-minor fixture and check the added optional field with an unchanged consumer. Separately run genuine prior-release guest binaries across the promised range, including a previous-minor guest with an omitted optional operation, an unsupported major and an unknown status. Remove and restore a provider. Exercise gameplay packages in Sandbox and a second experience. Exercise editor packages across two projects in the authoring host. Compile and run the published examples against each shipped language binding on its supported targets. |
+
+**Grouped movement trial.** This trial for 0B-LAB is a private comparison and
+no public operation. Prefix the group with 16 bytes: length, version, count and
+zero. Follow it with 1 to 16 movement records in ascending owner order, at most
+784 bytes. One duplicate, stale, reordered or invalid entry rejects the whole
+group with no change, including when it is the last. Compare every result with
+the same records sent one at a time.

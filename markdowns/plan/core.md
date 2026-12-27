@@ -75,7 +75,7 @@ Platform-owned [Bevy plugins](../../engine/bevy/crates/bevy_app/src/plugin.rs) r
 
 | Need | Bevy implementation to start with | What WRECKSHOP adds |
 | --- | --- | --- |
-| App roles | [Plugin groups](../../engine/bevy/crates/bevy_internal/src/default_plugins.rs) and explicit Cargo features | Shared contracts in both apps, role-specific endpoints, rendering only in graphical apps. Build a headless test with just the plugins used by the feature. |
+| App roles | [Plugin groups](../../engine/bevy/crates/bevy_internal/src/default_plugins.rs) and explicit Cargo features | Shared contracts in both apps, role-specific endpoints, rendering only in graphical apps. Follow the [role split](runtime.md#before-the-first-session) for Cargo features and the server dependency check. Build a headless test with just the plugins used by the feature. |
 | Live state | ECS components on entities, queries, resources and [relationships](../../engine/bevy/crates/bevy_ecs/src/relationship) | Stable external IDs, ownership and revision checks. Keep one authoritative copy of each simulated value. Use a Rapier constraint for a physical joint. A scene parent expresses a transform relationship. |
 | Experience lifetime | [States](../../engine/bevy/crates/bevy_state/src/lib.rs), entry and exit systems, [scoped entities](../../engine/bevy/crates/bevy_state/src/state_scoped.rs) | Resolve, load, run, leave and recover a session. Release session assets, guest stores, jobs, subscriptions and input capture on exit. Keep platform menus usable after a failed load. |
 | Actions and feedback | [Messages](../../engine/bevy/crates/bevy_ecs/src/message/mod.rs) for buffered work, [events and observers](../../engine/bevy/crates/bevy_ecs/src/event/mod.rs) for focused reactions | Correlate intents to confirmed ticks and route results to eligible consumers. Keep durable receipts separately. Do not rely on observer order for authority. |
@@ -85,6 +85,31 @@ Platform-owned [Bevy plugins](../../engine/bevy/crates/bevy_app/src/plugin.rs) r
 | Extension | Native systems apply checked gameplay operations to the world | Give Wasm a bounded view and typed intents. Keep fixed ABI layouts at the guest boundary. Internal components, queries and systems remain ordinary Rust and Bevy code. |
 
 Use ordinary systems for internal behavior. Add an SDK operation when a creator needs it. Keep Bevy responsible for scheduling, body poses in the existing physics integration, rendering in the existing render path and synchronization in Lightyear. Avoid a parallel world model, a general event bus or a second plugin framework.
+
+**Threads and shared work.** For each feature record the data it reads and
+writes, its thread affinity, deadline and the point where results become
+visible. Reject cycles in that order. Split independent queries and batch
+preparation over stable input and keep cheap serial work local. Synchronize
+only where an authoritative commit needs it. Prepare poses, draw batches and
+audio independently. Only the owning thread touches the window, GPU device,
+submission queue or audio playback. Never run blocking I/O on those threads or
+in a simulation system. Send it to a bounded background task and admit its
+result at the [collect phase](runtime.md#one-authoritative-tick). Give Bevy task
+pools and worker processes one measured CPU budget, so adding workers cannot
+starve simulation or rendering.
+
+**Storage and change tracking.** Choose table or sparse-set storage from
+profiles of the actual queries. Keep separate change cursors for saves and
+replication, since each consumer reads at its own rate. Save, replicate and
+correct only declared schema state and inputs. Rebuild guest views from them.
+
+**Startup and shutdown.** Start supervision, schemas, policy, storage and
+transport before assets, guests and the world, using only the services a role
+includes. Shut down in reverse. Stop new work, drain or cancel pending work,
+checkpoint durable state, then release each service once. Fail each startup
+step in turn on a clean and an upgraded installation. Every service already
+started must stop once, with the failed step named and no worker left running.
+R1 covers service lifecycle and N1 the native products.
 
 ## Platform data
 
@@ -114,9 +139,13 @@ separately for authoritative terrain and visual textures.
 
 ## Make the separation testable
 
-1. **Generalize selection.** Today's [catalog](../../game/runtime/addon-host/mod.rs) embeds one experience, checks the literal ID `movement`, requires at least one addon and formats movement-specific paths. Keep these checks in fixture tests. Resolve the requested experience and its actual realm profiles in the general path. Keep offline catalog inspection available.
-2. **Start empty.** Load a minimal experience with no selected addons or Sandbox resources. Exercise the platform menu, a test camera and session exit. A missing required provider must identify the dependency. Never silently load Sandbox as a fallback.
-3. **Run movement.** Use the same platform binaries to load [movement](../../experiences/movement/experience.toml) with the Rust module and perform the [two-client proof](runtime.md#first-playable-session). The lane, sensor placement and movement defaults come from this fixture. No special-case game mode belongs in the platform loop.
+Steps 1 and 2 close under CORE-00 at stage 0, step 3 under LIVE-01 at stage 1
+and steps 4 and 5 under CORE-01 at stage 4. See their [pass conditions](acceptance.md#wreckshop-checks) and the [check order](delivery.md#qualification-order)
+for leads and prerequisites. Earlier trials of a step leave its check open.
+
+1. **Generalize selection.** Today's [catalog](../../game/runtime/addon-host/mod.rs) embeds one experience, checks the literal ID `movement`, requires at least one addon and formats movement-specific paths. After N0-REG, keep these checks in fixture tests. Resolve the requested experience and its actual realm profiles in the general path. Keep offline catalog inspection available.
+2. **Start empty.** Load the [blank experience](#the-blank-experience) without a window. Enter its session, leave it and exit cleanly. A missing required provider must identify the dependency. Never silently load Sandbox as a fallback.
+3. **Run movement.** Add the platform menu and a test camera. Return to the menu from the blank experience. Then use the same platform binaries to load [movement](../../experiences/movement/experience.toml) with the Rust module and perform the [two-client proof](runtime.md#first-playable-session). The lane, sensor placement and movement defaults come from this fixture. No special-case game mode belongs in the platform loop.
 4. **Install Sandbox independently.** Resolve its declared packages, build the gate and replace its tool using a normal profile. Load a vehicle course using the same general joint operation and a different tool. Test refusal of the same unauthorized operation in both.
 5. **Switch and remove.** Leave the world and start the blank experience again. Check for leaked entities, constraints, handlers, camera state, UI, guest work or inputs. Repeat on a clean installation without the Sandbox package. Preserve saves and other packages. Record core, addon and experience results separately.
 
@@ -128,7 +157,35 @@ without calling private Sandbox code. In the shared race mode, test grid
 spawn, controls, checkpoints, lap timing, standings and finish. Restart into
 building and verify race handlers are gone. Keep the starter templates for
 a blank mode, Sandbox, a guest tool, a library, a service and code-free
-content distinct from the editor-only Wasm tool template.
+content distinct from the editor-only Wasm tool template. Place each in its
+[package folder](../design.md#package-layout).
+
+### The blank experience
+
+Addons & Experiences supplies this planned package for CORE-00 once N0-REG
+passes. It holds declarations and a suite, with no guest, map or asset.
+
+| File in `experiences/blank/` | Planned contents |
+| --- | --- |
+| `experience.toml` | `id = "blank"`, `version = "0.1.0"`, `game_mode = "none"`, `addons = []` |
+| `shared/profile.toml` | `game_mode = "none"` |
+| `client/profile.toml` and `server/profile.toml` | The matching `realm` and `addons = []` |
+| `tests/validation.toml` | `suite = "startup"`, recorded under the subject `experiences/blank/startup` |
+
+Reserve `none` for an experience that selects no mode. No package may claim
+it. A missing, empty or unknown mode is an error and never becomes `none`.
+An empty addon list is valid for any experience whose requirements are met.
+
+**Pass.** The requested ID, resolved mode and both realm profiles match the
+package. The session is entered and left once, the process exits with code
+zero and no session entity or job remains. Count zero guest instances and
+package callbacks, with no Sandbox files present. Offline `--catalog` still
+lists every movement package.
+
+**Fail as expected.** In temporary copies, request an unknown experience, name
+an unknown mode and select an absent addon. Each run must name the bad input,
+exit nonzero and start no session. A deliberate fallback to movement must fail
+the comparison of requested and loaded IDs.
 
 ### Build an original game from the installed SDK
 
@@ -183,6 +240,8 @@ installed SDK.
 
 These are planned checks. The existing checkout contains movement fixtures. It has no packaged Sandbox or live experience switcher yet.
 
+Reproduce every official mode with the public SDK.
+
 ## Client parity across devices
 
 Share gameplay contracts, guest artifacts, ownership, permission semantics and refusal behavior across desktop, Android and iOS. Translate touch, keyboard and controller input to the same actions in Bevy. Adapt presentation, device lifecycle and platform packaging behind the core services. Use the same creator package without a mobile fork. A required client operation must still execute on the client. Moving it to the server, stubbing a result or adding a second reduced SDK fails [mobile parity](acceptance.md#mobile-client-parity).
@@ -193,4 +252,48 @@ Test each platform against the complete guest boundary. If a native runtime, iso
 
 WRECKSHOP owns its cross-platform anti-cheat. The product must operate independently of EAC, VAC, Steam and external detection services. Apply the same fair-play rules to desktop and mobile clients and to dedicated and listen sessions. Preserve offline play, private hosting, authorized mods, accessibility features and supported creator workflows. Account providers, Workshop availability and a particular experience are separate choices.
 
-The server decides which actions can change a shared world. Detection concerns possible misconduct. An invalid action, network correction, broken addon or worker failure alone cannot establish misconduct. Separate technical refusals, moderation decisions and reviewable player sanctions. Daybreak owns sensitive design, privacy and verification. No complete prevention guarantee or third-party coverage is assumed. See [acceptance](acceptance.md#fair-play).
+The server decides which actions can change a shared world. Detection concerns possible misconduct. An invalid action, network correction, broken addon or worker failure alone cannot establish misconduct. Separate technical refusals, moderation decisions and reviewable player sanctions. Daybreak owns sensitive design, privacy and verification. No complete prevention guarantee or third-party coverage is assumed. FAIR-01 records the verdicts, and public claims name only what it has shown. See [acceptance](acceptance.md#fair-play).
+
+### What anti-cheat covers
+
+[D-06](decisions.md) requires strong built-in coverage at launch with no kernel
+component. Prevent what the server can prevent, then detect the rest.
+
+| Kind of cheating | First defense |
+| --- | --- |
+| Impossible movement, speed, reach, fire rate, items or rights | The server refuses the action at commit. |
+| Seeing hidden players or objects | Never send a client what it may not know, then review play that suggests hidden knowledge. |
+| Aim assistance and automated input | Compare server-observed input and aim patterns over time, with accessibility inputs as permitted controls. |
+| Changed game files or unapproved client code | Check release identity and integrity, and treat the result as one signal. |
+| Memory reading or editing and injected code | Keep valuable state on the server and use user-mode client checks where the platform permits. |
+| Forged, replayed or delayed traffic | Authenticate traffic, bound it and refuse replays. |
+| Item duplication and economy abuse | Commit transfers with receipts and flag impossible histories. |
+| Repeat offenders and coordinated abuse | Combine reports, history and moderation review. |
+
+Every row needs a defense, tests and a stated limit before launch. No row
+promises to catch every cheat.
+
+- **Adaptable.** Version detection rules apart from the game and ship them
+  through the verified update path. Record the rule version with each finding,
+  try a new rule without sanctions first and support a quick rollback.
+- **For creators.** Addons and experiences declare valid ranges and rates, mark
+  protected actions, report suspicious events and subscribe to permitted
+  findings for their own session. They can refuse or remove a player from that
+  session. Only the platform's review process issues platform-wide sanctions.
+  A creator never receives raw client scans, device data or another
+  experience's findings.
+- **Readable source.** No protection may rely on hidden code alone. Tuned
+  thresholds, evidence and server secrets stay private on the server. Under
+  [D-20](decisions.md) the SDK, examples and editor open first and most of the
+  platform by 1.0. Publish nothing until Zachary picks the license. Before
+  publishing any source, scan the files and the Git history for keys and
+  secrets. Keep private anti-cheat tuning in a separate private store from the
+  start.
+- **Fair to players.** Disclose what the client checks, collect the least data
+  needed, and keep review and appeal for sanctions. One signal alone never
+  bans a player.
+
+Daybreak designs and reviews this. Server leads the build, Client supplies the
+client checks and Shared the creator operations.
+
+No package can install a native detector.

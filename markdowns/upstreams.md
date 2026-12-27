@@ -23,6 +23,106 @@ git diff --stat $source.Pin $source.Tip
 
 Use `bevy`, `bevy-replicon`, `bevy-steamworks`, `lightyear`, `rapier` or `wasmtime`. Omit the project name with `-Fetch` to refresh all six remotes.
 
+## Update policy
+
+Engine reviews upstream changes about every quarter ([D-09](plan/decisions.md))
+and records whether to update or keep each pin. Update only for one of these
+reasons. A newer tip alone is not enough.
+
+- A security advisory affects code WRECKSHOP ships or uses to build.
+- A named check needs an upstream fix or feature.
+- A supported target or a selected library requires a newer version.
+
+Launch may ship the pinned Bevy revision even if it is a development snapshot.
+The `0.20.1+wreckshop` version label satisfies plugin ranges. It does not make
+the pin an upstream release.
+
+1. **Propose.** Engine records the reason, target commit, affected
+   [local patches](#local-patches) and recovery revision. MAIN approves the
+   scope. Update one upstream at a time. Move Bevy and the adaptations its
+   plugins need as one reviewed set.
+2. **Verify.** Follow the [merge steps](#merge-a-reviewed-commit) and run the
+   [focused suites](#focused-upstream-suites). A failed suite or an unexplained
+   patch conflict stops the update. Return to the recovery revision.
+3. **Freeze.** Fix all six pins and `Cargo.lock` for each release candidate
+   before N4 and launch. A later change creates a new candidate and invalidates every
+   affected result.
+
+**Advisories.** Before every candidate and again at REL-01, Engine checks the
+published advisories for the six upstreams, every `Cargo.lock` package, and the
+native libraries, toolchains and guest runtimes in use. Record the date,
+sources, advisory, affected version, whether shipped code reaches it, and the
+outcome. An unreviewed or unresolved applicable advisory blocks the candidate.
+Daybreak owns the method, the severity decision and any exception.
+
+Ship a critical security fix within 24 to 48 hours of confirming a real
+security issue, and other security fixes within seven days ([D-08](plan/decisions.md)). Support only the latest version.
+Keep its pins, lockfile and patches so it can be rebuilt and fixed. Urgency shortens no check on the affected code. Follow
+[Security updates](plan/packages.md#security-updates) for shipping a fix and
+for rollback limits.
+
+## Local patches
+
+Each row is a local change on top of an import, checked against Git on
+27 December 2026. Commits made before a folder move appear under the old path.
+
+| Path | Commit | Reason | Remove when |
+| --- | --- | --- | --- |
+| `engine/bevy`: root manifest and the 21 crate manifests listed under `[patch.crates-io]`, except `bevy` itself | `a5c0ad98` | Label the crates `0.20.1+wreckshop` so plugin ranges such as `^0.20` accept the local source. A `0.20.0-dev` prerelease does not match. | The pin is an upstream release that satisfies every plugin range. |
+| `engine/bevy`: `benches` and the `bevy_math`, `bevy_mesh`, `bevy_reflect` and `bevy_render` manifests | `a5c0ad98` | Keep `glam` 0.33, shared with Rapier, and the matching `hexasphere` 19. This reverses upstream change `098a4bfb`. | Rapier and the pinned Bevy use the same newer `glam`. |
+| `engine/bevy/crates/bevy_dylib` | `786f69c5` | Link only the application layer through the Windows development DLL, since the full engine exceeds the PE export limit. | The full DLL links on Windows or `dev-dynamic-linking` is dropped. |
+| `engine/rapier/bindings/bevy_rapier/src/plugin/plugin.rs` | `f4968d20` | Order physics around Bevy's current transform propagation system. | The Rapier pin targets the pinned Bevy API. |
+| `engine/bevy_replicon/src`: `server.rs`, `server/allow_disabling.rs`, `server/replication_query.rs`, `shared/message/server_event.rs` | `11c39280` | Adapt query access and event triggers to the pinned Bevy. Adds a conflict regression test. | The Replicon pin targets the pinned Bevy API and still passes that test. |
+| `engine/lightyear/crates`: seven files in frame interpolation, sync, deterministic replication, interpolation and prediction | `2ffe6b54` | Register system parameter access through the current Bevy API. | The Lightyear pin targets the pinned Bevy API. |
+| `engine/bevy_steamworks/Cargo.toml` | `66932cb2` | Use the local Bevy 0.20 crates instead of 0.19. | An upstream release supports the pinned Bevy. The path redirect may still be needed. |
+| `engine/wasmtime`: two `.gitmodules` files and three conformance suite references under `tests/` | `2eed6686` | Omit external test data the worker does not build. | The suites are vendored or fetched for the focused runner. |
+
+**Add or change a patch.** Commit it separately from other work and update its
+row in the same commit. Name the upstream issue or fix when one exists. A
+difference with no row fails N0. A row with no difference is removed.
+
+**List the actual changes.** Compare each subtree with its imported tree. Use a
+full clone. These commits are the current imports.
+
+```powershell
+git diff --stat b65a52c2: HEAD:engine/bevy
+git diff --stat 921f7f91: HEAD:engine/rapier
+git diff --stat 63da1b7a: HEAD:engine/lightyear
+git diff --stat 42316d69: HEAD:engine/bevy_replicon
+git diff --stat 4b14a3c4: HEAD:engine/bevy_steamworks
+git diff --stat fc498a2a: HEAD:engine/wasmtime
+```
+
+After an update, replace that line's commit with the new squash commit, whose
+message carries the new `git-subtree-split`. N0 records this output with a
+digest of each full diff.
+
+## Focused upstream suites
+
+The engines are excluded from the root workspace, so workspace tests never run
+their own suites. These runners are planned. Engine builds and runs them and
+Testing & Validation reviews the results.
+
+| Subject | Cover at least |
+| --- | --- |
+| `engine/bevy/patched` | Tests for `bevy_math`, `bevy_mesh`, `bevy_reflect`, `bevy_ecs` and `bevy_transform`, a `bevy_render` build, and a Windows start with `dev-dynamic-linking` |
+| `engine/rapier/2d`, `engine/rapier/3d` | The tests of each Bevy binding, including transform sync, joints and the character controller |
+| `engine/bevy_replicon/core` | The full crate suite, including the added query conflict test |
+| `engine/lightyear/patched` | The five patched crates and the `lightyear_tests` integration crate |
+| `engine/bevy_steamworks/build` | A build with the `steam` feature and local start with Steam absent. A live session is separate evidence. |
+| `engine/wasmtime/worker` | Runtime tests that need no omitted data, plus the worker's own checks. List the omitted conformance suites as not run. |
+
+- **Test the shipped graph.** A subtree run on its own manifest can resolve
+  registry Bevy. Apply the root redirects and compare the resolved packages
+  with the host graph first. Stop if they differ. Keep lockfiles and build
+  output under `.data/` and leave the vendored tree unchanged.
+- **Count the cases.** Record expected, run, skipped and failed tests. Compare
+  against the unpatched upstream only where it can build. Zero tests, a new
+  unexplained failure or an unlisted skip fails the run.
+- **When.** Record the first baseline for N0. Repeat the affected
+  suites after every pin, patch, redirect or feature change and on the final
+  pins. The [whole Bevy run](organization.md#native-bevy-core) stays separate.
+
 ## Steamworks compatibility
 
 [Bevy Steamworks](../engine/bevy_steamworks/) 0.17.0 at `649838f9fec757703a817b08d6fdfd66ad88cb3c`
@@ -39,6 +139,8 @@ does not require Steam. Use the portable Windows launcher for the optional clien
 Run the development client through `.\tools\xmake.ps1 --steam run` with a
 configured Steam application. Cargo supplies the native library search path.
 An exported build still needs the matching redistributable and packaging review.
+Keep Steam files out of builds without the feature. A missing or incompatible
+Steam library must be named in the error.
 The catalog returns before Steam initialization. In the graphical client the
 plugin starts before rendering and owns callbacks. If initialization fails,
 local mode remains available. No test App ID or account is embedded.
@@ -61,16 +163,26 @@ git subtree merge --squash --prefix=$($source.Path) $source.Tip
 git diff -- Cargo.lock
 ```
 
-Review and commit any necessary adjustments with the lockfile. Keep local changes to each upstream in a separate commit so they are easy to revisit.
+These commands cover WRECKSHOP's workspace only. A combined build also merges
+the client and server features. Run the [focused suites](#focused-upstream-suites)
+for the upstream and its dependents, then the separate
+[role builds](plan/runtime.md#before-the-first-session) and server graph check.
+
+Before accepting the update, review the incoming changes against each local
+patch, registration, template, caller and pin. Reject any return of retired
+behavior. Keep licenses and notices current, and record public API differences
+with migration guidance for affected code.
+
+Review and commit any necessary adjustments with the lockfile. Keep local changes to each upstream in a separate commit so they are easy to revisit. Update [Local patches](#local-patches) to match.
 
 ## Current integration
 
-- The [root manifest](../Cargo.toml) redirects plugin dependencies to the local Bevy crates. Upstream Bevy main reports `0.20.0-dev`. The plugin-facing package versions use `0.20.1+wreckshop` to satisfy stable `0.20` ranges. The Git pin identifies the actual source.
-- The Bevy manifests reverse upstream change `098a4bfb` to share the `glam` 0.33 vector types with Rapier. Rapier follows Bevy's current transform propagation order. Lightyear and Replicon use the updated Bevy query, system access and event APIs.
+See [Local patches](#local-patches) for every change to upstream source.
+
+- The [root manifest](../Cargo.toml) redirects plugin dependencies to the local Bevy crates. Upstream Bevy main reports `0.20.0-dev`. The plugin-facing package versions use `0.20.1+wreckshop` to satisfy stable `0.20` ranges. The Git pin identifies the actual source. Only the crates listed there are redirected. Adding a plugin that uses another Bevy crate needs the [version and redirect steps](plan/bindings.md#version-and-dependency-check).
 - Lightyear uses Replicon to synchronize server-selected Bevy entities and components. Lightyear handles transport, prediction and interpolation. The host registers the plugins without starting a network session.
 - Free-flight, pan and pan-orbit camera support, Bevy settings and Solari are compiled into the standard host. Solari needs compatible hardware and explicit runtime setup. `dev-remote` and `dev-dynamic-linking` are optional host features. Enabling the Remote API alone does not start an inspection server.
-- On Windows the full Bevy DLL exceeds the PE export limit. The optional `dev-dynamic-linking` feature links `bevy_app` and its dependencies through `bevy_dylib`, with the remaining modules in the executable. Other desktop targets retain Bevy's original dynamic linking behavior. Use Cargo to run dynamic builds so it can locate the DLLs.
-- Wasmtime's three external conformance suites and two submodule descriptors are excluded. The worker builds from the runtime sources. Running those upstream conformance suites separately requires their original test data.
+- On Windows the optional `dev-dynamic-linking` feature links `bevy_app` and its dependencies through `bevy_dylib`, with the remaining modules in the executable. Other desktop targets retain Bevy's original dynamic linking behavior. Use Cargo to run dynamic builds so it can locate the DLLs.
 - Git preserves Bevy's example asset link and Wasmtime's tooling link. Windows checkouts without symlink support store the target paths in those files. Neither link is required by the game build.
 
 To inspect the dependency tree or check both development features, run these from the repository root.

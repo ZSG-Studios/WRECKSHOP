@@ -24,10 +24,11 @@ untouched. Never stage them or depend on their presence for builds or tests.
   decisions first. Record remaining choices in the plan for Voice to ask.
   Use the [Git handoff](markdowns/team.md#git-handoff) for Warden checkpoints.
 - Keep routine updates, reviews and handoffs in the owning chat and local records.
-  Read worker final replies. Use `send_message_to_thread` only when the user
+  Read worker final replies. Message another chat only when the user
   explicitly requests cross-chat messaging for this task. Never retry a denied
   send, relay it through another chat or bypass a hold.
-- Use the [team procedure](markdowns/team.md) for assignments, handoffs and swarm
+- Use the [team procedure](markdowns/team.md) and its [Codex](markdowns/team-codex.md)
+  or [Claude Code](markdowns/team-claude.md) guide for assignments, handoffs and swarm
   work. Read the current local `.data/team/Sessions.md` and `Queue.md` when
   present. Monitoring, nudges, continued refill and persistent goals each need
   explicit scope. No automatic schedules. Stop on user pause, cancellation,
@@ -45,6 +46,121 @@ untouched. Never stage them or depend on their presence for builds or tests.
   hold that part for Daybreak. On a flag, stop the affected step, record a
   redacted blocker and respect all approval and safety limits. A role grants
   no extra permissions. Leave Daybreak's chat and model unchanged.
+
+## Plan rules
+
+These bind every change. The linked plan section has the detail and wins if
+this summary falls behind. Bring conflicts to Voice.
+
+**Order and scope**
+
+- Follow the [stage order](markdowns/plan/delivery.md#first-run-and-parallel-work).
+  Finish N0, then N0-REG, before adding workspace members, changing the loader
+  or adding fixtures. Start a check only when its inputs exist. A partial
+  result stays partial and earns no early pass.
+- Current WRECKSHOP decisions outrank inherited EGP choices. Take changes to
+  features, compatibility, cost or release scope to Voice. Follow the
+  [recorded decisions](markdowns/plan/decisions.md). Never settle a new
+  question by assumption.
+- Follow the [selection order](markdowns/plan/libraries.md#selection-order)
+  before adding a dependency. Start with pinned Bevy features, then Rust, then
+  a narrow native adapter. Prove the gap first unless the plan already confirms
+  the library. Give each native library one owner and one build per target.
+
+**Loading and packages**
+
+- Never substitute Sandbox, movement or a default profile for a missing
+  input. Name the missing dependency and keep the previous selection intact.
+  A required provider blocks activation. An optional one reports unavailable.
+- Add a public operation only for a [missing platform primitive](markdowns/plan/creator-api.md#reviewing-a-missing-operation).
+  Prove it from Bevy, define it once, then generate all eleven bindings. Put
+  new gameplay rules in a guest contract. Never expose Bevy objects, native
+  pointers, vendor handles, SQL or private Sandbox hooks.
+- Never reuse a retired public ID. Version the ABI, SDK, packages, state and
+  network protocol [independently](markdowns/plan/acceptance.md#release-and-compatibility).
+- Meet the [EGP-Wasm lessons](markdowns/plan/runtime.md#lessons-carried-from-egp-wasm)
+  in idiomatic Rust. Its code may be a starting point. Rewrite or refactor it
+  instead of translating line by line. Write platform, host and worker code
+  in Rust. Limit C and C++ to creator guests, interpreters, required
+  shims and confirmed native libraries.
+- Keep manifests on the current Serde and TOML path until the
+  [Glaze migration checks](markdowns/plan/core.md#platform-data) pass.
+- Run creator-written editor tools as Wasm guests. Keep authoring operations
+  out of gameplay, including Play. The [editor core](markdowns/plan/editor.md#core-and-optional-tools)
+  and exported projects must work with every extension disabled.
+
+**Simulation and authority**
+
+- Follow the [authoritative tick](markdowns/plan/runtime.md#one-authoritative-tick).
+  Drive Bevy, Lightyear and Rapier from one 60 Hz setting. Step each active
+  physics space once per committed tick. The authority never drops tick debt
+  or blocks on a worker, disk or network. Clients may adjust their clock to
+  stay in sync and must record each shift.
+- The server decides shared effects. Recheck actor, grants, ownership and
+  revision [at commit](markdowns/plan/service-boundary.md#admission-and-authority).
+  Validate the whole request first. A rejected request changes nothing.
+- Keep replicated fields local by default. Declare each one's audience and
+  filter by it [before serialization](markdowns/plan/runtime.md#network-and-authority).
+- Use persistent IDs for saved data and generation-checked handles for live
+  objects. Reject stale handles after reuse, restart and reconnect. Never save
+  a Bevy entity index or connection as identity.
+- Use metres, kilograms, seconds and radians, right-handed with Y up and −Z
+  forward. Label the sample tick on physics observations.
+- Build client and server as [separate roles](markdowns/plan/runtime.md#before-the-first-session).
+  The server's dependency graph excludes the plan's forbidden windowing, GPU,
+  audio and editor crates. It needs no display or GPU.
+
+**Players and presentation**
+
+- Route input once, through protected controls, modal, tool, then world.
+  Addons and effects never gain input rights or cover, capture or replace
+  consent, recovery, microphone and [moderation controls](markdowns/plan/editor.md#game-ui-and-shader-assets).
+- Render the main scene at native resolution in play and editor previews. No
+  [upscaling, reconstruction or generated frames](markdowns/plan/editor.md#shader-assets).
+- Meet the [accessibility requirements](markdowns/plan/editor.md#accessible-first-session)
+  on every player and editor surface.
+
+**Saves, safety and fair play**
+
+- Follow the [save rules](markdowns/plan/packages.md#saves-and-services).
+  Acknowledge a write only after durable publication. Commit an effect with
+  its receipt. A timeout proves nothing, so reconcile by the original request
+  ID and never resend the intent under a new one.
+- Keep player saves and creator projects in durable storage outside `.data/`.
+  Migrate copies and leave the original intact on failure.
+- Run guest code only in the isolated worker. A failure never falls back to
+  [in-process execution](markdowns/plan/runtime.md#guest-lifecycle-and-conformance).
+  Write no custom cryptography.
+- Keep diagnostics local. Preview and redact them before any disclosure.
+- Keep [anti-cheat](markdowns/plan/core.md#fair-play) WRECKSHOP-owned and
+  separate from server authority. A refusal, correction or addon fault alone
+  is no evidence of cheating.
+
+**Testing and evidence**
+
+- Follow the [evidence rules](markdowns/plan/acceptance.md#evidence-rules).
+  Blocked, skipped, mismatched or missing checks stay open. Include a negative
+  control that fails for the expected reason.
+- [Freeze the expected cases](markdowns/plan/sdk-tests.md#define-the-expected-tests-first)
+  before discovery and count each exactly once. A missing case fails.
+- Write expected values independently. Never derive them from the code, binding
+  or run under test. Check a guest's own pass against an
+  [outside observation](markdowns/plan/sdk-tests.md#two-independent-verdicts).
+  The observer never performs the action it checks.
+- Changed inputs or a failed prerequisite invalidate the affected results.
+  Keep failures. No retry, child pass or total may hide a mandatory gap.
+- Keep separate results per target, role and evidence layer: source, build,
+  headless, worker, live host, GPU, multiplayer and installed. Repeat mandatory
+  checks on the final release artifacts.
+- Have someone who did not do the work review it. Put lasting results in
+  `markdowns/plan/results/`, since `.data/` is disposable.
+- Set limits before measuring. Report server, normal client and crowded client
+  [performance](markdowns/plan/acceptance.md#performance-method) separately.
+  Launch requires 60 Hz at supported load, minimum client responsiveness and
+  the applicable PERF-05 scaling evidence. The 128-builder yard and 1440p at
+  144 Hz are stretch targets.
+- Never subtract unsynchronized clocks or report missing, disabled or dropped
+  [measurements](markdowns/plan/diagnostics.md) as zero.
 
 ## Modular layout
 
@@ -95,7 +211,8 @@ untouched. Never stage them or depend on their presence for builds or tests.
   Run `tools/tests/layout.ps1` after changing paths or adding a language.
   Test the affected consumers as well. Document planned modules until they
   have an implementation. Keep vendored upstream names unchanged.
-- Give each addon a stable ID and one package in `addons/<language>/<type>/`.
+- Give each addon a stable `<type>-<language>` ID and one package in
+  `addons/<language>/<type>/`. Read the ID from the manifest, never the path.
   Use the canonical language ID and a lower-case, hyphenated type name.
   Put realm profiles in `client/profile.toml` and `server/profile.toml`
   and common logic in `shared/src/`. Do not duplicate identical implementations.
@@ -109,8 +226,12 @@ untouched. Never stage them or depend on their presence for builds or tests.
   Never share stores, memory, permissions or budgets across realms.
 - Keep assets, WESL shaders, test inputs, expected outputs and validation
   definitions with their package. Use `tests/validation.toml` for the suite.
+  Put inputs in `tests/fixtures/` and expected results in `tests/expected/`.
   Test each addon independently before testing its composition. Use
   `tools/xmake.ps1 check-addon movement-rust` for a single example.
+- Put game modes in `experiences/`, content-only packages in `content/` and
+  editor tools in `editor-tools/`. Create the last two with their first real
+  package.
 - Compose experiences in `experiences/<id>/` via `experience.toml` and
   `client/profile.toml`, `shared/profile.toml` and `server/profile.toml`.
   Reference versioned addons instead of copying source. Check dependencies,
@@ -143,8 +264,11 @@ untouched. Never stage them or depend on their presence for builds or tests.
   responsibilities. Avoid empty placeholders and repeated folder names.
   Keep internal plans and procedures in `markdowns/`, public guides in
   `documents/`, site sources in `website/` and scripts in `tools/`.
+  Give each public guide a title, a description and a task the reader can verify.
   Preserve upstream pins, licenses, notices and local patches.
   Follow the subtree workflow. Do not mix upgrades into unrelated changes.
+  Follow the [update policy](markdowns/upstreams.md#update-policy). Commits under
+  `engine/wasmtime/` name no AI co-author, as its own rules require.
 - Reuse Bevy for ECS, schedules, assets, scenes, game UI and rendering.
   Launch the client, editor and headless dedicated server on Windows and
   Linux with Bevy/wgpu Vulkan for graphics. Require all three products on
@@ -167,8 +291,9 @@ untouched. Never stage them or depend on their presence for builds or tests.
   Lightyear owns multiplayer with Replicon synchronization. The server owns
   shared state. Keep client, shared and server responsibilities distinct.
   Keep experiences and addons modular and independently testable.
-- Match the public C ABI across host, worker and guests. Keep movement ABI v2
-  unchanged. Isolate stores, memory and grants. The host validates bounded
+- Match the public C ABI across host, worker and guests. Keep movement ABI v2's
+  record layout and behavior. Use the `wreck_` prefix and retire `egp_` in one
+  change across the header, host, worker, guests and tests. Isolate stores, memory and grants. The host validates bounded
   command batches before applying any effect and checks WESL assets before
   GPU use. Treat the eleven movement examples as fixtures. Require live
   evidence for host integration, denied permissions, stale handles, atomic
@@ -176,8 +301,8 @@ untouched. Never stage them or depend on their presence for builds or tests.
   Follow the [acceptance register](markdowns/plan/acceptance.md) for milestones.
   Keep confirmed WRECKSHOP decisions separate from inherited EGP goals,
   engineering trials and observed results. Keep new plan decisions in Git.
-  Use the [line review](markdowns/plan/coverage/README.md) to find inherited
-  edge cases and the [library register](markdowns/plan/libraries.md) to check
+  Use the [fixture register](markdowns/plan/coverage/fixtures.md) to find inherited
+  cases and the [library register](markdowns/plan/libraries.md) to check
   Bevy features, Rust alternatives and the evidence needed for a native adapter.
 - Use [Xmake workspace tasks](README.md#windows-x64) with the documented
   local Xmake directories. Keep the PowerShell 7.2+ launcher
@@ -186,6 +311,8 @@ untouched. Never stage them or depend on their presence for builds or tests.
   workspace, and `--language=<id> check` for an affected fixture. Use the full
   matrix when shared changes warrant it. Use `--offline` with populated caches.
   Verify sources and hashes before use. Keep system PATH unchanged.
+  Expose each new check, package or migration tool through
+  [Xmake](markdowns/plan/audit.md#build-readiness) before calling it complete.
 - Keep generated data under ignored `.data/`. One writer per file, Git index,
   artifact and environment, one heavy workload at a time. Preserve user edits,
   running jobs, open editors, unsaved state and loaded binaries. Reuse the

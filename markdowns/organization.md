@@ -75,6 +75,17 @@ website/                Astro and Starlight website sources
 old/                    Ignored reference projects, independent of the workspace
 ```
 
+Two Stage 0 locations are planned. `game/shared/world/` holds the
+`wreckshop-world` package for [0A](plan/runtime.md#before-the-first-session).
+`experiences/blank/` holds the guest-free experience for
+[CORE-00](plan/delivery.md#qualification-order). Add each after
+[N0-REG](plan/audit.md#build-readiness).
+
+[D-11](plan/decisions.md) sets `addons/`, `experiences/`, `content/` and
+`editor-tools/`, with no `modes/` folder. `content/<id>/` and
+`editor-tools/<language>/<type>/` appear with their first real package. Their
+run subjects mirror those paths. See [package layout](design.md#package-layout).
+
 Start at [game/main.rs](../game/main.rs) to trace startup. The catalog reads
 embedded definitions. Registering the networking plugins opens no connection.
 Only the worker runs the explicit addon checks. Live guest execution and
@@ -170,9 +181,13 @@ the first directory to move between logs, scratch state and results.
 Use UTC in `yyyy-MM-dd_HH-mm-ss` format. Add `_02`, `_03` and so on only when
 a name already exists. Keep precise timestamps in the JSON receipts.
 Allocate the run name once per invocation
-and propagate it to each subject. Reserve a fresh name on collision. Give
-retries fresh folders. Never overwrite a previous run or infer success from
+and propagate it to each subject. Give retries fresh folders. Never overwrite a previous run or infer success from
 the newest timestamp. Create directories only when used.
+
+**Claim each name atomically.** The current helper only tests whether a folder
+exists, so two launches in one second can pick the same name. The planned
+change creates a reservation that fails if it already exists, and the loser
+takes the next suffix.
 
 Use `--label=physics-fix` to get a name such as
 `2026-12-27_14-02-31-physics-fix`. Use 1–40 lowercase ASCII
@@ -181,7 +196,7 @@ travels with the run across logs, staged tests, results and matrix links.
 Labels do not rename source packages or compiled modules.
 
 The launcher applies the same retention policy to `build`, `test`, `addons`,
-`check` and `check-addon`. By default keep the newest **five completed runs
+`check`, `check-addon` and `website`. By default keep the newest **five completed runs
 per subject**, counting labeled and unlabeled runs together. Passing, failed
 and blocked runs count. Use a positive `--keep=N` for a different limit
 on that invocation. A later invocation uses the default again. This limits
@@ -193,12 +208,36 @@ independently. A Rust-only check never trims C# history. Leave incomplete
 runs, unrecognized layouts, ambiguous paths and links alone. Keep build caches,
 toolchains, exports, source and team records outside this policy. A label
 does not pin a run. Record lasting decisions and essential acceptance results
-outside disposable local history.
+outside disposable local history, under [durable results](#durable-results).
+
+**New subjects.** The current helper accepts only the workspace build, test
+and addon subjects, the worker build, the website and `movement` addons. It
+skips every other subject. A new producer is complete only when retention
+recognizes its subject and its fixtures prove that older runs are trimmed and
+unrelated, incomplete and unknown paths survive. Unknown subjects stay
+untouched.
+
+A direct `tools/cargo.ps1 test` call writes a testing folder with no receipt,
+so retention never removes it. Use the launcher for recorded tests.
 
 Use [the launcher](../tools/xmake.ps1) for automatic history management.
 The [retention helper](../tools/retention.ps1) reports runs and folders
 removed and items skipped. Run `.\tools\tests\run-history.ps1` to check the
 policy against disposable fixtures without altering existing history.
+
+## Durable results
+
+Keep the lasting record of each check in Git at
+`markdowns/plan/results/<check-id>.md`. Create the folder with the first
+result. The check's lead writes the record. Someone who did not do the work
+reviews it.
+
+Record the fields that the [evidence rules](plan/acceptance.md#evidence-rules)
+require, plus the date, local diff identity, expected and executed counts, one
+verdict per target and role, the reviewer and the recovery point. A rerun
+updates the record and keeps earlier failures in it. Summarize the outcome
+without raw logs, credentials, private data or machine paths. A record stays
+readable after its `.data/` run is gone.
 
 ## Subject paths across the project
 
@@ -262,8 +301,9 @@ these directories surviving.
 The [run helpers](../tools/runs.ps1) provide the common paths for workspace,
 worker and addon commands. Keep old CLI selectors working. For changes to the
 layout, check one addon, a full matrix and a retry. Include a checkout path
-with spaces, an empty output root and two runs started in the same millisecond
-when testing path handling. Confirm that earlier evidence survives.
+with spaces, an empty output root and two concurrent launches in the same
+millisecond, which must end with two complete runs. Confirm that earlier
+evidence survives.
 
 The native Bevy core and focused subsystem runners are planned separately.
 Give them their own subjects when implemented. Apply the same helper to new
@@ -274,3 +314,43 @@ Each result records subject, run ID, UTC start and finish, source and input
 identity, command, exit status, counts, skipped cases, relevant hashes and
 relative log paths. Distinguish passed, failed, blocked and interrupted runs.
 Missing or incomplete evidence stays unverified.
+
+### Receipt fields and counts
+
+Current receipts identify source by commit, a dirty flag and two pin-file
+hashes. They record counts for tests and addon matrices only. The following
+additions are planned under N0-REG:
+
+- **Source and inputs.** Local diff identity covering staged, unstaged and
+  untracked inputs, so two different dirty trees never match. Lockfile,
+  manifest and tool pin hashes.
+- **Build.** Compiler and linker versions, Cargo target, host OS, product role,
+  feature set and artifact identities.
+- **Cases.** Expected, selected, executed, passed, failed and skipped counts,
+  with a reason for each skip. Expected cases come from the planned
+  `tools/tests/expected.psd1`.
+- **Capacity.** Duration, peak added disk use and free space before and after.
+
+A run fails when its executed cases differ from the expected set, when it
+executes none or when a required field is missing. Exit code 0 alone is not a
+pass.
+
+### Stage 0 runs
+
+Tooling & Builds adds each planned selector, subject and receipt before the
+check that needs it. The lead runs the check and writes its
+[durable result](#durable-results). `layout`, `run-history` and `upstream`
+currently write no receipt.
+
+| Check | Lead | Run subject | Command |
+| --- | --- | --- | --- |
+| N0 | Tooling & Builds | `workspace/baseline` (planned) | Existing `doctor`, `upstream`, `layout`, `build`, `test` and `check` through `.\tools\xmake.ps1` |
+| N0-REG | Testing & Validation | `workspace/discovery` (planned) | `.\tools\xmake.ps1 layout`, receipt planned |
+| R0 | Testing & Validation | `workspace/consumers` (planned) | `.\tools\xmake.ps1 consumers` (planned) |
+| 0A | Engine | `game/platform/world` (planned) | `.\tools\xmake.ps1 world` (planned), building with `-p wreckshop-world` alone |
+| CORE-00 | Addons & Experiences | `experiences/blank/startup` (planned) | `.\tools\xmake.ps1 startup blank` (planned) |
+| 0B-REF, Stage 0 Rust subset | Shared | `game/runtime/addon-worker/abi` (planned) | `.\tools\xmake.ps1 abi` (planned) |
+
+N0 needs no new runner. Until its subject exists, record the existing runs'
+IDs in `markdowns/plan/results/N0.md`. A workspace build merges features, so
+it cannot stand in for the isolated 0A build.

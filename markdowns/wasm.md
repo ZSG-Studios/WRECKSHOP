@@ -94,6 +94,12 @@ a finished export because later builds may replace it.
 
 ## Worker boundary
 
-The [ABI v2 header](../sdk/abi/abi.h) defines 48-byte little-endian requests and replies. `egp_buffer()` returns a nonzero offset to 64 private bytes. `egp_exchange(48)` returns 48 after writing a reply in place, or zero on rejection. The worker checks every reply field, missing grants, invalid arguments and a valid exchange after rejection. The C# check also verifies the managed tick counter, GC proof and feature mask.
+The [ABI v2 header](../sdk/abi/abi.h) defines 48-byte little-endian requests and replies. `egp_buffer()` returns a nonzero offset to 64 private bytes. `egp_exchange(48)` returns 48 after writing a reply in place, or zero on rejection. Shared will rename these exports to `wreck_` in [one planned change](plan/abi.md#symbol-names) that keeps the record layout. The worker checks every reply field, missing grants, invalid arguments and a valid exchange after rejection. The C# check also verifies the managed tick counter, GC proof and feature mask.
+
+**C# bundle.** The [adapter](../sdk/runtimes/dotnet/reactor.c) accepts one
+`EGPD` version 1 payload of at most 4 MiB with 1 to 32 managed images. Each
+name is 5 to 127 ASCII bytes and ends in `.dll`. The entry assembly comes
+first and the rest follow in ordinal order. It refuses nonzero padding,
+trailing bytes, framework names and names that differ only by case.
 
 By default, the worker validates binary Wasm on stdin up to 64 MiB without executing it. The explicit `--check-addon` mode is a local test harness for the included examples. It limits fuel and memory, supplies only the [profile's imports](../game/runtime/addon-worker/src/check/wasi.rs) and gives the guest no filesystem or network access. The live Bevy host, addon distribution and server permission policy remain separate integration work.

@@ -23,7 +23,7 @@ selects the package by ID. Neither step runs gameplay in a live session.
 
 | Path | What creators can use today |
 | --- | --- |
-| [abi/abi.h](abi/abi.h) | ABI v2 request and reply layouts, capability bits and Wasm exports |
+| [abi/abi.h](abi/abi.h) | ABI v2 request and reply layouts, capability bits and the current `egp_` exports |
 | [languages/](languages/README.md) | Example index and reusable C# tick types and bridge |
 | [runtimes/](runtimes/) | Adapter sources for Mono WASI, Luau and QuickJS used by the [builders](../tools/addons/) |
 | [shaders/](shaders/README.md) | WESL placement guidance and planned host support |
@@ -40,4 +40,5 @@ one Rust module that owns the implementation. Keep each feature independently
 removable. Prove the operation through Bevy using an existing plugin or a
 thin adapter, then expose it through the public Wasm C ABI. Pure tool-only
 functions can use the Rust module directly without a Bevy plugin.
-The current movement ABI v2 remains unchanged.
+The movement ABI keeps its version 2 record layout and behavior. Its exports
+change from `egp_` to `wreck_` in [one planned step](../markdowns/plan/abi.md#symbol-names).

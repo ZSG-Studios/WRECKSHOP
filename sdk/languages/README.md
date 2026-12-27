@@ -34,3 +34,6 @@ references that project and links [Bridge.cs](csharp/Bridge.cs) into the
 addon assembly. The Mono WASI adapter lives separately under `sdk/runtimes/`.
 For the other languages, start with the linked packages and their local
 source. There are no separate SDK projects for them.
+
+The `egp_` exports and `Egp.*` names are current. They become `wreck_` and
+`Wreck.*` in [one planned change](../../markdowns/plan/abi.md#symbol-names).
