@@ -116,6 +116,20 @@ $sourceCases = [ordered]@{
     'gnu-linker-table' = { param($copy)
         Edit-Tooling $copy '.cargo/config.toml' 'windows-gnullvm' 'windows-gnu'
         Assert-Findings (Get-SourceFindings $copy $subset) 'source: .cargo/config.toml:5 [target.x86_64-pc-windows-gnu]' }
+    'linker-arguments' = { Assert-Findings (Get-LinkerFindings $root) @() }
+    'linker-no-stack' = { param($copy)
+        Edit-Tooling $copy '.cargo/config.toml' ', "-C", "link-arg=--stack=8388608"' ''
+        Assert-Findings (Get-LinkerFindings $copy) 'linker: .cargo/config.toml lacks --stack=8388608' }
+    'linker-other-stack' = { param($copy)
+        Edit-Tooling $copy '.cargo/config.toml' '--stack=8388608' '--stack=1048576'
+        Assert-Findings (Get-LinkerFindings $copy) 'linker: .cargo/config.toml lacks --stack=8388608' }
+    'linker-reads-environment' = { param($copy)
+        Edit-Tooling $copy '.cargo/config.toml' ', "-C", "link-arg=-Xlink=-lldignoreenv"' ''
+        Assert-Findings (Get-LinkerFindings $copy) 'linker: .cargo/config.toml lacks -Xlink=-lldignoreenv' }
+    'linker-flags-commented' = { param($copy)
+        Edit-Tooling $copy '.cargo/config.toml' 'rustflags = ' '# rustflags = '
+        Assert-Findings (Get-LinkerFindings $copy) @('linker: .cargo/config.toml lacks --stack=8388608',
+            'linker: .cargo/config.toml lacks -Xlink=-lldignoreenv') }
     'gnu-pin' = { param($copy)
         Edit-Tooling $copy 'tools/windows/rust.psd1' "windows-gnullvm'" "windows-gnu'"
         Assert-Findings (Get-SourceFindings $copy $subset) "source: tools/windows/rust.psd1:5 Target = 'x86_64-pc-windows-gnu'" }

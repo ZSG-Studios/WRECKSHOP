@@ -40,6 +40,16 @@ function Get-GraphFindings([string[]] $Tree) {
     foreach ($name in $names.Packages) { if ($name -cin $resolved) { "graph: $name" } }
 }
 
+# Linker arguments that .cargo/config.toml must pass for the pinned target: the stack, and no settings from LINK.
+function Get-LinkerFindings([string] $Tree) {
+    $text = [IO.File]::ReadAllText("$Tree/.cargo/config.toml")
+    $section = [regex]::Match($text, "(?m)^\[target\.$($pin.Target)\]\s*$[^\[]*?^rustflags = (\[.*\])")
+    $flags = if ($section.Success) { ($section.Groups[1].Value | ConvertFrom-Json) -join ' ' }
+    foreach ($argument in '--stack=8388608', '-Xlink=-lldignoreenv') {
+        if (" $flags ".IndexOf(" -C link-arg=$argument ") -lt 0) { "linker: .cargo/config.toml lacks $argument" }
+    }
+}
+
 # Library names from the import table, then from the delay-import table.
 function Get-ProgramImports([Reflection.PortableExecutable.PEReader] $Reader) {
     $header = $Reader.PEHeaders.PEHeader
