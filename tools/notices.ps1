@@ -243,7 +243,7 @@ function Get-PinMismatches([string] $Document) {
     $labels = @{
         xmake = 'Xmake'; zig = 'Zig'; odin = 'Odin'; wasi = 'WASI SDK'; node = 'Node\.js'; dotnet = '\.NET SDK'
         monowasi = 'Mono WASI'; monosdk = 'Mono WASI'; monotargets = 'Mono WASI'; luauc = '`luau-compile`'
-        luau = 'Luau'; quickjs = 'QuickJS'; asc = 'asc'; binaryen = 'Binaryen'; long = 'long'; ts = 'TypeScript'; c3 = 'c3c'
+        luau = 'Luau'; asc = 'asc'; binaryen = 'Binaryen'; long = 'long'; c3 = 'c3c'
     }
     $expected = @{ Rust = $pin.Version }
     foreach ($key in $catalog.Keys) {

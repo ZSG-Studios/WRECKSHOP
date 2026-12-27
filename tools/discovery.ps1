@@ -383,7 +383,6 @@ function Get-AddonInputs([hashtable] $Record, [string] $Profile) {
             'tools/addons/direct.ps1'
             if ($Record.Language -in 'c', 'cpp') { 'sdk/abi' }
         }
-        'quickjs' { 'tools/addons/scripts.ps1', 'sdk/abi', 'sdk/runtimes/quickjs' }
         'luau' { 'tools/addons/scripts.ps1', 'sdk/abi', 'sdk/runtimes/luau' }
         'dotnet' { 'tools/addons/dotnet', 'sdk/abi', 'sdk/languages/csharp', 'sdk/runtimes/dotnet' }
     }

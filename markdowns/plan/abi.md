@@ -16,7 +16,7 @@ extension runs as a Wasm guest, including C++ compiled to Wasm. The
 share the gameplay ABI's exchange, value types, errors and version rules.
 Give each operation a stable ID and declared context. Generate distinct
 editor and gameplay modules, completions and reference pages from those
-definitions in all eleven languages. Keep editor imports out of game builds.
+definitions in all nine languages. Keep editor imports out of game builds.
 
 Most non-basic WRECKSHOP tools ship as separately toggleable Wasm extensions
 using the same public authoring operations as community tools. Bundling a
@@ -63,8 +63,6 @@ examples. The operation and its meaning are shared.
 | C | `wreck_hinge_angle(view, hinge, &angle)` | Check the status before reading the output. |
 | C++ | `view.physics().hinge_angle(hinge)` | Inspect the result value or its error. |
 | C# | `view.Physics.GetHingeAngle(hinge)` | Inspect a typed result struct with a status and value. |
-| TypeScript | `view.physics.hingeAngle(hinge)` | Narrow the result by its tag to read the value or error. |
-| JavaScript | `view.physics.hingeAngle(hinge)` | Check the same result tag. Provide completion hints in the editor. |
 | Luau | `local angle, err = view.physics:hingeAngle(hinge)` | Handle the named error when the angle is absent. |
 | Zig | `try view.physics.hingeAngle(hinge)` | Propagate the error or handle it with `catch`. |
 | Odin | `angle, err := physics.hinge_angle(view, hinge)` | Check the returned error before using the angle. |
@@ -127,9 +125,9 @@ before the 0B-REF Rust subset.
 | C# names | `Wreck.*` |
 | Managed bundle tag | `WRKD` |
 
-Change the header, host, worker, adapters, all eleven examples, build scripts
+Change the header, host, worker, adapters, all nine examples, build scripts
 and tests together. Rebuild every guest and keep no old alias. The version 2
-records keep their bytes and meaning. Pass only if all eleven rebuilt fixtures
+records keep their bytes and meaning. Pass only if all nine rebuilt fixtures
 match the existing byte vectors, a guest exporting only the old names is
 refused by name and no old public name remains in WRECKSHOP source. "EGP"
 remains the name of the old project.
@@ -150,7 +148,7 @@ from stage 1. Call it exchange 1.0. Its version is separate from movement v2.
   realms, phases, fields, units, bounds and outcomes. Publisher contracts use
   the same format in their own packages.
 - Write one Rust generator in `tools/abi/`. It emits the C header, host
-  records, eleven bindings, editor hints and reference pages. Keep the output
+  records, nine bindings, editor hints and reference pages. Keep the output
   order stable. Add the crate to the [expected inventory](audit.md#build-readiness) first.
 - Have the consuming Cargo crates call the generator library from `build.rs`
   and write host records to `OUT_DIR`. A fresh clone then builds offline from
@@ -168,8 +166,8 @@ The host calls the declared initializer explicitly, with its limits already set.
 | `wreck_region` | Return the offset of the private exchange region. Fetch it again after any guest execution and check the whole span. |
 | `wreck_call` | Take the request length. Return the reply length, or zero when the guest rejects the request. |
 
-Keep the payload load and initialization exports of the Luau, QuickJS and
-Mono adapters as an internal runtime interface. Creators never call them.
+Keep the payload load and initialization exports of the Luau and Mono
+adapters as an internal runtime interface. Creators never call them.
 
 **Envelope.** Start each message with a 40-byte header. Follow it with
 records, each a 32-byte header and its payload, aligned to eight bytes. Encode everything little-endian. Zero all padding and
@@ -220,7 +218,7 @@ then C++, C# and Luau, through the live worker. Require all of the following.
   request in the same reply still gets its own outcome.
 - Two fresh roots generate identical bytes. A fresh clone builds the host
   offline with dependencies cached and no earlier SDK output.
-- All eleven movement v2 fixtures keep their record bytes and results.
+- All nine movement v2 fixtures keep their record bytes and results.
 
 Add the other seven languages for N2. Keep exchange 1.0 experimental until it
 meets the [promotion rule](acceptance.md#release-and-compatibility).
@@ -254,8 +252,7 @@ before using them. Preserve unknown optional data through a round trip.
 
 Keep signed and unsigned 64-bit fields exact. Use the language's exact integer
 type when available. Otherwise generate a value type with two 32-bit halves
-and lossless decimal conversion. Give JavaScript and TypeScript a BigInt
-interface where the pinned guest supports it. Luau gets the exact value type.
+and lossless decimal conversion. Luau gets the exact value type.
 Keep ID construction and comparisons in the SDK. Reject implicit conversion
 to or from an imprecise floating-point number.
 
@@ -297,7 +294,7 @@ binding uses these planned codes. Movement v2 keeps its own zero or 48 result.
   `timed_out`.
 - Withhold private detail. If the existence of a target is private, return
   the same `denied` result whether or not it exists.
-- In all eleven bindings test every code plus an unknown code of 200. Prove
+- In all nine bindings test every code plus an unknown code of 200. Prove
   that `unset`, `absent` and `unresolved` cannot decode as success.
 
 ## Commands and completion
@@ -351,9 +348,9 @@ checks individual movement fixtures only.
 | --- | --- |
 | Discoverability | From the shipped SDK and editor, find the hinge read, identify its units, handle a missing hinge and run the example without opening bridge source or writing exchange code. Test a creator unfamiliar with the binding. Record the first point of confusion and revise the example or API. |
 | Layout | Compare independent expected bytes with the C header, host and every language. Check size, alignment, offsets, signedness, byte order and limits. Preserve both 48-byte movement records and the 64-byte region. Check the exact [export names](#symbol-names). |
-| Behavior | Run the same [eleven language fixtures](../../sdk/languages/README.md) with all eight movement masks, coordinate extremes, counter boundaries and a valid request after rejection. For new reads distinguish zero, absent, stale, denied and unavailable. Compare gameplay results in preview and packaged play. Check editor operations in the installed editor and their absence from play. |
-| Values and lifetimes | In all eleven bindings, compare independent vectors for 2⁵³ − 1, 2⁵³, 2⁵³ + 1, signed and unsigned limits, out-of-range and fractional conversions, nonfinite values, UTF-8, radians, degree display, wrap boundaries, half-unit ties and coordinate round trips. Use an ordinary typed [guest observation](sdk-tests.md#two-independent-verdicts) to verify the decoded status, value, sample revision and exact 64-bit tick. Require a deliberately faulty decoder that maps absent to zero or rounds a tick to fail independently. Verify that views expire on phase exit, growth, re-entry or IPC and that owned copies retain their original values. |
-| Commands | Run generated submit, pending, complete and cancel examples in all eleven languages. Match each request ID to one terminal result. Distinguish stale, denied, cancelled and committed outcomes. Count one effect on commit and zero on refusal or successful cancellation. Repeated observations cannot repeat an effect. |
+| Behavior | Run the same [nine language fixtures](../../sdk/languages/README.md) with all eight movement masks, coordinate extremes, counter boundaries and a valid request after rejection. For new reads distinguish zero, absent, stale, denied and unavailable. Compare gameplay results in preview and packaged play. Check editor operations in the installed editor and their absence from play. |
+| Values and lifetimes | In all nine bindings, compare independent vectors for 2⁵³ − 1, 2⁵³, 2⁵³ + 1, signed and unsigned limits, out-of-range and fractional conversions, nonfinite values, UTF-8, radians, degree display, wrap boundaries, half-unit ties and coordinate round trips. Use an ordinary typed [guest observation](sdk-tests.md#two-independent-verdicts) to verify the decoded status, value, sample revision and exact 64-bit tick. Require a deliberately faulty decoder that maps absent to zero or rounds a tick to fail independently. Verify that views expire on phase exit, growth, re-entry or IPC and that owned copies retain their original values. |
+| Commands | Run generated submit, pending, complete and cancel examples in all nine languages. Match each request ID to one terminal result. Distinguish stale, denied, cancelled and committed outcomes. Count one effect on commit and zero on refusal or successful cancellation. Repeated observations cannot repeat an effect. |
 | Overhead | Compare a generated call with the same records exchanged directly. Separate wrapper overhead, standalone guest exchange, worker transport and end-to-end time. Split cold and warm samples. Record calls, allocations, copied bytes, live memory, throughput, median, p95 and p99 latency. Compare widths 1, 4 and 16 in the grouped trial below. |
 | Regression | Declare budgets before measuring each target. Flag extra boundary crossings per field, unexpected per-item allocations or copies, changed result ordering and missed budgets. Investigate regressions before shipping a binding. Keep guest runtime startup independent of wrapper costs. |
 | Live memory | For each language separately, measure every active store count from 1 through 16 with the same pinned runtime, module, payload and workload per owner. Touch private state and record steady private commit across host and workers, plus peaks at each count. Report (commit at 16 − commit at 1) / 15. C# has no memory target ([D-14](decisions.md)). Report its measured use. Report mixed-language runs and two-resident-store parking trials separately. Neither qualifies the active-store measurement. |

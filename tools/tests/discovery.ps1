@@ -302,7 +302,7 @@ $cases = [ordered]@{
         New-Launcher $copy
         Edit-File "$copy/tools/addons/catalog.psd1" "Id = 'zig';" "Id = 'gone';"
         $run = Invoke-Launcher $copy 'workspace/addons' 'addons'
-        if (!$run.Exit -or $run.Receipt.counts.expected -ne 11 -or
+        if (!$run.Exit -or $run.Receipt.counts.expected -ne 9 -or
             $run.Output -cnotmatch 'No compiler target for movement-zig') { throw $run.Output } }
     'stale-report' = { param($copy)
         New-Launcher $copy
@@ -381,6 +381,27 @@ $cases = [ordered]@{
         if (!$LASTEXITCODE -or $output -cnotmatch 'unknown addon movement-nope') { throw "not refused: $output" }
         $after = @(Get-ChildItem -LiteralPath $validation -Recurse -Directory -ErrorAction SilentlyContinue).Count
         if ($after -ne $before) { throw 'A refused addon created a run.' } }
+    'removed-language' = { param($copy, $inventory)
+        foreach ($id in 'javascript', 'typescript') {
+            $path = "addons/$id/movement"
+            [void][IO.Directory]::CreateDirectory("$copy/addons/$id")
+            Copy-Item -LiteralPath "$copy/$rust" -Destination "$copy/$path" -Recurse
+            Edit-File "$copy/$path/addon.toml" 'movement-rust' "movement-$id"
+            Edit-File "$copy/$path/addon.toml" 'language = "rust"' "language = `"$id`""
+            $record = @($inventory.Packages | Where-Object Id -ceq 'movement-rust')[0].Clone()
+            $record.Id = "movement-$id"
+            $record.Language = $id
+            $record.Path = $path
+            $inventory.Packages = @($inventory.Packages) + $record
+            foreach ($command in @('check-addon', "movement-$id"), @('list', '-Language', $id)) {
+                $output = & pwsh -NoProfile -File "$toolsDirectory/wreckshop.ps1" @command 2>&1 | Out-String
+                $message = if ($command[0] -eq 'list') { "Unknown language '$id'" } else { "unknown addon movement-$id" }
+                if (!$LASTEXITCODE -or !$output.Contains($message)) { throw "not refused: $output" }
+            }
+        }
+        Assert-Findings (Compare-Inventory $copy $inventory) @(
+            'inventory: unknown language javascript for package movement-javascript'
+            'inventory: unknown language typescript for package movement-typescript') }
     'result-duplicate' = {
         Assert-Findings (Compare-Cases 'a', 'b' 'a', 'a', 'b') 'results: duplicate case a' }
     'result-missing' = {
@@ -414,14 +435,14 @@ $cases = [ordered]@{
         Assert-Findings (Get-States $copy $before) @(
             'addons/c/movement: current', "${rust}: current", 'experiences: current') }
     'runtime-key-refresh' = { param($copy)
-        $keys = { foreach ($name in 'quickjs', 'luau', 'dotnet') { Get-RuntimeKey $copy $name } }
+        $keys = { foreach ($name in 'luau', 'dotnet') { Get-RuntimeKey $copy $name } }
         $before = @(& $keys)
         $header = "$copy/sdk/abi/abi.h"
         $original = [IO.File]::ReadAllBytes($header)
         Add-Content -LiteralPath $header -Value '// changed'
         $changed = @(& $keys)
-        if ($changed[0] -ceq $before[0] -or $changed[1] -ceq $before[1]) { throw 'A consumed header kept the cached build.' }
-        if ($changed[2] -cne $before[2]) { throw 'The managed runtime does not consume abi.h.' }
+        if ($changed[0] -ceq $before[0]) { throw 'A consumed header kept the cached build.' }
+        if ($changed[1] -cne $before[1]) { throw 'The managed runtime does not consume abi.h.' }
         [IO.File]::WriteAllBytes($header, $original)
         if ((@(& $keys) -join ',') -cne ($before -join ',')) { throw 'Restoring the header did not restore the key.' } }
 }

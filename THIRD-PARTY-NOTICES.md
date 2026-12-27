@@ -214,7 +214,6 @@ distributes the code in the third column and must include its license.
 
 | Guest | Built with | Code that ends up inside the module | License of that code | Text |
 | --- | --- | --- | --- | --- |
-| JavaScript, TypeScript | WASI SDK 29.0, QuickJS 2026-06-04 | QuickJS interpreter, WASI libc, compiler runtime | MIT, plus the [WASI SDK licenses](#wasi-sdk-and-c3-license-texts) | [QuickJS](LICENSES/third-party/quickjs-LICENSE.txt) |
 | Luau | WASI SDK 29.0, Luau 0.751 | Luau VM, WASI libc, libc++, compiler runtime | MIT (Roblox, Lua.org), plus the [WASI SDK licenses](#wasi-sdk-and-c3-license-texts) | [Luau](LICENSES/third-party/luau-LICENSE.txt), [Lua](LICENSES/third-party/luau-lua-LICENSE.txt) |
 | C# | .NET 11 Mono WASI 11.0.1, WASI SDK 29.0 | Mono runtime, framework assemblies, zlib, zstd, WASI libc, libc++ | MIT and the notices in the .NET file | [.NET](LICENSES/third-party/dotnet-mono-LICENSE.txt), [.NET third party](LICENSES/third-party/dotnet-mono-THIRD-PARTY-NOTICES.txt) |
 | C, C++ | WASI SDK 29.0, freestanding | No library. Compiler runtime only if the compiler emits a call to it | Apache-2.0 WITH LLVM-exception | [compiler-rt](LICENSES/third-party/llvm-compiler-rt-LICENSE.txt) |
@@ -254,7 +253,7 @@ with parts under BSD-2-Clause (cloudlibc), MIT (musl, emmalloc), BSD-3-Clause
 in the LLVM files.
 
 Tools only, with no code of theirs in a guest or a host: Xmake 3.1.3, Node.js
-26.15.1, TypeScript 7.1.2, Binaryen 131 and long 5.3.2 (used by `asc`),
+26.15.1, Binaryen 131 and long 5.3.2 (used by `asc`),
 `luau-compile` 0.751, the .NET SDK 11.0.101 and its WebAssembly build tasks,
 rustfmt and Cargo. On Windows the host programs also link
 MinGW-w64 C runtime objects from the pinned toolchain.
@@ -327,8 +326,8 @@ license comment at the top of the source file.
 `sdk/`, `tools/`, `addons/`, `game/` and `editor/` hold no copied third-party
 source and no third-party license headers. The interpreter and runtime adapters
 in `sdk/runtimes/` and the sources in `tools/addons/` call the public
-interfaces of QuickJS, Luau and Mono. These files come from the EGP-Wasm project,
-see [open items](#open-items): the QuickJS and Luau adapters; `reactor.c`,
+interfaces of Luau and Mono. These files come from the EGP-Wasm project,
+see [open items](#open-items): the Luau adapter; `reactor.c`,
 `defer.h`, `framework.s`, `network-deny.c` and `noncrypto.h` in
 `sdk/runtimes/dotnet`; and `pack.mjs`, `validate.mjs`, `bindings.ps1` and
 `bindings.proj` in `tools/addons/dotnet`.

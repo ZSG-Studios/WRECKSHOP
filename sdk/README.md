@@ -25,7 +25,7 @@ selects the package by ID. Neither step runs gameplay in a live session.
 | --- | --- |
 | [abi/abi.h](abi/abi.h) | ABI v2 request and reply layouts, capability bits and the current `egp_` exports |
 | [languages/](languages/README.md) | Example index and reusable C# tick types and bridge |
-| [runtimes/](runtimes/) | Adapter sources for Mono WASI, Luau and QuickJS used by the [builders](../tools/addons/) |
+| [runtimes/](runtimes/) | Adapter sources for Mono WASI and Luau used by the [builders](../tools/addons/) |
 | [shaders/](shaders/README.md) | WESL placement guidance and planned host support |
 
 Keep addon code in its package under `addons/<language>/<type>/`. The
