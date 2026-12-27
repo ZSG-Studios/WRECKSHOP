@@ -9,15 +9,15 @@ use wasmtime::{Config, Engine, Instance, Module, Store, StoreLimitsBuilder, Trap
 
 /// A direct guest whose behaviour is chosen by the request's last word. It
 /// counts every call before acting, so a fault leaves half-done state behind.
+/// The count is in memory at 2048, outside the buffer that the host rewrites.
 /// An accepted reply echoes the request with the count in word 8.
 pub(crate) const GUEST: &str = r#"(module
     (memory (export "memory") 1 1)
-    (global $count (mut i32) (i32.const 0))
     (func $mode (param $wanted i32) (result i32)
         (i32.eq (i32.load (i32.const 1068)) (local.get $wanted)))
     (func (export "wreck_buffer") (result i32) (i32.const 1024))
     (func (export "wreck_exchange") (param i32) (result i32)
-        (global.set $count (i32.add (global.get $count) (i32.const 1)))
+        (i32.store (i32.const 2048) (i32.add (i32.load (i32.const 2048)) (i32.const 1)))
         (if (call $mode (i32.const 1)) (then unreachable))
         (if (call $mode (i32.const 2)) (then (loop $again (br $again))))
         (if (call $mode (i32.const 3)) (then (return (i32.const 0))))
@@ -29,7 +29,7 @@ pub(crate) const GUEST: &str = r#"(module
             (return (i32.const 0))))
         (if (call $mode (i32.const 6)) (then (return (i32.const 47))))
         (if (call $mode (i32.const 7)) (then (return (i32.const 49))))
-        (i32.store (i32.const 1056) (global.get $count))
+        (i32.store (i32.const 1056) (i32.load (i32.const 2048)))
         (i32.const 48)))"#;
 
 pub(crate) const DIRECT_FUNCTIONS: &str = r#"
@@ -118,6 +118,15 @@ fn c1_control_without_a_deadline_the_loop_ends_on_fuel() {
     let module = compile(&runtime, GUEST);
     let guest = warm(&mut runtime, &module, limit(100_000, FAR_DEADLINE));
     assert_eq!(fault(guest, 2), Fault::Trap(Trap::OutOfFuel));
+}
+
+#[test]
+fn c1_a_guest_keeps_its_deadline_after_its_runtime_is_dropped() {
+    let mut runtime = Runtime::new().unwrap();
+    let module = compile(&runtime, GUEST);
+    let guest = warm(&mut runtime, &module, limit(1 << 32, 2));
+    drop(runtime);
+    assert_eq!(fault(guest, 2), Fault::Trap(Trap::Interrupt));
 }
 
 #[test]
@@ -320,6 +329,20 @@ fn d2_control_growth_succeeds_under_a_two_page_limit() {
     assert_eq!(grow.call(&mut store, ()).unwrap(), 1);
 }
 
+/// The interpreters declare no maximum here, so only the store limit stops
+/// their growth. Luau has 4 MiB, which is 64 pages.
+#[test]
+fn d2_luau_memory_grows_to_its_limit_and_no_further() {
+    let runtime = Runtime::new().unwrap();
+    // The load succeeds only if growing from one page gives the expected answer.
+    let grows = |pages: u32, answer: i32| {
+        let load = format!("(i32.eq (memory.grow (i32.const {pages})) (i32.const {answer}))");
+        script_refusal(&runtime, &script("", &load))
+    };
+    assert_eq!(grows(63, 1), None);
+    assert_eq!(grows(64, -1), None);
+}
+
 #[test]
 fn d3_a_direct_guest_imports_nothing() {
     let runtime = Runtime::new().unwrap();
@@ -390,13 +413,16 @@ fn d5_shared_wide_and_second_memories_are_refused() {
         .wasm_threads(true)
         .shared_memory(true)
         .wasm_memory64(true)
-        .wasm_multi_memory(true);
+        .wasm_multi_memory(true)
+        .wasm_gc(true);
     let permissive = Engine::new(&config).unwrap();
     Module::new(runtime.engine(), "(module (memory 1 1))").unwrap();
     for wat in [
         "(module (memory 1 1 shared))",
         "(module (memory i64 1 1))",
         "(module (memory 1 1) (memory 1 1))",
+        // A GC type, which would give the guest a second heap.
+        "(module (type (struct (field i32))))",
     ] {
         // Valid where the feature is on, so the setting is what refuses it.
         Module::new(&permissive, wat).unwrap();
@@ -550,7 +576,7 @@ fn e4_a_rebuilt_guest_starts_fresh() {
     let module = compile(&runtime, GUEST);
     let [a, b, faulted] = three(&runtime, &module);
     assert_eq!(fault(faulted, 1), Fault::Trap(Trap::UnreachableCodeReached));
-    // Same compiled module, new generation, new memory and globals.
+    // Same compiled module, new generation and new memory.
     accept(open(&runtime, &module), 4, 1);
     accept(a, 3, 2);
     accept(b, 3, 2);

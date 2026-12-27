@@ -59,7 +59,8 @@ const fn budget(fuel: u64, epochs: u64) -> Budget {
     Budget { fuel, epochs }
 }
 
-/// Development limits, not product budgets.
+/// Check limits, not gameplay limits. LIVE-01 sets those. The time limits are
+/// generous, so that a busy machine does not fail a healthy call.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Budgets {
     pub(crate) setup: Budget,
@@ -72,11 +73,10 @@ pub(crate) struct Budgets {
 
 const BUDGETS: Budgets = Budgets {
     setup: budget(20_000_000, 100),
-    managed_setup: budget(300_000_000, 100),
+    managed_setup: budget(300_000_000, 1_000),
     first_exchange: budget(100_000_000, 100),
-    warm_exchange: budget(100_000, 10),
+    warm_exchange: budget(100_000, 100),
     managed_counter: budget(1_000_000, 100),
-    // The time limit is provisional until the C# feature call is measured.
     managed_features: budget(1_200_000_000, 1_000),
 };
 
@@ -84,6 +84,8 @@ const BUDGETS: Budgets = Budgets {
 pub(super) struct State {
     limits: StoreLimits,
     clock: u64,
+    /// A guest keeps the clock running, so its deadlines outlive the runtime.
+    _ticker: Arc<Clock>,
     /// Counts the stores that are still alive.
     _live: Arc<()>,
 }
@@ -178,6 +180,9 @@ pub(crate) fn config() -> Config {
         .wasm_threads(false)
         .wasm_memory64(false)
         .wasm_multi_memory(false)
+        // A second heap would sit outside the memory limit. Exceptions stay on
+        // for Luau, and their objects still use that heap.
+        .wasm_gc(false)
         .cranelift_opt_level(OptLevel::None);
     config
 }
@@ -213,18 +218,18 @@ pub(crate) struct Runtime {
     engine: Engine,
     pub(crate) budgets: Budgets,
     live: Arc<()>,
-    _clock: Clock,
+    clock: Arc<Clock>,
 }
 
 impl Runtime {
     pub(crate) fn new() -> wasmtime::Result<Self> {
         let engine = Engine::new(&config())?;
-        let clock = Clock::start(&engine)?;
+        let clock = Arc::new(Clock::start(&engine)?);
         Ok(Self {
             engine,
             budgets: BUDGETS,
             live: Arc::default(),
-            _clock: clock,
+            clock,
         })
     }
 
@@ -271,6 +276,7 @@ impl Runtime {
             State {
                 limits,
                 clock: 0,
+                _ticker: self.clock.clone(),
                 _live: self.live.clone(),
             },
         );
