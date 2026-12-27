@@ -1,3 +1,4 @@
+// Modified by WRECKSHOP. See markdowns/upstreams.md for the local changes.
 use alloc::{boxed::Box, format, string::String, vec::Vec};
 use core::{
     future::Future,
@@ -600,6 +601,11 @@ impl TaskPool {
         F: FnOnce(&crate::executor::LocalExecutor) -> R,
     {
         Self::LOCAL_EXECUTOR.with(f)
+    }
+
+    /// Whether neither this pool nor the current thread has an unfinished task.
+    pub fn is_idle(&self) -> bool {
+        self.executor.is_empty() && Self::LOCAL_EXECUTOR.with(|executor| executor.is_empty())
     }
 }
 
