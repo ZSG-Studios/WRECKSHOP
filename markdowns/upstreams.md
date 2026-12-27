@@ -154,6 +154,12 @@ Command B needs the [test crate patch](#local-patches). Expect 204 tests run and
 cargo test --offline --no-fail-fast --config $redirects --manifest-path engine\lightyear\Cargo.toml -p lightyear_tests --no-default-features --features std,test_utils,p2p,p2p_websocket,p2p_webtransport,webtransport -- --test-threads=1
 ```
 
+The five patched crates alone, without `--features`, run 161 tests. Add
+`--features lightyear_deterministic_replication/p2p` to run all 164: it turns on
+`remote_checksum_waits_for_the_local_checksum`,
+`local_checksum_waits_for_each_remote_peer` and
+`p2p_session_lifecycle_updates_input_rollback_floor`. Command A includes it.
+
 These tests stay out:
 
 | Left out | Tests | Reason |
