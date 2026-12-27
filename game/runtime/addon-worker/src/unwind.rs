@@ -7,6 +7,7 @@ use crate::{
     guest::{self, Fault, Runtime},
 };
 use std::{
+    any::Any,
     panic::{AssertUnwindSafe, catch_unwind},
     sync::{
         Arc,
@@ -86,6 +87,13 @@ fn raw<T: 'static>(engine: &Engine, state: T) -> Store<T> {
     store
 }
 
+fn message(payload: &(dyn Any + Send)) -> Option<&str> {
+    payload
+        .downcast_ref::<String>()
+        .map(String::as_str)
+        .or_else(|| payload.downcast_ref::<&str>().copied())
+}
+
 struct Dropped(Arc<AtomicBool>);
 
 impl Drop for Dropped {
@@ -129,11 +137,7 @@ fn host_panic_is_caught_and_the_peer_answers() {
     let payload = catch_unwind(AssertUnwindSafe(|| run(&linker, &mut store)))
         .err()
         .expect("the host panic did not reach the caller");
-    let message = payload
-        .downcast_ref::<String>()
-        .map(String::as_str)
-        .or_else(|| payload.downcast_ref::<&str>().copied());
-    assert_eq!(message, Some(PANIC));
+    assert_eq!(message(&*payload), Some(PANIC));
     assert!(dropped.load(Ordering::SeqCst));
     drop(store);
 
@@ -149,5 +153,6 @@ fn control_an_uncaught_host_panic_ends_its_thread() {
     let linker = host(runtime.engine(), Arc::default());
     let mut store = raw(runtime.engine(), true);
     let joined = thread::spawn(move || run(&linker, &mut store).is_ok()).join();
-    assert!(joined.is_err());
+    let payload = joined.expect_err("the thread survived the panic");
+    assert_eq!(message(&*payload), Some(PANIC));
 }

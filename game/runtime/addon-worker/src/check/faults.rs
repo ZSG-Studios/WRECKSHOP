@@ -91,8 +91,9 @@ fn limit(fuel: u64, epochs: u64) -> Budget {
     Budget { fuel, epochs }
 }
 
-/// Far enough that only fuel can end a call.
-const NO_DEADLINE: u64 = 1 << 40;
+/// Thirty seconds, far past what any fuel budget here lasts, so only fuel ends
+/// these calls. Broken fuel metering then fails a case instead of hanging it.
+const FAR_DEADLINE: u64 = 3_000;
 
 /// Opens a guest whose warm exchanges run under `warm`, after one good call.
 fn warm(runtime: &mut Runtime, module: &Module, warm: Budget) -> Guest {
@@ -106,7 +107,7 @@ fn warm(runtime: &mut Runtime, module: &Module, warm: Budget) -> Guest {
 fn c1_an_epoch_deadline_stops_a_looping_guest() {
     let mut runtime = Runtime::new().unwrap();
     let module = compile(&runtime, GUEST);
-    let guest = warm(&mut runtime, &module, limit(1 << 50, 2));
+    let guest = warm(&mut runtime, &module, limit(1 << 32, 2));
     assert_eq!(fault(guest, 2), Fault::Trap(Trap::Interrupt));
 }
 
@@ -115,7 +116,7 @@ fn c1_an_epoch_deadline_stops_a_looping_guest() {
 fn c1_control_without_a_deadline_the_loop_ends_on_fuel() {
     let mut runtime = Runtime::new().unwrap();
     let module = compile(&runtime, GUEST);
-    let guest = warm(&mut runtime, &module, limit(100_000, NO_DEADLINE));
+    let guest = warm(&mut runtime, &module, limit(100_000, FAR_DEADLINE));
     assert_eq!(fault(guest, 2), Fault::Trap(Trap::OutOfFuel));
 }
 
@@ -142,7 +143,7 @@ fn c3_an_expired_deadline_stops_a_call() {
 #[test]
 fn c4_looping_setup_code_is_bounded() {
     let mut runtime = Runtime::new().unwrap();
-    runtime.budgets.setup.epochs = NO_DEADLINE;
+    runtime.budgets.setup.epochs = FAR_DEADLINE;
     let with = |start: &str, buffer: &str| {
         let functions = format!(
             r#"(func $start {start})
@@ -185,10 +186,10 @@ fn c5_every_setup_call_has_its_own_fuel() {
     );
     let wat = direct("", PAGE_MEMORY, &functions);
     let mut runtime = Runtime::new().unwrap();
-    runtime.budgets.setup = limit(2_000_000, NO_DEADLINE);
+    runtime.budgets.setup = limit(2_000_000, FAR_DEADLINE);
     assert_eq!(refusal(&runtime, &wat), None);
     // Control: a budget below one loop fails, so the loops do cost fuel.
-    runtime.budgets.setup = limit(1_000_000, NO_DEADLINE);
+    runtime.budgets.setup = limit(1_000_000, FAR_DEADLINE);
     assert_eq!(
         refusal(&runtime, &wat),
         Some(OpenError::Call {
@@ -238,7 +239,7 @@ fn script_refusal(runtime: &Runtime, wat: &str) -> Option<OpenError> {
 #[test]
 fn c6_a_looping_load_ends_on_its_own_budget() {
     let mut runtime = Runtime::new().unwrap();
-    runtime.budgets.setup.epochs = NO_DEADLINE;
+    runtime.budgets.setup.epochs = FAR_DEADLINE;
     assert_eq!(script_refusal(&runtime, &script("", "i32.const 1")), None);
     let spinning = script("", "(loop $again (br $again)) i32.const 1");
     assert_eq!(
@@ -311,7 +312,7 @@ fn d2_control_growth_succeeds_under_a_two_page_limit() {
     let mut store = Store::new(runtime.engine(), limits);
     store.limiter(|limits| limits);
     store.set_fuel(100_000).unwrap();
-    store.set_epoch_deadline(NO_DEADLINE);
+    store.set_epoch_deadline(FAR_DEADLINE);
     let instance = Instance::new(&mut store, &module, &[]).unwrap();
     let grow = instance
         .get_typed_func::<(), u32>(&mut store, "grow")
@@ -473,7 +474,7 @@ fn e1_control_a_kept_store_carries_on_after_a_trap() {
     let module = compile(&runtime, GUEST);
     let mut store = Store::new(runtime.engine(), ());
     store.set_fuel(1_000_000).unwrap();
-    store.set_epoch_deadline(NO_DEADLINE);
+    store.set_epoch_deadline(FAR_DEADLINE);
     let instance = Instance::new(&mut store, &module, &[]).unwrap();
     let memory = instance.get_memory(&mut store, "memory").unwrap();
     let exchange: TypedFunc<u32, u32> = instance
