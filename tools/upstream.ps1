@@ -1,6 +1,6 @@
 # List exact source pins. Fetch only when requested. Merges remain explicit Git operations.
 param(
-    [ValidateSet('bevy', 'bevy-replicon', 'lightyear', 'rapier', 'wasmtime')]
+    [ValidateSet('bevy', 'bevy-replicon', 'bevy-steamworks', 'lightyear', 'rapier', 'wasmtime')]
     [string] $Project,
     [switch] $Fetch
 )
@@ -9,6 +9,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $sources = [ordered]@{
     bevy = @('engine/bevy', 'bevyengine/bevy', 'main')
+    'bevy-steamworks' = @('engine/bevy_steamworks', 'HouraiTeahouse/bevy_steamworks', 'main')
     'bevy-replicon' = @('engine/bevy_replicon', 'simgine/bevy_replicon', 'master')
     lightyear = @('engine/lightyear', 'cBournhonesque/lightyear', 'main')
     rapier = @('engine/rapier', 'dimforge/rapier', 'master')

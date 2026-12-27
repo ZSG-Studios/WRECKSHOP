@@ -11,7 +11,7 @@ This register translates EGP Master §19, Embedded Source Audit §§5–6 and 8,
 3. For a demonstrated gap, evaluate a maintained Rust crate with the same inputs. Check compatibility with the vendored Bevy revision before adopting any plugin. A Rust binding still brings its native dependencies.
 4. Follow the [native integration procedure](#native-integration) if the Rust path fails a requirement. Preserve a working implementation until the alternative passes. Record what failed and why the new dependency earns its place.
 
-Test Windows and Linux first. Qualify client, editor and headless dedicated server on both and on Apple silicon macOS. Use Vulkan on Windows and Linux, Metal on Mac. Keep display, GPU, microphone and editor requirements out of headless startup. Intel Macs have no launch commitment.
+Launch on Windows and Linux. Test Windows hardware graphics first and Linux CPU and headless behavior next. Defer non-Windows graphics tests for now. Keep Linux graphics unverified until measured. Apple silicon Mac client, editor and headless server and full-parity Android and iOS clients are required follow-ups. Use Vulkan on Windows and Linux and Metal on Mac. Headless startup requires no display, GPU, microphone or editor. Intel Macs have no launch commitment.
 
 ## Platform decisions
 
@@ -41,6 +41,12 @@ Test Windows and Linux first. Qualify client, editor and headless dedicated serv
 | Lighting and shaders | Bevy PBR, lightmaps, rendering tools, wgpu, WESL and Naga. Use Rapier queries for gameplay and Bevy picking for authoring. Evaluate Solari on qualifying hardware. | Check stock lighting first and add an offline baker only for uncovered lightmap production. Keep native resolution. No custom NRI, D3D12-only backend, CUDA requirement, FSR upscaler or shader graph. Slang, glslang, SPIRV-Tools, SPIRV-Headers and SPIRV-Reflect are historical toolchain inputs. Keep any offline comparison separate from shipping paths. Do not remove transitive wgpu tooling by name. |
 
 ## Services and distribution
+
+The optional [Bevy Steamworks integration](../upstreams.md#steamworks-compatibility)
+owns desktop client initialization and callbacks. Workshop features and
+Lightyear Steam transport remain separate decisions. WRECKSHOP owns its
+cross-platform anti-cheat independently of Steam, VAC or EAC. Server authority
+and detection are separate responsibilities. Preserve offline and modded play.
 
 | Need | Proposed direction | Comparison and release boundary |
 | --- | --- | --- |

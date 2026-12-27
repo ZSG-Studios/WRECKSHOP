@@ -25,7 +25,11 @@ fn main() -> Result<(), String> {
     }
 
     App::new()
-        .add_plugins((client::rendering::presentation, simulation))
+        .add_plugins((
+            client::platform_services,
+            client::rendering::presentation,
+            simulation,
+        ))
         .run();
     Ok(())
 }

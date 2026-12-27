@@ -12,6 +12,7 @@ path = "main.rs"
 [features]
 dev-remote = ["bevy/bevy_remote"]
 dev-dynamic-linking = ["bevy/dynamic_linking"]
+steam = ["dep:bevy-steamworks"]
 
 [dependencies]
 bevy.workspace = true
@@ -20,3 +21,6 @@ bevy_rapier3d.workspace = true
 lightyear.workspace = true
 serde = { version = "1", features = ["derive"] }
 toml = "1.2.3"
+
+[target.'cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))'.dependencies]
+bevy-steamworks = { workspace = true, optional = true }

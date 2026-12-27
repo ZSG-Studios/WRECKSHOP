@@ -7,6 +7,7 @@ task("ws")
         description = "Run WRECKSHOP tooling",
         options = {
             {nil, "offline", "k", nil, "Use cached dependencies"},
+            {nil, "steam", "k", nil, "Enable Steamworks in desktop builds, tests, runs or catalog checks"},
             {nil, "rebuild", "k", nil, "Rebuild addon artifacts"},
             {nil, "language", "kv", nil, "Comma-separated language IDs"},
             {nil, "label", "kv", nil, "Run label"},
@@ -21,15 +22,22 @@ task("ws")
         local command, subject = option.get("command"), option.get("subject")
         local tools = path.join(os.projectdir(), "tools")
         local argv = {"-NoProfile", "-File"}
+        if option.get("steam") and command ~= "build" and command ~= "test" and command ~= "run" and command ~= "catalog" then
+            raise("--steam applies only to build, test, run or catalog")
+        end
         if option.get("fetch") and command ~= "upstream" then
             raise("--fetch applies only to upstream")
         end
         if command == "run" or command == "catalog" then
             if option.get("rebuild") or option.get("language") or option.get("label") or option.get("keep") then
-                raise("Only --offline is supported for " .. command)
+                raise("Unexpected build options for " .. command)
             end
             argv = {"-NoProfile", "-File", path.join(tools, "cargo.ps1"), "run", "--locked", "-p", "wreckshop"}
             if option.get("offline") then table.insert(argv, "--offline") end
+            if option.get("steam") then
+                table.insert(argv, "--features")
+                table.insert(argv, "steam")
+            end
             if command == "catalog" then
                 table.insert(argv, "--")
                 table.insert(argv, "--catalog")
@@ -59,6 +67,7 @@ task("ws")
         table.insert(argv, command)
         if subject then table.insert(argv, subject) end
         if option.get("offline") then table.insert(argv, "-Offline") end
+        if option.get("steam") then table.insert(argv, "-Steam") end
         if option.get("rebuild") then table.insert(argv, "-Rebuild") end
         for key, flag in pairs({language = "-Language", label = "-RunLabel", keep = "-KeepRuns"}) do
             if option.get(key) then

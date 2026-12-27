@@ -9,6 +9,7 @@ param(
     [string[]] $Language,
     [switch] $Offline,
     [switch] $Rebuild,
+    [switch] $Steam,
     [ValidateRange(1,2147483647)]
     [int] $KeepRuns = 5,
     [ValidateLength(1,40)]
@@ -22,6 +23,10 @@ if ($Command -in 'setup','doctor','list' -and
     throw '-KeepRuns and -RunLabel apply to build, test, addons, check or check-addon.'
 }
 $launcherInvocation = @('tools/wreckshop.ps1', $Command)
+if ($Steam) {
+    if ($Command -notin 'build','test') { throw '-Steam applies to build or test.' }
+    $launcherInvocation += '-Steam'
+}
 if ($Addon) { $launcherInvocation += $Addon }
 if ($Language) { $launcherInvocation += @('-Language') + $Language }
 if ($Offline) { $launcherInvocation += '-Offline' }
@@ -171,7 +176,9 @@ if ($Command -eq 'website') {
 }
 
 if (!$isAddonRun) {
-    $workspaceResult = Invoke-CargoRun "workspace/$Command" @($Command, '--workspace')
+    $workspaceArgs = @($Command, '--workspace')
+    if ($Steam) { $workspaceArgs += @('--features', 'wreckshop/steam') }
+    $workspaceResult = Invoke-CargoRun "workspace/$Command" $workspaceArgs
     if ($workspaceResult -in 'pass','fail') { Invoke-LauncherRetention }
     if ($workspaceResult -ne 'pass') {
         throw "Cargo $Command $workspaceResult. See .data/logs/workspace/$Command/$runId."

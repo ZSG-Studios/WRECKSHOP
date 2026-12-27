@@ -1,12 +1,12 @@
 # Upstream source
 
-Bevy, Rapier, Lightyear, Bevy Replicon and Wasmtime are squashed Git subtrees. The imported files and local patches are ordinary commits in WRECKSHOP. Each import records its exact upstream SHA in a `git-subtree-split` trailer.
+Bevy, Rapier, Lightyear, Bevy Replicon, Bevy Steamworks and Wasmtime are squashed Git subtrees. The imported files and local patches are ordinary commits in WRECKSHOP. Each import records its exact upstream SHA in a `git-subtree-split` trailer.
 
 Wasmtime now lives at `engine/wasmtime`. Until that path has a subtree record, `tools/upstream.ps1` reads the pin from the original `libraries/wasmtime` history. Git's `subtree merge --squash` looks up the current prefix independently. Before the first Wasmtime update, verify that the new prefix has a subtree record linking it to the original import.
 
 ## Review updates
 
-Use `.\tools\xmake.ps1 upstream` to compare all five pins with cached
+Use `.\tools\xmake.ps1 upstream` to compare all six pins with cached
 tracking refs. Use `.\tools\xmake.ps1 --fetch upstream bevy` for a fresh
 Bevy comparison. These checks leave local changes in place. A local patch
 does not change the imported revision. A different tip is only reported
@@ -21,7 +21,31 @@ git log --oneline "$($source.Pin)..$($source.Tip)"
 git diff --stat $source.Pin $source.Tip
 ```
 
-Use `bevy`, `bevy-replicon`, `lightyear`, `rapier` or `wasmtime`. Omit the project name with `-Fetch` to refresh all five remotes.
+Use `bevy`, `bevy-replicon`, `bevy-steamworks`, `lightyear`, `rapier` or `wasmtime`. Omit the project name with `-Fetch` to refresh all six remotes.
+
+## Steamworks compatibility
+
+[Bevy Steamworks](../engine/bevy_steamworks/) 0.17.0 at `649838f9fec757703a817b08d6fdfd66ad88cb3c`
+uses the local Bevy 0.20 app and ECS crates in this checkout. Preserve the
+upstream licenses and review this patch on every update. The default build
+does not require Steam. Use the portable Windows launcher for the optional client.
+
+```powershell
+.\tools\xmake.ps1 --steam build
+.\tools\xmake.ps1 --steam test
+.\tools\xmake.ps1 --steam catalog movement-rust
+```
+
+Run the development client through `.\tools\xmake.ps1 --steam run` with a
+configured Steam application. Cargo supplies the native library search path.
+An exported build still needs the matching redistributable and packaging review.
+The catalog returns before Steam initialization. In the graphical client the
+plugin starts before rendering and owns callbacks. If initialization fails,
+local mode remains available. No test App ID or account is embedded.
+
+Lightyear Steam transport stays disabled. If enabled later, share the initialized
+client with its sockets resource and keep a single callback owner. Test a live
+session, overlay and Workshop operations separately from compile checks.
 
 ## Merge a reviewed commit
 

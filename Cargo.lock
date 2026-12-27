@@ -764,6 +764,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "bevy-steamworks"
+version = "0.17.0"
+dependencies = [
+ "bevy_app",
+ "bevy_ecs",
+ "steamworks",
+]
+
+[[package]]
 name = "bevy_a11y"
 version = "0.20.0-dev"
 dependencies = [
@@ -10344,6 +10353,7 @@ name = "wreckshop"
 version = "0.1.0"
 dependencies = [
  "bevy",
+ "bevy-steamworks",
  "bevy_rapier2d",
  "bevy_rapier3d",
  "lightyear",

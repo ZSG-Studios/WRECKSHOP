@@ -7,6 +7,7 @@ members = [
 exclude = [
     "engine/bevy",
     "engine/bevy_replicon",
+    "engine/bevy_steamworks",
     "engine/lightyear",
     "engine/rapier",
     "engine/rapier/bindings/bevy_rapier",
@@ -29,6 +30,7 @@ bevy = { path = "engine/bevy", features = [
 ] }
 bevy_rapier2d = { path = "engine/rapier/bindings/bevy_rapier/bevy_rapier2d" }
 bevy_rapier3d = { path = "engine/rapier/bindings/bevy_rapier/bevy_rapier3d" }
+bevy-steamworks = { path = "engine/bevy_steamworks" }
 lightyear = { path = "engine/lightyear/crates/core/lightyear", features = ["netcode", "udp"] }
 wasmtime = { path = "engine/wasmtime/crates/wasmtime" }
 
