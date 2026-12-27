@@ -374,6 +374,18 @@ $cases = [ordered]@{
         if (!$run.Exit -or "$($run.Receipt.error)" -cne 'results: --catalog exited with code 3') {
             throw "unclear: $($run.Receipt.error)"
         } }
+    'pin-unknown' = { param($copy, $inventory)
+        # The QuickJS pin as it was before its removal.
+        Edit-File "$copy/tools/windows/packages.psd1" '    xmake = @{' "    quickjs = @{ Directory = 'quickjs/old' }`n    xmake = @{"
+        Assert-Findings (Compare-Inventory $copy $inventory) 'inventory: unexpected pin quickjs in tools/windows/packages.psd1' }
+    'pin-renamed' = { param($copy, $inventory)
+        Edit-File "$copy/tools/windows/packages.psd1" '    zig = @{' '    zigg = @{'
+        Edit-File "$copy/tools/windows/rust.psd1" 'rustfmt = ' 'clippy = '
+        Assert-Findings (Compare-Inventory $copy $inventory) @(
+            'inventory: unexpected pin zigg in tools/windows/packages.psd1'
+            'inventory: missing pin zig in tools/windows/packages.psd1'
+            'inventory: unexpected pin clippy in tools/windows/rust.psd1'
+            'inventory: missing pin rustfmt in tools/windows/rust.psd1') }
     'unknown-addon-cli' = {
         $validation = "$root/.data/validation"
         $before = @(Get-ChildItem -LiteralPath $validation -Recurse -Directory -ErrorAction SilentlyContinue).Count
