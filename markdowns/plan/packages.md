@@ -28,7 +28,7 @@ Keep the editable [realm layout](../design.md#package-layout). Produce an immuta
 | --- | --- | --- |
 | Shared session contract | Experience, mode, protocol, schemas, gameplay settings, collision data, active shared parts, ordered providers and policy revision | All peers agree on the same public identity. |
 | Authority lock | Shared contract plus exact server modules, private dependencies and configuration references | The server and authorized recovery owner retain it. |
-| Required client lock | Required client code, assets, WESL, rights and target variants | Each client verifies its own approved bytes. Windows, Linux and Mac variants may differ. |
+| Required client lock | Required client code, assets, WESL, rights and target variants | Each client verifies its own approved bytes. Native platform assets may differ. Keep the same guest contracts and package identities on desktop and mobile. |
 | Local overlay | Permitted local providers, settings and temporarily suspended choices | Restore the player's committed profile after leave, cancellation, failure or crash. |
 
 Keep packages, provider order and maximum capabilities fixed through the session. Apply role changes, consent withdrawal, bans and mandatory blocks immediately. Stop affected pending work safely. Close admission if a required service or guard becomes invalid. Never replace a withdrawn release live.
@@ -52,7 +52,11 @@ Development outputs belong under the checkout's disposable `.data/`. Installed p
 
 ## Distribution
 
-**Local first, Steam Workshop immediately afterward.** Local mods must install, validate, update and play without Steam. Workshop is the primary public provider for games, modes, addons and downloadable profile collections. Complete this workflow before full public launch. Keep free public releases, direct hosting, local imports, private sharing and optional community registries. No second public listing is required. Defer paid content, an integrated editor tool store, shared inventories and cross-game travel.
+Ship separate client, editor and headless dedicated server packages on Windows and Linux initially, then on Apple silicon macOS as a required follow-up. Exercise clean installation, exact content resolution, restart, offline use, update and rollback for each. Confirm a Mac server can run its native worker and load the same gameplay contract without a Metal device, graphical login or editor installation.
+
+**Local first, Steam Workshop immediately afterward.** Local mods must install, validate, update and play without Steam. The [optional Steam client plugin](../upstreams.md#steamworks-compatibility) supplies initialization and callbacks. Workshop publishing, ownership, downloads and installed provider behavior still need their own qualification. Workshop is the primary public desktop provider for games, modes, addons and downloadable profile collections. Complete this workflow before full public launch. Keep free public releases, direct hosting, local imports, private sharing and optional community registries. No second public listing is required. Defer paid content, an integrated editor tool store, shared inventories and cross-game travel.
+
+Evaluate the required Android and iOS follow-ups independently of desktop Workshop. Preserve exact addon identities, full client behavior and equivalent protections. Keep a blocked delivery channel visible even after successful [device tests](acceptance.md#mobile-client-parity). No mobile store approval is assumed.
 
 | Surface | Required workflow |
 | --- | --- |
@@ -73,13 +77,29 @@ Development outputs belong under the checkout's disposable `.data/`. Installed p
 
 ## Saves and services
 
-**Persistence.** Keep one authorized writer per writable store. Queue bounded I/O outside simulation. Key durable records by game, world, package, scope, record and schema. Preserve player ownership, timers, unloaded cells, receipts and cross-package references. Restore missing required versions exactly or migrate an explicit copy. Disabled optional records stay dormant. Verify export, deletion, backup and restore through authorized operations.
+**Persistence.** Keep one authoritative committer for each world history. Permit concurrent independent transactions in hosted services. Queue bounded I/O outside simulation. Key durable records by game, world, package, scope, record and schema. Preserve player ownership, timers, unloaded cells, receipts and cross-package references. Restore missing required versions exactly or migrate an explicit copy. Disabled optional records stay dormant. Verify export, deletion, backup and restore through authorized operations.
 
 1. Check a caller's stable operation ID, normalized input, expected parent and current rights. Identical retries can recover the earlier authorized result. Reject a conflicting reuse.
-2. Prepare verified immutable generations inside each package. Publish one durable record referencing the entire checkpoint, journal, authority term, locks, settings, migrations and receipt. Acknowledge only after publication. Never rely on separate file renames becoming visible together.
+2. Prepare verified immutable generations inside each package. Publish one durable record referencing the entire checkpoint, journal, authority term, locks, settings, migrations and receipt. Acknowledge only after publication. For policies promising crash recovery, first ensure the checkpoint, ordered journal and deduplication receipt are independently recoverable if the active host disappears. Never rely on separate file renames becoming visible together.
 3. Recover the committed position and replay each committed change once. Test full disks, mid-write loss, duplicate requests, missing generations, migration failure, interrupted backup, and a player transfer whose response is lost. Restore on a clean host. Preserve all acknowledged progress.
 
-**Storage trials.** Carry forward EGP's DuckDB proposal for local data and a separately operated service. Compare SQLite locally and PostgreSQL for hosted transactions. Qualify a matched Quack trial independently if useful. Set durability, latency and recovery budgets before running the comparison. Measure concurrent transfers, checkpoints, writer changes, outage recovery and bounded queues. Keep analytics and indexes rebuildable, away from live saves. No database has been selected in the current WRECKSHOP build.
+### One database engine
+
+Use [DuckDB](libraries.md#one-database-engine) for every database role, including offline play and hosted transactions, even if it increases the distribution size. Embed it locally and expose hosted data through Rust services. Separate local and hosted instances, operational records and rebuildable indexes as needed. Preserve independent backups, access rules and retention. Keep source manifests, cooked assets and loose diagnostic logs in their intended formats. The one-engine decision applies whenever those workflows need a database.
+
+| Role | Required trial on the same engine |
+| --- | --- |
+| Offline player and operator | Install without a hosted dependency, play and save offline, then restore worlds, individual package data, profile versions and inventory. Check interrupted writes, upgrades, stale writers and restart with no network. |
+| Launcher and content | Recover installed package and update state, active locks and assignments after interruption. Rebuild asset indexes without changing durable records or immutable releases. |
+| Profiling, analytics and reporting | Ingest large traces, aggregate and query reports during gameplay. Bound retention, disk use and interference with saves. Rebuild projections independently. |
+| Hosted transactions | Run real concurrent clients against overlapping and disjoint records, including contested inventory and metadata updates. Check isolation, retry, contention, failover, version change, lost replies, durability and backup restoration. Preserve one authoritative outcome per operation. |
+| Directory and community services | Batch heartbeats, expire listings, update issues and compatibility links while serving maker dashboards and reports. Verify concurrent edits, privacy, outages, recovery and operating cost. Direct play must survive directory loss. |
+
+**Concurrent work.** Give each writable file one process owner. Inside it, exercise [concurrent DuckDB transactions](https://duckdb.org/docs/current/connect/concurrency) on disjoint records and deliberately contested rows. Keep both sides of an inventory transfer and its retry receipt in the same transaction. On conflict, recheck the expected revision and retry within a limit or report the refusal. Replaying a committed request after a lost reply must return the receipt without moving inventory again. Keep long analytical scans on separate snapshots. A single queue of serialized writes cannot establish hosted concurrency.
+
+Set workload, durability, latency, concurrency, queue and recovery limits before testing. Record footprint, service costs and native packaging by target. Verify offline recovery on actual mobile devices as those clients follow. SQLite and PostgreSQL remain comparison references. Quack is a protocol option and supplies no evidence of workload capacity. If DuckDB misses a required workload, document the measured blocker and bring the tradeoff to Voice before changing scope. Never introduce a second backend implicitly.
+
+One world authority can publish a coherent checkpoint without assuming separate stores commit atomically together. Keep the verified publication record described above. Glaze handles selected document workflows. Bevy handles entity and component serialization. Neither replaces database recovery.
 
 ## Hosting and community
 
@@ -102,4 +122,41 @@ Keep one authoritative history. Verify consent for each transferable record, rea
 
 **Operations.** Provide a headless CLI and role-scoped administration with matching typed operations for configuration, assignments, pins, moderation, restart, backup, restore and diagnostics. Audit actor, reason, scope, expiry and result. Separate server sanctions, private safety reports, delisting, binding withdrawal and appeal. Assign actual service, moderation, publishing, recovery and incident owners before public operation. Document retention, access, capacity and cost.
 
-**Communications.** Plan moderated text, spatial, team and radio voice, Opus, push-to-talk, mute, block, captions and protected indicators. Keep recognition and synthesis local. Require offline English speech at launch, with separately verified model packs. Trial sherpa-onnx and CPU ONNX Runtime with English Zipformer and VITS as EGP candidates. Verify model rights, accuracy, delay, intelligibility, memory, cancellation, lost devices and missing models. Keep text and subtitles usable. Expose only permitted final intents to addons. No microphone or inference dependency belongs on a dedicated server.
+**Communications.** Plan moderated text, spatial, team and radio voice, Opus, push-to-talk, mute, block, captions and protected indicators. Keep the voice codec, speech inference, audio mixing, captions and screen reader interfaces independently testable.
+
+### Offline speech
+
+Use [sherpa-onnx](libraries.md#offline-speech) for **both speech recognition and text-to-speech** with CPU ONNX Runtime. English is required at launch. Qualify each target and language pack separately. Evaluate streaming Zipformer for recognition and VITS for synthesis as candidate models. Pin each model, vocabulary, tokenizer, voice, locale and dependency separately. Record size, origin, version, digest, license and distribution rights before shipping each pack. No implicit downloads, author cache, cloud or CUDA requirement.
+
+Test spoken tool selection, local captions and cancellation while building. Keep recording indicators and user control available. Expose only authorized final intents to addons. The server decides shared outcomes. For playback test voice enumeration, locale, volume, rate, pause, resume, stop, status, cancellation and one audible result. Bind requests to the right player, package and session. Stop obsolete work on permission loss, exit or disconnect.
+
+Use a fixed corpus with accents, construction terms and overlapping game audio. Report accuracy, false triggers, first text and first sound, caption delay, intelligibility, memory, CPU and frame impact independently. Test missing or removed packs, interrupted installs, cold start, mute, device changes and repeated cancellation. Preserve text and subtitles and disclose unavailable speech. No silent switch to an OS or online engine. Require separate results for each additional locale and both directions. A dedicated server requires no sound device, microphone, model or inference runtime.
+
+## Activation and recovery
+
+Use the [technical cases](coverage/technical.md) for the exact failure conditions. Treat these as one reproducible player and operator journey.
+
+**Choose the same graph.** Record the resolver version, immutable index, requested roots, channel, normalized IDs, pins, current lock and effective policy. For import, join or restore, try only the exact snapshot until it has been reproduced. In a new solve, respect hard denials and holds, keep packages outside the affected dependency closure fixed, and consider stable releases newest first. For each independent group of requested roots, maximize the number of eligible root updates and then compare candidate versions in stable package order. Backtrack when an apparently newer choice blocks a required edge. A release update cannot silently change configured membership, order or active providers. Show new requirements and recheck the full result before offering it.
+
+Shuffle disk order, provider arrivals and parallel jobs. Include two overlapping constraints, a hold below one update's minimum, an unrelated eligible update, duplicate display names from different publishers, a mandatory cycle, an inactive optional cycle and a search budget exhausted before a solution. Require the same lock, order and winners or the same explained failure with no mutation.
+
+**Exercise optional parts.** A manual alarm needs a working prompt and permission to use its own object. With no compatible sensor it can still ring manually. Expose an optional threshold subscription only after an actual compatible provider and scoped permission are present. Do not promote the optional grant to the whole package. Separately test a scoreboard or HUD replacement under supported, technically permitted but unsupported, and prohibited conditions. Reverse client and operator order independently. Preserve both conflict and support notices and only one active handler per contested slot.
+
+**Verify update rules.** Switch between two profiles with different order and settings. Export one to another installation and reproduce the exact lock before checking for updates. Try both profile defaults against all three per-addon choices. Change the default after staging and restart twice. An inherited choice must follow the new default. An explicit automatic choice stays eligible. A held version stays held. Test manual changes, reenabling updates, stale candidates, missing pins, revoked permissions and an operator reassignment. A downloaded item remains inactive until the relevant selection or authorized activation. Keep the current operating lock independent of the next candidate.
+
+| Interruption | Required result |
+| --- | --- |
+| Candidate pending | The current session and advertised lock remain intact. Keep only verified staged data. Re-resolve after an edit, changed server revision or policy change. |
+| Maintenance or restart | Persist operation, server identity, authority term, intended revision, phase, checkpoint and affected processes. A native supervisor owns the restart. Suppress ordinary host succession, restore exclusive ownership, then inspect the actual durable publication before resuming. |
+| Before publication | A failed check, disk exhaustion or lost worker cannot acknowledge a change. Keep the prior eligible lock and state. A staged directory is insufficient evidence of activation. |
+| After publication, reply lost | Check the authorized receipt before retrying a write. Match actor, experience, world, operation ID, normalized payload and revision. Coalesce duplicate requests and return the same result. Reject a changed payload. A timeout alone leaves the outcome unknown. |
+| Active host lost immediately after acknowledgment | For a recovery policy, restore the independently recoverable checkpoint, journal and receipts on one eligible successor. Repeat an inventory transfer request. Verify one debit, one credit and one receipt. Obtain fresh admission and baselines. |
+| Later progress or profile undo | Preserve newer acknowledgments, including after a crash. Recover forward or prove a lossless reverse migration on copies. Never pair an older save with the newer lock. If neither works, retain both histories in maintenance. |
+| Missing committed data or withdrawn rights | Stop affected admission or use. Report the exact generation, reason and next recovery action. A mirror, rollback or successor cannot reinstate a revoked release. Distinguish mandatory withdrawal from delisting or an unverified report. |
+| Cancel during download or while waiting for server | Return to the menu. Invalidate callbacks and reconnect attempts. Restore temporarily suspended local choices. Restart only the intended operation on deliberate retry. |
+
+**Check publication under load.** Bind each write to the active epoch, writer term and expected parent. Preserve prior readable generations while preparing the next. Recheck the active writer and parent at the one durable publication point. Keep readers, backups and outstanding work attached to their exact generations until finished. Measure commit and tick tails, queue age and depth, memory, disk and restore time at a declared supported load. Repeat separately at the 128-builder stretch workload without relaxing correctness.
+
+**Restore on a clean machine.** Start with two verified checkpoints and their committed journal. Include a cross-cell move, rotating support, sleeping stack, parked vehicle, held tool, pending respawn and dormant optional addon. Interrupt during a cell move. Restore one object with its original stable ID, references and ownership. Carry receipts, timer deadlines, setting revisions, field migrations and inactive records through two independent dry migrations. Compare restored results and retry after interruption. Do not activate gameplay while migrating. Recheck a returning provider and distinguish an optional cosmetic panel from a required weld provider or ownership check. Preserve credentials separately from backup data.
+
+**Operate during outages.** Test local play, cached eligible packages, direct join and backup recovery independently of Steam, directory, registry and hosted-service availability. Test the approved downloader's proxy, redirect, certificate, resume, cancellation, size and status handling. Report access or service failures without switching to a weaker path. Projects cannot install database extensions or contact the hosted database directly. Treat derived indexes and reporting data as rebuildable. Keep microphone content, private membership, credentials and machine paths out of ordinary reports.

@@ -73,7 +73,10 @@ package requests.
 ## Engine and creator API
 
 - Build the trusted host on Bevy, with Rapier for physics and Lightyear for multiplayer.
-- Keep game UI in Bevy. Build the [standalone Rust editor](plan/editor.md) with GPUI Community Edition for the desktop UI and Bevy crates for the viewport and input. Use Bevy/wgpu Vulkan on Windows and Linux and Metal on macOS.
+- Use [FastNoise2 with FastSIMD](plan/core.md#terrain-and-procedural-textures) for terrain and procedural textures, [sherpa-onnx](plan/packages.md#offline-speech) for offline recognition and synthesis and [DuckDB](plan/packages.md#one-database-engine) for all local, analytical and hosted database roles.
+- Use [Landmass and Rerecast](plan/runtime.md#character-navigation) through the existing Bevy plugins. Supply 2D navigation geometry independently of the 3D bake. Check multi-level paths, avoidance and actual Rapier movement separately.
+- Qualify [Glaze for typed platform data](plan/core.md#platform-data) through a private adapter. Keep Serde/TOML for current manifests until migration checks pass. Bevy owns world serialization. Persistence owns durable transactions.
+- Keep game UI in Bevy. Build the [standalone Rust editor](plan/editor.md) with GPUI Community Edition for the desktop UI and Bevy crates for the viewport and input. Use Bevy/wgpu Vulkan on Windows and Linux and Metal on Apple silicon macOS. Launch the client, editor and headless dedicated server on Windows and Linux. Apple silicon macOS gets all three afterward. Android and iOS game clients also follow with [full addon parity](plan/acceptance.md#mobile-client-parity).
 - Run the trusted game as native Bevy code. Run experience and addon guest code in isolated Wasmtime workers. Expose a versioned C ABI to Wasm guests and generate language bindings from a shared API definition.
 - Expose selected Bevy capabilities through typed queries, validated commands, and bounded events. The host owns the live world, rendering, and server authority.
 - Ship WESL shader assets alongside an addon's Wasm gameplay module. Addon code runs in Wasmtime and requests approved effects through the C ABI. Bevy compiles and runs shaders on the GPU after the host checks the declared stages and resource needs. The host controls GPU resource access.

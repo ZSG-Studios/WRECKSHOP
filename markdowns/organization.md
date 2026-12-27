@@ -15,6 +15,7 @@ engine/
   rapier/               2D and 3D physics
   lightyear/            Networking
   bevy_replicon/        Replication
+  bevy_steamworks/      Optional Steam client services
   wasmtime/             WebAssembly engine and Cranelift
 game/
   Cargo.toml

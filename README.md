@@ -6,9 +6,16 @@ independent [experience](experiences/README.md) built with the same public
 SDK available to every creator. See [how the two fit together](markdowns/design.md#core-game-and-sandbox).
 
 Read the [engine and platform plan](markdowns/plan/README.md) for milestones and
-release targets. The [source audit](markdowns/plan/audit.md) distinguishes current
+release targets. The [EGP review](markdowns/plan/coverage/README.md) maps each source decision
+and the [source audit](markdowns/plan/audit.md) distinguishes current
 features from work still needed. See the [project layout](markdowns/organization.md)
 for source ownership, language-first addon runs and native engine checks.
+
+The plan selects [DuckDB](markdowns/plan/packages.md#one-database-engine)
+for all local and hosted database workloads. For [navigation](markdowns/plan/runtime.md#character-navigation),
+Landmass handles agents and routes, Rerecast generates 3D walkable surfaces
+and 2D levels supply their own mesh input. Rapier resolves movement.
+These integrations still need implementation and testing.
 
 | Folder | Contents |
 | --- | --- |
@@ -24,6 +31,7 @@ for source ownership, language-first addon runs and native engine checks.
 | [engine/bevy](engine/bevy) | Full Bevy source, including [its engine crates](engine/bevy/crates) |
 | [engine/rapier](engine/rapier) | 2D and 3D physics with both Bevy bindings |
 | [engine/lightyear](engine/lightyear) and [engine/bevy_replicon](engine/bevy_replicon) | Lightyear networking and its Replicon synchronization layer |
+| [engine/bevy_steamworks](engine/bevy_steamworks) | [Optional desktop Steam integration](markdowns/upstreams.md#steamworks-compatibility) for initialization and callbacks. Local play works independently. |
 | [engine/wasmtime](engine/wasmtime) | Wasmtime and Cranelift source |
 | [xmake.lua](xmake.lua) and [tools](tools) | Workspace tasks, PowerShell launcher, run records and portable compilers |
 | [markdowns](markdowns) | Internal [plan](markdowns/plan/README.md), design, procedures and [upstream updates](markdowns/upstreams.md) |
@@ -31,10 +39,18 @@ for source ownership, language-first addon runs and native engine checks.
 | `.data/` | Ignored build files, caches, tools, exports, logs, temporary files, tests and validation output |
 | `old/` | Ignored local references, independent of the build and safe to omit from a clone |
 
-The root [Cargo workspace](Cargo.toml) owns the platform and worker. Addons and experiences live alongside the platform so their source can evolve independently. Each upstream retains its own source layout and licenses. A normal Git clone includes all five source trees.
+The root [Cargo workspace](Cargo.toml) owns the platform and worker. Addons and experiences live alongside the platform so their source can evolve independently. Each upstream retains its own source layout and licenses. A normal Git clone includes all six source trees.
 
-The client and editor target Windows and Linux with Vulkan and macOS with
-Metal through Bevy/wgpu. Dedicated servers target Windows and Linux.
+Launch targets Windows and Linux with Vulkan for the client and editor
+and a headless dedicated server on each. Required follow-ups include all
+three products on Apple silicon macOS with Metal for graphics, plus Android
+and iOS game clients with [full desktop addon parity](markdowns/plan/acceptance.md#mobile-client-parity).
+No follow-up dates are set.
+
+Current tests start on Windows, the only hardware GPU test platform in
+this phase. Linux CPU and headless checks follow immediately. Graphics on
+Linux and all later targets remain unverified until separately exercised.
+
 The first playable [session](markdowns/plan/runtime.md#first-playable-session)
 will use one host, two clients and the Rust movement addon.
 

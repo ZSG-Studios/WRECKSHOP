@@ -52,7 +52,7 @@ work begins, including shared manifests, lockfiles and host registration.
 
 Use the single private WRECKSHOP repository for the platform, engine subtrees,
 editor, addons, experiences, SDK, tooling, guides and website. The ignored
-`old/` archive and `.data/` stay local. The five upstream remotes are for
+`old/` archive and `.data/` stay local. The six upstream remotes are for
 source review. Keep local engine patches in separate WRECKSHOP commits.
 
 During an authorized team session, MAIN can assign Warden the Git index at

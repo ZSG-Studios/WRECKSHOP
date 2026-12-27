@@ -1,6 +1,8 @@
 # WRECKSHOP engine and platform plan
 
-**27 December 2026 · Planning baseline** · [Core game](core.md) · [Source audit](audit.md) · [Multiplayer and addons](runtime.md) · [Editor and content](editor.md) · [Packages and operations](packages.md) · [Acceptance and EGP crosswalk](acceptance.md)
+**27 December 2026 · Planning baseline** · [Core game](core.md) · [Source audit](audit.md) · [Multiplayer and addons](runtime.md) · [Editor and content](editor.md) · [Packages and operations](packages.md) · [Acceptance](acceptance.md)
+
+[Full EGP review](coverage/README.md) · [Fixture and validation decisions](coverage/fixtures.md) · [Library choices and trials](libraries.md)
 
 Build a multiplayer game platform around Bevy. The [core game](core.md) gives creators reusable tools and services. **Sandbox is an independent experience**, built like an addon through the same public SDK as any other game. A creator can start from a blank mode, publish a reusable tool or make a full experience without installing Sandbox.
 
@@ -12,7 +14,7 @@ Build a multiplayer game platform around Bevy. The [core game](core.md) gives cr
 
 1. The current WRECKSHOP decisions below take precedence. The [organization rules](../organization.md) and [agent guide](../../AGENTS.md) govern how work is done.
 2. Use the [EGP review](audit.md#source-record) as a checklist of player needs, creator workflows and failure cases. Prefer the [native Bevy design](core.md#native-bevy-design). Reconsider each inherited approach against the pinned stack. Keep EGP's internal APIs, library choices, old milestone order, staff assignments, permissions and test verdicts in EGP.
-3. Validate proposed implementation details against the pinned code. Before adopting a dependency, demonstrate the gap it fills, test the integration, estimate maintenance costs and verify redistribution terms. Record the choice and evidence in the owning document.
+3. Validate proposed implementation details against the pinned code. Qualify the selected integrations below. For remaining choices, follow the [selection order](libraries.md#selection-order) starting with Bevy’s exposed tools and optional features, then Rust options and narrowly scoped native integrations. Before adopting a dependency, demonstrate the gap it fills, test the integration, estimate maintenance costs and verify redistribution terms. Record the choice and evidence in the owning document.
 4. [Current setup](../../README.md) describes what can run today. The roadmap records intended outcomes. No milestone passes by appearing here.
 
 ## Confirmed scope
@@ -21,9 +23,16 @@ Build a multiplayer game platform around Bevy. The [core game](core.md) gives cr
 | --- | --- |
 | Engine | Keep Bevy's ECS, schedules, assets, scenes, transforms, input, game UI, animation, audio and rendering. Use Rapier 2D and 3D for physics and Lightyear with its Replicon backend for multiplayer. |
 | Core game | Implement the trusted platform and general addon tools in `game/`. Keep the engine trees in `engine/`. Expose public contracts through `sdk/`. A server controls shared effects. |
+| Steam | The [optional desktop integration](../upstreams.md#steamworks-compatibility) initializes client services and handles callbacks. Workshop, verified online identity and any future transport choice require independent evidence. Preserve Steam-free local play. |
 | Sandbox | Build `experiences/sandbox/` as a separate, replaceable package with ordinary realm profiles, permissions and tests. Its gameplay, assets and chosen tools stay out of the core. |
+| Fair play | Provide [WRECKSHOP-owned anti-cheat](core.md#fair-play) across desktop, mobile and headless hosting. Keep detection separate from server authority, preserve legitimate mods and offline use, and require no outside detection provider. |
 | Creators | Deliver a [standalone native Rust editor](../../editor/README.md) in `editor/`. GPUI Community Edition owns the desktop UI. Bevy crates handle the viewport and gameplay input. Keep Bevy UI in the game and leave SDL3 out. |
 | First content | Blender via glTF or GLB, with textures, materials, audio, colliders and scene metadata. Use native Bevy capabilities first and add focused import and validation steps. |
+| Database | Use [DuckDB](packages.md#one-database-engine) as the single database for all offline, analytical and hosted roles. Separate stores and deployment modes as needed. Qualify recovery and concurrent transactions on the actual workloads. |
+| Speech | Use [sherpa-onnx](packages.md#offline-speech) for offline recognition and text-to-speech. Qualify the inference runtime, model packs, rights and measured results separately. |
+| Terrain and textures | Use [FastNoise2 with FastSIMD](core.md#terrain-and-procedural-textures) for terrain and procedural textures. Preserve versioned recipes and edited cells. |
+| Navigation | Use [Landmass and Rerecast](runtime.md#character-navigation) through the existing Bevy plugins. Supply 2D mesh input independently of the multi-level 3D bake. Landmass handles routes and avoidance. Rapier resolves physical movement. |
+| Platform data | [Glaze](core.md#platform-data) is selected for qualification, including typed records, validation, queries and performance. Preserve the existing manifest workflow until equivalent behavior and a compatible migration are proven. |
 | Programming | Retain all [eleven languages](../../sdk/languages/README.md), one versioned guest ABI, private Wasmtime instances and typed host services. Start live play with Rust. WESL ships as a separate asset. |
 | Scale | Target 128 players at a 60 Hz simulation rate and native 2560 × 1440 at 144 Hz. Treat these as **stretch targets** until measurements justify a release guarantee. Report normal play and the crowded yard separately. |
 
@@ -34,17 +43,23 @@ Build a multiplayer game platform around Bevy. The [core game](core.md) gives cr
 - Keep multiplayer opt-in by component. Use the same authoritative rules for solo, listen and dedicated play. Preserve offline saves, undo, migration, reconnect and all four [listen-host policies](packages.md#hosting-and-community).
 - Carry forward the full creator journey, including templates, nested prefabs, shared CLI, built-in Git, separately trusted native editor tools, isolated previews and packaging. Include accessibility, social features, moderated voice and text, and offline English speech. Track public launch and stable 1.0 separately.
 
-These are planning defaults drawn from EGP. Specific providers, storage engines, limits and SDK names remain proposals until justified in WRECKSHOP. The [audit](audit.md#where-wreckshop-differs) records the deliberate changes. Product work does not depend on the archive.
+These are planning defaults drawn from EGP. Unselected providers, limits and SDK names remain proposals. The confirmed integrations above still require qualification. The [audit](audit.md#where-wreckshop-differs) records the deliberate changes. Product work does not depend on the archive.
 
 ## Products and systems
+
+**Current test order.** Windows first, including the only hardware GPU checks in this phase. Linux CPU and headless tests follow immediately. Defer all other wgpu and GPU checks. Linux software Vulkan is unnecessary in this phase. Linux graphics and later platforms remain unverified until exercised. This testing order leaves the release requirements intact.
 
 | Native target | Client | Standalone editor | Dedicated server | Validation order |
 | --- | --- | --- | --- | --- |
 | Windows | Bevy/wgpu Vulkan | Vulkan viewport | Headless | First, using the existing Windows x64 toolchain |
-| Linux | Bevy/wgpu Vulkan | Vulkan viewport | Headless | First alongside Windows, beginning with native x86_64 setup and server parity |
-| macOS | Bevy/wgpu Metal | Metal viewport | Outside launch scope | Keep compatible now and qualify on real macOS before launch |
+| Linux | Bevy/wgpu Vulkan | Vulkan viewport | Headless | CPU and headless immediately after Windows. Native graphics qualification still required before Linux release. |
+| macOS on Apple silicon | Bevy/wgpu Metal | Metal viewport | Headless | Required after initial launch. Qualify arm64 packages on Mac hardware. |
+| Android | Required after launch with full addon parity | Uncommitted | Uncommitted | Separate native build, runtime and store decisions. No launch date set. |
+| iOS | Required after launch with full addon parity | Uncommitted | Uncommitted | Separate native build, runtime and store decisions. No launch date set. |
 
-These are release targets. Today's tooling is Windows x64 first and the windowed entry point forces Vulkan. Qualify OS versions, CPU architectures, driver minima, display configurations and installation requirements with native packages. Do not claim macOS or Linux from Windows builds. Test Windows ↔ Linux clients and servers in both directions, then a Mac client against both. A listen host can run local simulation inside a graphical product independently of dedicated server packaging.
+**Initial launch covers Windows and Linux.** Apple silicon macOS, Android and iOS are required follow-ups with no dates set. They do not gate the first release. Today's tooling is Windows x64 first and the windowed entry point forces Vulkan. Qualify OS versions, CPU architectures, driver minima, display configurations and installation requirements with native packages. Test the four Windows and Linux client/server pairs for initial launch. At the Mac release, complete all nine desktop client and server OS combinations, including Windows and Linux clients joining a Mac server. A listen host can run local simulation inside a graphical product independently of dedicated server packaging.
+
+[Android and iOS](acceptance.md#mobile-client-parity) must run the same packages and client behavior across all eleven languages. A missing operation or protection blocks that platform. Evaluate build feasibility, native execution and distribution separately. Mobile clients add six client-to-desktop-server combinations to the compatibility matrix.
 
 ## Delivery order
 
@@ -57,7 +72,7 @@ Each row has an observable exit. Plan Linux setup, the [editor viewport proof](e
 | 2 · Build together | Add grab, rotate, freeze, weld, hinge, undo, persistence and the gate. Prove the first [Blender round trip](editor.md#first-import) and a local package install with Steam absent. | Two builders use a saved gate. A C# sensor drives a Luau alarm through public contracts. A C++ tool can be replaced. Local profile restart and recovery pass. |
 | 3 · Open the platform | Start Workshop integration after local delivery works. Develop the standalone editor and CLI. Build Sandbox through the public SDK and ordinary package pipeline. | [Switch experiences](core.md#make-the-separation-testable) on the same binaries. A clean SDK builds and shares an original map and configurable addon. Reuse a sensor in three experiences and race logic in two. Record conformance for all eleven SDKs. |
 | 4 · Operate worlds | Finish saves, migrations, listen-host recovery, discovery, identity, administration, communications, offline English speech, moderation, launcher, Workshop and standalone delivery. Exercise import, shader, update and rollback failures throughout. | Offline, LAN, direct and online play have independent evidence. Interrupted joins, updates and host transitions recover without duplicating acknowledged work. |
-| 5 · Qualify launch | Complete the [acceptance register](acceptance.md) against matched packages. Test all three graphical targets and both dedicated targets. Record minimum hardware and the separate [scale results](acceptance.md#performance-method). | Publish a decision for every supported product, API, platform and feature. Identify unsupported limits. A labeled test build has a narrower stated scope than full public launch. |
+| 5 · Qualify launch | Complete the [acceptance register](acceptance.md) against matched packages. Test the client, editor and dedicated server on Windows and Linux. Record minimum hardware and the separate [scale results](acceptance.md#performance-method). | Publish a decision for every supported product, API, platform and feature. Identify unsupported limits. A labeled test build has a narrower stated scope than full public launch. |
 | 6 · Designate 1.0 | Maintain compatibility fixtures from the first versioned packages. Freeze supported contracts only after migration, recovery and independent consumer evidence. | The oldest supported projects, packages and populated saves upgrade on copies. Last supported pre-1.0 guest binaries still run unchanged. Publish supported ranges and deprecations. |
 
 ## What to implement first
@@ -69,9 +84,9 @@ Each row has an observable exit. Plan Linux setup, the [editor viewport proof](e
 
 ## Decisions for Voice
 
-No owner decision blocks movement, the Blender import or the GPUI viewport proof. The remaining product scope to confirm in voice mode before Mac packaging is the supported Mac hardware audience, including whether Intel Macs are required alongside Apple silicon. The operating system, renderer and editor toolkit are settled. Test minimum versions and hardware limits on actual devices before publishing them.
+Voice confirmed Windows and Linux first. The required Mac follow-up covers the client, editor and headless dedicated server on Apple silicon only. Both mobile clients require full PC addon parity. No dates, Intel Mac, mobile editor or mobile dedicated server commitment has been made. Test minimum versions and hardware limits on actual devices before publishing them.
 
-Treat the viewport bridge, scene round trip, physics synchronization, speech models, database implementation and worker budgets as engineering trials. Bring a choice back to Voice only if the results require a change to features, compatibility, cost or release scope.
+DuckDB and Landmass with Rerecast are confirmed. Qualify DuckDB on every workload and the navigation plugins on the patched Bevy and Rapier stack. The viewport bridge, scene round trip, physics synchronization, speech models and worker budgets also need engineering trials. A second database or replacement navigation stack would change the agreed scope. Bring a choice back to Voice only if the results require a change to features, compatibility, cost or release scope.
 
 ## Where work belongs
 

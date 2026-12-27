@@ -123,8 +123,10 @@ untouched. Never stage them or depend on their presence for builds or tests.
 
 ## Source and execution
 
-- Keep platform code under `game/` and all five upstream subtrees under
-  `engine/`, including `engine/wasmtime/`. Use the same subject names in
+- Keep platform code under `game/` and all six upstream subtrees under
+  `engine/`, including `engine/wasmtime/` and the optional desktop integration
+  in `engine/bevy_steamworks/`. Preserve Steam-free local play and keep Steam
+  services separate from transport and fair play. Use the same subject names in
   source, tooling, tests, docs and generated paths. Preserve upstream, Cargo
   and SDK conventions. Apply realm folders to code and profiles with realm
   responsibilities. Avoid empty placeholders and repeated folder names.
@@ -133,9 +135,24 @@ untouched. Never stage them or depend on their presence for builds or tests.
   Preserve upstream pins, licenses, notices and local patches.
   Follow the subtree workflow. Do not mix upgrades into unrelated changes.
 - Reuse Bevy for ECS, schedules, assets, scenes, game UI and rendering.
-  Target Bevy/wgpu Vulkan on Windows and Linux and Metal on macOS for
-  the client and editor viewport. Dedicated servers target Windows and
-  Linux without a display or GPU. Rapier handles 2D and 3D physics.
+  Launch the client, editor and headless dedicated server on Windows and
+  Linux with Bevy/wgpu Vulkan for graphics. Require all three products on
+  Apple silicon macOS afterward, with Metal for graphics. Dedicated servers
+  need no display or GPU. Android and iOS clients are required follow-ups.
+  Android and iOS game clients require the same eleven-language addon API,
+  packages, client behavior and protections as desktop. Missing functionality
+  blocks that platform. Keep build, runtime and store verdicts separate.
+  Follow-up dates, mobile editors and mobile servers remain uncommitted.
+  For current verification, start on Windows. Use Windows alone for GPU
+  tests, then Linux for CPU and headless work. Defer other graphics checks,
+  including Linux software Vulkan. Keep them explicitly unverified until
+  exercised. This affects test order only.
+  Rapier handles 2D and 3D physics and actual character movement. Follow the
+  [navigation plan](markdowns/plan/runtime.md#character-navigation) for Landmass
+  with Rerecast, a separate 2D mesh input and multi-level 3D routes.
+  Use [DuckDB](markdowns/plan/packages.md#one-database-engine) across all
+  database roles. Keep offline and hosted stores separate where needed.
+  Verify the selected integrations before claiming runtime support.
   Lightyear owns multiplayer with Replicon synchronization. The server owns
   shared state. Keep client, shared and server responsibilities distinct.
   Keep experiences and addons modular and independently testable.
@@ -147,6 +164,9 @@ untouched. Never stage them or depend on their presence for builds or tests.
   Follow the [acceptance register](markdowns/plan/acceptance.md) for milestones.
   Keep confirmed WRECKSHOP decisions separate from inherited EGP goals,
   engineering trials and observed results. Keep new plan decisions in Git.
+  Use the [line review](markdowns/plan/coverage/README.md) to find inherited
+  edge cases and the [library register](markdowns/plan/libraries.md) to check
+  Bevy features, Rust alternatives and the evidence needed for a native adapter.
 - Use [Xmake workspace tasks](README.md#windows-x64) with the documented
   local Xmake directories. Keep the PowerShell 7.2+ launcher
   `tools/wreckshop.ps1`, Cargo and pinned portable compilers as the underlying

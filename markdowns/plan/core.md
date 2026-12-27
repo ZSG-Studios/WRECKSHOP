@@ -34,6 +34,27 @@ Build trusted features as small [Bevy plugins](../../engine/bevy/crates/bevy_app
 
 Use ordinary systems for internal behavior. Add an SDK operation when a creator needs it. Keep Bevy responsible for scheduling, body poses in the existing physics integration, rendering in the existing render path and synchronization in Lightyear. Avoid a parallel world model, a general event bus or a second plugin framework.
 
+## Platform data
+
+Use [Glaze](libraries.md#glaze-and-world-data) for WRECKSHOP's typed documents and queries. Keep the owning Rust schemas, stable field identities and errors in [shared schemas](../../game/shared/schemas/mod.rs). Give the CLI, editor, server and player consistent results where they consume the same format. Keep the C++ implementation behind a private, versioned native adapter. Use the [integration rules](libraries.md#native-integration) for build inputs, ownership, ABI checks and target packaging.
+
+| Responsibility | Boundary |
+| --- | --- |
+| WRECKSHOP documents | Qualify Glaze for typed records, validation, queries, field selection, diagnostics, readable JSON, round trips and the BEVE binary case. Compare actual workflows, allocation, throughput, latency and memory. Keep record identity independent of member ordering. |
+| Current authoring files | The checked-in TOML files still use Serde and TOML. Preserve file compatibility, user edits and reliable diagnostics. Migrate individual consumers only after equivalent fixtures and a tested upgrade and recovery path. A Glaze trial does not require renaming or rewriting those files. |
+| Bevy state | Bevy owns entities, reflection, components, scene composition and world serialization. Convert only deliberately exposed records. Keep native references and generic object deserialization outside the public SDK. |
+| Durable storage | The [persistence service](packages.md#saves-and-services) owns transactions, conflict checks, acknowledgments, migrations and recovery. Use [DuckDB across all database roles](packages.md#one-database-engine). Document conversion remains separate. |
+
+For R2 run a normal package, nested prefab and malformed records through the selected integration. Exercise exact debugger sequence numbers, string IDs beyond precise floating-point range, finite values, escaped Unicode, duplicate fields, large or deep inputs, deterministic ordering, missing or unknown fields and useful error offsets. Test JSON Pointer, JMESPath, JSON Patch, Merge Patch, SQLite JSONB interchange and BEVE byte, signed integer and floating-point arrays against the [format register](libraries.md#glaze-and-world-data). A compatibility format introduces no second database. Document any unsupported operation before migrating its consumer. Compare clean and warm operation on identical inputs with the current path wherever equivalent. Do not claim a speedup until the same observed result is measured.
+
+## Terrain and procedural textures
+
+Use [FastNoise2 with FastSIMD](libraries.md#terrain-and-procedural-textures) as the shared generator for terrain and procedural textures. Keep the generator behind one trusted service with typed, bounded grid requests. Bevy owns scheduling, image assets, scene integration and changed-region updates. Experiences choose their recipes, placement and visual style through public contracts. Do not copy an EGP extension or require Sandbox at startup.
+
+Pin both sources, patches and target build options. Store generator and recipe version, serialized graph identity, seed, coordinates, resolution and sampling settings with the world or asset. Preserve hand edits, exclusions and stable references when rebuilding cells. Reuse only matching derived data. A missing generator or incompatible seed version needs a diagnostic and deliberate migration rather than a silent change to existing terrain.
+
+Compare scalar reference samples and full grids on adjacent tiles and on both sides of the origin. Test procedural 2D textures and 3D fields, repeated generation, dispatch on supported CPU paths, warm and cold time, memory and boundary continuity. Define precision and determinism requirements before comparison. Verify editor preview, cook and runtime agree for each supported target. Qualify large-world scale independently of the generator choice.
+
 ## Make the separation testable
 
 1. **Generalize selection.** Today's [catalog](../../game/runtime/addon-host/mod.rs) embeds one experience, checks the literal ID `movement`, requires at least one addon and formats movement-specific paths. Keep these checks in fixture tests. Resolve the requested experience and its actual realm profiles in the general path. Keep offline catalog inspection available.
@@ -43,3 +64,15 @@ Use ordinary systems for internal behavior. Add an SDK operation when a creator 
 5. **Switch and remove.** Leave the world and start the blank experience again. Check for leaked entities, constraints, handlers, camera state, UI, guest work or inputs. Repeat on a clean installation without the Sandbox package. Preserve saves and other packages. Record core, addon and experience results separately.
 
 These are planned checks. The existing checkout contains movement fixtures. It has no packaged Sandbox or live experience switcher yet.
+
+## Client parity across devices
+
+Share gameplay contracts, guest artifacts, ownership, permission semantics and refusal behavior across desktop, Android and iOS. Translate touch, keyboard and controller input to the same actions in Bevy. Adapt presentation, device lifecycle and platform packaging behind the core services. Use the same creator package without a mobile fork. A required client operation must still execute on the client. Moving it to the server, stubbing a result or adding a second reduced SDK fails [mobile parity](acceptance.md#mobile-client-parity).
+
+Test each platform against the complete guest boundary. If a native runtime, isolated execution model or required rendering capability falls short, keep that target blocked until an equivalent implementation qualifies. Keep the other targets independent.
+
+## Fair play
+
+WRECKSHOP owns its cross-platform anti-cheat. The product must operate independently of EAC, VAC, Steam and external detection services. Apply the same fair-play rules to desktop and mobile clients and to dedicated and listen sessions. Preserve offline play, private hosting, authorized mods, accessibility features and supported creator workflows. Account providers, Workshop availability and a particular experience are separate choices.
+
+The server decides which actions can change a shared world. Detection concerns possible misconduct. An invalid action, network correction, broken addon or worker failure alone cannot establish misconduct. Separate technical refusals, moderation decisions and reviewable player sanctions. Daybreak owns sensitive design, privacy and verification. No complete prevention guarantee or third-party coverage is assumed. See [acceptance](acceptance.md#fair-play).
