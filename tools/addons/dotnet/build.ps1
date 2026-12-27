@@ -44,7 +44,7 @@ function Build-ManagedRuntime([string] $OutputPath) {
     $target = '--target=wasm32-wasip1'
     $flags = @(
         $target, '-Oz', '-msimd128', '-DINVARIANT_GLOBALIZATION', '-DINVARIANT_TIMEZONE',
-        '-DWASM_LIBRARY_MODE', '-DTARGET_WASI', '-I.', "-I$native/include/wasm",
+        '-DWASM_LIBRARY_MODE', '-DTARGET_WASI', '-I.', "-ffile-prefix-map=$native=mono", "-I$native/include/wasm",
         "-I$native/include/mono-2.0", "-I$native/include"
     )
     $objects = foreach ($unit in 'reactor.c','network-deny.c','driver.c','runtime.c','pinvoke.c','stubs.c','synthetic-pthread.c') {
