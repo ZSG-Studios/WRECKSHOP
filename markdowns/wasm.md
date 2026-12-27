@@ -6,7 +6,7 @@ package IDs, their build profiles and the [C# SDK source](../sdk/languages/cshar
 The [WESL guide](../sdk/shaders/README.md) covers package placement and
 planned rendering support.
 
-Use a full Git clone on Windows x64 with PowerShell 7.2 or later and `git`, `curl.exe` and `tar.exe` on `PATH`. Start online for the first setup and worker check. [The launcher](../tools/xmake.ps1) uses the pinned tool catalog and requires no sibling checkout or `old/` archive. Place Xmake options before the command.
+Use a full Git clone on Windows x64 with PowerShell 7.2 or later and `git` on `PATH`. Setup uses the `curl.exe` and `tar.exe` that ship with Windows. Start online for the first setup and worker check. [The launcher](../tools/xmake.ps1) uses the pinned tool catalog and requires no sibling checkout or `old/` archive. Place Xmake options before the command.
 
 ```powershell
 .\tools\xmake.ps1 setup

@@ -132,8 +132,8 @@ distributes the code in the third column and must include its license.
 Tools only, with no code of theirs in a guest or a host: Xmake 3.1.3, Node.js
 26.15.1, TypeScript 7.1.2, Binaryen 131 and long 5.3.2 (used by `asc`),
 `luau-compile` 0.751, the .NET SDK 11.0.101 and its WebAssembly build tasks,
-rustfmt and Cargo. On Windows the current GNU Rust target links MinGW-w64
-runtime objects and Zig's C runtime into the host programs.
+rustfmt and Cargo. On Windows the LLVM Rust target links MinGW-w64 runtime
+objects, LLVM's libunwind and Zig's C runtime into the host programs.
 
 ## Code in the WRECKSHOP tree
 

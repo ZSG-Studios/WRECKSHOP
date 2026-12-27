@@ -7,7 +7,7 @@ $TestAssets = $arguments -contains 'test'
 $cargo = 'cargo'
 if ($IsWindows) {
     $cargo = "$rust/bin/cargo.exe"
-    foreach ($exe in $cargo, "$data/tools/bin/dlltool.exe", "$($paths.zig)/zig.exe") {
+    foreach ($exe in $cargo, "$data/tools/bin/zig-cc.exe", "$($paths.zig)/zig.exe") {
         if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Run tools/windows/setup.ps1 first.' }
     }
 }
