@@ -109,7 +109,7 @@ Testing & Validation reviews the results.
 | `engine/bevy/patched` | Tests for `bevy_math`, `bevy_mesh`, `bevy_reflect`, `bevy_ecs` and `bevy_transform`, a `bevy_render` build, and a Windows start with `dev-dynamic-linking` |
 | `engine/rapier/2d`, `engine/rapier/3d` | The tests of each Bevy binding, including transform sync, joints and the character controller |
 | `engine/bevy_replicon/core` | The full crate suite, including the added query conflict test |
-| `engine/lightyear/patched` | The five patched crates and the `lightyear_tests` integration crate |
+| `engine/lightyear/patched` | [Commands A and B](#lightyear-commands), which include the five patched crates and `lightyear_tests` |
 | `engine/bevy_steamworks/build` | A build with the `steam` feature and local start with Steam absent. A live session is separate evidence. |
 | `engine/wasmtime/worker` | Runtime tests that need no omitted data, plus the worker's own checks. List the omitted conformance suites as not run. |
 
@@ -123,6 +123,58 @@ Testing & Validation reviews the results.
 - **When.** Record the first baseline for N0. Repeat the affected
   suites after every pin, patch, redirect or feature change and on the final
   pins. The [whole Bevy run](organization.md#native-bevy-core) stays separate.
+
+### Lightyear commands
+
+Avian and Leafwing do not compile against the pinned Bevy, so these commands
+leave their tests out. **A pass here is not a full Lightyear pass.**
+
+`$redirects` is a Cargo config that points the root `[patch.crates-io]` entries
+at the worktree's `engine/`. Keep `--test-threads=1`: the tests share a mock
+clock, and Cargo does not read
+[Lightyear's own setting](../engine/lightyear/.cargo/config.toml) from the root.
+
+Command A needs no patch. Expect 636 tests, 29 doctests run and 47 ignored.
+
+```powershell
+cargo test --offline --no-fail-fast --config $redirects --manifest-path engine\lightyear\Cargo.toml `
+  -p lightyear -p lightyear_crossbeam -p lightyear_link -p lightyear_udp -p lightyear_websocket `
+  -p lightyear_webtransport -p lightyear_connection -p lightyear_p2p -p lightyear_raw_connection -p lightyear_netcode `
+  -p lightyear_core -p lightyear_sync -p lightyear_utils -p lightyear_frame_interpolation -p lightyear_inputs `
+  -p lightyear_inputs_native -p lightyear_inputs_bei -p lightyear_deterministic_replication -p lightyear_replication -p lightyear_prediction `
+  -p lightyear_interpolation -p lightyear_serde -p lightyear_transport -p lightyear_messages -p lightyear_tools `
+  --features "lightyear/udp,lightyear/netcode,lightyear_udp/server,lightyear_udp/p2p,lightyear_udp/lobby,lightyear_transport/compression_lz4,lightyear_deterministic_replication/p2p,lightyear_inputs_bei/client,lightyear_websocket/server,lightyear_webtransport/server,lightyear_webtransport/client,lightyear_tools/cli" `
+  -- --test-threads=1
+```
+
+Command B needs the [test crate patch](#local-patches). Expect 204 tests run and
+5 ignored.
+
+```powershell
+cargo test --offline --no-fail-fast --config $redirects --manifest-path engine\lightyear\Cargo.toml -p lightyear_tests --no-default-features --features std,test_utils,p2p,p2p_websocket,p2p_webtransport,webtransport -- --test-threads=1
+```
+
+These tests stay out:
+
+| Left out | Tests | Reason |
+| --- | --- | --- |
+| `lightyear_tests`: [`client_server::avian`](../engine/lightyear/crates/tests/src/client_server/avian) (8) and [`client_server::deterministic`](../engine/lightyear/crates/tests/src/client_server/deterministic) (7) | 15 | Built on Avian |
+| `lightyear_tests`: `client_server::input::leafwing` (12) and `host_server::input::leafwing` (2) | 14 | Test Leafwing |
+| `client_server::prediction::correction::post_rollback_correction_smooths_velocities` | 1 | Uses Avian types |
+| `multi_server::steam::test_steam_server_with_netcode_server` | 1 | Steam transport is disabled. Also ignored upstream |
+| `lightyear_avian2d` (40), `lightyear_avian3d` (38), `lightyear_inputs_leafwing` (15 and 1 doctest) | 93 | The adapters themselves |
+| Examples `projectiles` (1) and `spaceships` (9) | 10 | Built on Avian and Leafwing |
+| `test_client_owned_entity_rebroadcasts_updates_to_other_clients` | 1 ignored | Ignored upstream |
+| `dhat_warmed_idle_network_frame`, `dhat_warmed_bidirectional_messages`, `dhat_warmed_replication_update`, `dhat_warmed_prediction_update` | 4 ignored | Manual heap profiles |
+| `test_since_last_ack`, `test_acks_multi_packet`, `test_replicate_new_connection` | 3 | Their module, `replication_advanced`, is commented out upstream |
+
+The Leafwing tests include the only end-to-end cases showing that a server
+refuses input for an entity the sender does not control. WRECKSHOP needs its own
+check for that.
+
+For the graph comparison above, use `cargo tree` with the same packages and
+features. Metadata for the whole workspace also lists crates these commands
+never build.
 
 ## Steamworks compatibility
 
