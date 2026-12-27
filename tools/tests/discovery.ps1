@@ -16,7 +16,7 @@ $fixture = Join-Path $fixtureParent "n0reg-$([guid]::NewGuid().ToString('N'))"
 if (Test-Path -LiteralPath $fixture) { throw "Fixture already exists: $fixture" }
 [void][IO.Directory]::CreateDirectory($fixture)
 
-$sources = @(git -C $root ls-files --cached --others --exclude-standard -- Cargo.toml Cargo.lock README.md game addons experiences sdk tools |
+$sources = @(git -C $root ls-files --cached --others --exclude-standard -- Cargo.toml Cargo.lock README.md .cargo xmake.lua markdowns/plan/delivery.md game addons experiences sdk tools |
     Where-Object { Test-Path -LiteralPath "$root/$_" -PathType Leaf })
 if (!$sources) { throw 'No sources to copy.' }
 
@@ -26,7 +26,73 @@ function New-Copy([string] $Case) {
         [void][IO.Directory]::CreateDirectory((Split-Path -Parent "$copy/$source"))
         [IO.File]::Copy("$root/$source", "$copy/$source")
     }
+    # Stands for the vendored engine, which is too large to copy.
+    [void][IO.Directory]::CreateDirectory("$copy/engine/wasmtime/crates/wasmtime/src")
+    Set-Content -LiteralPath "$copy/engine/wasmtime/crates/wasmtime/Cargo.toml" -Value "[package]`nname = `"wasmtime`"`nversion = `"0.0.0`"`n[workspace]"
+    Set-Content -LiteralPath "$copy/engine/wasmtime/crates/wasmtime/src/lib.rs" -Value ''
     return $copy
+}
+
+function Invoke-Git([string] $Path) {
+    git -C $Path -c core.autocrlf=false -c user.name=control -c user.email=control@example.invalid @args 2>&1 | Out-Null
+    if ($LASTEXITCODE) { throw "git $args failed in $Path" }
+}
+
+# A copy whose launcher runs for real while Cargo and the version tools are stand-ins.
+function New-Launcher([string] $Copy) {
+    $names = if ((Get-Inventory).UnitTests -is [hashtable]) { (Get-Inventory).UnitTests } else { @{} }
+    $lines = foreach ($binary in 'wreckshop', 'wreckshop_worker') {
+        "     Running unittests main.rs (.data\build\debug\deps\$binary-0123456789abcdef.exe)"
+        "running $($names[$binary].Count) tests"
+        foreach ($name in $names[$binary]) { "test $name ... ok" }
+        "test result: ok. $($names[$binary].Count) passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s"
+    }
+    Set-Content -LiteralPath "$Copy/tools/stub-test.txt" -Value $lines
+    Set-Content -LiteralPath "$Copy/tools/stub-catalog.txt" -Value (Get-Inventory).Catalog
+    Set-Content -LiteralPath "$Copy/tools/cargo.ps1" -Value @'
+if ($args -contains 'run') {
+    if (Test-Path "$PSScriptRoot/stub-catalog-throws") { throw 'catalog cannot start' }
+    Get-Content "$PSScriptRoot/stub-catalog.txt"
+} elseif ($args -contains 'test') { Get-Content "$PSScriptRoot/stub-test.txt" }
+exit 0
+'@
+    Add-Content -LiteralPath "$Copy/tools/runs.ps1" -Value @'
+
+function Get-ToolVersion { 'stub 1.0' }
+function Get-ArtifactHash { 'AB' }
+'@
+    Invoke-Git $Copy init -q
+    Invoke-Git $Copy add -A
+    Invoke-Git $Copy commit -q -m control
+}
+
+# Runs the copied launcher and reads back the newest receipt of one subject.
+function Invoke-Launcher([string] $Copy, [string] $Subject, [string[]] $Arguments) {
+    $output = & pwsh -NoProfile -File "$Copy/tools/wreckshop.ps1" @Arguments 2>&1 | Out-String
+    $exit = $LASTEXITCODE
+    $receipt = if ($Subject) {
+        Get-ChildItem -LiteralPath "$Copy/.data/validation/$Subject" -Recurse -Filter result.json -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTimeUtc | Select-Object -Last 1 | Get-Content -Raw | ConvertFrom-Json
+    }
+    return [pscustomobject]@{ Exit = $exit; Output = $output; Receipt = $receipt }
+}
+
+# Changes the stand-in test output, runs 'test' and requires the verdict and message.
+function Assert-TestRun([string] $Copy, [string] $Old, [string[]] $New, [string] $Message) {
+    New-Launcher $Copy
+    if ($Old) { Edit-File "$Copy/tools/stub-test.txt" $Old ($New -join "`n") }
+    $run = Invoke-Launcher $Copy 'workspace/test' 'test'
+    if (!$Message) {
+        if ($run.Exit -or $run.Receipt.result -ne 'pass') { throw "expected a pass: $($run.Output)" }
+    } elseif (!$run.Exit -or $run.Receipt.result -ne 'fail' -or !"$($run.Receipt.error)".Contains($Message)) {
+        throw "expected '$Message', exit $($run.Exit), receipt $($run.Receipt.result): $($run.Receipt.error)"
+    }
+}
+
+function Add-ToWorkerBlock([string] $Copy, [string] $Line) {
+    $last = 'test check::tests::separate_stores_do_not_share_memory_or_fuel ... ok'
+    Edit-File "$Copy/tools/stub-test.txt" $last "$last`n$Line"
+    Edit-File "$Copy/tools/stub-test.txt" 'running 6 tests' 'running 7 tests'
 }
 
 function Edit-File([string] $Path, [string] $Old, [string] $New) {
@@ -44,7 +110,9 @@ function Assert-Findings([object[]] $Actual, [string[]] $Expected) {
 function Add-ExtraMember([string] $Copy) {
     Edit-File "$Copy/Cargo.toml" '"game/runtime/addon-worker",' '"game/runtime/addon-worker", "game/extra",'
     [void][IO.Directory]::CreateDirectory("$Copy/game/extra")
-    Set-Content -LiteralPath "$Copy/game/extra/Cargo.toml" -Value "[package]`nname = `"extra`""
+    Set-Content -LiteralPath "$Copy/game/extra/Cargo.toml" -Value "[package]`nname = `"extra`"`nversion = `"0.0.0`""
+    [void][IO.Directory]::CreateDirectory("$Copy/game/extra/src")
+    Set-Content -LiteralPath "$Copy/game/extra/src/lib.rs" -Value ''
 }
 
 function Add-ProbePackage([string] $Copy, [hashtable] $Inventory) {
@@ -61,15 +129,19 @@ function Add-ProbePackage([string] $Copy, [hashtable] $Inventory) {
 
 function Get-States([string] $Copy, [hashtable] $Before) {
     foreach ($path in $Before.Keys | Sort-Object) {
-        $paths = if ($path -eq 'experiences') { @('experiences') } else { @(Get-SharedAddonInputs) + $path }
+        $paths = if ($path -eq 'experiences') { @('experiences') } else { @(Get-CaseInputs $path) }
         "${path}: $(Get-ResultState $Copy $Before[$path] $paths)"
     }
+}
+
+function Get-CaseInputs([string] $Path) {
+    Get-AddonInputs ((Get-Inventory).Packages | Where-Object Path -ceq $Path) 'direct'
 }
 
 function Get-Snapshot([string] $Copy) {
     $before = @{ experiences = Get-InputHashes $Copy 'experiences' }
     foreach ($path in 'addons/c/movement', 'addons/rust/movement') {
-        $before[$path] = Get-InputHashes $Copy (@(Get-SharedAddonInputs) + $path)
+        $before[$path] = Get-InputHashes $Copy (Get-CaseInputs $path)
     }
     return $before
 }
@@ -136,6 +208,134 @@ $cases = [ordered]@{
         [void][IO.Directory]::CreateDirectory("$copy/experiences/blank")
         Set-Content -LiteralPath "$copy/experiences/blank/experience.toml" -Value 'id = "blank"'
         Assert-Findings (Compare-Inventory $copy $inventory) 'inventory: unexpected experience blank at experiences/blank' }
+    'member-single-quoted' = { param($copy, $inventory)
+        Edit-File "$copy/Cargo.toml" '"game/runtime/addon-worker",' "'game/extra', `"game/runtime/addon-worker`","
+        [void][IO.Directory]::CreateDirectory("$copy/game/extra/src")
+        Set-Content -LiteralPath "$copy/game/extra/Cargo.toml" -Value "[package]`nname = `"extra`"`nversion = `"0.0.0`""
+        Set-Content -LiteralPath "$copy/game/extra/src/lib.rs" -Value ''
+        Assert-Findings (Compare-Inventory $copy $inventory) 'inventory: unexpected member game/extra' }
+    'member-path-dependency' = { param($copy, $inventory)
+        [void][IO.Directory]::CreateDirectory("$copy/game/shared/world/src")
+        Set-Content -LiteralPath "$copy/game/shared/world/Cargo.toml" -Value "[package]`nname = `"wreckshop-world`"`nversion = `"0.0.0`""
+        Set-Content -LiteralPath "$copy/game/shared/world/src/lib.rs" -Value ''
+        Add-Content -LiteralPath "$copy/game/Cargo.toml" -Value "`n[dependencies.wreckshop-world]`npath = `"shared/world`""
+        Assert-Findings (Compare-Inventory $copy $inventory) 'inventory: unexpected member game/shared/world' }
+    'member-renamed' = { param($copy, $inventory)
+        Edit-File "$copy/game/Cargo.toml" "[package]`nname = `"wreckshop`"" "[package]`nname = `"renamed`""
+        Assert-Findings (Compare-Inventory $copy $inventory) 'inventory: mismatch game/Cargo.toml: name' }
+    'empty-source' = { param($copy, $inventory)
+        Set-Content -LiteralPath "$copy/$rust/shared/src/bridge.rs" -Value '' -NoNewline
+        Assert-Findings (Compare-Inventory $copy $inventory) "inventory: empty input $rust/shared/src/bridge.rs" }
+    'validation-extra-key' = { param($copy, $inventory)
+        Add-Content -LiteralPath "$copy/$rust/tests/validation.toml" -Value 'cases = ["skip-me"]'
+        Assert-Findings (Compare-Inventory $copy $inventory) "inventory: mismatch $rust/tests/validation.toml: cases" }
+    'extra-source' = { param($copy, $inventory)
+        Set-Content -LiteralPath "$copy/$rust/shared/src/extra.rs" -Value '// extra'
+        Assert-Findings (Compare-Inventory $copy $inventory) "inventory: unexpected file $rust/shared/src/extra.rs" }
+    'extra-tests-file' = { param($copy, $inventory)
+        Set-Content -LiteralPath "$copy/$rust/tests/more.toml" -Value 'suite = "nope"'
+        Assert-Findings (Compare-Inventory $copy $inventory) "inventory: unexpected file $rust/tests/more.toml" }
+    'duplicate-record' = { param($copy, $inventory)
+        $inventory.Packages = @($inventory.Packages) + ($inventory.Packages | Where-Object Id -ceq 'movement-zig')
+        Assert-Findings (Compare-Inventory $copy $inventory) @(
+            'inventory: duplicate record package ID movement-zig'
+            'inventory: duplicate record package path addons/zig/movement') }
+    'commands-drift' = { param($copy, $inventory)
+        Edit-File "$copy/xmake.lua" 'run-history, upstream' 'upstream'
+        Assert-Findings (Compare-Inventory $copy $inventory) 'inventory: mismatch xmake.lua: commands' }
+    'checks-drift' = { param($copy, $inventory)
+        ($inventory.Checks | Where-Object Id -ceq 'N0').Lead = 'Nobody'
+        $found = @(Compare-Inventory $copy $inventory)
+        if (!($found -clike 'inventory: unexpected check N0|Nobody|*') -or !($found -clike 'inventory: missing check N0|*')) {
+            throw "found:`n$($found -join "`n")"
+        } }
+    'test-expected-run' = { param($copy)
+        Assert-TestRun $copy '' @() '' }
+    'test-listed-should-panic' = { param($copy)
+        Assert-TestRun $copy 'test tests::accepts_an_empty_wasm_module ... ok' 'test tests::accepts_an_empty_wasm_module - should panic ... ok' '' }
+    'test-ignored-extra' = { param($copy)
+        New-Launcher $copy
+        Add-ToWorkerBlock $copy 'test tests::sneaky ... ignored'
+        Edit-File "$copy/tools/stub-test.txt" '6 passed; 0 failed; 0 ignored' '6 passed; 0 failed; 1 ignored'
+        $run = Invoke-Launcher $copy 'workspace/test' 'test'
+        if (!$run.Exit -or !"$($run.Receipt.error)".Contains('results: ignored case wreckshop_worker: tests::sneaky') -or
+            $run.Receipt.skipped[0].reason -ne 'missing: Cargo printed no reason') { throw "passed or unexplained: $($run.Output)" } }
+    'test-should-panic-extra' = { param($copy)
+        New-Launcher $copy
+        Add-ToWorkerBlock $copy 'test tests::boom - should panic ... ok'
+        Edit-File "$copy/tools/stub-test.txt" '6 passed;' '7 passed;'
+        $run = Invoke-Launcher $copy 'workspace/test' 'test'
+        if (!$run.Exit -or !"$($run.Receipt.error)".Contains('results: unexpected case wreckshop_worker: tests::boom')) { throw $run.Output } }
+    'test-doc-extra' = { param($copy)
+        New-Launcher $copy
+        Add-Content -LiteralPath "$copy/tools/stub-test.txt" -Value @(
+            '   Doc-tests wreckshop_world', 'running 1 test', 'test game/shared/world/src/lib.rs - f (line 3) ... ok'
+            'test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out')
+        $run = Invoke-Launcher $copy 'workspace/test' 'test'
+        if (!$run.Exit -or !"$($run.Receipt.error)".Contains('results: unexpected case doc:wreckshop_world: game/shared/world/src/lib.rs - f (line 3)')) { throw $run.Output } }
+    'test-shared-name' = { param($copy)
+        foreach ($binary in 'wreckshop = @(', 'wreckshop_worker = @(') {
+            Edit-File "$copy/tools/tests/expected.psd1" $binary "$binary`n            'tests::same'"
+        }
+        New-Launcher $copy
+        Add-ToWorkerBlock $copy 'test tests::same ... ok'
+        Edit-File "$copy/tools/stub-test.txt" '6 passed;' '7 passed;'
+        $run = Invoke-Launcher $copy 'workspace/test' 'test'
+        if (!$run.Exit -or !"$($run.Receipt.error)".Contains('results: missing case wreckshop: tests::same')) { throw $run.Output } }
+    'test-total-mismatch' = { param($copy)
+        Assert-TestRun $copy '6 passed;' '7 passed;' 'results: wreckshop_worker lists 6 tests, Cargo announced 6 and totalled 7' }
+    'catalog-step-failure' = { param($copy)
+        New-Launcher $copy
+        Set-Content -LiteralPath "$copy/tools/stub-catalog-throws" -Value 'x'
+        $run = Invoke-Launcher $copy 'workspace/test' 'test'
+        if (!$run.Exit -or $run.Receipt.result -ne 'fail' -or !"$($run.Receipt.error)".Contains('catalog cannot start')) {
+            throw "no failed receipt: $($run.Output)"
+        } }
+    'receipt-missing-tool' = { param($copy)
+        New-Launcher $copy
+        Add-Content -LiteralPath "$copy/tools/runs.ps1" -Value "function Get-ToolVersion { 'missing: stub has no tool' }"
+        $run = Invoke-Launcher $copy 'workspace/test' 'test'
+        if (!$run.Exit -or !"$($run.Receipt.error)".Contains('build.compiler') -or
+            $run.Receipt.build.compiler -ne 'missing: stub has no tool') { throw $run.Output } }
+    'check-missing-target' = { param($copy)
+        New-Launcher $copy
+        Edit-File "$copy/tools/addons/catalog.psd1" "Id = 'zig';" "Id = 'gone';"
+        $run = Invoke-Launcher $copy 'workspace/addons' 'addons'
+        if (!$run.Exit -or $run.Receipt.counts.expected -ne 11 -or
+            $run.Output -cnotmatch 'No compiler target for movement-zig') { throw $run.Output } }
+    'stale-report' = { param($copy)
+        New-Launcher $copy
+        $null = Invoke-Launcher $copy '' 'test'
+        $state = { (Invoke-Launcher $copy '' 'stale').Output.Trim() }
+        $now = & $state
+        if ($now -cnotmatch '^workspace/test/\S+ current$') { throw "fresh receipt: $now" }
+        foreach ($file in 'engine/wasmtime/crates/wasmtime/src/lib.rs', '.cargo/config.toml', 'tools/cargo.ps1', 'tools/wreckshop.ps1') {
+            $original = [IO.File]::ReadAllBytes("$copy/$file")
+            Add-Content -LiteralPath "$copy/$file" -Value '# changed'
+            $now = & $state
+            $expected = if ($file -clike 'engine/*') { 'engine' } else { $file }
+            if ($now -cnotmatch " stale: $([regex]::Escape($expected))") { throw "after $file changed: $now" }
+            [IO.File]::WriteAllBytes("$copy/$file", $original)
+        }
+        $now = & $state
+        if ($now -cnotmatch ' current$') { throw "restored: $now" } }
+    'diff-unicode-name' = { param($copy)
+        . "$toolsDirectory/runs.ps1"
+        Invoke-Git $copy init -q
+        Invoke-Git $copy add -A
+        Invoke-Git $copy commit -q -m control
+        $clean = Get-DiffIdentity $copy
+        $name = "caf$([char]0xE9).txt"
+        Set-Content -LiteralPath "$copy/$name" -Value 'one'
+        $one = Get-DiffIdentity $copy
+        Set-Content -LiteralPath "$copy/$name" -Value 'two'
+        $two = Get-DiffIdentity $copy
+        if ($one -ceq $clean -or $two -ceq $one) { throw 'An untracked file did not change the identity.' } }
+    'diff-git-failure' = { param($copy)
+        . "$toolsDirectory/runs.ps1"
+        Set-Content -LiteralPath "$copy/.git" -Value 'gitdir: nowhere'
+        try { $null = Get-DiffIdentity $copy } catch { return }
+        throw 'A failing Git looked like a clean tree.' }
     'unknown-addon-cli' = {
         $validation = "$root/.data/validation"
         $before = @(Get-ChildItem -LiteralPath $validation -Recurse -Directory -ErrorAction SilentlyContinue).Count
@@ -163,11 +363,16 @@ $cases = [ordered]@{
         Add-Content -LiteralPath "$copy/sdk/abi/abi.h" -Value '// changed'
         Assert-Findings (Get-States $copy $before) @(
             'addons/c/movement: stale: sdk/abi/abi.h'
-            "${rust}: stale: sdk/abi/abi.h"
+            "${rust}: current"
             'experiences: current') }
     'unrelated-change' = { param($copy)
         $before = Get-Snapshot $copy
         Add-Content -LiteralPath "$copy/README.md" -Value 'changed'
+        Add-Content -LiteralPath "$copy/sdk/languages/csharp/README.md" -Value 'changed'
+        $inventory = Get-Inventory
+        $hash = Get-RecordHash $inventory 'movement-rust'
+        ($inventory.Packages | Where-Object Id -ceq 'movement-c').Version = '9.9.9'
+        if ((Get-RecordHash $inventory 'movement-rust') -cne $hash) { throw 'Another package row changed this record.' }
         Assert-Findings (Get-States $copy $before) @(
             'addons/c/movement: current', "${rust}: current", 'experiences: current') }
     'runtime-key-refresh' = { param($copy)
