@@ -57,7 +57,7 @@ function Get-ProgramImports([Reflection.PortableExecutable.PEReader] $Reader) {
     }
 }
 
-# GNU or Microsoft runtimes, unshipped LLVM runtimes, another C runtime and lost memory protections.
+# GNU or Microsoft runtimes, unshipped LLVM runtimes, another C runtime, lost memory protections and another stack size.
 function Get-ProgramFindings([string] $Path) {
     $reader = [Reflection.PortableExecutable.PEReader]::new([IO.File]::OpenRead($Path))
     try {
@@ -73,5 +73,8 @@ function Get-ProgramFindings([string] $Path) {
         # Address randomization, high-entropy addresses and no-execute.
         $flags = [int]$reader.PEHeaders.PEHeader.DllCharacteristics
         if (($flags -band 0x160) -ne 0x160) { "program: $file has header flags 0x$($flags.ToString('x'))" }
+        # The linker's own default, 1 MiB. Neither the build nor .cargo/config.toml asks for another.
+        $stack = $reader.PEHeaders.PEHeader.SizeOfStackReserve
+        if ($stack -ne 0x100000) { "program: $file reserves a 0x$($stack.ToString('x')) byte stack" }
     } finally { $reader.Dispose() }
 }

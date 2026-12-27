@@ -61,11 +61,13 @@ function Invoke-InWorkspace([scriptblock] $Action, [switch] $TestAssets) {
             NUGET_PLUGINS_CACHE_PATH = "$data/cache/nuget/plugins"
             NUGET_SCRATCH = "$data/tmp"
         }
-        # Build tools read these before the pinned tools, flags, headers, libraries and target.
-        $overrides = '^(RUSTC|RUSTFLAGS$|CPATH$|C(PLUS)?_INCLUDE_PATH$|STEAM_SDK_LOCATION$|' +
-            'CARGO_ENCODED_RUSTFLAGS$|CARGO_BUILD_(RUST|TARGET)|CARGO_TARGET_X86|' +
-            '((HOST|TARGET)_)?(CC|CXX|AR|RANLIB|CFLAGS|CXXFLAGS|ARFLAGS|RANLIBFLAGS)(_|$))'
-        foreach ($name in [Environment]::GetEnvironmentVariables().Keys -match $overrides) {
+        # Build tools read far too many settings to name the bad ones, so pass on only these:
+        # Windows itself, proxies for downloads, the job count and diagnostics.
+        $passedOn = '^(SystemRoot|windir|SystemDrive|ComSpec|PATHEXT|OS|NUMBER_OF_PROCESSORS|PROCESSOR_\w+|' +
+            'COMPUTERNAME|USERNAME|USERDOMAIN|USERPROFILE|HOMEDRIVE|HOMEPATH|APPDATA|LOCALAPPDATA|PUBLIC|' +
+            'ProgramData|ALLUSERSPROFILE|(Common)?Program(Files(\(x86\))?|W6432)|PSModulePath|' +
+            '(HTTP|HTTPS|ALL|NO)_PROXY|CARGO_BUILD_JOBS|RUST_BACKTRACE|RUST_LOG)$'
+        foreach ($name in [Environment]::GetEnvironmentVariables().Keys -notmatch $passedOn) {
             if (!$environment.ContainsKey($name)) { $environment[$name] = $null }
         }
     }

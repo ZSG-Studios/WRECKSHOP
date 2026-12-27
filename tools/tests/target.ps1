@@ -39,14 +39,14 @@ function New-Tool([string] $Folder) {
 }
 
 # The smallest 64-bit program with the given imports. The compiler plays no part in it.
-function New-Program([string] $Path, [int] $Flags, [string[]] $Imports, [string[]] $Delayed) {
+function New-Program([string] $Path, [int] $Flags, [string[]] $Imports, [string[]] $Delayed, [long] $Stack = 0x100000) {
     [void][IO.Directory]::CreateDirectory((Split-Path -Parent $Path))
     $image = [byte[]]::new(0x1000)
     $put = { param($at, $value) [BitConverter]::GetBytes($value).CopyTo($image, $at) }
     & $put 0 ([uint16]0x5a4d); & $put 0x3c 0x40; & $put 0x40 0x4550
     & $put 0x44 ([uint16]0x8664); & $put 0x46 ([uint16]1); & $put 0x54 ([uint16]240); & $put 0x56 ([uint16]0x22)
     & $put 0x58 ([uint16]0x20b); & $put 0x78 0x1000; & $put 0x7c 0x200; & $put 0x90 0x2000; & $put 0x94 0x200
-    & $put 0x9c ([uint16]3); & $put 0x9e ([uint16]$Flags); & $put 0xc4 16
+    & $put 0x9c ([uint16]3); & $put 0x9e ([uint16]$Flags); & $put 0xa0 ([long]$Stack); & $put 0xc4 16
     # One section at address 0x1000: import table, delay-import table, then names.
     & $put 0x150 0xe00; & $put 0x154 0x1000; & $put 0x158 0xe00; & $put 0x15c 0x200; & $put 0x16c 0x40000040
     $name = 0x600
@@ -65,12 +65,18 @@ function New-Program([string] $Path, [int] $Flags, [string[]] $Imports, [string[
 }
 $runtime = 'KERNEL32.dll', 'api-ms-win-crt-runtime-l1-1-0.dll'
 
-# Every inherited setting that could replace a tool, a flag or the target.
+# Settings that could replace a tool, a flag, a library or the target, then one no tool knows.
 $inherited = 'RUSTFLAGS', 'CARGO_ENCODED_RUSTFLAGS', 'RUSTC_WRAPPER', 'RUSTC_WORKSPACE_WRAPPER', 'CARGO_BUILD_TARGET',
     'CARGO_BUILD_RUSTFLAGS', 'CARGO_BUILD_RUSTC_WRAPPER', 'CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_RUSTFLAGS',
     'CC', 'CXX', 'AR', 'CFLAGS', 'CXXFLAGS', 'TARGET_CC', 'HOST_CC', 'CC_x86_64-pc-windows-gnullvm',
     'CXX_x86_64-pc-windows-gnullvm', 'AR_x86_64-pc-windows-gnullvm',
-    'CPATH', 'C_INCLUDE_PATH', 'CPLUS_INCLUDE_PATH', 'STEAM_SDK_LOCATION'
+    'CPATH', 'C_INCLUDE_PATH', 'CPLUS_INCLUDE_PATH', 'STEAM_SDK_LOCATION',
+    'LINK', '_LINK_', 'ZIG_LIBC', 'CCC_OVERRIDE_OPTIONS', 'CRATE_CC_NO_DEFAULTS', 'NIX_CFLAGS_COMPILE', 'LLD_REPRODUCE',
+    'RUSTC_BOOTSTRAP', 'CARGO_PROFILE_DEV_PANIC', 'ICU4X_DATA_DIR', 'WINAPI_NO_BUNDLED_LIBRARIES', 'NODE_OPTIONS',
+    'WRECKSHOP_UNLISTED_SETTING'
+# Settings the tools need from the machine or the developer.
+$passedOn = 'SystemRoot', 'ComSpec', 'PATHEXT', 'USERPROFILE', 'LOCALAPPDATA', 'ProgramFiles(x86)',
+    'HTTPS_PROXY', 'CARGO_BUILD_JOBS', 'RUST_BACKTRACE', 'RUST_LOG'
 $linker = 'CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER'
 
 $sourceCases = [ordered]@{
@@ -158,14 +164,19 @@ $sourceCases = [ordered]@{
     'inherited-settings' = {
         $before = @{}
         try {
-            foreach ($name in $inherited + $linker) {
+            foreach ($name in $inherited + $linker + $passedOn) {
                 $before[$name] = [Environment]::GetEnvironmentVariable($name)
                 [Environment]::SetEnvironmentVariable($name, 'absent-tool.exe')
             }
-            $inside = Invoke-InWorkspace { [Environment]::GetEnvironmentVariables() }
-            Assert-Findings @($inherited | Where-Object { $inside.Contains($_) }) @()
+            # A literal table ignores letter case, as Windows does.
+            $inside = @{}
+            Invoke-InWorkspace {
+                foreach ($name in $before.Keys) { $inside[$name] = [Environment]::GetEnvironmentVariable($name) }
+            }
+            Assert-Findings @($inherited | Where-Object { $null -ne $inside[$_] }) @()
+            Assert-Findings @($passedOn | Where-Object { $inside[$_] -cne 'absent-tool.exe' }) @()
             Assert-Findings $inside[$linker] "$rust/lib/rustlib/$($pin.Target)/bin/rust-lld.exe"
-            Assert-Findings @($inherited + $linker | Where-Object {
+            Assert-Findings @($inherited + $linker + $passedOn | Where-Object {
                     [Environment]::GetEnvironmentVariable($_) -cne 'absent-tool.exe' }) @()
         } finally {
             foreach ($name in $before.Keys) { [Environment]::SetEnvironmentVariable($name, ($before[$name] ?? [NullString]::Value)) }
@@ -183,6 +194,9 @@ $sourceCases = [ordered]@{
     'program-no-execute-lost' = { param($copy)
         New-Program "$copy/a.exe" 0x8060 $runtime
         Assert-Findings (Get-ProgramFindings "$copy/a.exe") 'program: a.exe has header flags 0x8060' }
+    'program-other-stack' = { param($copy)
+        New-Program "$copy/a.exe" 0x8160 $runtime -Stack 0x10000
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") 'program: a.exe reserves a 0x10000 byte stack' }
     'program-gnu-runtime' = { param($copy)
         New-Program "$copy/a.exe" 0x8160 ($runtime + 'libgcc_s_seh-1.dll')
         Assert-Findings (Get-ProgramFindings "$copy/a.exe") 'program: a.exe imports libgcc_s_seh-1.dll' }
