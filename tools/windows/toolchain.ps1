@@ -15,13 +15,22 @@ function New-ImportLibrary([string] $Name, [string] $Destination) {
     Invoke-Compiler "$($paths.zig)/zig.exe" dlltool -m i386:x86-64 -d $source -l $library
 }
 
-# The hash of every file under a folder, or under one part of it, hidden ones included.
+# The hash of every file under a folder, or under some parts of it, hidden ones included.
 # A link maps to 'link' and is not entered.
-function Get-ToolFiles([string] $Folder, [string] $Part) {
+function Get-ToolFiles([string] $Folder, [string[]] $Parts) {
     $files = @{}
-    $parts = @(Get-Item -LiteralPath $Folder -Force)
-    if ($Part) { $parts += Get-Item -LiteralPath "$Folder/$Part" -Force }
-    foreach ($item in $parts + @(Get-ChildItem -LiteralPath $parts[-1].FullName -Recurse -Force)) {
+    $items = @(Get-Item -LiteralPath $Folder -Force)
+    if (!$Parts) { $items += @(Get-ChildItem -LiteralPath $Folder -Recurse -Force) }
+    foreach ($part in $Parts) {
+        # The folders on the way to a part can be links too.
+        $path = $Folder
+        foreach ($name in $part.Split('/')) {
+            $path = "$path/$name"
+            if (Test-Path -LiteralPath $path) { $items += Get-Item -LiteralPath $path -Force }
+        }
+        if (Test-Path -LiteralPath $path) { $items += @(Get-ChildItem -LiteralPath $path -Recurse -Force) }
+    }
+    foreach ($item in $items) {
         $path = [IO.Path]::GetRelativePath($Folder, $item.FullName).Replace('\', '/')
         if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { $files[$path] = 'link' }
         elseif (!$item.PSIsContainer -and $path -ne '.record') {
@@ -41,8 +50,8 @@ function Write-ToolRecord([string] $Folder, [string] $Pins) {
     [IO.File]::WriteAllLines("$Folder/.record", [string[]](@($Pins) + @($paths | ForEach-Object { "$($files[$_])  $_" })))
 }
 
-# One line for each difference between a folder, or one part of it, and its record. No output means it is intact.
-function Compare-ToolRecord([string] $Folder, [string] $Pins, [string] $Part) {
+# One line for each difference between a folder, or some parts of it, and its record. No output means it is intact.
+function Compare-ToolRecord([string] $Folder, [string] $Pins, [string[]] $Parts) {
     if (!(Test-Path -LiteralPath $Folder)) { return "missing folder $Folder" }
     if (!(Test-Path -LiteralPath "$Folder/.record")) { return "no file record in $Folder" }
     $recorded = [IO.File]::ReadAllLines("$Folder/.record")
@@ -50,9 +59,9 @@ function Compare-ToolRecord([string] $Folder, [string] $Pins, [string] $Part) {
     $before = @{}
     foreach ($line in $recorded | Select-Object -Skip 1) {
         $path = $line.Substring(66)
-        if (!$Part -or $path.StartsWith("$Part/")) { $before[$path] = $line.Substring(0, 64) }
+        if (!$Parts -or ($Parts | Where-Object { $path.StartsWith("$_/") })) { $before[$path] = $line.Substring(0, 64) }
     }
-    $files = Get-ToolFiles $Folder $Part
+    $files = Get-ToolFiles $Folder $Parts
     foreach ($path in $files.Keys) {
         if ($files[$path] -eq 'link') { "refused link $Folder/$path" }
         elseif (!$before.ContainsKey($path)) { "unexpected file $Folder/$path" }
@@ -100,11 +109,12 @@ function Get-ShimPins {
     "$($pin.Version)-$($pin.Target) $((Get-FileHash -LiteralPath "$PSScriptRoot/zig.rs").Hash)"
 }
 
-# Before anything compiles: a copy or link under the right name is not the recorded compiler.
-# Reading only the programs takes under a second. doctor and target read every file.
+# Before any of these programs starts: a copy or link under the right name is not the recorded one.
+# This reads the compiler, the linker and the C wrappers. doctor and target read every file.
 function Assert-RecordedCompiler {
-    $findings = @(Compare-ToolRecord $rust (Get-RustPins) bin) + @(Compare-ToolRecord "$data/tools/bin" (Get-ShimPins))
-    if ($findings) { throw "Nothing was compiled. The Rust toolchain differs from what setup recorded: $($findings -join '; ')" }
+    $findings = @(Compare-ToolRecord $rust (Get-RustPins) 'bin', "lib/rustlib/$($pin.Target)/bin") +
+        @(Compare-ToolRecord "$data/tools/bin" (Get-ShimPins))
+    if ($findings) { throw "Nothing was started. The Rust toolchain differs from what setup recorded: $($findings -join '; ')" }
 }
 
 # Every difference between the installed tools and what setup recorded.

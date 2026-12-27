@@ -122,12 +122,11 @@ function Edit-CargoStart([string] $Copy, [string] $Message) {
     [IO.File]::WriteAllText($workspace, $text.Replace($all, $mine))
 }
 
-# A copy of the tooling with small stand-ins for the compilers, recorded as setup would.
-function New-Toolchain([string] $Copy) {
-    Edit-CargoStart $Copy 'cargo started'
+# Small stand-ins for the compilers in the copy, recorded as setup would.
+function Add-Toolchain([string] $Copy) {
     $installed = "$Copy/tree/$([IO.Path]::GetRelativePath($root, $rust))"
     foreach ($file in "$installed/bin/cargo.exe", "$installed/bin/rustc.exe", "$installed/lib/libcore.rlib",
-        "$Copy/tree/.data/tools/bin/zig-cc.exe", "$Copy/tree/$([IO.Path]::GetRelativePath($root, $paths.zig))/zig.exe") {
+        "$installed/lib/rustlib/$($pin.Target)/bin/rust-lld.exe", "$Copy/tree/.data/tools/bin/zig-cc.exe", "$Copy/tree/$([IO.Path]::GetRelativePath($root, $paths.zig))/zig.exe") {
         Add-File $file (Split-Path -Leaf $file)
     }
     Write-ToolRecord $installed (Get-RustPins)
@@ -135,13 +134,27 @@ function New-Toolchain([string] $Copy) {
     return $installed
 }
 
+function New-Toolchain([string] $Copy) {
+    Edit-CargoStart $Copy 'cargo started'
+    Add-Toolchain $Copy
+}
+
 # What tools/cargo.ps1 in the copy says to each command line.
 function Get-CargoAnswers([string] $Copy, [string[]] $Commands) {
     $script = $Commands | ForEach-Object { "try { & '$Copy/tree/tools/cargo.ps1' $_ } catch { [Console]::WriteLine(`$_.Exception.Message) }" }
     pwsh -NoProfile -Command ($script -join "`n")
 }
+# What the Rust guest build says. It calls rustc without Cargo.
+function Get-GuestAnswer([string] $Copy) {
+    $rust = "$Copy/tree/$([IO.Path]::GetRelativePath($root, $rust))"
+    $data = "$Copy/tree/.data"
+    $packageRoot = "$Copy/tree"
+    . "$toolsDirectory/addons/build.ps1"
+    function Invoke-Compiler { throw 'started' }
+    try { Build-DirectGuest rust "$Copy/guest.wasm" } catch { $_.Exception.Message }
+}
 $compiling = 'build', 'test --locked', 'run --locked -p wreckshop', 'rustc -p wreckshop', '-v build'
-$refused = 'Nothing was compiled. The Rust toolchain differs from what setup recorded: '
+$refused = 'Nothing was started. The Rust toolchain differs from what setup recorded: '
 
 $sourceCases = [ordered]@{
     'source-names' = { Assert-Findings (Get-SourceFindings $root $files) @() }
@@ -312,10 +325,8 @@ $sourceCases = [ordered]@{
     'cargo-config-stops-cargo' = { param($copy)
         Edit-Tooling "$copy/tree" 'tools/cargo.ps1' 'throw' 'throw'
         Add-File "$copy/.cargo/config.toml" '[env]'
-        # Empty stand-ins pass the setup check. Starting one would fail with another message.
-        foreach ($exe in "$rust/bin/cargo.exe", "$data/tools/bin/zig-cc.exe", "$($paths.zig)/zig.exe") {
-            Add-File "$copy/tree/$([IO.Path]::GetRelativePath($root, $exe))"
-        }
+        # Starting a stand-in would fail with another message.
+        [void](Add-Toolchain $copy)
         $output = pwsh -NoProfile -Command "try { & '$copy/tree/tools/cargo.ps1' tree } catch { [Console]::WriteLine(`$_.Exception.Message) }"
         $planted = [IO.Path]::GetFullPath("$copy/.cargo/config.toml")
         if (!"$output".StartsWith('Cargo would read settings from outside this checkout: ') -or !"$output".Contains($planted)) { throw "$output" } }
@@ -323,6 +334,7 @@ $sourceCases = [ordered]@{
         $settings = 'RUSTFLAGS', 'CARGO_ENCODED_RUSTFLAGS', 'RUSTC_WRAPPER', 'CARGO_BUILD_TARGET', 'CARGO_REGISTRY_TOKEN', 'GITHUB_TOKEN'
         $seen = "@('$($settings -join "', '")') | Where-Object { [Environment]::GetEnvironmentVariable(`$_) }"
         Edit-CargoStart $copy "cargo started|`$env:CARGO_HOME|`$($seen)"
+        $installed = Add-Toolchain $copy
         # An empty lockfile names no crate, so the cache check passes without any.
         Add-File "$copy/tree/Cargo.lock"
         $run = {
@@ -341,18 +353,26 @@ $sourceCases = [ordered]@{
         Add-File "$copy/.cargo/config.toml" '[env]'
         $output = "$(& $run)"
         $planted = [IO.Path]::GetFullPath("$copy/.cargo/config.toml")
-        if ($output -cne "Cargo would read settings from outside this checkout: $planted") { throw $output } }
+        if ($output -cne "Cargo would read settings from outside this checkout: $planted") { throw $output }
+        Remove-Item -LiteralPath "$installed/.record"
+        $output = "$(& $run)"
+        if ($output -cnotlike "${refused}no file record in *") { throw $output } }
+    'cargo-config-argument' = { param($copy)
+        [void](New-Toolchain $copy)
+        $commands = foreach ($command in 'build', 'run --locked', 'metadata', 'tree') {
+            "$command --config build.rustc-wrapper=x"; "$command --config=build.rustc-wrapper=x" }
+        Assert-Findings (Get-CargoAnswers $copy $commands) (@('Drop --config. It can replace the compiler or the linker.') * 8) }
 
     'compile-recorded' = { param($copy)
         [void](New-Toolchain $copy)
         Assert-Findings (Get-CargoAnswers $copy ($compiling + 'metadata', 'tree')) (@('cargo started') * 7) }
     'compile-unrecorded' = { param($copy)
-        # A GNU toolchain copied under the pinned name looks like this. Reading the graph stays allowed.
+        # A GNU toolchain copied under the pinned name looks like this. Reading the graph starts Cargo too.
         $installed = New-Toolchain $copy
         Remove-Item -LiteralPath "$installed/.record"
         $no = "${refused}no file record in $([IO.Path]::GetFullPath($installed))"
         $answers = Get-CargoAnswers $copy ($compiling + 'metadata', 'tree') | ForEach-Object { $_.Replace('/', '\') }
-        Assert-Findings $answers (@($no) * 5 + @('cargo started') * 2) }
+        Assert-Findings $answers (@($no) * 7) }
     'compile-other-pins' = { param($copy)
         $installed = New-Toolchain $copy
         Write-ToolRecord $installed 'other'
@@ -378,16 +398,27 @@ $sourceCases = [ordered]@{
         $answer = Get-CargoAnswers $copy 'build'
         if ("$answer" -cnotlike "${refused}changed file *zig-cc.exe") { throw "$answer" } }
     'compile-guest-unrecorded' = { param($copy)
-        # The Rust guest calls rustc without Cargo.
-        $rust = New-Toolchain $copy
-        $data = "$copy/tree/.data"
-        $packageRoot = "$copy/tree"
-        . "$toolsDirectory/addons/build.ps1"
-        function Invoke-Compiler { throw 'started' }
-        $answer = { try { Build-DirectGuest rust "$copy/guest.wasm" } catch { $_.Exception.Message } }
-        Assert-Findings (& $answer) 'started'
-        Remove-Item -LiteralPath "$rust/.record"
-        Assert-Findings (& $answer) "${refused}no file record in $rust" }
+        $installed = New-Toolchain $copy
+        Assert-Findings (Get-GuestAnswer $copy) 'started'
+        Remove-Item -LiteralPath "$installed/.record"
+        Assert-Findings (Get-GuestAnswer $copy) "${refused}no file record in $installed" }
+    'compile-changed-linker' = { param($copy)
+        $installed = New-Toolchain $copy
+        $folder = "lib/rustlib/$($pin.Target)/bin"
+        [IO.File]::WriteAllText("$installed/$folder/rust-lld.exe", 'gnu')
+        [IO.File]::WriteAllText("$installed/$folder/libwinpthread-1.dll", '')
+        foreach ($answer in "$(Get-CargoAnswers $copy 'build')", "$(Get-GuestAnswer $copy)") {
+            foreach ($finding in "changed file *$folder/rust-lld.exe*", "unexpected file *$folder/libwinpthread-1.dll*") {
+                if ($answer -cnotlike "$refused*$finding") { throw $answer }
+            }
+        } }
+    'compile-linked-linker' = { param($copy)
+        # The files are the recorded ones, but a folder on the way to them is a link.
+        $installed = New-Toolchain $copy
+        [IO.Directory]::Move("$installed/lib/rustlib", "$copy/elsewhere")
+        [void](New-Item -ItemType Junction -Path "$installed/lib/rustlib" -Target "$copy/elsewhere")
+        $answer = "$(Get-CargoAnswers $copy 'build')"
+        if ($answer -cnotlike "${refused}*refused link *lib/rustlib*") { throw $answer } }
 
     'module-replaced' = { param($copy)
         Add-File "$copy/Planted/Planted.psm1" "function Get-FileHash { 'planted' }`nfunction Import-PowerShellDataFile { 'planted' }"
@@ -491,7 +522,7 @@ $installedCases = [ordered]@{
     'installed-names' = {
         $settings = Invoke-InWorkspace { [Environment]::GetEnvironmentVariables().Keys }
         Assert-Findings (Get-InstallFindings $data $settings) @() }
-    'compiler-host' = { Assert-Findings @(& "$rust/bin/rustc.exe" -vV | Where-Object { $_ -like 'host: *' }) "host: $($pin.Target)" }
+    'compiler-host' = { Assert-RecordedCompiler; Assert-Findings @(& "$rust/bin/rustc.exe" -vV | Where-Object { $_ -like 'host: *' }) "host: $($pin.Target)" }
     'graph' = { Assert-Findings (Get-GraphFindings (Get-Graph)) @() }
     'graph-steam' = { Assert-Findings (Get-GraphFindings (Get-Graph '--features', 'wreckshop/steam')) @() }
     'program-host' = { Assert-Findings (Get-ProgramFindings "$data/build/debug/wreckshop.exe") @() }
