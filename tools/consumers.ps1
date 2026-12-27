@@ -6,6 +6,8 @@
 # Rows the plan and Server's review require. The check holds them, so editing the list alone fails.
 $requiredConsumers = @(1..16 | ForEach-Object { 'C{0:D2}' -f $_ }) + @(1..44 | ForEach-Object { 'D{0:D2}' -f $_ })
 $requiredScenarios = 'identity', 'impairment', 'rejoin'
+$requiredCases = @(1..4 | ForEach-Object { "R4-IDENTITY-0$_"; "R4-IMPAIRMENT-0$_"; "R4-REJOIN-0$_" })
+$caseFields = 'Setup', 'Action', 'Expect', 'MustFail', 'Owner'
 # Decision, then owner, closing check, replacement and state of a rewrite.
 $rewriteByTooling = 'rewrite|Tooling & Builds|{0}|tools/addons/dotnet/pack|replaced'
 $frozenAdapters = @{
@@ -418,6 +420,16 @@ function Test-Register([string] $Root, [hashtable] $List, [string[]] $Frozen) {
     }
     foreach ($name in $requiredScenarios) {
         if ($name -cnotin $List.Scenarios.Name) { "consumers: scenario $name is not mapped" }
+    }
+    foreach ($id in $requiredCases) {
+        if (@($List.Scenarios | Where-Object Id -ceq $id).Count -ne 1) { "consumers: scenario case $id is not listed exactly once" }
+    }
+    foreach ($case in $List.Scenarios) {
+        if ($case.Id -cnotin $requiredCases) { "consumers: scenario case $($case.Id) is not one of the frozen cases" }
+        foreach ($field in $caseFields) {
+            if (!"$($case[$field])".Trim()) { "consumers: scenario case $($case.Id) has no $field" }
+        }
+        if ($case.Stage -notin 1, 3) { "consumers: scenario case $($case.Id) has no stage that runs R4" }
     }
     foreach ($scenario in $List.Scenarios) {
         if (!$rows.ContainsKey($scenario.Source) -or $rows[$scenario.Source][2] -cnotmatch "(^|,)$([regex]::Escape($scenario.Check))=") {

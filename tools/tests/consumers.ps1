@@ -139,7 +139,24 @@ $cases = [ordered]@{
         Assert-Findings (Get-Findings $copy $list) 'consumers: old adapter still beside its replacement: tools/addons/dotnet/pack.mjs' }
     'scenario-unmapped' = { param($copy, $list)
         $list.Scenarios = @($list.Scenarios | Where-Object Name -cne 'rejoin')
-        Assert-Findings (Get-Findings $copy $list) 'consumers: scenario rejoin is not mapped' }
+        Assert-Findings (Get-Findings $copy $list) @(@('consumers: scenario rejoin is not mapped') +
+            @(1..4 | ForEach-Object { "consumers: scenario case R4-REJOIN-0$_ is not listed exactly once" })) }
+    'scenario-case-missing' = { param($copy, $list)
+        $list.Scenarios = @($list.Scenarios | Where-Object Id -cne 'R4-REJOIN-02')
+        Assert-Findings (Get-Findings $copy $list) 'consumers: scenario case R4-REJOIN-02 is not listed exactly once' }
+    'scenario-case-repeated' = { param($copy, $list)
+        $list.Scenarios = @($list.Scenarios) + @($list.Scenarios | Where-Object Id -ceq 'R4-IDENTITY-01')
+        Assert-Findings (Get-Findings $copy $list) 'consumers: scenario case R4-IDENTITY-01 is not listed exactly once' }
+    'scenario-case-incomplete' = { param($copy, $list)
+        $case = $list.Scenarios | Where-Object Id -ceq 'R4-IMPAIRMENT-02'
+        foreach ($field in 'Setup', 'Action', 'Expect', 'MustFail', 'Owner') {
+            $keep = $case[$field]
+            $case[$field] = ' '
+            Assert-Findings (Get-Findings $copy $list) "consumers: scenario case R4-IMPAIRMENT-02 has no $field"
+            $case[$field] = $keep
+        }
+        $case.Stage = 2
+        Assert-Findings (Get-Findings $copy $list) 'consumers: scenario case R4-IMPAIRMENT-02 has no stage that runs R4' }
     'export-added' = { param($copy, $list)
         Add-Content -LiteralPath "$copy/sdk/abi/abi.h" -Value 'int wreck_extra(void);'
         Assert-Findings (Get-Findings $copy $list) 'consumers: unlisted export wreck_extra' }

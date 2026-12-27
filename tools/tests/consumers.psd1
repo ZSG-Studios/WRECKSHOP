@@ -193,11 +193,82 @@
     )
 
 
-    # Old scenarios to transfer. None is implemented; this records where each goes.
+    # The old identity, impairment and rejoin scenarios as a case list, taken from coverage/fixtures.md,
+    # acceptance.md R4 and runtime.md. None is implemented. Stage is the delivery stage that runs the
+    # case and Owner the role that runs it. Testing & Validation supplies the proxy and observations.
     Scenarios = @(
-        @{ Name = 'identity'; Source = 'egp-validation/signal-recovery/swarm/SignalRecoverySwarm.csproj'; Check = 'R4' }
-        @{ Name = 'impairment'; Source = 'egp-validation/project-overlay/tests/network-impairment/network_impairment.tscn'; Check = 'R4' }
-        @{ Name = 'rejoin'; Source = 'egp-validation/project-overlay/tests/networking/network_scenarios.tscn'; Check = 'R4' }
+        @{ Id = 'R4-IDENTITY-01'; Name = 'identity'; Check = 'R4'; Stage = 1; Owner = 'Networking'
+           Source = 'egp-validation/signal-recovery/swarm/SignalRecoverySwarm.csproj'
+           Setup = 'A headless server and two clients, A and B, each with its own admitted credential.'
+           Action = 'Both join. B then sends a game message that names the stable player ID of A.'
+           Expect = 'The server trace and both rosters show two player IDs that differ, and a fresh connection ID for every attempt. The message from B changes nothing for A.'
+           MustFail = 'A server that takes the player ID from a game message gives B the objects of A.' }
+        @{ Id = 'R4-IDENTITY-02'; Name = 'identity'; Check = 'R4'; Stage = 1; Owner = 'Networking'
+           Source = 'egp-validation/signal-recovery/swarm/SignalRecoverySwarm.csproj'
+           Setup = 'Client A is connected as player P and controls an object.'
+           Action = 'A second live client presents the credential of P, then the first client sends more input.'
+           Expect = 'The old generation is retired and its control, seat and leases released. P keeps its ID, gets the current baseline, and one generation controls P at any time.'
+           MustFail = 'Input from the retired generation moves the object.' }
+        @{ Id = 'R4-IDENTITY-03'; Name = 'identity'; Check = 'R4'; Stage = 1; Owner = 'Networking'
+           Source = 'egp-validation/signal-recovery/swarm/SignalRecoverySwarm.csproj'
+           Setup = 'Player P is connected under a display name.'
+           Action = 'A different player joins with the same requested name.'
+           Expect = 'Both stay in the roster under their own player IDs. Neither loses control.'
+           MustFail = 'Matching by name replaces P.' }
+        @{ Id = 'R4-IDENTITY-04'; Name = 'identity'; Check = 'R4'; Stage = 3; Owner = 'Networking'
+           Source = 'egp-validation/signal-recovery/swarm/SignalRecoverySwarm.csproj'
+           Setup = 'Two clients, where one replicated field has the audience of player A only.'
+           Action = 'A changes the field while both clients are connected, and B then reconnects.'
+           Expect = 'A packet capture and the state of B never hold the value. A receives it. The audience is filtered before serialization.'
+           MustFail = 'A server that sends every field to every client puts the value in the capture of B.' }
+        @{ Id = 'R4-IMPAIRMENT-01'; Name = 'impairment'; Check = 'R4'; Stage = 3; Owner = 'Networking'
+           Source = 'egp-validation/project-overlay/tests/network-impairment/network_impairment.tscn'
+           Setup = 'A real link through the seeded UDP impairment proxy with declared delay, jitter and loss. The proxy keeps its trace and seed.'
+           Action = 'A moves an object through the sensor while B watches.'
+           Expect = 'At each matching confirmed tick the authority and both clients agree on position in millimetres, ownership, revision and contact count. The proxy trace shows packets delayed and dropped.'
+           MustFail = 'A run whose trace shows no dropped or delayed packet fails, as does a client that keeps a predicted position past its correction.' }
+        @{ Id = 'R4-IMPAIRMENT-02'; Name = 'impairment'; Check = 'R4'; Stage = 3; Owner = 'Networking'
+           Source = 'egp-validation/project-overlay/tests/network-impairment/network_impairment.tscn'
+           Setup = 'The same link, with the proxy duplicating and reordering packets.'
+           Action = 'A sends a counted sequence of inputs.'
+           Expect = 'The server applies each accepted input once, in sequence order. The movement count equals the accepted input count, and no cue repeats.'
+           MustFail = 'A server without duplicate rejection applies more movements than inputs accepted.' }
+        @{ Id = 'R4-IMPAIRMENT-03'; Name = 'impairment'; Check = 'R4'; Stage = 3; Owner = 'Networking'
+           Source = 'egp-validation/project-overlay/tests/network-impairment/network_impairment.tscn'
+           Setup = 'Two connected clients, then loss on one link long enough to pass the acknowledged baseline.'
+           Action = 'The other client keeps moving the object, then the loss ends.'
+           Expect = 'The affected client is corrected or resynchronized to the current authoritative state, the resync is recorded and no earlier cue plays.'
+           MustFail = 'A client left on a stale state, or one that replays the missed contacts, differs from the trace.' }
+        @{ Id = 'R4-IMPAIRMENT-04'; Name = 'impairment'; Check = 'R4'; Stage = 3; Owner = 'Networking'
+           Source = 'egp-validation/project-overlay/tests/network-impairment/network_impairment.tscn'
+           Setup = 'Input queues at their declared limit.'
+           Action = 'One client sends input faster than the server admits it while another plays normally.'
+           Expect = 'Excess input is refused with a reason and counted. The tick rate holds and the other player sees every accepted input applied.'
+           MustFail = 'An unbounded queue reports no refusal.' }
+        @{ Id = 'R4-REJOIN-01'; Name = 'rejoin'; Check = 'R4'; Stage = 1; Owner = 'Networking'
+           Source = 'egp-validation/project-overlay/tests/networking/network_scenarios.tscn'
+           Setup = 'A and B are connected. B controls an object.'
+           Action = 'Kill the client of B and start it again inside the connection timeout.'
+           Expect = 'The player ID is the same and the connection ID new. The server releases the old generation, sends the current baseline and replays no contact cue. B can take control again.'
+           MustFail = 'Reusing the connection ID leaves the returning player blocked until the timeout.' }
+        @{ Id = 'R4-REJOIN-02'; Name = 'rejoin'; Check = 'R4'; Stage = 1; Owner = 'Networking'
+           Source = 'egp-validation/project-overlay/tests/networking/network_scenarios.tscn'
+           Setup = 'A and B are connected. B controls an object.'
+           Action = 'B leaves cleanly, A moves the object, then B joins again.'
+           Expect = 'Control is released on leave. B receives the position A left, under the same player ID, with no earlier cue.'
+           MustFail = 'A baseline from before the leave shows the old position.' }
+        @{ Id = 'R4-REJOIN-03'; Name = 'rejoin'; Check = 'R4'; Stage = 1; Owner = 'Networking'
+           Source = 'egp-validation/project-overlay/tests/networking/network_scenarios.tscn'
+           Setup = 'A and B are connected.'
+           Action = 'Kill the client of B and start it again only after the connection timeout.'
+           Expect = 'The server has removed the old connection once. B joins under the same player ID with one roster entry and the current baseline.'
+           MustFail = 'Two roster entries, or control still held by the dead connection.' }
+        @{ Id = 'R4-REJOIN-04'; Name = 'rejoin'; Check = 'R4'; Stage = 3; Owner = 'Networking'
+           Source = 'egp-validation/project-overlay/tests/networking/network_scenarios.tscn'
+           Setup = 'A and B are connected, with one object created and then deleted, and its entity slot reused.'
+           Action = 'A third client C joins late.'
+           Expect = 'C receives only the current objects. The deleted one is absent and a handle to it is refused as stale.'
+           MustFail = 'A baseline that holds the deleted object, or a stale handle that reaches the reused slot.' }
     )
 
     # Need built artifacts and the HEAVY slot: the consumers-built command. State is 'not run'
