@@ -13,6 +13,12 @@ This register names the library for each job, the check that decides it and the 
 
 Launch on Windows and Linux. Test Windows hardware graphics first and Linux CPU and headless behavior next. Defer non-Windows graphics tests for now. Keep Linux graphics unverified until measured. Apple silicon Mac client, editor and headless server and full-parity Android and iOS clients are required follow-ups. Use Vulkan on Windows and Linux and Metal on Mac. Headless startup requires no display, GPU, microphone or editor. Intel Macs have no launch commitment.
 
+**One implementation.** Pick one library or design per job, build it until it
+works and remove what it replaces in the same change ([D-21](decisions.md)). Ship
+no second option, compatibility alias or fallback path. Comparisons end with one
+choice. Recovering a save, a font or an unsupported device format is product
+behavior and stays.
+
 ## Platform decisions
 
 | Alternatives considered | WRECKSHOP choice | Decisive check and fallback |
@@ -260,20 +266,18 @@ Keep service implementations and vendor adapters out of the guest SDK.
 4. Compare cold and warm runs, memory, latency distributions, correctness and recovery at equal durability and quality. Reject a faster result that changes the outcome. Test offline rebuilds, clean packaged startup, missing optional components, a missing or incompatible native library that the error names, removal and rollback to the last verified manifest. Reject an incomplete dependency record. If a required capability cannot be delivered, take the scope tradeoff to Voice.
 5. Validate each target profile independently. Follow the [check order](delivery.md#qualification-order) for stages and prerequisites. Use the [acceptance register](acceptance.md) for evidence. None of these comparisons grants a pass by itself.
 
-### Windows link trials
+### Windows link checks
 
-Windows moves to the LLVM target `x86_64-pc-windows-gnullvm`
-([D-10](decisions.md)). Tooling & Builds trials it after N0-REG. The current
-[GNU pin](../../tools/windows/rust.psd1) stays until the workspace build, tests
-and one worker check pass on the new target. The Microsoft toolchain is not an
-option.
+Windows builds use the LLVM target `x86_64-pc-windows-gnullvm`
+([D-10](decisions.md)). Tooling & Builds switches to it after N0-REG and removes
+the current [GNU pin](../../tools/windows/rust.psd1) in the same change. Neither
+GNU nor the Microsoft toolchain is an option.
 
-No selected library below has been linked on the new target. Once that trial
-passes, run one link trial for each before stage 2 uses it. Tooling & Builds
-leads and Engine supplies the test call. A result from the GNU target does not
-carry over.
+No selected library below has been linked on this target. After the switch,
+link each one before stage 2 uses it. Tooling & Builds leads and Engine supplies
+the test call.
 
-| Library | Trial input | Smallest real call |
+| Library | Build input | Smallest real call |
 | --- | --- | --- |
 | DuckDB | `bundled` source build | Commit, reopen and read one row |
 | sherpa-onnx with ONNX Runtime | Source build of both | Load a model and process one short clip |
@@ -293,11 +297,12 @@ carry over.
 - **Pass.** Build offline from pinned inputs, run the call on Windows without
   the build tools on `PATH`, shut down cleanly and list every loaded DLL. A
   compile alone, a missing symbol, an unlisted DLL or an implicit download
-  fails the trial. Record the compiler, target, C++ runtime and link mode.
-- **If one fails.** Record the exact error and try a source patch or a separate
-  DLL with a plain C interface, built by the same LLVM tools. The side that
-  allocates memory frees it. If neither works, take the measured gap to Voice.
-  A passing trial is link evidence only.
+  fails the check. Record the compiler, target, C++ runtime and link mode.
+- **If one fails.** Record the exact error and fix it until it links and runs.
+  Patch the source, or build it as a separate DLL with a plain C interface using
+  the same LLVM tools. Ship only the one route that works. The side that
+  allocates memory frees it. Take a gap that cannot be fixed to Voice. A pass is
+  link evidence only.
 
 ## Mobile client parity
 

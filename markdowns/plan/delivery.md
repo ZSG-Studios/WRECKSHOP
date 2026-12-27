@@ -34,9 +34,10 @@ follow the [evidence rules](acceptance.md#evidence-rules).
      alias remains, every worker fixture passes and the v2 records keep their
      bytes and meaning.
    - **Windows target** ([D-10](decisions.md)). Tooling & Builds starts from
-     a passing N0-REG and trials `x86_64-pc-windows-gnullvm`. It passes when
-     the workspace build, the tests and one worker check succeed on that
-     target. The GNU pin stays until then.
+     a passing N0-REG and switches to `x86_64-pc-windows-gnullvm`, removing
+     GNU in the same change. It passes when the workspace build, the tests and
+     one worker check succeed on that target and no GNU pin, setting or path
+     remains. Fix what breaks. There is no fallback target.
 2. **Stage 0, independent controls.** Engine proves [0A](runtime.md#before-the-first-session)
    in memory, without a loader, addon framework, SDK, database or renderer.
    Shared checks the Rust subset of 0B-REF over the unchanged v2 records. It covers all
@@ -55,7 +56,7 @@ follow the [evidence rules](acceptance.md#evidence-rules).
    them. Leave Linux GPU results open.
 4. **Stage 2, construction trials.** First settle the [first public exchange](abi.md#first-public-exchange)
    and a versioned manifest schema, led by Shared, with the existing manifests
-   migrated by Addons & Experiences. Complete each [Windows link trial](libraries.md#windows-link-trials)
+   migrated by Addons & Experiences. Complete each [Windows link check](libraries.md#windows-link-checks)
    before its library is used. Then prove the C++ tool, managed C#
    sensor and Luau alarm separately through Wasm. Use minimal public-SDK
    Sandbox and blank-mode fixtures. Run EDIT-01. Check a local install, save,

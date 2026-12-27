@@ -250,15 +250,16 @@ doctor check compares them, with Daybreak review.
 
 Today [rust.psd1](../../tools/windows/rust.psd1) pins `x86_64-pc-windows-gnu`.
 [D-10](decisions.md) selects `x86_64-pc-windows-gnullvm`, with neither the
-Microsoft toolchain nor GNU. Tooling & Builds trials it after N0-REG, updating
+Microsoft toolchain nor GNU. Tooling & Builds switches to it after N0-REG, updating
 the Rust pin, the [target variables](../../tools/workspace.ps1) and the
-[Zig shim](../../tools/windows/zig.rs) together. The GNU pin stays until the
-workspace build, tests and one worker check pass on the new target.
+[Zig shim](../../tools/windows/zig.rs) together. The same
+change removes every GNU pin, setting and path. Fix whatever breaks until the
+workspace build, tests and one worker check pass. There is no fallback target.
 
 Before Stage 2, link GPUI, bundled DuckDB and sherpa-onnx on the new target and
 run one smoke call for each. Tooling & Builds leads with Engine; see
 [native integration](libraries.md#native-integration). A library that does not
-link or run fails its trial and keeps the affected work open.
+link or run keeps the affected work open until it is fixed.
 
 ### Build capacity
 

@@ -184,7 +184,7 @@ The reviewed [duckdb 1.20001.0](https://docs.rs/crate/duckdb/1.20001.0)
 targets DuckDB 2.0.1 with a matching `libduckdb-sys`. Check both versions
 together at adoption and follow the [database rules](packages.md#one-database-engine)
 before any engine upgrade. No compatible dedicated Bevy plugin was verified.
-Run the [Windows link trial](libraries.md#windows-link-trials) first.
+Run the [Windows link check](libraries.md#windows-link-checks) first.
 
 - **Desktop build candidate.** Xmake runs Cargo. The `bundled` feature lets
   `libduckdb-sys` compile the native source once. If a target needs an
@@ -222,7 +222,7 @@ backend differs from the selected engine.
    [CPU ONNX Runtime](https://onnxruntime.ai/docs/build/inferencing.html#cpu)
    integration. Avoid linking another inference runtime. Its build script
    downloads libraries when that variable is unset, so fail the build if it
-   is missing. Complete the [Windows link trial](libraries.md#windows-link-trials) first.
+   is missing. Complete the [Windows link check](libraries.md#windows-link-checks) first.
 2. Expose a client service to Bevy through request and result channels.
    Keep inference on a background thread. Use `OnlineRecognizer` for
    partial and final streaming results, `OfflineRecognizer` for batch input

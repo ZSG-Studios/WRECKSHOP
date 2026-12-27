@@ -65,7 +65,8 @@ this summary falls behind. Bring conflicts to Voice.
 - Follow the [selection order](markdowns/plan/libraries.md#selection-order)
   before adding a dependency. Start with pinned Bevy features, then Rust, then
   a narrow native adapter. Prove the gap first unless the plan already confirms
-  the library. Give each native library one owner and one build per target.
+  the library. Build one implementation until it works and remove what it
+  replaces in the same change. Keep no second option or fallback path. Give each native library one owner and one build per target.
 
 **Loading and packages**
 
