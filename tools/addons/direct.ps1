@@ -1,4 +1,5 @@
 # Direct guests have no WASI imports. Keep compiler intermediates in the current build directory.
+# Each guest gets exactly one 64 KiB page, with 4 KiB of it for the stack.
 function Build-DirectGuest([string] $Id, [string] $OutputPath) {
     $src = "$packageRoot/shared/src"
     switch ($Id) {
@@ -7,7 +8,7 @@ function Build-DirectGuest([string] $Id, [string] $OutputPath) {
             [string[]]$flags = if ($Id -eq 'cpp') { '-std=c++23','-fno-exceptions','-fno-rtti' } else { '-std=c17' }
             $argsCC = @(
                 '--target=wasm32-wasip1', '-O3', '-ffreestanding', '-nostdlib',
-                '-Wl,--no-entry,--strip-all,--export-memory,--export=egp_buffer,--export=egp_exchange',
+                '-Wl,--no-entry,--strip-all,--export-memory,--export=wreck_buffer,--export=wreck_exchange',
                 '-Wl,--global-base=1024,-z,stack-size=4096,--initial-memory=65536,--max-memory=65536'
             )
             Invoke-Compiler "$($paths.wasi)/bin/$compiler" @flags @argsCC "$src/bridge.$Id" -o $OutputPath
@@ -26,19 +27,24 @@ function Build-DirectGuest([string] $Id, [string] $OutputPath) {
             $flags = @(
                 'build-exe', "$src/bridge.zig", '-target', 'wasm32-freestanding', '-O', 'ReleaseSmall',
                 '-fno-entry', '-fstrip', '--export-memory', '--global-base=4096',
-                '--export=egp_buffer', '--export=egp_exchange',
+                '--export=wreck_buffer', '--export=wreck_exchange',
                 '--stack', '4096', '--initial-memory=65536', '--max-memory=65536'
             )
             Invoke-Compiler "$($paths.zig)/zig.exe" @flags "-femit-bin=$OutputPath"
         }
         'odin' {
-            Invoke-Compiler "$($paths.odin)/odin.exe" build $src '-target:freestanding_wasm32' -no-entry-point -no-crt -default-to-nil-allocator '-o:size' "-out:$OutputPath"
+            $flags = @(
+                '-target:freestanding_wasm32', '-no-entry-point', '-no-crt', '-default-to-nil-allocator', '-o:size',
+                '-extra-linker-flags:--initial-memory=65536 --max-memory=65536 -z stack-size=4096'
+            )
+            Invoke-Compiler "$($paths.odin)/odin.exe" build $src @flags "-out:$OutputPath"
         }
         'c3' {
             $flags = @(
                 '--target', 'wasm32', '--use-stdlib=no', '--link-libc=no', '--no-entry',
-                '--linker=builtin', '-O2', '-z', '--export-memory', '-z', '--export=egp_buffer',
-                '-z', '--export=egp_exchange', '-z', '--strip-all'
+                '--linker=builtin', '-O2', '-z', '--export-memory', '-z', '--export=wreck_buffer',
+                '-z', '--export=wreck_exchange', '-z', '--strip-all',
+                '-z', '--initial-memory=65536', '-z', '--max-memory=65536', '-z', '-zstack-size=4096'
             )
             Invoke-Compiler "$($paths.c3)/c3c.exe" compile "$src/addon.c3" @flags -o $OutputPath
         }

@@ -3,12 +3,12 @@ package movement
 wire: [16]u32
 
 @(export)
-egp_buffer :: proc "c" () -> u32 {
+wreck_buffer :: proc "c" () -> u32 {
 	return u32(uintptr(&wire))
 }
 
 @(export)
-egp_exchange :: proc "c" (bytes: u32) -> u32 {
+wreck_exchange :: proc "c" (bytes: u32) -> u32 {
 	if bytes != 48 || wire[0] != 48 || wire[1] != 2 ||
 	   wire[2] == 0 || wire[3] == 0 || wire[4] == 0 || wire[11] != 0 {
 		return 0

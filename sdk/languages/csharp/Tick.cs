@@ -1,4 +1,4 @@
-namespace Egp.Managed;
+namespace Wreck.Managed;
 
 // Gameplay receives only the already-masked values approved by the host.
 public readonly record struct TickRequest(int Dx, int Xmm, bool Contact, uint Steps, uint Hits);

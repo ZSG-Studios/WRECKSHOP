@@ -61,7 +61,7 @@ static bool take(uint32_t *pos, uint32_t size)
 // Validate the whole envelope before Mono sees even the first image.
 static unsigned parse(Assembly *images, char names[][128])
 {
-    if (memcmp(payload, "EGPD", 4) || word(payload + 4) != 1 || word(payload + 12) != allocated)
+    if (memcmp(payload, "WRKD", 4) || word(payload + 4) != 1 || word(payload + 12) != allocated)
         return 0;
     uint32_t count = word(payload + 8), pos = 16;
     if (!count || count > MaxImages) return 0;
@@ -73,7 +73,7 @@ static unsigned parse(Assembly *images, char names[][128])
         if (len < 5 || len > 127 || !take(&pos, len)) return 0;
         memcpy(names[i], name, len);
         names[i][len] = 0;
-        if (!private_name(names[i], len) || (!i && strcmp(names[i], "Egp.Addon.dll"))) return 0;
+        if (!private_name(names[i], len) || (!i && strcmp(names[i], "Wreck.Addon.dll"))) return 0;
         if (i > 1 && strcmp(names[i - 1], names[i]) >= 0) return 0;
         for (unsigned j = 0; j < i; j++)
             if (!strcasecmp(names[j], names[i])) return 0;
@@ -117,7 +117,7 @@ static int invoke_int(MonoMethod *method, int *arg)
     return value;
 }
 
-API(egp_managed_alloc)(int bytes)
+API(wreck_managed_alloc)(int bytes)
 {
     if (state != Fresh || bytes < 16 || bytes > MaxBytes || (bytes & 3)) return 0;
     state = Failed;
@@ -147,7 +147,7 @@ static bool configure(void)
     return monovm_runtimeconfig_initialize(config, release_config, NULL) == 0;
 }
 
-API(egp_managed_load)(int bytes)
+API(wreck_managed_load)(int bytes)
 {
     if (state != Reserved) return 0;
     state = Failed;
@@ -180,7 +180,7 @@ API(egp_managed_load)(int bytes)
         if (!actual || strcmp(actual, names[i])) return 0;
         if (!i) entry = a;
     }
-    MonoClass *bridge = mono_wasm_assembly_find_class(entry, "Egp.Managed", "Bridge");
+    MonoClass *bridge = mono_wasm_assembly_find_class(entry, "Wreck.Managed", "Bridge");
     unsigned required = MONO_TYPE_ATTR_ABSTRACT | MONO_TYPE_ATTR_SEALED;
     if (!bridge || (mono_class_get_flags(bridge) & required) != required) return 0;
     MonoMethod *bind = resolve(bridge, "Bind", 1, MONO_TYPE_I4);
@@ -195,12 +195,12 @@ API(egp_managed_load)(int bytes)
     return 1;
 }
 
-API(egp_buffer)(void) { return state == Ready ? (int)(uintptr_t)wire : 0; }
-API(egp_managed_proof)(void) { return state == Ready && invoke_int(proof, NULL) == 1; }
-API(egp_managed_features)(void) { return state == Ready ? invoke_int(features, NULL) : 0; }
-API(egp_managed_ticks)(void) { return state == Ready ? invoke_int(ticks, NULL) : 0; }
+API(wreck_buffer)(void) { return state == Ready ? (int)(uintptr_t)wire : 0; }
+API(wreck_managed_proof)(void) { return state == Ready && invoke_int(proof, NULL) == 1; }
+API(wreck_managed_features)(void) { return state == Ready ? invoke_int(features, NULL) : 0; }
+API(wreck_managed_ticks)(void) { return state == Ready ? invoke_int(ticks, NULL) : 0; }
 
-API(egp_exchange)(int bytes)
+API(wreck_exchange)(int bytes)
 {
     wire[WireBytes / 4] = 0;
     if (state != Ready || bytes != WireBytes) return 0;

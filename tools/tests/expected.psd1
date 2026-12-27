@@ -37,8 +37,8 @@
         @{ Id = 'movement-assemblyscript'; Language = 'assemblyscript'; Path = 'addons/assemblyscript/movement'; Version = '0.1.0'; Shared = 'shared/src'; Suite = 'movement-abi-v2'; State = 'current'
            Sources = @('addon.ts') }
         @{ Id = 'movement-csharp'; Language = 'csharp'; Path = 'addons/csharp/movement'; Version = '0.1.0'; Shared = 'shared/src'; Suite = 'movement-abi-v2'; State = 'current'
-           Sources = @('Egp.Addon.csproj', 'addon.cs', 'FeatureChecks.cs', 'Gameplay/Egp.Gameplay.csproj', 'Gameplay/MovementRule.cs')
-           Assemblies = 'Egp.Addon.dll', 'Egp.Gameplay.dll', 'Egp.Managed.Sdk.dll' }
+           Sources = @('Wreck.Addon.csproj', 'addon.cs', 'FeatureChecks.cs', 'Gameplay/Wreck.Gameplay.csproj', 'Gameplay/MovementRule.cs')
+           Assemblies = 'Wreck.Addon.dll', 'Wreck.Gameplay.dll', 'Wreck.Managed.Sdk.dll' }
         @{ Id = 'movement-luau'; Language = 'luau'; Path = 'addons/luau/movement'; Version = '0.1.0'; Shared = 'shared/src'; Suite = 'movement-abi-v2'; State = 'current'
            Sources = @('addon.luau') }
         @{ Id = 'movement-javascript'; Language = 'javascript'; Path = 'addons/javascript/movement'; Version = '0.1.0'; Shared = 'shared/src'; Suite = 'movement-abi-v2'; State = 'current'
@@ -73,11 +73,11 @@
         @{ Id = 'worker-abi'; State = 'pending'; Check = '0B-REF'; Runner = 'worker'; Cases = @('V1', 'V2', 'V3', 'V4', 'V5', 'V6', 'V7', 'V8', 'V9', 'V10', 'V11', 'V12', 'V13', 'V14', 'V15', 'V16', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12', 'R13', 'R14', 'R15', 'R16', 'R17', 'R18', 'R19', 'R20', 'R21', 'R22', 'R23', 'R24', 'R25', 'R26', 'R27', 'R28', 'R29', 'R30', 'R31', 'R32', 'R33', 'R34', 'R35', 'N1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7', 'N8', 'N9', 'A1', 'A2', 'A3', 'B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'E1', 'E2', 'E3', 'E4') }
     )
 
-    # Reference only; the worker fixture is what checks exports. S0-3 changes these, Sources and Assemblies in its own change.
+    # Reference only; the worker fixture is what checks exports.
     Exports = @{
-        direct = 'egp_buffer', 'egp_exchange'
-        script = 'egp_buffer', 'egp_load', 'egp_exchange'
-        dotnet = 'egp_managed_alloc', 'egp_managed_load', 'egp_managed_proof', 'egp_managed_features', 'egp_managed_ticks'
+        direct = 'wreck_buffer', 'wreck_exchange'
+        script = 'wreck_buffer', 'wreck_load', 'wreck_exchange'
+        dotnet = 'wreck_managed_alloc', 'wreck_managed_load', 'wreck_managed_proof', 'wreck_managed_features', 'wreck_managed_ticks'
     }
     # Reference only, empty: the plan assigns no stable operation ID to the movement exchange yet.
     Operations = @()
@@ -85,7 +85,7 @@
     # xmake's command list and the launcher's ValidateSet, compared by 'layout'.
     Commands = @{
         Xmake = 'setup', 'doctor', 'list', 'build', 'test', 'run', 'catalog', 'addons', 'check', 'check-addon',
-            'website', 'layout', 'run-history', 'upstream', 'stale'
+            'website', 'layout', 'run-history', 'upstream', 'target', 'stale'
         Launcher = 'setup', 'doctor', 'list', 'build', 'test', 'addons', 'check', 'check-addon', 'website',
             'layout', 'stale'
     }
@@ -151,7 +151,7 @@
         'game/runtime/mod.rs', 'game/runtime/addon-host/mod.rs', 'game/runtime/bindings/mod.rs',
         'game/runtime/addon-worker/src/main.rs', 'game/runtime/addon-worker/src/check.rs',
         'sdk/abi/abi.h', 'sdk/languages/csharp/Bridge.cs', 'sdk/languages/csharp/Tick.cs',
-        'sdk/languages/csharp/Egp.Managed.Sdk.csproj', 'sdk/runtimes/dotnet/reactor.c',
+        'sdk/languages/csharp/Wreck.Managed.Sdk.csproj', 'sdk/runtimes/dotnet/reactor.c',
         'sdk/runtimes/luau/adapter.cpp', 'sdk/runtimes/quickjs/adapter.c',
         'tools/workspace.ps1', 'tools/cargo.ps1', 'tools/wreckshop.ps1',
         'tools/discovery.ps1', 'tools/runs.ps1', 'tools/retention.ps1', 'tools/tests/discovery.ps1'

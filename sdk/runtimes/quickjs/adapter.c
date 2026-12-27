@@ -46,11 +46,11 @@ static void *allocate(JSMallocState *s, size_t n) {
 
 static const JSMallocFunctions allocator = { allocate, release, resize, capacity };
 
-uint32_t egp_buffer(void) {
+uint32_t wreck_buffer(void) {
     return (uint32_t)(uintptr_t)scratch;
 }
 
-uint32_t egp_load(uint32_t bytes) {
+uint32_t wreck_load(uint32_t bytes) {
     if (ctx || !bytes || bytes > SOURCE_MAX || memchr(scratch, 0, bytes)) return 0;
     JSRuntime *rt = JS_NewRuntime2(&allocator, NULL);
     if (!rt) return 0;
@@ -76,7 +76,7 @@ uint32_t egp_load(uint32_t bytes) {
     JSValue fn = JS_UNDEFINED;
     if (JS_IsFunction(c, factory)) {
         // The captured view aliases only the record in this store's static memory.
-        JSValue record = JS_NewArrayBuffer(c, scratch, sizeof(EgpRequest), NULL, NULL, 0);
+        JSValue record = JS_NewArrayBuffer(c, scratch, sizeof(WreckRequest), NULL, NULL, 0);
         if (!JS_IsException(record))
             fn = JS_Call(c, factory, JS_UNDEFINED, 1, &record);
         JS_FreeValue(c, record);
@@ -93,8 +93,8 @@ uint32_t egp_load(uint32_t bytes) {
     return 1;
 }
 
-uint32_t egp_exchange(uint32_t bytes) {
-    if (!ctx || bytes != sizeof(EgpRequest)) return 0;
+uint32_t wreck_exchange(uint32_t bytes) {
+    if (!ctx || bytes != sizeof(WreckRequest)) return 0;
     JSValue result = JS_Call(ctx, tick, JS_UNDEFINED, 0, NULL);
     if (JS_IsException(result)) {
         JS_FreeValue(ctx, JS_GetException(ctx));
@@ -102,5 +102,5 @@ uint32_t egp_exchange(uint32_t bytes) {
     }
     int ok = JS_IsBool(result) && JS_ToBool(ctx, result) == 1;
     JS_FreeValue(ctx, result);
-    return ok ? sizeof(EgpReply) : 0;
+    return ok ? sizeof(WreckReply) : 0;
 }

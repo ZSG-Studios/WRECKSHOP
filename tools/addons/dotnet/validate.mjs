@@ -21,9 +21,9 @@ const wasi = new Map(Object.entries({
     poll_oneoff: 'iiii/i', proc_exit: 'i/'
 }));
 const expected = new Map(Object.entries({
-    _initialize: '/', egp_managed_alloc: 'i/i', egp_managed_load: 'i/i',
-    egp_buffer: '/i', egp_exchange: 'i/i', egp_managed_proof: '/i',
-    egp_managed_features: '/i', egp_managed_ticks: '/i'
+    _initialize: '/', wreck_managed_alloc: 'i/i', wreck_managed_load: 'i/i',
+    wreck_buffer: '/i', wreck_exchange: 'i/i', wreck_managed_proof: '/i',
+    wreck_managed_features: '/i', wreck_managed_ticks: '/i'
 }));
 
 let pos = 8;

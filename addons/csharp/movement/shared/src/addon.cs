@@ -1,8 +1,8 @@
 using System.Collections.Generic;
-using Egp.Gameplay;
-using Egp.Managed;
+using Wreck.Gameplay;
+using Wreck.Managed;
 
-namespace Egp.Addons;
+namespace Wreck.Addons;
 
 internal sealed class GameplayAddon
 {

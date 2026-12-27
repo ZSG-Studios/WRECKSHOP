@@ -1,9 +1,9 @@
 using System;
 using System.Runtime.InteropServices;
 
-namespace Egp.Managed;
+namespace Wreck.Managed;
 
-// Linked into Egp.Addon.dll so Mono can find the entry methods in that assembly.
+// Linked into Wreck.Addon.dll so Mono can find the entry methods in that assembly.
 public static unsafe class Bridge
 {
     private const int WireBytes = 48;
@@ -11,7 +11,7 @@ public static unsafe class Bridge
     private const uint Move = 1, ReadX = 2, Contact = 4, All = Move | ReadX | Contact;
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct EgpRequest
+    private struct WreckRequest
     {
         public uint Bytes, Version, Owner, Generation, Sequence, Caps;
         public int Xmm, Dx;
@@ -19,7 +19,7 @@ public static unsafe class Bridge
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct EgpReply
+    private struct WreckReply
     {
         public uint Bytes, Version, Owner, Generation, Sequence, Actions;
         public int Dx, Xmm;
@@ -27,21 +27,21 @@ public static unsafe class Bridge
     }
 
     private static byte* wire;
-    private static global::Egp.Addons.GameplayAddon? addon;
+    private static global::Wreck.Addons.GameplayAddon? addon;
     private static uint ticks;
 
     public static int Bind(int wireAddress)
     {
         // The native guest supplies a reserved, aligned buffer in its own linear memory.
         if (wire != null || wireAddress <= 0 || (wireAddress & 3) != 0 ||
-            sizeof(EgpRequest) != WireBytes || sizeof(EgpReply) != WireBytes)
+            sizeof(WreckRequest) != WireBytes || sizeof(WreckReply) != WireBytes)
             return 0;
 
         // Check the executing Mono runtime before constructing or proving the addon.
         if (Environment.Version.Major < 11)
             return 0;
 
-        var candidate = new global::Egp.Addons.GameplayAddon();
+        var candidate = new global::Wreck.Addons.GameplayAddon();
         int generation = GC.MaxGeneration;
         int before = GC.CollectionCount(generation);
         GC.Collect(generation, GCCollectionMode.Forced, blocking: true);
@@ -64,7 +64,7 @@ public static unsafe class Bridge
             return;
 
         // Wasm is little-endian and the native wire address is four-byte aligned.
-        EgpRequest request = *(EgpRequest*)wire;
+        WreckRequest request = *(WreckRequest*)wire;
         if (!IsValid(in request))
             return;
 
@@ -77,7 +77,7 @@ public static unsafe class Bridge
             tick.Steps != nextSteps || tick.Hits != nextHits)
             return;
 
-        *(EgpReply*)wire = new EgpReply
+        *(WreckReply*)wire = new WreckReply
         {
             Bytes = WireBytes,
             Version = AbiVersion,
@@ -101,7 +101,7 @@ public static unsafe class Bridge
     public static int Features() => FeatureChecks.Run();
     public static int Ticks() => unchecked((int)ticks);
 
-    private static bool IsValid(in EgpRequest request) =>
+    private static bool IsValid(in WreckRequest request) =>
         request.Bytes == WireBytes && request.Version == AbiVersion &&
         request.Owner != 0 && request.Generation != 0 && request.Sequence != 0 &&
         (request.Caps & ~All) == 0 && request.Dx is >= -1 and <= 1 &&

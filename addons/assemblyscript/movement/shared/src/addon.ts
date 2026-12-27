@@ -1,11 +1,11 @@
 // A static region in Wasm memory keeps the exchange independent of the GC.
 const wire: usize = memory.data(64, 4);
 
-export function egp_buffer(): u32 {
+export function wreck_buffer(): u32 {
   return <u32>wire;
 }
 
-export function egp_exchange(bytes: u32): u32 {
+export function wreck_exchange(bytes: u32): u32 {
   if (bytes != 48 || load<u32>(wire) != 48 || load<u32>(wire, 4) != 2 ||
       !load<u32>(wire, 8) || !load<u32>(wire, 12) || !load<u32>(wire, 16) ||
       load<u32>(wire, 44) != 0) return 0;

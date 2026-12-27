@@ -293,8 +293,8 @@ this summary falls behind. Bring conflicts to Voice.
   shared state. Keep client, shared and server responsibilities distinct.
   Keep experiences and addons modular and independently testable.
 - Match the public C ABI across host, worker and guests. Keep movement ABI v2's
-  record layout and behavior. Use the `wreck_` prefix and retire `egp_` in one
-  change across the header, host, worker, guests and tests. Isolate stores, memory and grants. The host validates bounded
+  record layout and behavior. Use the `wreck_` prefix for every
+  public symbol. Isolate stores, memory and grants. The host validates bounded
   command batches before applying any effect and checks WESL assets before
   GPU use. Treat the eleven movement examples as fixtures. Require live
   evidence for host integration, denied permissions, stale handles, atomic

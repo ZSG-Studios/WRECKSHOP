@@ -6,11 +6,11 @@ use core::mem::size_of;
 use core::panic::PanicInfo;
 use core::ptr::{addr_of_mut, read_unaligned, write_unaligned};
 
-const EGP_ABI_VERSION: u32 = 2;
-const EGP_MOVE: u32 = 1;
-const EGP_READ_X: u32 = 2;
-const EGP_CONTACT: u32 = 4;
-const EGP_ALL: u32 = EGP_MOVE | EGP_READ_X | EGP_CONTACT;
+const WRECK_ABI_VERSION: u32 = 2;
+const WRECK_MOVE: u32 = 1;
+const WRECK_READ_X: u32 = 2;
+const WRECK_CONTACT: u32 = 4;
+const WRECK_ALL: u32 = WRECK_MOVE | WRECK_READ_X | WRECK_CONTACT;
 const WIRE_BYTES: u32 = 48;
 const CAPACITY: usize = 64;
 
@@ -58,29 +58,29 @@ fn panic(_info: &PanicInfo<'_>) -> ! {
 
 fn valid(request: &Request) -> bool {
     request.bytes == WIRE_BYTES
-        && request.version == EGP_ABI_VERSION
+        && request.version == WRECK_ABI_VERSION
         && request.owner != 0
         && request.generation != 0
         && request.sequence != 0
-        && request.caps & !EGP_ALL == 0
+        && request.caps & !WRECK_ALL == 0
         && (-1..=1).contains(&request.dx)
         && (-9000..=9000).contains(&request.x_mm)
         && request.contact <= 1
         && request.reserved == 0
         && request.hits <= request.steps
         && request.steps < u32::MAX
-        && (request.caps & EGP_MOVE != 0 || request.dx == 0)
-        && (request.caps & EGP_READ_X != 0 || request.x_mm == 0)
-        && (request.caps & EGP_CONTACT != 0 || request.contact == 0)
+        && (request.caps & WRECK_MOVE != 0 || request.dx == 0)
+        && (request.caps & WRECK_READ_X != 0 || request.x_mm == 0)
+        && (request.caps & WRECK_CONTACT != 0 || request.contact == 0)
 }
 
 #[no_mangle]
-pub extern "C" fn egp_buffer() -> u32 {
+pub extern "C" fn wreck_buffer() -> u32 {
     addr_of_mut!(SCRATCH) as u32
 }
 
 #[no_mangle]
-pub extern "C" fn egp_exchange(bytes: u32) -> u32 {
+pub extern "C" fn wreck_exchange(bytes: u32) -> u32 {
     if bytes != WIRE_BYTES {
         return 0;
     }

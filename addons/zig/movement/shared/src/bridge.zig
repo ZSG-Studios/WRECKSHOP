@@ -44,7 +44,7 @@ comptime {
         @offsetOf(Request, "x_mm") != 24 or @offsetOf(Request, "dx") != 28 or
         @offsetOf(Reply, "dx") != 24 or @offsetOf(Reply, "observed_x_mm") != 28)
     {
-        @compileError("EGP ABI record layout mismatch");
+        @compileError("WRECKSHOP ABI record layout mismatch");
     }
 }
 
@@ -63,11 +63,11 @@ fn valid(request: Request) bool {
         ((request.caps & contact_event) != 0 or request.contact == 0);
 }
 
-export fn egp_buffer() u32 {
+export fn wreck_buffer() u32 {
     return @intCast(@intFromPtr(&scratch));
 }
 
-export fn egp_exchange(bytes: u32) u32 {
+export fn wreck_exchange(bytes: u32) u32 {
     if (bytes != wire_bytes) return 0;
 
     const input: *const Request = @ptrCast(&scratch);

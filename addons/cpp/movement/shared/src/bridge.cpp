@@ -5,24 +5,24 @@
 
 namespace {
 
-alignas(EgpRequest) unsigned char scratch[EGP_CAPACITY]{};
-static_assert(sizeof(EgpRequest) <= sizeof(scratch) && sizeof(EgpReply) <= sizeof(scratch));
+alignas(WreckRequest) unsigned char scratch[WRECK_CAPACITY]{};
+static_assert(sizeof(WreckRequest) <= sizeof(scratch) && sizeof(WreckReply) <= sizeof(scratch));
 
-bool valid_request(const EgpRequest& request) {
-    return request.bytes == sizeof(EgpRequest) &&
-           request.version == EGP_ABI_VERSION &&
+bool valid_request(const WreckRequest& request) {
+    return request.bytes == sizeof(WreckRequest) &&
+           request.version == WRECK_ABI_VERSION &&
            request.owner != 0 && request.generation != 0 && request.sequence != 0 &&
-           (request.caps & ~uint32_t{EGP_ALL}) == 0 &&
+           (request.caps & ~uint32_t{WRECK_ALL}) == 0 &&
            request.dx >= -1 && request.dx <= 1 &&
            request.x_mm >= -9000 && request.x_mm <= 9000 &&
            request.contact <= 1 && request.reserved == 0 &&
            request.hits <= request.steps && request.steps != UINT32_MAX &&
-           ((request.caps & EGP_MOVE) || request.dx == 0) &&
-           ((request.caps & EGP_READ_X) || request.x_mm == 0) &&
-           ((request.caps & EGP_CONTACT) || request.contact == 0);
+           ((request.caps & WRECK_MOVE) || request.dx == 0) &&
+           ((request.caps & WRECK_READ_X) || request.x_mm == 0) &&
+           ((request.caps & WRECK_CONTACT) || request.contact == 0);
 }
 
-EgpReply make_reply(const EgpRequest& request) {
+WreckReply make_reply(const WreckRequest& request) {
     const auto tick = on_tick({
         request.dx, request.x_mm, request.contact != 0, request.steps, request.hits
     });
@@ -34,21 +34,21 @@ EgpReply make_reply(const EgpRequest& request) {
 
 } // namespace
 
-extern "C" uint32_t egp_buffer() {
+extern "C" uint32_t wreck_buffer() {
     return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(scratch));
 }
 
-extern "C" uint32_t egp_exchange(uint32_t bytes) {
-    if (bytes != sizeof(EgpRequest)) {
+extern "C" uint32_t wreck_exchange(uint32_t bytes) {
+    if (bytes != sizeof(WreckRequest)) {
         return 0;
     }
-    EgpRequest request;
+    WreckRequest request;
     __builtin_memcpy_inline(&request, scratch, sizeof(request));
     if (!valid_request(request)) {
         return 0;
     }
 
-    const EgpReply reply = make_reply(request);
+    const WreckReply reply = make_reply(request);
     __builtin_memcpy_inline(scratch, &reply, sizeof(reply));
     return sizeof(reply);
 }

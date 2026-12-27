@@ -89,18 +89,19 @@ impl Fixture {
         let memory = instance
             .get_memory(&mut store, "memory")
             .ok_or_else(|| format_err!("missing memory"))?;
-        let buffer = instance.get_typed_func::<(), u32>(&mut store, "egp_buffer")?;
-        let exchange = instance.get_typed_func::<u32, u32>(&mut store, "egp_exchange")?;
+        let buffer = instance.get_typed_func::<(), u32>(&mut store, "wreck_buffer")?;
+        let exchange = instance.get_typed_func::<u32, u32>(&mut store, "wreck_exchange")?;
         if profile != Profile::Direct {
             instance
                 .get_typed_func::<(), ()>(&mut store, "_initialize")?
                 .call(&mut store, ())?;
             let len = payload.len() as u32;
             let (address, loader) = if profile == Profile::Dotnet {
-                let alloc = instance.get_typed_func::<u32, u32>(&mut store, "egp_managed_alloc")?;
-                (alloc.call(&mut store, len)?, "egp_managed_load")
+                let alloc =
+                    instance.get_typed_func::<u32, u32>(&mut store, "wreck_managed_alloc")?;
+                (alloc.call(&mut store, len)?, "wreck_managed_load")
             } else {
-                (buffer.call(&mut store, ())?, "egp_load")
+                (buffer.call(&mut store, ())?, "wreck_load")
             };
             ensure!(address != 0, "missing payload space");
             memory.write(&mut store, address as usize, payload)?;
@@ -212,9 +213,9 @@ impl Fixture {
         if let Some(instance) = self.managed {
             // Check that rejected requests did not advance the managed counter.
             for (name, expected, fuel) in [
-                ("egp_managed_ticks", 3, 1_000_000),
-                ("egp_managed_proof", 1, 1_000_000),
-                ("egp_managed_features", 0xffff, 1_200_000_000),
+                ("wreck_managed_ticks", 3, 1_000_000),
+                ("wreck_managed_proof", 1, 1_000_000),
+                ("wreck_managed_features", 0xffff, 1_200_000_000),
             ] {
                 self.store.set_fuel(fuel)?;
                 let function = instance.get_typed_func::<(), u32>(&mut self.store, name)?;
@@ -291,8 +292,8 @@ mod tests {
         let truncated = compile(
             r#"(module
             (memory (export "memory") 1)
-            (func (export "egp_buffer") (result i32) i32.const 65473)
-            (func (export "egp_exchange") (param i32) (result i32) i32.const 0))"#,
+            (func (export "wreck_buffer") (result i32) i32.const 65473)
+            (func (export "wreck_exchange") (param i32) (result i32) i32.const 0))"#,
         );
         assert!(Fixture::open(&truncated, Profile::Direct, &[]).is_err());
     }

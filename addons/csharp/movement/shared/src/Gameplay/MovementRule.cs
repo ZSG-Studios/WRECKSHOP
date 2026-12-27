@@ -1,4 +1,4 @@
-namespace Egp.Gameplay;
+namespace Wreck.Gameplay;
 
 public abstract class MovementRule
 {

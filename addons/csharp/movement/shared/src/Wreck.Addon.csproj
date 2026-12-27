@@ -9,7 +9,7 @@
   <ItemGroup>
     <Compile Include="addon.cs;FeatureChecks.cs" />
     <Compile Include="$(ManagedSdkDirectory)/Bridge.cs" Link="Sdk/Bridge.cs" />
-    <ProjectReference Include="$(ManagedSdkDirectory)/Egp.Managed.Sdk.csproj" />
-    <ProjectReference Include="Gameplay/Egp.Gameplay.csproj" />
+    <ProjectReference Include="$(ManagedSdkDirectory)/Wreck.Managed.Sdk.csproj" />
+    <ProjectReference Include="Gameplay/Wreck.Gameplay.csproj" />
   </ItemGroup>
 </Project>

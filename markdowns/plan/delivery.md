@@ -28,9 +28,9 @@ follow the [evidence rules](acceptance.md#evidence-rules).
    Record current consumers and replacement cases under R0.
    Then make these two changes. Neither adds a check ID.
    - **Symbol prefix** ([D-15](decisions.md)). Shared starts from a passing
-     N0-REG and renames `egp_` to `wreck_` in one change across the header,
-     host, worker, guests and tests, before the 0B-REF Rust subset. Current
-     code still uses `egp_`. It passes when all guests are rebuilt, no old
+     N0-REG and moves every public symbol to `wreck_` in one change across the
+     header, host, worker, guests and tests, before the 0B-REF Rust subset. It
+     passes when all guests are rebuilt, no old
      alias remains, every worker fixture passes and the v2 records keep their
      bytes and meaning.
    - **Windows target** ([D-10](decisions.md)). Tooling & Builds starts from

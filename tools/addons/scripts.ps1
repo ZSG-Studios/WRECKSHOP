@@ -4,7 +4,7 @@ function Build-ScriptRuntime([string] $Runtime, [string] $OutputPath) {
         '--target=wasm32-wasip1', '-mexec-model=reactor', '-O3', '-DNDEBUG', '-fno-math-errno',
         '-mexception-handling', '-mllvm', '-wasm-enable-sjlj', '-mllvm', '-wasm-use-legacy-eh=false',
         '-Wl,--gc-sections,--strip-all,--export-memory,--stack-first,--max-memory=4194304',
-        '-Wl,--export=egp_buffer,--export=egp_load,--export=egp_exchange'
+        '-Wl,--export=wreck_buffer,--export=wreck_load,--export=wreck_exchange'
     )
     if ($Runtime -eq 'quickjs') {
         $qjs = $paths.quickjs
