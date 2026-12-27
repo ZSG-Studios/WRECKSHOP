@@ -75,7 +75,8 @@ if ($Command -eq 'stale') {
             $file = "$($run.FullName)/result.json"
             if (!(Test-Path -LiteralPath $file -PathType Leaf)) { Write-Output "$subject/$($run.Name) stale: no receipt"; continue }
             $receipt = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json
-            Write-Output "$subject/$($run.Name) $(Get-ReceiptState $root $inventory $receipt)"
+            $failure = if ($receipt.result -cne 'pass') { ", receipt result $($receipt.result)" }
+            Write-Output "$subject/$($run.Name) $(Get-ReceiptState $root $inventory $receipt)$failure"
         }
     }
     return
@@ -192,7 +193,8 @@ function Compare-Catalog {
     $cargo = @('run', '--quiet', '--locked', '-p', 'wreckshop')
     if ($Offline) { $cargo += '--offline' }
     $lines = @(& "$PSScriptRoot/cargo.ps1" @cargo -- --catalog)
-    if ($LASTEXITCODE -or ($lines -join "`n") -cne ($inventory.Catalog -join "`n")) {
+    if ($LASTEXITCODE) { return "results: --catalog exited with code $LASTEXITCODE" }
+    if (($lines -join "`n") -cne ($inventory.Catalog -join "`n")) {
         return "results: --catalog differs: $($lines -join ', ')"
     }
 }

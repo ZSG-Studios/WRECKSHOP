@@ -53,6 +53,7 @@ function New-Launcher([string] $Copy) {
 if ($args -contains 'run') {
     if (Test-Path "$PSScriptRoot/stub-catalog-throws") { throw 'catalog cannot start' }
     Get-Content "$PSScriptRoot/stub-catalog.txt"
+    if (Test-Path "$PSScriptRoot/stub-catalog-exit") { exit 3 }
 } elseif ($args -contains 'test') { Get-Content "$PSScriptRoot/stub-test.txt" }
 exit 0
 '@
@@ -345,6 +346,43 @@ $cases = [ordered]@{
         Set-Content -LiteralPath "$copy/.git" -Value 'gitdir: nowhere'
         try { $null = Get-DiffIdentity $copy } catch { return }
         throw 'A failing Git looked like a clean tree.' }
+    'unknown-package-language' = { param($copy, $inventory)
+        ($inventory.Packages | Where-Object Id -ceq 'movement-zig').Language = 'zog'
+        Edit-File "$copy/addons/zig/movement/addon.toml" 'language = "zig"' 'language = "zog"'
+        Assert-Findings (Compare-Inventory $copy $inventory) 'inventory: unknown language zog for package movement-zig' }
+    'layout-inputs-stale' = { param($copy, $inventory)
+        foreach ($file in $inventory.Files | Where-Object { !(Test-Path -LiteralPath "$copy/$_") }) {
+            [void][IO.Directory]::CreateDirectory((Split-Path -Parent "$copy/$file"))
+            Set-Content -LiteralPath "$copy/$file" -Value 'stand-in'
+        }
+        Invoke-Git $copy init -q
+        Invoke-Git $copy add -A
+        Invoke-Git $copy commit -q -m control
+        $paths = @(Get-LayoutInputs $inventory)
+        $inputs = Get-InputHashes $copy $paths
+        Assert-Findings (Get-ResultState $copy $inputs $paths) 'current'
+        $manifest = 'engine/wasmtime/crates/wasmtime/Cargo.toml'
+        foreach ($file in $manifest, '.cargo/config.toml', 'Cargo.lock') {
+            $original = [IO.File]::ReadAllBytes("$copy/$file")
+            if ($file -ceq $manifest) { Remove-Item -LiteralPath "$copy/$file" }
+            else { Add-Content -LiteralPath "$copy/$file" -Value '# changed' }
+            $expected = if ($file -ceq $manifest) { 'stale: engine' } else { "stale: $file" }
+            Assert-Findings (Get-ResultState $copy $inputs $paths) $expected
+            [IO.File]::WriteAllBytes("$copy/$file", $original)
+        } }
+    'stale-failed-receipt' = { param($copy)
+        New-Launcher $copy
+        Add-ToWorkerBlock $copy 'test tests::sneaky ... ignored'
+        $null = Invoke-Launcher $copy '' 'test'
+        $now = (Invoke-Launcher $copy '' 'stale').Output.Trim()
+        if ($now -cnotmatch '^workspace/test/\S+ current, receipt result fail$') { throw "failure hidden: $now" } }
+    'catalog-nonzero-exit' = { param($copy)
+        New-Launcher $copy
+        Set-Content -LiteralPath "$copy/tools/stub-catalog-exit" -Value 'x'
+        $run = Invoke-Launcher $copy 'workspace/test' 'test'
+        if (!$run.Exit -or "$($run.Receipt.error)" -cne 'results: --catalog exited with code 3') {
+            throw "unclear: $($run.Receipt.error)"
+        } }
     'unknown-addon-cli' = {
         $validation = "$root/.data/validation"
         $before = @(Get-ChildItem -LiteralPath $validation -Recurse -Directory -ErrorAction SilentlyContinue).Count
