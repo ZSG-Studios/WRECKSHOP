@@ -39,7 +39,10 @@ $anchorHash = '00220C1CAAF4F1C5D9E78A35CF7C48B5C4ABA39A979C794CCA832B5DEF6DE090'
 # D-22 retired the JavaScript and TypeScript fixtures and the QuickJS runtime. They stay gone:
 # no file in their folders, and no source names them outside the loader's refusal cases.
 $retiredFolders = 'addons/javascript/', 'addons/typescript/', 'sdk/runtimes/quickjs/'
-$retiredNames = '(?i)\b(movement-(java|type)script|quickjs)\b'
+# rquickjs and libquickjs-sys are the Rust bindings of the runtime.
+$retiredNames = '(?i)\b(movement-(java|type)script|(lib|r)?quickjs)\b'
+# Retired as languages too, so no package can bring one back under another name.
+$retiredTargets = 'javascript', 'typescript'
 $retiredNamedIn = 'game/runtime/addon-host/tests.rs', 'tools/consumers.ps1'
 # A named result stays current only if its receipt hashed at least these.
 $resultInputs = 'Cargo.lock', 'addons', 'game', 'sdk', 'tools'
@@ -343,6 +346,12 @@ function Test-Exports([string] $Root, [hashtable] $List, [string[]] $Files) {
 }
 
 function Test-Retired([string] $Root, [string[]] $Files) {
+    $catalog = "$Root/tools/addons/catalog.psd1"
+    if (Test-Path -LiteralPath $catalog) {
+        foreach ($id in (Import-PowerShellDataFile -LiteralPath $catalog).Targets.Id) {
+            if ($id -in $retiredTargets) { "consumers: retired language is back in the catalog: $id" }
+        }
+    }
     foreach ($file in $Files) {
         if ($retiredFolders.Where({ $file.StartsWith($_, [StringComparison]::OrdinalIgnoreCase) })) {
             "consumers: retired consumer is back: $file"

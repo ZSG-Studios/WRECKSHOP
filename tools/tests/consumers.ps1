@@ -270,9 +270,21 @@ $cases = [ordered]@{
             Set-Content -LiteralPath "$copy/probe.ps1" -Value "`$x = '$name'"
             Assert-Findings (Test-Retired $copy @('probe.ps1')) 'consumers: retired consumer named in probe.ps1'
         }
-        # A crate that only holds the name, and TypeScript as AssemblyScript and the website use it.
-        Set-Content -LiteralPath "$copy/probe.ps1" -Value "'rquickjs', 'typescript'"
+        foreach ($crate in 'rquickjs', 'libquickjs-sys') {
+            Set-Content -LiteralPath "$copy/probe.ps1" -Value "'$crate'"
+            Assert-Findings (Test-Retired $copy @('probe.ps1')) 'consumers: retired consumer named in probe.ps1'
+        }
+        # TypeScript as AssemblyScript and the website use it.
+        Set-Content -LiteralPath "$copy/probe.ps1" -Value "'typescript', 'quickjson'"
         Assert-Findings (Test-Retired $copy @('probe.ps1')) @() }
+    'retired-language-target' = { param($copy, $list)
+        foreach ($id in 'javascript', 'TypeScript') {
+            $catalog = "$copy/tools/addons/catalog.psd1"
+            $keep = Get-Content -LiteralPath $catalog -Raw
+            Edit-File $catalog "@{ Id = 'luau'; " "@{ Id = '$id'; Profile = 'luau' }`n        @{ Id = 'luau'; "
+            Assert-Findings (Test-Retired $copy @()) "consumers: retired language is back in the catalog: $id"
+            Set-Content -LiteralPath $catalog -Value $keep -NoNewline
+        } }
     'refusal-reason' = { param($copy, $list)
         $shell = (Get-Process -Id $PID).Path
         Assert-Findings (Test-Refusal 'x' 'bad tag' $shell @('-NoProfile', '-c', 'Write-Output "bad tag"; exit 1')) @()
