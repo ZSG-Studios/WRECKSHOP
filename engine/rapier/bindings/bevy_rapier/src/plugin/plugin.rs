@@ -137,8 +137,8 @@ where
                     .in_set(PhysicsSet::SyncBackend),
                 // Run Bevy transform propagation additionally to sync [`GlobalTransform`]
                 (
+                    bevy::transform::systems::propagate_transforms,
                     bevy::transform::systems::sync_simple_transforms,
-                    bevy::transform::systems::propagate_parent_transforms,
                 )
                     .chain()
                     .in_set(RapierTransformPropagateSet),
