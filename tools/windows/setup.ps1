@@ -1,56 +1,55 @@
-# Prepare a portable Windows GNU toolchain without modifying global Rust or PATH.
-param([string] $Zig)
+#Requires -Version 7.2
+# Provision the project-local compilers without changing system PATH or installing workloads.
+[CmdletBinding()]
+param([switch] $Offline)
 
 $ErrorActionPreference = 'Stop'
-$root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$data = Join-Path $root '.data'
-$pin = Import-PowerShellDataFile (Join-Path $PSScriptRoot 'rust.psd1')
-$id = "$($pin.Version)-$($pin.Target)"
-$rust = "$data/tools/rust/$id"
-$bin = "$data/tools/bin"
+if (!$IsWindows -or [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64') {
+    throw 'This toolchain targets Windows x64.'
+}
+. "$PSScriptRoot/archives.ps1"
+. "$PSScriptRoot/../workspace.ps1"
 $cache = "$data/cache/downloads"
-$zigPath = "$data/tools/zig.path"
-if (!$Zig -and (Test-Path -LiteralPath $zigPath)) {
-    $Zig = (Get-Content -LiteralPath $zigPath -Raw).Trim()
-}
-if (!$Zig) { $Zig = (Get-Command zig.exe -ErrorAction Stop).Source }
-$Zig = (Resolve-Path -LiteralPath $Zig).Path
-if ((Split-Path -Leaf $Zig) -ne 'zig.exe' -or
-    !(Test-Path -LiteralPath (Join-Path (Split-Path -Parent $Zig) 'lib/std/std.zig'))) {
-    throw 'Specify -Zig with the path to zig.exe in an unpacked Zig distribution.'
-}
+$bin = "$data/tools/bin"
+foreach ($dir in $bin, $cache) { [void][IO.Directory]::CreateDirectory($dir) }
 
-foreach ($dir in $rust,$bin,$cache,"$data/tmp") {
-    [IO.Directory]::CreateDirectory($dir) | Out-Null
-}
-$previous = @($env:TEMP, $env:TMP, $env:TMPDIR)
-try {
-    $env:TEMP = $env:TMP = $env:TMPDIR = "$data/tmp"
+Invoke-InWorkspace {
+    $id = "$($pin.Version)-$($pin.Target)"
+    $probes = @{
+        cargo = 'bin/cargo.exe'
+        rustfmt = 'bin/rustfmt.exe'
+        rustc = 'bin/rustc.exe'
+        'rust-mingw' = "lib/rustlib/$($pin.Target)/lib/self-contained/libstdc++.a"
+        'rust-std' = "lib/rustlib/$($pin.Target)/lib/libstd-*.rlib"
+        'wasm-std' = 'lib/rustlib/wasm32-unknown-unknown/lib/libcore-*.rlib'
+    }
     foreach ($name in $pin.Components.Keys) {
         $base = "$name-$id"
-        $archive = "$cache/$base.tar.xz"
-        if (!(Test-Path -LiteralPath $archive)) {
-            $url = "https://static.rust-lang.org/dist/$($pin.Date)/$base.tar.xz"
-            & curl.exe --fail --location --proto '=https' --show-error --silent --retry 2 --output $archive $url
-            if ($LASTEXITCODE) { throw "Download failed for $name" }
-        }
-        if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $pin.Components[$name]) {
-            throw "Checksum mismatch for $archive"
-        }
         $component = if ($name -eq 'rust-std') { "rust-std-$($pin.Target)" } else { $name }
-        & tar.exe -xf $archive -C $rust --strip-components 2 "$base/$component"
-        if ($LASTEXITCODE) { throw "Extraction failed for $name" }
+        if ($name -eq 'rustfmt') { $component = 'rustfmt-preview' }
+        if ($name -eq 'wasm-std') {
+            $base = "rust-std-$($pin.Version)-wasm32-unknown-unknown"
+            $component = 'rust-std-wasm32-unknown-unknown'
+        }
+        $url = "https://static.rust-lang.org/dist/$($pin.Date)/$base.tar.xz"
+        Install-ToolArchive $name $url $pin.Components[$name] $rust $probes[$name] 2 "$base/$component"
+    }
+    foreach ($name in ($packages.Keys | Sort-Object)) {
+        $p = $packages[$name]
+        Install-ToolArchive $name $p.Url $p.Hash $paths[$name] $p.Probe $p.Strip -FileName $p.FileName
     }
 
-    $rustc = "$rust/bin/rustc.exe"
-    & $rustc --edition 2024 (Join-Path $PSScriptRoot 'zig.rs') -o "$bin/dlltool.exe"
-    if ($LASTEXITCODE) { throw 'Cannot compile the native tool launcher.' }
-    foreach ($name in 'zig-cc','zig-cxx','zig-ar') {
-        Copy-Item -LiteralPath "$bin/dlltool.exe" -Destination "$bin/$name.exe" -Force
+    $shim = Join-Path $PSScriptRoot 'zig.rs'
+    $stamp = "$bin/.launcher"
+    $key = "$id-$((Get-FileHash -LiteralPath $shim).Hash)"
+    $names = 'dlltool','zig-cc','zig-cxx','zig-ar'
+    $missing = $names | Where-Object { !(Test-Path -LiteralPath "$bin/$_.exe") }
+    if ($missing -or !(Test-Path -LiteralPath $stamp) -or (Get-Content -LiteralPath $stamp -Raw) -ne $key) {
+        Invoke-Compiler "$rust/bin/rustc.exe" --edition 2024 $shim -o "$bin/dlltool.exe"
+        foreach ($name in $names[1..3]) {
+            Copy-Item -LiteralPath "$bin/dlltool.exe" -Destination "$bin/$name.exe" -Force
+        }
+        [IO.File]::WriteAllText($stamp, $key)
     }
-    [IO.File]::WriteAllText($zigPath, $Zig, [Text.UTF8Encoding]::new($false))
-    & $rustc -V
-    & "$rust/bin/cargo.exe" -V
-} finally {
-    $env:TEMP, $env:TMP, $env:TMPDIR = $previous
+    Write-Host 'Windows toolchain ready under .data/tools.'
 }
