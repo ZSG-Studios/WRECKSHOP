@@ -119,6 +119,7 @@
             'runtime::startup::tests::a_task_in_each_global_pool_is_found'
             'runtime::startup::tests::an_unfinished_worker_task_is_found'
             'runtime::startup::tests::an_unfinished_main_thread_task_is_found'
+            'runtime::startup::tests::an_unfinished_task_tied_to_a_worker_is_found'
             'runtime::startup::tests::a_task_that_ends_within_the_limit_passes'
         )
         wreckshop_worker = @(

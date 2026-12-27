@@ -1,7 +1,8 @@
+// Modified by WRECKSHOP. See markdowns/upstreams.md for the local changes.
 use core::marker::PhantomData;
 use std::thread::{self, ThreadId};
 
-use crate::executor::Executor;
+use crate::executor::{count_thread_task, Executor};
 use async_task::Task;
 use futures_lite::Future;
 
@@ -66,7 +67,7 @@ impl<'task> ThreadExecutor<'task> {
         &self,
         future: impl Future<Output = T> + Send + 'task,
     ) -> Task<T> {
-        self.executor.spawn(future)
+        self.executor.spawn(count_thread_task(future))
     }
 
     /// Gets the [`ThreadExecutorTicker`] for this executor.

@@ -603,9 +603,16 @@ impl TaskPool {
         Self::LOCAL_EXECUTOR.with(f)
     }
 
-    /// Whether neither this pool nor the current thread has an unfinished task.
+    /// Whether this pool has no unfinished task. [`TaskPool::thread_tasks`] counts those
+    /// that only one thread can run.
     pub fn is_idle(&self) -> bool {
-        self.executor.is_empty() && Self::LOCAL_EXECUTOR.with(|executor| executor.is_empty())
+        self.executor.is_empty()
+    }
+
+    /// Unfinished tasks that only one thread can run, over all threads of the process. They
+    /// come from [`TaskPool::spawn_local`], [`ThreadExecutor::spawn`] or a running [`Scope`].
+    pub fn thread_tasks() -> usize {
+        crate::executor::THREAD_TASKS.load(core::sync::atomic::Ordering::Acquire)
     }
 }
 
