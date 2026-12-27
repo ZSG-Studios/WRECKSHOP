@@ -1,4 +1,4 @@
-# Import libraries and installed-file records for the Rust toolchain and the Zig shims.
+# Import libraries, and installation and file records for every pinned tool.
 
 # Quoted flags stay out of Invoke-Compiler's own parameters.
 # Make lib<name>.a from the pinned Zig's own definition of that Windows library.
@@ -15,19 +15,27 @@ function New-ImportLibrary([string] $Name, [string] $Destination) {
     Invoke-Compiler "$($paths.zig)/zig.exe" dlltool -m i386:x86-64 -d $source -l $library
 }
 
-# "<hash>  <path>" for every program and library under a folder.
+# The hash of every file under a folder, hidden ones included. A link maps to 'link' and is not entered.
 function Get-ToolFiles([string] $Folder) {
-    Get-ChildItem -LiteralPath $Folder -Recurse -File |
-        Where-Object Extension -in '.exe','.dll','.a','.lib','.o','.rlib' |
-        ForEach-Object {
-            $path = [IO.Path]::GetRelativePath($Folder, $_.FullName).Replace('\', '/')
-            "$((Get-FileHash -LiteralPath $_.FullName).Hash)  $path"
-        } | Sort-Object -CaseSensitive
+    $files = @{}
+    foreach ($item in @(Get-Item -LiteralPath $Folder -Force) + @(Get-ChildItem -LiteralPath $Folder -Recurse -Force)) {
+        $path = [IO.Path]::GetRelativePath($Folder, $item.FullName).Replace('\', '/')
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { $files[$path] = 'link' }
+        elseif (!$item.PSIsContainer -and $path -ne '.record') {
+            $stream = [IO.File]::OpenRead($item.FullName)
+            try { $files[$path] = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)) }
+            finally { $stream.Dispose() }
+        }
+    }
+    return $files
 }
 
-# The first line names the pins that produced the files.
+# The first line names the pins that produced the files. Each other line is "<hash>  <path>".
 function Write-ToolRecord([string] $Folder, [string] $Pins) {
-    [IO.File]::WriteAllLines("$Folder/.record", [string[]](@($Pins) + @(Get-ToolFiles $Folder)))
+    $files = Get-ToolFiles $Folder
+    $paths = @($files.Keys | Sort-Object)
+    foreach ($path in $paths) { if ($files[$path] -eq 'link') { throw "refused link $Folder/$path" } }
+    [IO.File]::WriteAllLines("$Folder/.record", [string[]](@($Pins) + @($paths | ForEach-Object { "$($files[$_])  $_" })))
 }
 
 # One line for each difference between a folder and its record. No output means it is intact.
@@ -38,14 +46,44 @@ function Compare-ToolRecord([string] $Folder, [string] $Pins) {
     if ($recorded[0] -cne $Pins) { return "$Folder was installed from other pins" }
     $before = @{}
     foreach ($line in $recorded | Select-Object -Skip 1) { $before[$line.Substring(66)] = $line.Substring(0, 64) }
-    foreach ($line in Get-ToolFiles $Folder) {
-        $path = $line.Substring(66)
-        if (!$before.ContainsKey($path)) { "unexpected file $Folder/$path" }
-        elseif ($before[$path] -cne $line.Substring(0, 64)) { "changed file $Folder/$path" }
-        $before.Remove($path)
+    $files = Get-ToolFiles $Folder
+    foreach ($path in $files.Keys) {
+        if ($files[$path] -eq 'link') { "refused link $Folder/$path" }
+        elseif (!$before.ContainsKey($path)) { "unexpected file $Folder/$path" }
+        elseif ($before[$path] -cne $files[$path]) { "changed file $Folder/$path" }
     }
-    foreach ($path in $before.Keys) { "missing file $Folder/$path" }
+    foreach ($path in $before.Keys) { if (!$files.ContainsKey($path)) { "missing file $Folder/$path" } }
 }
+
+# Every pinned tool installs through here. A folder under its final name is complete and recorded.
+# Any difference is printed and the folder replaced. A failed install keeps the previous folder.
+function Install-ToolFolder([string] $Folder, [string] $Pins, [scriptblock] $Install) {
+    $findings = @(Compare-ToolRecord $Folder $Pins)
+    if (!$findings) { return }
+    $findings | Select-Object -First 20 | Out-Host
+    if ($findings.Count -gt 20) { Write-Host "$($findings.Count - 20) more differences in $Folder" }
+    $partial = "$Folder.partial"
+    $replaced = "$Folder.replaced"
+    foreach ($leftover in $partial, $replaced) {
+        if (Test-Path -LiteralPath $leftover) { Remove-Item -LiteralPath $leftover -Recurse -Force }
+    }
+    [void][IO.Directory]::CreateDirectory($partial)
+    & $Install $partial
+    Write-ToolRecord $partial $Pins
+    if (Test-Path -LiteralPath $Folder) { [IO.Directory]::Move($Folder, $replaced) }
+    [IO.Directory]::Move($partial, $Folder)
+    if (Test-Path -LiteralPath $replaced) { Remove-Item -LiteralPath $replaced -Recurse -Force }
+}
+
+function Install-ToolPackage([string] $Name) {
+    $package = $packages[$Name]
+    Install-ToolFolder $paths[$Name] (Get-PackagePins $Name) {
+        param($destination)
+        Install-ToolArchive $Name $package.Url $package.Hash $destination $package.Probe $package.Strip -FileName $package.FileName
+    }
+}
+
+function Get-PackagePins([string] $Name) { "$($packages[$Name].Hash) $($packages[$Name].Strip)" }
 
 function Get-RustPins {
     $hashes = $pin.Components.Keys | Sort-Object | ForEach-Object { "$_=$($pin.Components[$_])" }
@@ -56,8 +94,9 @@ function Get-ShimPins {
     "$($pin.Version)-$($pin.Target) $((Get-FileHash -LiteralPath "$PSScriptRoot/zig.rs").Hash)"
 }
 
-# Every difference between the installed toolchain and what setup recorded.
+# Every difference between the installed tools and what setup recorded.
 function Get-ToolchainFindings {
     Compare-ToolRecord $rust (Get-RustPins)
     Compare-ToolRecord "$data/tools/bin" (Get-ShimPins)
+    foreach ($name in $packages.Keys | Sort-Object) { Compare-ToolRecord $paths[$name] (Get-PackagePins $name) }
 }

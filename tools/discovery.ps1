@@ -395,6 +395,13 @@ function Get-LayoutInputs([hashtable] $Inventory) {
     'Cargo.toml', 'tools', 'game', 'addons', 'experiences', 'sdk', 'markdowns/plan/delivery.md'
 }
 
+# The target check reads every source file outside engine/ and the programs built from all of them.
+function Get-TargetInputs([string] $Root) {
+    Get-WorkspaceInputs
+    'documents', 'editor', 'markdowns', 'sdk', 'tools', 'xmake.lua'
+    git -C $Root ls-files website
+}
+
 # Compares one stored receipt with the checkout.
 function Get-ReceiptState([string] $Root, [hashtable] $Inventory, $Receipt) {
     $inputs = @{}

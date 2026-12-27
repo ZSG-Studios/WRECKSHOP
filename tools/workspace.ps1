@@ -38,6 +38,7 @@ function Invoke-InWorkspace([scriptblock] $Action, [switch] $TestAssets) {
             ZIG_LIB_DIR = "$($paths.zig)/lib"
             ZIG_GLOBAL_CACHE_DIR = "$data/cache/zig/global"
             ZIG_LOCAL_CACHE_DIR = "$data/cache/zig/local"
+            CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER = "$rust/lib/rustlib/$($pin.Target)/bin/rust-lld.exe"
             CC_x86_64_pc_windows_gnullvm = "$data/tools/bin/zig-cc.exe"
             CXX_x86_64_pc_windows_gnullvm = "$data/tools/bin/zig-cxx.exe"
             AR_x86_64_pc_windows_gnullvm = "$data/tools/bin/zig-ar.exe"
@@ -60,6 +61,12 @@ function Invoke-InWorkspace([scriptblock] $Action, [switch] $TestAssets) {
             NUGET_PLUGINS_CACHE_PATH = "$data/cache/nuget/plugins"
             NUGET_SCRATCH = "$data/tmp"
         }
+        # Cargo and the cc crate read these before the pinned tools, flags and target.
+        $overrides = '^(RUSTC|RUSTFLAGS$|CARGO_ENCODED_RUSTFLAGS$|CARGO_BUILD_(RUST|TARGET)|CARGO_TARGET_X86|' +
+            '((HOST|TARGET)_)?(CC|CXX|AR|RANLIB|CFLAGS|CXXFLAGS|ARFLAGS|RANLIBFLAGS)(_|$))'
+        foreach ($name in [Environment]::GetEnvironmentVariables().Keys -match $overrides) {
+            if (!$environment.ContainsKey($name)) { $environment[$name] = $null }
+        }
     }
     if ($TestAssets) {
         if (!$testAssetsPath) {
@@ -74,7 +81,7 @@ function Invoke-InWorkspace([scriptblock] $Action, [switch] $TestAssets) {
     try {
         foreach ($name in $environment.Keys) {
             $previous[$name] = [Environment]::GetEnvironmentVariable($name)
-            [Environment]::SetEnvironmentVariable($name, $environment[$name], 'Process')
+            [Environment]::SetEnvironmentVariable($name, ($environment[$name] ?? [NullString]::Value), 'Process')
         }
         & $Action
     } finally {

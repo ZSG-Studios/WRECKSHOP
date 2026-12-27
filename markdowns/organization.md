@@ -343,6 +343,7 @@ receipt.
 | --- | --- | --- | --- |
 | N0 | Tooling & Builds | `workspace/baseline` (planned) | Existing `doctor`, `upstream`, `layout`, `build`, `test` and `check` through `.\tools\xmake.ps1` |
 | N0-REG | Testing & Validation | `workspace/discovery` | `.\tools\xmake.ps1 layout` |
+| Windows LLVM target | Tooling & Builds | `workspace/target` | `.\tools\xmake.ps1 target`, after a build |
 | R0 | Testing & Validation | `workspace/consumers` (planned) | `.\tools\xmake.ps1 consumers` (planned) |
 | 0A | Engine | `game/platform/world` (planned) | `.\tools\xmake.ps1 world` (planned), building with `-p wreckshop-world` alone |
 | CORE-00 | Addons & Experiences | `experiences/blank/startup` (planned) | `.\tools\xmake.ps1 startup blank` (planned) |

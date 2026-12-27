@@ -40,33 +40,16 @@ function Install-Rust([string] $Destination) {
 }
 
 Invoke-InWorkspace {
-    foreach ($name in ($packages.Keys | Sort-Object)) {
-        $p = $packages[$name]
-        Install-ToolArchive $name $p.Url $p.Hash $paths[$name] $p.Probe $p.Strip -FileName $p.FileName
-    }
-
-    # A folder under its final name is complete and recorded. An interrupted install starts over.
-    if (!(Test-Path -LiteralPath $rust)) {
-        $partial = "$rust.partial"
-        if (Test-Path -LiteralPath $partial) { Remove-Item -LiteralPath $partial -Recurse -Force }
-        Install-Rust $partial
-        Write-ToolRecord $partial (Get-RustPins)
-        [IO.Directory]::Move($partial, $rust)
-    }
-    $findings = @(Compare-ToolRecord $rust (Get-RustPins))
-    if ($findings) { throw "$($findings -join "`n")`nRemove $rust and run setup again." }
-
-    if (Compare-ToolRecord $bin (Get-ShimPins)) {
-        if (Test-Path -LiteralPath $bin) { Remove-Item -LiteralPath $bin -Recurse -Force }
-        [void][IO.Directory]::CreateDirectory($bin)
+    foreach ($name in $packages.Keys | Sort-Object) { Install-ToolPackage $name }
+    Install-ToolFolder $rust (Get-RustPins) { param($folder) Install-Rust $folder }
+    Install-ToolFolder $bin (Get-ShimPins) {
+        param($folder)
         # Cargo's settings do not reach a direct rustc call, so name the linker here too.
-        $linker = "$rust/lib/rustlib/$($pin.Target)/bin/rust-lld.exe"
-        Invoke-Compiler "$rust/bin/rustc.exe" --edition 2024 -C "linker=$linker" -C link-self-contained=yes `
-            "$PSScriptRoot/zig.rs" -o "$bin/zig-cc.exe"
+        Invoke-Compiler "$rust/bin/rustc.exe" --edition 2024 -C "linker=$env:CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER" `
+            -C link-self-contained=yes "$PSScriptRoot/zig.rs" -o "$folder/zig-cc.exe"
         foreach ($name in 'zig-cxx','zig-ar') {
-            Copy-Item -LiteralPath "$bin/zig-cc.exe" -Destination "$bin/$name.exe"
+            Copy-Item -LiteralPath "$folder/zig-cc.exe" -Destination "$folder/$name.exe"
         }
-        Write-ToolRecord $bin (Get-ShimPins)
     }
     Write-Host 'Windows toolchain ready under .data/tools.'
 }

@@ -22,13 +22,13 @@ function Get-SourceFindings([string] $Tree, [string[]] $Files) {
     }
 }
 
-# A leftover toolchain folder, or a target setting inside the workspace environment.
-function Get-InstallFindings([string] $Tools, [string[]] $Settings) {
-    foreach ($folder in Get-ChildItem -Path "$Tools/rust/*" -Directory) {
-        if ($folder.Name -match $names.Rejected) { "install: $($folder.Name)" }
-    }
-    foreach ($file in Get-ChildItem -Path "$Tools/bin/*" -File) {
-        if ($file.Name -match $names.Rejected) { "install: bin/$($file.Name)" }
+# A leftover toolchain folder, shim or archive, or a target setting inside the workspace environment.
+function Get-InstallFindings([string] $Data, [string[]] $Settings) {
+    foreach ($folder in 'tools/rust', 'tools/bin', 'cache/downloads') {
+        foreach ($item in Get-ChildItem -LiteralPath "$Data/$folder" -Force) {
+            $name = $item.Name -replace '^rust-mingw-'
+            if ($name -match $names.Rejected) { "install: $folder/$($item.Name)" }
+        }
     }
     foreach ($name in $Settings) { if ($name -match $names.Rejected) { "setting: $name" } }
 }
@@ -40,27 +40,31 @@ function Get-GraphFindings([string[]] $Tree) {
     foreach ($name in $names.Packages) { if ($name -cin $resolved) { "graph: $name" } }
 }
 
+# Library names from the import table, then from the delay-import table.
 function Get-ProgramImports([Reflection.PortableExecutable.PEReader] $Reader) {
-    $imports = $Reader.PEHeaders.PEHeader.ImportTableDirectory
-    if (!$imports.Size) { return }
-    $table = $Reader.GetSectionData($imports.RelativeVirtualAddress).GetReader()
-    while ($true) {
-        $entry = 1..5 | ForEach-Object { $table.ReadInt32() }
-        if (!$entry[3]) { return }
-        $text = $Reader.GetSectionData($entry[3]).GetReader()
-        $name = while ($byte = $text.ReadByte()) { [char]$byte }
-        -join $name
+    $header = $Reader.PEHeaders.PEHeader
+    foreach ($table in @($header.ImportTableDirectory, 5, 3), @($header.DelayImportTableDirectory, 8, 1)) {
+        $directory, $fields, $nameField = $table
+        if (!$directory.Size) { continue }
+        $entries = $Reader.GetSectionData($directory.RelativeVirtualAddress).GetReader()
+        while ($true) {
+            $entry = 1..$fields | ForEach-Object { $entries.ReadInt32() }
+            if (!$entry[$nameField]) { break }
+            $text = $Reader.GetSectionData($entry[$nameField]).GetReader()
+            $name = while ($byte = $text.ReadByte()) { [char]$byte }
+            -join $name
+        }
     }
 }
 
-# GNU or Microsoft C++ runtimes, unshipped LLVM runtimes and lost memory protections.
+# GNU or Microsoft runtimes, unshipped LLVM runtimes, another C runtime and lost memory protections.
 function Get-ProgramFindings([string] $Path) {
     $reader = [Reflection.PortableExecutable.PEReader]::new([IO.File]::OpenRead($Path))
     try {
         $file = [IO.Path]::GetFileName($Path)
         $imports = @(Get-ProgramImports $reader)
-        if (!$imports) { "program: $file has no imports" }
         foreach ($library in $imports) { if ($library -match $names.Libraries) { "program: $file imports $library" } }
+        if (!($imports -match $names.Runtime)) { "program: $file does not import the Universal C Runtime" }
         # Address randomization, high-entropy addresses and no-execute.
         $flags = [int]$reader.PEHeaders.PEHeader.DllCharacteristics
         if (($flags -band 0x160) -ne 0x160) { "program: $file has header flags 0x$($flags.ToString('x'))" }

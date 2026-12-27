@@ -62,6 +62,9 @@
         @{ Id = 'movement-abi-v2'; State = 'current'; Runner = 'worker'; Abi = 2; Cases = @('shared-worker-fixture') }
         # Negative controls run by 'layout' (tools/tests/discovery.ps1).
         @{ Id = 'discovery'; State = 'current'; Runner = 'script'; Cases = @('positive-control', 'extra-member-undeclared', 'extra-member-declared', 'missing-member', 'package-moved-declared', 'package-moved-undeclared', 'second-suite-declared', 'second-suite-undeclared', 'unknown-suite', 'missing-suite', 'missing-source', 'omitted-language', 'duplicate-package', 'duplicate-case', 'unreadable-manifest', 'changed-experience', 'pending-member-early', 'unknown-addon-cli', 'member-single-quoted', 'member-path-dependency', 'member-renamed', 'empty-source', 'validation-extra-key', 'extra-source', 'extra-tests-file', 'duplicate-record', 'commands-drift', 'checks-drift', 'test-expected-run', 'test-listed-should-panic', 'test-ignored-extra', 'test-should-panic-extra', 'test-doc-extra', 'test-shared-name', 'test-total-mismatch', 'catalog-step-failure', 'receipt-missing-tool', 'check-missing-target', 'stale-report', 'diff-unicode-name', 'diff-git-failure', 'result-duplicate', 'result-missing', 'result-unexpected', 'result-none', 'changed-package-input', 'changed-shared-input', 'unrelated-change', 'runtime-key-refresh') }
+        # S0-4, tools/tests/target.ps1. The first suite needs no toolchain, the second a finished build.
+        @{ Id = 'target-source'; State = 'current'; Runner = 'script'; Cases = @('source-names', 'gnu-linker-table', 'gnu-pin', 'gnu-variable', 'unused-exception', 'leftover-install', 'gnu-graph', 'record-intact', 'record-other-pins', 'record-missing-folder', 'record-changed-byte', 'record-deleted-file', 'record-extra-script', 'record-extra-metadata', 'record-hidden-file', 'record-link', 'install-replaces-unrecorded', 'install-keeps-old-on-failure', 'inherited-settings', 'program-intact', 'program-no-high-entropy', 'program-no-randomization', 'program-no-execute-lost', 'program-gnu-runtime', 'program-stale-gnu-build', 'program-microsoft-runtime') }
+        @{ Id = 'target-installed'; State = 'current'; Runner = 'script'; Cases = @('installed-files', 'installed-names', 'compiler-host', 'graph', 'graph-steam', 'program-host', 'program-worker') }
         # CORE-00: 16 pass, 18 refused, 3 controls. S0-8 and S0-7-protections.
         @{ Id = 'startup'; State = 'pending'; Check = 'CORE-00'; Runner = 'startup'
            Pass = @('blank', 'catalog-list', 'catalog-movement', 'catalog-movement-rust', 'catalog-movement-c', 'catalog-movement-cpp', 'catalog-movement-zig', 'catalog-movement-odin', 'catalog-movement-c3', 'catalog-movement-assemblyscript', 'catalog-movement-csharp', 'catalog-movement-luau', 'catalog-movement-javascript', 'catalog-movement-typescript', 'catalog-elsewhere', 'manifest-at-limit')
@@ -85,9 +88,9 @@
     # xmake's command list and the launcher's ValidateSet, compared by 'layout'.
     Commands = @{
         Xmake = 'setup', 'doctor', 'list', 'build', 'test', 'run', 'catalog', 'addons', 'check', 'check-addon',
-            'website', 'layout', 'run-history', 'upstream', 'stale'
+            'website', 'layout', 'target', 'run-history', 'upstream', 'stale'
         Launcher = 'setup', 'doctor', 'list', 'build', 'test', 'addons', 'check', 'check-addon', 'website',
-            'layout', 'stale'
+            'layout', 'target', 'stale'
     }
 
     # Keyed by the test binary Cargo names; a repeated name must run that many times.
@@ -131,6 +134,7 @@
         @{ Id = 'game/runtime/addon-worker/build'; State = 'current' }
         @{ Id = 'website/build';                   State = 'current' }
         @{ Id = 'workspace/discovery';             State = 'current'; Check = 'N0-REG' }
+        @{ Id = 'workspace/target';                State = 'current' }
         @{ Id = 'workspace/baseline';              State = 'pending'; Check = 'N0' }
         @{ Id = 'workspace/consumers';             State = 'pending'; Check = 'R0' }
         @{ Id = 'game/platform/world';             State = 'pending'; Check = '0A' }
@@ -154,7 +158,8 @@
         'sdk/languages/csharp/Egp.Managed.Sdk.csproj', 'sdk/runtimes/dotnet/reactor.c',
         'sdk/runtimes/luau/adapter.cpp', 'sdk/runtimes/quickjs/adapter.c',
         'tools/workspace.ps1', 'tools/cargo.ps1', 'tools/wreckshop.ps1',
-        'tools/discovery.ps1', 'tools/runs.ps1', 'tools/retention.ps1', 'tools/tests/discovery.ps1'
+        'tools/discovery.ps1', 'tools/runs.ps1', 'tools/retention.ps1', 'tools/tests/discovery.ps1',
+        'tools/tests/target.ps1', 'tools/windows/target.ps1', 'tools/windows/toolchain.ps1'
     )
 
     # Compared with delivery.md "Qualification order". All open: listing a check claims no result.

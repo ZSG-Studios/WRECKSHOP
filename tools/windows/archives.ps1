@@ -1,4 +1,4 @@
-# Archive hashes cover the exact downloaded bytes. A completed extraction has a per-package receipt.
+# Archive hashes cover the exact downloaded bytes. toolchain.ps1 records the extracted files.
 function Install-ToolArchive {
     param(
         [string] $Name, [string] $Url, [string] $Hash, [string] $Destination,
@@ -6,11 +6,7 @@ function Install-ToolArchive {
     )
     if (!$FileName) { $FileName = [IO.Path]::GetFileName(([Uri]$Url).AbsolutePath) }
     $archive = Join-Path $cache $FileName
-    $receipt = Join-Path $Destination ".installed-$Name"
     $required = Join-Path $Destination $Probe
-    if ((Test-Path -LiteralPath $receipt) -and (Test-Path -Path $required) -and
-        (Get-Content -LiteralPath $receipt -Raw).Trim() -eq $Hash) { return }
-
     $algorithm = switch ($Hash.Length) { 64 { 'SHA256' } 128 { 'SHA512' } default { throw "Missing digest for $Name" } }
     if (!(Test-Path -LiteralPath $archive)) {
         if ($Offline) { throw "Missing offline archive $FileName" }
@@ -31,5 +27,4 @@ function Install-ToolArchive {
     if ($Member) { $options += $Member }
     & "$env:SystemRoot/System32/tar.exe" @options
     if ($LASTEXITCODE -or !(Test-Path -Path $required)) { throw "Extraction failed for $Name ($required)" }
-    [IO.File]::WriteAllText($receipt, $Hash)
 }

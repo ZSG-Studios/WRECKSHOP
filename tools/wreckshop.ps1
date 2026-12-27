@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('setup','doctor','list','build','test','addons','check','check-addon','website','layout','stale')]
+    [ValidateSet('setup','doctor','list','build','test','addons','check','check-addon','website','layout','target','stale')]
     [string] $Command = 'list',
     [Parameter(Position = 1)]
     [string] $Addon,
@@ -20,7 +20,7 @@ param(
 $ErrorActionPreference = 'Stop'
 if ($Command -in 'setup','doctor','list' -and
     ($PSBoundParameters.ContainsKey('KeepRuns') -or $PSBoundParameters.ContainsKey('RunLabel'))) {
-    throw '-KeepRuns and -RunLabel apply to build, test, addons, check, check-addon, website or layout.'
+    throw '-KeepRuns and -RunLabel apply to build, test, addons, check, check-addon, website, layout or target.'
 }
 $launcherInvocation = @('tools/wreckshop.ps1', $Command)
 if ($Steam) {
@@ -81,17 +81,10 @@ if ($Command -eq 'stale') {
     return
 }
 if ($Command -eq 'doctor') {
+    . "$PSScriptRoot/windows/toolchain.ps1"
     Invoke-InWorkspace {
-        foreach ($name in $packages.Keys) {
-            $path = Join-Path $paths[$name] $packages[$name].Probe
-            if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing $name. Run setup." }
-        }
-        foreach ($file in 'bin/rustc.exe','bin/cargo.exe','bin/rustfmt.exe','lib/rustlib/wasm32-unknown-unknown/lib/libcore-*.rlib') {
-            if (!(Test-Path -Path "$rust/$file")) { throw "Missing Rust component $file. Run setup." }
-        }
-        foreach ($tool in 'dlltool','zig-cc','zig-cxx','zig-ar') {
-            if (!(Test-Path -LiteralPath "$data/tools/bin/$tool.exe")) { throw "Missing $tool. Run setup." }
-        }
+        $findings = @(Get-ToolchainFindings)
+        if ($findings) { throw "$($findings -join "`n")`nRun setup." }
         Invoke-Compiler "$rust/bin/rustc.exe" --version
         Invoke-Compiler "$rust/bin/cargo.exe" --version
         Invoke-Compiler "$($paths.wasi)/bin/clang.exe" --version
@@ -239,22 +232,35 @@ $sourceIdentity = [ordered]@{
 }
 Write-Host "WRECKSHOP $Command run $runId"
 
-if ($Command -eq 'layout') {
-    $paths = Get-RunPaths 'workspace/discovery'
-    $receipt = New-RunReceipt 'workspace/discovery' $launcherInvocation
-    $receipt.build.role = 'source checks'
+if ($Command -in 'layout','target') {
+    $paths = Get-RunPaths $subjects
+    $receipt = New-RunReceipt $subjects $launcherInvocation
+    if ($Command -eq 'layout') {
+        $scripts = 'layout', 'discovery'
+        $suites = 'discovery'
+        $receipt.build.role = 'source checks'
+        $receipt.build.artifacts = 'missing: this command builds nothing'
+    } else {
+        $scripts = 'target'
+        $suites = 'target-source', 'target-installed'
+        $receipt.build.role = 'checks of the installed tools and the last build'
+        $receipt.build.artifacts = [ordered]@{}
+        foreach ($name in 'wreckshop', 'wreckshop-worker') {
+            $receipt.build.artifacts[$name] = Get-ArtifactHash "$data/build/debug/$name.exe"
+        }
+    }
     $receipt.build.compiler = 'missing: this command compiles nothing'
     $receipt.build.linker = 'missing: this command links nothing'
-    $receipt.build.artifacts = 'missing: this command builds nothing'
     [void][IO.Directory]::CreateDirectory($paths.logs)
     $log = "$($paths.logs)/validation.log"
-    $expected = @(($inventory.Suites | Where-Object Id -ceq 'discovery').Cases)
+    $expected = @($inventory.Suites | Where-Object Id -cin $suites | ForEach-Object Cases)
     $executed = @()
     try {
-        $receipt.inputPaths = @(Get-LayoutInputs $inventory)
+        $receipt.inputPaths = @(if ($Command -eq 'layout') { Get-LayoutInputs $inventory } else { Get-TargetInputs $root })
         $receipt.inputs = Get-InputHashes $root $receipt.inputPaths
-        & "$PSScriptRoot/tests/layout.ps1" *>&1 | Tee-Object -FilePath $log | Out-Host
-        & "$PSScriptRoot/tests/discovery.ps1" *>&1 | Tee-Object -FilePath $log -Append | Out-Host
+        foreach ($script in $scripts) {
+            & "$PSScriptRoot/tests/$script.ps1" *>&1 | Tee-Object -FilePath $log -Append | Out-Host
+        }
         $executed = @(Select-String -LiteralPath $log -CaseSensitive -Pattern '^(?:PASS|FAIL) (\S+)$' |
             ForEach-Object { $_.Matches[0].Value.Split(' ')[1] })
         $passed = @(Select-String -LiteralPath $log -CaseSensitive -Pattern '^PASS (\S+)$')
@@ -263,7 +269,7 @@ if ($Command -eq 'layout') {
         $receipt.result = 'pass'
         $receipt.exitCode = 0
         $problems = @(Compare-Cases $expected $executed)
-        if ($passed.Count -ne $executed.Count) { $problems += 'results: a discovery control failed' }
+        if ($passed.Count -ne $executed.Count) { $problems += "results: a $Command case failed" }
         Set-CaseResult $receipt $problems
     } catch {
         $receipt.result = 'fail'
@@ -272,7 +278,7 @@ if ($Command -eq 'layout') {
         $receipt.error | Tee-Object -FilePath $log -Append | Out-Host
     } finally { Write-RunReceipt $paths $receipt }
     Invoke-LauncherRetention
-    if ($receipt.result -ne 'pass') { throw "Layout $($receipt.result). See .data/logs/workspace/discovery/$runId." }
+    if ($receipt.result -ne 'pass') { throw "$Command $($receipt.result). See .data/logs/$subjects/$runId." }
     return
 }
 
