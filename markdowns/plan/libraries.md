@@ -9,7 +9,7 @@ This register translates EGP Master §19, Embedded Source Audit §§5–6 and 8,
 1. Name the user task, consuming module, target profile, test inputs and required behavior. Inspect the pinned Bevy examples, tools, plugins and optional features first. Do the same for the selected Rapier, Lightyear, Replicon and Wasmtime integrations. Distinguish available source from enabled features in the target graph.
 2. Try configuration and a small Rust system around existing APIs. Keep reusable services in the platform. Leave experience policy in packages. Avoid a second representation of the same world, transport, UI surface or asset database.
 3. For a demonstrated gap, evaluate a maintained Rust crate with the same inputs. Check compatibility with the vendored Bevy revision before adopting any plugin. A Rust binding still brings its native dependencies.
-4. Follow the [native integration procedure](#native-integration) for a confirmed native choice such as [Glaze](#glaze-and-world-data) or a requirement the Rust path cannot meet. Preserve the working implementation until the replacement passes. Document scope, costs and evidence.
+4. Follow the [native integration procedure](#native-integration) for a confirmed native choice such as [Glaze](#glaze-and-world-data) or [FastNoise2](#terrain-and-procedural-textures), or a requirement the Rust path cannot meet. Preserve the working implementation until the replacement passes. Document scope, costs and evidence.
 
 Launch on Windows and Linux. Test Windows hardware graphics first and Linux CPU and headless behavior next. Defer non-Windows graphics tests for now. Keep Linux graphics unverified until measured. Apple silicon Mac client, editor and headless server and full-parity Android and iOS clients are required follow-ups. Use Vulkan on Windows and Linux and Metal on Mac. Headless startup requires no display, GPU, microphone or editor. Intel Macs have no launch commitment.
 
@@ -28,17 +28,47 @@ Launch on Windows and Linux. Test Windows hardware graphics first and Linux CPU 
 
 ## Navigation, terrain and authoring
 
+**Character navigation must cover both 2D and 3D.** Compare route planning,
+local avoidance and physical movement separately. Use one public navigation
+contract. Give 2D and 3D separate results. A flat route drawn in a 3D scene
+does not prove that an agent can choose between a bridge and the road below.
+Check the pinned [Rapier controller](../../engine/rapier/bindings/bevy_rapier/src/control/character_controller.rs)
+for collision-aware motion, steps and slopes. Qualify the navigation provider
+against the actual Bevy revision before adopting it.
+
 | Responsibility | First comparison | If that misses the requirement |
 | --- | --- | --- |
 | Routes and baking | Use Bevy transforms, asset changes, tasks and Rapier collider snapshots as inputs. Test [vleue_navigator](https://docs.rs/vleue_navigator/latest/vleue_navigator/) for planar routes and [oxidized_navigation](https://docs.rs/oxidized_navigation/latest/oxidized_navigation/) for tiled 3D geometry. Avoid pulling in another physics solver. | If floors overlap incorrectly, tile rebuilds stall or links across streamed cells fail, compare Recast baking, Detour queries and DetourTileCache updates behind one path service. Keep DebugUtils in tooling. Test stairs, lifts, closed doors, seams and path cancellation on a headless world. |
 | Avoidance and AI | Keep route planning, local steering and behavior decisions separate. Test [dodgy_2d](https://docs.rs/dodgy_2d/latest/dodgy_2d/) for agents on a shared plane. Use ECS state and bounded requests for behavior, with editor views for state machines and behavior trees. | Compare DetourCrowd or RVO2 if dense crossings deadlock, separating floors and validating step budgets. Keep one steering owner per agent. Preserve LimboAI scenarios without porting its editor or duplicating the route solver. |
-| Terrain and procedural textures | Batch seeded sampling on Bevy tasks. Trial [noise](https://docs.rs/noise/latest/noise/) behind one grid API used by terrain and texture consumers. | Compare FastNoise2 with pinned FastSIMD if graph fidelity or throughput fails. Compare scalar samples, complete grids, seam error and CPU dispatch. Version recipes, preserve edited cells and keep FastNoiseLite only for legacy comparisons. |
+| Terrain and procedural textures | Use [FastNoise2 with FastSIMD](#terrain-and-procedural-textures) for seeded graph and grid sampling on Bevy tasks. | Compare point samples, complete grids, tiled seams and CPU dispatch. Preserve edited cells. Use the Rust noise crate and FastNoiseLite only as comparison inputs. |
 | Scene, grid and solid editing | Use Bevy scenes, mesh data, picking, transforms and editor commands. Model grid placement and tile layers as authoring tools. | Evaluate a mesh boolean library only for named CSG operations. Check manifold output, material boundaries, snapping, undo and export. Avoid a second scene graph. |
 | Source import | Use Bevy glTF first with Blender GLB, extras, animation and normalized metadata. Preserve a reproducible export recipe. | Consider fastgltf only for a measured glTF gap. Use ufbx in a separate cooker if direct FBX becomes required. Keep any Blender authoring RPC separate from download services. Check pivots, scale, skins, dependencies and overrides after reimport. |
 | Mesh processing | Inspect the [Bevy meshlet processor](../../engine/bevy/crates/bevy_pbr/Cargo.toml) and [Rapier convex decomposition](../../engine/rapier/bindings/bevy_rapier/src/geometry/collider_impl.rs) before adding tools. | Evaluate meshoptimizer through meshopt for unmet optimization tasks, xatlas for missing lightmap UVs and a separate V-HACD cooker only if existing decomposition fails. Compare silhouettes, UV overlap, collision quality, determinism and memory. Keep source processors out of player and server builds. |
 | Images and texture streaming | Check [Bevy image features](../../engine/bevy/Cargo.toml) per target, including JPEG, WebP, EXR, Basis Universal and KTX2. Test embedded and external images. Separate mip residency from world streaming. | Convert in the cooker when runtime formats are unnecessary. Compare libktx, Basis encoders or TinyEXR only where feature coverage fails. Measure alpha, color space, HDR range, mip quality, memory and device formats. No default SDL_image dependency. |
 | Text, languages and vectors | Use [Bevy text with Parley and Swash](../../engine/bevy/crates/bevy_text/Cargo.toml), existing input and accessibility services, and GPUI's editor text path. Test complex script features and shared translation keys. | Trial targeted HarfBuzz, FreeType, ICU or msdfgen support only for reproduced shaping, fallback, locale or scaling gaps. Cook SVG icons first. Compare RTL, IME, mixed fonts, controller navigation, screen reader output and world panel clarity. |
 | Lighting and shaders | Bevy PBR, lightmaps, rendering tools, wgpu, WESL and Naga. Use Rapier queries for gameplay and Bevy picking for authoring. Evaluate Solari on qualifying hardware. | Check stock lighting first and add an offline baker only for uncovered lightmap production. Keep native resolution. No custom NRI, D3D12-only backend, CUDA requirement, FSR upscaler or shader graph. Slang, glslang, SPIRV-Tools, SPIRV-Headers and SPIRV-Reflect are historical toolchain inputs. Keep any offline comparison separate from shipping paths. Do not remove transitive wgpu tooling by name. |
+
+### Terrain and procedural textures
+
+**Confirmed in Voice.** Use FastNoise2 with a pinned FastSIMD revision.
+Xmake builds the native library and a narrow adapter. A Rust service accepts
+versioned generator recipes, seeds, coordinates, spacing and output dimensions.
+Schedule batches through Bevy tasks. Keep terrain generation and procedural
+texture tools on the same sampling path. Pass complete buffers across the
+adapter to avoid a native call per sample.
+
+Preserve editable node graphs, encoded graph round trips, domain warping,
+2D, 3D and 4D point queries, 2D and 3D grids and tileable 2D textures.
+Keep graph previews in authoring tools. Persist generator and graph versions
+with the world. Reopen adjacent cells and verify that hand edits survive an
+upgrade. Reject unsupported recipes with a clear error.
+
+For [R2](acceptance.md#native-and-guest-foundation), compare scalar and
+supported SIMD paths with fixed seeds. Measure seam error, latency, throughput,
+temporary memory and copy cost. Include a large batch and concurrent requests.
+Use [Bevy's city example](../../engine/bevy/examples/large_scenes/bevy_city/src/generate_city.rs)
+as a simple Rust noise reference. Keep graph compatibility and speed as
+separate results.
 
 ### Shader source and compilation
 
@@ -66,14 +96,48 @@ and detection are separate responsibilities. Preserve offline and modded play.
 | Need | Proposed direction | Comparison and release boundary |
 | --- | --- | --- |
 | Playback, voice and capture | Use [Bevy audio and Rodio](../../engine/bevy/crates/bevy_audio/Cargo.toml) for playback. Check existing device support before adding [CPAL](https://docs.rs/cpal/latest/cpal/) for capture. Evaluate [Rust bindings to libopus](https://docs.rs/opus/latest/opus/) for one Opus implementation. | Check mixing, device changes, packet loss, delay, push-to-talk, spatial, team and radio channels separately. Compare the native Opus API if the binding misses required controls. Defer Amplitude Audio and Steam Audio until a specific workload fails. |
-| Offline English recognition and synthesis | Keep sherpa-onnx with CPU ONNX Runtime as the inherited candidate. Trial Rust bindings where compatible. Use a narrow native speech adapter otherwise. Pin Zipformer, VITS, vocabulary and voice data separately. | Verify model rights, accuracy, first audio, peak memory, cancellation, missing packs, device loss and locale coverage. Keep captions and screen readers independent. No implicit model downloads, mandatory cloud service or dedicated-server inference. |
+| Offline English recognition and synthesis | [sherpa-onnx](#offline-speech) is the official engine for speech-to-text and text-to-speech. Use CPU ONNX Runtime. Evaluate Rust bindings first, then a small native adapter for missing operations. | Qualify recognition and synthesis independently. Preserve captions and screen readers. Require offline operation without implicit downloads, a cloud account or dedicated-server inference. |
 | Data and conversion | Use [Glaze](#glaze-and-world-data) for high-performance structured data, queries and conversion. Keep the existing Serde and TOML reader for current package definitions during qualification. | Compare identical records, exact large IDs, finite values, Unicode, ordering, errors, latency and memory. Keep archive import and platform schemas distinct. |
-| Local saves and hosted state | Retain the [storage comparison](packages.md) of DuckDB with SQLite locally and PostgreSQL for hosted transactions. Use a Rust service boundary, a supported Rust adapter or DuckDB C API. Keep saves independent of the asset catalog. | Compare identical durability and recovery rules under concurrent transfers, checkpoints, disk pressure, backup and restore. Test Quack separately inside hosted services only. Keep extensions out of project control. Do not assume atomic writes across attached databases. |
+| Persistence and reporting | Use [one database engine for every role](#one-database-engine) behind Rust services. Selection is open. Separate live records, local worlds, hosted workloads and rebuildable indexes. | Each candidate must cover the full workload, including offline play, concurrent transactions, analytical queries, service failure, backups and restore. Reject a partial fit. |
 | Distribution and networking providers | Use local packages first. Evaluate [Steamworks Rust bindings](https://docs.rs/steamworks/latest/steamworks/) for Workshop after testing existing integration points. Keep Steam delivery separate from online sessions and any relay provider. | Verify free publication, subscriptions, collections, updates, unavailable pins, interruption and offline recovery. Use the native Steamworks SDK through an adapter if bindings lack required operations. Check platform redistribution and provider access separately. No Steam dependency for local play. |
 | HTTPS, updater and hosted APIs | Use one platform download client for launcher, editor and updater. Compare a maintained Rust HTTP client with libcurl for unmet proxy, resume or cancellation requirements. Prefer a Rust service for the directory, issues and compatibility reports. | Keep Drogon as a backend-only comparison. No second registry or obligatory package archive. Test status reporting, recovery and service cost. Keep TLS and release decisions with Daybreak. |
 | Content IDs and release metadata | Retain EGP's BLAKE3 content-ID candidate and existing SHA-256 source receipts as separate concerns. Record libsodium manifest signatures and TUF platform updates for Daybreak review. | Keep package publisher identity, platform updates, transport and grants independent. Manual verified platform releases remain the baseline until unattended updates qualify. No automatic provider substitution or custom cryptography. |
 | Compression and archives | Reuse the selected Bevy KTX2 and Zstd path for textures. Evaluate LZ4 only for a separate workload with measured latency and size. | Keep trusted authoring archives separate from installed packages. Review actual zstd, zlib and minizip inputs and patches with Daybreak. No Godot PCK dependency or archive mounting as a game. |
 | Asset and platform extensions | Keep full OpenUSD, Eigen, Rhubarb, Blast, Flow, SDF collision and advanced fluid effects outside the initial distribution. Evaluate Bevy tone mapping before a separate AgX path. | Reopen with an owned scene and measured requirement. Start with authored fracture pieces, ordinary physics and material effects. Use native-resolution comparisons. |
+
+### Offline speech
+
+**Confirmed in Voice.** Use sherpa-onnx for both directions. Require English
+recognition and synthesis at launch. Start the model comparison with streaming
+Zipformer for recognition and VITS LJ Speech for synthesis. The engine decision
+does not approve individual model weights or voices. Pin the runtime, models,
+vocabulary, voice assets and redistribution notices separately.
+
+Test spoken tool selection, partial and final captions, voice choice, rate,
+volume, pause, resume, stop and cancellation. Measure accuracy, time to first
+text and audio, intelligibility, CPU, memory and frame impact while building.
+Repeat offline, with missing models, interrupted installation and device loss.
+Keep text input available. Opus handles voice chat independently. See
+[speech and community services](packages.md#hosting-and-community).
+
+### One database engine
+
+**Confirmed in Voice.** Select one engine across all roles, even if the
+distribution is heavier. A single engine can own multiple isolated stores.
+Keep local play independent of a network connection and scope hosted writes
+to the owning service. Preserve the [save contract](packages.md#saves-and-services).
+
+| Workload | Required comparison |
+| --- | --- |
+| Offline worlds, profiles, launcher and updates | Cold start without a hosted service, checkpoint, upgrade, rollback, restore and orderly shutdown. Include installation and lifecycle costs for a bundled local process. |
+| Dedicated worlds, player records and inventory | Exercise simultaneous independent trades and competing edits during a checkpoint. Keep acknowledged actions durable exactly once through a crash. Measure commit latency, queue depth and simulation impact. |
+| Hosted directory, issues, compatibility and dashboards | Compare concurrent updates, service ownership changes, outages, retries, backups and recovery. A single-writer queue alone does not establish acceptable throughput. |
+| Asset indexing, profiling, reporting and analytics | Rebuild indexes from source. Measure scans and aggregations on separate snapshots while live saves continue. Record memory, disk and tail latency. |
+
+Compare candidates against identical inputs and budgets. DuckDB, SQLite and
+PostgreSQL are historical comparison points. None is selected. A client crate
+or an optional protocol such as Quack does not establish engine capability.
+If no single engine passes, bring the specific tradeoff to Voice.
 
 ### Glaze and world data
 
