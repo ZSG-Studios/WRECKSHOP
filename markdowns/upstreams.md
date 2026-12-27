@@ -134,7 +134,21 @@ at the worktree's `engine/`. Keep `--test-threads=1`: the tests share a mock
 clock, and Cargo does not read
 [Lightyear's own setting](../engine/lightyear/.cargo/config.toml) from the root.
 
-Command A needs no patch. Expect 636 tests, 29 doctests run and 47 ignored.
+Command A needs no patch. Compile it first, with the same packages and
+features. `--keep-going` shows every crate that fails to compile, not only the
+first. Run A only if this step passes. It does not compile doctests.
+
+```powershell
+cargo build --tests --keep-going --offline --config $redirects --manifest-path engine\lightyear\Cargo.toml `
+  -p lightyear -p lightyear_crossbeam -p lightyear_link -p lightyear_udp -p lightyear_websocket `
+  -p lightyear_webtransport -p lightyear_connection -p lightyear_p2p -p lightyear_raw_connection -p lightyear_netcode `
+  -p lightyear_core -p lightyear_sync -p lightyear_utils -p lightyear_frame_interpolation -p lightyear_inputs `
+  -p lightyear_inputs_native -p lightyear_inputs_bei -p lightyear_deterministic_replication -p lightyear_replication -p lightyear_prediction `
+  -p lightyear_interpolation -p lightyear_serde -p lightyear_transport -p lightyear_messages -p lightyear_tools `
+  --features "lightyear/udp,lightyear/netcode,lightyear_udp/server,lightyear_udp/p2p,lightyear_udp/lobby,lightyear_transport/compression_lz4,lightyear_deterministic_replication/p2p,lightyear_inputs_bei/client,lightyear_websocket/server,lightyear_webtransport/server,lightyear_webtransport/client,lightyear_tools/cli,lightyear_inputs/prediction"
+```
+
+Then run A. Expect 636 tests, 29 doctests run and 47 ignored.
 
 ```powershell
 cargo test --offline --no-fail-fast --config $redirects --manifest-path engine\lightyear\Cargo.toml `
@@ -143,9 +157,16 @@ cargo test --offline --no-fail-fast --config $redirects --manifest-path engine\l
   -p lightyear_core -p lightyear_sync -p lightyear_utils -p lightyear_frame_interpolation -p lightyear_inputs `
   -p lightyear_inputs_native -p lightyear_inputs_bei -p lightyear_deterministic_replication -p lightyear_replication -p lightyear_prediction `
   -p lightyear_interpolation -p lightyear_serde -p lightyear_transport -p lightyear_messages -p lightyear_tools `
-  --features "lightyear/udp,lightyear/netcode,lightyear_udp/server,lightyear_udp/p2p,lightyear_udp/lobby,lightyear_transport/compression_lz4,lightyear_deterministic_replication/p2p,lightyear_inputs_bei/client,lightyear_websocket/server,lightyear_webtransport/server,lightyear_webtransport/client,lightyear_tools/cli" `
+  --features "lightyear/udp,lightyear/netcode,lightyear_udp/server,lightyear_udp/p2p,lightyear_udp/lobby,lightyear_transport/compression_lz4,lightyear_deterministic_replication/p2p,lightyear_inputs_bei/client,lightyear_websocket/server,lightyear_webtransport/server,lightyear_webtransport/client,lightyear_tools/cli,lightyear_inputs/prediction" `
   -- --test-threads=1
 ```
+
+`lightyear_inputs/prediction` is needed because a test in `lightyear_inputs`
+uses code behind it, and only `lightyear`'s input features would turn it on.
+Naming it also adds `lightyear_inputs` to `lightyear`, which turns on its
+`interpolation` feature. Both are what an input feature of `lightyear` gives.
+The first run of A lacked the feature: `lightyear_inputs` did not compile and
+none of the tests ran. The command was at fault, not the source.
 
 Command B needs the [test crate patch](#local-patches). Expect 204 tests run and
 5 ignored.
