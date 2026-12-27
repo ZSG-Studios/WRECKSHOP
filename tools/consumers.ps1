@@ -345,11 +345,20 @@ function Test-Exports([string] $Root, [hashtable] $List, [string[]] $Files) {
     foreach ($name in $listed) { if ($name -cnotin $found) { "consumers: listed export not in source: $name" } }
 }
 
+# The C# payload must not change with the Git commit. A commented-out setting does not count.
+function Test-RevisionSetting([string] $Path) {
+    (Get-Code $Path) -cmatch '(?s)\$argsBuild = @\([^)]*\n\s*''-p:IncludeSourceRevisionInInformationalVersion=false'''
+}
+
 function Test-Retired([string] $Root, [string[]] $Files) {
-    $catalog = "$Root/tools/addons/catalog.psd1"
-    if (Test-Path -LiteralPath $catalog) {
-        foreach ($id in (Import-PowerShellDataFile -LiteralPath $catalog).Targets.Id) {
-            if ($id -in $retiredTargets) { "consumers: retired language is back in the catalog: $id" }
+    $lists = [ordered]@{
+        'tools/addons/catalog.psd1' = { param($data) $data.Targets.Id }
+        'tools/tests/expected.psd1' = { param($data) $data.Languages }
+    }
+    foreach ($path in $lists.Keys) {
+        if (!(Test-Path -LiteralPath "$Root/$path")) { continue }
+        foreach ($id in & $lists[$path] (Import-PowerShellDataFile -LiteralPath "$Root/$path")) {
+            if ($id -in $retiredTargets) { "consumers: retired language is back in ${path}: $id" }
         }
     }
     foreach ($file in $Files) {

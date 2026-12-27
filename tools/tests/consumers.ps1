@@ -228,11 +228,13 @@ $cases = [ordered]@{
         } }
     'real-folder-msys' = { param($copy, $list)
         $latin = [Text.Encoding]::Latin1
-        foreach ($planted in '/q/checkout/src', '/Q/Checkout/src', '/cygdrive/q/checkout/src') {
-            Assert-Findings (Test-BuildPaths 'bad' $latin.GetBytes("`0$planted`0") @('Q:\checkout')) `
-                "consumers: bad holds a build path $planted"
+        foreach ($flag in '', '-I', '-L') {
+            foreach ($planted in '/q/checkout/src', '/Q/Checkout/src', '/cygdrive/q/checkout/src', '/mnt/q/checkout/src') {
+                Assert-Findings (Test-BuildPaths 'bad' $latin.GetBytes("`0$flag$planted`0") @('Q:\checkout')) `
+                    "consumers: bad holds a build path $planted"
+            }
         }
-        foreach ($clean in '/r/checkout', 'faq/checkout', '/cygdrive/q/other') {
+        foreach ($clean in '/r/checkout', 'faq/checkout', '/cygdrive/q/other', '-X/q/checkout', 'a-I/q/checkout') {
             Assert-Findings (Test-BuildPaths 'ok' $latin.GetBytes("`0$clean`0") @('Q:\checkout')) @()
         }
         # The real checkout, as a script running in Git Bash writes it.
@@ -282,8 +284,23 @@ $cases = [ordered]@{
             $catalog = "$copy/tools/addons/catalog.psd1"
             $keep = Get-Content -LiteralPath $catalog -Raw
             Edit-File $catalog "@{ Id = 'luau'; " "@{ Id = '$id'; Profile = 'luau' }`n        @{ Id = 'luau'; "
-            Assert-Findings (Test-Retired $copy @()) "consumers: retired language is back in the catalog: $id"
+            Assert-Findings (Test-Retired $copy @()) "consumers: retired language is back in tools/addons/catalog.psd1: $id"
             Set-Content -LiteralPath $catalog -Value $keep -NoNewline
+            $expected = "$copy/tools/tests/expected.psd1"
+            $keep = Get-Content -LiteralPath $expected -Raw
+            Edit-File $expected "Languages = 'rust', " "Languages = 'rust', '$id', "
+            Assert-Findings (Test-Retired $copy @()) "consumers: retired language is back in tools/tests/expected.psd1: $id"
+            Set-Content -LiteralPath $expected -Value $keep -NoNewline
+        } }
+    'revision-setting-commented' = { param($copy, $list)
+        $source = "$copy/tools/addons/dotnet/build.ps1"
+        $keep = Get-Content -LiteralPath $source -Raw
+        if (!(Test-RevisionSetting $source)) { throw 'the setting was not found' }
+        $line = "'-p:IncludeSourceRevisionInInformationalVersion=false'"
+        foreach ($off in "<#`n        $line`n        #>", "# $line", $line.Replace('false', 'true')) {
+            Edit-File $source $line $off
+            if (Test-RevisionSetting $source) { throw "still passes with: $off" }
+            Set-Content -LiteralPath $source -Value $keep -NoNewline
         } }
     'refusal-reason' = { param($copy, $list)
         $shell = (Get-Process -Id $PID).Path

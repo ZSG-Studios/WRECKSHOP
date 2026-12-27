@@ -83,9 +83,10 @@ function Test-BuildPaths([string] $Name, [byte[]] $Bytes,
     $tail = '[^\x00-\x1f\x7f:*?"<>|]{0,200}'
     $literal = foreach ($folder in $Folders | Where-Object { $_ }) {
         $parts = @($folder.TrimEnd([char[]]'\/') -split '[\\/]+' | ForEach-Object { [regex]::Escape($_) })
-        # Git Bash and Cygwin write the drive D: as /d or /cygdrive/d.
+        # Git Bash and Cygwin write the drive D: as /d or /cygdrive/d, WSL as /mnt/d. A compiler
+        # flag -I or -L may be joined to the front.
         if ($parts[0] -match '^([A-Za-z]):$') {
-            $parts[0] = "(?:$($parts[0])|(?<![A-Za-z0-9._\-])/(?:cygdrive/)?$($Matches[1]))"
+            $parts[0] = "(?:$($parts[0])|(?:(?<![A-Za-z0-9._\-])|(?<=(?<![A-Za-z0-9._\-])-[IL]))/(?:cygdrive/|mnt/)?$($Matches[1]))"
         }
         "(?i:$($parts -join '[\\/]{1,2}'))$tail"
     }
