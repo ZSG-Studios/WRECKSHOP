@@ -67,6 +67,26 @@ function Get-ProgramImports([Reflection.PortableExecutable.PEReader] $Reader) {
     }
 }
 
+# What the checks need from a program or library. Nothing for a file that Windows would refuse to load:
+# no program header, a section that is cut off, or an import table outside the file.
+function Read-Program([string] $Path) {
+    $stream = [IO.File]::OpenRead($Path)
+    $reader = [Reflection.PortableExecutable.PEReader]::new($stream)
+    try {
+        $headers = $reader.PEHeaders
+        if (!$headers.PEHeader) { return }
+        foreach ($section in $headers.SectionHeaders) {
+            if ([long]$section.PointerToRawData + $section.SizeOfRawData -gt $stream.Length) { return }
+        }
+        @{
+            Machine = $headers.CoffHeader.Machine
+            Flags = [int]$headers.PEHeader.DllCharacteristics
+            Stack = $headers.PEHeader.SizeOfStackReserve
+            Imports = @(Get-ProgramImports $reader)
+        }
+    } catch [BadImageFormatException] { return } finally { $reader.Dispose() }
+}
+
 # A library Windows brings itself: an API set, or a system file signed as part of Windows. Installers
 # put other libraries in the system folder too, and those are missing on another PC.
 function Test-WindowsLibrary([string] $Name) {
@@ -75,38 +95,37 @@ function Test-WindowsLibrary([string] $Name) {
     return (Test-Path -LiteralPath $path -PathType Leaf) -and (Get-AuthenticodeSignature -LiteralPath $path).IsOSBinary
 }
 
-# Rejected libraries, and any other that is neither part of Windows nor beside the program. Reads files
-# only: starting a program without one of its libraries makes Windows open a dialog.
-function Get-LibraryFindings([string] $Path, [string[]] $Imports, [hashtable] $Seen) {
+# Rejected libraries, any other that is neither beside the program nor part of Windows, and files beside it that
+# Windows would refuse. The file beside the program comes first, since Windows prefers it for many of its own names.
+# Reads files only: starting a program without one of its libraries makes Windows open a dialog.
+function Get-LibraryFindings([string] $Path, [hashtable] $Program, [hashtable] $Seen) {
     $file = [IO.Path]::GetFileName($Path)
-    foreach ($library in $Imports) {
+    foreach ($library in $Program.Imports) {
         if ($library -match $names.Libraries) { "program: $file imports $library"; continue }
-        if (Test-WindowsLibrary $library) { continue }
         $beside = Join-Path (Split-Path -Parent $Path) $library
-        if (!(Test-Path -LiteralPath $beside -PathType Leaf)) { "program: $file lacks $library beside it"; continue }
+        if (!(Test-Path -LiteralPath $beside -PathType Leaf)) {
+            if (!(Test-WindowsLibrary $library)) { "program: $file lacks $library beside it" }
+            continue
+        }
         if ($Seen[$library]) { continue }
         $Seen[$library] = $true
+        $own = Read-Program $beside
+        if (!$own) { "program: $library is damaged or no Windows program"; continue }
+        if ($own.Machine -ne $Program.Machine) { "program: $library is built for $($own.Machine), $file for $($Program.Machine)"; continue }
         # A dynamically linked build puts the engine in our own library, which follows every rule.
-        if ($library -match '^bevy_dylib') { Get-ProgramFindings $beside $Seen; continue }
-        $reader = [Reflection.PortableExecutable.PEReader]::new([IO.File]::OpenRead($beside))
-        try { $needed = @(Get-ProgramImports $reader) } finally { $reader.Dispose() }
-        Get-LibraryFindings $beside $needed $Seen
+        if ($library -match '^bevy_dylib') { Get-ProgramFindings $beside $Seen } else { Get-LibraryFindings $beside $own $Seen }
     }
 }
 
-# GNU or Microsoft runtimes, unshipped LLVM runtimes, missing libraries, another C runtime, lost memory protections and another stack size.
+# GNU or Microsoft runtimes, unshipped LLVM runtimes, missing or unusable libraries, another C runtime, lost memory protections and another stack size.
 function Get-ProgramFindings([string] $Path, [hashtable] $Seen = @{}) {
-    $reader = [Reflection.PortableExecutable.PEReader]::new([IO.File]::OpenRead($Path))
-    try {
-        $file = [IO.Path]::GetFileName($Path)
-        $imports = @(Get-ProgramImports $reader)
-        Get-LibraryFindings $Path $imports $Seen
-        if (!($imports -match $names.Runtime)) { "program: $file does not import the Universal C Runtime" }
-        # Address randomization, high-entropy addresses and no-execute.
-        $flags = [int]$reader.PEHeaders.PEHeader.DllCharacteristics
-        if (($flags -band 0x160) -ne 0x160) { "program: $file has header flags 0x$($flags.ToString('x'))" }
-        # The 8 MiB from .cargo/config.toml. The linker's own default is 1 MiB.
-        $stack = $reader.PEHeaders.PEHeader.SizeOfStackReserve
-        if ($stack -ne 0x800000) { "program: $file reserves a 0x$($stack.ToString('x')) byte stack" }
-    } finally { $reader.Dispose() }
+    $file = [IO.Path]::GetFileName($Path)
+    $program = Read-Program $Path
+    if (!$program) { return "program: $file is damaged or no Windows program" }
+    Get-LibraryFindings $Path $program $Seen
+    if (!($program.Imports -match $names.Runtime)) { "program: $file does not import the Universal C Runtime" }
+    # Address randomization, high-entropy addresses and no-execute.
+    if (($program.Flags -band 0x160) -ne 0x160) { "program: $file has header flags 0x$($program.Flags.ToString('x'))" }
+    # The 8 MiB from .cargo/config.toml. The linker's own default is 1 MiB.
+    if ($program.Stack -ne 0x800000) { "program: $file reserves a 0x$($program.Stack.ToString('x')) byte stack" }
 }
