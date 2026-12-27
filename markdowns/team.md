@@ -10,12 +10,17 @@ MAIN records the user request, limits, finish condition and permitted actions in
 nudges and refill. A one-off assignment ends with its handoff. If sending is
 unavailable, record the undelivered assignment and keep authorized work moving.
 
-Use the existing WRECKSHOP project chats. Verify project ID, thread ID, role,
-current model, working directory and actual Git root before dispatch. Check
-the latest turn for an existing job, pause or hold. Use Astra 6.3 selectively
-for complex roles and Sol 6.2 otherwise. Preserve Daybreak. For requested model
-changes edit the existing chat directly. Never recreate or archive it to switch
-models. Do not substitute EGP workers or spawn extra agents.
+Use the existing Claude Code sessions titled `WRECKSHOP · <role>`. Verify
+session ID, role, current model, working directory and actual Git root before
+dispatch. Check the latest turn for an existing job, pause or hold. Use
+Opus 5.6 for MAIN, Voice, Engine, Shared, Networking and Addons & Experiences.
+Use Sonnet 5.6 for the other roles. Preserve Daybreak. For requested model
+changes edit the existing session directly. Never recreate or archive it to
+switch models. Do not substitute EGP workers or spawn extra agents.
+
+These sessions replace the earlier Codex threads. Leave those threads untouched
+and never run one alongside its Claude Code counterpart on the same files.
+All sessions share one checkout, so reserve files before writing.
 
 | Owner | Responsibility |
 | --- | --- |
@@ -76,7 +81,7 @@ live identities. Preserve existing records and reconcile them before resuming.
 
 | File | Sole writer | Contents |
 | --- | --- | --- |
-| Sessions.md | MAIN | Project, root, thread IDs, roles, models and path exceptions |
+| Sessions.md | MAIN | Project, root, session IDs, roles, models and path exceptions |
 | Queue.md | MAIN | Scope, assignments, reservations, blockers and acceptance |
 | Execution/Status.md | MAIN | Latest outcomes, open gates and next actions |
 | Execution/Dispatch.md | MAIN | READY tasks reserved exclusively for Warden delivery |
