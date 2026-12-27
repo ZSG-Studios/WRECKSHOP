@@ -592,6 +592,25 @@ $sourceCases = [ordered]@{
         Assert-Findings (Get-ProgramFindings "$copy/a.exe") @(
             'program: bevy_dylib.dll imports msvcrt.dll', 'program: bevy_dylib.dll does not import the Universal C Runtime',
             'program: bevy_dylib.dll has header flags 0x8140') }
+    'program-missing-steam' = { param($copy)
+        New-Program "$copy/a.exe" 0x8160 ($runtime + 'steam_api64.dll')
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") 'program: a.exe lacks steam_api64.dll beside it' }
+    'program-libraries-beside' = { param($copy)
+        New-Program "$copy/a.exe" 0x8160 ($runtime + 'steam_api64.dll' + 'bevy_dylib.dll')
+        New-Program "$copy/bevy_dylib.dll" 0x8160 ($runtime + 'std-0123456789abcdef.dll')
+        # Another maker's library and Rust's own need not follow our header rules, only bring what they import.
+        New-Program "$copy/std-0123456789abcdef.dll" 0x8120 'KERNEL32.dll'
+        New-Program "$copy/steam_api64.dll" 0x8120 'KERNEL32.dll', 'steam_api64.dll'
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") @()
+        Remove-Item -LiteralPath "$copy/std-0123456789abcdef.dll"
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") 'program: bevy_dylib.dll lacks std-0123456789abcdef.dll beside it' }
+    'program-unknown-library' = { param($copy)
+        New-Program "$copy/a.exe" 0x8160 ($runtime + 'wreck-unknown.dll') 'wreck-delayed.dll'
+        New-Program "$copy/helper.dll" 0x8160 'wreck-nested.dll'
+        New-Program "$copy/b.exe" 0x8160 ($runtime + 'helper.dll')
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") @(
+            'program: a.exe lacks wreck-unknown.dll beside it', 'program: a.exe lacks wreck-delayed.dll beside it')
+        Assert-Findings (Get-ProgramFindings "$copy/b.exe") 'program: helper.dll lacks wreck-nested.dll beside it' }
     'program-microsoft-runtime' = { param($copy)
         New-Program "$copy/a.exe" 0x8160 ($runtime + 'MSVCR120.dll') 'VCRUNTIME140.dll'
         Assert-Findings (Get-ProgramFindings "$copy/a.exe") @(

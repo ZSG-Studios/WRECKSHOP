@@ -67,18 +67,40 @@ function Get-ProgramImports([Reflection.PortableExecutable.PEReader] $Reader) {
     }
 }
 
-# GNU or Microsoft runtimes, unshipped LLVM runtimes, another C runtime, lost memory protections and another stack size.
-function Get-ProgramFindings([string] $Path) {
+# A library Windows brings itself: an API set, or a system file signed as part of Windows. Installers
+# put other libraries in the system folder too, and those are missing on another PC.
+function Test-WindowsLibrary([string] $Name) {
+    if ($Name -match '^(api|ext)-ms-win-') { return $true }
+    $path = "$([Environment]::SystemDirectory)/$Name"
+    return (Test-Path -LiteralPath $path -PathType Leaf) -and (Get-AuthenticodeSignature -LiteralPath $path).IsOSBinary
+}
+
+# Rejected libraries, and any other that is neither part of Windows nor beside the program. Reads files
+# only: starting a program without one of its libraries makes Windows open a dialog.
+function Get-LibraryFindings([string] $Path, [string[]] $Imports, [hashtable] $Seen) {
+    $file = [IO.Path]::GetFileName($Path)
+    foreach ($library in $Imports) {
+        if ($library -match $names.Libraries) { "program: $file imports $library"; continue }
+        if (Test-WindowsLibrary $library) { continue }
+        $beside = Join-Path (Split-Path -Parent $Path) $library
+        if (!(Test-Path -LiteralPath $beside -PathType Leaf)) { "program: $file lacks $library beside it"; continue }
+        if ($Seen[$library]) { continue }
+        $Seen[$library] = $true
+        # A dynamically linked build puts the engine in our own library, which follows every rule.
+        if ($library -match '^bevy_dylib') { Get-ProgramFindings $beside $Seen; continue }
+        $reader = [Reflection.PortableExecutable.PEReader]::new([IO.File]::OpenRead($beside))
+        try { $needed = @(Get-ProgramImports $reader) } finally { $reader.Dispose() }
+        Get-LibraryFindings $beside $needed $Seen
+    }
+}
+
+# GNU or Microsoft runtimes, unshipped LLVM runtimes, missing libraries, another C runtime, lost memory protections and another stack size.
+function Get-ProgramFindings([string] $Path, [hashtable] $Seen = @{}) {
     $reader = [Reflection.PortableExecutable.PEReader]::new([IO.File]::OpenRead($Path))
     try {
         $file = [IO.Path]::GetFileName($Path)
         $imports = @(Get-ProgramImports $reader)
-        foreach ($library in $imports) { if ($library -match $names.Libraries) { "program: $file imports $library" } }
-        # A dynamically linked build puts the engine in our own library beside the program.
-        foreach ($library in $imports -match '^bevy_dylib') {
-            $own = Join-Path (Split-Path -Parent $Path) $library
-            if (Test-Path -LiteralPath $own) { Get-ProgramFindings $own } else { "program: $file lacks $library beside it" }
-        }
+        Get-LibraryFindings $Path $imports $Seen
         if (!($imports -match $names.Runtime)) { "program: $file does not import the Universal C Runtime" }
         # Address randomization, high-entropy addresses and no-execute.
         $flags = [int]$reader.PEHeaders.PEHeader.DllCharacteristics
