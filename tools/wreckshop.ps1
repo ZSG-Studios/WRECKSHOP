@@ -295,19 +295,17 @@ if ($Command -eq 'startup') {
     $receipt.build.linker = Get-ToolVersion "$rust/lib/rustlib/$($pin.Target)/bin/rust-lld.exe" '-flavor', 'gnu', '--version'
     $receipt.required = 'compiler', 'linker', 'artifacts'
     try {
-        $receipt.inputPaths = @(Get-WorkspaceInputs; 'tools/tests/startup.ps1')
+        $receipt.inputPaths = @(Get-WorkspaceInputs; 'tools/tests/startup.ps1', 'tools/tests/ProcessTree.cs')
         $receipt.inputs = Get-InputHashes $root $receipt.inputPaths
         $declared = (Read-Manifest $root "$($experience[0].Path)/tests/validation.toml").suite
         if ($declared -cne 'startup') { throw "inventory: unknown suite $declared in $($experience[0].Path)" }
         & "$PSScriptRoot/cargo.ps1" build @cargoFlags 2>&1 | Tee-Object -FilePath $buildLog | Out-Host
         if ($LASTEXITCODE) { throw "Cargo build failed with code $LASTEXITCODE" }
-        # The platform must not contain a guest runtime. Only the worker may.
-        $graph = @(& "$PSScriptRoot/cargo.ps1" tree @cargoFlags --prefix none --edges normal)
-        if ($LASTEXITCODE -or !($graph -cmatch '^wreckshop v')) { throw 'Cargo could not list the dependencies.' }
-        if ($graph -cmatch '^wasmtime') { throw 'The platform links wasmtime.' }
+        $dependencies = @(& "$PSScriptRoot/cargo.ps1" tree @cargoFlags --prefix none --edges normal)
+        if ($LASTEXITCODE) { throw 'Cargo could not list the dependencies.' }
         $program = "$data/build/debug/wreckshop.exe"
         $receipt.build.artifacts = [ordered]@{ wreckshop = Get-ArtifactHash $program }
-        & "$PSScriptRoot/tests/startup.ps1" -Program $program -Work $startupPaths.testing *>&1 |
+        & "$PSScriptRoot/tests/startup.ps1" -Program $program -Dependencies $dependencies -Work $startupPaths.testing *>&1 |
             Tee-Object -FilePath $testLog | Out-Host
         $receipt.result = 'pass'
         $receipt.exitCode = 0

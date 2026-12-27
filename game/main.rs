@@ -43,18 +43,25 @@ fn simulation(app: &mut App) {
     app.add_plugins((shared::physics::register, shared::networking::register));
 }
 
+/// A failed app must not exit with code 0.
+fn app_result(exit: AppExit, name: &str) -> Result<(), String> {
+    match exit {
+        AppExit::Success => Ok(()),
+        AppExit::Error(code) => Err(format!("{name} ended with code {code}")),
+    }
+}
+
 fn main() -> Result<(), String> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     match Launch::parse(&args)? {
         Launch::Window => {
-            App::new()
-                .add_plugins((
-                    client::platform_services,
-                    client::rendering::presentation,
-                    simulation,
-                ))
-                .run();
-            Ok(())
+            let mut app = App::new();
+            app.add_plugins((
+                client::platform_services,
+                client::rendering::presentation,
+                simulation,
+            ));
+            app_result(app.run(), "the game")
         }
         Launch::Catalog(id) => {
             let catalog = runtime::addon_host::Catalog::builtin()?;

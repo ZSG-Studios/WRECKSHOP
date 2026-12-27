@@ -24,12 +24,10 @@ impl Report {
 pub fn run(packages: &Path, experience: &str) -> Result<(), String> {
     let selection = Catalog::open(packages)?.select(experience)?;
     require_no_guests(&selection)?;
-    match session_app(selection).run() {
-        AppExit::Success => Ok(()),
-        AppExit::Error(code) => Err(format!(
-            "experience {experience}: the session ended with code {code}"
-        )),
-    }
+    crate::app_result(
+        session_app(selection).run(),
+        &format!("experience {experience}: the session"),
+    )
 }
 
 /// No guest host exists before LIVE-01. Starting such an experience without its
@@ -106,7 +104,8 @@ type SessionOwned = (
 );
 
 /// Bevy despawns the session's entities before it enters `Closed`, so any that
-/// are still here have leaked.
+/// are still here have leaked. An entity spawned with neither component is not
+/// counted. LIVE-01 needs a wider check once guests can spawn entities.
 fn finish(
     owned: Query<(), SessionOwned>,
     mut report: ResMut<Report>,
@@ -162,6 +161,35 @@ mod tests {
                 "remaining 0",
             ]
         );
+    }
+
+    #[test]
+    fn one_session_exists_while_open_and_none_after() {
+        let mut app = blank_app();
+        app.finish();
+        app.cleanup();
+        let mut opened = false;
+        for _ in 0..10 {
+            app.update();
+            let world = app.world_mut();
+            let sessions = world
+                .query_filtered::<(), With<Session>>()
+                .iter(world)
+                .count();
+            let state = *world.resource::<State<SessionState>>().get();
+            opened |= state == SessionState::Open;
+            assert_eq!(
+                sessions,
+                usize::from(state == SessionState::Open),
+                "{state:?}"
+            );
+            if app.should_exit().is_some() {
+                assert!(opened);
+                assert_eq!(state, SessionState::Closed);
+                return;
+            }
+        }
+        panic!("the session did not end");
     }
 
     #[test]

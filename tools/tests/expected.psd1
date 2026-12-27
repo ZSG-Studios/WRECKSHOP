@@ -62,11 +62,11 @@
         @{ Id = 'movement-abi-v2'; State = 'current'; Runner = 'worker'; Abi = 2; Cases = @('shared-worker-fixture') }
         # Negative controls run by 'layout' (tools/tests/discovery.ps1).
         @{ Id = 'discovery'; State = 'current'; Runner = 'script'; Cases = @('positive-control', 'extra-member-undeclared', 'extra-member-declared', 'missing-member', 'package-moved-declared', 'package-moved-undeclared', 'second-suite-declared', 'second-suite-undeclared', 'unknown-suite', 'missing-suite', 'missing-source', 'omitted-language', 'duplicate-package', 'duplicate-case', 'unreadable-manifest', 'changed-experience', 'pending-member-early', 'unknown-addon-cli', 'member-single-quoted', 'member-path-dependency', 'member-renamed', 'empty-source', 'validation-extra-key', 'extra-source', 'extra-tests-file', 'duplicate-record', 'commands-drift', 'checks-drift', 'test-expected-run', 'test-listed-should-panic', 'test-ignored-extra', 'test-should-panic-extra', 'test-doc-extra', 'test-shared-name', 'test-total-mismatch', 'catalog-step-failure', 'receipt-missing-tool', 'check-missing-target', 'stale-report', 'diff-unicode-name', 'diff-git-failure', 'result-duplicate', 'result-missing', 'result-unexpected', 'result-none', 'changed-package-input', 'changed-shared-input', 'unrelated-change', 'runtime-key-refresh') }
-        # CORE-00: 16 pass, 18 refused, 3 controls. S0-8 and S0-7-protections.
+        # CORE-00: 18 pass, 19 refused, 5 controls. S0-8, its review and S0-7-protections.
         @{ Id = 'startup'; State = 'current'; Check = 'CORE-00'; Runner = 'startup'
-           Pass = @('blank', 'catalog-list', 'catalog-movement', 'catalog-movement-rust', 'catalog-movement-c', 'catalog-movement-cpp', 'catalog-movement-zig', 'catalog-movement-odin', 'catalog-movement-c3', 'catalog-movement-assemblyscript', 'catalog-movement-csharp', 'catalog-movement-luau', 'catalog-movement-javascript', 'catalog-movement-typescript', 'catalog-elsewhere', 'manifest-at-limit')
-           Refused = @('unknown-experience', 'unknown-mode', 'empty-mode', 'missing-mode', 'mode-mismatch', 'absent-addon', 'undeclared-addon', 'unused-addon', 'wrong-realm', 'missing-profile', 'reserved-id', 'duplicate-id', 'guest-required', 'missing-argument', 'unknown-argument', 'catalog-unknown', 'manifest-oversized', 'linked-package')
-           Control = @('fallback-movement', 'leftover-process', 'catalog-changed') }
+           Pass = @('blank', 'catalog-list', 'catalog-movement', 'catalog-movement-rust', 'catalog-movement-c', 'catalog-movement-cpp', 'catalog-movement-zig', 'catalog-movement-odin', 'catalog-movement-c3', 'catalog-movement-assemblyscript', 'catalog-movement-csharp', 'catalog-movement-luau', 'catalog-movement-javascript', 'catalog-movement-typescript', 'catalog-elsewhere', 'catalog-blank', 'no-guest-runtime', 'manifest-at-limit')
+           Refused = @('unknown-experience', 'unknown-mode', 'empty-mode', 'missing-mode', 'mode-mismatch', 'absent-addon', 'undeclared-addon', 'unused-addon', 'wrong-realm', 'missing-profile', 'reserved-id', 'duplicate-id', 'guest-required', 'missing-argument', 'unknown-argument', 'catalog-unknown', 'catalog-blank-elsewhere', 'manifest-oversized', 'linked-package')
+           Control = @('fallback-movement', 'leftover-process', 'leftover-grandchild', 'guest-runtime', 'catalog-changed') }
         # 0A: 17 rule cases, 6 outside checks, 5 controls (S0-6).
         @{ Id = 'world'; State = 'pending'; Check = '0A'; Runner = 'world'; Cases = @('0A-W01', '0A-W02', '0A-W03', '0A-W04', '0A-W05', '0A-W06', '0A-W07', '0A-W08', '0A-W09', '0A-W10', '0A-W11', '0A-W12', '0A-W13', '0A-W14', '0A-W15', '0A-W16', '0A-W17', '0A-P1', '0A-P2', '0A-P3', '0A-P4', '0A-G1', '0A-M1', '0A-N1', '0A-N2', '0A-N3', '0A-N4', '0A-N5') }
         # 0B-REF Rust subset: wire cases V, R, N (S0-7) and protection cases A to E (Daybreak).
@@ -111,6 +111,7 @@
             'runtime::addon_host::tests::opened_catalog_answers_blank_from_itself'
             'runtime::addon_host::tests::unreadable_entries_are_refused_by_name'
             'runtime::startup::tests::session_is_entered_and_left_once'
+            'runtime::startup::tests::one_session_exists_while_open_and_none_after'
             'runtime::startup::tests::a_leaked_session_entity_is_counted'
         )
         wreckshop_worker = @(
@@ -158,7 +159,7 @@
         'sdk/runtimes/luau/adapter.cpp', 'sdk/runtimes/quickjs/adapter.c',
         'tools/workspace.ps1', 'tools/cargo.ps1', 'tools/wreckshop.ps1',
         'tools/discovery.ps1', 'tools/runs.ps1', 'tools/retention.ps1', 'tools/tests/discovery.ps1',
-        'tools/tests/startup.ps1'
+        'tools/tests/startup.ps1', 'tools/tests/ProcessTree.cs'
     )
 
     # Compared with delivery.md "Qualification order". All open: listing a check claims no result.
