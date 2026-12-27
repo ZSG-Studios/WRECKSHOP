@@ -12,12 +12,16 @@ function Invoke-DotnetPack([string[]] $Arguments) {
     finally { Pop-Location }
 }
 
-# Checks a new output and removes it if the check fails. The writer creates it, so this run owns it.
+# Checks a new output and removes it if the check fails. The writer only creates new files, so
+# with one build at a time this run owns it.
 function Test-DotnetOutput([string] $OutputPath, [string[]] $Arguments) {
     try { Invoke-DotnetPack $Arguments }
     catch {
-        Remove-Item -LiteralPath $OutputPath
-        throw
+        $failure = $_
+        # A failed removal must not replace the reason the check failed.
+        try { [IO.File]::Delete($OutputPath) }
+        catch { Write-Warning "Could not remove ${OutputPath}: $_" }
+        throw $failure
     }
 }
 
@@ -107,7 +111,7 @@ function Build-ManagedPayload([string] $OutputPath, [string[]] $Assemblies) {
     # The entry assembly is first. Dependencies follow in ordinal order.
     $entry = "$($projects[0].BaseName).dll"
     # An earlier failed run may have left this fixed name, and the writer only creates new files.
-    if (Test-Path -LiteralPath $OutputPath) { Remove-Item -LiteralPath $OutputPath }
+    [IO.File]::Delete($OutputPath)
     Invoke-DotnetPack (@('bundle', $OutputPath, "$stage/assemblies", $entry) + $Assemblies)
     Test-DotnetOutput $OutputPath (@('check-bundle', $OutputPath, "$stage/assemblies") + $Assemblies)
 }
