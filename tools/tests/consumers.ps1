@@ -208,7 +208,7 @@ $cases = [ordered]@{
             $wide = [byte[]](@(1) + [Text.Encoding]::Unicode.GetBytes("`0$planted`0"))
             Assert-Findings (Test-BuildPaths 'bad' $wide) $expected
         }
-        # A mapped source name, a relative path, a web address and chance bytes are not build paths.
+        # A mapped source name, a relative path, a web address and these few chance bytes are not build paths.
         foreach ($clean in 'mono/src/driver.c', '/_/src/Program.cs', 'https://example.com/home/page/', 'R:\Sg|p5rL') {
             Assert-Findings (Test-BuildPaths 'ok' $latin.GetBytes("`0$clean`0")) @()
         } }
@@ -226,6 +226,19 @@ $cases = [ordered]@{
                 throw 'a real folder was not found'
             }
         } }
+    'real-folder-msys' = { param($copy, $list)
+        $latin = [Text.Encoding]::Latin1
+        foreach ($planted in '/q/checkout/src', '/Q/Checkout/src', '/cygdrive/q/checkout/src') {
+            Assert-Findings (Test-BuildPaths 'bad' $latin.GetBytes("`0$planted`0") @('Q:\checkout')) `
+                "consumers: bad holds a build path $planted"
+        }
+        foreach ($clean in '/r/checkout', 'faq/checkout', '/cygdrive/q/other') {
+            Assert-Findings (Test-BuildPaths 'ok' $latin.GetBytes("`0$clean`0") @('Q:\checkout')) @()
+        }
+        # The real checkout, as a script running in Git Bash writes it.
+        $root = Split-Path -Parent $toolsDirectory
+        $msys = "/$($root.Substring(0, 1).ToLowerInvariant())$($root.Substring(2).Replace('\', '/'))"
+        if (!(Test-BuildPaths 'bad' $latin.GetBytes("`0$msys`0"))) { throw 'the real checkout was not found' } }
     'commented-powershell' = { param($copy, $list)
         $source = "$copy/probe.ps1"
         $hidden = '$a = $x[0]#gone1', '$b = "x"#gone2', '$c = 1 +#gone3', '&#gone4', 'f', '"$(1 <#gone5#>)"'

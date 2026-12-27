@@ -72,14 +72,21 @@ function Compare-BuiltExports([string] $Name, [byte[]] $Bytes, [string] $Profile
 # UTF-16 at both alignments. A drive path needs a second separator or a file extension, so that
 # chance bytes in compressed data do not count.
 # Besides the path shapes, the real checkout and profile folders are searched for as written,
-# with either slash or doubled backslashes.
+# with either slash, doubled backslashes or in the MSYS forms of the drive.
+# Limits, not found: //server/share, /tmp, a short name such as D:\DEVELO~1, a drive-relative
+# D:folder, a flag joined to a path (-I/home/...) outside those two folders, doubly escaped or
+# JSON forms and percent-encoded paths. A large compressed file can be reported by chance.
 function Test-BuildPaths([string] $Name, [byte[]] $Bytes,
     [string[]] $Folders = @((Split-Path -Parent $PSScriptRoot), $env:USERPROFILE)) {
     $segment = '[^\x00-\x1f\x7f\\/:*?"<>|]'
     # The rest of the path, for the finding.
     $tail = '[^\x00-\x1f\x7f:*?"<>|]{0,200}'
     $literal = foreach ($folder in $Folders | Where-Object { $_ }) {
-        $parts = $folder.TrimEnd([char[]]'\/') -split '[\\/]+' | ForEach-Object { [regex]::Escape($_) }
+        $parts = @($folder.TrimEnd([char[]]'\/') -split '[\\/]+' | ForEach-Object { [regex]::Escape($_) })
+        # Git Bash and Cygwin write the drive D: as /d or /cygdrive/d.
+        if ($parts[0] -match '^([A-Za-z]):$') {
+            $parts[0] = "(?:$($parts[0])|(?<![A-Za-z0-9._\-])/(?:cygdrive/)?$($Matches[1]))"
+        }
         "(?i:$($parts -join '[\\/]{1,2}'))$tail"
     }
     $pattern = @(

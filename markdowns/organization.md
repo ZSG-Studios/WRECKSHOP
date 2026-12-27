@@ -363,3 +363,10 @@ ignored root `old/`, read-only and optional. Comparisons live in
 R0 finds its entry points and vectors as text in the sources, without their
 comments. Code inside a plain string, or switched off by `#if 0` or `cfg`, still
 counts. Only the built checks show that such code runs.
+
+The build path check looks for Windows, WSL, MSYS, long UNC, `/home/`, `/Users/`
+and `/root/` forms, and for the real checkout and profile folders. It does not
+find `//server/share`, `/tmp`, short names such as `D:\DEVELO~1`, drive-relative
+paths, a flag joined to another folder (`-I/home/...`), doubly escaped or JSON
+forms or percent-encoded paths. A large compressed file can be reported by
+chance. Harmless text shaped like a path is reported too, which is accepted.
