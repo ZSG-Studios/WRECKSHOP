@@ -45,6 +45,7 @@ Assert-Content 'tools/wreckshop.ps1' '\$Command\s+-eq\s+''check-addon'''
 Assert-Content 'tools/wreckshop.ps1' '\$PSScriptRoot[/\\]cargo\.ps1'
 Assert-Content 'tools/wreckshop.ps1' 'game/runtime/addon-worker/build.*?''wreckshop-worker'''
 Assert-Content 'tools/addons/build.ps1' '\$root[/\\]sdk\b'
+Assert-Content 'tools/addons/dotnet/build.ps1' '(?s)\$argsBuild = @\([^)]*\n\s*''-p:IncludeSourceRevisionInInformationalVersion=false'''
 
 # The compiler catalog and the launcher must offer exactly the expected languages.
 $ids = @((Import-PowerShellDataFile "$toolsDirectory/addons/catalog.psd1").Targets | ForEach-Object Id)

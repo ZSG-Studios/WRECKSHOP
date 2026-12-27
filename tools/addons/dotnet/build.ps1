@@ -105,7 +105,9 @@ function Build-ManagedPayload([string] $OutputPath, [string[]] $Assemblies) {
         'build', $project, '--configuration', 'Release', '--artifacts-path', "$stage/artifacts",
         '--output', "$stage/assemblies", '--nologo', '--disable-build-servers', '-m:1',
         "-p:RestoreConfigFile=$stage/NuGet.Config", '-p:NuGetAudit=false', '-p:UseSharedCompilation=false',
-        '-p:DebugType=None', '-p:DebugSymbols=false'
+        '-p:DebugType=None', '-p:DebugSymbols=false',
+        # The SDK would add the Git commit to every assembly, so each commit would change the payload.
+        '-p:IncludeSourceRevisionInInformationalVersion=false'
     )
     Invoke-Compiler "$($paths.dotnet)/dotnet.exe" @argsBuild
     # The entry assembly is first. Dependencies follow in ordinal order.
