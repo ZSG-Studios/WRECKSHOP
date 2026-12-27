@@ -1,6 +1,8 @@
 //! Explicit development check for the WRECKSHOP movement examples.
 //! Production stdin validation never instantiates a module.
 #[cfg(test)]
+mod cases;
+#[cfg(test)]
 pub(crate) mod faults;
 
 use crate::{
