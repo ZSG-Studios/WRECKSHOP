@@ -62,6 +62,12 @@ Write-Check 'exports-built' $(foreach ($product in $products) {
     Compare-BuiltExports "movement-$($product.Language)" ([IO.File]::ReadAllBytes($product.Module)) $product.Kind $list
 })
 
+Write-Check 'no-build-paths' $(
+    foreach ($file in @($products.Module) + @($products.Payload) | Sort-Object -Unique) {
+        Test-BuildPaths ([IO.Path]::GetRelativePath($exports, $file).Replace('\', '/')) ([IO.File]::ReadAllBytes($file))
+    }
+)
+
 Write-Check 'startup-catalog' $(
     $catalog = @(& $program --catalog)
     if ($LASTEXITCODE -or ($catalog -join "`n") -cne ($inventory.Catalog -join "`n")) { 'consumers: --catalog differs' }

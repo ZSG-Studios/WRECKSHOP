@@ -171,6 +171,7 @@
     Heavy = @(
         @{ Id = 'artifacts-current'; State = 'not run' }
         @{ Id = 'exports-built'; State = 'not run' }
+        @{ Id = 'no-build-paths'; State = 'not run' }
         @{ Id = 'startup-catalog'; State = 'not run' }
         @{ Id = 'startup-worker'; State = 'not run' }
         @{ Id = 'adapter-bytes'; State = 'not run' }

@@ -48,6 +48,26 @@ function Compare-BuiltExports([string] $Name, [byte[]] $Bytes, [string] $Profile
     if (($found -join ',') -cne ($expected -join ',')) { "consumers: $Name exports $($found -join ', ')" }
 }
 
+# No module or runtime may hold the folder it was built in. Strings are read as bytes and as
+# UTF-16 at both alignments. A drive path needs a second separator or a file extension, so that
+# chance bytes in compressed data do not count.
+function Test-BuildPaths([string] $Name, [byte[]] $Bytes) {
+    $segment = '[^\x00-\x1f\x7f\\/:*?"<>|]'
+    # The rest of the path, for the finding.
+    $tail = '[^\x00-\x1f\x7f:*?"<>|]{0,200}'
+    $pattern = @(
+        "(?<![A-Za-z0-9])[A-Za-z]:[\\/](?:$segment{1,255}[\\/]|$segment{1,255}\.[A-Za-z0-9]{1,8}(?![A-Za-z0-9]))$tail"
+        "\\\\[A-Za-z0-9._\-]{2,}\\[A-Za-z0-9`$._\-]{2,}$tail"
+        "(?<![A-Za-z0-9._\-])/(?:home|Users)/$segment{1,255}/$tail"
+    ) -join '|'
+    $views = @([Text.Encoding]::Latin1.GetString($Bytes), [Text.Encoding]::Unicode.GetString($Bytes))
+    if ($Bytes.Length -gt 1) { $views += [Text.Encoding]::Unicode.GetString($Bytes, 1, $Bytes.Length - 1) }
+    $found = foreach ($view in $views) { foreach ($match in [regex]::Matches($view, $pattern)) { $match.Value } }
+    foreach ($value in ($found | Sort-Object -Unique -CaseSensitive)) {
+        "consumers: $Name holds a build path $($value.Substring(0, [math]::Min(200, $value.Length)))"
+    }
+}
+
 # One damaged copy of a module. Rename changes every occurrence of a length-prefixed name, so
 # only names in the import and export sections match.
 function New-BadModule([byte[]] $Bytes, [hashtable] $Bad) {

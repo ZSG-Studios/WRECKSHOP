@@ -22,7 +22,7 @@ $frozenAdapters = @{
     'tools/addons/dotnet/bindings.proj' = 'keep'
 }
 $requiredBadModules = 'wrong-magic', 'truncated', 'framework-byte', 'export-renamed', 'memory-renamed', 'import-renamed', 'import-module'
-$requiredChecks = 'artifacts-current', 'exports-built', 'startup-catalog', 'startup-worker', 'adapter-bytes', 'validator-refuses'
+$requiredChecks = 'artifacts-current', 'exports-built', 'no-build-paths', 'startup-catalog', 'startup-worker', 'adapter-bytes', 'validator-refuses'
 # SHA-256 over every anchor's What, File and Text. Changing an anchor changes it here too.
 $anchorHash = '09412898CBCCB5E79C355A9F14D0C60E5BF93246A853F9D8988CB953C139F9A5'
 # A named result stays current only if its receipt hashed at least these.
