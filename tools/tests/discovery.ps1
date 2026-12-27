@@ -188,6 +188,17 @@ function Assert-AbiRun([string] $Copy, [string[]] $Problems) {
     return $run.Receipt
 }
 
+# A refused toolchain must leave a failed receipt, or an older pass stays the newest one.
+function Assert-RefusedReceipt([string] $Copy, [string] $Subject, [string[]] $Command) {
+    New-Launcher $Copy
+    Add-Content -LiteralPath "$Copy/tools/windows/toolchain.ps1" -Value "function Assert-RecordedCompiler { throw 'toolchain refused' }"
+    Add-Content -LiteralPath "$Copy/tools/runs.ps1" -Value "function Get-ToolVersion { Assert-RecordedCompiler; 'stub 1.0' }"
+    $run = Invoke-Launcher $Copy $Subject $Command
+    if (!$run.Exit -or $run.Receipt.result -cne 'fail' -or "$($run.Receipt.error)$($run.Receipt.problems)" -cnotmatch 'toolchain refused') {
+        throw (Format-Run $run)
+    }
+}
+
 function Edit-File([string] $Path, [string] $Old, [string] $New) {
     $text = Get-Content -LiteralPath $Path -Raw
     if (!$text.Contains($Old)) { throw "Fixture edit found nothing in ${Path}: $Old" }
@@ -402,6 +413,12 @@ $cases = [ordered]@{
         $run = Invoke-Launcher $copy 'workspace/test' 'test'
         if (!$run.Exit -or !"$($run.Receipt.error)".Contains('build.compiler') -or
             $run.Receipt.build.compiler -ne 'missing: stub has no tool') { throw $run.Output } }
+    'receipt-refused-abi' = { param($copy)
+        Assert-RefusedReceipt $copy 'game/runtime/addon-worker/abi' 'abi' }
+    'receipt-refused-startup' = { param($copy)
+        Assert-RefusedReceipt $copy 'experiences/blank/startup' 'startup', 'blank' }
+    'receipt-refused-world' = { param($copy)
+        Assert-RefusedReceipt $copy 'game/platform/world' 'world' }
     'receipt-refused-toolchain' = { param($copy)
         New-Launcher $copy
         # Asking a program for its version starts it, so a refused toolchain must not be asked.

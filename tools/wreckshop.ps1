@@ -330,12 +330,13 @@ if ($Command -eq 'abi') {
     $matrixPaths = Get-RunPaths $subjects[0]
     $receipt = New-RunReceipt $subjects[0] $launcherInvocation
     $receipt.build.role = 'addon-worker and every guest'
-    $receipt.build.compiler = Get-ToolVersion "$rust/bin/rustc.exe" '--version'
-    $receipt.build.linker = Get-ToolVersion "$rust/lib/rustlib/$($pin.Target)/bin/rust-lld.exe" '-flavor', 'gnu', '--version'
     $receipt.required = 'compiler', 'linker', 'artifacts'
     [void][IO.Directory]::CreateDirectory($matrixPaths.logs)
     $log = "$($matrixPaths.logs)/test.log"
     try {
+        # A refused toolchain must leave a failed receipt.
+        $receipt.build.compiler = Get-ToolVersion "$rust/bin/rustc.exe" '--version'
+        $receipt.build.linker = Get-ToolVersion "$rust/lib/rustlib/$($pin.Target)/bin/rust-lld.exe" '-flavor', 'gnu', '--version'
         $receipt.inputPaths = @(Get-AbiInputs)
         $receipt.inputs = Get-InputHashes $root $receipt.inputPaths
         if ((Invoke-CargoRun $subjects[1] @('build', '-p', 'wreckshop-worker')) -ne 'pass') { throw 'The worker build failed.' }
@@ -404,10 +405,10 @@ if ($Command -eq 'startup') {
     $cargoFlags = @('--locked', '-p', 'wreckshop')
     if ($Offline) { $cargoFlags += '--offline' }
     $receipt.build.role = 'client executable, started without a window'
-    $receipt.build.compiler = Get-ToolVersion "$rust/bin/rustc.exe" '--version'
-    $receipt.build.linker = Get-ToolVersion "$rust/lib/rustlib/$($pin.Target)/bin/rust-lld.exe" '-flavor', 'gnu', '--version'
     $receipt.required = 'compiler', 'linker', 'artifacts'
     try {
+        $receipt.build.compiler = Get-ToolVersion "$rust/bin/rustc.exe" '--version'
+        $receipt.build.linker = Get-ToolVersion "$rust/lib/rustlib/$($pin.Target)/bin/rust-lld.exe" '-flavor', 'gnu', '--version'
         $receipt.inputPaths = @(Get-WorkspaceInputs; 'tools/tests/startup.ps1', 'tools/tests/ProcessTree.cs')
         $receipt.inputs = Get-InputHashes $root $receipt.inputPaths
         $declared = (Read-Manifest $root "$($experience[0].Path)/tests/validation.toml").suite

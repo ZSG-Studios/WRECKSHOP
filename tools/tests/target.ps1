@@ -154,15 +154,23 @@ function Get-GuestAnswer([string] $Copy) {
     function Invoke-Compiler { throw 'started' }
     try { Build-DirectGuest rust "$Copy/guest.wasm" } catch { $_.Exception.Message }
 }
-# Every line in tools/ that names rustc or cargo by path, or runs one by name.
+# Every line in tools/ where a command word or a string names rustc or cargo, or reads RUSTC.
+# PowerShell's parser finds them, so comments never count and a start in any position does.
 function Get-RustStarts([string] $Root, [string[]] $Files) {
     # These two name them only to build controls.
     $controls = 'tools/tests/discovery.ps1', 'tools/tests/target.ps1'
     foreach ($file in $Files | Where-Object { $_ -like 'tools/*.ps1' -and $_ -cnotin $controls }) {
-        foreach ($line in Get-Content -LiteralPath "$Root/$file") {
-            $text = $line.Trim()
-            if (!$text.StartsWith('#') -and
-                $text -match '(?i)\bbin[\\/](cargo|rustc)(\.exe)?\b|^(&\s*)?(cargo|rustc)(\.exe)?\s') { "${file}: $text" }
+        $errors = $null
+        $tree = [Management.Automation.Language.Parser]::ParseFile("$Root/$file", [ref] $null, [ref] $errors)
+        if ($errors) { throw "$file does not parse: $($errors[0].Message)" }
+        $lines = @(Get-Content -LiteralPath "$Root/$file")
+        $named = $tree.FindAll({ param($node)
+                if ($node -is [Management.Automation.Language.VariableExpressionAst]) { return $node.VariablePath.UserPath -ieq 'env:RUSTC' }
+                ($node -is [Management.Automation.Language.StringConstantExpressionAst] -or
+                    $node -is [Management.Automation.Language.ExpandableStringExpressionAst]) -and
+                    $node.Value -match '(?i)(^|[\\/])(cargo|rustc)(\.exe)?$' }, $true)
+        foreach ($number in $named | ForEach-Object { $_.Extent.StartLineNumber } | Sort-Object -Unique) {
+            "${file}: $($lines[$number - 1].Trim())"
         }
     }
 }
@@ -172,13 +180,18 @@ function Get-RustStarts([string] $Root, [string[]] $Files) {
 $rustStarts = @(
     'tools/addons/build.ps1: Get-ToolVersion "$rust/bin/rustc.exe" ''--version'''
     'tools/addons/direct.ps1: Invoke-Compiler "$rust/bin/rustc.exe" @flags "$src/bridge.rs" -o $OutputPath'
+    'tools/cargo.ps1: $cargo = ''cargo'''
     'tools/cargo.ps1: $cargo = "$rust/bin/cargo.exe"'
+    'tools/notices.ps1: if (!$CargoHome) { $CargoHome = Join-Path $data ''cache/cargo'' }'
     'tools/notices.ps1: $output = Invoke-Cargo "$rust/bin/cargo.exe" ($Arguments + ''--locked'', ''--offline'')'
     'tools/tests/world.ps1: $receipt.build.compiler = Get-ToolVersion "$rust/bin/rustc.exe" ''--version'''
     'tools/windows/setup.ps1: cargo = ''bin/cargo.exe'''
     'tools/windows/setup.ps1: rustc = ''bin/rustc.exe'''
     'tools/windows/setup.ps1: Invoke-Compiler "$rust/bin/rustc.exe" --edition 2024 -C "linker=$env:CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER" `'
     'tools/workspace.ps1: Invoke-Cargo Invoke-Compiler (@("$rust/bin/cargo.exe") + $Arguments)'
+    'tools/workspace.ps1: $pinned = ''cargo'', ''rustc'', ''rustdoc'', ''rust-lld'', ''zig'', ''zig-cc'', ''zig-cxx'', ''zig-ar'', ''node'', ''xmake'', ''clang'', ''dotnet'''
+    'tools/workspace.ps1: foreach ($dir in ''build'',''cache/cargo'',''tmp'') {'
+    'tools/workspace.ps1: CARGO_HOME = "$data/cache/cargo"'
     'tools/workspace.ps1: RUSTC = "$rust/bin/rustc.exe"'
     'tools/wreckshop.ps1: Invoke-Compiler "$rust/bin/rustc.exe" --version'
     @('tools/wreckshop.ps1: $receipt.build.compiler = Get-ToolVersion "$rust/bin/rustc.exe" ''--version''') * 3
@@ -207,16 +220,20 @@ $sourceCases = [ordered]@{
         Assert-Findings (Get-SourceFindings $copy ($subset + 'markdowns/plan/N0.md')) "source: markdowns/plan/N0.md:1 $line" }
     'rust-starts-listed' = { Assert-Findings (Get-RustStarts $root $files) $rustStarts }
     'rust-start-planted' = { param($copy)
-        $lines = 'Invoke-Compiler "$rust/bin/cargo.exe" @cargo', '& "$rust/bin/rustc.exe" -vV', 'cargo build',
-            '& rustc --version', '$tool = "$rust\bin\cargo.exe"'
-        Add-File "$copy/tools/tests/planted.ps1" ($lines -join "`n")
+        $lines = '& "$rust/bin/cargo.exe" build', '$tool = "$rust/bin/rustc.exe"', 'cargo build', '& rustc --version',
+            '& "$bin/cargo.exe"', '$out = cargo build', 'Invoke-InWorkspace { cargo build }', 'try { cargo build } catch { }',
+            '$a; cargo build', '$a | cargo build', 'Invoke-Compiler cargo build', '& "cargo" build', 'Start-Process cargo',
+            '$tool = ''cargo''', 'Invoke-Compiler $env:RUSTC', 'Join-Path $rust bin cargo.exe'
+        Add-File "$copy/tools/tests/planted.ps1" (@('# cargo build') + $lines -join "`n")
         Assert-Findings (Get-RustStarts $copy 'tools/tests/planted.ps1') @($lines | ForEach-Object { "tools/tests/planted.ps1: $_" }) }
     'version-refused-toolchain' = { param($copy)
         # Asking a Rust program for its version starts it.
         . "$toolsDirectory/runs.ps1"
         function Assert-RecordedCompiler { throw 'toolchain refused' }
         $rust = "$copy/rust"
-        Add-File "$rust/bin/rustc.exe"
+        # A real program: if the guard breaks, an empty file would raise a Windows message.
+        [void][IO.Directory]::CreateDirectory("$rust/bin")
+        Copy-Item -LiteralPath "$([Environment]::SystemDirectory)/whoami.exe" -Destination "$rust/bin/rustc.exe"
         $answer = try { Get-ToolVersion "$rust/bin/rustc.exe" '--version' } catch { $_.Exception.Message }
         Assert-Findings $answer 'toolchain refused' }
     'gnu-linker-table' = { param($copy)

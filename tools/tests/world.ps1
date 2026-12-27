@@ -288,8 +288,6 @@ function Invoke-WorldCheck([hashtable] $Inventory) {
     $receipt = New-RunReceipt 'game/platform/world' $launcherInvocation
     $receipt.required = $worldRequired
     $receipt.build.role = 'object world library and its probe'
-    $receipt.build.compiler = Get-ToolVersion "$rust/bin/rustc.exe" '--version'
-    $receipt.build.linker = Get-ToolVersion "$rust/lib/rustlib/$($pin.Target)/bin/rust-lld.exe" '-flavor', 'gnu', '--version'
     [void][IO.Directory]::CreateDirectory($run.logs)
     # cargo.ps1 reads this, so test files stay with this run.
     $testAssetsPath = $run.testing
@@ -300,6 +298,8 @@ function Invoke-WorldCheck([hashtable] $Inventory) {
         try {
             $receipt.inputPaths = @(Get-WorldInputs)
             $receipt.inputs = Get-InputHashes $root $receipt.inputPaths
+            $receipt.build.compiler = Get-ToolVersion "$rust/bin/rustc.exe" '--version'
+            $receipt.build.linker = Get-ToolVersion "$rust/lib/rustlib/$($pin.Target)/bin/rust-lld.exe" '-flavor', 'gnu', '--version'
             Invoke-WorldCases $cases $receipt $run.logs $Inventory
             $cases['0A-N5'] = @(Test-MissingCase $run $expected) -join '; '
         } catch [Management.Automation.PipelineStoppedException], [OperationCanceledException] { throw }
