@@ -91,3 +91,16 @@ Source key order follows Embedded Source Audit §6. These are responsibilities f
 3. When a C or C++ adapter is required, keep the native boundary behind a Rust API with explicit lifetimes, buffer ownership, errors and shutdown. Scope it to the owning tool or service. Do not expose native objects to creator code. Keep Daybreak review separate for protected decisions.
 4. Compare cold and warm runs, memory, latency distributions, correctness and recovery at equal durability and quality. Test offline rebuilds, clean packaged startup, missing optional components, removal and rollback to the last verified manifest. Reject an incomplete dependency record. If a required capability cannot be delivered, take the scope tradeoff to Voice.
 5. Validate each target profile independently. Stage 0 covers ownership and source evidence, stage 1 the live worker and transport, stage 2 authoring and local saves, stage 3 creator tools and distribution, stage 4 hosted operations and speech, stage 5 clean release packages and stage 6 compatibility. Use the [acceptance register](acceptance.md) for evidence. None of these comparisons grants a pass by itself.
+
+## Mobile client parity
+
+Android and iOS clients have the same addon-facing contract as desktop. Qualify the very same versioned packages across all eleven languages. Keep the same API, events, permissions, denial behavior, lifecycle and observable results. A reduced mobile SDK, per-platform creator rewrite or replacing client execution with server logic does not pass.
+
+| Gate | Required evidence |
+| --- | --- |
+| Build | Use the [vendored Bevy mobile projects](../../engine/bevy/examples/mobile) and [Wasmtime targets](../../engine/wasmtime/docs/stability-tiers.md) as inputs. Record device architecture, OS, renderer, package identity and runtime. An installable app only closes this gate. |
+| Runtime | Replay identical desktop and phone fixtures with matching input actions. Compare addon results, client prediction, save and rejoin, focus loss, suspend and resume, memory pressure and error recovery. Validate touch and controller mappings through the same public actions. |
+| Protection | Require Daybreak evidence for equivalent isolation, grants, resource limits, fault recovery and private state. A different host implementation may qualify only if it meets the same guarantees. A Wasm target alone cannot establish this. |
+| Distribution | Evaluate bundled and downloaded packages independently for each channel. Record unresolved restrictions as blockers. Keep local and modded play independent of optional online protection. No assumption that an SDK's general OS support extends to its anti-cheat client. |
+
+Mobile launch timing, mobile editors and mobile dedicated servers remain separate decisions.
