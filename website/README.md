@@ -7,17 +7,15 @@ The site has no dependency on archived projects or their generated pages.
 
 ## Build on Windows x64
 
-Use PowerShell 7.2+ and Xmake 3.1.3. The [portable Windows archive](https://github.com/xmake-io/xmake/releases/download/v3.1.3/xmake-v3.1.3.win64.zip)
-has SHA-256 `8f16f3753b4df38b2f5dc45c106d7ff853dbd8cffc406b6c70c7eda909e5eb3f`.
-From the checkout root, use the Xmake executable on your path or substitute
-its full local path. Run setup once to provision the pinned Node toolchain.
+Use PowerShell 7.2+ from the checkout root. The [portable launcher](../tools/xmake.ps1)
+provisions Xmake from the [pinned tool catalog](../tools/windows/packages.psd1)
+and invokes `xmake ws` with project-local configuration and cache paths.
+Run setup once to provision the pinned Node toolchain.
 
 ```powershell
-$env:XMAKE_GLOBALDIR = "$PWD/.data/cache/xmake"
-$env:XMAKE_CONFIGDIR = "$PWD/.data/build/xmake"
-xmake ws setup
-xmake ws website
-xmake ws --offline website
+.\tools\xmake.ps1 setup
+.\tools\xmake.ps1 website
+.\tools\xmake.ps1 --offline website
 ```
 
 The first site build installs locked packages into an isolated run folder

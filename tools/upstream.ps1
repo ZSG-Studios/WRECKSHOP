@@ -49,10 +49,27 @@ foreach ($name in $sources.Keys) {
     }
 
     $tip = & git -C $root rev-parse --verify --quiet "refs/remotes/$remote/$branch"
+    $comparison = 'No tracking ref'
+    if ($tip -eq $pin) {
+        $comparison = 'Matches pin'
+    } elseif ($tip) {
+        $comparison = 'Different tip, ancestry unverified'
+        & git -C $root rev-parse --verify --quiet "$pin^{commit}" | Out-Null
+        if ($LASTEXITCODE -eq 0) {
+            & git -C $root merge-base --is-ancestor $pin $tip
+            if ($LASTEXITCODE -eq 0) {
+                $comparison = 'Imported revision is behind'
+            } elseif ($LASTEXITCODE -gt 1) {
+                throw "Cannot compare revisions for $name"
+            }
+        }
+    }
     [pscustomobject]@{
         Path = $path
         Pin = $pin
         Tracking = "$remote/$branch"
         Tip = $tip
+        Comparison = $comparison
+        RefSource = if ($Fetch) { 'Fetched' } else { 'Local cache' }
     }
 }

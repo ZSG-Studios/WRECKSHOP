@@ -1,5 +1,12 @@
 # Windows x64. Official releases and source archives, pinned by SHA-256 or SHA-512.
 @{
+    xmake = @{
+        Directory = 'xmake/3.1.3'
+        Probe = 'xmake/xmake.exe'
+        Strip = 0
+        Url = 'https://github.com/xmake-io/xmake/releases/download/v3.1.3/xmake-v3.1.3.win64.zip'
+        Hash = '8f16f3753b4df38b2f5dc45c106d7ff853dbd8cffc406b6c70c7eda909e5eb3f'
+    }
     zig = @{
         Directory = 'zig/0.17.1'
         Probe = 'zig.exe'
