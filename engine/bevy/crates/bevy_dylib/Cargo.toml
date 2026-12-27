@@ -11,7 +11,11 @@ keywords = ["bevy"]
 [lib]
 crate-type = ["dylib"]
 
-[dependencies]
+# A PE DLL cannot export the full engine's Rust symbol set.
+[target.'cfg(windows)'.dependencies]
+bevy_app = { path = "../bevy_app", version = "0.20.0-dev", default-features = false }
+
+[target.'cfg(not(windows))'.dependencies]
 bevy_internal = { path = "../bevy_internal", version = "0.20.0-dev", default-features = false }
 
 [lints]

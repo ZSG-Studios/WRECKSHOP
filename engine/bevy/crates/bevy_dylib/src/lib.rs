@@ -53,7 +53,12 @@
 //! use bevy_dylib;
 //! ```
 
-// Force linking of the main bevy crate
+// On Windows, link the application layer through the development DLL.
+// Other Bevy modules stay in the executable to fit the PE export table.
+#[cfg(windows)]
+use bevy_app as _;
+
+#[cfg(not(windows))]
 #[expect(
     unused_imports,
     clippy::single_component_path_imports,
