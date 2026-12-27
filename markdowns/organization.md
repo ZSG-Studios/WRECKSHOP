@@ -184,10 +184,9 @@ Allocate the run name once per invocation
 and propagate it to each subject. Give retries fresh folders. Never overwrite a previous run or infer success from
 the newest timestamp. Create directories only when used.
 
-**Claim each name atomically.** The current helper only tests whether a folder
-exists, so two launches in one second can pick the same name. The planned
-change creates a reservation that fails if it already exists, and the loser
-takes the next suffix.
+**Claim each name atomically.** The [run helper](../tools/runs.ps1) creates a
+claim file under `.data/tmp/run-claims/` that fails if it already exists, and
+the loser takes the next suffix.
 
 Use `--label=physics-fix` to get a name such as
 `2026-12-27_14-02-31-physics-fix`. Use 1–40 lowercase ASCII
@@ -210,12 +209,10 @@ toolchains, exports, source and team records outside this policy. A label
 does not pin a run. Record lasting decisions and essential acceptance results
 outside disposable local history, under [durable results](#durable-results).
 
-**New subjects.** The current helper accepts only the workspace build, test
-and addon subjects, the worker build, the website and `movement` addons. It
-skips every other subject. A new producer is complete only when retention
-recognizes its subject and its fixtures prove that older runs are trimmed and
-unrelated, incomplete and unknown paths survive. Unknown subjects stay
-untouched.
+**Subjects.** Retention trims only the subjects and packages that
+[expected.psd1](../tools/tests/expected.psd1) marks current. A new producer is
+complete once it is listed there and its runs are trimmed. Unknown and pending
+subjects stay untouched.
 
 A direct `tools/cargo.ps1 test` call writes a testing folder with no receipt,
 so retention never removes it. Use the launcher for recorded tests.
@@ -317,35 +314,30 @@ Missing or incomplete evidence stays unverified.
 
 ### Receipt fields and counts
 
-Current receipts identify source by commit, a dirty flag and two pin-file
-hashes. They record counts for tests and addon matrices only. The following
-additions are planned under N0-REG:
+Receipts identify source by commit, dirty flag, local diff hash and pin hashes,
+and record host OS, target, features, duration and free space. Addon receipts
+store the hash of every input, so a later change can be reported as stale.
+`layout` and addon matrices count expected, executed, passed and failed cases.
+`test` compares the executed Cargo test names with the expected list and then
+the `--catalog` output.
 
-- **Source and inputs.** Local diff identity covering staged, unstaged and
-  untracked inputs, so two different dirty trees never match. Lockfile,
-  manifest and tool pin hashes.
-- **Build.** Compiler and linker versions, Cargo target, host OS, product role,
-  feature set and artifact identities.
-- **Cases.** Expected, selected, executed, passed, failed and skipped counts,
-  with a reason for each skip. Expected cases come from the planned
-  `tools/tests/expected.psd1`.
-- **Capacity.** Duration, peak added disk use and free space before and after.
+Still planned: compiler and linker versions, product role, artifact identities
+for host builds, skip reasons and peak added disk use.
 
-A run fails when its executed cases differ from the expected set, when it
-executes none or when a required field is missing. Exit code 0 alone is not a
-pass.
+A run fails when its executed cases differ from the expected set or when it
+executes none. Exit code 0 alone is not a pass.
 
 ### Stage 0 runs
 
 Tooling & Builds adds each planned selector, subject and receipt before the
 check that needs it. The lead runs the check and writes its
-[durable result](#durable-results). `layout`, `run-history` and `upstream`
-currently write no receipt.
+[durable result](#durable-results). `run-history` and `upstream` write no
+receipt.
 
 | Check | Lead | Run subject | Command |
 | --- | --- | --- | --- |
 | N0 | Tooling & Builds | `workspace/baseline` (planned) | Existing `doctor`, `upstream`, `layout`, `build`, `test` and `check` through `.\tools\xmake.ps1` |
-| N0-REG | Testing & Validation | `workspace/discovery` (planned) | `.\tools\xmake.ps1 layout`, receipt planned |
+| N0-REG | Testing & Validation | `workspace/discovery` | `.\tools\xmake.ps1 layout` |
 | R0 | Testing & Validation | `workspace/consumers` (planned) | `.\tools\xmake.ps1 consumers` (planned) |
 | 0A | Engine | `game/platform/world` (planned) | `.\tools\xmake.ps1 world` (planned), building with `-p wreckshop-world` alone |
 | CORE-00 | Addons & Experiences | `experiences/blank/startup` (planned) | `.\tools\xmake.ps1 startup blank` (planned) |

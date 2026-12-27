@@ -1,22 +1,27 @@
+. "$PSScriptRoot/../discovery.ps1"
 . "$PSScriptRoot/direct.ps1"
 . "$PSScriptRoot/scripts.ps1"
 . "$PSScriptRoot/dotnet/build.ps1"
 
 # Input hashes include the runtime sources, corresponding builder and pinned tool versions.
+function Get-RuntimeKey([string] $Root, [string] $Profile) {
+    $inputs = @("$Root/tools/windows/packages.psd1", "$Root/tools/addons/build.ps1")
+    if ($Profile -eq 'dotnet') {
+        $inputs += (Get-ChildItem -File -LiteralPath "$Root/tools/addons/dotnet", "$Root/sdk/runtimes/dotnet").FullName
+    } else {
+        $inputs += "$Root/tools/addons/scripts.ps1", "$Root/sdk/abi/abi.h"
+        $inputs += (Get-ChildItem -File -LiteralPath "$Root/sdk/runtimes/$Profile" -Filter 'adapter.*').FullName
+    }
+    return (Get-FileHash -LiteralPath ($inputs | Sort-Object)).Hash -join ''
+}
+
 function Get-RuntimeModule([string] $Profile) {
     $sdkRoot = "$root/sdk"
     $work = "$data/build/addons/runtimes/$Profile"
     $runtimeExports = "$data/exports/addons/runtimes"
     $module = "$runtimeExports/$Profile.wasm"
     $stamp = "$work/receipt.json"
-    $inputs = @("$root/tools/windows/packages.psd1", "$PSScriptRoot/build.ps1")
-    if ($Profile -eq 'dotnet') {
-        $inputs += (Get-ChildItem -File -LiteralPath "$PSScriptRoot/dotnet", "$sdkRoot/runtimes/dotnet").FullName
-    } else {
-        $inputs += "$PSScriptRoot/scripts.ps1", "$sdkRoot/abi/abi.h"
-        $inputs += (Get-ChildItem -File -LiteralPath "$sdkRoot/runtimes/$Profile" -Filter 'adapter.*').FullName
-    }
-    $key = ((Get-FileHash -LiteralPath ($inputs | Sort-Object)).Hash -join '')
+    $key = Get-RuntimeKey $root $Profile
     if (!$Rebuild -and (Test-Path -LiteralPath $stamp) -and (Test-Path -LiteralPath $module)) {
         $old = Get-Content -LiteralPath $stamp -Raw | ConvertFrom-Json
         if ($old.inputs -eq $key -and $old.module -eq (Get-FileHash -LiteralPath $module).Hash) {
@@ -39,43 +44,26 @@ function Get-RuntimeModule([string] $Profile) {
     } finally { Pop-Location }
 }
 
-function Confirm-MovementPackage([string] $Directory, [string] $LanguageId) {
-    $expected = [ordered]@{
-        'addon.toml' = @("id = `"movement-$LanguageId`"", 'version = "0.1.0"',
-            "language = `"$LanguageId`"", 'shared = "shared/src"',
-            'client = "client/profile.toml"', 'server = "server/profile.toml"')
-        'client/profile.toml' = @('realm = "client"', 'module = "shared/src"')
-        'server/profile.toml' = @('realm = "server"', 'module = "shared/src"')
-        'tests/validation.toml' = @('suite = "movement-abi-v2"')
-    }
-    foreach ($file in $expected.Keys) {
-        $lines = Get-Content -LiteralPath "$Directory/$file"
-        if (($lines -join "`n") -cne ($expected[$file] -join "`n")) {
-            throw "Unexpected movement fixture metadata in $Directory/$file"
-        }
-    }
-    if (!(Test-Path -LiteralPath "$Directory/shared/src" -PathType Container)) {
-        throw "Missing shared fixture sources in $Directory/shared/src"
-    }
-}
-
 function Build-Addons {
-    param([object[]] $Targets, [switch] $Verify, [switch] $Rebuild, [string] $BlockedBy)
+    param([object[]] $Packages, [object[]] $Targets, [hashtable] $Inventory,
+        [switch] $Verify, [switch] $Rebuild, [string] $BlockedBy)
     $worker = "$data/build/debug/wreckshop-worker.exe"
     $runtimes = @{}
-    foreach ($target in $Targets) {
-        $id = $target.Id
+    foreach ($addonPackage in $Packages) {
+        $id = $addonPackage.Language
+        $target = $Targets | Where-Object Id -eq $id
         $profile = $target.Profile
-        $subject = "addons/$id/movement"
+        $suite = $Inventory.Suites | Where-Object Id -ceq $addonPackage.Suite
+        $subject = $addonPackage.Path
         $packageRoot = "$root/$subject"
         $runPaths = Get-RunPaths $subject
         $receipt = New-RunReceipt $subject $launcherInvocation
-        $receipt.addon = "movement-$id"
-        $receipt.version = '0.1.0'
+        $receipt.addon = $addonPackage.Id
+        $receipt.version = $addonPackage.Version
         $receipt.language = $id
         $receipt.profile = $profile
-        $receipt.abi = 2
-        $receipt.suite = 'movement-abi-v2'
+        $receipt.abi = $suite.Abi
+        $receipt.suite = $addonPackage.Suite
         $receipt.realm = 'shared'
         $receipt.counts = @{ fixtures = 0; passed = 0 }
         $receipt.skipped = @('client and server execution')
@@ -96,7 +84,10 @@ function Build-Addons {
                 $receipt.stage = 'metadata'
                 $compilerLog = "$($runPaths.logs)/validation.log"
                 "Checking $subject package metadata" | Set-Content -LiteralPath $compilerLog
-                Confirm-MovementPackage $packageRoot $id
+                $problems = @(Test-Package $root $addonPackage $Inventory)
+                if ($problems) { throw ($problems -join "`n") }
+                if ($suite.Runner -cne 'worker') { throw "No runner for suite $($addonPackage.Suite)" }
+                $receipt.inputs = Get-InputHashes $root (@(Get-SharedAddonInputs) + $subject)
                 $receipt.realmProfiles = @('client', 'server')
                 'Validated the shared source path and client and server realm declarations.' |
                     Add-Content -LiteralPath $compilerLog
@@ -118,7 +109,7 @@ function Build-Addons {
                     } else {
                         if (!$runtimes.ContainsKey($profile)) { $runtimes[$profile] = Get-RuntimeModule $profile }
                         $module = $runtimes[$profile]
-                        if ($profile -eq 'dotnet') { Build-ManagedPayload $staged }
+                        if ($profile -eq 'dotnet') { Build-ManagedPayload $staged $addonPackage.Assemblies }
                         else { Build-ScriptPayload $id $staged }
                     }
                 } finally { Pop-Location }
@@ -128,7 +119,7 @@ function Build-Addons {
                 if ($Verify) {
                     $receipt.stage = 'worker'
                     $compilerLog = "$($runPaths.logs)/test.log"
-                    'Running the shared movement ABI fixture in the worker.' |
+                    "Running suite $($addonPackage.Suite) in the worker." |
                         Set-Content -LiteralPath $compilerLog
                     [void][IO.Directory]::CreateDirectory($runPaths.testing)
                     $fixtureArtifact = "$($runPaths.testing)/$file"

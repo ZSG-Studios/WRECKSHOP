@@ -11,8 +11,30 @@ function New-RunId([DateTime] $StartedAt, [string[]] $Subjects, [string] $Label)
                 if (Test-Path -LiteralPath "$data/$tree/$subject/$candidate") { $true }
             }
         }
-    } while ($existing)
+    } while ($existing -or !(Request-RunName $candidate))
     return $candidate
+}
+
+# Creating the claim file fails if it exists, so two launches can never share a name.
+function Request-RunName([string] $Name) {
+    $claims = "$data/tmp/run-claims"
+    [void][IO.Directory]::CreateDirectory($claims)
+    try {
+        [IO.File]::Open("$claims/$Name", [IO.FileMode]::CreateNew).Dispose()
+        return $true
+    } catch [IO.IOException] {
+        if (Test-Path -LiteralPath "$claims/$Name") { return $false }
+        throw
+    }
+}
+
+# Tells two dirty trees apart: staged and unstaged changes plus untracked files.
+function Get-DiffIdentity([string] $Root) {
+    $text = git -C $Root --no-optional-locks diff HEAD --binary --no-ext-diff | Out-String
+    foreach ($file in git -C $Root ls-files --others --exclude-standard) {
+        $text += "$file $((Get-FileHash -LiteralPath "$Root/$file").Hash)`n"
+    }
+    return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($text)))
 }
 
 function Get-RunPaths([string] $Subject) {
@@ -48,7 +70,15 @@ function Write-RunReceipt($RunPaths, $Receipt) {
     if ($Receipt.result -eq 'fail' -and $Receipt.exitCode -in 130,-1073741510) {
         $Receipt.result = 'interrupted'
     }
-    $Receipt.finishedAt = [DateTime]::UtcNow.ToString('o')
+    $finished = [DateTime]::UtcNow
+    $Receipt.finishedAt = $finished.ToString('o')
+    $Receipt.durationSeconds = [math]::Round(($finished - [DateTime]::Parse($Receipt.startedAt).ToUniversalTime()).TotalSeconds, 3)
+    $Receipt.freeBytesAfter = [IO.DriveInfo]::new([IO.Path]::GetPathRoot([IO.Path]::GetFullPath($RunPaths.validation))).AvailableFreeSpace
+    $missing = @('subject', 'run', 'startedAt', 'source', 'platform', 'command' | Where-Object { !$Receipt[$_] })
+    if ($Receipt.result -eq 'pass' -and ($missing -or $null -eq $Receipt.exitCode)) {
+        $Receipt.result = 'fail'
+        $Receipt.error = "Receipt lacks a required field: $($missing -join ', ')"
+    }
     if (Test-Path -LiteralPath $RunPaths.logs -PathType Container) {
         $Receipt.logs = @(Get-ChildItem -LiteralPath $RunPaths.logs -Filter '*.log' -File |
             ForEach-Object { Get-RunRelativePath $RunPaths.validation $_.FullName })

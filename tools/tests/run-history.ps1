@@ -102,7 +102,61 @@ try {
     Assert-HistoryMirrors $defaultSubject $fixtureRuns[0..1] $false
     Assert-HistoryMirrors $defaultSubject $fixtureRuns[2..6] $true
     Assert-HistoryMirrors $unrelatedSubject $fixtureRuns[0..6] $true
-    Write-Output 'PASS run IDs, Keep 2, default Keep 5, and preservation of incomplete, malformed and unrelated runs.'
+
+    # A subject added by the inventory is trimmed; one it does not name is left alone.
+    $newSubject = 'workspace/discovery'
+    $unlistedSubject = 'addons/rust/probe'
+    foreach ($index in 0..6) {
+        $finished = $baseTime.AddMinutes($index).AddSeconds(15).ToString('o')
+        New-HistoryFixture $newSubject $fixtureRuns[$index] 'pass' $finished
+        New-HistoryFixture $unlistedSubject $fixtureRuns[$index] 'pass' $finished
+    }
+    $added = Invoke-RunRetention -DataRoot $data -Subjects $newSubject, $unlistedSubject -CurrentRun $fixtureRuns[6] -WarningAction SilentlyContinue
+    if ($added.RemovedRuns -ne 2 -or $added.RemovedFolders -ne 6 -or $added.Skipped -ne 1) {
+        throw "Unexpected new-subject totals: $($added | ConvertTo-Json -Compress)"
+    }
+    Assert-HistoryMirrors $newSubject $fixtureRuns[0..1] $false
+    Assert-HistoryMirrors $newSubject $fixtureRuns[2..6] $true
+    Assert-HistoryMirrors $unlistedSubject $fixtureRuns[0..6] $true
+
+    # A claim left behind by a dead launch moves the next one on without an error.
+    $staleTime = $baseTime.AddHours(1)
+    if (!(Request-RunName '2025-12-27_13-00-00')) { throw 'Could not place the stale claim.' }
+    $afterStale = New-RunId $staleTime @($testSubject)
+    if ($afterStale -cne '2025-12-27_13-00-00_02') { throw "Stale claim was reused: $afterStale" }
+
+    # Two processes ask for names in the same millisecond. No run folder exists, so only
+    # the claim can keep them apart.
+    $go = "$data/go"
+    $script = "$data/launch.ps1"
+    Set-Content -LiteralPath $script -Value @'
+param($Tools, $data, $Go, $Ready)
+$ErrorActionPreference = 'Stop'
+. "$Tools/runs.ps1"
+Set-Content -LiteralPath $Ready -Value ready
+while (!(Test-Path -LiteralPath $Go)) { Start-Sleep -Milliseconds 1 }
+$time = [DateTime]::new(2025, 12, 27, 14, 0, 0, [DateTimeKind]::Utc)
+foreach ($index in 1..100) { New-RunId $time @('workspace/test') }
+'@
+    $launches = foreach ($name in 'first', 'second') {
+        $arguments = '-NoProfile', '-File', "`"$script`"", "`"$tools`"", "`"$data`"", "`"$go`"", "`"$data/$name.ready`""
+        $process = Start-Process pwsh -ArgumentList $arguments -PassThru -NoNewWindow -RedirectStandardOutput "$data/$name.txt"
+        [pscustomobject]@{ Name = $name; Process = $process }
+    }
+    $deadline = [DateTime]::UtcNow.AddSeconds(60)
+    while (@(Get-ChildItem -LiteralPath $data -Filter '*.ready').Count -lt 2) {
+        if ([DateTime]::UtcNow -gt $deadline) { throw 'Concurrent launches did not start.' }
+        Start-Sleep -Milliseconds 20
+    }
+    Set-Content -LiteralPath $go -Value go
+    foreach ($launch in $launches) {
+        if (!$launch.Process.WaitForExit(60000) -or $launch.Process.ExitCode) { throw "Launch $($launch.Name) failed." }
+    }
+    $claimed = @(foreach ($launch in $launches) { Get-Content -LiteralPath "$data/$($launch.Name).txt" })
+    if ($claimed.Count -ne 200 -or @($claimed | Sort-Object -Unique).Count -ne 200) {
+        throw "Concurrent launches shared a run name: $($claimed.Count) claimed, $(@($claimed | Sort-Object -Unique).Count) unique"
+    }
+    Write-Output 'PASS run IDs, Keep 2, default Keep 5, new and unlisted subjects, stale and concurrent claims, and preservation of incomplete, malformed and unrelated runs.'
 } finally {
     $fixture = Get-Item -LiteralPath $data
     if ($fixture.Parent.FullName -ne $fixtureParent -or

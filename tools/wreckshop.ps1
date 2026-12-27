@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('setup','doctor','list','build','test','addons','check','check-addon','website')]
+    [ValidateSet('setup','doctor','list','build','test','addons','check','check-addon','website','layout')]
     [string] $Command = 'list',
     [Parameter(Position = 1)]
     [string] $Addon,
@@ -20,7 +20,7 @@ param(
 $ErrorActionPreference = 'Stop'
 if ($Command -in 'setup','doctor','list' -and
     ($PSBoundParameters.ContainsKey('KeepRuns') -or $PSBoundParameters.ContainsKey('RunLabel'))) {
-    throw '-KeepRuns and -RunLabel apply to build, test, addons, check or check-addon.'
+    throw '-KeepRuns and -RunLabel apply to build, test, addons, check, check-addon, website or layout.'
 }
 $launcherInvocation = @('tools/wreckshop.ps1', $Command)
 if ($Steam) {
@@ -33,11 +33,14 @@ if ($Offline) { $launcherInvocation += '-Offline' }
 if ($Rebuild) { $launcherInvocation += '-Rebuild' }
 if ($PSBoundParameters.ContainsKey('KeepRuns')) { $launcherInvocation += @('-KeepRuns', "$KeepRuns") }
 if ($RunLabel) { $launcherInvocation += @('-RunLabel', $RunLabel) }
+. "$PSScriptRoot/discovery.ps1"
+$inventory = Get-Inventory
+$addonPackages = @($inventory.Packages | Where-Object State -eq 'current')
 if ($Command -eq 'check-addon') {
-    if ($Language -or $Addon -notmatch '^movement-([a-z0-9]+)$') {
-        throw 'Use check-addon movement-<language-id> without -Language.'
-    }
-    $Language = $Matches[1]
+    if ($Language -or !$Addon) { throw 'Use check-addon <addon-id> without -Language.' }
+    $addonPackages = @($addonPackages | Where-Object Id -ceq $Addon)
+    if ($addonPackages.Count -ne 1) { throw "unknown addon $Addon" }
+    $Language = $addonPackages[0].Language
     $Command = 'check'
 } elseif ($Addon) { throw 'An addon ID applies only to check-addon.' }
 if ($Language -and $Command -notin 'list','addons','check') { throw '-Language applies to list, addons or check.' }
@@ -131,12 +134,36 @@ function Invoke-CargoRun([string] $Subject, [string[]] $CargoArgs) {
                 $counts.filtered += [int]$groups[4].Value
             }
             if ($summaries) { $receipt.counts = $counts }
+            if ($receipt.result -eq 'pass') {
+                $executed = @(Select-String -LiteralPath $log -CaseSensitive -Pattern '^test (\S+) \.\.\. ok$' |
+                    ForEach-Object { $_.Matches[0].Groups[1].Value })
+                Set-CaseResult $receipt @(Compare-Cases $inventory.UnitTests $executed)
+                if ($receipt.result -eq 'pass') { Set-CaseResult $receipt @(Compare-Catalog) }
+            }
         } else {
             $receipt.skipped = @('tests')
         }
         Write-RunReceipt $runPaths $receipt
     }
     return $receipt.result
+}
+
+function Set-CaseResult($Receipt, [string[]] $Problems) {
+    if (!$Problems) { return }
+    $Receipt.result = 'fail'
+    $Receipt.exitCode = 1
+    $Receipt.error = $Problems -join "`n"
+    Write-Host $Receipt.error
+}
+
+# The offline catalog must print exactly the frozen lines.
+function Compare-Catalog {
+    $cargo = @('run', '--quiet', '--locked', '-p', 'wreckshop')
+    if ($Offline) { $cargo += '--offline' }
+    $lines = @(& "$PSScriptRoot/cargo.ps1" @cargo -- --catalog)
+    if ($LASTEXITCODE -or ($lines -join "`n") -cne ($inventory.Catalog -join "`n")) {
+        return "results: --catalog differs: $($lines -join ', ')"
+    }
 }
 
 function Invoke-LauncherRetention {
@@ -156,17 +183,57 @@ if ($isAddonRun -and !$IsWindows) { throw 'The addon toolchain currently targets
 $subjects = if ($isAddonRun) {
     'workspace/addons'
     if ($Command -eq 'check') { 'game/runtime/addon-worker/build' }
-    foreach ($target in $targets) { "addons/$($target.Id)/movement" }
+    foreach ($addonPackage in $addonPackages) { $addonPackage.Path }
 } elseif ($Command -eq 'website') { 'website/build' }
+elseif ($Command -eq 'layout') { 'workspace/discovery' }
 else { "workspace/$Command" }
+if ($isAddonRun) {
+    $addonPackages = @($addonPackages | Where-Object { $_.Language -in $targets.Id })
+}
 $runId = New-RunId $startedAt $subjects -Label $RunLabel
 $sourceIdentity = [ordered]@{
     commit = git -C $root rev-parse HEAD
     dirty = [bool](git --no-optional-locks -C $root status --porcelain | Select-Object -First 1)
+    diffSha256 = Get-DiffIdentity $root
+    hostOs = [Runtime.InteropServices.RuntimeInformation]::OSDescription
+    target = $pin.Target
+    features = if ($Steam) { 'default,steam' } else { 'default' }
+    freeBytesBefore = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($root)).AvailableFreeSpace
     rustPinSha256 = (Get-FileHash -LiteralPath "$PSScriptRoot/windows/rust.psd1").Hash
     toolPinsSha256 = (Get-FileHash -LiteralPath "$PSScriptRoot/windows/packages.psd1").Hash
 }
 Write-Host "WRECKSHOP $Command run $runId"
+
+if ($Command -eq 'layout') {
+    $paths = Get-RunPaths 'workspace/discovery'
+    $receipt = New-RunReceipt 'workspace/discovery' $launcherInvocation
+    [void][IO.Directory]::CreateDirectory($paths.logs)
+    $log = "$($paths.logs)/validation.log"
+    $expected = @(($inventory.Suites | Where-Object Id -ceq 'discovery').Cases)
+    $executed = @()
+    try {
+        & "$PSScriptRoot/tests/layout.ps1" *>&1 | Tee-Object -FilePath $log | Out-Host
+        & "$PSScriptRoot/tests/discovery.ps1" *>&1 | Tee-Object -FilePath $log -Append | Out-Host
+        $executed = @(Select-String -LiteralPath $log -CaseSensitive -Pattern '^(?:PASS|FAIL) (\S+)$' |
+            ForEach-Object { $_.Matches[0].Value.Split(' ')[1] })
+        $passed = @(Select-String -LiteralPath $log -CaseSensitive -Pattern '^PASS (\S+)$')
+        $receipt.counts = @{ expected = $expected.Count; executed = $executed.Count; passed = $passed.Count
+            failed = $executed.Count - $passed.Count; skipped = 0 }
+        $receipt.result = 'pass'
+        $receipt.exitCode = 0
+        $problems = @(Compare-Cases $expected $executed)
+        if ($passed.Count -ne $executed.Count) { $problems += 'results: a discovery control failed' }
+        Set-CaseResult $receipt $problems
+    } catch {
+        $receipt.result = 'fail'
+        $receipt.exitCode = 1
+        $receipt.error = $_.Exception.Message
+        $receipt.error | Tee-Object -FilePath $log -Append | Out-Host
+    } finally { Write-RunReceipt $paths $receipt }
+    Invoke-LauncherRetention
+    if ($receipt.result -ne 'pass') { throw "Layout $($receipt.result). See .data/logs/workspace/discovery/$runId." }
+    return
+}
 
 if ($Command -eq 'website') {
     . "$PSScriptRoot/website/build.ps1"
@@ -203,10 +270,12 @@ try {
     }
     . "$PSScriptRoot/addons/build.ps1"
     $matrix.children = @(Invoke-InWorkspace {
-        Build-Addons -Targets $targets -Verify:($Command -eq 'check') -Rebuild:$Rebuild -BlockedBy $blockedBy
+        Build-Addons -Packages $addonPackages -Targets $targets -Inventory $inventory `
+            -Verify:($Command -eq 'check') -Rebuild:$Rebuild -BlockedBy $blockedBy
     })
     $matrix.counts = @{
-        selected = $targets.Count
+        expected = $addonPackages.Count
+        selected = $addonPackages.Count
         passed = @($matrix.children | Where-Object result -eq 'pass').Count
         failed = @($matrix.children | Where-Object result -eq 'fail').Count
         blocked = @($matrix.children | Where-Object result -eq 'blocked').Count
@@ -214,9 +283,12 @@ try {
     $interrupted = $matrix.children | Where-Object result -eq 'interrupted' | Select-Object -First 1
     if ($interrupted) { $matrix.result = 'interrupted' }
     elseif ($blockedBy) { $matrix.result = 'blocked' }
-    elseif ($matrix.counts.passed -eq $targets.Count) { $matrix.result = 'pass' }
+    elseif ($matrix.counts.passed -eq $addonPackages.Count) { $matrix.result = 'pass' }
     else { $matrix.result = 'fail' }
     $matrix.exitCode = if ($matrix.result -eq 'pass') { 0 } else { 1 }
+    if ($matrix.result -eq 'pass') {
+        Set-CaseResult $matrix @(Compare-Cases @($addonPackages.Id) @($matrix.children | ForEach-Object { $_.addon }))
+    }
 } catch [Management.Automation.PipelineStoppedException], [OperationCanceledException] {
     throw
 } catch {
@@ -227,11 +299,11 @@ try {
 } finally {
     Write-RunReceipt $matrixPaths $matrix
 }
-if ($matrix.result -in 'pass','fail','blocked' -and $matrix.children.Count -eq $targets.Count) {
+if ($matrix.result -in 'pass','fail','blocked' -and $matrix.children.Count -eq $addonPackages.Count) {
     Invoke-LauncherRetention
 }
 if ($matrix.exitCode) {
     throw "Addon $Command $($matrix.result). See .data/validation/workspace/addons/$runId/result.json."
 }
 $verb = if ($Command -eq 'check') { 'Verified' } else { 'Built' }
-Write-Host "$verb $($targets.Count) addon(s) in .data/exports/addons."
+Write-Host "$verb $($addonPackages.Count) addon(s) in .data/exports/addons."

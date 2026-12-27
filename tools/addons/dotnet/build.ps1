@@ -68,9 +68,13 @@ function Build-ManagedRuntime([string] $OutputPath) {
     Invoke-Compiler $node "$PSScriptRoot/validate.mjs" $OutputPath
 }
 
-function Build-ManagedPayload([string] $OutputPath) {
+function Build-ManagedPayload([string] $OutputPath, [string[]] $Assemblies) {
     $stage = (Get-Location).Path
-    $project = "$packageRoot/shared/src/Egp.Addon.csproj"
+    $projects = @(Get-ChildItem -LiteralPath "$packageRoot/shared/src" -Filter '*.csproj' -File)
+    if ($projects.Count -ne 1) { throw "Expected one C# project in $packageRoot/shared/src, found $($projects.Count)" }
+    $project = $projects[0].FullName
+    # Stale assemblies from an earlier build must not enter the payload.
+    if (Test-Path -LiteralPath "$stage/assemblies") { Remove-Item -LiteralPath "$stage/assemblies" -Recurse }
     '<configuration><packageSources><clear /></packageSources></configuration>' | Set-Content NuGet.Config
     $argsBuild = @(
         'build', $project, '--configuration', 'Release', '--artifacts-path', "$stage/artifacts",
@@ -80,7 +84,12 @@ function Build-ManagedPayload([string] $OutputPath) {
     )
     Invoke-Compiler "$($paths.dotnet)/dotnet.exe" @argsBuild
     # The entry assembly is first. Dependencies follow in ordinal order.
-    $names = 'Egp.Addon.dll','Egp.Gameplay.dll','Egp.Managed.Sdk.dll'
+    $entry = "$($projects[0].BaseName).dll"
+    [string[]]$others = @(Get-ChildItem -LiteralPath "$stage/assemblies" -Filter '*.dll' -File |
+        ForEach-Object Name | Where-Object { $_ -cne $entry })
+    [Array]::Sort($others, [StringComparer]::Ordinal)
+    $names = @($entry) + $others
+    if (($names -join ',') -cne ($Assemblies -join ',')) { throw "Unexpected C# assemblies: $($names -join ', ')" }
     $writer = [IO.BinaryWriter]::new([IO.File]::Create($OutputPath))
     try {
         $writer.Write([Text.Encoding]::ASCII.GetBytes('EGPD'))

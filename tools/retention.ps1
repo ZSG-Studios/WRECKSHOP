@@ -87,9 +87,10 @@ function Invoke-RunRetention {
             throw 'DataRoot must be owning .data or a disposable fixture beneath .data/tmp/.'
         }
         if (!(Assert-RetentionPath $dataPath).PSIsContainer) { throw 'DataRoot is not a directory.' }
-        $ids = @((Import-PowerShellDataFile "$PSScriptRoot/addons/catalog.psd1" -ErrorAction Stop).Targets.Id)
-        $allowed = @('workspace/build', 'workspace/test', 'workspace/addons', 'game/runtime/addon-worker/build', 'website/build') +
-            @($ids | ForEach-Object { "addons/$_/movement" })
+        # Only what the reviewed inventory names as produced today. Unknown subjects stay untouched.
+        $inventory = Import-PowerShellDataFile "$PSScriptRoot/tests/expected.psd1" -ErrorAction Stop
+        $allowed = @($inventory.Subjects | Where-Object State -eq 'current' | ForEach-Object Id) +
+            @($inventory.Packages | Where-Object State -eq 'current' | ForEach-Object Path)
 
         foreach ($subject in ($Subjects | Select-Object -Unique)) {
             if ($subject -cnotin $allowed) {

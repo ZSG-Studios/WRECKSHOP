@@ -48,7 +48,7 @@ task("ws")
             os.execv("pwsh", argv)
             return
         end
-        if command == "upstream" or command == "layout" or command == "run-history" then
+        if command == "upstream" or command == "run-history" then
             if option.get("offline") or option.get("rebuild") or option.get("language") or option.get("label") or option.get("keep") then
                 raise("Build options do not apply to " .. command)
             end
@@ -68,6 +68,9 @@ task("ws")
         if subject then table.insert(argv, subject) end
         if option.get("offline") then table.insert(argv, "-Offline") end
         if option.get("steam") then table.insert(argv, "-Steam") end
+        if command == "layout" and (subject or option.get("offline") or option.get("rebuild") or option.get("language")) then
+            raise("layout takes only --label and --keep")
+        end
         if option.get("rebuild") then table.insert(argv, "-Rebuild") end
         for key, flag in pairs({language = "-Language", label = "-RunLabel", keep = "-KeepRuns"}) do
             if option.get(key) then

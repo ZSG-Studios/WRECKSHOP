@@ -1,0 +1,197 @@
+# Expected inventory for N0-REG. Written by hand from the plan, never from discovery.
+# A 'current' entry must be found exactly once. A 'pending' entry must be absent: flip
+# its State in the change that adds it. Testing & Validation writes, Tooling & Builds reviews.
+@{
+    Version = 1
+
+    Members = @(
+        @{ Path = 'game';                      Name = 'wreckshop';        State = 'current' }
+        @{ Path = 'game/runtime/addon-worker'; Name = 'wreckshop-worker'; State = 'current' }
+        @{ Path = 'game/shared/world';         Name = 'wreckshop-world';  State = 'pending'; Check = '0A' }
+        @{ Path = 'tools/abi';                 Name = '';                 State = 'pending'; Check = '0B-REF' }
+    )
+    Excluded = 'engine/bevy', 'engine/bevy_replicon', 'engine/bevy_steamworks', 'engine/lightyear',
+        'engine/rapier', 'engine/rapier/bindings/bevy_rapier', 'engine/wasmtime'
+
+    Roles = @(
+        @{ Id = 'client'; State = 'pending'; Subject = 'game/platform/client' }
+        @{ Id = 'server'; State = 'pending'; Subject = 'game/platform/server' }
+    )
+
+    Languages = 'rust', 'c', 'cpp', 'zig', 'odin', 'c3', 'assemblyscript', 'csharp', 'luau', 'javascript', 'typescript'
+
+    Packages = @(
+        @{ Id = 'movement-rust'; Language = 'rust'; Path = 'addons/rust/movement'; Version = '0.1.0'; Shared = 'shared/src'; Suite = 'movement-abi-v2'; State = 'current'
+           Sources = @('addon.rs', 'bridge.rs') }
+        @{ Id = 'movement-c'; Language = 'c'; Path = 'addons/c/movement'; Version = '0.1.0'; Shared = 'shared/src'; Suite = 'movement-abi-v2'; State = 'current'
+           Sources = @('addon.c', 'bridge.c') }
+        @{ Id = 'movement-cpp'; Language = 'cpp'; Path = 'addons/cpp/movement'; Version = '0.1.0'; Shared = 'shared/src'; Suite = 'movement-abi-v2'; State = 'current'
+           Sources = @('addon.cpp', 'bridge.cpp') }
+        @{ Id = 'movement-zig'; Language = 'zig'; Path = 'addons/zig/movement'; Version = '0.1.0'; Shared = 'shared/src'; Suite = 'movement-abi-v2'; State = 'current'
+           Sources = @('addon.zig', 'bridge.zig') }
+        @{ Id = 'movement-odin'; Language = 'odin'; Path = 'addons/odin/movement'; Version = '0.1.0'; Shared = 'shared/src'; Suite = 'movement-abi-v2'; State = 'current'
+           Sources = @('addon.odin') }
+        @{ Id = 'movement-c3'; Language = 'c3'; Path = 'addons/c3/movement'; Version = '0.1.0'; Shared = 'shared/src'; Suite = 'movement-abi-v2'; State = 'current'
+           Sources = @('addon.c3') }
+        @{ Id = 'movement-assemblyscript'; Language = 'assemblyscript'; Path = 'addons/assemblyscript/movement'; Version = '0.1.0'; Shared = 'shared/src'; Suite = 'movement-abi-v2'; State = 'current'
+           Sources = @('addon.ts') }
+        @{ Id = 'movement-csharp'; Language = 'csharp'; Path = 'addons/csharp/movement'; Version = '0.1.0'; Shared = 'shared/src'; Suite = 'movement-abi-v2'; State = 'current'
+           Sources = @('Egp.Addon.csproj', 'addon.cs', 'FeatureChecks.cs', 'Gameplay/Egp.Gameplay.csproj', 'Gameplay/MovementRule.cs')
+           Assemblies = 'Egp.Addon.dll', 'Egp.Gameplay.dll', 'Egp.Managed.Sdk.dll' }
+        @{ Id = 'movement-luau'; Language = 'luau'; Path = 'addons/luau/movement'; Version = '0.1.0'; Shared = 'shared/src'; Suite = 'movement-abi-v2'; State = 'current'
+           Sources = @('addon.luau') }
+        @{ Id = 'movement-javascript'; Language = 'javascript'; Path = 'addons/javascript/movement'; Version = '0.1.0'; Shared = 'shared/src'; Suite = 'movement-abi-v2'; State = 'current'
+           Sources = @('addon.js') }
+        @{ Id = 'movement-typescript'; Language = 'typescript'; Path = 'addons/typescript/movement'; Version = '0.1.0'; Shared = 'shared/src'; Suite = 'movement-abi-v2'; State = 'current'
+           Sources = @('addon.ts', 'tsconfig.json') }
+    )
+
+    Experiences = @(
+        @{ Id = 'movement'; Path = 'experiences/movement'; Version = '0.1.0'; GameMode = 'movement'; State = 'current'
+           Addons = @('movement-rust'); Client = @('movement-rust'); Server = @('movement-rust') }
+        @{ Id = 'blank'; Path = 'experiences/blank'; Version = '0.1.0'; GameMode = 'none'; State = 'pending'; Check = 'CORE-00'
+           Suite = 'startup'; Addons = @(); Client = @(); Server = @() }
+    )
+
+    # --catalog stays these 12 lines. 'blank' is loaded from its folder, never listed here.
+    Catalog = 'movement', 'movement-assemblyscript', 'movement-c', 'movement-c3', 'movement-cpp', 'movement-csharp', 'movement-javascript', 'movement-luau', 'movement-odin', 'movement-rust', 'movement-typescript', 'movement-zig'
+
+    Suites = @(
+        # One case per package: the shared worker fixture. Client and server execution is later.
+        @{ Id = 'movement-abi-v2'; State = 'current'; Runner = 'worker'; Abi = 2; Cases = @('shared-worker-fixture') }
+        # Negative controls run by 'layout' (tools/tests/discovery.ps1).
+        @{ Id = 'discovery'; State = 'current'; Runner = 'script'; Cases = @('positive-control', 'extra-member-undeclared', 'extra-member-declared', 'missing-member', 'package-moved-declared', 'package-moved-undeclared', 'second-suite-declared', 'second-suite-undeclared', 'unknown-suite', 'missing-suite', 'missing-source', 'omitted-language', 'duplicate-package', 'duplicate-case', 'unreadable-manifest', 'changed-experience', 'pending-member-early', 'unknown-addon-cli', 'result-duplicate', 'result-missing', 'result-unexpected', 'result-none', 'changed-package-input', 'changed-shared-input', 'unrelated-change', 'runtime-key-refresh') }
+        # CORE-00: 16 pass, 18 refused, 3 controls. S0-8 and S0-7-protections.
+        @{ Id = 'startup'; State = 'pending'; Check = 'CORE-00'; Runner = 'startup'
+           Pass = @('blank', 'catalog-list', 'catalog-movement', 'catalog-movement-rust', 'catalog-movement-c', 'catalog-movement-cpp', 'catalog-movement-zig', 'catalog-movement-odin', 'catalog-movement-c3', 'catalog-movement-assemblyscript', 'catalog-movement-csharp', 'catalog-movement-luau', 'catalog-movement-javascript', 'catalog-movement-typescript', 'catalog-elsewhere', 'manifest-at-limit')
+           Refused = @('unknown-experience', 'unknown-mode', 'empty-mode', 'missing-mode', 'mode-mismatch', 'absent-addon', 'undeclared-addon', 'unused-addon', 'wrong-realm', 'missing-profile', 'reserved-id', 'duplicate-id', 'guest-required', 'missing-argument', 'unknown-argument', 'catalog-unknown', 'manifest-oversized', 'linked-package')
+           Control = @('fallback-movement', 'leftover-process', 'catalog-changed') }
+        # 0A: 17 rule cases, 6 outside checks, 5 controls (S0-6).
+        @{ Id = 'world'; State = 'pending'; Check = '0A'; Runner = 'world'; Cases = @('0A-W01', '0A-W02', '0A-W03', '0A-W04', '0A-W05', '0A-W06', '0A-W07', '0A-W08', '0A-W09', '0A-W10', '0A-W11', '0A-W12', '0A-W13', '0A-W14', '0A-W15', '0A-W16', '0A-W17', '0A-P1', '0A-P2', '0A-P3', '0A-P4', '0A-G1', '0A-M1', '0A-N1', '0A-N2', '0A-N3', '0A-N4', '0A-N5') }
+        # 0B-REF Rust subset: wire cases V, R, N (S0-7) and protection cases A to E (Daybreak).
+        @{ Id = 'worker-abi'; State = 'pending'; Check = '0B-REF'; Runner = 'worker'; Cases = @('V1', 'V2', 'V3', 'V4', 'V5', 'V6', 'V7', 'V8', 'V9', 'V10', 'V11', 'V12', 'V13', 'V14', 'V15', 'V16', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12', 'R13', 'R14', 'R15', 'R16', 'R17', 'R18', 'R19', 'R20', 'R21', 'R22', 'R23', 'R24', 'R25', 'R26', 'R27', 'R28', 'R29', 'R30', 'R31', 'R32', 'R33', 'R34', 'R35', 'N1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7', 'N8', 'N9', 'A1', 'A2', 'A3', 'B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'E1', 'E2', 'E3', 'E4') }
+    )
+
+    # Movement v2 exports. S0-3 changes these, Sources and Assemblies in its own change.
+    Exports = @{
+        direct = 'egp_buffer', 'egp_exchange'
+        script = 'egp_buffer', 'egp_load', 'egp_exchange'
+        dotnet = 'egp_managed_alloc', 'egp_managed_load', 'egp_managed_proof', 'egp_managed_features', 'egp_managed_ticks'
+    }
+    # The plan assigns no stable operation ID to the movement exchange yet.
+    Operations = @()
+
+    # From source at 60096fea, not from the plan. Compare with the N0 report before freezing.
+    UnitTests = @(
+        'tests::physics_and_network_plugins_update_without_a_window_or_connection'
+        'runtime::addon_host::tests::distinct_realms_cover_only_declared_and_available_addons'
+        'runtime::addon_host::tests::movement_resolves_both_realms_and_all_language_variants'
+        'tests::accepts_an_empty_wasm_module'
+        'tests::rejects_invalid_or_oversized_input'
+        'check::tests::direct_guests_cannot_import_host_functions'
+        'check::tests::runtime_imports_are_limited_to_the_selected_profile'
+        'check::tests::rejects_excess_memory_and_incomplete_exchange_buffers'
+        'check::tests::separate_stores_do_not_share_memory_or_fuel'
+    )
+
+    # Every current package also has the subject equal to its Path.
+    Subjects = @(
+        @{ Id = 'workspace/build';                 State = 'current' }
+        @{ Id = 'workspace/test';                  State = 'current' }
+        @{ Id = 'workspace/addons';                State = 'current' }
+        @{ Id = 'game/runtime/addon-worker/build'; State = 'current' }
+        @{ Id = 'website/build';                   State = 'current' }
+        @{ Id = 'workspace/discovery';             State = 'current'; Check = 'N0-REG' }
+        @{ Id = 'workspace/baseline';              State = 'pending'; Check = 'N0' }
+        @{ Id = 'workspace/consumers';             State = 'pending'; Check = 'R0' }
+        @{ Id = 'game/platform/world';             State = 'pending'; Check = '0A' }
+        @{ Id = 'experiences/blank/startup';       State = 'pending'; Check = 'CORE-00' }
+        @{ Id = 'game/runtime/addon-worker/abi';   State = 'pending'; Check = '0B-REF' }
+        @{ Id = 'game/platform/client';            State = 'pending' }
+        @{ Id = 'game/platform/server';            State = 'pending' }
+        @{ Id = 'engine/bevy/core';                State = 'pending' }
+    )
+
+    # Required files that must exist and hold content.
+    Files = @(
+        'xmake.lua', 'tools/xmake.ps1', 'tools/website/build.ps1',
+        'editor/README.md', 'markdowns/plan/README.md', 'markdowns/team.md',
+        'documents/index.md', 'documents/guides/check-an-addon.md',
+        'website/astro.config.mjs', 'website/src/content.config.ts', 'website/package-lock.json',
+        'game/main.rs', 'game/client/mod.rs', 'game/shared/mod.rs', 'game/server/mod.rs',
+        'game/runtime/mod.rs', 'game/runtime/addon-host/mod.rs', 'game/runtime/bindings/mod.rs',
+        'game/runtime/addon-worker/src/main.rs', 'game/runtime/addon-worker/src/check.rs',
+        'sdk/abi/abi.h', 'sdk/languages/csharp/Bridge.cs', 'sdk/languages/csharp/Tick.cs',
+        'sdk/languages/csharp/Egp.Managed.Sdk.csproj', 'sdk/runtimes/dotnet/reactor.c',
+        'sdk/runtimes/luau/adapter.cpp', 'sdk/runtimes/quickjs/adapter.c',
+        'tools/workspace.ps1', 'tools/cargo.ps1', 'tools/wreckshop.ps1',
+        'tools/discovery.ps1', 'tools/runs.ps1', 'tools/retention.ps1', 'tools/tests/discovery.ps1'
+    )
+
+    # delivery.md "Qualification order". All open: listing a check here claims no result.
+    Checks = @(
+        @{ Id = 'N0'; Lead = 'Tooling & Builds'; Stage = 0 }
+        @{ Id = 'N0-REG'; Lead = 'Testing & Validation'; Stage = 0 }
+        @{ Id = 'R0'; Lead = 'Testing & Validation'; Stage = 0 }
+        @{ Id = '0A'; Lead = 'Engine'; Stage = 0 }
+        @{ Id = 'CORE-00'; Lead = 'Addons & Experiences'; Stage = 0 }
+        @{ Id = 'LIVE-01'; Lead = 'Networking'; Stage = 1 }
+        @{ Id = 'EDIT-01'; Lead = 'Rendering & UI'; Stage = 2 }
+        @{ Id = 'S0'; Lead = 'Rendering & UI'; Stage = 2 }
+        @{ Id = 'N1'; Lead = 'Tooling & Builds'; Stage = 3 }
+        @{ Id = '0B-REF'; Lead = 'Shared'; Stage = 3 }
+        @{ Id = 'N2'; Lead = 'Shared'; Stage = 3 }
+        @{ Id = '0B-LAB'; Lead = 'Testing & Validation'; Stage = 3 }
+        @{ Id = '0B-CS'; Lead = 'Shared'; Stage = 3 }
+        @{ Id = 'R1'; Lead = 'Engine'; Stage = 3 }
+        @{ Id = 'R2'; Lead = 'Engine'; Stage = 3 }
+        @{ Id = 'ISO-01'; Lead = 'Engine'; Stage = 3 }
+        @{ Id = 'R3'; Lead = 'Rendering & UI'; Stage = 3 }
+        @{ Id = 'R4'; Lead = 'Networking'; Stage = 3 }
+        @{ Id = 'PROFILE-01'; Lead = 'Addons & Experiences'; Stage = 3 }
+        @{ Id = 'STORE-01'; Lead = 'Server'; Stage = 3 }
+        @{ Id = 'PLAY-01'; Lead = 'Addons & Experiences'; Stage = 3 }
+        @{ Id = 'PLAY-02'; Lead = 'Addons & Experiences'; Stage = 3 }
+        @{ Id = 'PLAY-03'; Lead = 'Addons & Experiences'; Stage = 3 }
+        @{ Id = 'CORE-01'; Lead = 'Addons & Experiences'; Stage = 4 }
+        @{ Id = 'PROFILE-02'; Lead = 'Addons & Experiences'; Stage = 3 }
+        @{ Id = 'S1'; Lead = 'Rendering & UI'; Stage = 3 }
+        @{ Id = 'N3'; Lead = 'Testing & Validation'; Stage = 4 }
+        @{ Id = 'S2'; Lead = 'Rendering & UI'; Stage = 4 }
+        @{ Id = 'S3'; Lead = 'Rendering & UI'; Stage = 4 }
+        @{ Id = 'S4'; Lead = 'Rendering & UI'; Stage = 4 }
+        @{ Id = 'STORE-02'; Lead = 'Server'; Stage = 4 }
+        @{ Id = 'OPS-01'; Lead = 'Client'; Stage = 4 }
+        @{ Id = 'OPS-02'; Lead = 'Networking'; Stage = 4 }
+        @{ Id = 'STORE-03'; Lead = 'Server'; Stage = 4 }
+        @{ Id = 'PROFILE-03'; Lead = 'Addons & Experiences'; Stage = 4 }
+        @{ Id = 'OPS-03'; Lead = 'Addons & Experiences'; Stage = 4 }
+        @{ Id = 'COMPAT-01'; Lead = 'Shared'; Stage = 4 }
+        @{ Id = 'PLAY-04'; Lead = 'Addons & Experiences'; Stage = 4 }
+        @{ Id = 'PLAY-05'; Lead = 'Networking'; Stage = 4 }
+        @{ Id = 'TOOL-01'; Lead = 'Tooling & Builds'; Stage = 5 }
+        @{ Id = 'TOOL-02'; Lead = 'Rendering & UI'; Stage = 5 }
+        @{ Id = 'TOOL-03'; Lead = 'Tooling & Builds'; Stage = 5 }
+        @{ Id = 'CREATOR-01'; Lead = 'Shared'; Stage = 5 }
+        @{ Id = 'CREATOR-02'; Lead = 'Testing & Validation'; Stage = 5 }
+        @{ Id = 'UI-01'; Lead = 'Client'; Stage = 5 }
+        @{ Id = 'R5'; Lead = 'Tooling & Builds'; Stage = 5 }
+        @{ Id = 'N4'; Lead = 'Tooling & Builds'; Stage = 5 }
+        @{ Id = 'N5'; Lead = 'Engine'; Stage = 5 }
+        @{ Id = 'R6'; Lead = 'Testing & Validation'; Stage = 5 }
+        @{ Id = 'S5'; Lead = 'Rendering & UI'; Stage = 5 }
+        @{ Id = 'S6'; Lead = 'Rendering & UI'; Stage = 5 }
+        @{ Id = 'PLAY-06'; Lead = 'Addons & Experiences'; Stage = 5 }
+        @{ Id = 'SPEECH-01'; Lead = 'Client'; Stage = 5 }
+        @{ Id = 'FAIR-01'; Lead = 'Server'; Stage = 5 }
+        @{ Id = 'PERF-01'; Lead = 'Server'; Stage = 5 }
+        @{ Id = 'PERF-02'; Lead = 'Server'; Stage = 5 }
+        @{ Id = 'PERF-03'; Lead = 'Client'; Stage = 5 }
+        @{ Id = 'PERF-04'; Lead = 'Client'; Stage = 5 }
+        @{ Id = 'PERF-05'; Lead = 'Testing & Validation'; Stage = 5 }
+        @{ Id = 'REL-01'; Lead = 'Tooling & Builds'; Stage = 5 }
+        @{ Id = 'REL-02'; Lead = 'Tooling & Builds'; Stage = 5 }
+        @{ Id = 'LAUNCH-01'; Lead = 'MAIN'; Stage = 5 }
+        @{ Id = 'V1-01'; Lead = 'MAIN'; Stage = 6 }
+    )
+}
