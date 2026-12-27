@@ -63,17 +63,20 @@ function Compare-AbiRun([hashtable] $Inventory, [object[]] $Guests, [string[]] $
     }
 
     # Exact names first, then every ID left in the suite needs a passing test.
-    # Another crate's test never counts, even when it is named like a case.
     $own = @{ IgnoredTests = $Inventory.IgnoredTests; UnitTests = @{
         wreckshop_worker = $Inventory.UnitTests.wreckshop_worker; cli = $Inventory.UnitTests.cli } }
-    $tests = Compare-CargoTests $TestLines $own -ListedOnly
+    $tests = Compare-CargoTests $TestLines $own
     $Receipt.unitTests = $tests.Counts
     $Receipt.skipped = $tests.Skipped
     $tests.Problems
     # Cargo can fail although every test it printed passed.
     if ($Receipt.exitCode) { "results: cargo test exited with code $($Receipt.exitCode)" }
     $expected = @($suite | Where-Object { $_ -cnotin $wire })
-    $covered = @($tests.Passed | ForEach-Object { Get-TestCase $_ } | Select-Object -Unique)
+    # Another crate's test never stands in for a case, even when it is named like one.
+    $read = Read-CargoTests $TestLines
+    $covered = @(for ($index = 0; $index -lt $read.Blocks.Count; $index++) {
+        if ($read.Binaries[$index] -cin $own.UnitTests.Keys) { $read.Blocks[$index].Tests }
+    }) | Where-Object Status -ceq 'ok' | ForEach-Object { Get-TestCase $_.Name } | Select-Object -Unique
     Compare-Cases $expected $covered
     $passed += @($expected | Where-Object { $_ -cin $covered }).Count
 

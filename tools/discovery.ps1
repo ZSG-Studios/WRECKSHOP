@@ -285,14 +285,12 @@ function Read-CargoTests([string[]] $Lines) {
     return [pscustomobject]@{ Binaries = $binaries; Blocks = $blocks }
 }
 
-# Returns findings, counts, skip reasons and passed names for one `cargo test` log.
-# -ListedOnly reads the listed binaries wherever they stand, and nothing from any other.
-function Compare-CargoTests([string[]] $Lines, [hashtable] $Inventory, [switch] $ListedOnly) {
+# Returns findings, counts and skip reasons for one `cargo test` log.
+function Compare-CargoTests([string[]] $Lines, [hashtable] $Inventory) {
     $read = Read-CargoTests $Lines
     $problems = @()
     $executed = @()
     $skipped = @()
-    $passed = @()
     $counts = @{ passed = 0; failed = 0; ignored = 0; filtered = 0 }
     if ($read.Binaries.Count -ne $read.Blocks.Count) {
         $problems += "results: $($read.Binaries.Count) test binaries but $($read.Blocks.Count) result blocks"
@@ -300,7 +298,6 @@ function Compare-CargoTests([string[]] $Lines, [hashtable] $Inventory, [switch] 
     for ($index = 0; $index -lt $read.Blocks.Count; $index++) {
         $block = $read.Blocks[$index]
         $binary = if ($index -lt $read.Binaries.Count) { $read.Binaries[$index] } else { 'unknown' }
-        if ($ListedOnly -and $binary -cnotin $Inventory.UnitTests.Keys) { continue }
         if ($null -eq $block.Total -or $block.Total -ne $block.Tests.Count -or $block.Announced -ne $block.Tests.Count) {
             $problems += "results: ${binary} lists $($block.Tests.Count) tests, Cargo announced $($block.Announced) and totalled $($block.Total)"
         }
@@ -309,7 +306,7 @@ function Compare-CargoTests([string[]] $Lines, [hashtable] $Inventory, [switch] 
             $key = "${binary}: $($test.Name)"
             $executed += $key
             switch ($test.Status) {
-                'ok' { $counts.passed++; $passed += $test.Name }
+                'ok' { $counts.passed++ }
                 'FAILED' { $counts.failed++; $problems += "results: failed case $key" }
                 'ignored' {
                     $counts.ignored++
@@ -327,7 +324,7 @@ function Compare-CargoTests([string[]] $Lines, [hashtable] $Inventory, [switch] 
     $problems += @(Compare-Cases $expected $executed)
     $counts.expected = @($expected).Count
     $counts.executed = $executed.Count
-    return [pscustomobject]@{ Problems = @($problems | Where-Object { $_ }); Counts = $counts; Skipped = $skipped; Passed = $passed }
+    return [pscustomobject]@{ Problems = @($problems | Where-Object { $_ }); Counts = $counts; Skipped = $skipped }
 }
 
 # Vendored engines are large, so Git's object IDs plus the local changes stand for them.
