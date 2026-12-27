@@ -1,6 +1,6 @@
 [package]
 name = "bevy_ecs"
-version = "0.20.0-dev"
+version = "0.20.1+wreckshop"
 edition = "2024"
 description = "Bevy Engine's entity component system"
 homepage = "https://bevy.org"
