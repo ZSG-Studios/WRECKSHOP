@@ -70,7 +70,7 @@
         # 0A: 17 rule cases, 6 outside checks, 5 controls (S0-6).
         @{ Id = 'world'; State = 'pending'; Check = '0A'; Runner = 'world'; Cases = @('0A-W01', '0A-W02', '0A-W03', '0A-W04', '0A-W05', '0A-W06', '0A-W07', '0A-W08', '0A-W09', '0A-W10', '0A-W11', '0A-W12', '0A-W13', '0A-W14', '0A-W15', '0A-W16', '0A-W17', '0A-P1', '0A-P2', '0A-P3', '0A-P4', '0A-G1', '0A-M1', '0A-N1', '0A-N2', '0A-N3', '0A-N4', '0A-N5') }
         # 0B-REF Rust subset: wire cases V, R, N (S0-7) and protection cases A to E (Daybreak).
-        @{ Id = 'worker-abi'; State = 'pending'; Check = '0B-REF'; Runner = 'worker'; Cases = @('V1', 'V2', 'V3', 'V4', 'V5', 'V6', 'V7', 'V8', 'V9', 'V10', 'V11', 'V12', 'V13', 'V14', 'V15', 'V16', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12', 'R13', 'R14', 'R15', 'R16', 'R17', 'R18', 'R19', 'R20', 'R21', 'R22', 'R23', 'R24', 'R25', 'R26', 'R27', 'R28', 'R29', 'R30', 'R31', 'R32', 'R33', 'R34', 'R35', 'N1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7', 'N8', 'N9', 'A1', 'A2', 'A3', 'B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'E1', 'E2', 'E3', 'E4') }
+        @{ Id = 'worker-abi'; State = 'pending'; Check = '0B-REF'; Runner = 'worker'; Cases = @('V1', 'V2', 'V3', 'V4', 'V5', 'V6', 'V7', 'V8', 'V9', 'V10', 'V11', 'V12', 'V13', 'V14', 'V15', 'V16', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12', 'R13', 'R14', 'R15', 'R16', 'R17', 'R18', 'R19', 'R20', 'R21', 'R22', 'R23', 'R24', 'R25', 'R26', 'R27', 'R28', 'R29', 'R30', 'R31', 'R32', 'R33', 'R34', 'R35', 'N1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7', 'N8', 'A1', 'A2', 'A3', 'B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'E1', 'E2', 'E3', 'E4') }
     )
 
     # Reference only; the worker fixture is what checks exports.
@@ -127,7 +127,6 @@
             'check::cases::tests::every_word_of_the_reply_is_compared'
             'check::cases::tests::n1_a_reply_in_request_order_fails'
             'check::cases::tests::n2_a_reply_that_claims_every_action_fails_for_seven_masks'
-            'check::cases::tests::n2_a_reply_with_the_hidden_position_fails'
             'check::cases::tests::n3_a_step_counter_that_stands_still_fails'
             'check::cases::tests::n4_a_guest_that_accepts_everything_fails'
             'check::cases::tests::n5_a_guest_that_declines_everything_fails'
@@ -136,10 +135,18 @@
             'check::cases::tests::n8_a_missing_or_repeated_case_fails_the_count'
             'check::cases::tests::a_refusal_that_moves_private_state_fails_the_next_reply'
             'check::cases::tests::a_fresh_guest_from_the_same_module_replaces_a_faulted_one'
+            'check::cases::tests::a1_each_mask_gets_its_own_reply'
+            'check::cases::tests::a2_an_input_without_its_grant_is_refused'
+            'check::cases::tests::a3_an_unknown_permission_bit_is_refused'
+            'check::cases::tests::b1_values_just_outside_a_field_are_refused'
+            'check::cases::tests::b2_a_refusal_leaves_every_byte_unchanged'
+            'check::cases::tests::b3_the_step_counter_never_wraps'
+            'check::cases::tests::b5_a_failed_case_discards_only_its_own_guest'
             'check::cases::tests::b4_the_whole_exchange_buffer_must_fit'
             'check::cases::tests::b6_module_input_stops_one_byte_past_64_mib'
             'check::faults::c1_an_epoch_deadline_stops_a_looping_guest'
             'check::faults::c1_control_without_a_deadline_the_loop_ends_on_fuel'
+            'check::faults::c1_a_guest_keeps_its_deadline_after_its_runtime_is_dropped'
             'check::faults::c2_zero_fuel_stops_a_warm_call'
             'check::faults::c3_an_expired_deadline_stops_a_call'
             'check::faults::c4_looping_setup_code_is_bounded'
@@ -149,6 +156,8 @@
             'check::faults::d1_a_direct_guest_declares_exactly_one_page'
             'check::faults::d2_memory_cannot_grow_past_one_page'
             'check::faults::d2_control_growth_succeeds_under_a_two_page_limit'
+            'check::faults::d2_luau_memory_grows_to_its_limit_and_no_further'
+            'check::faults::d2_csharp_memory_grows_to_its_limit_and_no_further'
             'check::faults::d3_a_direct_guest_imports_nothing'
             'check::faults::d4_exports_and_signatures_must_match_exactly'
             'check::faults::d5_shared_wide_and_second_memories_are_refused'

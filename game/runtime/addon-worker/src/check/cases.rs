@@ -132,6 +132,12 @@ const EXPECTED: Counts = Counts {
     recovered: 35,
 };
 
+/// What one guest passed. `ids` holds each case once, in the order it ran.
+pub(crate) struct Passed {
+    pub(crate) counts: Counts,
+    pub(crate) ids: Vec<&'static str>,
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Reason {
     WrongReply(Record),
@@ -194,12 +200,14 @@ fn suite<'a>(
     mut guest: Guest,
     accepted: impl IntoIterator<Item = &'a Accepted>,
     refused: impl IntoIterator<Item = &'a Refused>,
-) -> Result<(Guest, Counts), Failure> {
+) -> Result<(Guest, Passed), Failure> {
     let mut counts = Counts::default();
+    let mut ids = Vec::new();
     for case in accepted {
         let id = case.id;
         guest = accept(guest, case).map_err(|reason| Failure::Case { id, reason })?;
         counts.accepted += 1;
+        ids.push(id);
     }
     for case in refused {
         let id = case.id;
@@ -208,16 +216,17 @@ fn suite<'a>(
         guest =
             accept(guest, &RECOVERY).map_err(|reason| Failure::Recovery { after: id, reason })?;
         counts.recovered += 1;
+        ids.push(id);
     }
     if counts == EXPECTED {
-        Ok((guest, counts))
+        Ok((guest, Passed { counts, ids }))
     } else {
         Err(Failure::Count(counts))
     }
 }
 
 /// All 86 exchanges on one guest.
-pub(crate) fn run(guest: Guest) -> Result<(Guest, Counts), Failure> {
+pub(crate) fn run(guest: Guest) -> Result<(Guest, Passed), Failure> {
     suite(guest, ACCEPTED, REFUSED)
 }
 
@@ -315,6 +324,33 @@ mod tests {
         ACCEPTED.iter().find(|case| case.id == id).unwrap()
     }
 
+    fn find_refused(id: &str) -> &'static Refused {
+        REFUSED.iter().find(|case| case.id == id).unwrap()
+    }
+
+    /// The correct guest without these rules.
+    fn without(rules: &[&str]) -> String {
+        rules.iter().fold(CORRECT.to_owned(), |wat, rule| {
+            assert_eq!(wat.matches(rule).count(), 1, "{rule}");
+            wat.replace(rule, "(i32.const 0)")
+        })
+    }
+
+    /// The correct guest refuses each case, and the broken one accepts it.
+    fn refused_only_by_the_rule(runtime: &Runtime, ids: &[&str], broken: &str) {
+        let correct = compile(runtime, CORRECT);
+        let broken = compile(runtime, broken);
+        for id in ids {
+            let case = find_refused(id);
+            assert_eq!(refuse(open(runtime, &correct), case).err(), None, "{id}");
+            assert_eq!(
+                refuse(open(runtime, &broken), case).err(),
+                Some(Reason::Accepted),
+                "{id}"
+            );
+        }
+    }
+
     #[rustfmt::skip]
     const IDS: [&str; 51] = [
         "V1", "V2", "V3", "V4", "V5", "V6", "V7", "V8", "V9", "V10", "V11", "V12", "V13", "V14", "V15", "V16",
@@ -336,10 +372,11 @@ mod tests {
     fn a_correct_guest_passes_all_86_exchanges() {
         let runtime = Runtime::new().unwrap();
         let guest = open(&runtime, &compile(&runtime, CORRECT));
-        let (_guest, counts) = run(guest).unwrap();
-        assert_eq!(counts.accepted, 16);
-        assert_eq!(counts.refused, 35);
-        assert_eq!(counts.recovered, 35);
+        let (_guest, passed) = run(guest).ok().unwrap();
+        assert_eq!(passed.counts.accepted, 16);
+        assert_eq!(passed.counts.refused, 35);
+        assert_eq!(passed.counts.recovered, 35);
+        assert_eq!(passed.ids, IDS);
     }
 
     /// The guest holds raw bytes and never decodes a word, so a host that reads
@@ -588,21 +625,6 @@ mod tests {
         assert_eq!(accept(open(&runtime, &module), find("V8")).err(), None);
     }
 
-    /// The host sends zero for a position the guest may not read. A guest that
-    /// answers with the real one learned it elsewhere.
-    #[test]
-    fn n2_a_reply_with_the_hidden_position_fails() {
-        let runtime = Runtime::new().unwrap();
-        let leak = "(i32.store (i32.const 1052) (i32.const 750))";
-        let guest = open(&runtime, &compile(&runtime, &changed(END, leak)));
-        assert_eq!(
-            accept(guest, find("V9")).err(),
-            Some(Reason::WrongReply([
-                48, 2, 7, 3, 11, 5, MINUS_1, 750, 5, 2, 1, 0
-            ]))
-        );
-    }
-
     #[test]
     fn n3_a_step_counter_that_stands_still_fails() {
         let runtime = Runtime::new().unwrap();
@@ -731,6 +753,136 @@ mod tests {
         let peer = accept(peer, find("V8")).unwrap();
         assert_eq!(runtime.live_guests(), 2);
         drop((fresh, peer));
+    }
+
+    #[test]
+    fn a1_each_mask_gets_its_own_reply() {
+        let runtime = Runtime::new().unwrap();
+        let correct = compile(&runtime, CORRECT);
+        // The host sends zero for a position the guest may not read. A guest
+        // that answers with the real one learned it elsewhere.
+        let leak = "(i32.store (i32.const 1052) (i32.const 750))";
+        let leaking = compile(&runtime, &changed(END, leak));
+        for (mask, case) in (0..8).zip(ACCEPTED) {
+            assert_eq!(case.request[5], mask);
+            assert_eq!(accept(open(&runtime, &correct), case).err(), None);
+            let hidden = (mask & 2 == 0).then(|| {
+                let mut reply = case.reply;
+                reply[7] = 750;
+                Reason::WrongReply(reply)
+            });
+            assert_eq!(accept(open(&runtime, &leaking), case).err(), hidden);
+        }
+    }
+
+    #[test]
+    fn a2_an_input_without_its_grant_is_refused() {
+        // Each refusal, and the accepted case where the same input is granted.
+        #[rustfmt::skip]
+        let granted = [
+            ("R20", "V2"), ("R21", "V3"), ("R22", "V5"), ("R23", "V4"), ("R24", "V6"), ("R25", "V4"),
+            ("R26", "V7"), ("R27", "V8"), ("R28", "V6"), ("R29", "V7"), ("R30", "V8"), ("R31", "V8"),
+        ];
+        for (refused, twin) in granted {
+            let mut request = find_refused(refused).request;
+            let twin = find(twin).request;
+            assert_eq!((request[5] ^ twin[5]).count_ones(), 1, "{refused}");
+            request[4] = twin[4];
+            request[5] = twin[5];
+            assert_eq!(request, twin, "{refused}");
+        }
+        let runtime = Runtime::new().unwrap();
+        let broken = without(&[MOVE_GRANT, READ_GRANT, CONTACT_GRANT]);
+        refused_only_by_the_rule(&runtime, &granted.map(|pair| pair.0), &broken);
+    }
+
+    #[test]
+    fn a3_an_unknown_permission_bit_is_refused() {
+        let runtime = Runtime::new().unwrap();
+        refused_only_by_the_rule(&runtime, &["R8", "R9"], &without(&[CAPS]));
+    }
+
+    #[test]
+    fn b1_values_just_outside_a_field_are_refused() {
+        let runtime = Runtime::new().unwrap();
+        let correct = compile(&runtime, CORRECT);
+        // x 750, 9000 and -9000 with dx -1, 1 and 1.
+        for id in ["V8", "V12", "V13"] {
+            assert_eq!(accept(open(&runtime, &correct), find(id)).err(), None);
+        }
+        let broken = without(&[
+            LENGTH, BYTES, VERSION, OWNER, GENERATION, SEQUENCE, X_HIGH, X_LOW, DX_HIGH, DX_LOW,
+            CONTACT, RESERVED,
+        ]);
+        #[rustfmt::skip]
+        let outside = [
+            "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R10", "R11", "R13", "R14", "R16", "R19",
+            "R32", "R33", "R34", "R35",
+        ];
+        refused_only_by_the_rule(&runtime, &outside, &broken);
+    }
+
+    /// The host compares the bytes. This shows that it looks at all 64.
+    #[test]
+    fn b2_a_refusal_leaves_every_byte_unchanged() {
+        let runtime = Runtime::new().unwrap();
+        let correct = compile(&runtime, CORRECT);
+        for case in REFUSED {
+            assert_eq!(refuse(open(&runtime, &correct), case).err(), None);
+        }
+        for at in 1024..1088 {
+            let touch = format!(
+                "(func $refuse (result i32)
+                (i32.store8 (i32.const {at}) (i32.xor (i32.load8_u (i32.const {at})) (i32.const 1)))"
+            );
+            let module = compile(&runtime, &changed("(func $refuse (result i32)", &touch));
+            assert_eq!(
+                refuse(open(&runtime, &module), find_refused("R3")).err(),
+                Some(Reason::Fault(Fault::AlteredRequest)),
+                "{at}"
+            );
+        }
+    }
+
+    #[test]
+    fn b3_the_step_counter_never_wraps() {
+        let runtime = Runtime::new().unwrap();
+        let guest = open(&runtime, &compile(&runtime, CORRECT));
+        let guest = accept(guest, find("V15")).unwrap();
+        assert_eq!(refuse(guest, find_refused("R17")).err(), None);
+
+        // Control: without the rule, the counter goes back to zero.
+        let guest = open(&runtime, &compile(&runtime, &without(&[STEPS])));
+        let wrapped = accepted(
+            "wrapped",
+            find_refused("R17").request,
+            [48, 2, 7, 3, 200, 7, MINUS_1, 750, 0, 3, 1, 0],
+        );
+        assert_eq!(accept(guest, &wrapped).err(), None);
+    }
+
+    #[test]
+    fn b5_a_failed_case_discards_only_its_own_guest() {
+        let runtime = Runtime::new().unwrap();
+        let mut peer = open(&runtime, &compile(&runtime, CORRECT));
+        let touch = "(func $refuse (result i32) (i32.store8 (i32.const 1024) (i32.const 1))";
+        for (wat, id) in [
+            (changed(END, "(return (i32.const 47))"), "V1"),
+            (changed(END, "(return (i32.const 49))"), "V1"),
+            (
+                changed(END, "(i32.store (i32.const 1068) (i32.const 1))"),
+                "V1",
+            ),
+            (changed("(func $refuse (result i32)", touch), "R1"),
+        ] {
+            let failed = failure(&runtime, &wat);
+            assert!(
+                matches!(failed, Failure::Case { id: at, .. } if at == id),
+                "{failed}"
+            );
+            assert_eq!(runtime.live_guests(), 1, "{failed}");
+            peer = accept(peer, find("V8")).unwrap();
+        }
     }
 
     #[test]
