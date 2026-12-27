@@ -52,6 +52,12 @@ function New-Launcher([string] $Copy) {
     Set-Content -LiteralPath "$Copy/tools/cargo.ps1" -Value @'
 if ($args -contains 'run') {
     if (Test-Path "$PSScriptRoot/stub-catalog-throws") { throw 'catalog cannot start' }
+    # Cargo takes an option before '--' as its own.
+    $separator = [array]::IndexOf($args, '--')
+    if ($separator -lt 0 -or [array]::IndexOf($args, '--catalog') -le $separator) {
+        [Console]::Error.WriteLine("error: unexpected argument '--catalog' found")
+        exit 1
+    }
     Get-Content "$PSScriptRoot/stub-catalog.txt"
     if (Test-Path "$PSScriptRoot/stub-catalog-exit") { exit 3 }
 } elseif ($args -contains 'test') { Get-Content "$PSScriptRoot/stub-test.txt" }
@@ -300,6 +306,10 @@ $cases = [ordered]@{
         if (!$run.Exit -or !"$($run.Receipt.error)".Contains('results: missing case wreckshop: tests::same')) { throw $run.Output } }
     'test-total-mismatch' = { param($copy)
         Assert-TestRun $copy '6 passed;' '7 passed;' 'results: wreckshop_worker lists 6 tests, Cargo announced 6 and totalled 7' }
+    'catalog-arguments' = { param($copy)
+        New-Launcher $copy
+        $run = Invoke-Launcher $copy 'workspace/test' 'test'
+        if ($run.Exit -or $run.Receipt.result -cne 'pass') { throw "catalog not run: $(Format-Run $run)" } }
     'catalog-step-failure' = { param($copy)
         New-Launcher $copy
         Set-Content -LiteralPath "$copy/tools/stub-catalog-throws" -Value 'x'
