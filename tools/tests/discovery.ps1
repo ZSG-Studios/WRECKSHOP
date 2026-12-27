@@ -609,6 +609,16 @@ function Start-DiskSampler([string] $Path) {
         Edit-File "$copy/tools/tests/expected.psd1" "'E4', 'K1')" "'E4')"
         New-AbiLauncher $copy
         [void](Assert-AbiRun $copy 'results: unexpected case K1') }
+    'abi-worker-control-only' = { param($copy)
+        # K1's own test is gone from the list too, and only its control is left.
+        $gone = 'check::checkpoint::k1_a_peer_and_a_replacement_continue_after_another_guest_fails'
+        Edit-File "$copy/tools/tests/expected.psd1" "            '$gone'`n" ''
+        New-AbiLauncher $copy
+        $stub = "$copy/tools/stub-test.txt"
+        Set-Content -LiteralPath $stub -Value (@(Get-Content -LiteralPath $stub) -cne "test $gone ... ok")
+        Edit-File $stub 'running 63 tests' 'running 62 tests'
+        Edit-File $stub '63 passed;' '62 passed;'
+        [void](Assert-AbiRun $copy 'results: missing case K1') }
 }
 
 $executed = @()

@@ -37,8 +37,9 @@ function Compare-GuestCases([string] $Guest, [string[]] $Expected, [string[]] $L
 }
 
 # The case ID at the start of a worker test name, such as N8 for n8_a_missing_case.
+# A control, such as k1_control_a_counter, never stands in for its case.
 function Get-TestCase([string] $Name) {
-    if (($Name -split '::')[-1] -cmatch '^([a-z]\d+)_') { $Matches[1].ToUpperInvariant() }
+    if (($Name -split '::')[-1] -cmatch '^([a-z]\d+)_(?!control_)') { $Matches[1].ToUpperInvariant() }
 }
 
 # Fills the receipt and returns every problem. A guest without a passing child was not run.

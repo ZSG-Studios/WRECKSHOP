@@ -1,6 +1,6 @@
-//! K1. A failed guest leaves its healthy peer's checkpoint valid. The worker
-//! stores none yet, so here a checkpoint is the host's own copy of the counters
-//! in a guest's last accepted reply. Its saved format is later work.
+//! K1. A peer and a replacement continue from the host's counters after another
+//! guest fails. The counters are the host's own copy from the last accepted
+//! reply. The worker stores no checkpoint yet, so none is tested here.
 
 use super::faults::{compile, open};
 use crate::{
@@ -59,8 +59,9 @@ fn send(guest: Guest, generation: u32, sequence: u32, from: Checkpoint) -> (Gues
     }
 }
 
-/// The peer's replies before the fault, after it, and from its replacement.
-fn replies(steps: &str) -> [Record; 3] {
+/// How the other guest ended, then the peer's replies before that, after it,
+/// and from its replacement.
+fn replies(steps: &str) -> (Option<Fault>, [Record; 3]) {
     let runtime = Runtime::new().unwrap();
     let module = compile(&runtime, &guest(steps));
     let saved = |reply: &Record| Checkpoint {
@@ -75,7 +76,6 @@ fn replies(steps: &str) -> [Record; 3] {
     let failing = open(&runtime, &module);
     let request = [48, 2, 8, 3, 13, 7, 750, MINUS_1, 1, 90, 80, 0];
     let fault = failing.exchange(&request, 48).err();
-    assert_eq!(fault, Some(Fault::Trap(Trap::UnreachableCodeReached)));
     assert_eq!(runtime.live_guests(), 1);
 
     let (peer, after) = send(peer, 3, 12, checkpoint);
@@ -85,18 +85,23 @@ fn replies(steps: &str) -> [Record; 3] {
 
     // Its generation is higher, so the old guest's replies stay recognizable.
     let (_replacement, rebuilt) = send(open(&runtime, &module), 4, 1, checkpoint);
-    [before, after, rebuilt]
+    (fault, [before, after, rebuilt])
 }
 
+const TRAPPED: Option<Fault> = Some(Fault::Trap(Trap::UnreachableCodeReached));
+
 #[test]
-fn k1_a_failed_guest_leaves_its_peers_checkpoint_valid() {
+fn k1_a_peer_and_a_replacement_continue_after_another_guest_fails() {
     assert_eq!(
         replies(FROM_REQUEST),
-        [
-            [48, 2, 7, 3, 11, 7, MINUS_1, 750, 5, 2, 1, 0],
-            [48, 2, 7, 3, 12, 7, MINUS_1, 750, 6, 3, 1, 0],
-            [48, 2, 7, 4, 1, 7, MINUS_1, 750, 7, 4, 1, 0],
-        ]
+        (
+            TRAPPED,
+            [
+                [48, 2, 7, 3, 11, 7, MINUS_1, 750, 5, 2, 1, 0],
+                [48, 2, 7, 3, 12, 7, MINUS_1, 750, 6, 3, 1, 0],
+                [48, 2, 7, 4, 1, 7, MINUS_1, 750, 7, 4, 1, 0],
+            ]
+        )
     );
 }
 
@@ -106,10 +111,13 @@ fn k1_a_failed_guest_leaves_its_peers_checkpoint_valid() {
 fn k1_control_a_counter_kept_in_the_guest_is_lost_on_rebuild() {
     assert_eq!(
         replies(FROM_ITSELF),
-        [
-            [48, 2, 7, 3, 11, 7, MINUS_1, 750, 5, 2, 1, 0],
-            [48, 2, 7, 3, 12, 7, MINUS_1, 750, 6, 3, 1, 0],
-            [48, 2, 7, 4, 1, 7, MINUS_1, 750, 5, 4, 1, 0],
-        ]
+        (
+            TRAPPED,
+            [
+                [48, 2, 7, 3, 11, 7, MINUS_1, 750, 5, 2, 1, 0],
+                [48, 2, 7, 3, 12, 7, MINUS_1, 750, 6, 3, 1, 0],
+                [48, 2, 7, 4, 1, 7, MINUS_1, 750, 5, 4, 1, 0],
+            ]
+        )
     );
 }
