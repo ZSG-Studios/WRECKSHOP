@@ -164,6 +164,12 @@ $sourceCases = [ordered]@{
         $line = '| Target | `x86_64-pc-windows-gnu` |'
         Add-File "$copy/markdowns/plan/results/N0.md" $line
         Assert-Findings (Get-SourceFindings $copy ($subset + 'markdowns/plan/results/N0.md')) @() }
+    'result-code-names-gnu' = { param($copy)
+        # Only a record's text is history. Code beside it is checked as anywhere else.
+        Edit-Tooling $copy '.cargo/config.toml' 'windows-gnullvm' 'windows-gnullvm'
+        $code = 'build.ps1', 'pins.psd1', 'Cargo.toml', 'config.toml', 'main.rs' | ForEach-Object { "markdowns/plan/results/$_" }
+        foreach ($file in $code) { Add-File "$copy/$file" 'x86_64-pc-windows-gnu' }
+        Assert-Findings (Get-SourceFindings $copy ($subset + $code)) @($code | ForEach-Object { "source: ${_}:1 x86_64-pc-windows-gnu" }) }
     'plan-names-gnu' = { param($copy)
         Edit-Tooling $copy '.cargo/config.toml' 'windows-gnullvm' 'windows-gnullvm'
         $line = '| Target | `x86_64-pc-windows-gnu` |'
@@ -362,6 +368,31 @@ $sourceCases = [ordered]@{
         $commands = foreach ($command in 'build', 'run --locked', 'metadata', 'tree') {
             "$command --config build.rustc-wrapper=x"; "$command --config=build.rustc-wrapper=x" }
         Assert-Findings (Get-CargoAnswers $copy $commands) (@('Drop --config. It can replace the compiler or the linker.') * 8) }
+
+    'cargo-rest-of-line' = { param($copy)
+        [void](New-Toolchain $copy)
+        $commands = 'build', 'metadata', 'tree' | ForEach-Object { "$_ --% --config build.rustc-wrapper=x" }
+        # --% takes the rest of its line, so each command gets its own.
+        $answers = foreach ($command in $commands) {
+            pwsh -NoProfile -Command "try {`n& '$copy/tree/tools/cargo.ps1' $command`n} catch { [Console]::WriteLine(`$_.Exception.Message) }"
+        }
+        Assert-Findings $answers (@('Drop --%. PowerShell would pass on the rest of the line unread.') * 3) }
+    'planted-git' = { param($copy)
+        # The check before Cargo reads neither the Zig nor the Node folder, and both come before Git on Path.
+        [void](New-Toolchain $copy)
+        $marker = [IO.Path]::GetFullPath("$copy/ran.txt")
+        foreach ($folder in $paths.zig, $paths.node) {
+            Add-File "$copy/tree/$([IO.Path]::GetRelativePath($root, $folder))/git.cmd" "@echo planted> `"$marker`""
+        }
+        Assert-Findings (Get-CargoAnswers $copy 'build') 'cargo started'
+        if (Test-Path -LiteralPath $marker) { throw 'cargo.ps1 started the planted git.' }
+        # Addon builds hash the engine inside the same environment.
+        $tools = "$copy/tree/tools"
+        pwsh -NoProfile -Command ". '$tools/discovery.ps1'; . '$tools/workspace.ps1'; Invoke-InWorkspace { Get-TreeIdentity '$root' '.cargo' }" | Out-Null
+        if ($LASTEXITCODE -or (Test-Path -LiteralPath $marker)) { throw 'The engine hash started the planted git.' }
+        # The control: by name alone, the planted one wins.
+        pwsh -NoProfile -Command ". '$tools/workspace.ps1'; Invoke-InWorkspace { git --version }" | Out-Null
+        if (!(Test-Path -LiteralPath $marker)) { throw 'The planted git is not first on Path.' } }
 
     'compile-recorded' = { param($copy)
         [void](New-Toolchain $copy)

@@ -1,6 +1,8 @@
 # Shared by setup, Cargo and the addon builders. Never persist an absolute checkout path.
 # Load commands only from PowerShell itself. A module elsewhere could replace Get-FileHash.
 $env:PSModulePath = "$PSHOME/Modules"
+# Found before Invoke-InWorkspace puts the toolchain folders first on Path, where another git could sit.
+$gitProgram = (Get-Command git -CommandType Application -TotalCount 1 -ErrorAction Ignore).Source
 $root = Split-Path -Parent $PSScriptRoot
 $data = Join-Path $root '.data'
 $pin = Import-PowerShellDataFile "$PSScriptRoot/windows/rust.psd1"
@@ -36,7 +38,7 @@ function Get-FilesAbove([string] $Path, [string[]] $Names) {
 # Cargo settings from outside the checkout. Cargo also reads every folder above it and CARGO_HOME.
 # A worktree sits inside the main checkout, so that one file may stay while it equals its commit.
 function Get-OutsideCargoConfigs([string] $Tree, [string] $CargoHome) {
-    $git = git -C $Tree rev-parse --path-format=absolute --git-common-dir
+    $git = & $gitProgram -C $Tree rev-parse --path-format=absolute --git-common-dir
     $shared = if (!$LASTEXITCODE) { Join-Path (Split-Path -Parent $git) '.cargo/config.toml' }
     $files = @(
         foreach ($name in 'config', 'config.toml') { "$CargoHome/$name" }
@@ -47,8 +49,8 @@ function Get-OutsideCargoConfigs([string] $Tree, [string] $CargoHome) {
         if (!$file) { continue }
         if ($shared -and [IO.Path]::GetFullPath($file) -eq [IO.Path]::GetFullPath($shared)) {
             $main = Split-Path -Parent (Split-Path -Parent $shared)
-            $committed = git -C $main rev-parse --verify --quiet 'HEAD:.cargo/config.toml'
-            if ($committed -and (git -C $main hash-object -- .cargo/config.toml) -ceq $committed) { continue }
+            $committed = & $gitProgram -C $main rev-parse --verify --quiet 'HEAD:.cargo/config.toml'
+            if ($committed -and (& $gitProgram -C $main hash-object -- .cargo/config.toml) -ceq $committed) { continue }
         }
         [IO.Path]::GetFullPath($file)
     }
@@ -57,7 +59,7 @@ function Get-OutsideCargoConfigs([string] $Tree, [string] $CargoHome) {
 # Every Cargo start. Run it inside Invoke-InWorkspace, with windows/toolchain.ps1 loaded.
 function Invoke-Cargo([string] $Cargo, [string[]] $Arguments) {
     if ($Arguments -cmatch '^--config(=|$)') { throw 'Drop --config. It can replace the compiler or the linker.' }
-    # The toolchain folders come first on Path, so check them before git runs too.
+    if ($Arguments -ccontains '--%') { throw 'Drop --%. PowerShell would pass on the rest of the line unread.' }
     if ($IsWindows) { Assert-RecordedCompiler }
     $outside = @(Get-OutsideCargoConfigs $root $env:CARGO_HOME)
     if ($outside) { throw "Cargo would read settings from outside this checkout: $($outside -join ', ')" }

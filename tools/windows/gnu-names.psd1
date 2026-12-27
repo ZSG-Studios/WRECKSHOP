@@ -3,8 +3,8 @@
     # Case-insensitive, one match is enough.
     Rejected = 'windows[-_]gnu(?!llvm)|windows[-_]msvc|mingw|dlltool|\bgcc\b|lib(gcc|stdc\+\+|winpthread)'
     # Never read: upstream trees, lockfiles that name every platform, generated crate lists, this check,
-    # and finished results, which name the toolchain they ran on.
-    Unread = 'engine/','markdowns/plan/results/','Cargo.lock','website/package-lock.json','LICENSES/','THIRD-PARTY-NOTICES.md','tools/windows/gnu-names.psd1','tools/tests/target.ps1'
+    # and finished results, which name the toolchain they ran on. Only their text is exempt, never code.
+    Unread = 'engine/*','markdowns/plan/results/*.md','Cargo.lock','website/package-lock.json','LICENSES/*','THIRD-PARTY-NOTICES.md','tools/windows/gnu-names.psd1','tools/tests/target.ps1'
     Packages = 'windows_x86_64_gnu','winapi-x86_64-pc-windows-gnu','windows_x86_64_msvc'
     Libraries = '^(libgcc|libstdc\+\+|libwinpthread|libunwind|libc\+\+|vcruntime|msvcp|msvcr|concrt)'
     Runtime = '^(api-ms-win-crt-|ucrtbase\.dll$)'
