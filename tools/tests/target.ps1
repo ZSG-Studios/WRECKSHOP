@@ -12,7 +12,7 @@ $inventory = Get-Inventory
 
 $files = @(git -C $root ls-files --cached --others --exclude-standard)
 if ($LASTEXITCODE -or !$files) { throw 'Cannot list the source files.' }
-$subset = @($files | Where-Object { $_ -like 'tools/*' -or $_ -like '.cargo/*' -or $_ -like 'markdowns/plan/results/*' })
+$subset = @($files | Where-Object { $_ -like 'tools/*' -or $_ -like '.cargo/*' })
 $fixtureParent = [IO.Directory]::CreateDirectory("$data/tmp").FullName
 $fixture = Join-Path $fixtureParent "target-$([guid]::NewGuid().ToString('N'))"
 
@@ -145,6 +145,17 @@ $refused = 'Nothing was compiled. The Rust toolchain differs from what setup rec
 
 $sourceCases = [ordered]@{
     'source-names' = { Assert-Findings (Get-SourceFindings $root $files) @() }
+    'result-names-gnu' = { param($copy)
+        # A finished result is history. 'plan-names-gnu' has the same line one folder higher.
+        Edit-Tooling $copy '.cargo/config.toml' 'windows-gnullvm' 'windows-gnullvm'
+        $line = '| Target | `x86_64-pc-windows-gnu` |'
+        Add-File "$copy/markdowns/plan/results/N0.md" $line
+        Assert-Findings (Get-SourceFindings $copy ($subset + 'markdowns/plan/results/N0.md')) @() }
+    'plan-names-gnu' = { param($copy)
+        Edit-Tooling $copy '.cargo/config.toml' 'windows-gnullvm' 'windows-gnullvm'
+        $line = '| Target | `x86_64-pc-windows-gnu` |'
+        Add-File "$copy/markdowns/plan/N0.md" $line
+        Assert-Findings (Get-SourceFindings $copy ($subset + 'markdowns/plan/N0.md')) "source: markdowns/plan/N0.md:1 $line" }
     'gnu-linker-table' = { param($copy)
         Edit-Tooling $copy '.cargo/config.toml' 'windows-gnullvm' 'windows-gnu'
         Assert-Findings (Get-SourceFindings $copy $subset) 'source: .cargo/config.toml:5 [target.x86_64-pc-windows-gnu]' }

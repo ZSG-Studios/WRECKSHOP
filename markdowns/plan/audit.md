@@ -255,7 +255,8 @@ bundled `rust-lld` links it. The [Zig shim](../../tools/windows/zig.rs) compiles
 and C++ through the [target variables](../../tools/workspace.ps1). Setup makes the
 few missing Windows import libraries from Zig's definitions.
 [gnu-names.psd1](../../tools/windows/gnu-names.psd1) lists each name that still
-contains "gnu" and why it stays. There is no fallback target. After a build, run
+contains "gnu" and why it stays. Finished records in `results/` are exempt, since
+they name the toolchain they ran on. There is no fallback target. After a build, run
 `.\tools\xmake.ps1 target` to check the installed tools, the resolved crates and
 both programs.
 
