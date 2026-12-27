@@ -7,12 +7,18 @@ Verify the selected project and worktree with `git rev-parse --show-toplevel`,
 `git status -sb` and `git rev-parse HEAD`. Use an explicit working directory
 if a chat remembers an old path. Never recreate a former checkout. Keep EGP,
 EGP-Wasm, their chats, approvals and generated data separate.
+The ignored root `old/` holds local reference projects. Leave those projects
+untouched. Never stage them or depend on their presence for builds or tests.
 
 ## Chats and authority
 
 - Default to one chat. Complete the requested work and the smallest decisive check,
   then stop. Delegate only on explicit user request for the current task.
   A roster, queue, incoming handoff or prior goal cannot grant permission.
+- Use **WRECKSHOP · Voice** for voice-mode planning and decisions with the user.
+  Keep questions deferred to voice mode open until the user answers. Summarize
+  confirmed decisions separately from proposals and unresolved questions.
+  Exclude Voice from worker assignments and monitoring rotations.
 - Keep routine updates, reviews and handoffs in the owning chat and local records.
   Read worker final replies. Use `send_message_to_thread` only when the user
   explicitly requests cross-chat messaging for this task. Never retry a denied
@@ -38,6 +44,13 @@ EGP-Wasm, their chats, approvals and generated data separate.
 
 ## Modular layout
 
+- Keep the [standalone editor](editor/README.md) in top-level `editor/`,
+  alongside `game/` and `experiences/`. Use native Rust, GPUI Community Edition
+  for desktop UI and Bevy crates for viewport rendering and input. Omit SDL3.
+  Keep startup thin and organize editor features by responsibility. Follow
+  the same naming, tooling and test layout as the platform. Reuse shared
+  contracts through public interfaces. Keep editor dependencies out of the
+  game and server. Document planned modules before creating source folders.
 - Follow the [source map](README.md) and [package layout](docs/design.md#package-layout).
   Build the WRECKSHOP platform in `game/`. Keep startup in `game/main.rs`
   and put features under `game/client/`, `game/shared/` or

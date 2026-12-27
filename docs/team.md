@@ -20,6 +20,7 @@ models. Do not substitute EGP workers or spawn extra agents.
 | Owner | Responsibility |
 | --- | --- |
 | MAIN | Architecture, scope, integration decisions, queue and acceptance |
+| Voice | Voice-mode planning with the user, decisions and open questions |
 | Warden | Observe live progress, check missed pickups and record exceptions |
 | Engine | Bevy, Rapier, Wasmtime integration and upstream patches |
 | Shared | Contracts, ABI, schemas, bindings and shared types |
@@ -31,6 +32,17 @@ models. Do not substitute EGP workers or spawn extra agents.
 | Tooling & Builds | Pins, build scripts, exports, build capacity and toolchains |
 | Testing & Validation | Fixtures, independent checks, regression evidence |
 | Daybreak | Permitted safety and security work across all roles |
+
+Voice is a planning chat. When the user starts a voice discussion, pick up
+questions saved for voice mode and summarize the answers in that chat.
+Keep undecided items open. MAIN uses confirmed decisions when updating the plan.
+Exclude Voice from dispatch, worker checks and refill.
+
+For the EGP plan review, MAIN checks all six documents in the
+[source record](plan/audit.md#source-record) against current WRECKSHOP
+decisions before raising questions. Carry forward compatible answers and
+record conflicts or missing decisions in the plan. Voice asks the user only
+about those remaining decisions, one at a time.
 
 Daybreak takes precedence over domain ownership. MAIN resolves overlaps before
 work begins, including shared manifests, lockfiles and host registration.
