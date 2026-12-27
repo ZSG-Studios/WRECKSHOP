@@ -127,7 +127,7 @@ function Write-RunReceipt($RunPaths, $Receipt) {
     $Receipt.peakVolumeBytesAdded = 'missing: not sampled'
     if ($diskSampler) {
         $now = [IO.DriveInfo]::new($diskSampler.State.volume).AvailableFreeSpace
-        $Receipt.peakVolumeBytesAdded = [math]::Max(0, $diskSampler.State.start - [math]::Min($now, $diskSampler.State.low))
+        $Receipt.peakVolumeBytesAdded = [math]::Max([long]0, $diskSampler.State.start - [math]::Min($now, $diskSampler.State.low))
     }
     $missing = @('subject', 'run', 'startedAt', 'source', 'platform', 'command' | Where-Object { !$Receipt[$_] })
     foreach ($field in $Receipt.required) {
@@ -141,6 +141,8 @@ function Write-RunReceipt($RunPaths, $Receipt) {
         $Receipt.result = 'fail'
         $Receipt.error = "Receipt lacks a required field: $($missing -join ', ')"
     }
+    # A step can succeed before a later check fails the run or a cancel stops it.
+    if ($Receipt.result -ne 'pass' -and $Receipt.exitCode -eq 0) { $Receipt.exitCode = 1 }
     if (Test-Path -LiteralPath $RunPaths.logs -PathType Container) {
         $Receipt.logs = @(Get-ChildItem -LiteralPath $RunPaths.logs -Filter '*.log' -File |
             ForEach-Object { Get-RunRelativePath $RunPaths.validation $_.FullName })
