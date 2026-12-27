@@ -3,7 +3,7 @@ use crate::registry::{
 };
 use crate::rules::{CachedInterpolationApply, CachedInterpolationComponent};
 use alloc::vec::Vec;
-use bevy_ecs::system::SystemAccess;
+use bevy_ecs::system::{SystemAccess, SystemParamAccessConflict};
 use bevy_ecs::{
     archetype::{ArchetypeGeneration, ArchetypeId, Archetypes},
     change_detection::Tick as ChangeTick,
@@ -71,19 +71,11 @@ impl InterpolationWorld<'_, '_> {
 }
 
 unsafe impl SystemParam for InterpolationWorld<'_, '_> {
-    type State = InterpolatedArchetypes;
+    type State = (InterpolatedArchetypes, FilteredAccess);
     type Item<'world, 'state> = InterpolationWorld<'world, 'state>;
 
     fn init_state(world: &mut World) -> Self::State {
-        InterpolatedArchetypes::from_world(world)
-    }
-
-    fn init_access(
-        state: &Self::State,
-        _system_meta: &mut SystemMeta,
-        system_access: &mut SystemAccess,
-        world: &mut World,
-    ) {
+        let state = InterpolatedArchetypes::from_world(world);
         let mut filtered_access = FilteredAccess::default();
         filtered_access.and_with(state.interpolated_component_id);
 
@@ -93,11 +85,18 @@ unsafe impl SystemParam for InterpolationWorld<'_, '_> {
                 filtered_access.access_mut().add_write(component_id);
             }
         }
+        (state, filtered_access)
+    }
 
-        let access = filtered_access;
-        system_access.try_add(access).expect(
-            "error[B0001]: dynamic component access conflicts with a previous system parameter",
-        );
+    fn init_access(
+        state: &Self::State,
+        _system_meta: &mut SystemMeta,
+        system_access: &mut SystemAccess,
+    ) -> Result<(), SystemParamAccessConflict> {
+        let access = state.1.clone();
+        system_access
+            .try_extend_single(access)
+            .map_err(|access| SystemParamAccessConflict::new::<Self>(access).with_code("B0001"))
     }
 
     unsafe fn get_param<'world, 'state>(
@@ -106,7 +105,10 @@ unsafe impl SystemParam for InterpolationWorld<'_, '_> {
         world: UnsafeWorldCell<'world>,
         _change_tick: ChangeTick,
     ) -> Result<Self::Item<'world, 'state>, SystemParamValidationError> {
-        Ok(InterpolationWorld { world, state })
+        Ok(InterpolationWorld {
+            world,
+            state: &mut state.0,
+        })
     }
 }
 

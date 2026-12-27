@@ -7,7 +7,8 @@ use bevy_derive::{Deref, DerefMut};
 use bevy_ecs::change_detection::Tick as ChangeTick;
 use bevy_ecs::prelude::*;
 use bevy_ecs::system::{
-    ReadOnlySystemParam, SystemAccess, SystemMeta, SystemParam, SystemParamValidationError,
+    ReadOnlySystemParam, SystemAccess, SystemMeta, SystemParam, SystemParamAccessConflict,
+    SystemParamValidationError,
 };
 use bevy_ecs::world::unsafe_world_cell::UnsafeWorldCell;
 use bevy_reflect::Reflect;
@@ -133,14 +134,12 @@ unsafe impl SystemParam for SyncedInterpolationTimeline<'_, '_> {
         state: &Self::State,
         system_meta: &mut SystemMeta,
         system_access: &mut SystemAccess,
-        world: &mut World,
-    ) {
+    ) -> Result<(), SystemParamAccessConflict> {
         <Res<'static, InterpolationTimeline> as SystemParam>::init_access(
             state,
             system_meta,
             system_access,
-            world,
-        );
+        )
     }
 
     #[inline]

@@ -4,7 +4,8 @@ use crate::timeline::sync::{SyncConfig, SyncContext, SyncTargetTimeline, Timelin
 use bevy_ecs::change_detection::Tick as ChangeTick;
 use bevy_ecs::prelude::*;
 use bevy_ecs::system::{
-    ReadOnlySystemParam, SystemAccess, SystemMeta, SystemParam, SystemParamValidationError,
+    ReadOnlySystemParam, SystemAccess, SystemMeta, SystemParam, SystemParamAccessConflict,
+    SystemParamValidationError,
 };
 use bevy_ecs::world::unsafe_world_cell::UnsafeWorldCell;
 use bevy_reflect::Reflect;
@@ -465,20 +466,17 @@ unsafe impl SystemParam for SyncedLocalTimeline<'_, '_> {
         state: &Self::State,
         system_meta: &mut SystemMeta,
         system_access: &mut SystemAccess,
-        world: &mut World,
-    ) {
+    ) -> Result<(), SystemParamAccessConflict> {
         <Res<'static, LocalTimeline> as SystemParam>::init_access(
             &state.0,
             system_meta,
             system_access,
-            world,
-        );
+        )?;
         <Res<'static, LocalTimelineSync> as SystemParam>::init_access(
             &state.1,
             system_meta,
             system_access,
-            world,
-        );
+        )
     }
 
     #[inline]

@@ -6,7 +6,9 @@ use bevy_ecs::{
     component::{ComponentId, Components},
     prelude::*,
     query::FilteredAccess,
-    system::{SystemAccess, SystemMeta, SystemParam, SystemParamValidationError},
+    system::{
+        SystemAccess, SystemMeta, SystemParam, SystemParamAccessConflict, SystemParamValidationError,
+    },
     world::{FromWorld, unsafe_world_cell::UnsafeWorldCell},
 };
 use bevy_platform::collections::HashMap;
@@ -67,19 +69,11 @@ impl FrameInterpolationWorld<'_, '_> {
 }
 
 unsafe impl SystemParam for FrameInterpolationWorld<'_, '_> {
-    type State = FrameInterpolatedArchetypes;
+    type State = (FrameInterpolatedArchetypes, FilteredAccess);
     type Item<'world, 'state> = FrameInterpolationWorld<'world, 'state>;
 
     fn init_state(world: &mut World) -> Self::State {
-        FrameInterpolatedArchetypes::from_world(world)
-    }
-
-    fn init_access(
-        state: &Self::State,
-        _system_meta: &mut SystemMeta,
-        system_access: &mut SystemAccess,
-        world: &mut World,
-    ) {
+        let state = FrameInterpolatedArchetypes::from_world(world);
         let mut filtered_access = FilteredAccess::default();
         filtered_access.and_with(state.frame_interpolate_component_id);
 
@@ -89,11 +83,18 @@ unsafe impl SystemParam for FrameInterpolationWorld<'_, '_> {
                 filtered_access.access_mut().add_write(component_id);
             }
         }
+        (state, filtered_access)
+    }
 
-        let access = filtered_access;
-        system_access.try_add(access).expect(
-            "error[B0001]: dynamic component access conflicts with a previous system parameter",
-        );
+    fn init_access(
+        state: &Self::State,
+        _system_meta: &mut SystemMeta,
+        system_access: &mut SystemAccess,
+    ) -> Result<(), SystemParamAccessConflict> {
+        let access = state.1.clone();
+        system_access
+            .try_extend_single(access)
+            .map_err(|access| SystemParamAccessConflict::new::<Self>(access).with_code("B0001"))
     }
 
     unsafe fn get_param<'world, 'state>(
@@ -102,7 +103,10 @@ unsafe impl SystemParam for FrameInterpolationWorld<'_, '_> {
         world: UnsafeWorldCell<'world>,
         _change_tick: ChangeTick,
     ) -> Result<Self::Item<'world, 'state>, SystemParamValidationError> {
-        Ok(FrameInterpolationWorld { world, state })
+        Ok(FrameInterpolationWorld {
+            world,
+            state: &mut state.0,
+        })
     }
 }
 

@@ -7,7 +7,7 @@ use crate::registry::{
 };
 use crate::rollback::{DeterministicPredicted, DisableRollback};
 use alloc::vec::Vec;
-use bevy_ecs::system::SystemAccess;
+use bevy_ecs::system::{SystemAccess, SystemParamAccessConflict};
 use bevy_ecs::{
     archetype::{Archetype, ArchetypeGeneration, ArchetypeId, Archetypes},
     change_detection::Tick as ChangeTick,
@@ -191,24 +191,21 @@ unsafe impl<const MODE: u8> SystemParam for PredictionWorld<'_, '_, MODE> {
         state: &Self::State,
         system_meta: &mut SystemMeta,
         system_access: &mut SystemAccess,
-        world: &mut World,
-    ) {
+    ) -> Result<(), SystemParamAccessConflict> {
         <Res<'static, PredictionRegistry> as SystemParam>::init_access(
             &state.registry,
             system_meta,
             system_access,
-            world,
-        );
+        )?;
         <ResMut<'static, PredictedArchetypes> as SystemParam>::init_access(
             &state.cache,
             system_meta,
             system_access,
-            world,
-        );
+        )?;
         let access = state.declared_access.clone();
-        system_access.try_add(access).expect(
-            "error[B0001]: dynamic component access conflicts with a previous system parameter",
-        );
+        system_access
+            .try_extend_single(access)
+            .map_err(|access| SystemParamAccessConflict::new::<Self>(access).with_code("B0001"))
     }
 
     unsafe fn get_param<'world, 'state>(
