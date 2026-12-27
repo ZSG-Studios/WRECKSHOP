@@ -1,210 +1,272 @@
-//! Checked-in definitions only. Selecting a package never starts a guest or a session.
+//! Resolves package definitions. Selecting a package never starts a guest or a session.
+mod sources;
+#[cfg(test)]
+mod tests;
+
 use crate::shared::{
     addons::{Addon, ModuleProfile},
     experiences::{Experience, RealmProfile},
     gamemodes::GameMode,
-    schemas::parse,
 };
-use std::collections::BTreeMap;
+use sources::Sources;
+use std::{collections::BTreeMap, path::Path};
+
+/// Reserved for an experience that selects no mode.
+const NO_MODE: &str = "none";
+
+/// The guest-free experience. It stays out of the embedded list and is read
+/// from its package folder.
+const BLANK: &str = "blank";
 
 pub struct Catalog {
-    addons: BTreeMap<String, Addon>,
-    experience: Experience,
+    addons: BTreeMap<String, AddonPackage>,
+    experiences: BTreeMap<String, ExperiencePackage>,
+}
+
+struct AddonPackage {
+    folder: String,
+    manifest: Addon,
+}
+
+struct ExperiencePackage {
+    manifest: Experience,
     mode: GameMode,
     client: RealmProfile,
     server: RealmProfile,
 }
 
-macro_rules! definition {
-    ($folder:expr, $file:literal) => {
-        parse(
-            concat!($folder, "/", $file),
-            include_str!(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/../",
-                $folder,
-                "/",
-                $file
-            )),
-        )?
-    };
+/// The validated choices of one experience. Only `Catalog::select` creates it.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Selection {
+    pub mode: Option<String>,
+    pub client: Vec<String>,
+    pub server: Vec<String>,
 }
 
-fn movement_addon(
-    language: &str,
-    addon: Addon,
-    client: ModuleProfile,
-    server: ModuleProfile,
-) -> Result<Addon, String> {
-    if addon.id != format!("movement-{language}")
-        || addon.language != language
-        || addon.shared != "shared/src"
-        || addon.client != "client/profile.toml"
-        || addon.server != "server/profile.toml"
-        || client.realm != "client"
-        || server.realm != "server"
-        || client.module != addon.shared
-        || server.module != addon.shared
-    {
-        return Err(format!("inconsistent movement package for {language}"));
+impl AddonPackage {
+    fn read(sources: &Sources, folder: &str) -> Result<Self, String> {
+        let manifest: Addon = sources.read(folder, "addon.toml")?;
+        // Packages live in addons/<language>/<type>.
+        if folder.split('/').nth(1) != Some(manifest.language.as_str()) {
+            return Err(format!(
+                "{folder}/addon.toml: language {} differs from its folder",
+                manifest.language
+            ));
+        }
+        for (realm, declared) in [("client", &manifest.client), ("server", &manifest.server)] {
+            let file = format!("{realm}/profile.toml");
+            if *declared != file {
+                return Err(format!(
+                    "{folder}/addon.toml: {realm} profile {declared}, expected {file}"
+                ));
+            }
+            let profile: ModuleProfile = sources.read(folder, &file)?;
+            check_realm(folder, realm, &profile.realm)?;
+            if profile.module != manifest.shared {
+                return Err(format!(
+                    "{folder}/{file}: module {} differs from shared {}",
+                    profile.module, manifest.shared
+                ));
+            }
+        }
+        Ok(Self {
+            folder: folder.to_owned(),
+            manifest,
+        })
     }
-    Ok(addon)
+}
+
+impl ExperiencePackage {
+    fn read(sources: &Sources, folder: &str) -> Result<Self, String> {
+        let profile = |realm: &str| -> Result<RealmProfile, String> {
+            let profile: RealmProfile = sources.read(folder, &format!("{realm}/profile.toml"))?;
+            check_realm(folder, realm, &profile.realm)?;
+            Ok(profile)
+        };
+        Ok(Self {
+            manifest: sources.read(folder, "experience.toml")?,
+            mode: sources.read(folder, "shared/profile.toml")?,
+            client: profile("client")?,
+            server: profile("server")?,
+        })
+    }
+}
+
+fn check_realm(folder: &str, expected: &str, actual: &str) -> Result<(), String> {
+    if actual == expected {
+        return Ok(());
+    }
+    Err(format!(
+        "{folder}/{expected}/profile.toml: realm {actual}, expected {expected}"
+    ))
 }
 
 impl Catalog {
+    /// The packages compiled into the program.
     pub fn builtin() -> Result<Self, String> {
-        // Embed the same language IDs as tools/addons/catalog.psd1.
-        macro_rules! movement {
-            ($($language:literal),+) => {
-                [$(movement_addon(
-                    $language,
-                    definition!(concat!("addons/", $language, "/movement"), "addon.toml"),
-                    definition!(concat!("addons/", $language, "/movement"), "client/profile.toml"),
-                    definition!(concat!("addons/", $language, "/movement"), "server/profile.toml"),
-                )?),+]
-            };
+        let catalog = Self::from_sources(&Sources::embedded())?;
+        for id in catalog.experiences.keys() {
+            catalog.select(id)?;
         }
-        let addons: BTreeMap<_, _> = movement!(
-            "rust",
-            "c",
-            "cpp",
-            "zig",
-            "odin",
-            "c3",
-            "assemblyscript",
-            "csharp",
-            "luau",
-            "javascript",
-            "typescript"
-        )
-        .into_iter()
-        .map(|addon| (addon.id.clone(), addon))
-        .collect();
-
-        let experience: Experience = definition!("experiences/movement", "experience.toml");
-        let mode: GameMode = definition!("experiences/movement", "shared/profile.toml");
-        let client: RealmProfile = definition!("experiences/movement", "client/profile.toml");
-        let server: RealmProfile = definition!("experiences/movement", "server/profile.toml");
-        let catalog = Self {
-            addons,
-            experience,
-            mode,
-            client,
-            server,
-        };
-        catalog.validate_selection()?;
         Ok(catalog)
     }
 
-    fn validate_selection(&self) -> Result<(), String> {
-        let selected = &self.experience.addons;
-        if self.experience.id != "movement"
-            || self.mode.game_mode != self.experience.game_mode
-            || self.client.realm != "client"
-            || self.server.realm != "server"
-            || selected.is_empty()
-        {
-            return Err("inconsistent movement experience".into());
+    /// The packages in `root/experiences` and `root/addons`.
+    pub fn open(root: &Path) -> Result<Self, String> {
+        Self::from_sources(&Sources::open(root)?)
+    }
+
+    /// Indexes packages by the ID in the manifest, never by folder name.
+    fn from_sources(sources: &Sources) -> Result<Self, String> {
+        let mut catalog = Self {
+            addons: BTreeMap::new(),
+            experiences: BTreeMap::new(),
+        };
+        for folder in &sources.experiences {
+            let package = ExperiencePackage::read(sources, folder)?;
+            let id = catalog.unused_id(folder, &package.manifest.id)?;
+            catalog.experiences.insert(id, package);
         }
-        for profile in [&self.client, &self.server] {
-            for id in &profile.addons {
-                if !selected.contains(id) {
-                    return Err(format!(
-                        "{} references undeclared addon {id}",
-                        profile.realm
-                    ));
+        for folder in &sources.addons {
+            let package = AddonPackage::read(sources, folder)?;
+            let id = catalog.unused_id(folder, &package.manifest.id)?;
+            catalog.addons.insert(id, package);
+        }
+        Ok(catalog)
+    }
+
+    fn unused_id(&self, folder: &str, id: &str) -> Result<String, String> {
+        if id.is_empty() {
+            return Err(format!("{folder}: empty ID"));
+        }
+        if id == NO_MODE {
+            return Err(format!("{folder}: ID {NO_MODE} is reserved"));
+        }
+        if self.experiences.contains_key(id) || self.addons.contains_key(id) {
+            return Err(format!("duplicate package ID {id}"));
+        }
+        Ok(id.to_owned())
+    }
+
+    /// Validates one experience. Nothing replaces a missing or unknown choice.
+    pub fn select(&self, id: &str) -> Result<Selection, String> {
+        let package = self
+            .experiences
+            .get(id)
+            .ok_or_else(|| format!("unknown experience {id}"))?;
+        self.resolve(package)
+            .map_err(|error| format!("experience {id}: {error}"))
+    }
+
+    fn resolve(&self, package: &ExperiencePackage) -> Result<Selection, String> {
+        let mode = &package.manifest.game_mode;
+        let shared = &package.mode.game_mode;
+        if mode.is_empty() || shared.is_empty() {
+            return Err("empty game mode".into());
+        }
+        if mode != shared {
+            return Err(format!(
+                "game mode {mode} differs from shared profile {shared}"
+            ));
+        }
+        // Until modes have their own manifests, the experience of that name provides one.
+        let provided = self
+            .experiences
+            .get(mode)
+            .is_some_and(|provider| provider.manifest.game_mode == *mode);
+        if mode != NO_MODE && !provided {
+            return Err(format!("unknown game mode {mode}"));
+        }
+
+        let declared = &package.manifest.addons;
+        let (client, server) = (&package.client.addons, &package.server.addons);
+        for (list, ids) in [
+            ("experience", declared),
+            ("client", client),
+            ("server", server),
+        ] {
+            for (index, id) in ids.iter().enumerate() {
+                if ids[..index].contains(id) {
+                    return Err(format!("{list} lists addon {id} twice"));
                 }
             }
         }
-        for id in selected {
+        for id in declared {
             if !self.addons.contains_key(id) {
                 return Err(format!("missing addon {id}"));
             }
-            if !self.client.addons.contains(id) && !self.server.addons.contains(id) {
-                return Err(format!("addon {id} is missing from both realms"));
+        }
+        for (realm, ids) in [("client", client), ("server", server)] {
+            if let Some(id) = ids.iter().find(|id| !declared.contains(id)) {
+                return Err(format!("{realm} selects undeclared addon {id}"));
             }
         }
-        Ok(())
+        for id in declared {
+            if !client.contains(id) && !server.contains(id) {
+                return Err(format!("addon {id} is in neither realm"));
+            }
+        }
+        Ok(Selection {
+            mode: (mode != NO_MODE).then(|| mode.clone()),
+            client: client.clone(),
+            server: server.clone(),
+        })
     }
 
+    /// Lists the embedded IDs, or describes one package. `blank` is read from the
+    /// package folders in the working directory.
     pub fn describe(&self, id: Option<&str>) -> Result<String, String> {
-        let experience = &self.experience;
+        self.describe_from(Path::new("."), id)
+    }
+
+    fn describe_from(&self, packages: &Path, id: Option<&str>) -> Result<String, String> {
         let Some(id) = id else {
-            return Ok(std::iter::once(&experience.id)
+            return Ok(self
+                .experiences
+                .keys()
                 .chain(self.addons.keys())
                 .cloned()
                 .collect::<Vec<_>>()
                 .join("\n"));
         };
-        if id == experience.id {
-            let names = |profile: &RealmProfile| {
-                if profile.addons.is_empty() {
-                    "none".to_owned()
-                } else {
-                    profile.addons.join(", ")
-                }
-            };
-            let realms = if self.client.addons == self.server.addons {
-                format!("client and server: {}", names(&self.client))
-            } else {
-                format!(
-                    "client: {} | server: {}",
-                    names(&self.client),
-                    names(&self.server)
-                )
-            };
-            return Ok(format!(
-                "experience {id} {} | mode {} | {realms}",
-                experience.version, self.mode.game_mode
-            ));
+        if id == BLANK {
+            return Self::open(packages)?.describe_experience(id);
         }
-        let addon = self
+        if self.experiences.contains_key(id) {
+            return self.describe_experience(id);
+        }
+        let AddonPackage { folder, manifest } = self
             .addons
             .get(id)
             .ok_or_else(|| format!("unknown builtin: {id}"))?;
         Ok(format!(
-            "addon {id} {} | client and server: addons/{}/movement/{}",
-            addon.version, addon.language, addon.shared
+            "addon {id} {} | client and server: {folder}/{}",
+            manifest.version, manifest.shared
         ))
     }
-}
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn distinct_realms_cover_only_declared_and_available_addons() {
-        let mut catalog = Catalog::builtin().unwrap();
-        catalog.server.addons = vec!["movement-c".into()];
-        assert!(catalog.validate_selection().is_err());
-
-        catalog.experience.addons.push("movement-c".into());
-        catalog.validate_selection().unwrap();
-        assert_eq!(
-            catalog.describe(Some("movement")).unwrap(),
-            "experience movement 0.1.0 | mode movement | client: movement-rust | server: movement-c"
-        );
-
-        catalog.client.addons.clear();
-        assert!(catalog.validate_selection().is_err());
-        catalog.client.addons.push("movement-rust".into());
-        catalog.addons.remove("movement-c");
-        assert!(catalog.validate_selection().is_err());
-    }
-
-    #[test]
-    fn movement_resolves_both_realms_and_all_language_variants() {
-        let catalog = Catalog::builtin().unwrap();
-        assert_eq!(catalog.addons.len(), 11);
-        assert_eq!(catalog.describe(None).unwrap().lines().count(), 12);
-        for id in catalog.addons.keys() {
-            assert!(catalog.describe(Some(id)).unwrap().contains(id));
-        }
-        assert_eq!(
-            catalog.describe(Some("movement")).unwrap(),
-            "experience movement 0.1.0 | mode movement | client and server: movement-rust"
-        );
-        assert!(catalog.describe(Some("movement-unknown")).is_err());
+    fn describe_experience(&self, id: &str) -> Result<String, String> {
+        let Selection {
+            mode,
+            client,
+            server,
+        } = self.select(id)?;
+        let names = |addons: &[String]| {
+            if addons.is_empty() {
+                "none".to_owned()
+            } else {
+                addons.join(", ")
+            }
+        };
+        let realms = if client == server {
+            format!("client and server: {}", names(&client))
+        } else {
+            format!("client: {} | server: {}", names(&client), names(&server))
+        };
+        Ok(format!(
+            "experience {id} {} | mode {} | {realms}",
+            self.experiences[id].manifest.version,
+            mode.as_deref().unwrap_or(NO_MODE)
+        ))
     }
 }
