@@ -9,7 +9,10 @@ use crate::shared::{
     gamemodes::GameMode,
 };
 use sources::Sources;
-use std::{collections::BTreeMap, path::Path};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+};
 
 /// Reserved for an experience that selects no mode.
 const NO_MODE: &str = "none";
@@ -18,9 +21,14 @@ const NO_MODE: &str = "none";
 /// from its package folder.
 const BLANK: &str = "blank";
 
+/// Where every addon keeps its shared sources.
+const SHARED_MODULE: &str = "shared/src";
+
 pub struct Catalog {
     addons: BTreeMap<String, AddonPackage>,
     experiences: BTreeMap<String, ExperiencePackage>,
+    /// Folder that holds `blank`. Set only for the embedded packages.
+    blank_from: Option<PathBuf>,
 }
 
 struct AddonPackage {
@@ -50,22 +58,29 @@ impl AddonPackage {
         if folder.split('/').nth(1) != Some(manifest.language.as_str()) {
             return Err(format!(
                 "{folder}/addon.toml: language {} differs from its folder",
-                manifest.language
+                manifest.language.escape_debug()
+            ));
+        }
+        if manifest.shared != SHARED_MODULE {
+            return Err(format!(
+                "{folder}/addon.toml: shared {}, expected {SHARED_MODULE}",
+                manifest.shared.escape_debug()
             ));
         }
         for (realm, declared) in [("client", &manifest.client), ("server", &manifest.server)] {
             let file = format!("{realm}/profile.toml");
             if *declared != file {
                 return Err(format!(
-                    "{folder}/addon.toml: {realm} profile {declared}, expected {file}"
+                    "{folder}/addon.toml: {realm} profile {}, expected {file}",
+                    declared.escape_debug()
                 ));
             }
             let profile: ModuleProfile = sources.read(folder, &file)?;
             check_realm(folder, realm, &profile.realm)?;
-            if profile.module != manifest.shared {
+            if profile.module != SHARED_MODULE {
                 return Err(format!(
-                    "{folder}/{file}: module {} differs from shared {}",
-                    profile.module, manifest.shared
+                    "{folder}/{file}: module {}, expected {SHARED_MODULE}",
+                    profile.module.escape_debug()
                 ));
             }
         }
@@ -97,17 +112,19 @@ fn check_realm(folder: &str, expected: &str, actual: &str) -> Result<(), String>
         return Ok(());
     }
     Err(format!(
-        "{folder}/{expected}/profile.toml: realm {actual}, expected {expected}"
+        "{folder}/{expected}/profile.toml: realm {}, expected {expected}",
+        actual.escape_debug()
     ))
 }
 
 impl Catalog {
     /// The packages compiled into the program.
     pub fn builtin() -> Result<Self, String> {
-        let catalog = Self::from_sources(&Sources::embedded())?;
+        let mut catalog = Self::from_sources(&Sources::embedded())?;
         for id in catalog.experiences.keys() {
             catalog.select(id)?;
         }
+        catalog.blank_from = Some(PathBuf::from("."));
         Ok(catalog)
     }
 
@@ -121,6 +138,7 @@ impl Catalog {
         let mut catalog = Self {
             addons: BTreeMap::new(),
             experiences: BTreeMap::new(),
+            blank_from: None,
         };
         for folder in &sources.experiences {
             let package = ExperiencePackage::read(sources, folder)?;
@@ -138,6 +156,15 @@ impl Catalog {
     fn unused_id(&self, folder: &str, id: &str) -> Result<String, String> {
         if id.is_empty() {
             return Err(format!("{folder}: empty ID"));
+        }
+        if !id
+            .bytes()
+            .all(|byte| matches!(byte, b'a'..=b'z' | b'0'..=b'9' | b'-'))
+        {
+            return Err(format!(
+                "{folder}: ID {} may use only a-z, 0-9 and -",
+                id.escape_debug()
+            ));
         }
         if id == NO_MODE {
             return Err(format!("{folder}: ID {NO_MODE} is reserved"));
@@ -166,7 +193,9 @@ impl Catalog {
         }
         if mode != shared {
             return Err(format!(
-                "game mode {mode} differs from shared profile {shared}"
+                "game mode {} differs from shared profile {}",
+                mode.escape_debug(),
+                shared.escape_debug()
             ));
         }
         // Until modes have their own manifests, the experience of that name provides one.
@@ -175,7 +204,7 @@ impl Catalog {
             .get(mode)
             .is_some_and(|provider| provider.manifest.game_mode == *mode);
         if mode != NO_MODE && !provided {
-            return Err(format!("unknown game mode {mode}"));
+            return Err(format!("unknown game mode {}", mode.escape_debug()));
         }
 
         let declared = &package.manifest.addons;
@@ -187,18 +216,21 @@ impl Catalog {
         ] {
             for (index, id) in ids.iter().enumerate() {
                 if ids[..index].contains(id) {
-                    return Err(format!("{list} lists addon {id} twice"));
+                    return Err(format!("{list} lists addon {} twice", id.escape_debug()));
                 }
             }
         }
         for id in declared {
             if !self.addons.contains_key(id) {
-                return Err(format!("missing addon {id}"));
+                return Err(format!("missing addon {}", id.escape_debug()));
             }
         }
         for (realm, ids) in [("client", client), ("server", server)] {
             if let Some(id) = ids.iter().find(|id| !declared.contains(id)) {
-                return Err(format!("{realm} selects undeclared addon {id}"));
+                return Err(format!(
+                    "{realm} selects undeclared addon {}",
+                    id.escape_debug()
+                ));
             }
         }
         for id in declared {
@@ -213,13 +245,9 @@ impl Catalog {
         })
     }
 
-    /// Lists the embedded IDs, or describes one package. `blank` is read from the
-    /// package folders in the working directory.
+    /// Lists the package IDs, or describes one package. The embedded catalog reads
+    /// `blank` from the working directory. An opened catalog answers from itself.
     pub fn describe(&self, id: Option<&str>) -> Result<String, String> {
-        self.describe_from(Path::new("."), id)
-    }
-
-    fn describe_from(&self, packages: &Path, id: Option<&str>) -> Result<String, String> {
         let Some(id) = id else {
             return Ok(self
                 .experiences
@@ -229,10 +257,12 @@ impl Catalog {
                 .collect::<Vec<_>>()
                 .join("\n"));
         };
-        if id == BLANK {
-            return Self::open(packages)?.describe_experience(id);
+        if id == BLANK
+            && let Some(folder) = &self.blank_from
+        {
+            return Self::open(folder)?.describe_experience(id);
         }
-        if self.experiences.contains_key(id) {
+        if id == BLANK || self.experiences.contains_key(id) {
             return self.describe_experience(id);
         }
         let AddonPackage { folder, manifest } = self
@@ -241,7 +271,8 @@ impl Catalog {
             .ok_or_else(|| format!("unknown builtin: {id}"))?;
         Ok(format!(
             "addon {id} {} | client and server: {folder}/{}",
-            manifest.version, manifest.shared
+            manifest.version.escape_debug(),
+            manifest.shared
         ))
     }
 
@@ -265,7 +296,7 @@ impl Catalog {
         };
         Ok(format!(
             "experience {id} {} | mode {} | {realms}",
-            self.experiences[id].manifest.version,
+            self.experiences[id].manifest.version.escape_debug(),
             mode.as_deref().unwrap_or(NO_MODE)
         ))
     }

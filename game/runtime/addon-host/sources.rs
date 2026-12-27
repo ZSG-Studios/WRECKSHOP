@@ -93,7 +93,7 @@ impl Sources {
             sources.experiences.push(folder);
         }
         // An experience may use no addons, so their folder is optional.
-        if entry_type(root, "addons")?.is_some() {
+        if is_folder(root, "addons")? {
             for language in folders(root, "addons")? {
                 for folder in folders(root, &language)? {
                     sources.add(root, &folder, &ADDON_FILES)?;
@@ -108,7 +108,7 @@ impl Sources {
     fn add(&mut self, root: &Path, folder: &str, files: &[&str]) -> Result<(), String> {
         for file in files {
             if let Some((parent, _)) = file.rsplit_once('/')
-                && entry_type(root, &format!("{folder}/{parent}"))?.is_none()
+                && !is_folder(root, &format!("{folder}/{parent}"))?
             {
                 continue;
             }
@@ -140,12 +140,19 @@ fn entry_type(root: &Path, path: &str) -> Result<Option<FileType>, String> {
     }
 }
 
+/// Whether a folder exists. Anything else in its place is refused.
+fn is_folder(root: &Path, path: &str) -> Result<bool, String> {
+    match entry_type(root, path)? {
+        Some(kind) if kind.is_dir() => Ok(true),
+        Some(_) => Err(format!("{path} is not a folder")),
+        None => Ok(false),
+    }
+}
+
 /// Paths of the folders directly inside `path`, in name order.
 fn folders(root: &Path, path: &str) -> Result<Vec<String>, String> {
-    match entry_type(root, path)? {
-        Some(kind) if kind.is_dir() => {}
-        Some(_) => return Err(format!("{path} is not a folder")),
-        None => return Err(format!("missing folder {path}")),
+    if !is_folder(root, path)? {
+        return Err(format!("missing folder {path}"));
     }
     let failed = |error: io::Error| format!("{path}: {error}");
     let mut found = Vec::new();
@@ -170,15 +177,19 @@ fn read_text(root: &Path, path: &str) -> Result<Option<String>, String> {
         Some(_) => return Err(format!("{path} is not a file")),
         None => return Ok(None),
     }
+    let file = File::open(root.join(path)).map_err(|error| format!("{path}: {error}"))?;
+    read_limited(file, path).map(Some)
+}
+
+/// Reads at most one byte past the limit, which is enough to refuse the file.
+pub(super) fn read_limited(input: impl Read, path: &str) -> Result<String, String> {
     let mut bytes = Vec::new();
-    // One byte past the limit is enough to refuse the file.
-    File::open(root.join(path))
-        .and_then(|file| file.take(FILE_LIMIT + 1).read_to_end(&mut bytes))
+    input
+        .take(FILE_LIMIT + 1)
+        .read_to_end(&mut bytes)
         .map_err(|error| format!("{path}: {error}"))?;
     if bytes.len() as u64 > FILE_LIMIT {
         return Err(format!("{path} exceeds size limit"));
     }
-    String::from_utf8(bytes)
-        .map(Some)
-        .map_err(|_| format!("{path} is not UTF-8"))
+    String::from_utf8(bytes).map_err(|_| format!("{path} is not UTF-8"))
 }
