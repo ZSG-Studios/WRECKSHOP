@@ -33,7 +33,9 @@ Review and commit any necessary adjustments with the lockfile. Keep local change
 
 - The [root manifest](../Cargo.toml) redirects plugin dependencies to the local Bevy crates. Upstream Bevy main reports `0.20.0-dev`. The plugin-facing package versions use `0.20.1+wreckshop` to satisfy stable `0.20` ranges. The Git pin identifies the actual source.
 - The Bevy manifests reverse upstream change `098a4bfb` to share the `glam` 0.33 vector types with Rapier. Rapier follows Bevy's current transform propagation order. Lightyear and Replicon use the updated Bevy query, system access and event APIs.
+- Lightyear uses Replicon to synchronize server-selected Bevy entities and components. Lightyear handles transport, prediction and interpolation. The host registers the plugins without starting a network session.
 - Free-flight, pan and pan-orbit camera support, Bevy settings and Solari are compiled into the standard host. Solari needs compatible hardware and explicit runtime setup. `dev-remote` and `dev-dynamic-linking` are optional host features. Enabling the Remote API alone does not start an inspection server.
+- On Windows the full Bevy DLL exceeds the PE export limit. The optional `dev-dynamic-linking` feature links `bevy_app` and its dependencies through `bevy_dylib`, with the remaining modules in the executable. Other desktop targets retain Bevy's original dynamic linking behavior. Use Cargo to run dynamic builds so it can locate the DLLs.
 - Wasmtime's three external conformance suites and two submodule descriptors are excluded. The worker builds from the runtime sources. Running those upstream conformance suites separately requires their original test data.
 - Git preserves Bevy's example asset link and Wasmtime's tooling link. Windows checkouts without symlink support store the target paths in those files. Neither link is required by the game build.
 
@@ -41,5 +43,5 @@ To inspect the dependency tree or check both development features, run these fro
 
 ```powershell
 .\tools\cargo.ps1 tree --locked --workspace
-.\tools\cargo.ps1 check --locked -p wreckshop --features dev-remote,dev-dynamic-linking
+.\tools\cargo.ps1 test --locked -p wreckshop --features 'dev-remote,dev-dynamic-linking'
 ```

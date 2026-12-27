@@ -8,7 +8,7 @@ A multiplayer sandbox where communities combine game modes and addons. See the [
 | [game/worker](game/worker) | Separate Wasmtime process for addon validation |
 | [engine/bevy](engine/bevy) | Full Bevy source, including [its engine crates](engine/bevy/crates) |
 | [engine/rapier](engine/rapier) | 2D and 3D physics with both Bevy bindings |
-| [engine/lightyear](engine/lightyear) and [engine/bevy_replicon](engine/bevy_replicon) | Networking and replication |
+| [engine/lightyear](engine/lightyear) and [engine/bevy_replicon](engine/bevy_replicon) | Lightyear networking and its Replicon synchronization layer |
 | [libraries/wasmtime](libraries/wasmtime) | Wasmtime and Cranelift source |
 | [tools](tools) and [docs](docs) | Build scripts, [upstream updates](docs/upstreams.md) and design notes |
 | `.data/` | Ignored build files, caches, tools, exports, logs, temporary files, tests and validation output |
@@ -17,7 +17,7 @@ The root [Cargo workspace](Cargo.toml) owns two packages. All game code lives in
 
 ## Build on Windows
 
-Use PowerShell from this folder. For a fresh clone, point setup at an unpacked Windows x64 Zig distribution. Setup verifies and installs the pinned Rust toolchain under `.data/tools`. It leaves the system PATH unchanged.
+Use PowerShell from this folder. For a fresh clone, point setup at an unpacked Windows x64 Zig distribution. The tested toolchain is Rust 1.101.0 with Zig 0.17.1. Setup verifies and installs Rust under `.data/tools`. It leaves the system PATH unchanged.
 
 ```powershell
 .\tools\windows\setup.ps1 -Zig 'C:\path\to\zig.exe'
