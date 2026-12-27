@@ -49,9 +49,11 @@ function Invoke-Git([string] $Path) {
 # The worker count comes from the frozen list, so adding a test changes one file.
 $workers = @((Get-Inventory).UnitTests.wreckshop_worker).Count
 
+# The worker and cli binaries stay last: the abi controls keep the output from the worker on,
+# which is what 'test -p wreckshop-worker' prints.
 function New-Launcher([string] $Copy) {
     $names = if ((Get-Inventory).UnitTests -is [hashtable]) { (Get-Inventory).UnitTests } else { @{} }
-    $lines = foreach ($binary in 'wreckshop', 'wreckshop_worker', 'cli', 'wreckshop_dotnet_pack') {
+    $lines = foreach ($binary in 'wreckshop', 'wreckshop_dotnet_pack', 'wreckshop_worker', 'cli') {
         "     Running unittests main.rs (.data\build\debug\deps\$binary-0123456789abcdef.exe)"
         "running $($names[$binary].Count) tests"
         foreach ($name in $names[$binary]) { "test $name ... ok" }
@@ -70,7 +72,10 @@ if ($args -contains 'run') {
     }
     Get-Content "$PSScriptRoot/stub-catalog.txt"
     if (Test-Path "$PSScriptRoot/stub-catalog-exit") { exit 3 }
-} elseif ($args -contains 'test') { Get-Content "$PSScriptRoot/stub-test.txt" }
+} elseif ($args -contains 'test') {
+    Get-Content "$PSScriptRoot/stub-test.txt"
+    if (Test-Path "$PSScriptRoot/stub-test-exit") { exit 101 }
+}
 exit 0
 '@
     Add-Content -LiteralPath "$Copy/tools/runs.ps1" -Value @'
@@ -720,6 +725,11 @@ function Start-DiskSampler([string] $Path) {
         Edit-File $stub "running $workers tests" "running $($workers - 1) tests"
         Edit-File $stub "$workers passed;" "$($workers - 1) passed;"
         [void](Assert-AbiRun $copy 'results: missing case K1') }
+    'abi-cargo-failed' = { param($copy)
+        # Every test passes, but Cargo itself does not.
+        New-AbiLauncher $copy
+        Set-Content -LiteralPath "$copy/tools/stub-test-exit" -Value ''
+        [void](Assert-AbiRun $copy 'results: cargo test exited with code 101') }
 }
 
 $executed = @()
