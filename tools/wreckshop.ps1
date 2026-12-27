@@ -75,7 +75,8 @@ if ($Command -eq 'stale') {
             $file = "$($run.FullName)/result.json"
             if (!(Test-Path -LiteralPath $file -PathType Leaf)) { Write-Output "$subject/$($run.Name) stale: no receipt"; continue }
             $receipt = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json
-            Write-Output "$subject/$($run.Name) $(Get-ReceiptState $root $inventory $receipt)"
+            $failure = if ($receipt.result -cne 'pass') { ", receipt result $($receipt.result)" }
+            Write-Output "$subject/$($run.Name) $(Get-ReceiptState $root $inventory $receipt)$failure"
         }
     }
     return
@@ -188,8 +189,11 @@ function Set-CaseResult($Receipt, [string[]] $Problems) {
 function Compare-Catalog {
     $cargo = @('run', '--quiet', '--locked', '-p', 'wreckshop')
     if ($Offline) { $cargo += '--offline' }
-    $lines = @(& "$PSScriptRoot/cargo.ps1" @cargo -- --catalog)
-    if ($LASTEXITCODE -or ($lines -join "`n") -cne ($inventory.Catalog -join "`n")) {
+    # PowerShell drops a bare -- when it calls a script, so it goes in the array.
+    $cargo += '--', '--catalog'
+    $lines = @(& "$PSScriptRoot/cargo.ps1" @cargo)
+    if ($LASTEXITCODE) { return "results: --catalog exited with code $LASTEXITCODE" }
+    if (($lines -join "`n") -cne ($inventory.Catalog -join "`n")) {
         return "results: --catalog differs: $($lines -join ', ')"
     }
 }
@@ -223,6 +227,9 @@ elseif ($Command -eq 'layout') { 'workspace/discovery' }
 else { "workspace/$Command" }
 $runId = New-RunId $startedAt $subjects -Label $RunLabel
 $diskSampler = Start-DiskSampler $root
+# Git also searches upward. Without its own repository this folder would record another checkout's commit.
+$prefix = git -C $root rev-parse --show-prefix
+if ($LASTEXITCODE -or $prefix) { throw "$root is not the top of a Git checkout, so a run cannot name its commit." }
 $sourceIdentity = [ordered]@{
     commit = git -C $root rev-parse HEAD
     dirty = [bool](git --no-optional-locks -C $root status --porcelain | Select-Object -First 1)
