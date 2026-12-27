@@ -32,7 +32,8 @@ Where an upstream offers MIT or Apache-2.0, WRECKSHOP may be used under either.
 WRECKSHOP has changed these upstream files.
 
 - `engine/bevy`: the root `Cargo.toml`, `benches/Cargo.toml`,
-  `crates/bevy_dylib/src/lib.rs` and the `Cargo.toml` of `bevy_app`,
+  `crates/bevy_dylib/src/lib.rs`, `crates/bevy_tasks/src/task_pool.rs`, which
+  also says so at the top of the file, and the `Cargo.toml` of `bevy_app`,
   `bevy_color`, `bevy_curve`, `bevy_derive`, `bevy_diagnostic`, `bevy_dylib`,
   `bevy_ecs`, `bevy_input`, `bevy_log`, `bevy_math`, `bevy_mesh`,
   `bevy_platform`, `bevy_ptr`, `bevy_reflect`, `bevy_render`, `bevy_shape`,

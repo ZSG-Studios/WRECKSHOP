@@ -55,6 +55,12 @@ function New-Launcher([string] $Copy) {
     Set-Content -LiteralPath "$Copy/tools/cargo.ps1" -Value @'
 if ($args -contains 'run') {
     if (Test-Path "$PSScriptRoot/stub-catalog-throws") { throw 'catalog cannot start' }
+    # Cargo takes an option before '--' as its own.
+    $separator = [array]::IndexOf($args, '--')
+    if ($separator -lt 0 -or [array]::IndexOf($args, '--catalog') -le $separator) {
+        [Console]::Error.WriteLine("error: unexpected argument '--catalog' found")
+        exit 1
+    }
     Get-Content "$PSScriptRoot/stub-catalog.txt"
     if (Test-Path "$PSScriptRoot/stub-catalog-exit") { exit 3 }
 } elseif ($args -contains 'test') { Get-Content "$PSScriptRoot/stub-test.txt" }
@@ -233,8 +239,7 @@ $cases = [ordered]@{
         Set-Content -LiteralPath "$copy/experiences/movement/tests/validation.toml" -Value 'suite = "movement-live"'
         Assert-Findings (Compare-Inventory $copy $inventory) 'inventory: experience movement needs exactly one of Suite or SuitePending' }
     'pending-member-early' = { param($copy, $inventory)
-        [void][IO.Directory]::CreateDirectory("$copy/experiences/blank")
-        Set-Content -LiteralPath "$copy/experiences/blank/experience.toml" -Value 'id = "blank"'
+        ($inventory.Experiences | Where-Object Id -ceq 'blank').State = 'pending'
         Assert-Findings (Compare-Inventory $copy $inventory) 'inventory: unexpected experience blank at experiences/blank' }
     'member-single-quoted' = { param($copy, $inventory)
         Edit-File "$copy/Cargo.toml" '"game/runtime/addon-worker",' "'game/extra', `"game/runtime/addon-worker`","
@@ -312,6 +317,10 @@ $cases = [ordered]@{
         if (!$run.Exit -or !"$($run.Receipt.error)".Contains('results: missing case wreckshop: tests::same')) { throw $run.Output } }
     'test-total-mismatch' = { param($copy)
         Assert-TestRun $copy "$workers passed;" "$($workers + 1) passed;" "results: wreckshop_worker lists $workers tests, Cargo announced $workers and totalled $($workers + 1)" }
+    'catalog-arguments' = { param($copy)
+        New-Launcher $copy
+        $run = Invoke-Launcher $copy 'workspace/test' 'test'
+        if ($run.Exit -or $run.Receipt.result -cne 'pass') { throw "catalog not run: $(Format-Run $run)" } }
     'catalog-step-failure' = { param($copy)
         New-Launcher $copy
         Set-Content -LiteralPath "$copy/tools/stub-catalog-throws" -Value 'x'

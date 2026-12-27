@@ -4,34 +4,75 @@ mod server;
 mod shared;
 
 use bevy::prelude::*;
+use std::{ffi::OsString, path::PathBuf};
+
+const USAGE: &str = "usage: wreckshop [--catalog [experience-id | addon-id] | --startup <packages> <experience-id>]";
+
+/// What the command line asked for. Anything unrecognized is an error, so a
+/// mistyped flag never opens the game.
+enum Launch {
+    Window,
+    Catalog(Option<String>),
+    Startup {
+        packages: PathBuf,
+        experience: String,
+    },
+}
+
+impl Launch {
+    fn parse(args: &[OsString]) -> Result<Self, String> {
+        let Some((flag, rest)) = args.split_first() else {
+            return Ok(Self::Window);
+        };
+        match (flag.to_str(), rest) {
+            (Some("--catalog"), []) => Ok(Self::Catalog(None)),
+            (Some("--catalog"), [id]) => Ok(Self::Catalog(Some(id.to_string_lossy().into_owned()))),
+            (Some("--catalog"), _) => {
+                Err("usage: wreckshop --catalog [experience-id | addon-id]".into())
+            }
+            (Some("--startup"), [packages, experience]) => Ok(Self::Startup {
+                packages: packages.into(),
+                experience: experience.to_string_lossy().into_owned(),
+            }),
+            _ => Err(USAGE.into()),
+        }
+    }
+}
 
 fn simulation(app: &mut App) {
     app.add_plugins((shared::physics::register, shared::networking::register));
 }
 
-fn main() -> Result<(), String> {
-    let mut args = std::env::args_os().skip(1);
-    if args.next().as_deref() == Some(std::ffi::OsStr::new("--catalog")) {
-        let id = args.next();
-        if args.next().is_some() {
-            return Err("usage: wreckshop --catalog [experience-id | addon-id]".into());
-        }
-        let id = id.as_ref().map(|s| s.to_string_lossy());
-        println!(
-            "{}",
-            runtime::addon_host::Catalog::builtin()?.describe(id.as_deref())?
-        );
-        return Ok(());
+/// A failed app must not exit with code 0.
+fn app_result(exit: AppExit, name: &str) -> Result<(), String> {
+    match exit {
+        AppExit::Success => Ok(()),
+        AppExit::Error(code) => Err(format!("{name} ended with code {code}")),
     }
+}
 
-    App::new()
-        .add_plugins((
-            client::platform_services,
-            client::rendering::presentation,
-            simulation,
-        ))
-        .run();
-    Ok(())
+fn main() -> Result<(), String> {
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    match Launch::parse(&args)? {
+        Launch::Window => {
+            let mut app = App::new();
+            app.add_plugins((
+                client::platform_services,
+                client::rendering::presentation,
+                simulation,
+            ));
+            app_result(app.run(), "the game")
+        }
+        Launch::Catalog(id) => {
+            let catalog = runtime::addon_host::Catalog::builtin()?;
+            println!("{}", catalog.describe(id.as_deref())?);
+            Ok(())
+        }
+        Launch::Startup {
+            packages,
+            experience,
+        } => runtime::startup::run(&packages, &experience),
+    }
 }
 
 #[cfg(test)]
