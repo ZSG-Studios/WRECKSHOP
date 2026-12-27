@@ -1,0 +1,45 @@
+# Upstream source
+
+Bevy, Rapier, Lightyear, Bevy Replicon and Wasmtime are squashed Git subtrees. The imported files and local patches are ordinary commits in WRECKSHOP. Each import records its exact upstream SHA in a `git-subtree-split` trailer.
+
+## Review updates
+
+List the pins, then fetch the branch you want to review. Fetching restores the upstream remote on a fresh clone and leaves the working tree alone.
+
+```powershell
+.\tools\upstream.ps1 | Format-List
+$source = .\tools\upstream.ps1 bevy -Fetch
+git log --oneline "$($source.Pin)..$($source.Tip)"
+git diff --stat $source.Pin $source.Tip
+```
+
+Use `bevy`, `bevy-replicon`, `lightyear`, `rapier` or `wasmtime`. Omit the project name with `-Fetch` to refresh all five remotes.
+
+## Merge a reviewed commit
+
+Start from a clean working tree on a branch of your choice. The command uses the exact commit just reviewed. Git performs a three-way merge with the local patches. Resolve any conflicts in that subtree before updating the lockfile.
+
+```powershell
+git subtree merge --squash --prefix=$($source.Path) $source.Tip
+.\tools\cargo.ps1 check --workspace
+.\tools\cargo.ps1 test --locked --workspace
+.\tools\cargo.ps1 check --locked --workspace --all-features
+git diff -- Cargo.lock
+```
+
+Review and commit any necessary adjustments with the lockfile. Keep local changes to each upstream in a separate commit so they are easy to revisit.
+
+## Current integration
+
+- The [root manifest](../Cargo.toml) redirects plugin dependencies to the local Bevy crates. Upstream Bevy main reports `0.20.0-dev`. The plugin-facing package versions use `0.20.1+wreckshop` to satisfy stable `0.20` ranges. The Git pin identifies the actual source.
+- The Bevy manifests reverse upstream change `098a4bfb` to share the `glam` 0.33 vector types with Rapier. Rapier follows Bevy's current transform propagation order. Lightyear and Replicon use the updated Bevy query, system access and event APIs.
+- Free-flight, pan and pan-orbit camera support, Bevy settings and Solari are compiled into the standard host. Solari needs compatible hardware and explicit runtime setup. `dev-remote` and `dev-dynamic-linking` are optional host features. Enabling the Remote API alone does not start an inspection server.
+- Wasmtime's three external conformance suites and two submodule descriptors are excluded. The worker builds from the runtime sources. Running those upstream conformance suites separately requires their original test data.
+- Git preserves Bevy's example asset link and Wasmtime's tooling link. Windows checkouts without symlink support store the target paths in those files. Neither link is required by the game build.
+
+To inspect the dependency tree or check both development features, run these from the repository root.
+
+```powershell
+.\tools\cargo.ps1 tree --locked --workspace
+.\tools\cargo.ps1 check --locked -p wreckshop --features dev-remote,dev-dynamic-linking
+```

@@ -1,0 +1,62 @@
+[workspace]
+resolver = "3"
+members = [
+    "game/host",
+    "game/worker",
+]
+exclude = [
+    "engine/bevy",
+    "engine/bevy_replicon",
+    "engine/lightyear",
+    "engine/rapier",
+    "engine/rapier/bindings/bevy_rapier",
+    "libraries/wasmtime",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.101.0"
+publish = false
+
+[workspace.dependencies]
+bevy = { path = "engine/bevy", features = [
+    "free_camera",
+    "pan_camera",
+    "pan_orbit_camera",
+    "bevy_settings",
+    "bevy_solari",
+] }
+bevy_rapier2d = { path = "engine/rapier/bindings/bevy_rapier/bevy_rapier2d" }
+bevy_rapier3d = { path = "engine/rapier/bindings/bevy_rapier/bevy_rapier3d" }
+lightyear = { path = "engine/lightyear/crates/core/lightyear", features = ["netcode", "udp"] }
+wasmtime = { path = "libraries/wasmtime/crates/wasmtime" }
+
+# Redirect engine dependencies of plugins to the same local engine as the host.
+[patch.crates-io]
+bevy_replicon = { path = "engine/bevy_replicon" }
+bevy = { path = "engine/bevy" }
+bevy_app = { path = "engine/bevy/crates/bevy_app" }
+bevy_color = { path = "engine/bevy/crates/bevy_color" }
+bevy_curve = { path = "engine/bevy/crates/bevy_curve" }
+bevy_derive = { path = "engine/bevy/crates/bevy_derive" }
+bevy_diagnostic = { path = "engine/bevy/crates/bevy_diagnostic" }
+bevy_ecs = { path = "engine/bevy/crates/bevy_ecs" }
+bevy_input = { path = "engine/bevy/crates/bevy_input" }
+bevy_log = { path = "engine/bevy/crates/bevy_log" }
+bevy_math = { path = "engine/bevy/crates/bevy_math" }
+bevy_platform = { path = "engine/bevy/crates/bevy_platform" }
+bevy_ptr = { path = "engine/bevy/crates/bevy_ptr" }
+bevy_reflect = { path = "engine/bevy/crates/bevy_reflect" }
+bevy_shape = { path = "engine/bevy/crates/bevy_shape" }
+bevy_state = { path = "engine/bevy/crates/bevy_state" }
+bevy_text = { path = "engine/bevy/crates/bevy_text" }
+bevy_time = { path = "engine/bevy/crates/bevy_time" }
+bevy_transform = { path = "engine/bevy/crates/bevy_transform" }
+bevy_ui = { path = "engine/bevy/crates/bevy_ui" }
+bevy_ui_widgets = { path = "engine/bevy/crates/bevy_ui_widgets" }
+bevy_utils = { path = "engine/bevy/crates/bevy_utils" }
+bevy_winit = { path = "engine/bevy/crates/bevy_winit" }
+
+[profile.dev]
+debug = 1
