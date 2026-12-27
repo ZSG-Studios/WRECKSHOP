@@ -31,5 +31,7 @@
            Reason = 'Rust''s name for its Windows runtime component on every target.' }
         @{ Path = 'tools/windows/target.ps1'; Line = '$name = $item.Name -replace ''^rust-mingw-'''
            Reason = 'Rust''s name for its Windows runtime component on every target.' }
+        @{ Path = 'markdowns/plan/results/D-22.md'; Line = '| Target | `x86_64-pc-windows-gnu`, default features, host workspace. No separate server role is built |'
+           Reason = 'The finished D-22 record names the target it ran on.' }
     )
 }

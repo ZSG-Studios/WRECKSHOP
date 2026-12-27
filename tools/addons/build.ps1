@@ -1,4 +1,5 @@
 . "$PSScriptRoot/../discovery.ps1"
+. "$PSScriptRoot/../windows/toolchain.ps1"
 . "$PSScriptRoot/direct.ps1"
 . "$PSScriptRoot/scripts.ps1"
 . "$PSScriptRoot/dotnet/build.ps1"
