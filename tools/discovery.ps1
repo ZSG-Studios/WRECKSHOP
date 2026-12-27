@@ -37,6 +37,12 @@ function Compare-Manifest([string] $Root, [string] $Path, [hashtable] $Expected)
     }
 }
 
+function Get-FolderFiles([string] $Root, [string] $Path) {
+    foreach ($file in Get-ChildItem -LiteralPath "$Root/$Path" -File -Recurse -Force) {
+        [IO.Path]::GetRelativePath("$Root/$Path", $file.FullName).Replace('\', '/')
+    }
+}
+
 function Test-Package([string] $Root, [hashtable] $Record, [hashtable] $Inventory) {
     $path = $Record.Path
     Compare-Manifest $Root "$path/addon.toml" @{
@@ -51,11 +57,18 @@ function Test-Package([string] $Root, [hashtable] $Record, [hashtable] $Inventor
         $suite = (Read-Manifest $Root $suiteFile).suite
         if (!($Inventory.Suites | Where-Object { $_.Id -ceq $suite -and $_.State -eq 'current' })) {
             "inventory: unknown suite $suite in $suiteFile"
-        } elseif ($suite -cne $Record.Suite) { "inventory: mismatch ${suiteFile}: suite" }
+        } else { Compare-Manifest $Root $suiteFile @{ suite = $Record.Suite } }
     } catch { $_.Exception.Message }
+    $declared = @('addon.toml', 'client/profile.toml', 'server/profile.toml', 'tests/validation.toml')
     foreach ($source in $Record.Sources) {
-        $file = "$path/$($Record.Shared)/$source"
-        if (!(Test-Path -LiteralPath "$Root/$file" -PathType Leaf)) { "inventory: missing input $file" }
+        $file = "$($Record.Shared)/$source"
+        $declared += $file
+        $item = Get-Item -LiteralPath "$Root/$path/$file" -ErrorAction SilentlyContinue
+        if (!$item) { "inventory: missing input $path/$file" }
+        elseif (!$item.Length) { "inventory: empty input $path/$file" }
+    }
+    foreach ($file in Get-FolderFiles $Root $path) {
+        if ($file -cnotin $declared) { "inventory: unexpected file $path/$file" }
     }
 }
 
@@ -67,12 +80,30 @@ function Test-Experience([string] $Root, [hashtable] $Record) {
     Compare-Manifest $Root "$path/shared/profile.toml" @{ game_mode = $Record.GameMode }
     Compare-Manifest $Root "$path/client/profile.toml" @{ realm = 'client'; addons = [string[]]$Record.Client }
     Compare-Manifest $Root "$path/server/profile.toml" @{ realm = 'server'; addons = [string[]]$Record.Server }
+    $declared = 'experience.toml', 'shared/profile.toml', 'client/profile.toml', 'server/profile.toml'
+    if ($Record.Suite) {
+        Compare-Manifest $Root "$path/tests/validation.toml" @{ suite = $Record.Suite }
+        $declared += 'tests/validation.toml'
+    }
+    # Fixtures and expected output live below tests/<folder>/; everything else is declared.
+    foreach ($file in Get-FolderFiles $Root $path) {
+        if ($file -cnotin $declared -and !($Record.Suite -and $file -cmatch '^tests/[^/]+/')) {
+            "inventory: unexpected file $path/$file"
+        }
+    }
 }
 
-function Get-WorkspaceList([string] $Manifest, [string] $Name) {
-    $match = [regex]::Match($Manifest, "(?ms)^\[workspace\]\s*$.*?^$Name\s*=\s*\[(.*?)\]")
-    if (!$match.Success) { throw "inventory: missing input Cargo.toml [workspace] $Name" }
-    [regex]::Matches($match.Groups[1].Value, '"([^"]+)"') | ForEach-Object { $_.Groups[1].Value }
+# Cargo decides what a member is, including path dependencies it adds by itself.
+function Get-CargoMembers([string] $Root) {
+    $text = & "$PSScriptRoot/cargo.ps1" metadata --no-deps --offline --format-version 1 --manifest-path "$Root/Cargo.toml" 2>&1
+    if ($LASTEXITCODE) { throw "inventory: cargo metadata failed: $($text -join ' ')" }
+    $metadata = ($text | Where-Object { "$_".StartsWith('{') }) | ConvertFrom-Json
+    foreach ($package in $metadata.packages) {
+        [pscustomobject]@{
+            Name = $package.name
+            Path = [IO.Path]::GetRelativePath($Root, (Split-Path -Parent $package.manifest_path)).Replace('\', '/')
+        }
+    }
 }
 
 # Package folders sit at addons/<language>/<type>, experiences at experiences/<id>.
@@ -106,36 +137,75 @@ function Compare-Set([string] $Kind, [object[]] $Records, [object[]] $Found) {
     }
 }
 
-# Returns every disagreement. An empty result means the checkout matches the inventory.
-function Compare-Inventory([string] $Root, [hashtable] $Inventory) {
-    $Root = [IO.Path]::GetFullPath($Root)
-
+# The inventory itself must not name anything twice.
+function Test-InventoryRecords([hashtable] $Inventory) {
+    $lists = [ordered]@{
+        member = @($Inventory.Members.Path); 'package ID' = @($Inventory.Packages.Id)
+        'package path' = @($Inventory.Packages.Path); experience = @($Inventory.Experiences.Id)
+        subject = @($Inventory.Subjects.Id); suite = @($Inventory.Suites.Id); check = @($Inventory.Checks.Id)
+        language = @($Inventory.Languages); file = @($Inventory.Files)
+        'xmake command' = @($Inventory.Commands.Xmake); 'launcher command' = @($Inventory.Commands.Launcher)
+    }
+    foreach ($kind in $lists.Keys) {
+        foreach ($group in $lists[$kind] | Group-Object -CaseSensitive | Where-Object Count -gt 1) {
+            "inventory: duplicate record $kind $($group.Name)"
+        }
+    }
     foreach ($suite in $Inventory.Suites) {
         $cases = @($suite.Cases) + @($suite.Pass) + @($suite.Refused) + @($suite.Control) | Where-Object { $_ }
         foreach ($group in $cases | Group-Object -CaseSensitive | Where-Object Count -gt 1) {
             "inventory: duplicate case $($suite.Id)/$($group.Name)"
         }
     }
+}
 
-    $manifest = Get-Content -LiteralPath "$Root/Cargo.toml" -Raw
-    $members = @(Get-WorkspaceList $manifest 'members')
-    $expected = @($Inventory.Members | Where-Object State -eq 'current')
-    foreach ($member in $members) {
-        if ($member -cnotin $expected.Path) { "inventory: unexpected member $member" }
+# Command lists as xmake and the launcher declare them.
+function Test-Commands([string] $Root, [hashtable] $Inventory) {
+    $lists = @{
+        'xmake.lua' = @('\{nil, "command", "v", "list", "([^"]+)"\}', $Inventory.Commands.Xmake)
+        'tools/wreckshop.ps1' = @('\[ValidateSet\(([^)]+)\)\]\s*\[string\] \$Command', $Inventory.Commands.Launcher)
     }
-    foreach ($group in $members | Group-Object -CaseSensitive | Where-Object Count -gt 1) {
-        "inventory: duplicate member $($group.Name)"
-    }
-    foreach ($record in $expected) {
-        if ($record.Path -cnotin $members) { "inventory: missing member $($record.Path)"; continue }
-        $file = "$Root/$($record.Path)/Cargo.toml"
-        if (!(Test-Path -LiteralPath $file -PathType Leaf)) {
-            "inventory: missing input $($record.Path)/Cargo.toml"
-        } elseif ((Get-Content -LiteralPath $file -Raw) -cnotmatch "(?m)^name\s*=\s*`"$([regex]::Escape($record.Name))`"") {
-            "inventory: mismatch $($record.Path)/Cargo.toml: name"
+    foreach ($file in $lists.Keys) {
+        $match = [regex]::Match((Get-Content -LiteralPath "$Root/$file" -Raw), $lists[$file][0])
+        $declared = @($match.Groups[1].Value -split ',' | ForEach-Object { $_.Trim().Trim("'") } | Sort-Object)
+        if (($declared -join ',') -cne (($lists[$file][1] | Sort-Object) -join ',')) {
+            "inventory: mismatch ${file}: commands"
         }
     }
-    $excluded = @(Get-WorkspaceList $manifest 'exclude')
+}
+
+# delivery.md "Qualification order" against the check list: ID, lead and stage.
+function Test-Checks([string] $Root, [hashtable] $Inventory) {
+    $plan = Get-Content -LiteralPath "$Root/markdowns/plan/delivery.md" -Raw
+    $section = [regex]::Match($plan, '(?s)## Qualification order(.*?)\n## ').Groups[1].Value
+    $rows = foreach ($match in [regex]::Matches($section, '(?m)^\| \[([^\]]+)\]\([^)]*\) \|[^|]*\| ([^|]+?) \| (\d+) \|')) {
+        "$($match.Groups[1].Value)|$($match.Groups[2].Value)|$($match.Groups[3].Value)"
+    }
+    $listed = $Inventory.Checks | ForEach-Object { "$($_.Id)|$($_.Lead)|$($_.Stage)" }
+    foreach ($row in $rows) { if ($row -cnotin $listed) { "inventory: missing check $row" } }
+    foreach ($row in $listed) { if ($row -cnotin $rows) { "inventory: unexpected check $row" } }
+}
+
+# Returns every disagreement. An empty result means the checkout matches the inventory.
+function Compare-Inventory([string] $Root, [hashtable] $Inventory) {
+    $Root = [IO.Path]::GetFullPath($Root)
+    Test-InventoryRecords $Inventory
+    Test-Commands $Root $Inventory
+    Test-Checks $Root $Inventory
+
+    $members = @(Get-CargoMembers $Root)
+    $expected = @($Inventory.Members | Where-Object State -eq 'current')
+    foreach ($member in $members) {
+        if ($member.Path -cnotin $expected.Path) { "inventory: unexpected member $($member.Path)" }
+    }
+    foreach ($record in $expected) {
+        $member = $members | Where-Object Path -ceq $record.Path
+        if (!$member) { "inventory: missing member $($record.Path)" }
+        elseif ($member.Name -cne $record.Name) { "inventory: mismatch $($record.Path)/Cargo.toml: name" }
+    }
+    $manifest = Get-Content -LiteralPath "$Root/Cargo.toml" -Raw
+    $match = [regex]::Match($manifest, '(?ms)^\[workspace\]\s*$.*?^exclude\s*=\s*\[(.*?)\]')
+    $excluded = @([regex]::Matches($match.Groups[1].Value, '"([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
     if ((($excluded | Sort-Object) -join "`n") -cne (($Inventory.Excluded | Sort-Object) -join "`n")) {
         'inventory: mismatch Cargo.toml: exclude'
     }
@@ -153,16 +223,106 @@ function Compare-Inventory([string] $Root, [hashtable] $Inventory) {
     }
 }
 
-# Every expected key exactly once. Used for matrix children, script cases and Cargo test names.
+# Every expected key exactly as often as it is listed. Used for matrix children,
+# script cases and Cargo test names.
 function Compare-Cases([string[]] $Expected, [string[]] $Executed) {
     if (!$Executed.Count) { return 'results: no cases executed' }
-    foreach ($group in $Executed | Group-Object -CaseSensitive) {
-        if ($group.Name -cnotin $Expected) { "results: unexpected case $($group.Name)" }
-        elseif ($group.Count -gt @($Expected -ceq $group.Name).Count) { "results: duplicate case $($group.Name)" }
+    $want = [Collections.Generic.Dictionary[string, int]]::new([StringComparer]::Ordinal)
+    $got = [Collections.Generic.Dictionary[string, int]]::new([StringComparer]::Ordinal)
+    foreach ($case in $Expected) { $want[$case] = 1 + ($want.ContainsKey($case) ? $want[$case] : 0) }
+    foreach ($case in $Executed) { $got[$case] = 1 + ($got.ContainsKey($case) ? $got[$case] : 0) }
+    foreach ($case in $got.Keys) {
+        if (!$want.ContainsKey($case)) { "results: unexpected case $case" }
+        elseif ($got[$case] -gt $want[$case]) { "results: duplicate case $case" }
     }
-    foreach ($case in $Expected) {
-        if ($case -cnotin $Executed) { "results: missing case $case" }
+    foreach ($case in $want.Keys) {
+        if (!$got.ContainsKey($case) -or $got[$case] -lt $want[$case]) { "results: missing case $case" }
     }
+}
+
+# Reads `cargo test` output. Cargo prints binary headers on stderr and results on stdout,
+# so each stream is read in its own order and the two are paired by position.
+function Read-CargoTests([string[]] $Lines) {
+    $binaries = @()
+    $blocks = @()
+    $block = $null
+    foreach ($line in $Lines) {
+        if ($line -cmatch '^\s*Running .*\((?:.*[\\/])?([^\\/()]+?)-[0-9a-f]{16}(?:\.exe)?\)\s*$') {
+            $binaries += $Matches[1]
+        } elseif ($line -cmatch '^\s*Doc-tests (\S+)\s*$') {
+            $binaries += "doc:$($Matches[1])"
+        } elseif ($line -cmatch '^running (\d+) tests?$') {
+            $block = [pscustomobject]@{ Announced = [int]$Matches[1]; Tests = [Collections.Generic.List[object]]::new(); Total = $null; Filtered = 0 }
+            $blocks += $block
+        } elseif ($block -and $line -cmatch '^test (.+?) \.\.\. (ok|FAILED|ignored)(?:, (.*))?$') {
+            $block.Tests.Add([pscustomobject]@{
+                Name = ($Matches[1] -creplace ' - should panic$', ''); Status = $Matches[2]; Reason = $Matches[3] })
+        } elseif ($block -and $line -cmatch '^test result: .*? (\d+) passed; (\d+) failed; (\d+) ignored; (?:\d+ measured; )?(\d+) filtered out') {
+            $block.Total = [int]$Matches[1] + [int]$Matches[2] + [int]$Matches[3]
+            $block.Filtered = [int]$Matches[4]
+            $block = $null
+        }
+    }
+    return [pscustomobject]@{ Binaries = $binaries; Blocks = $blocks }
+}
+
+# Returns findings, counts and skip reasons for one `cargo test` log.
+function Compare-CargoTests([string[]] $Lines, [hashtable] $Inventory) {
+    $read = Read-CargoTests $Lines
+    $problems = @()
+    $executed = @()
+    $skipped = @()
+    $counts = @{ passed = 0; failed = 0; ignored = 0; filtered = 0 }
+    if ($read.Binaries.Count -ne $read.Blocks.Count) {
+        $problems += "results: $($read.Binaries.Count) test binaries but $($read.Blocks.Count) result blocks"
+    }
+    for ($index = 0; $index -lt $read.Blocks.Count; $index++) {
+        $block = $read.Blocks[$index]
+        $binary = if ($index -lt $read.Binaries.Count) { $read.Binaries[$index] } else { 'unknown' }
+        if ($null -eq $block.Total -or $block.Total -ne $block.Tests.Count -or $block.Announced -ne $block.Tests.Count) {
+            $problems += "results: ${binary} lists $($block.Tests.Count) tests, Cargo announced $($block.Announced) and totalled $($block.Total)"
+        }
+        $counts.filtered += $block.Filtered
+        foreach ($test in $block.Tests) {
+            $key = "${binary}: $($test.Name)"
+            $executed += $key
+            switch ($test.Status) {
+                'ok' { $counts.passed++ }
+                'FAILED' { $counts.failed++; $problems += "results: failed case $key" }
+                'ignored' {
+                    $counts.ignored++
+                    $reason = if ($test.Reason) { $test.Reason } else { 'missing: Cargo printed no reason' }
+                    $skipped += @{ what = $key; reason = $reason }
+                    if ($key -cnotin $Inventory.IgnoredTests) { $problems += "results: ignored case $key" }
+                }
+            }
+        }
+    }
+    if ($counts.filtered) { $problems += "results: $($counts.filtered) cases filtered out" }
+    $expected = foreach ($binary in $Inventory.UnitTests.Keys) {
+        foreach ($name in $Inventory.UnitTests[$binary]) { "${binary}: $name" }
+    }
+    $problems += @(Compare-Cases $expected $executed)
+    $counts.expected = @($expected).Count
+    $counts.executed = $executed.Count
+    return [pscustomobject]@{ Problems = @($problems | Where-Object { $_ }); Counts = $counts; Skipped = $skipped }
+}
+
+# Vendored engines are large, so Git's object IDs plus the local changes stand for them.
+function Get-TreeIdentity([string] $Root, [string] $Path) {
+    $text = @()
+    foreach ($arguments in @('ls-files', '-s'), @('diff', '--binary', '--no-ext-diff')) {
+        $text += git -C $Root --no-optional-locks @arguments -- $Path
+        if ($LASTEXITCODE) { throw "git $($arguments[0]) failed for $Path" }
+    }
+    $others = git -C $Root -c core.quotepath=off ls-files --others --exclude-standard -- $Path
+    if ($LASTEXITCODE) { throw "git ls-files failed for $Path" }
+    foreach ($file in $others) { $text += "$file $((Get-FileHash -LiteralPath "$Root/$file").Hash)" }
+    return Get-TextHash ($text -join "`n")
+}
+
+function Get-TextHash([string] $Text) {
+    return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($Text)))
 }
 
 # Path-to-hash map of the files and folders a result depends on.
@@ -171,6 +331,7 @@ function Get-InputHashes([string] $Root, [string[]] $Paths) {
     $hashes = [ordered]@{}
     foreach ($path in $Paths | Sort-Object -Unique) {
         if (!(Test-Path -LiteralPath "$Root/$path")) { throw "inventory: missing input $path" }
+        if ($path -cmatch '^engine(/|$)') { $hashes[$path] = Get-TreeIdentity $Root $path; continue }
         foreach ($file in Get-ChildItem -LiteralPath "$Root/$path" -File -Recurse -Force | Sort-Object FullName) {
             $name = [IO.Path]::GetRelativePath($Root, $file.FullName).Replace('\', '/')
             $hashes[$name] = (Get-FileHash -LiteralPath $file.FullName).Hash
@@ -181,6 +342,7 @@ function Get-InputHashes([string] $Root, [string[]] $Paths) {
 
 # 'current', or 'stale: <path>' for the first changed, removed or added input. Never edits a receipt.
 function Get-ResultState([string] $Root, [Collections.IDictionary] $Inputs, [string[]] $Paths) {
+    if (!$Paths -or !$Inputs.Count) { return 'stale: the receipt lists no inputs' }
     try { $now = Get-InputHashes $Root $Paths } catch { return "stale: $($_.Exception.Message)" }
     foreach ($name in @($Inputs.Keys) + @($now.Keys) | Sort-Object -Unique) {
         if ($Inputs[$name] -cne $now[$name]) { return "stale: $name" }
@@ -188,8 +350,59 @@ function Get-ResultState([string] $Root, [Collections.IDictionary] $Inputs, [str
     return 'current'
 }
 
-# Inputs every guest result shares, besides its own package folder.
-function Get-SharedAddonInputs {
-    'Cargo.toml', 'Cargo.lock', 'sdk', 'game/runtime/addon-worker', 'game/runtime/bindings',
-    'tools/addons', 'tools/windows', 'tools/workspace.ps1', 'tools/discovery.ps1', 'tools/tests/expected.psd1'
+# Only this package's inventory rows, so an unrelated row keeps its result current.
+function Get-RecordHash([hashtable] $Inventory, [string] $AddonId) {
+    $record = $Inventory.Packages | Where-Object Id -ceq $AddonId
+    if (!$record) { return 'missing' }
+    $suite = $Inventory.Suites | Where-Object Id -ceq $record.Suite
+    $text = foreach ($table in $record, $suite) {
+        foreach ($key in $table.Keys | Sort-Object) { "$key=$(@($table[$key]) -join ',')" }
+    }
+    return Get-TextHash ($text -join "`n")
+}
+
+# Inputs every Cargo build in this checkout shares.
+function Get-BuildInputs {
+    'Cargo.toml', 'Cargo.lock', '.cargo', 'tools/cargo.ps1', 'tools/workspace.ps1', 'tools/wreckshop.ps1',
+    'tools/runs.ps1', 'tools/discovery.ps1', 'tools/windows'
+}
+
+# A guest result: its package, the SDK parts its language uses, its builder and the worker.
+function Get-AddonInputs([hashtable] $Record, [string] $Profile) {
+    Get-BuildInputs
+    $Record.Path
+    'game/runtime/addon-worker', 'game/runtime/bindings', 'engine/wasmtime'
+    'tools/addons/build.ps1', 'tools/addons/catalog.psd1'
+    switch ($Profile) {
+        'direct' {
+            'tools/addons/direct.ps1'
+            if ($Record.Language -in 'c', 'cpp') { 'sdk/abi' }
+        }
+        'quickjs' { 'tools/addons/scripts.ps1', 'sdk/abi', 'sdk/runtimes/quickjs' }
+        'luau' { 'tools/addons/scripts.ps1', 'sdk/abi', 'sdk/runtimes/luau' }
+        'dotnet' { 'tools/addons/dotnet', 'sdk/abi', 'sdk/languages/csharp', 'sdk/runtimes/dotnet' }
+    }
+}
+
+# A host result from `build` or `test`.
+function Get-WorkspaceInputs {
+    Get-BuildInputs
+    'game', 'engine', 'addons', 'experiences', 'tools/tests/expected.psd1'
+}
+
+function Get-LayoutInputs([hashtable] $Inventory) {
+    $Inventory.Files
+    'Cargo.toml', 'tools', 'game', 'addons', 'experiences', 'sdk', 'markdowns/plan/delivery.md'
+}
+
+# Compares one stored receipt with the checkout.
+function Get-ReceiptState([string] $Root, [hashtable] $Inventory, $Receipt) {
+    $inputs = @{}
+    if ($Receipt.inputs) { foreach ($entry in $Receipt.inputs.PSObject.Properties) { $inputs[$entry.Name] = $entry.Value } }
+    $state = Get-ResultState $Root $inputs @($Receipt.inputPaths)
+    if ($state -eq 'current' -and $Receipt.addon -and
+        (Get-RecordHash $Inventory $Receipt.addon) -cne $Receipt.recordSha256) {
+        return 'stale: tools/tests/expected.psd1 record'
+    }
+    return $state
 }

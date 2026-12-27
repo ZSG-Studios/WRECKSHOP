@@ -30,11 +30,49 @@ function Request-RunName([string] $Name) {
 
 # Tells two dirty trees apart: staged and unstaged changes plus untracked files.
 function Get-DiffIdentity([string] $Root) {
-    $text = git -C $Root --no-optional-locks diff HEAD --binary --no-ext-diff | Out-String
-    foreach ($file in git -C $Root ls-files --others --exclude-standard) {
-        $text += "$file $((Get-FileHash -LiteralPath "$Root/$file").Hash)`n"
+    $encoding = [Console]::OutputEncoding
+    [Console]::OutputEncoding = [Text.Encoding]::UTF8
+    try {
+        $text = @(git -C $Root --no-optional-locks diff HEAD --binary --no-ext-diff) -join "`n"
+        if ($LASTEXITCODE) { throw "git diff failed in $Root" }
+        $names = @(git -C $Root ls-files -z --others --exclude-standard) -join "`n"
+        if ($LASTEXITCODE) { throw "git ls-files failed in $Root" }
+    } finally { [Console]::OutputEncoding = $encoding }
+    foreach ($file in $names.Split([char]0, [StringSplitOptions]::RemoveEmptyEntries)) {
+        $text += "`n$file $((Get-FileHash -LiteralPath "$Root/$file").Hash)"
     }
     return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($text)))
+}
+
+# A value that cannot be read is reported as 'missing: <reason>', never as empty.
+function Get-ToolVersion([string] $Tool, [string[]] $Arguments) {
+    $name = [IO.Path]::GetFileName($Tool)
+    if (!(Test-Path -LiteralPath $Tool -PathType Leaf)) { return "missing: $name is not installed" }
+    try { $text = (& $Tool @Arguments 2>&1 | Out-String).Trim() }
+    catch { return "missing: $name did not run: $($_.Exception.Message)" }
+    if ($LASTEXITCODE -or !$text) { return "missing: $name did not report a version" }
+    return $text.Split("`n")[0].Trim()
+}
+
+function Get-ArtifactHash([string] $Path) {
+    if (!(Test-Path -LiteralPath $Path -PathType Leaf)) { return 'missing: not built' }
+    return (Get-FileHash -LiteralPath $Path).Hash
+}
+
+# Volume free space, sampled while the launcher runs. Other processes count too.
+function Start-DiskSampler([string] $Path) {
+    $volume = [IO.Path]::GetPathRoot([IO.Path]::GetFullPath($Path))
+    $free = [IO.DriveInfo]::new($volume).AvailableFreeSpace
+    $state = [hashtable]::Synchronized(@{ volume = $volume; start = $free; low = $free; stop = $false })
+    $job = Start-ThreadJob -ArgumentList $state -ScriptBlock {
+        param($state)
+        while (!$state.stop) {
+            $now = [IO.DriveInfo]::new($state.volume).AvailableFreeSpace
+            if ($now -lt $state.low) { $state.low = $now }
+            Start-Sleep -Milliseconds 500
+        }
+    }
+    return @{ State = $state; Job = $job }
 }
 
 function Get-RunPaths([string] $Subject) {
@@ -57,6 +95,18 @@ function New-RunReceipt([string] $Subject, [string[]] $Invocation) {
         exitCode = $null
         result = 'interrupted'
         logs = @()
+        skipped = @()
+        build = [ordered]@{
+            compiler = 'missing: not recorded'
+            linker = 'missing: not recorded'
+            target = $sourceIdentity.target
+            hostOs = $sourceIdentity.hostOs
+            role = 'missing: not recorded'
+            features = $sourceIdentity.features
+            artifacts = 'missing: not recorded'
+        }
+        # Build fields a passing result cannot lack.
+        required = @()
     }
 }
 
@@ -74,7 +124,19 @@ function Write-RunReceipt($RunPaths, $Receipt) {
     $Receipt.finishedAt = $finished.ToString('o')
     $Receipt.durationSeconds = [math]::Round(($finished - [DateTime]::Parse($Receipt.startedAt).ToUniversalTime()).TotalSeconds, 3)
     $Receipt.freeBytesAfter = [IO.DriveInfo]::new([IO.Path]::GetPathRoot([IO.Path]::GetFullPath($RunPaths.validation))).AvailableFreeSpace
+    $Receipt.peakVolumeBytesAdded = 'missing: not sampled'
+    if ($diskSampler) {
+        $now = [IO.DriveInfo]::new($diskSampler.State.volume).AvailableFreeSpace
+        $Receipt.peakVolumeBytesAdded = [math]::Max(0, $diskSampler.State.start - [math]::Min($now, $diskSampler.State.low))
+    }
     $missing = @('subject', 'run', 'startedAt', 'source', 'platform', 'command' | Where-Object { !$Receipt[$_] })
+    foreach ($field in $Receipt.required) {
+        $value = $Receipt.build[$field]
+        $values = @(if ($value -is [Collections.IDictionary]) { $value.Values } else { $value })
+        if (!$values.Count -or @($values | Where-Object { !$_ -or "$_".StartsWith('missing:') }).Count) {
+            $missing += "build.$field"
+        }
+    }
     if ($Receipt.result -eq 'pass' -and ($missing -or $null -eq $Receipt.exitCode)) {
         $Receipt.result = 'fail'
         $Receipt.error = "Receipt lacks a required field: $($missing -join ', ')"

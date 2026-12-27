@@ -1,5 +1,12 @@
-use super::{sources::FILE_LIMIT, *};
-use std::{fs, path::PathBuf, process};
+use super::{
+    sources::{FILE_LIMIT, read_limited},
+    *,
+};
+use std::{
+    fs,
+    io::{self, Read},
+    process,
+};
 
 const LANGUAGES: [&str; 11] = [
     "assemblyscript",
@@ -66,16 +73,16 @@ impl Packages {
             .fold(self.0.clone(), |full, part| full.join(part))
     }
 
-    fn write(&self, path: &str, text: &str) {
+    fn write(&self, path: &str, content: impl AsRef<[u8]>) {
         let path = self.path(path);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(path, text).unwrap();
+        fs::write(path, content).unwrap();
     }
 
     fn replace(&self, path: &str, old: &str, new: &str) {
         let text = fs::read_to_string(self.path(path)).unwrap();
         assert!(text.contains(old), "{path} has no {old}");
-        self.write(path, &text.replace(old, new));
+        self.write(path, text.replace(old, new));
     }
 
     fn select(&self, id: &str) -> Result<Selection, String> {
@@ -240,8 +247,10 @@ fn blank_selects_no_mode_and_no_addons() {
 #[test]
 fn blank_is_described_from_its_folder_and_never_replaced() {
     let packages = Packages::new("describe");
-    let catalog = Catalog::builtin().unwrap();
-    let describe = |id| catalog.describe_from(&packages.0, Some(id));
+    let mut catalog = Catalog::builtin().unwrap();
+    assert_eq!(catalog.blank_from.as_deref(), Some(Path::new(".")));
+    catalog.blank_from = Some(packages.0.clone());
+    let describe = |id| catalog.describe(Some(id));
     assert_eq!(
         describe("blank").unwrap(),
         "experience blank 0.1.0 | mode none | client and server: none"
@@ -253,6 +262,83 @@ fn blank_is_described_from_its_folder_and_never_replaced() {
     assert_eq!(describe("blank").unwrap_err(), "unknown experience blank");
     fs::remove_dir_all(packages.path("experiences")).unwrap();
     assert_eq!(describe("blank").unwrap_err(), "missing folder experiences");
+}
+
+#[test]
+fn opened_catalog_answers_blank_from_itself() {
+    const MANIFEST: &str = "experiences/blank/experience.toml";
+    let packages = Packages::new("opened");
+    // A version of its own shows which package answered.
+    packages.replace(MANIFEST, "0.1.0", "0.9.0");
+    let describe = || Catalog::open(&packages.0).unwrap().describe(Some("blank"));
+    assert_eq!(
+        describe().unwrap(),
+        "experience blank 0.9.0 | mode none | client and server: none"
+    );
+    fs::remove_dir_all(packages.path("experiences/blank")).unwrap();
+    assert_eq!(describe().unwrap_err(), "unknown experience blank");
+}
+
+#[test]
+fn ids_and_values_cannot_forge_output_lines() {
+    const MANIFEST: &str = "experiences/blank/experience.toml";
+    // TOML text on the left, the escaped text required in the error on the right.
+    for (name, id, shown) in [
+        ("id-newline", r"bla\nnk", r"bla\nnk"),
+        ("id-escape", r"bla\u001bnk", r"bla\u{1b}nk"),
+        ("id-upper", "Blank", "Blank"),
+        ("id-path", "../blank", "../blank"),
+        ("id-letter", "blänk", "blänk"),
+    ] {
+        let reason = format!("experiences/blank: ID {shown} may use only a-z, 0-9 and -");
+        refuse(name, "blank", &reason, |p| {
+            p.replace(MANIFEST, "id = \"blank\"", &format!("id = \"{id}\""));
+        });
+    }
+    refuse(
+        "addon-id",
+        "blank",
+        "addons/rust/movement: ID movement_rust may use only a-z, 0-9 and -",
+        |p| {
+            p.replace(
+                "addons/rust/movement/addon.toml",
+                "movement-rust",
+                "movement_rust",
+            );
+        },
+    );
+    refuse(
+        "realm-newline",
+        "blank",
+        r"experiences/blank/client/profile.toml: realm a\nb, expected client",
+        |p| {
+            p.replace(
+                "experiences/blank/client/profile.toml",
+                "\"client\"",
+                r#""a\nb""#,
+            );
+        },
+    );
+    refuse(
+        "mode-newline",
+        "blank",
+        r"experience blank: unknown game mode a\nb",
+        |p| {
+            for path in [MANIFEST, "experiences/blank/shared/profile.toml"] {
+                p.replace(path, "\"none\"", r#""a\nb""#);
+            }
+        },
+    );
+
+    let packages = Packages::new("version-newline");
+    packages.replace(MANIFEST, "0.1.0", r"0\n1");
+    assert_eq!(
+        Catalog::open(&packages.0)
+            .unwrap()
+            .describe(Some("blank"))
+            .unwrap(),
+        r"experience blank 0\n1 | mode none | client and server: none"
+    );
 }
 
 #[test]
@@ -283,7 +369,7 @@ fn empty_and_unknown_modes_never_become_none() {
         "experience blank: game mode none differs from shared profile movement",
         |p| p.replace(SHARED, "none", "movement"),
     );
-    for reason in [MANIFEST, "game_mode"] {
+    for reason in [MANIFEST, "missing field `game_mode`"] {
         refuse("missing-mode", "blank", reason, |p| {
             p.replace(MANIFEST, "game_mode = \"none\"\n", "");
         });
@@ -325,6 +411,18 @@ fn addon_lists_must_match_in_every_realm() {
         "experience blank: experience lists addon movement-rust twice",
         |p| set(p, &every, "\"movement-rust\", \"movement-rust\""),
     );
+    // Declared once, so only the repeated realm entry is wrong.
+    for (realm, path) in [("client", CLIENT), ("server", SERVER)] {
+        refuse(
+            &format!("repeated-{realm}"),
+            "blank",
+            &format!("experience blank: {realm} lists addon movement-rust twice"),
+            |p| {
+                set(p, &[MANIFEST], "\"movement-rust\"");
+                set(p, &[path], "\"movement-rust\", \"movement-rust\"");
+            },
+        );
+    }
 
     // The accepted twin: the same addon declared once and used in both realms.
     let packages = Packages::new("declared-addon");
@@ -384,7 +482,7 @@ fn inconsistent_packages_are_refused_by_name() {
                 "server/profile.toml",
             ] {
                 let text = fs::read_to_string(p.path(&format!("experiences/blank/{file}")));
-                p.write(&format!("experiences/{folder}/{file}"), &text.unwrap());
+                p.write(&format!("experiences/{folder}/{file}"), text.unwrap());
             }
             p.replace(
                 &format!("experiences/{folder}/experience.toml"),
@@ -429,18 +527,78 @@ fn inconsistent_packages_are_refused_by_name() {
             "addons/rust/movement/client/profile.toml",
             "shared/src",
             "other/src",
-            "addons/rust/movement/client/profile.toml: module other/src differs from shared shared/src",
+            "addons/rust/movement/client/profile.toml: module other/src, expected shared/src",
         ),
         (
             "malformed-addon",
             ADDON,
             "id = ",
             "id ",
-            "addons/rust/movement/addon.toml",
+            "addons/rust/movement/addon.toml: TOML parse error at line 1, column 4",
         ),
     ] {
         refuse(name, "blank", reason, |p| p.replace(path, old, new));
     }
+    // All three files agree, so only the fixed path can refuse them.
+    for (name, module) in [("shared-parent", "../outside"), ("shared-root", "/outside")] {
+        let reason = format!("{ADDON}: shared {module}, expected shared/src");
+        refuse(name, "blank", &reason, |p| {
+            for path in [
+                ADDON,
+                "addons/rust/movement/client/profile.toml",
+                "addons/rust/movement/server/profile.toml",
+            ] {
+                p.replace(path, "shared/src", module);
+            }
+        });
+    }
+}
+
+#[test]
+fn unreadable_entries_are_refused_by_name() {
+    const MANIFEST: &str = "experiences/blank/experience.toml";
+    refuse(
+        "not-utf8",
+        "blank",
+        &format!("{MANIFEST} is not UTF-8"),
+        |p| {
+            // Inside a comment, so a lossy decode would accept the file.
+            let mut bytes = fs::read(p.path(MANIFEST)).unwrap();
+            bytes.extend(b"# \xff\n");
+            p.write(MANIFEST, bytes);
+        },
+    );
+    refuse(
+        "not-a-file",
+        "blank",
+        &format!("{MANIFEST} is not a file"),
+        |p| {
+            fs::remove_file(p.path(MANIFEST)).unwrap();
+            fs::create_dir(p.path(MANIFEST)).unwrap();
+        },
+    );
+    for path in ["experiences", "addons", "experiences/blank/client"] {
+        refuse(
+            "not-a-folder",
+            "blank",
+            &format!("{path} is not a folder"),
+            |p| {
+                fs::remove_dir_all(p.path(path)).unwrap();
+                p.write(path, "");
+            },
+        );
+    }
+}
+
+#[test]
+fn definition_reads_stop_one_byte_past_the_limit() {
+    // A finite source, so an unbounded read fails here instead of never ending.
+    let mut input = io::repeat(b'#').take(131_072);
+    assert_eq!(
+        read_limited(&mut input, "large.toml").unwrap_err(),
+        "large.toml exceeds size limit"
+    );
+    assert_eq!(131_072 - input.limit(), 65_537);
 }
 
 #[test]
@@ -452,11 +610,11 @@ fn definition_files_stop_at_the_size_limit() {
     ] {
         let text = fs::read_to_string(packages.path(path)).unwrap();
         let padded = |size: usize| format!("{text}{}", "#".repeat(size - text.len()));
-        packages.write(path, &padded(65_536));
+        packages.write(path, padded(65_536));
         packages.assert_valid();
-        packages.write(path, &padded(65_537));
+        packages.write(path, padded(65_537));
         packages.assert_refused("blank", &format!("{path} exceeds size limit"));
-        packages.write(path, &text);
+        packages.write(path, text);
     }
     assert_eq!(FILE_LIMIT, 65_536);
 }
