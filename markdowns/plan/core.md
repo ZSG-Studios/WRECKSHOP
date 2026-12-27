@@ -283,12 +283,10 @@ promises to catch every cheat.
   A creator never receives raw client scans, device data or another
   experience's findings.
 - **Readable source.** No protection may rely on hidden code alone. Tuned
-  thresholds, evidence and server secrets stay private on the server. Under
-  [D-20](decisions.md) the SDK, examples and editor open first and most of the
-  platform by 1.0. Publish nothing until Zachary picks the license. Before
-  publishing any source, scan the files and the Git history for keys and
-  secrets. Keep private anti-cheat tuning in a separate private store from the
-  start.
+  thresholds, evidence and server secrets stay private on the server. The repository
+  is public ([D-20](decisions.md)), with the game and editor source available and
+  the rest open source. Scan each push for keys and secrets. Keep private
+  anti-cheat tuning in a separate private store from the start.
 - **Fair to players.** Disclose what the client checks, collect the least data
   needed, and keep review and appeal for sanctions. One signal alone never
   bans a player.

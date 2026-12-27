@@ -324,3 +324,8 @@ this summary falls behind. Bring conflicts to Voice.
   results. A vendored crate or enabled feature alone proves no runtime behavior.
   Do not publish, push, contact outsiders, delete user work or change accounts
   without user authorization. Keep private records and credentials out of Git.
+- The repository is public. Never commit a secret, personal data, a machine path
+  or private anti-cheat tuning. Follow [LICENSE.md](LICENSE.md): the game and
+  editor are source available, other WRECKSHOP work is MIT or Apache 2.0 and
+  upstreams keep their own terms. Add a notice with every new dependency or
+  asset in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

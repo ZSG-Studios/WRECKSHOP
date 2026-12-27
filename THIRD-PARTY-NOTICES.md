@@ -1,0 +1,1920 @@
+# Third-party notices
+
+WRECKSHOP uses the third-party software and assets below. Each keeps its own
+license and copyright. The [WRECKSHOP licenses](LICENSE.md) do not replace them.
+
+The Rust and website lists are generated from the lockfiles. After a dependency
+change, run `tools/notices.ps1`. `tools/notices.ps1 -Check` fails when the
+lists no longer match.
+
+## Engine source in this repository
+
+The six folders under `engine/` are squashed Git subtrees. Revisions are the
+`git-subtree-split` commits. [Upstream source](markdowns/upstreams.md) records
+why each local change exists.
+
+| Folder | Upstream | Revision | License | Copyright, as the source states it | License files |
+| --- | --- | --- | --- | --- | --- |
+| `engine/bevy` | [bevyengine/bevy](https://github.com/bevyengine/bevy) | `257d66e43afe776153eedb680bbf9171cd712f27` | MIT OR Apache-2.0 | The license files name no holder | `engine/bevy/LICENSE-MIT`, `LICENSE-APACHE` |
+| `engine/bevy_replicon` | [simgine/bevy_replicon](https://github.com/simgine/bevy_replicon) | `6b8c5f49493baf1051c4448b3cb6b3e0a76f1736` | MIT OR Apache-2.0 | Copyright (c) 2023 Hennadii Chernyshchyk. Authors: Hennadii Chernyshchyk, koe | `engine/bevy_replicon/LICENSE-MIT`, `LICENSE-APACHE` |
+| `engine/bevy_steamworks` | [HouraiTeahouse/bevy_steamworks](https://github.com/HouraiTeahouse/bevy_steamworks) | `649838f9fec757703a817b08d6fdfd66ad88cb3c` | MIT OR Apache-2.0 | Copyright 2021 James Liu | `engine/bevy_steamworks/LICENSE-MIT`, `LICENSE-APACHE` |
+| `engine/lightyear` | [cBournhonesque/lightyear](https://github.com/cBournhonesque/lightyear) | `e9992b7bc47b0829fcdd38394092b9a690c44969` | MIT OR Apache-2.0 | The license files name no holder. Author: Charles Bournhonesque | `engine/lightyear/LICENSE-MIT`, `LICENSE-APACHE` |
+| `engine/rapier` | [dimforge/rapier](https://github.com/dimforge/rapier) | `475caa3ff4646fd9a796b67d14116256f4962bc7` | Apache-2.0 | The license file names no holder. Author: Sébastien Crozet | `engine/rapier/LICENSE` |
+| `engine/wasmtime` | [bytecodealliance/wasmtime](https://github.com/bytecodealliance/wasmtime) | `2984ebe33cde25d67ea118063785fd101690c13b` | Apache-2.0 WITH LLVM-exception | The Wasmtime Project Developers | `engine/wasmtime/LICENSE` |
+
+None of the six ships a `NOTICE` file.
+
+Where an upstream offers MIT or Apache-2.0, WRECKSHOP may be used under either.
+
+### Changes WRECKSHOP made
+
+WRECKSHOP has changed these upstream files.
+
+- `engine/bevy`: the root `Cargo.toml`, `benches/Cargo.toml`,
+  `crates/bevy_dylib/src/lib.rs` and the `Cargo.toml` of `bevy_app`,
+  `bevy_color`, `bevy_curve`, `bevy_derive`, `bevy_diagnostic`, `bevy_dylib`,
+  `bevy_ecs`, `bevy_input`, `bevy_log`, `bevy_math`, `bevy_mesh`,
+  `bevy_platform`, `bevy_ptr`, `bevy_reflect`, `bevy_render`, `bevy_shape`,
+  `bevy_state`, `bevy_text`, `bevy_time`, `bevy_transform`, `bevy_ui`,
+  `bevy_ui_widgets`, `bevy_utils` and `bevy_winit`.
+- `engine/rapier`: `bindings/bevy_rapier/src/plugin/plugin.rs`, which also says so
+  at the top of the file.
+- `engine/lightyear/crates`: `core/frame_interpolation/src/archetypes.rs`,
+  `core/sync/src/timeline/input.rs`,
+  `deterministic/deterministic_replication/src/archetypes.rs`,
+  `replication/interpolation/src/archetypes.rs`,
+  `replication/interpolation/src/timeline.rs`,
+  `replication/prediction/src/archetypes.rs` and
+  `replication/prediction/src/correction.rs`.
+- `engine/bevy_replicon/src`: `server.rs`, `server/allow_disabling.rs`,
+  `server/replication_query.rs` and `shared/message/server_event.rs`.
+- `engine/bevy_steamworks`: `Cargo.toml`.
+- `engine/wasmtime`: removed `.gitmodules`, `crates/wizer/.gitmodules`,
+  `tests/component-model`, `tests/spec_testsuite` and `tests/wasi-testsuite`.
+
+### Third-party code inside the engine source
+
+These carry their own notices in the named files. Keep them in place.
+
+| Path under `engine/` | Origin |
+| --- | --- |
+| `bevy/crates/bevy_anti_alias/src/smaa/smaa.wesl` | SMAA, Jorge Jimenez and others |
+| `bevy/crates/bevy_anti_alias/src/contrast_adaptive_sharpening/robust_contrast_adaptive_sharpening.wesl` | Advanced Micro Devices |
+| `bevy/crates/bevy_pbr/src/atmosphere/bruneton_functions.wesl` | Eric Bruneton and INRIA |
+| `bevy/crates/bevy_pbr/src/ssr/raymarch.wesl` | Tomasz Stachowiak |
+| `bevy/crates/bevy_platform/src/collections/aligned_vec.rs` | David Koloski, MIT |
+| `bevy/crates/bevy_color/src/palettes/tailwind.rs`, `bevy/tools/build-tailwind-palette` | Tailwind Labs |
+| `bevy/crates/bevy_input/src/keyboard.rs`, `bevy/crates/bevy_window/src/cursor/system_cursor.rs` | W3C specification text |
+| `bevy/examples/mobile/android/gradlew`, `gradlew.bat`, `gradle/wrapper/gradle-wrapper.jar` | Gradle, Apache-2.0 |
+| `lightyear/book/mermaid.min.js` | Mermaid, Knut Sveidqvist and others, MIT |
+| `wasmtime/docs/js/mermaid.min.11.6.0.js` | Mermaid and bundled libraries |
+
+[Bevy's credits](engine/bevy/CREDITS.md) also name `hecs`, `legion_transform`,
+the `wgpu-rs` examples and `yaks` as adapted code.
+
+### Fonts
+
+| Path under `engine/` | Font | License text |
+| --- | --- | --- |
+| `bevy/assets/fonts/EBGaramond12-Regular.otf` | EB Garamond, Georg Duffner | OFL 1.1, `EBGaramond-LICENSE` beside it |
+| `bevy/assets/fonts/FiraMono-Medium.ttf` and the copy in `bevy/crates/bevy_feathers/src/assets/fonts` | Fira Mono, Mozilla and Telefonica | OFL 1.1, `FiraMono-LICENSE` beside each |
+| `bevy/crates/bevy_text/src/FiraMono-subset.ttf` | Fira Mono subset | OFL 1.1, `bevy/assets/fonts/FiraMono-LICENSE` |
+| `bevy/assets/fonts/MonaSans-VariableFont.ttf` | Mona Sans Project Authors | OFL 1.1, `OFL.txt` beside it |
+| `bevy/assets/fonts/FiraSans-Bold.ttf`, `rapier/assets/FiraSans-Bold.ttf`, `rapier/bindings/bevy_rapier/assets/FiraSans-Bold.ttf` | Fira Sans | No license file beside them, see [open items](#open-items) |
+| `bevy/crates/bevy_feathers/src/assets/fonts/Firava*.ttf` | Firava, from Fira by Mozilla and Telefonica | OFL 1.1, `Firava-License.txt` |
+| `bevy/crates/bevy_feathers/src/assets/fonts/KeySymbols.ttf` | DejaVu derivative with Bitstream Vera and Arev glyphs | `KeySymbols-LICENSE.txt` |
+| `bevy/crates/bevy_feathers/src/assets/fonts/NotoSansSymbols2-U+1F7D5.ttf` | Noto Project Authors | OFL 1.1, `NotoSansSymbols2-LICENSE.txt` |
+| `bevy_replicon/example_backend/assets/NotoEmoji-Regular.ttf` | Noto Emoji | OFL 1.1, `LICENSE` beside it |
+| `rapier/src_testbed/Inconsolata.otf` | Inconsolata | No license file beside it, see [open items](#open-items) |
+
+### Other engine assets
+
+| Path under `engine/` | Origin and license |
+| --- | --- |
+| `bevy/assets` items listed in [Bevy's credits](engine/bevy/CREDITS.md) | As listed there: CC0, CC BY 4.0, OFL 1.1 and MIT OR Apache-2.0. Keep the named attributions. |
+| `bevy/assets/cursors/kenney_crosshairPack`, `textures/fantasy_ui_borders`, `textures/simplespace` | Kenney, CC0, `License.txt` in each |
+| `bevy/assets/textures/Ryfjallet_cubemap*` | Emil Persson (Humus), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), modified, see the readme beside it |
+| `bevy/assets/environment_maps/pisa_*` | Converted from Khronos glTF-Sample-Environments, see `info.txt`. No license stated there. |
+| `bevy/crates/bevy_inspector/src/assets/icons` | See `CREDITS.md` there |
+| `rapier/assets/3d/T12` | [gkjohnson/urdf-loaders](https://github.com/gkjohnson/urdf-loaders), Apache-2.0 |
+| `rapier/website/static/demos2d`, `demos3d` | Built demos. JavaScript notices are in the `index.js.LICENSE.txt` files. |
+| `rapier/website/static/physx.release.wasm`, `ammo.wasm.wasm`, `Box2D_v2.3.1_min.wasm.wasm` | Compiled PhysX, Bullet (ammo.js) and Box2D. No license text beside them, see [open items](#open-items). |
+
+## Steamworks SDK
+
+The Steamworks SDK is proprietary software of Valve Corporation. It is not in
+this repository and no WRECKSHOP license covers it. The optional `steam`
+feature fetches the `steamworks-sys` crate, which carries Valve's headers and
+redistributable libraries. Using or shipping them is subject to Valve's
+[Steamworks SDK terms](https://partner.steamgames.com/documentation/sdk_access_agreement).
+The `MIT / Apache-2.0` label of that crate covers its Rust code only.
+
+## Guest toolchains and runtimes
+
+The compilers are downloaded by `tools/windows/setup.ps1` from the pins in
+[packages.psd1](tools/windows/packages.psd1) and
+[rust.psd1](tools/windows/rust.psd1). None is stored in this repository. Built
+guest modules are not stored either. Whoever distributes a built guest
+distributes the code in the third column and must include its license.
+
+| Guest | Built with | Code that ends up inside the module | License of that code | Text |
+| --- | --- | --- | --- | --- |
+| JavaScript, TypeScript | WASI SDK 29.0, QuickJS 2026-06-04 | QuickJS interpreter, WASI libc, compiler runtime | MIT, plus the WASI SDK licenses | [QuickJS](LICENSES/third-party/quickjs-LICENSE.txt) |
+| Luau | WASI SDK 29.0, Luau 0.751 | Luau VM, WASI libc, libc++, compiler runtime | MIT (Roblox, Lua.org), plus the WASI SDK licenses | [Luau](LICENSES/third-party/luau-LICENSE.txt), [Lua](LICENSES/third-party/luau-lua-LICENSE.txt) |
+| C# | .NET 11 Mono WASI 11.0.1, WASI SDK 29.0 | Mono runtime, framework assemblies, zlib, zstd, WASI libc, libc++ | MIT and the notices in the .NET file | [.NET](LICENSES/third-party/dotnet-mono-LICENSE.txt), [.NET third party](LICENSES/third-party/dotnet-mono-THIRD-PARTY-NOTICES.txt) |
+| C, C++ | WASI SDK 29.0, freestanding | No library. Compiler runtime only if the compiler emits a call to it | Apache-2.0 WITH LLVM-exception | |
+| Rust | Rust 1.101.0 | `core`, `alloc`, `std` and compiler builtins as used | MIT OR Apache-2.0 | [MIT](LICENSES/MIT.txt), [Apache-2.0](LICENSES/Apache-2.0.txt) |
+| Zig | Zig 0.17.1 | Zig standard library and compiler runtime as used | MIT | [Zig](LICENSES/third-party/zig-LICENSE.txt) |
+| Odin | Odin dev-2026-12a | Odin base and runtime packages | zlib | [Odin](LICENSES/third-party/odin-LICENSE.txt) |
+| C3 | c3c 0.8.7, standard library off | Compiler builtins as used | Not verified, see [open items](#open-items) | |
+| AssemblyScript | asc 0.28.21 | AssemblyScript standard library and stub runtime | Apache-2.0 | [License](LICENSES/third-party/assemblyscript-LICENSE.txt), [Notice](LICENSES/third-party/assemblyscript-NOTICE.txt) |
+
+Tools only, with no code of theirs in a guest or a host: Xmake 3.1.3, Node.js
+26.15.1, TypeScript 7.1.2, Binaryen 131 and long 5.3.2 (used by `asc`),
+`luau-compile` 0.751, the .NET SDK 11.0.101 and its WebAssembly build tasks,
+rustfmt and Cargo. On Windows the current GNU Rust target links MinGW-w64
+runtime objects and Zig's C runtime into the host programs.
+
+## Code in the WRECKSHOP tree
+
+`sdk/`, `tools/`, `addons/`, `game/` and `editor/` hold no copied third-party
+source and no third-party license headers. The interpreter and runtime adapters
+in `sdk/runtimes/` and the sources in `tools/addons/` call the public
+interfaces of QuickJS, Luau and Mono. `sdk/runtimes/dotnet/reactor.c` and the
+QuickJS and Luau adapters come from the EGP-Wasm project, see
+[open items](#open-items).
+
+## Rust packages
+
+Every package that Cargo resolves for the WRECKSHOP workspace, including
+build-time packages. The first list is what the default Windows build uses
+today. The second holds what only other platforms or optional features bring in,
+so the two together are not the content of any one build. Paths are source in
+this repository. The license and notice texts shipped in the crates.io packages
+are in [rust-crates.txt](LICENSES/third-party/rust-crates.txt).
+
+Where a package offers a choice, WRECKSHOP takes a permissive one. For
+`ittapi` and `ittapi-sys` that is BSD-3-Clause, not GPL-2.0. For `r-efi` it is MIT
+or Apache-2.0, not LGPL.
+
+<!-- begin:rust -->
+
+### Used by the Windows build
+
+Default features on x86_64-pc-windows-gnu.
+
+547 packages.
+
+#### (Apache-2.0 OR MIT) AND BSD-3-Clause (1)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| encoding_rs | 0.8.44 | crates.io |
+
+#### (MIT OR Apache-2.0) AND Unicode-3.0 (1)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| unicode-ident | 1.0.27 | crates.io |
+
+#### 0BSD OR MIT OR Apache-2.0 (1)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| adler2 | 2.0.1 | crates.io |
+
+#### Apache-2.0 (19)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| accesskit_winit | 0.34.3 | crates.io |
+| approx | 0.5.1 | crates.io |
+| bevy_rapier2d | 0.37.0 | engine/rapier/bindings/bevy_rapier/bevy_rapier2d |
+| bevy_rapier3d | 0.37.0 | engine/rapier/bindings/bevy_rapier/bevy_rapier3d |
+| codespan-reporting | 0.13.1 | crates.io |
+| cpal | 0.18.2 | crates.io |
+| debugid | 0.8.0 | crates.io |
+| ktx2 | 0.5.0 | crates.io |
+| nalgebra | 0.35.0 | crates.io |
+| nalgebra-macros | 0.3.0 | crates.io |
+| nonzero_ext | 0.3.0 | crates.io |
+| parry2d | 0.31.1 | crates.io |
+| parry3d | 0.31.1 | crates.io |
+| rapier2d | 0.36.1 | engine/rapier/crates/rapier2d |
+| rapier3d | 0.36.1 | engine/rapier/crates/rapier3d |
+| simba | 0.10.2 | crates.io |
+| spin_sleep | 1.3.4 | crates.io |
+| spirv | 0.4.0+sdk-1.4.341.0 | crates.io |
+| winit | 0.30.13 | crates.io |
+
+#### Apache-2.0 / MIT (1)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| fnv | 1.0.7 | crates.io |
+
+#### Apache-2.0 AND MIT (1)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| dpi | 0.1.2 | crates.io |
+
+#### Apache-2.0 OR MIT (44)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| addr2line | 0.27.1 | crates.io |
+| async-channel | 2.5.0 | crates.io |
+| async-executor | 1.14.1 | crates.io |
+| async-fs | 2.3.0 | crates.io |
+| async-lock | 3.5.0 | crates.io |
+| async-task | 4.8.0 | crates.io |
+| atomic-waker | 1.1.2 | crates.io |
+| autocfg | 1.5.2 | crates.io |
+| bit-set | 0.11.1 | crates.io |
+| bit-vec | 0.10.2 | crates.io |
+| blocking | 1.7.0 | crates.io |
+| chacha20 | 0.9.1 | crates.io |
+| chacha20poly1305 | 0.10.1 | crates.io |
+| concurrent-queue | 2.5.0 | crates.io |
+| equivalent | 1.0.3 | crates.io |
+| event-listener | 5.4.2 | crates.io |
+| event-listener-strategy | 0.5.4 | crates.io |
+| fastrand | 2.5.0 | crates.io |
+| fontique | 0.14.0 | crates.io |
+| futures-lite | 2.7.0 | crates.io |
+| indexmap | 2.15.0 | crates.io |
+| lalrpop-util | 0.23.2 | crates.io |
+| linebender_resource_handle | 0.1.1 | crates.io |
+| multiversion_no_op | 1.0.0 | crates.io |
+| no_std_io2 | 0.9.4 | crates.io |
+| ntapi | 0.4.3 | crates.io |
+| object | 0.41.1 | crates.io |
+| parking | 2.2.1 | crates.io |
+| parlance | 0.1.2 | crates.io |
+| parley | 0.14.0 | crates.io |
+| parley_data | 0.14.0 | crates.io |
+| parley_engine | 0.14.0 | crates.io |
+| pin-project-lite | 0.2.19 | crates.io |
+| poly1305 | 0.8.0 | crates.io |
+| portable-atomic | 1.15.0 | crates.io |
+| rustc-hash | 2.1.5 | crates.io |
+| swash | 0.2.11 | crates.io |
+| utf8_iter | 1.1.0 | crates.io |
+| utf8parse | 0.2.2 | crates.io |
+| utf_types | 1.0.0 | crates.io |
+| uuid | 1.30.0 | crates.io |
+| yazi | 0.2.2 | crates.io |
+| zeno | 0.3.3 | crates.io |
+| zeroize | 1.9.2 | crates.io |
+
+#### Apache-2.0 OR MIT OR Zlib (2)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| macro_rules_attribute | 0.2.3 | crates.io |
+| macro_rules_attribute-proc_macro | 0.2.3 | crates.io |
+
+#### Apache-2.0 WITH LLVM-exception (30)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| cranelift-assembler-x64 | 0.140.0-dev | engine/wasmtime/cranelift/assembler-x64 |
+| cranelift-assembler-x64-meta | 0.140.0-dev | engine/wasmtime/cranelift/assembler-x64/meta |
+| cranelift-bforest | 0.140.0-dev | engine/wasmtime/cranelift/bforest |
+| cranelift-bitset | 0.140.0-dev | engine/wasmtime/cranelift/bitset |
+| cranelift-codegen | 0.140.0-dev | engine/wasmtime/cranelift/codegen |
+| cranelift-codegen-meta | 0.140.0-dev | engine/wasmtime/cranelift/codegen/meta |
+| cranelift-codegen-shared | 0.140.0-dev | engine/wasmtime/cranelift/codegen/shared |
+| cranelift-control | 0.140.0-dev | engine/wasmtime/cranelift/control |
+| cranelift-entity | 0.140.0-dev | engine/wasmtime/cranelift/entity |
+| cranelift-frontend | 0.140.0-dev | engine/wasmtime/cranelift/frontend |
+| cranelift-isle | 0.140.0-dev | engine/wasmtime/cranelift/isle/isle |
+| cranelift-native | 0.140.0-dev | engine/wasmtime/cranelift/native |
+| cranelift-srcgen | 0.140.0-dev | engine/wasmtime/cranelift/srcgen |
+| pulley-interpreter | 53.0.0-dev | engine/wasmtime/pulley |
+| pulley-macros | 53.0.0-dev | engine/wasmtime/pulley/macros |
+| regalloc2 | 0.15.4 | crates.io |
+| target-lexicon | 0.13.6 | crates.io |
+| wasmtime | 53.0.0-dev | engine/wasmtime/crates/wasmtime |
+| wasmtime-environ | 53.0.0-dev | engine/wasmtime/crates/environ |
+| wasmtime-internal-cache | 53.0.0-dev | engine/wasmtime/crates/cache |
+| wasmtime-internal-component-macro | 53.0.0-dev | engine/wasmtime/crates/component-macro |
+| wasmtime-internal-component-util | 53.0.0-dev | engine/wasmtime/crates/component-util |
+| wasmtime-internal-core | 53.0.0-dev | engine/wasmtime/crates/core |
+| wasmtime-internal-cranelift | 53.0.0-dev | engine/wasmtime/crates/cranelift |
+| wasmtime-internal-fiber | 53.0.0-dev | engine/wasmtime/crates/fiber |
+| wasmtime-internal-jit-debug | 53.0.0-dev | engine/wasmtime/crates/jit-debug |
+| wasmtime-internal-jit-icache-coherence | 53.0.0-dev | engine/wasmtime/crates/jit-icache-coherence |
+| wasmtime-internal-unwinder | 53.0.0-dev | engine/wasmtime/crates/unwinder |
+| wasmtime-internal-versioned-export-macros | 53.0.0-dev | engine/wasmtime/crates/versioned-export-macros |
+| wasmtime-internal-wit-bindgen | 53.0.0-dev | engine/wasmtime/crates/wit-bindgen |
+
+#### Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT (9)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| wasm-compose | 0.264.0 | crates.io |
+| wasm-encoder | 0.264.0 | crates.io |
+| wasm-metadata | 0.264.0 | crates.io |
+| wasmparser | 0.264.0 | crates.io |
+| wasmprinter | 0.264.0 | crates.io |
+| wast | 264.0.0 | crates.io |
+| wat | 1.264.0 | crates.io |
+| wit-component | 0.264.0 | crates.io |
+| wit-parser | 0.264.0 | crates.io |
+
+#### Apache-2.0/MIT (3)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| gilrs | 0.11.2 | crates.io |
+| gilrs-core | 0.6.8 | crates.io |
+| rustc-hash | 1.1.0 | crates.io |
+
+#### BSD-2-Clause OR Apache-2.0 OR MIT (2)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| zerocopy | 0.8.66 | crates.io |
+| zerocopy-derive | 0.8.66 | crates.io |
+
+#### BSD-3-Clause (4)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| ogg | 0.8.0 | crates.io |
+| subtle | 2.6.1 | crates.io |
+| zstd | 0.14.6 | crates.io |
+| zstd-safe | 8.5.0 | crates.io |
+
+#### BSD-3-Clause AND BSD-2-Clause (1)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| zstd-sys | 2.2.1+zstd.1.6.0 | crates.io |
+
+#### BSD-3-Clause OR Apache-2.0 (2)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| moxcms | 0.8.2 | crates.io |
+| pxfm | 0.2.4 | crates.io |
+
+#### BSL-1.0 (1)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| xxhash-rust | 0.8.21 | crates.io |
+
+#### CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception (1)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| blake3 | 1.8.9 | crates.io |
+
+#### CC0-1.0 OR MIT-0 OR Apache-2.0 (1)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| constant_time_eq | 0.6.2 | crates.io |
+
+#### GPL-2.0-only OR BSD-3-Clause (2)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| ittapi | 0.4.0 | crates.io |
+| ittapi-sys | 0.4.0 | crates.io |
+
+#### ISC (1)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| libloading | 0.8.9 | crates.io |
+
+#### MIT (41)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| bytes | 1.12.2 | crates.io |
+| cfg_aliases | 0.2.2 | crates.io |
+| const-fnv1a-hash | 1.1.0 | crates.io |
+| convert_case | 0.10.0 | crates.io |
+| dashmap | 6.2.1 | crates.io |
+| derive_more | 2.1.1 | crates.io |
+| derive_more-impl | 2.1.1 | crates.io |
+| deterministic-hash | 1.0.2 | crates.io |
+| generic-array | 0.14.7 | crates.io |
+| governor | 0.10.4 | crates.io |
+| harfrust | 0.16.2 | crates.io |
+| inflections | 1.1.1 | crates.io |
+| libm | 0.2.16 | crates.io |
+| matchers | 0.2.0 | crates.io |
+| mutants | 0.0.3 | crates.io |
+| nu-ansi-term | 0.50.3 | crates.io |
+| offset-allocator | 0.2.0 | crates.io |
+| ordered-float | 5.5.1 | crates.io |
+| parley_emoji | 0.14.0 | crates.io |
+| quanta | 0.12.6 | crates.io |
+| raw-cpuid | 11.6.0 | crates.io |
+| ringbuffer | 0.16.0 | crates.io |
+| ruzstd | 0.9.1 | crates.io |
+| seahash | 4.1.0 | crates.io |
+| sharded-slab | 0.1.7 | crates.io |
+| simd-adler32 | 0.3.10 | crates.io |
+| slab | 0.4.12 | crates.io |
+| spin | 0.12.3 | crates.io |
+| stackfuture | 0.3.1 | crates.io |
+| synstructure | 0.14.0 | crates.io |
+| sysinfo | 0.40.5 | crates.io |
+| taffy | 0.16.1 | crates.io |
+| tracing | 0.1.45 | crates.io |
+| tracing-attributes | 0.1.32 | crates.io |
+| tracing-core | 0.1.37 | crates.io |
+| tracing-log | 0.2.0 | crates.io |
+| tracing-subscriber | 0.3.24 | crates.io |
+| twox-hash | 2.1.5 | crates.io |
+| weak-table | 0.4.0 | crates.io |
+| winnow | 1.0.5 | crates.io |
+| zmij | 1.0.23 | crates.io |
+
+#### MIT OR Apache-2.0 (311)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| accesskit | 0.25.2 | crates.io |
+| accesskit_consumer | 0.39.3 | crates.io |
+| accesskit_windows | 0.35.3 | crates.io |
+| aead | 0.5.2 | crates.io |
+| aeronet_io | 0.22.0 | crates.io |
+| allocator-api2 | 0.2.22 | crates.io |
+| annotate-snippets | 0.12.18 | crates.io |
+| anstream | 1.0.1 | crates.io |
+| anstyle | 1.0.15 | crates.io |
+| anstyle-parse | 1.0.1 | crates.io |
+| anstyle-query | 1.1.6 | crates.io |
+| anstyle-wincon | 3.0.12 | crates.io |
+| anyhow | 1.0.105 | crates.io |
+| arbitrary | 1.5.0 | crates.io |
+| arrayvec | 0.7.9 | crates.io |
+| ash | 0.38.0+1.3.281 | crates.io |
+| assert_type_match | 0.1.1 | crates.io |
+| async-broadcast | 0.7.2 | crates.io |
+| async-trait | 0.1.95 | crates.io |
+| atomicow | 1.2.0 | crates.io |
+| base64 | 0.23.1 | crates.io |
+| bevy | 0.20.1+wreckshop | engine/bevy |
+| bevy-settings | 0.20.0-dev | engine/bevy/crates/bevy_settings |
+| bevy_a11y | 0.20.0-dev | engine/bevy/crates/bevy_a11y |
+| bevy_animation | 0.20.0-dev | engine/bevy/crates/bevy_animation |
+| bevy_animation_macros | 0.20.0-dev | engine/bevy/crates/bevy_animation/macros |
+| bevy_annotations | 0.20.0-dev | engine/bevy/crates/bevy_annotations |
+| bevy_anti_alias | 0.20.0-dev | engine/bevy/crates/bevy_anti_alias |
+| bevy_app | 0.20.1+wreckshop | engine/bevy/crates/bevy_app |
+| bevy_asset | 0.20.0-dev | engine/bevy/crates/bevy_asset |
+| bevy_asset_macros | 0.20.0-dev | engine/bevy/crates/bevy_asset/macros |
+| bevy_audio | 0.20.0-dev | engine/bevy/crates/bevy_audio |
+| bevy_camera | 0.20.0-dev | engine/bevy/crates/bevy_camera |
+| bevy_camera_controller | 0.20.0-dev | engine/bevy/crates/bevy_camera_controller |
+| bevy_clipboard | 0.20.0-dev | engine/bevy/crates/bevy_clipboard |
+| bevy_color | 0.20.1+wreckshop | engine/bevy/crates/bevy_color |
+| bevy_core_pipeline | 0.20.0-dev | engine/bevy/crates/bevy_core_pipeline |
+| bevy_curve | 0.20.1+wreckshop | engine/bevy/crates/bevy_curve |
+| bevy_derive | 0.20.1+wreckshop | engine/bevy/crates/bevy_derive |
+| bevy_diagnostic | 0.20.1+wreckshop | engine/bevy/crates/bevy_diagnostic |
+| bevy_ecs | 0.20.1+wreckshop | engine/bevy/crates/bevy_ecs |
+| bevy_ecs_macro_logic | 0.20.0-dev | engine/bevy/crates/bevy_ecs/macro_logic |
+| bevy_ecs_macros | 0.20.0-dev | engine/bevy/crates/bevy_ecs/macros |
+| bevy_encase_derive | 0.20.0-dev | engine/bevy/crates/bevy_encase_derive |
+| bevy_extract | 0.20.0-dev | engine/bevy/crates/bevy_extract |
+| bevy_extract_macros | 0.20.0-dev | engine/bevy/crates/bevy_extract/macros |
+| bevy_fuzzy | 0.20.0-dev | engine/bevy/crates/bevy_fuzzy |
+| bevy_gilrs | 0.20.0-dev | engine/bevy/crates/bevy_gilrs |
+| bevy_gizmos | 0.20.0-dev | engine/bevy/crates/bevy_gizmos |
+| bevy_gizmos_macros | 0.20.0-dev | engine/bevy/crates/bevy_gizmos/macros |
+| bevy_gizmos_render | 0.20.0-dev | engine/bevy/crates/bevy_gizmos_render |
+| bevy_gltf | 0.20.0-dev | engine/bevy/crates/bevy_gltf |
+| bevy_image | 0.20.0-dev | engine/bevy/crates/bevy_image |
+| bevy_input | 0.20.1+wreckshop | engine/bevy/crates/bevy_input |
+| bevy_input_focus | 0.20.0-dev | engine/bevy/crates/bevy_input_focus |
+| bevy_internal | 0.20.0-dev | engine/bevy/crates/bevy_internal |
+| bevy_light | 0.20.0-dev | engine/bevy/crates/bevy_light |
+| bevy_log | 0.20.1+wreckshop | engine/bevy/crates/bevy_log |
+| bevy_macro_utils | 0.20.0-dev | engine/bevy/crates/bevy_macro_utils |
+| bevy_material | 0.20.0-dev | engine/bevy/crates/bevy_material |
+| bevy_material_macros | 0.20.0-dev | engine/bevy/crates/bevy_material/macros |
+| bevy_math | 0.20.1+wreckshop | engine/bevy/crates/bevy_math |
+| bevy_mesh | 0.20.0-dev | engine/bevy/crates/bevy_mesh |
+| bevy_pbr | 0.20.0-dev | engine/bevy/crates/bevy_pbr |
+| bevy_picking | 0.20.0-dev | engine/bevy/crates/bevy_picking |
+| bevy_platform | 0.20.1+wreckshop | engine/bevy/crates/bevy_platform |
+| bevy_post_process | 0.20.0-dev | engine/bevy/crates/bevy_post_process |
+| bevy_ptr | 0.20.1+wreckshop | engine/bevy/crates/bevy_ptr |
+| bevy_reflect | 0.20.1+wreckshop | engine/bevy/crates/bevy_reflect |
+| bevy_reflect_derive | 0.20.0-dev | engine/bevy/crates/bevy_reflect/derive |
+| bevy_render | 0.20.0-dev | engine/bevy/crates/bevy_render |
+| bevy_render_macros | 0.20.0-dev | engine/bevy/crates/bevy_render/macros |
+| bevy_replicon | 0.45.11 | engine/bevy_replicon |
+| bevy_scene | 0.20.0-dev | engine/bevy/crates/bevy_scene |
+| bevy_scene_macros | 0.20.0-dev | engine/bevy/crates/bevy_scene/macros |
+| bevy_shader | 0.20.0-dev | engine/bevy/crates/bevy_shader |
+| bevy_shape | 0.20.1+wreckshop | engine/bevy/crates/bevy_shape |
+| bevy_solari | 0.20.0-dev | engine/bevy/crates/bevy_solari |
+| bevy_sprite | 0.20.0-dev | engine/bevy/crates/bevy_sprite |
+| bevy_sprite_render | 0.20.0-dev | engine/bevy/crates/bevy_sprite_render |
+| bevy_state | 0.20.1+wreckshop | engine/bevy/crates/bevy_state |
+| bevy_state_macros | 0.20.0-dev | engine/bevy/crates/bevy_state/macros |
+| bevy_tasks | 0.20.0-dev | engine/bevy/crates/bevy_tasks |
+| bevy_text | 0.20.1+wreckshop | engine/bevy/crates/bevy_text |
+| bevy_time | 0.20.1+wreckshop | engine/bevy/crates/bevy_time |
+| bevy_transform | 0.20.1+wreckshop | engine/bevy/crates/bevy_transform |
+| bevy_ui | 0.20.1+wreckshop | engine/bevy/crates/bevy_ui |
+| bevy_ui_render | 0.20.0-dev | engine/bevy/crates/bevy_ui_render |
+| bevy_ui_widgets | 0.20.1+wreckshop | engine/bevy/crates/bevy_ui_widgets |
+| bevy_utils | 0.20.1+wreckshop | engine/bevy/crates/bevy_utils |
+| bevy_window | 0.20.0-dev | engine/bevy/crates/bevy_window |
+| bevy_winit | 0.20.1+wreckshop | engine/bevy/crates/bevy_winit |
+| bevy_world_serialization | 0.20.0-dev | engine/bevy/crates/bevy_world_serialization |
+| bitflags | 2.13.2 | crates.io |
+| block-buffer | 0.10.4 | crates.io |
+| bumpalo | 3.20.4 | crates.io |
+| cc | 1.16.0 | crates.io |
+| cfg-if | 1.0.5 | crates.io |
+| chacha20 | 0.10.2 | crates.io |
+| chrono | 0.4.46 | crates.io |
+| cipher | 0.4.4 | crates.io |
+| cobs | 0.3.0 | crates.io |
+| colorchoice | 1.0.6 | crates.io |
+| const_soft_float | 0.1.4 | crates.io |
+| constgebra | 0.1.4 | crates.io |
+| cpp_demangle | 0.6.0 | crates.io |
+| cpufeatures | 0.2.17 | crates.io |
+| cpufeatures | 0.3.2 | crates.io |
+| crc32fast | 1.5.6 | crates.io |
+| crossbeam-channel | 0.5.17 | crates.io |
+| crossbeam-deque | 0.8.8 | crates.io |
+| crossbeam-epoch | 0.9.21 | crates.io |
+| crossbeam-queue | 0.3.14 | crates.io |
+| crossbeam-utils | 0.8.23 | crates.io |
+| crypto-common | 0.1.7 | crates.io |
+| ctrlc | 3.5.4 | crates.io |
+| dasp_sample | 0.11.0 | crates.io |
+| digest | 0.10.7 | crates.io |
+| directories | 6.0.0 | crates.io |
+| dirs-sys | 0.5.0 | crates.io |
+| displaydoc | 0.2.7 | crates.io |
+| disqualified | 1.1.0 | crates.io |
+| document-features | 0.2.12 | crates.io |
+| downcast-rs | 2.0.2 | crates.io |
+| either | 1.19.0 | crates.io |
+| ena | 0.14.4 | crates.io |
+| erased-serde | 0.4.12 | crates.io |
+| euclid | 0.22.14 | crates.io |
+| fdeflate | 0.3.7 | crates.io |
+| find-msvc-tools | 0.1.18 | crates.io |
+| fixedbitset | 0.5.9 | crates.io |
+| flate2 | 1.1.11 | crates.io |
+| font-types | 0.12.7 | crates.io |
+| futures | 0.3.34 | crates.io |
+| futures-channel | 0.3.34 | crates.io |
+| futures-core | 0.3.34 | crates.io |
+| futures-io | 0.3.34 | crates.io |
+| futures-macro | 0.3.34 | crates.io |
+| futures-sink | 0.3.34 | crates.io |
+| futures-task | 0.3.34 | crates.io |
+| futures-util | 0.3.34 | crates.io |
+| fxprof-processed-profile | 0.8.1 | crates.io |
+| getrandom | 0.2.17 | crates.io |
+| getrandom | 0.3.4 | crates.io |
+| getrandom | 0.4.4 | crates.io |
+| gimli | 0.34.1 | crates.io |
+| glam | 0.33.12 | crates.io |
+| glamx | 0.3.1 | crates.io |
+| glob | 0.3.4 | crates.io |
+| gltf | 1.4.1 | crates.io |
+| gltf-derive | 1.4.1 | crates.io |
+| gltf-json | 1.4.1 | crates.io |
+| gpu-allocator | 0.28.0 | crates.io |
+| half | 2.7.1 | crates.io |
+| hash32 | 0.3.1 | crates.io |
+| hashbrown | 0.14.5 | crates.io |
+| hashbrown | 0.15.5 | crates.io |
+| hashbrown | 0.16.1 | crates.io |
+| hashbrown | 0.17.2 | crates.io |
+| heapless | 0.8.0 | crates.io |
+| heck | 0.5.0 | crates.io |
+| hexasphere | 19.0.0 | crates.io |
+| image | 0.25.10 | crates.io |
+| inout | 0.1.4 | crates.io |
+| inventory | 0.3.29 | crates.io |
+| is_terminal_polyfill | 1.70.2 | crates.io |
+| itertools | 0.15.0 | crates.io |
+| itoa | 1.0.19 | crates.io |
+| jobserver | 0.1.36 | crates.io |
+| lazy_static | 1.5.1 | crates.io |
+| leb128fmt | 0.1.0 | crates.io |
+| lewton | 0.10.2 | crates.io |
+| libc | 0.2.192 | crates.io |
+| lightyear | 0.31.0 | engine/lightyear/crates/core/lightyear |
+| lightyear_connection | 0.31.0 | engine/lightyear/crates/connection/connection |
+| lightyear_core | 0.31.0 | engine/lightyear/crates/core/core |
+| lightyear_frame_interpolation | 0.31.0 | engine/lightyear/crates/core/frame_interpolation |
+| lightyear_interpolation | 0.31.0 | engine/lightyear/crates/replication/interpolation |
+| lightyear_link | 0.31.0 | engine/lightyear/crates/io/link |
+| lightyear_messages | 0.31.0 | engine/lightyear/crates/transport/messages |
+| lightyear_netcode | 0.31.0 | engine/lightyear/crates/connection/netcode |
+| lightyear_prediction | 0.31.0 | engine/lightyear/crates/replication/prediction |
+| lightyear_replication | 0.31.0 | engine/lightyear/crates/replication/replication |
+| lightyear_serde | 0.31.0 | engine/lightyear/crates/transport/serde |
+| lightyear_sync | 0.31.0 | engine/lightyear/crates/core/sync |
+| lightyear_transport | 0.31.0 | engine/lightyear/crates/transport/transport |
+| lightyear_udp | 0.31.0 | engine/lightyear/crates/io/udp |
+| lightyear_utils | 0.31.0 | engine/lightyear/crates/core/utils |
+| litrs | 1.1.0 | crates.io |
+| lock_api | 0.4.14 | crates.io |
+| log | 0.4.35 | crates.io |
+| logos | 0.16.2 | crates.io |
+| logos-codegen | 0.16.2 | crates.io |
+| logos-derive | 0.16.2 | crates.io |
+| memmap2 | 0.9.12 | crates.io |
+| naga | 31.0.1 | crates.io |
+| naga-types | 31.0.1 | crates.io |
+| nonmax | 0.5.5 | crates.io |
+| num-bigint | 0.4.8 | crates.io |
+| num-complex | 0.4.6 | crates.io |
+| num-derive | 0.5.1 | crates.io |
+| num-integer | 0.1.47 | crates.io |
+| num-rational | 0.4.2 | crates.io |
+| num-traits | 0.2.19 | crates.io |
+| once_cell | 1.21.4 | crates.io |
+| once_cell_polyfill | 1.70.2 | crates.io |
+| opaque-debug | 0.3.1 | crates.io |
+| parking_lot | 0.12.5 | crates.io |
+| parking_lot_core | 0.9.12 | crates.io |
+| pastey | 0.2.4 | crates.io |
+| percent-encoding | 2.3.2 | crates.io |
+| petgraph | 0.6.5 | crates.io |
+| petgraph | 0.8.3 | crates.io |
+| piper | 0.2.5 | crates.io |
+| pkg-config | 0.3.34 | crates.io |
+| png | 0.18.1 | crates.io |
+| postcard | 1.2.0 | crates.io |
+| postcard-derive | 0.2.3 | crates.io |
+| ppv-lite86 | 0.2.21 | crates.io |
+| presser | 0.3.1 | crates.io |
+| proc-macro2 | 1.0.112 | crates.io |
+| profiling | 1.0.18 | crates.io |
+| profiling-procmacros | 1.0.18 | crates.io |
+| quote | 1.0.47 | crates.io |
+| radsort | 0.1.1 | crates.io |
+| rand | 0.10.5 | crates.io |
+| rand | 0.9.5 | crates.io |
+| rand_chacha | 0.9.0 | crates.io |
+| rand_core | 0.10.1 | crates.io |
+| rand_core | 0.6.4 | crates.io |
+| rand_core | 0.9.5 | crates.io |
+| rand_distr | 0.6.0 | crates.io |
+| range-alloc | 0.1.5 | crates.io |
+| rayon | 1.12.0 | crates.io |
+| rayon-core | 1.13.0 | crates.io |
+| read-fonts | 0.47.0 | crates.io |
+| regex-automata | 0.4.19 | crates.io |
+| regex-syntax | 0.8.12 | crates.io |
+| renderdoc-sys | 1.1.0 | crates.io |
+| robust | 1.2.0 | crates.io |
+| rodio | 0.23.0 | crates.io |
+| ron | 0.12.3 | crates.io |
+| rstar | 0.13.1 | crates.io |
+| rustc_version | 0.4.1 | crates.io |
+| rustversion | 1.0.23 | crates.io |
+| scopeguard | 1.2.0 | crates.io |
+| semver | 1.0.28 | crates.io |
+| serde | 1.0.230 | crates.io |
+| serde_core | 1.0.230 | crates.io |
+| serde_derive | 1.0.230 | crates.io |
+| serde_json | 1.0.157 | crates.io |
+| serde_spanned | 1.1.3 | crates.io |
+| sha2 | 0.10.9 | crates.io |
+| shlex | 2.0.1 | crates.io |
+| simdutf8 | 0.1.5 | crates.io |
+| skrifa | 0.50.0 | crates.io |
+| smallbitvec | 2.6.1 | crates.io |
+| smallvec | 1.16.7 | crates.io |
+| smol_str | 0.2.2 | crates.io |
+| spade | 2.15.1 | crates.io |
+| spinning_top | 0.3.1 | crates.io |
+| stable_deref_trait | 1.2.1 | crates.io |
+| static_assertions | 1.1.0 | crates.io |
+| syn | 2.0.119 | crates.io |
+| syn | 3.0.10 | crates.io |
+| thiserror | 2.0.24 | crates.io |
+| thiserror-impl | 2.0.24 | crates.io |
+| thread_local | 1.1.10 | crates.io |
+| toml | 1.2.3+spec-1.1.0 | crates.io |
+| toml_datetime | 1.1.3+spec-1.1.0 | crates.io |
+| toml_edit | 0.25.22+spec-1.1.0 | crates.io |
+| toml_parser | 1.1.7+spec-1.1.0 | crates.io |
+| toml_writer | 1.2.0+spec-1.1.0 | crates.io |
+| typeid | 1.0.3 | crates.io |
+| typenum | 1.20.1 | crates.io |
+| unicode-segmentation | 1.14.0 | crates.io |
+| unicode-width | 0.2.3 | crates.io |
+| unicode-xid | 0.2.6 | crates.io |
+| universal-hash | 0.5.1 | crates.io |
+| unsynn | 0.3.0 | crates.io |
+| variadics_please | 2.0.0 | crates.io |
+| web-time | 1.1.0 | crates.io |
+| wesl | 0.6.0 | crates.io |
+| wesl-core | 0.1.0 | crates.io |
+| wesl-macros | 0.6.0 | crates.io |
+| wgpu | 31.0.1 | crates.io |
+| wgpu-core | 31.0.1 | crates.io |
+| wgpu-core-deps-windows | 31.0.1 | crates.io |
+| wgpu-hal | 31.0.1 | crates.io |
+| wgpu-naga-bridge | 31.0.1 | crates.io |
+| wgpu-sync | 31.0.1 | crates.io |
+| wgpu-types | 31.0.1 | crates.io |
+| wgsl-parse | 0.6.0 | crates.io |
+| wgsl-types | 0.6.0 | crates.io |
+| windows | 0.62.2 | crates.io |
+| windows-collections | 0.3.2 | crates.io |
+| windows-core | 0.62.2 | crates.io |
+| windows-future | 0.3.2 | crates.io |
+| windows-implement | 0.60.2 | crates.io |
+| windows-interface | 0.59.3 | crates.io |
+| windows-link | 0.101.0 | crates.io |
+| windows-link | 0.2.1 | crates.io |
+| windows-numerics | 0.3.1 | crates.io |
+| windows-result | 0.4.1 | crates.io |
+| windows-strings | 0.5.1 | crates.io |
+| windows-sys | 0.101.0 | crates.io |
+| windows-sys | 0.52.0 | crates.io |
+| windows-sys | 0.61.2 | crates.io |
+| windows-targets | 0.52.6 | crates.io |
+| windows-threading | 0.2.1 | crates.io |
+| windows_x86_64_gnu | 0.52.6 | crates.io |
+
+#### MIT OR Apache-2.0 OR Zlib (2)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| cursor-icon | 1.2.0 | crates.io |
+| raw-window-handle | 0.6.2 | crates.io |
+
+#### MIT OR Zlib OR Apache-2.0 (2)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| miniz_oxide | 0.8.9 | crates.io |
+| miniz_oxide | 0.9.1 | crates.io |
+
+#### MIT-0 (3)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| encase | 0.13.0 | crates.io |
+| encase_derive | 0.13.0 | crates.io |
+| encase_derive_impl | 0.13.0 | crates.io |
+
+#### MIT/Apache-2.0 (22)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| az | 1.3.0 | crates.io |
+| core_detect | 1.0.0 | crates.io |
+| fixed | 1.32.0 | crates.io |
+| fixedbitset | 0.4.2 | crates.io |
+| futures-timer | 3.0.4 | crates.io |
+| guillotiere | 0.7.0 | crates.io |
+| id-arena | 2.3.0 | crates.io |
+| lexical | 7.0.5 | crates.io |
+| lexical-core | 1.0.6 | crates.io |
+| lexical-parse-float | 1.0.6 | crates.io |
+| lexical-parse-integer | 1.0.6 | crates.io |
+| lexical-util | 1.0.7 | crates.io |
+| lexical-write-float | 1.0.6 | crates.io |
+| lexical-write-integer | 1.0.6 | crates.io |
+| matrixmultiply | 0.3.11 | crates.io |
+| rawpointer | 0.2.1 | crates.io |
+| rectangle-pack | 0.4.2 | crates.io |
+| rustc-demangle | 0.1.28 | crates.io |
+| vec_map | 0.8.2 | crates.io |
+| version_check | 0.9.5 | crates.io |
+| winapi | 0.3.9 | crates.io |
+| winapi-x86_64-pc-windows-gnu | 0.4.0 | crates.io |
+
+#### MPL-2.0 (1)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| option-ext | 0.2.0 | crates.io |
+
+#### Unicode-3.0 (22)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| icu_collections | 2.4.0 | crates.io |
+| icu_locale_core | 2.4.0 | crates.io |
+| icu_locale_fallback | 2.4.0 | crates.io |
+| icu_locale_fallback_data | 2.4.0 | crates.io |
+| icu_normalizer | 2.4.0 | crates.io |
+| icu_normalizer_data | 2.4.0 | crates.io |
+| icu_properties | 2.4.0 | crates.io |
+| icu_properties_data | 2.4.0 | crates.io |
+| icu_provider | 2.4.0 | crates.io |
+| icu_segmenter | 2.4.0 | crates.io |
+| icu_segmenter_data | 2.4.0 | crates.io |
+| litemap | 0.8.3 | crates.io |
+| potential_utf | 0.1.6 | crates.io |
+| tinystr | 0.8.5 | crates.io |
+| writeable | 0.6.4 | crates.io |
+| yoke | 0.8.4 | crates.io |
+| yoke-derive | 0.8.4 | crates.io |
+| zerofrom | 0.1.8 | crates.io |
+| zerofrom-derive | 0.1.8 | crates.io |
+| zerotrie | 0.2.5 | crates.io |
+| zerovec | 0.11.9 | crates.io |
+| zerovec-derive | 0.11.7 | crates.io |
+
+#### Unlicense OR MIT (6)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| aho-corasick | 1.1.5 | crates.io |
+| byteorder | 1.5.1 | crates.io |
+| byteorder-lite | 0.1.0 | crates.io |
+| memchr | 2.8.4 | crates.io |
+| termcolor | 1.4.1 | crates.io |
+| winapi-util | 0.1.11 | crates.io |
+
+#### Zlib (5)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| const_panic | 0.2.17 | crates.io |
+| foldhash | 0.1.5 | crates.io |
+| foldhash | 0.2.0 | crates.io |
+| slotmap | 1.1.1 | crates.io |
+| typewit | 1.15.2 | crates.io |
+
+#### Zlib AND (MIT OR Apache-2.0) (1)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| bevy_mikktspace | 1.0.0 | crates.io |
+
+#### Zlib OR Apache-2.0 OR MIT (4)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| bytemuck | 1.25.2 | crates.io |
+| bytemuck_derive | 1.12.1 | crates.io |
+| tinyvec | 1.13.3 | crates.io |
+| wide | 1.8.0 | crates.io |
+
+### Other platforms and optional features only
+
+Not part of the default Windows build. Linux, macOS, web, mobile and optional features bring these in.
+
+379 packages.
+
+#### Apache-2.0 (16)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| ab_glyph | 0.2.33 | crates.io |
+| ab_glyph_rasterizer | 0.1.10 | crates.io |
+| ciborium | 0.2.2 | crates.io |
+| ciborium-io | 0.2.2 | crates.io |
+| ciborium-ll | 0.2.2 | crates.io |
+| flagset | 0.4.7 | crates.io |
+| gethostname | 1.1.0 | crates.io |
+| gl_generator | 0.14.0 | crates.io |
+| glutin_wgl_sys | 0.6.1 | crates.io |
+| khronos_api | 3.1.0 | crates.io |
+| owned_ttf_parser | 0.25.3 | crates.io |
+| parry2d-f64 | 0.31.1 | crates.io |
+| parry3d-f64 | 0.31.1 | crates.io |
+| serde_flexitos | 0.2.2 | crates.io |
+| sketches-ddsketch | 0.4.2 | crates.io |
+| sync_wrapper | 1.0.3 | crates.io |
+
+#### Apache-2.0 AND ISC (1)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| ring | 0.17.14 | crates.io |
+
+#### Apache-2.0 OR ISC OR MIT (2)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| rustls | 0.23.49 | crates.io |
+| rustls-native-certs | 0.8.5 | crates.io |
+
+#### Apache-2.0 OR MIT (30)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| arbitrary-chunks | 0.4.1 | crates.io |
+| async-io | 2.7.0 | crates.io |
+| base64ct | 1.8.3 | crates.io |
+| bit-vec | 0.9.1 | crates.io |
+| block-pseudorand | 0.1.2 | crates.io |
+| chiapos-chacha8 | 0.1.0 | crates.io |
+| const-oid | 0.10.3 | crates.io |
+| criterion | 0.5.1 | crates.io |
+| der | 0.8.3 | crates.io |
+| der_derive | 0.8.0 | crates.io |
+| idna_adapter | 1.2.2 | crates.io |
+| kurbo | 0.13.2 | crates.io |
+| pem-rfc7468 | 1.0.0 | crates.io |
+| pin-project | 1.2.0 | crates.io |
+| pin-project-internal | 1.2.0 | crates.io |
+| polling | 3.12.0 | crates.io |
+| portable-atomic-util | 0.2.8 | crates.io |
+| rdst | 0.20.14 | crates.io |
+| resvg | 0.50.0 | crates.io |
+| simd_cesu8 | 1.2.1 | crates.io |
+| simplecss | 0.2.2 | crates.io |
+| spki | 0.8.1 | crates.io |
+| svgtypes | 0.16.2 | crates.io |
+| tinytemplate | 1.2.1 | crates.io |
+| tls_codec | 0.4.2 | crates.io |
+| tls_codec_derive | 0.4.2 | crates.io |
+| usvg | 0.50.0 | crates.io |
+| uuid-rng-internal | 1.30.0 | crates.io |
+| x509-cert | 0.3.2 | crates.io |
+| zeroize_derive | 1.5.0 | crates.io |
+
+#### Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT (7)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| linux-raw-sys | 0.12.1 | crates.io |
+| linux-raw-sys | 0.4.15 | crates.io |
+| rustix | 0.38.44 | crates.io |
+| rustix | 1.1.7 | crates.io |
+| wasi | 0.11.1+wasi-snapshot-preview1 | crates.io |
+| wasip2 | 1.0.4+wasi-0.2.12 | crates.io |
+| wit-bindgen | 0.57.1 | crates.io |
+
+#### Apache-2.0/MIT (2)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| alsa | 0.11.0 | crates.io |
+| console_error_panic_hook | 0.1.7 | crates.io |
+
+#### BSD-2-Clause (2)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| arrayref | 0.3.9 | crates.io |
+| octets | 0.3.7 | crates.io |
+
+#### BSD-2-Clause OR MIT OR Apache-2.0 (2)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| mach2 | 0.6.0 | crates.io |
+| mach2 | 0.8.1 | crates.io |
+
+#### BSD-3-Clause (4)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| tiny-skia | 0.11.4 | crates.io |
+| tiny-skia | 0.12.0 | crates.io |
+| tiny-skia-path | 0.11.4 | crates.io |
+| tiny-skia-path | 0.12.0 | crates.io |
+
+#### BSD-3-Clause OR MIT OR Apache-2.0 (2)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| num_enum | 0.7.6 | crates.io |
+| num_enum_derive | 0.7.6 | crates.io |
+
+#### BSL-1.0 (2)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| clipboard-win | 5.5.1 | crates.io |
+| error-code | 3.4.1 | crates.io |
+
+#### CC0-1.0 OR MIT-0 OR Apache-2.0 (1)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| dunce | 1.0.5 | crates.io |
+
+#### ISC (4)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| inotify | 0.11.5 | crates.io |
+| inotify-sys | 0.1.8 | crates.io |
+| rustls-webpki | 0.103.17 | crates.io |
+| untrusted | 0.9.0 | crates.io |
+
+#### ISC AND (Apache-2.0 OR ISC) (1)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| aws-lc-rs | 1.20.0 | crates.io |
+
+#### ISC AND (Apache-2.0 OR ISC) AND Apache-2.0 AND MIT AND BSD-3-Clause AND (Apache-2.0 OR ISC OR MIT) AND (Apache-2.0 OR ISC OR MIT-0) (1)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| aws-lc-sys | 0.48.0 | crates.io |
+
+#### MIT (94)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| alsa-sys | 0.4.0 | crates.io |
+| block2 | 0.5.1 | crates.io |
+| block2 | 0.6.2 | crates.io |
+| calloop | 0.13.0 | crates.io |
+| calloop-wayland-source | 0.3.0 | crates.io |
+| crunchy | 0.2.4 | crates.io |
+| data-encoding | 2.11.1 | crates.io |
+| dispatch | 0.2.0 | crates.io |
+| dlib | 0.5.3 | crates.io |
+| endian-type | 0.2.0 | crates.io |
+| float-cmp | 0.9.0 | crates.io |
+| httlib-huffman | 0.3.4 | crates.io |
+| http-body | 1.1.0 | crates.io |
+| http-body-util | 0.1.5 | crates.io |
+| hyper | 1.13.1 | crates.io |
+| imagesize | 0.15.0 | crates.io |
+| is-terminal | 0.4.17 | crates.io |
+| libredox | 0.1.25 | crates.io |
+| libudev-sys | 0.1.4 | crates.io |
+| loom | 0.7.3 | crates.io |
+| metrics | 0.25.1 | crates.io |
+| metrics-util | 0.21.0 | crates.io |
+| mio | 1.2.6 | crates.io |
+| nibble_vec | 0.1.0 | crates.io |
+| nix | 0.31.4 | crates.io |
+| nix | 0.32.0 | crates.io |
+| nom | 7.1.3 | crates.io |
+| nom | 8.0.0 | crates.io |
+| objc-sys | 0.3.5 | crates.io |
+| objc2 | 0.5.3 | crates.io |
+| objc2 | 0.6.5 | crates.io |
+| objc2-app-kit | 0.2.2 | crates.io |
+| objc2-cloud-kit | 0.2.2 | crates.io |
+| objc2-contacts | 0.2.2 | crates.io |
+| objc2-core-data | 0.2.2 | crates.io |
+| objc2-core-image | 0.2.2 | crates.io |
+| objc2-core-location | 0.2.2 | crates.io |
+| objc2-encode | 4.1.0 | crates.io |
+| objc2-foundation | 0.2.2 | crates.io |
+| objc2-foundation | 0.3.2 | crates.io |
+| objc2-link-presentation | 0.2.2 | crates.io |
+| objc2-metal | 0.2.2 | crates.io |
+| objc2-quartz-core | 0.2.2 | crates.io |
+| objc2-symbols | 0.2.2 | crates.io |
+| objc2-ui-kit | 0.2.2 | crates.io |
+| objc2-uniform-type-identifiers | 0.2.2 | crates.io |
+| objc2-user-notifications | 0.2.2 | crates.io |
+| oorandom | 11.1.5 | crates.io |
+| orbclient | 0.3.55 | crates.io |
+| os_pipe | 1.2.4 | crates.io |
+| pem | 3.0.6 | crates.io |
+| pem | 4.0.1 | crates.io |
+| pico-args | 0.5.0 | crates.io |
+| plotters | 0.3.7 | crates.io |
+| plotters-backend | 0.3.7 | crates.io |
+| plotters-svg | 0.3.7 | crates.io |
+| quick-xml | 0.41.0 | crates.io |
+| radix_trie | 0.3.1 | crates.io |
+| redox_syscall | 0.4.1 | crates.io |
+| redox_syscall | 0.5.18 | crates.io |
+| redox_syscall | 0.9.5 | crates.io |
+| redox_users | 0.5.3 | crates.io |
+| rgb | 0.8.53 | crates.io |
+| schannel | 0.1.31 | crates.io |
+| sctk-adwaita | 0.10.1 | crates.io |
+| smithay-client-toolkit | 0.19.2 | crates.io |
+| strict-num | 0.1.1 | crates.io |
+| strsim | 0.11.1 | crates.io |
+| synstructure | 0.13.2 | crates.io |
+| tokio | 1.55.0 | crates.io |
+| tokio-macros | 2.7.2 | crates.io |
+| tokio-tungstenite | 0.30.0 | crates.io |
+| tree_magic_mini | 3.2.2 | crates.io |
+| valuable | 0.1.1 | crates.io |
+| voracious_radix_sort | 1.2.2 | crates.io |
+| wayland-backend | 0.3.17 | crates.io |
+| wayland-client | 0.31.15 | crates.io |
+| wayland-csd-frame | 0.3.0 | crates.io |
+| wayland-cursor | 0.31.14 | crates.io |
+| wayland-protocols | 0.32.13 | crates.io |
+| wayland-protocols-plasma | 0.3.12 | crates.io |
+| wayland-protocols-wlr | 0.3.12 | crates.io |
+| wayland-scanner | 0.31.11 | crates.io |
+| wayland-sys | 0.31.11 | crates.io |
+| web-sys-async-io | 0.6.0 | crates.io |
+| web-sys-stream-utils | 0.2.6 | crates.io |
+| web-wt-sys | 0.3.2 | crates.io |
+| x11-dl | 2.21.0 | crates.io |
+| xcursor | 0.3.12 | crates.io |
+| xkbcommon-dl | 0.4.2 | crates.io |
+| xml-rs | 0.8.29 | crates.io |
+| xwt-core | 0.10.0 | crates.io |
+| xwt-web | 0.22.1 | crates.io |
+| xwt-wtransport | 0.20.1 | crates.io |
+
+#### MIT / Apache-2.0 (2)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| steamworks | 0.13.1 | crates.io |
+| steamworks-sys | 0.13.0 | crates.io |
+
+#### MIT OR Apache-2.0 (164)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| accesskit_ios | 0.3.0 | crates.io |
+| accesskit_macos | 0.27.3 | crates.io |
+| aeronet_steam | 0.22.0 | crates.io |
+| aeronet_tokio_runtime | 0.22.0 | crates.io |
+| aeronet_websocket | 0.22.0 | crates.io |
+| aeronet_webtransport | 0.22.0 | crates.io |
+| ahash | 0.8.17 | crates.io |
+| android-activity | 0.6.2 | crates.io |
+| android_log-sys | 0.3.2 | crates.io |
+| android_system_properties | 0.1.7 | crates.io |
+| anes | 0.1.6 | crates.io |
+| arboard | 3.7.0 | crates.io |
+| as-raw-xcb-connection | 1.0.1 | crates.io |
+| asn1-rs | 0.7.2 | crates.io |
+| asn1-rs-derive | 0.6.0 | crates.io |
+| avian2d | 0.8.0 | crates.io |
+| avian3d | 0.8.0 | crates.io |
+| avian_derive | 0.2.3 | crates.io |
+| base64 | 0.22.1 | crates.io |
+| bevy-steamworks | 0.17.0 | engine/bevy_steamworks |
+| bevy_android | 0.20.0-dev | engine/bevy/crates/bevy_android |
+| bevy_dev_tools | 0.20.0-dev | engine/bevy/crates/bevy_dev_tools |
+| bevy_dylib | 0.20.0-dev | engine/bevy/crates/bevy_dylib |
+| bevy_enhanced_input | 0.27.2 | crates.io |
+| bevy_enhanced_input_macros | 0.27.0 | crates.io |
+| bevy_feathers | 0.20.0-dev | engine/bevy/crates/bevy_feathers |
+| bevy_heavy | 0.6.0 | crates.io |
+| bevy_remote | 0.20.0-dev | engine/bevy/crates/bevy_remote |
+| bevy_transform_interpolation | 0.6.0 | crates.io |
+| block-buffer | 0.12.3 | crates.io |
+| cast | 0.3.0 | crates.io |
+| clap | 4.6.10 | crates.io |
+| clap_builder | 4.6.10 | crates.io |
+| clap_lex | 1.1.2 | crates.io |
+| cmake | 0.1.58 | crates.io |
+| core-foundation | 0.10.1 | crates.io |
+| core-foundation | 0.9.4 | crates.io |
+| core-foundation-sys | 0.8.7 | crates.io |
+| core-graphics | 0.23.2 | crates.io |
+| core-graphics-types | 0.1.3 | crates.io |
+| critical-section | 1.2.0 | crates.io |
+| crypto-common | 0.2.2 | crates.io |
+| data-url | 0.3.2 | crates.io |
+| der-parser | 10.0.0 | crates.io |
+| deranged | 0.5.9 | crates.io |
+| digest | 0.11.3 | crates.io |
+| dyn-clone | 1.0.20 | crates.io |
+| dyn-hash | 1.0.0 | crates.io |
+| embedded-io | 0.4.0 | crates.io |
+| embedded-io | 0.6.1 | crates.io |
+| enumn | 0.1.14 | crates.io |
+| errno | 0.3.15 | crates.io |
+| form_urlencoded | 1.2.3 | crates.io |
+| futures-executor | 0.3.34 | crates.io |
+| glam | 0.30.10 | crates.io |
+| glam | 0.31.1 | crates.io |
+| glam | 0.32.1 | crates.io |
+| glam | 0.34.4 | crates.io |
+| glam_matrix_extras | 0.4.0 | crates.io |
+| gloo-timers | 0.3.0 | crates.io |
+| heapless | 0.9.4 | crates.io |
+| hermit-abi | 0.5.3 | crates.io |
+| http | 1.6.0 | crates.io |
+| httparse | 1.10.1 | crates.io |
+| httpdate | 1.0.4 | crates.io |
+| hybrid-array | 0.4.16 | crates.io |
+| iana-time-zone | 0.1.65 | crates.io |
+| iana-time-zone-haiku | 0.1.2 | crates.io |
+| idna | 1.1.0 | crates.io |
+| jni | 0.22.5 | crates.io |
+| jni-macros | 0.22.5 | crates.io |
+| jni-sys | 0.3.1 | crates.io |
+| jni-sys | 0.4.1 | crates.io |
+| jni-sys-macros | 0.4.1 | crates.io |
+| js-sys | 0.3.108 | crates.io |
+| leafwing-input-manager | 0.22.0 | crates.io |
+| leafwing_input_manager_macros | 0.17.0 | crates.io |
+| lightyear_aeronet | 0.31.0 | engine/lightyear/crates/io/aeronet |
+| lightyear_avian2d | 0.31.0 | engine/lightyear/crates/integration/avian2d |
+| lightyear_avian3d | 0.31.0 | engine/lightyear/crates/integration/avian3d |
+| lightyear_deterministic_replication | 0.31.0 | engine/lightyear/crates/deterministic/deterministic_replication |
+| lightyear_inputs | 0.31.0 | engine/lightyear/crates/inputs/inputs |
+| lightyear_inputs_bei | 0.31.0 | engine/lightyear/crates/inputs/input_bei |
+| lightyear_inputs_leafwing | 0.31.0 | engine/lightyear/crates/inputs/inputs_leafwing |
+| lightyear_inputs_native | 0.31.0 | engine/lightyear/crates/inputs/inputs_native |
+| lightyear_metrics | 0.31.0 | engine/lightyear/crates/tools/metrics |
+| lightyear_p2p | 0.31.0 | engine/lightyear/crates/connection/p2p |
+| lightyear_raw_connection | 0.31.0 | engine/lightyear/crates/connection/raw_connection |
+| lightyear_steam | 0.31.0 | engine/lightyear/crates/connection/steam |
+| lightyear_tools | 0.31.0 | engine/lightyear/crates/tools/tools |
+| lightyear_web | 0.31.0 | engine/lightyear/crates/platform/web |
+| lightyear_websocket | 0.31.0 | engine/lightyear/crates/io/websocket |
+| lightyear_webtransport | 0.31.0 | engine/lightyear/crates/io/webtransport |
+| memfd | 0.6.6 | crates.io |
+| ndk | 0.9.0 | crates.io |
+| ndk-context | 0.1.1 | crates.io |
+| ndk-sys | 0.6.0+11769913 | crates.io |
+| num-conv | 0.2.2 | crates.io |
+| num-derive | 0.4.2 | crates.io |
+| obvhs | 0.4.0 | crates.io |
+| oid-registry | 0.8.1 | crates.io |
+| oneshot | 0.1.13 | crates.io |
+| openssl-probe | 0.2.2 | crates.io |
+| partition | 0.1.2 | crates.io |
+| paste | 1.0.15 | crates.io |
+| polycool | 0.4.0 | crates.io |
+| powerfmt | 0.2.1 | crates.io |
+| proc-macro-crate | 3.5.0 | crates.io |
+| proc-macro-error-attr3 | 3.2.0 | crates.io |
+| proc-macro-error3 | 3.2.0 | crates.io |
+| quinn | 0.11.12 | crates.io |
+| quinn-proto | 0.11.19 | crates.io |
+| quinn-udp | 0.5.16 | crates.io |
+| rand_pcg | 0.10.3 | crates.io |
+| rand_xoshiro | 0.8.2 | crates.io |
+| rapidhash | 4.5.1 | crates.io |
+| raw-window-metal | 1.1.0 | crates.io |
+| rcgen | 0.14.12 | crates.io |
+| regex | 1.13.2 | crates.io |
+| roxmltree | 0.21.3 | crates.io |
+| rustls-pki-types | 1.16.0 | crates.io |
+| security-framework | 3.7.0 | crates.io |
+| security-framework-sys | 2.17.0 | crates.io |
+| serde_arrays | 0.2.0 | crates.io |
+| sha1 | 0.11.0 | crates.io |
+| sha2 | 0.11.3 | crates.io |
+| siphasher | 1.0.6 | crates.io |
+| smol-hyper | 0.1.1 | crates.io |
+| socket2 | 0.6.7 | crates.io |
+| thiserror | 1.0.69 | crates.io |
+| thiserror-impl | 1.0.69 | crates.io |
+| time | 0.3.55 | crates.io |
+| time-core | 0.1.9 | crates.io |
+| time-macros | 0.2.32 | crates.io |
+| tokio-rustls | 0.26.6 | crates.io |
+| tracing-wasm | 0.2.1 | crates.io |
+| ttf-parser | 0.25.1 | crates.io |
+| tungstenite | 0.30.0 | crates.io |
+| url | 2.5.9 | crates.io |
+| wasm-bindgen | 0.2.131 | crates.io |
+| wasm-bindgen-futures | 0.4.81 | crates.io |
+| wasm-bindgen-macro | 0.2.131 | crates.io |
+| wasm-bindgen-macro-support | 0.2.131 | crates.io |
+| wasm-bindgen-shared | 0.2.131 | crates.io |
+| web-sys | 0.3.108 | crates.io |
+| web-task | 1.1.3 | crates.io |
+| wgpu-core-deps-apple | 31.0.1 | crates.io |
+| wgpu-core-deps-linux-android-bsd | 31.0.1 | crates.io |
+| wgpu-core-deps-wasm | 31.0.1 | crates.io |
+| windows-link | 0.100.0 | crates.io |
+| windows_aarch64_gnullvm | 0.52.6 | crates.io |
+| windows_aarch64_msvc | 0.52.6 | crates.io |
+| windows_i686_gnu | 0.52.6 | crates.io |
+| windows_i686_gnullvm | 0.52.6 | crates.io |
+| windows_i686_msvc | 0.52.6 | crates.io |
+| windows_x86_64_gnullvm | 0.52.6 | crates.io |
+| windows_x86_64_msvc | 0.52.6 | crates.io |
+| wl-clipboard-rs | 0.9.5 | crates.io |
+| wtransport | 0.7.2 | crates.io |
+| wtransport-proto | 0.7.2 | crates.io |
+| x11rb | 0.13.2 | crates.io |
+| x11rb-protocol | 0.13.2 | crates.io |
+| x509-parser | 0.18.1 | crates.io |
+| yasna | 0.6.0 | crates.io |
+
+#### MIT OR Apache-2.0 OR LGPL-2.1-or-later (2)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| r-efi | 5.3.0 | crates.io |
+| r-efi | 7.2.0 | crates.io |
+
+#### MIT OR Apache-2.0 OR Zlib (3)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| glow | 0.18.0 | crates.io |
+| lru-slab | 0.1.3 | crates.io |
+| xkeysym | 0.2.1 | crates.io |
+
+#### MIT/Apache-2.0 (19)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| asn1-rs-impl | 0.2.0 | crates.io |
+| bitflags | 1.3.2 | crates.io |
+| coreaudio-rs | 0.14.2 | crates.io |
+| criterion-plot | 0.5.0 | crates.io |
+| downcast-rs | 1.2.1 | crates.io |
+| foreign-types | 0.5.0 | crates.io |
+| foreign-types-macros | 0.2.4 | crates.io |
+| foreign-types-shared | 0.3.1 | crates.io |
+| generator | 0.8.17 | crates.io |
+| itertools | 0.10.5 | crates.io |
+| khronos-egl | 6.0.0 | crates.io |
+| minimal-lexical | 0.2.1 | crates.io |
+| plain | 0.2.3 | crates.io |
+| rusticata-macros | 4.1.0 | crates.io |
+| scoped-tls | 1.0.1 | crates.io |
+| send_wrapper | 0.6.0 | crates.io |
+| tikv-jemalloc-sys | 0.5.4+5.3.0-patched | crates.io |
+| tikv-jemallocator | 0.5.4 | crates.io |
+| winapi-i686-pc-windows-gnu | 0.4.0 | crates.io |
+
+#### MPL-2.0 (1)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| dyn-eq | 0.1.4 | crates.io |
+
+#### Unlicense/MIT (2)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| same-file | 1.0.6 | crates.io |
+| walkdir | 2.5.1 | crates.io |
+
+#### Zlib (3)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| nanorand | 0.6.1 | crates.io |
+| tracing-oslog | 0.3.0 | crates.io |
+| zlib-rs | 0.6.10 | crates.io |
+
+#### Zlib OR Apache-2.0 OR MIT (12)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| dispatch2 | 0.3.1 | crates.io |
+| objc2-app-kit | 0.3.2 | crates.io |
+| objc2-audio-toolbox | 0.3.2 | crates.io |
+| objc2-avf-audio | 0.3.2 | crates.io |
+| objc2-core-audio | 0.3.2 | crates.io |
+| objc2-core-audio-types | 0.3.2 | crates.io |
+| objc2-core-foundation | 0.3.2 | crates.io |
+| objc2-core-graphics | 0.3.2 | crates.io |
+| objc2-io-kit | 0.3.2 | crates.io |
+| objc2-io-surface | 0.3.2 | crates.io |
+| objc2-metal | 0.3.2 | crates.io |
+| objc2-quartz-core | 0.3.2 | crates.io |
+<!-- end:rust -->
+
+## Website packages
+
+Every package in [the website lockfile](website/package-lock.json). They are
+downloaded from npm and are not stored in this repository.
+
+<!-- begin:website -->
+432 packages.
+
+### 0BSD (2)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| tslib | 2.8.1 |  |
+| tslib | 2.9.1 | npm |
+
+### Apache-2.0 (38)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| @img/sharp-darwin-arm64 | 0.35.6 | npm |
+| @img/sharp-darwin-x64 | 0.35.6 | npm |
+| @img/sharp-freebsd-wasm32 | 0.35.6 | npm |
+| @img/sharp-linux-arm | 0.35.6 | npm |
+| @img/sharp-linux-arm64 | 0.35.6 | npm |
+| @img/sharp-linux-ppc64 | 0.35.6 | npm |
+| @img/sharp-linux-riscv64 | 0.35.6 | npm |
+| @img/sharp-linux-s390x | 0.35.6 | npm |
+| @img/sharp-linux-x64 | 0.35.6 | npm |
+| @img/sharp-linuxmusl-arm64 | 0.35.6 | npm |
+| @img/sharp-linuxmusl-x64 | 0.35.6 | npm |
+| @img/sharp-webcontainers-wasm32 | 0.35.6 | npm |
+| @typescript/typescript-aix-ppc64 | 7.1.2 | npm |
+| @typescript/typescript-android-arm64 | 7.1.2 | npm |
+| @typescript/typescript-darwin-arm64 | 7.1.2 | npm |
+| @typescript/typescript-darwin-x64 | 7.1.2 | npm |
+| @typescript/typescript-freebsd-arm64 | 7.1.2 | npm |
+| @typescript/typescript-freebsd-x64 | 7.1.2 | npm |
+| @typescript/typescript-linux-arm | 7.1.2 | npm |
+| @typescript/typescript-linux-arm64 | 7.1.2 | npm |
+| @typescript/typescript-linux-loong64 | 7.1.2 | npm |
+| @typescript/typescript-linux-mips64el | 7.1.2 | npm |
+| @typescript/typescript-linux-ppc64 | 7.1.2 | npm |
+| @typescript/typescript-linux-riscv64 | 7.1.2 | npm |
+| @typescript/typescript-linux-s390x | 7.1.2 | npm |
+| @typescript/typescript-linux-x64 | 7.1.2 | npm |
+| @typescript/typescript-netbsd-arm64 | 7.1.2 | npm |
+| @typescript/typescript-netbsd-x64 | 7.1.2 | npm |
+| @typescript/typescript-openbsd-arm64 | 7.1.2 | npm |
+| @typescript/typescript-openbsd-x64 | 7.1.2 | npm |
+| @typescript/typescript-sunos-x64 | 7.1.2 | npm |
+| @typescript/typescript-win32-arm64 | 7.1.2 | npm |
+| @typescript/typescript-win32-x64 | 7.1.2 | npm |
+| aria-query | 5.3.2 | npm |
+| axobject-query | 4.1.0 | npm |
+| detect-libc | 2.1.2 | npm |
+| sharp | 0.35.6 | npm |
+| typescript | 7.1.2 | npm |
+
+### Apache-2.0 AND LGPL-3.0-or-later (3)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| @img/sharp-win32-arm64 | 0.35.6 | npm |
+| @img/sharp-win32-ia32 | 0.35.6 | npm |
+| @img/sharp-win32-x64 | 0.35.6 | npm |
+
+### Apache-2.0 AND LGPL-3.0-or-later AND MIT (1)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| @img/sharp-wasm32 | 0.35.6 | npm |
+
+### BSD-2-Clause (8)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| css-select | 6.0.0 | npm |
+| css-what | 7.0.0 | npm |
+| domelementtype | 2.3.0 | npm |
+| domhandler | 5.0.3 | npm |
+| domutils | 3.2.2 | npm |
+| entities | 4.5.0 | npm |
+| http-cache-semantics | 4.3.0 | npm |
+| nth-check | 2.1.1 | npm |
+
+### BSD-3-Clause (3)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| diff | 9.0.0 | npm |
+| smol-toml | 1.9.1 | npm |
+| source-map-js | 1.3.0 | npm |
+
+### BlueOak-1.0.0 (5)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| common-ancestor-path | 2.0.0 | npm |
+| graceful-fs | 4.2.12 | npm |
+| lru-cache | 11.6.8 | npm |
+| sax | 1.6.1 | npm |
+| sax | 1.8.1 | npm |
+
+### CC0-1.0 (2)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| mdn-data | 2.0.28 | npm |
+| mdn-data | 2.27.1 | npm |
+
+### ISC (8)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| @ungap/structured-clone | 1.4.1 | npm |
+| anymatch | 3.1.3 | npm |
+| boolbase | 1.0.0 | npm |
+| github-slugger | 2.0.0 | npm |
+| piccolore | 0.1.3 | npm |
+| picocolors | 1.1.1 | npm |
+| semver | 7.8.6 | npm |
+| yaml | 2.9.1 | npm |
+
+### LGPL-3.0-or-later (10)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| @img/sharp-libvips-darwin-arm64 | 1.3.5 | npm |
+| @img/sharp-libvips-darwin-x64 | 1.3.5 | npm |
+| @img/sharp-libvips-linux-arm | 1.3.5 | npm |
+| @img/sharp-libvips-linux-arm64 | 1.3.5 | npm |
+| @img/sharp-libvips-linux-ppc64 | 1.3.5 | npm |
+| @img/sharp-libvips-linux-riscv64 | 1.3.5 | npm |
+| @img/sharp-libvips-linux-s390x | 1.3.5 | npm |
+| @img/sharp-libvips-linux-x64 | 1.3.5 | npm |
+| @img/sharp-libvips-linuxmusl-arm64 | 1.3.5 | npm |
+| @img/sharp-libvips-linuxmusl-x64 | 1.3.5 | npm |
+
+### MIT (341)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| @astrojs/compiler-binding | 0.6.0 | npm |
+| @astrojs/compiler-binding-android-arm64 | 0.6.0 | npm |
+| @astrojs/compiler-binding-darwin-arm64 | 0.6.0 | npm |
+| @astrojs/compiler-binding-darwin-x64 | 0.6.0 | npm |
+| @astrojs/compiler-binding-linux-arm64-gnu | 0.6.0 | npm |
+| @astrojs/compiler-binding-linux-arm64-musl | 0.6.0 | npm |
+| @astrojs/compiler-binding-linux-x64-gnu | 0.6.0 | npm |
+| @astrojs/compiler-binding-linux-x64-musl | 0.6.0 | npm |
+| @astrojs/compiler-binding-wasm32-wasi | 0.6.0 | npm |
+| @astrojs/compiler-binding-win32-arm64-msvc | 0.6.0 | npm |
+| @astrojs/compiler-binding-win32-x64-msvc | 0.6.0 | npm |
+| @astrojs/compiler-rs | 0.6.0 | npm |
+| @astrojs/internal-helpers | 0.13.3 | npm |
+| @astrojs/internal-helpers | 0.14.1 | npm |
+| @astrojs/markdown-satteri | 0.4.10 | npm |
+| @astrojs/markdown-satteri | 0.5.1 | npm |
+| @astrojs/mdx | 8.2.1 | npm |
+| @astrojs/prism | 4.1.2 | npm |
+| @astrojs/runtime | 0.1.5 | npm |
+| @astrojs/sitemap | 3.7.8 | npm |
+| @astrojs/starlight | 0.43.4 | npm |
+| @astrojs/telemetry | 3.4.2 | npm |
+| @astrojs/vite-plugin-astro | 0.1.8 | npm |
+| @babel/helper-string-parser | 7.29.20 | npm |
+| @babel/helper-validator-identifier | 7.29.20 | npm |
+| @babel/parser | 7.29.21 | npm |
+| @babel/types | 7.29.20 | npm |
+| @bruits/satteri-android-arm64 | 0.11.7 | npm |
+| @bruits/satteri-darwin-arm64 | 0.10.5 | npm |
+| @bruits/satteri-darwin-arm64 | 0.11.7 | npm |
+| @bruits/satteri-darwin-x64 | 0.10.5 | npm |
+| @bruits/satteri-darwin-x64 | 0.11.7 | npm |
+| @bruits/satteri-freebsd-x64 | 0.11.7 | npm |
+| @bruits/satteri-linux-arm64-gnu | 0.10.5 | npm |
+| @bruits/satteri-linux-arm64-gnu | 0.11.7 | npm |
+| @bruits/satteri-linux-arm64-musl | 0.10.5 | npm |
+| @bruits/satteri-linux-arm64-musl | 0.11.7 | npm |
+| @bruits/satteri-linux-x64-gnu | 0.10.5 | npm |
+| @bruits/satteri-linux-x64-gnu | 0.11.7 | npm |
+| @bruits/satteri-linux-x64-musl | 0.10.5 | npm |
+| @bruits/satteri-linux-x64-musl | 0.11.7 | npm |
+| @bruits/satteri-wasm32-wasi | 0.10.5 | npm |
+| @bruits/satteri-wasm32-wasi | 0.11.7 | npm |
+| @bruits/satteri-win32-arm64-msvc | 0.10.5 | npm |
+| @bruits/satteri-win32-arm64-msvc | 0.11.7 | npm |
+| @bruits/satteri-win32-x64-msvc | 0.10.5 | npm |
+| @bruits/satteri-win32-x64-msvc | 0.11.7 | npm |
+| @capsizecss/unpack | 4.0.1 | npm |
+| @clack/core | 1.6.0 | npm |
+| @clack/prompts | 1.9.0 | npm |
+| @ctrl/tinycolor | 4.3.2 | npm |
+| @emnapi/core | 1.11.1 | npm |
+| @emnapi/core | 1.11.3 |  |
+| @emnapi/core | 2.0.0-beta.3 | npm |
+| @emnapi/runtime | 1.11.1 | npm |
+| @emnapi/runtime | 1.11.3 |  |
+| @emnapi/runtime | 1.11.3 | npm |
+| @emnapi/runtime | 2.0.0-beta.3 | npm |
+| @emnapi/wasi-threads | 1.2.2 | npm |
+| @emnapi/wasi-threads | 1.2.3 |  |
+| @emnapi/wasi-threads | 2.2.0 | npm |
+| @expressive-code/core | 0.44.4 | npm |
+| @expressive-code/plugin-frames | 0.44.4 | npm |
+| @expressive-code/plugin-shiki | 0.44.4 | npm |
+| @expressive-code/plugin-text-markers | 0.44.4 | npm |
+| @img/colour | 1.1.0 | npm |
+| @jridgewell/gen-mapping | 0.3.13 | npm |
+| @jridgewell/remapping | 2.3.5 | npm |
+| @jridgewell/resolve-uri | 3.1.3 | npm |
+| @jridgewell/sourcemap-codec | 1.6.0 | npm |
+| @jridgewell/trace-mapping | 0.3.31 | npm |
+| @napi-rs/wasm-runtime | 1.2.2 |  |
+| @napi-rs/wasm-runtime | 1.3.1 | npm |
+| @oslojs/encoding | 1.1.0 | npm |
+| @oxc-project/types | 0.163.0 | npm |
+| @oxc-project/types | 0.164.0 | npm |
+| @pagefind/darwin-arm64 | 1.6.0 | npm |
+| @pagefind/darwin-x64 | 1.6.0 | npm |
+| @pagefind/default-ui | 1.6.0 | npm |
+| @pagefind/freebsd-x64 | 1.6.0 | npm |
+| @pagefind/linux-arm64 | 1.6.0 | npm |
+| @pagefind/linux-x64 | 1.6.0 | npm |
+| @pagefind/windows-arm64 | 1.6.0 | npm |
+| @pagefind/windows-x64 | 1.6.0 | npm |
+| @rolldown/binding-android-arm-eabi | 1.5.1 | npm |
+| @rolldown/binding-android-arm-eabi | 1.6.0 | npm |
+| @rolldown/binding-android-arm64 | 1.5.1 | npm |
+| @rolldown/binding-android-arm64 | 1.6.0 | npm |
+| @rolldown/binding-darwin-arm64 | 1.5.1 | npm |
+| @rolldown/binding-darwin-arm64 | 1.6.0 | npm |
+| @rolldown/binding-darwin-x64 | 1.5.1 | npm |
+| @rolldown/binding-darwin-x64 | 1.6.0 | npm |
+| @rolldown/binding-freebsd-x64 | 1.5.1 | npm |
+| @rolldown/binding-freebsd-x64 | 1.6.0 | npm |
+| @rolldown/binding-linux-arm-gnueabihf | 1.5.1 | npm |
+| @rolldown/binding-linux-arm-gnueabihf | 1.6.0 | npm |
+| @rolldown/binding-linux-arm64-gnu | 1.5.1 | npm |
+| @rolldown/binding-linux-arm64-gnu | 1.6.0 | npm |
+| @rolldown/binding-linux-arm64-musl | 1.5.1 | npm |
+| @rolldown/binding-linux-arm64-musl | 1.6.0 | npm |
+| @rolldown/binding-linux-ppc64-gnu | 1.5.1 | npm |
+| @rolldown/binding-linux-ppc64-gnu | 1.6.0 | npm |
+| @rolldown/binding-linux-s390x-gnu | 1.5.1 | npm |
+| @rolldown/binding-linux-s390x-gnu | 1.6.0 | npm |
+| @rolldown/binding-linux-x64-gnu | 1.5.1 | npm |
+| @rolldown/binding-linux-x64-gnu | 1.6.0 | npm |
+| @rolldown/binding-linux-x64-musl | 1.5.1 | npm |
+| @rolldown/binding-linux-x64-musl | 1.6.0 | npm |
+| @rolldown/binding-openharmony-arm64 | 1.5.1 | npm |
+| @rolldown/binding-openharmony-arm64 | 1.6.0 | npm |
+| @rolldown/binding-wasm32-wasi | 1.5.1 | npm |
+| @rolldown/binding-wasm32-wasi | 1.6.0 | npm |
+| @rolldown/binding-win32-arm64-msvc | 1.5.1 | npm |
+| @rolldown/binding-win32-arm64-msvc | 1.6.0 | npm |
+| @rolldown/binding-win32-x64-msvc | 1.5.1 | npm |
+| @rolldown/binding-win32-x64-msvc | 1.6.0 | npm |
+| @rolldown/pluginutils | 1.1.2 | npm |
+| @shikijs/core | 4.8.2 | npm |
+| @shikijs/engine-javascript | 4.8.2 | npm |
+| @shikijs/engine-oniguruma | 4.8.2 | npm |
+| @shikijs/langs | 4.8.2 | npm |
+| @shikijs/primitive | 4.8.2 | npm |
+| @shikijs/themes | 4.8.2 | npm |
+| @shikijs/types | 4.8.2 | npm |
+| @shikijs/vscode-textmate | 10.1.0 | npm |
+| @tailwindcss/node | 4.3.5 | npm |
+| @tailwindcss/oxide | 4.3.5 | npm |
+| @tailwindcss/oxide-android-arm64 | 4.3.5 | npm |
+| @tailwindcss/oxide-darwin-arm64 | 4.3.5 | npm |
+| @tailwindcss/oxide-darwin-x64 | 4.3.5 | npm |
+| @tailwindcss/oxide-freebsd-x64 | 4.3.5 | npm |
+| @tailwindcss/oxide-linux-arm-gnueabihf | 4.3.5 | npm |
+| @tailwindcss/oxide-linux-arm64-gnu | 4.3.5 | npm |
+| @tailwindcss/oxide-linux-arm64-musl | 4.3.5 | npm |
+| @tailwindcss/oxide-linux-x64-gnu | 4.3.5 | npm |
+| @tailwindcss/oxide-linux-x64-musl | 4.3.5 | npm |
+| @tailwindcss/oxide-wasm32-wasi | 4.3.5 | npm |
+| @tailwindcss/oxide-win32-arm64-msvc | 4.3.5 | npm |
+| @tailwindcss/oxide-win32-x64-msvc | 4.3.5 | npm |
+| @tailwindcss/vite | 4.3.5 | npm |
+| @tybys/wasm-util | 0.10.3 |  |
+| @tybys/wasm-util | 0.11.3 | npm |
+| @types/debug | 4.1.13 | npm |
+| @types/estree | 1.0.11 | npm |
+| @types/estree-jsx | 1.0.5 | npm |
+| @types/hast | 3.0.5 | npm |
+| @types/mdast | 4.0.4 | npm |
+| @types/ms | 2.1.0 | npm |
+| @types/nlcst | 2.0.3 | npm |
+| @types/node | 26.6.12 | npm |
+| @types/sax | 1.2.7 | npm |
+| @types/unist | 2.0.11 | npm |
+| @types/unist | 3.0.3 | npm |
+| am-i-vibing | 0.5.0 | npm |
+| astro | 7.5.3 | npm |
+| astro-expressive-code | 0.44.4 | npm |
+| bail | 2.0.2 | npm |
+| bcp-47 | 2.1.2 | npm |
+| bcp-47-match | 2.0.3 | npm |
+| ccount | 2.0.1 | npm |
+| character-entities | 2.0.2 | npm |
+| character-entities-html4 | 2.1.0 | npm |
+| character-entities-legacy | 3.0.0 | npm |
+| character-reference-invalid | 2.0.1 | npm |
+| chokidar | 5.0.0 | npm |
+| ci-info | 4.5.0 | npm |
+| clsx | 2.1.1 | npm |
+| comma-separated-tokens | 2.0.3 | npm |
+| commander | 11.1.0 | npm |
+| cookie | 2.0.2 | npm |
+| cookie-es | 1.2.3 | npm |
+| crossws | 0.3.5 | npm |
+| css-selector-parser | 3.3.0 | npm |
+| css-tree | 2.2.1 | npm |
+| css-tree | 3.2.1 | npm |
+| csso | 5.0.5 | npm |
+| debug | 4.4.3 | npm |
+| decode-named-character-reference | 1.3.0 | npm |
+| defu | 6.1.7 | npm |
+| dequal | 2.0.3 | npm |
+| destr | 2.0.5 | npm |
+| devalue | 6.0.4 | npm |
+| devlop | 1.1.0 | npm |
+| direction | 2.0.1 | npm |
+| dom-serializer | 2.0.0 | npm |
+| dset | 3.1.4 | npm |
+| enhanced-resolve | 5.27.3 | npm |
+| es-module-lexer | 3.0.6 | npm |
+| esrap | 2.4.2 | npm |
+| expressive-code | 0.44.4 | npm |
+| extend | 3.0.2 | npm |
+| fast-string-truncated-width | 3.0.3 | npm |
+| fast-string-width | 3.0.2 | npm |
+| fast-wrap-ansi | 0.2.4 | npm |
+| fdir | 6.5.0 | npm |
+| flattie | 1.1.1 | npm |
+| fnv1a-64 | 0.1.2 | npm |
+| fontace | 0.4.1 | npm |
+| fontkitten | 1.0.3 | npm |
+| fsevents | 2.3.3 | npm |
+| get-tsconfig | 5.0.0-beta.7 | npm |
+| h3 | 1.15.11 | npm |
+| hast-util-embedded | 3.0.0 | npm |
+| hast-util-format | 1.1.0 | npm |
+| hast-util-has-property | 3.0.0 | npm |
+| hast-util-is-body-ok-link | 3.0.1 | npm |
+| hast-util-is-element | 3.0.0 | npm |
+| hast-util-minify-whitespace | 1.0.1 | npm |
+| hast-util-parse-selector | 4.0.0 | npm |
+| hast-util-phrasing | 3.0.1 | npm |
+| hast-util-select | 6.0.5 | npm |
+| hast-util-to-html | 9.0.7 | npm |
+| hast-util-to-string | 3.0.1 | npm |
+| hast-util-to-text | 4.0.5 | npm |
+| hast-util-whitespace | 3.0.0 | npm |
+| hastscript | 9.0.3 | npm |
+| html-escaper | 3.0.3 | npm |
+| html-void-elements | 3.0.0 | npm |
+| html-whitespace-sensitive-tag-names | 3.0.1 | npm |
+| i18next | 27.2.17 | npm |
+| iron-webcrypto | 1.2.1 | npm |
+| is-alphabetical | 2.0.1 | npm |
+| is-alphanumerical | 2.0.1 | npm |
+| is-decimal | 2.0.1 | npm |
+| is-docker | 4.0.0 | npm |
+| is-hexadecimal | 2.0.1 | npm |
+| is-plain-obj | 4.1.0 | npm |
+| jiti | 2.7.0 | npm |
+| jsonc-parser | 3.3.1 | npm |
+| klona | 2.0.6 | npm |
+| longest-streak | 3.1.0 | npm |
+| magic-string | 1.5.3 | npm |
+| magicast | 0.5.5 | npm |
+| mdast-util-directive | 3.2.1 | npm |
+| mdast-util-from-markdown | 2.1.0 | npm |
+| mdast-util-phrasing | 4.1.0 | npm |
+| mdast-util-to-hast | 13.2.2 | npm |
+| mdast-util-to-markdown | 2.2.6 | npm |
+| mdast-util-to-string | 4.0.0 | npm |
+| micromark | 4.0.3 | npm |
+| micromark-core-commonmark | 2.0.4 | npm |
+| micromark-extension-directive | 4.0.0 | npm |
+| micromark-factory-destination | 2.0.1 | npm |
+| micromark-factory-label | 2.0.1 | npm |
+| micromark-factory-space | 2.1.0 | npm |
+| micromark-factory-title | 2.0.1 | npm |
+| micromark-factory-whitespace | 2.0.1 | npm |
+| micromark-util-character | 2.1.1 | npm |
+| micromark-util-chunked | 2.0.1 | npm |
+| micromark-util-classify-character | 2.0.1 | npm |
+| micromark-util-combine-extensions | 2.0.1 | npm |
+| micromark-util-decode-numeric-character-reference | 2.0.2 | npm |
+| micromark-util-decode-string | 2.0.1 | npm |
+| micromark-util-edit-map | 1.0.0 | npm |
+| micromark-util-encode | 2.0.1 | npm |
+| micromark-util-html-tag-name | 2.0.1 | npm |
+| micromark-util-normalize-identifier | 2.0.1 | npm |
+| micromark-util-resolve-all | 2.0.1 | npm |
+| micromark-util-sanitize-uri | 2.0.1 | npm |
+| micromark-util-subtokenize | 2.1.0 | npm |
+| micromark-util-symbol | 2.0.1 | npm |
+| micromark-util-types | 2.0.3 | npm |
+| mri | 1.2.0 | npm |
+| mrmime | 2.0.1 | npm |
+| ms | 2.1.3 | npm |
+| nanoid | 3.3.20 | npm |
+| napi-windows-process-start-time | 0.1.0 | npm |
+| neotraverse | 1.0.2 | npm |
+| nlcst-to-string | 4.0.0 | npm |
+| node-fetch-native | 1.6.7 | npm |
+| node-mock-http | 1.0.5 | npm |
+| normalize-path | 3.0.0 | npm |
+| obug | 3.0.0 | npm |
+| ofetch | 1.5.1 | npm |
+| oniguruma-parser | 0.12.2 | npm |
+| oniguruma-to-es | 4.3.6 | npm |
+| p-limit | 7.3.3 | npm |
+| p-queue | 10.0.0 | npm |
+| package-manager-detector | 1.10.0 | npm |
+| pagefind | 1.6.0 | npm |
+| parse-entities | 4.0.2 | npm |
+| picomatch | 2.3.2 | npm |
+| picomatch | 4.0.7 | npm |
+| postcss | 8.5.35 | npm |
+| postcss-nested | 7.0.2 | npm |
+| postcss-selector-parser | 7.2.1 | npm |
+| prismjs | 1.30.0 | npm |
+| process-ancestry | 0.1.0 | npm |
+| property-information | 7.2.0 | npm |
+| radix3 | 1.1.2 | npm |
+| readdirp | 5.1.1 | npm |
+| regex | 6.1.0 | npm |
+| regex-recursion | 6.0.2 | npm |
+| regex-utilities | 2.3.0 | npm |
+| rehype-expressive-code | 0.44.4 | npm |
+| remark-directive | 4.0.0 | npm |
+| resolve-pkg-maps | 1.0.0 | npm |
+| retext-smartypants | 6.2.0 | npm |
+| rolldown | 1.5.1 | npm |
+| rolldown | 1.6.0 | npm |
+| satteri | 0.10.5 | npm |
+| satteri | 0.11.7 | npm |
+| shiki | 4.8.2 | npm |
+| sisteransi | 2.0.1 | npm |
+| sitemap | 10.0.0 | npm |
+| space-separated-tokens | 2.0.2 | npm |
+| stringify-entities | 4.0.5 | npm |
+| svgo | 4.1.0 | npm |
+| tailwindcss | 4.3.5 | npm |
+| tapable | 2.3.6 | npm |
+| tiny-inflate | 1.0.3 | npm |
+| tinyclip | 1.0.4 | npm |
+| tinyexec | 1.6.0 | npm |
+| tinyglobby | 0.2.17 | npm |
+| tinyps | 0.5.2 | npm |
+| trim-lines | 3.0.1 | npm |
+| trough | 2.2.0 | npm |
+| ufo | 1.6.4 | npm |
+| ultrahtml | 1.7.0 | npm |
+| uncrypto | 0.1.3 | npm |
+| undici | 8.14.1 | npm |
+| undici-types | 8.9.0 | npm |
+| unified | 11.0.5 | npm |
+| unifont | 1.1.0 | npm |
+| unist-util-is | 6.0.1 | npm |
+| unist-util-position | 5.0.0 | npm |
+| unist-util-stringify-position | 4.0.0 | npm |
+| unist-util-visit | 5.2.0 | npm |
+| unist-util-visit-parents | 6.1.0 | npm |
+| unstorage | 1.17.6 | npm |
+| url-extras | 0.1.0 | npm |
+| util-deprecate | 1.0.2 | npm |
+| verkit | 0.5.0 | npm |
+| vfile | 6.0.3 | npm |
+| vfile-message | 4.0.4 | npm |
+| vite | 8.4.6 | npm |
+| vitefu | 1.1.4 | npm |
+| xxhash-wasm | 1.1.0 | npm |
+| yocto-queue | 1.2.2 | npm |
+| zod | 4.6.7 | npm |
+| zwitch | 2.0.4 | npm |
+
+### MPL-2.0 (12)
+
+| Name | Version | Source |
+| --- | --- | --- |
+| lightningcss | 1.33.0 | npm |
+| lightningcss-android-arm64 | 1.33.0 | npm |
+| lightningcss-darwin-arm64 | 1.33.0 | npm |
+| lightningcss-darwin-x64 | 1.33.0 | npm |
+| lightningcss-freebsd-x64 | 1.33.0 | npm |
+| lightningcss-linux-arm-gnueabihf | 1.33.0 | npm |
+| lightningcss-linux-arm64-gnu | 1.33.0 | npm |
+| lightningcss-linux-arm64-musl | 1.33.0 | npm |
+| lightningcss-linux-x64-gnu | 1.33.0 | npm |
+| lightningcss-linux-x64-musl | 1.33.0 | npm |
+| lightningcss-win32-arm64-msvc | 1.33.0 | npm |
+| lightningcss-win32-x64-msvc | 1.33.0 | npm |
+<!-- end:website -->
+
+## Open items
+
+These need an answer before a release, and some before the source is public.
+Nothing was removed.
+
+1. **Assets with no license statement in this repository.** The
+   `FiraSans-Bold.ttf` copies, `rapier/src_testbed/Inconsolata.otf`,
+   `rapier/assets/3d/agility_cassie`, the `.obj` models in `rapier/assets/3d`,
+   the three physics engine wasm files under `rapier/website/static`, and
+   every file under `bevy/assets` that neither Bevy's credits nor a file beside
+   it covers, including most glTF models, the `sounds` other than the two
+   credited, and many textures.
+2. **Bevy logos** under `bevy/assets/branding` are upstream's marks. A code
+   license grants no trademark right.
+3. **Test key.** `engine/lightyear/certificates/key.pem` is an upstream private
+   test key and becomes public with the repository.
+4. **Copyleft.** MPL-2.0: the Rust packages `option-ext` and `dyn-eq`, both in
+   the Windows build, and `lightningcss` in the website tools.
+   LGPL-3.0-or-later: the `@img/sharp-libvips-*`, `@img/sharp-win32-*` and
+   `@img/sharp-wasm32` packages used while building the website. None is stored
+   here. Shipping them brings their source obligations.
+5. **WASI SDK 29.0** ships no license file. The texts for WASI libc, libc++ and
+   compiler-rt are not collected.
+6. **C3** ships no license file in its download.
+7. **EGP-Wasm** is an earlier project by the WRECKSHOP owner. The adapters taken
+   from it are published here under the WRECKSHOP licenses.
+8. **Host binaries.** A distributed build needs
+   [rust-crates.txt](LICENSES/third-party/rust-crates.txt), the engine licenses
+   and the notices of any native library inside a crate. A distributed website
+   needs the texts of the npm code it includes, which are not collected here.
+9. **Crates without a license file.** Some crates.io packages ship only a
+    license name. [rust-crates.txt](LICENSES/third-party/rust-crates.txt) lists
+    them at the top. Their copyright lines and texts are not collected.

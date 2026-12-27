@@ -23,13 +23,13 @@ No question is open.
 | D-09 | 27 December 2026 | Launch may ship the pinned Bevy revision, development snapshot or not. Freeze it before launch. Review engine updates about every quarter. | [Upstreams](../upstreams.md) |
 | D-10 | 27 December 2026 | Build Windows with LLVM. Depend on neither the Microsoft toolchain nor GNU. The target is `x86_64-pc-windows-gnullvm`. This is a switch, not a trial. Remove the GNU target in the same change and keep no fallback. | [Native integration](libraries.md#native-integration) |
 | D-11 | 27 December 2026 | Use `addons/`, `experiences/`, `content/` and `editor-tools/`. There is no `modes/` folder. A game mode lives in `experiences/`. | [Package layout](../design.md#package-layout) |
-| D-12 | 27 December 2026 | Local builds and checks come first. Hosted GitHub builds may run on the private repository as an extra check. | [Build readiness](audit.md#build-readiness) |
-| D-13 | 27 December 2026 | Keep release builds in private GitHub releases with a copy on a second drive. | [Build readiness](audit.md#build-readiness) |
+| D-12 | 27 December 2026 | Local builds and checks come first. Hosted GitHub builds may run as an extra check. | [Build readiness](audit.md#build-readiness) |
+| D-13 | 27 December 2026 | Keep unreleased builds in draft GitHub releases, visible only to maintainers, with a copy on a second drive. | [Build readiness](audit.md#build-readiness) |
 | D-14 | 27 December 2026 | C# has no 2 MiB requirement or target. Measure and report its real memory use. | [Performance](acceptance.md#performance-method) |
 | D-15 | 27 December 2026 | Use `wreck_` everywhere and drop `egp_`, including in the existing movement code and all eleven examples. The version 2 record layout and behavior stay the same. | [ABI](abi.md) |
 | D-16 | 27 December 2026 | Launch in English with every string ready for translation. | [Localization](packages.md#localization) |
 | D-17 | 27 December 2026 | No split-screen. One local player per client. | [World services](runtime.md#world-services) |
 | D-18 | 27 December 2026 | GPUI Community Edition is the editor UI, with no fallback. Fix whatever EDIT-01 finds until it passes. | [First viewport](editor.md#first-viewport) |
 | D-19 | 27 December 2026 | Ratings are 13+, 16+ and 18+. Creators rate their own work, moderators can correct a rating and players enter a birth date. | [Age ratings](packages.md#age-ratings) |
-| D-20 | 27 December 2026 | Open the SDK, examples and editor first, then most of the platform by 1.0. Private anti-cheat tuning and server secrets stay closed. Zachary picks the license before anything is published. | [Fair play](core.md#fair-play) |
+| D-20 | 27 December 2026 | The repository is public. The SDK, addons, experiences, tools, guides and other work are open source under MIT or Apache 2.0. The game and editor are source available under PolyForm Shield 1.0.0: people may read, change and contribute, but not repackage or sell a competing copy. Private anti-cheat tuning and server secrets never enter the repository. | [Licenses](../../LICENSE.md) |
 | D-21 | 27 December 2026 | Build one implementation of each thing and make it work. Remove what it replaces in the same change. Keep no second option, alias or fallback path. A stage is finished only when it is completely done. | [Selection order](libraries.md#selection-order) |

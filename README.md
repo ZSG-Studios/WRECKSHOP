@@ -118,3 +118,11 @@ Live guest execution, package distribution and multiplayer sessions remain
 separate integration work.
 
 Use `.\tools\xmake.ps1 run` to launch the host. It selects Vulkan through Bevy, registers Rapier 2D and 3D and loads Lightyear's client and server plugins. Startup opens no network connection. Running addons inside a live game is still planned.
+
+## Licenses
+
+The SDK, addons, experiences and tools are open source under MIT or Apache 2.0.
+The game and editor are source available under PolyForm Shield 1.0.0. You can
+read, change and improve them, but not repackage them as a competing product.
+See [LICENSE.md](LICENSE.md), the [third-party notices](THIRD-PARTY-NOTICES.md)
+and [how to contribute](CONTRIBUTING.md).

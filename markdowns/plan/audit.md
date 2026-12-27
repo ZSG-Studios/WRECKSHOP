@@ -284,11 +284,11 @@ graphics remain unverified.
 ### CI and retained candidates
 
 [D-12](decisions.md): local builds and checks come first and supply the required
-evidence. Hosted GitHub builds may run on the private repository as an extra
+evidence. Hosted GitHub builds may run as an extra
 check. A hosted pass never replaces a local result. A check that compares local
 and hosted results stays open until both exist.
 
-[D-13](decisions.md): keep release builds in private GitHub releases with a copy
+[D-13](decisions.md): keep unreleased builds in draft GitHub releases with a copy
 on a second drive. Before N4 and REL-01, Tooling & Builds preserves each
 candidate outside rolling `.data/` outputs through a planned Xmake task. Its
 manifest holds file hashes, source and lock identities, resolved tools, target,

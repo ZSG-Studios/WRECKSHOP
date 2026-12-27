@@ -1,3 +1,4 @@
+// Modified by WRECKSHOP. See markdowns/upstreams.md for the local changes.
 use crate::pipeline::{CollisionEvent, ContactForceEvent};
 use crate::prelude::*;
 use crate::reflect::{IntegrationParametersWrapper, JointAxisWrapper, SpringCoefficientsWrapper};

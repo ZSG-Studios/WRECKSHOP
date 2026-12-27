@@ -97,7 +97,7 @@ The [decisions](decisions.md) record every answer and the section that applies i
 
 ## Where work belongs
 
-Keep one private WRECKSHOP repository and use the [Git handoff](../team.md#git-handoff)
+Keep one public WRECKSHOP repository and use the [Git handoff](../team.md#git-handoff)
 at accepted milestones. GitHub tracks the vendored engines and local patches
 with the rest of the source. Public guides are built separately from internal
 planning. Publishing a site requires its own release decision.

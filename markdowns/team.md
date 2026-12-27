@@ -48,7 +48,7 @@ work begins, including shared manifests, lockfiles and host registration.
 
 ## Git handoff
 
-Use the single private WRECKSHOP repository for the platform, engine subtrees,
+Use the single public WRECKSHOP repository for the platform, engine subtrees,
 editor, addons, experiences, SDK, tooling, guides and website. The ignored
 `old/` archive and `.data/` stay local. The six upstream remotes are for
 source review. Keep local engine patches in separate WRECKSHOP commits.
@@ -61,7 +61,7 @@ an accepted milestone or final handoff. No timer or background job is needed.
 2. Review the diff, stage explicit paths and run `git diff --cached --check`.
    Preserve other writers' edits and commits. Stop on overlapping ownership.
 3. Commit one coherent change at a time. For an authorized sync, verify the
-   private origin, fetch its main branch and check for divergence. Push only
+   WRECKSHOP origin, fetch its main branch and check for divergence. Push only
    the agreed branch by fast-forward. Stop on divergence or a rejected push.
 4. Compare the GitHub branch head with the local commit and record both in
    the local handoff. Release the index. Report any unpushed work separately.
