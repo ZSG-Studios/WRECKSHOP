@@ -10,6 +10,7 @@ param(
     [switch] $Offline,
     [switch] $Rebuild,
     [switch] $Steam,
+    [switch] $EngineTests,
     [ValidateRange(1,2147483647)]
     [int] $KeepRuns = 5,
     [ValidateLength(1,40)]
@@ -22,6 +23,7 @@ if ($Command -in 'setup','doctor','list' -and
     ($PSBoundParameters.ContainsKey('KeepRuns') -or $PSBoundParameters.ContainsKey('RunLabel'))) {
     throw '-KeepRuns and -RunLabel apply to build, test, addons, check, check-addon, website, layout, consumers, consumers-built, target, abi, world or startup.'
 }
+if ($EngineTests -and $Command -ne 'setup') { throw '-EngineTests applies to setup.' }
 $launcherInvocation = @('tools/wreckshop.ps1', $Command)
 if ($Steam) {
     if ($Command -notin 'build','test') { throw '-Steam applies to build or test.' }
@@ -50,7 +52,7 @@ if ($Command -eq 'stale' -and ($Language -or $Offline -or $Rebuild -or $Steam)) 
 if ($Language -and $Command -notin 'list','addons','check') { throw '-Language applies to list, addons or check.' }
 if ($Rebuild -and $Command -notin 'addons','check') { throw '-Rebuild applies to addons or check.' }
 if ($Command -eq 'setup') {
-    & "$PSScriptRoot/windows/setup.ps1" -Offline:$Offline
+    & "$PSScriptRoot/windows/setup.ps1" -Offline:$Offline -EngineTests:$EngineTests
     return
 }
 . "$PSScriptRoot/workspace.ps1"
@@ -92,7 +94,10 @@ if ($Command -eq 'stale') {
 if ($Command -eq 'doctor') {
     Invoke-InWorkspace {
         $findings = @(Get-ToolchainFindings)
-        if ($findings) { throw "$($findings -join "`n")`nRun setup." }
+        if ($findings) {
+            $option = if ((Get-InstalledRustPins) -ceq (Get-RustPins -EngineTests)) { ' --engine-tests' }
+            throw "$($findings -join "`n")`nRun setup$option."
+        }
         Invoke-Compiler "$rust/bin/rustc.exe" --version
         Invoke-LoggedCargo '--version'
         Invoke-Compiler "$($paths.wasi)/bin/clang.exe" --version

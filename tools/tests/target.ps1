@@ -107,6 +107,12 @@ function Get-RefusedConfigs([string] $Copy, [string] $Tree = "$Copy/main/.data/t
         ForEach-Object { $_.Substring($top.Length + 1).Replace('\', '/') }
 }
 
+function Edit-File([string] $Path, [string] $Old, [string] $New) {
+    $text = [IO.File]::ReadAllText($Path)
+    if (!$text.Contains($Old)) { throw "$Path lacks $Old" }
+    [IO.File]::WriteAllText($Path, $text.Replace($Old, $New))
+}
+
 function Add-File([string] $Path, [string] $Text = '') {
     [void][IO.Directory]::CreateDirectory((Split-Path -Parent $Path))
     [IO.File]::WriteAllText($Path, $Text)
@@ -138,6 +144,35 @@ function Add-Toolchain([string] $Copy) {
 function New-Toolchain([string] $Copy) {
     Edit-CargoStart $Copy 'cargo started'
     Add-Toolchain $Copy
+}
+
+# A copy whose setup runs for real, except that an archive only prints what was asked for and leaves its probe.
+function New-Setup([string] $Copy) {
+    Edit-Tooling "$Copy/tree" 'tools/cargo.ps1' 'throw' 'throw'
+    Add-Content -LiteralPath "$Copy/tree/tools/windows/toolchain.ps1" -Value @'
+
+$realArchive = ${function:Install-ToolArchive}
+function Install-ToolArchive($Name, $Url, $Hash, $Destination, $Probe, $Strip, $Member, $FileName, $Size) {
+    if ($env:WRECK_REAL_ARCHIVE -and $Name -like "*$env:WRECK_REAL_ARCHIVE") { & $realArchive @PSBoundParameters; return }
+    [Console]::WriteLine("$Name $Url $Size $Hash")
+    $file = "$Destination/$($Probe.Replace('*', '0'))"
+    [void][IO.Directory]::CreateDirectory((Split-Path -Parent $file))
+    [IO.File]::WriteAllText($file, $Name)
+}
+function Install-ToolPackage { }
+function New-ImportLibrary { }
+function Invoke-Compiler { [IO.File]::WriteAllText($args[-1], '') }
+'@
+    # The workspace clears settings it does not know, so let this one through in the copy.
+    Edit-File "$Copy/tree/tools/workspace.ps1" 'CARGO_BUILD_JOBS|' 'WRECK_REAL_ARCHIVE|CARGO_BUILD_JOBS|'
+}
+
+# The archives that setup asked for, then the message if it stopped. -Real reads one archive for real.
+function Invoke-Setup([string] $Copy, [string] $Options, [string] $Real) {
+    pwsh -NoProfile -Command "`$env:WRECK_REAL_ARCHIVE = '$Real'
+        try { & '$Copy/tree/tools/wreckshop.ps1' setup -Offline $Options *>&1 | Where-Object { `$_ -like 'refused*' } } catch { `$_.Exception.Message }" |
+        # Setup's reason for replacing a folder is not an archive.
+        Where-Object { $_ -notlike 'missing folder *' -and $_ -notlike '* was installed from other pins' }
 }
 
 # What tools/cargo.ps1 in the copy says to each command line.
@@ -329,6 +364,47 @@ $sourceCases = [ordered]@{
         $failure = try { Install-ToolFolder $copy 'other' { throw 'stopped' } 6>$null } catch { $_.Exception.Message }
         Assert-Findings $failure 'stopped'
         Assert-Findings (Compare-ToolRecord $copy 'pins') @() }
+
+    'setup-engine-tests' = { param($copy)
+        New-Setup $copy
+        $rustNames = 'cargo', 'rustc', 'rustfmt', 'rust-std', 'rust-mingw', 'wasm-std'
+        # Copied by hand from the reviewed download list.
+        $source = 'https://static.rust-lang.org/dist/2026-12-24/rust-std-1.101.0'
+        $engine = @(
+            "wasm32-wasip1 $source-wasm32-wasip1.tar.xz 24772452 1c3f2ed2d67298a7eb30cda94c782005558855d56c8ef64990301a656f4bce62"
+            "wasm32-wasip2 $source-wasm32-wasip2.tar.xz 25608180 770077f904cdcb0b10b07d5906c892547c220b540695f5a5563263e24de94c50"
+            "wasm32-wasip3 $source-wasm32-wasip3.tar.xz 25760224 360b82c4ca8b01a3b9f54173fbb87a9ea004eca0ac9ad0ba65b19f877b6704bf")
+        $plain = @(Invoke-Setup $copy)
+        Assert-Findings @($plain | ForEach-Object { $_.Split(' ')[0] }) $rustNames
+        if ("$plain" -match 'wasip') { throw 'Plain setup names the engine test libraries.' }
+        Assert-Findings (Invoke-Setup $copy) @()
+        $both = @(Invoke-Setup $copy '-EngineTests')
+        Assert-Findings @($both | Where-Object { $_ -match 'wasip' }) $engine
+        Assert-Findings @($both | Where-Object { $_ -notmatch 'wasip' } | ForEach-Object { $_.Split(' ')[0] }) $rustNames
+        # Neither form installs an intact folder again, and plain setup keeps the extra libraries.
+        Assert-Findings (Invoke-Setup $copy '-EngineTests') @()
+        Assert-Findings (Invoke-Setup $copy) @()
+        $doctor = { @(pwsh -NoProfile -Command "try { & '$copy/tree/tools/wreckshop.ps1' doctor } catch { `$_.Exception.Message }") -join "`n" -split "`r?`n" |
+            Where-Object { $_ -notlike 'missing folder *' } | ForEach-Object { $_ -replace '(?<= file ).*/tools/rust/[^/]+/' } }
+        Assert-Findings (& $doctor) 'Run setup --engine-tests.'
+        $library = (Get-Item -Path "$copy/tree/.data/tools/rust/*/lib/rustlib/wasm32-wasip2/lib/libcore-*.rlib").FullName
+        [IO.File]::WriteAllText($library, 'changed')
+        Assert-Findings (& $doctor) 'changed file lib/rustlib/wasm32-wasip2/lib/libcore-0.rlib', 'Run setup --engine-tests.' }
+    'setup-engine-tests-refused' = { param($copy)
+        New-Setup $copy
+        [void]@(Invoke-Setup $copy)
+        $archive = "$copy/tree/.data/cache/downloads/rust-std-1.101.0-wasm32-wasip1.tar.xz"
+        [void][IO.Directory]::CreateDirectory((Split-Path -Parent $archive))
+        # The real installer reads this one archive. It has the right size, then a wrong one with the right hash.
+        $file = [IO.File]::Create($archive); $file.SetLength(24772452); $file.Dispose()
+        $answer = @(Invoke-Setup $copy '-EngineTests' wasip1)[-1]
+        if ($answer -cnotlike 'Checksum mismatch for cached file *rust-std-1.101.0-wasm32-wasip1.tar.xz') { throw "$answer" }
+        [IO.File]::WriteAllText($archive, 'short')
+        Edit-File "$copy/tree/tools/windows/rust.psd1" '1c3f2ed2d67298a7eb30cda94c782005558855d56c8ef64990301a656f4bce62' (Get-FileHash -LiteralPath $archive).Hash.ToLower()
+        $answer = @(Invoke-Setup $copy '-EngineTests' wasip1)[-1]
+        if ($answer -cnotlike 'Wrong size for cached file *rust-std-1.101.0-wasm32-wasip1.tar.xz') { throw "$answer" }
+        # Both refusals left the plain installation as it was.
+        Assert-Findings (Invoke-Setup $copy) @() }
 
     'inherited-settings' = {
         $before = @{}
