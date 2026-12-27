@@ -13,6 +13,7 @@
     Excluded = 'engine/bevy', 'engine/bevy_replicon', 'engine/bevy_steamworks', 'engine/lightyear',
         'engine/rapier', 'engine/rapier/bindings/bevy_rapier', 'engine/wasmtime'
 
+    # Reference only until the Engine manifest split; no script reads Roles.
     Roles = @(
         @{ Id = 'client'; State = 'pending'; Subject = 'game/platform/client' }
         @{ Id = 'server'; State = 'pending'; Subject = 'game/platform/server' }
@@ -60,7 +61,7 @@
         # One case per package: the shared worker fixture. Client and server execution is later.
         @{ Id = 'movement-abi-v2'; State = 'current'; Runner = 'worker'; Abi = 2; Cases = @('shared-worker-fixture') }
         # Negative controls run by 'layout' (tools/tests/discovery.ps1).
-        @{ Id = 'discovery'; State = 'current'; Runner = 'script'; Cases = @('positive-control', 'extra-member-undeclared', 'extra-member-declared', 'missing-member', 'package-moved-declared', 'package-moved-undeclared', 'second-suite-declared', 'second-suite-undeclared', 'unknown-suite', 'missing-suite', 'missing-source', 'omitted-language', 'duplicate-package', 'duplicate-case', 'unreadable-manifest', 'changed-experience', 'pending-member-early', 'unknown-addon-cli', 'result-duplicate', 'result-missing', 'result-unexpected', 'result-none', 'changed-package-input', 'changed-shared-input', 'unrelated-change', 'runtime-key-refresh') }
+        @{ Id = 'discovery'; State = 'current'; Runner = 'script'; Cases = @('positive-control', 'extra-member-undeclared', 'extra-member-declared', 'missing-member', 'package-moved-declared', 'package-moved-undeclared', 'second-suite-declared', 'second-suite-undeclared', 'unknown-suite', 'missing-suite', 'missing-source', 'omitted-language', 'duplicate-package', 'duplicate-case', 'unreadable-manifest', 'changed-experience', 'pending-member-early', 'unknown-addon-cli', 'member-single-quoted', 'member-path-dependency', 'member-renamed', 'empty-source', 'validation-extra-key', 'extra-source', 'extra-tests-file', 'duplicate-record', 'commands-drift', 'checks-drift', 'test-expected-run', 'test-listed-should-panic', 'test-ignored-extra', 'test-should-panic-extra', 'test-doc-extra', 'test-shared-name', 'test-total-mismatch', 'catalog-step-failure', 'receipt-missing-tool', 'check-missing-target', 'stale-report', 'diff-unicode-name', 'diff-git-failure', 'result-duplicate', 'result-missing', 'result-unexpected', 'result-none', 'changed-package-input', 'changed-shared-input', 'unrelated-change', 'runtime-key-refresh') }
         # CORE-00: 16 pass, 18 refused, 3 controls. S0-8 and S0-7-protections.
         @{ Id = 'startup'; State = 'pending'; Check = 'CORE-00'; Runner = 'startup'
            Pass = @('blank', 'catalog-list', 'catalog-movement', 'catalog-movement-rust', 'catalog-movement-c', 'catalog-movement-cpp', 'catalog-movement-zig', 'catalog-movement-odin', 'catalog-movement-c3', 'catalog-movement-assemblyscript', 'catalog-movement-csharp', 'catalog-movement-luau', 'catalog-movement-javascript', 'catalog-movement-typescript', 'catalog-elsewhere', 'manifest-at-limit')
@@ -72,36 +73,55 @@
         @{ Id = 'worker-abi'; State = 'pending'; Check = '0B-REF'; Runner = 'worker'; Cases = @('V1', 'V2', 'V3', 'V4', 'V5', 'V6', 'V7', 'V8', 'V9', 'V10', 'V11', 'V12', 'V13', 'V14', 'V15', 'V16', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12', 'R13', 'R14', 'R15', 'R16', 'R17', 'R18', 'R19', 'R20', 'R21', 'R22', 'R23', 'R24', 'R25', 'R26', 'R27', 'R28', 'R29', 'R30', 'R31', 'R32', 'R33', 'R34', 'R35', 'N1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7', 'N8', 'N9', 'A1', 'A2', 'A3', 'B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'E1', 'E2', 'E3', 'E4') }
     )
 
-    # Movement v2 exports. S0-3 changes these, Sources and Assemblies in its own change.
+    # Reference only; the worker fixture is what checks exports. S0-3 changes these, Sources and Assemblies in its own change.
     Exports = @{
         direct = 'egp_buffer', 'egp_exchange'
         script = 'egp_buffer', 'egp_load', 'egp_exchange'
         dotnet = 'egp_managed_alloc', 'egp_managed_load', 'egp_managed_proof', 'egp_managed_features', 'egp_managed_ticks'
     }
-    # The plan assigns no stable operation ID to the movement exchange yet.
+    # Reference only, empty: the plan assigns no stable operation ID to the movement exchange yet.
     Operations = @()
 
-    # From source at 60096fea, not from the plan. Compare with the N0 report before freezing.
-    UnitTests = @(
-        'tests::physics_and_network_plugins_update_without_a_window_or_connection'
-        'runtime::addon_host::tests::distinct_realms_cover_only_declared_and_available_addons'
-        'runtime::addon_host::tests::movement_resolves_both_realms_and_all_language_variants'
-        'runtime::addon_host::tests::catalog_lists_the_twelve_frozen_lines'
-        'runtime::addon_host::tests::folder_and_embedded_movement_definitions_agree'
-        'runtime::addon_host::tests::blank_selects_no_mode_and_no_addons'
-        'runtime::addon_host::tests::blank_is_described_from_its_folder_and_never_replaced'
-        'runtime::addon_host::tests::empty_and_unknown_modes_never_become_none'
-        'runtime::addon_host::tests::addon_lists_must_match_in_every_realm'
-        'runtime::addon_host::tests::inconsistent_packages_are_refused_by_name'
-        'runtime::addon_host::tests::definition_files_stop_at_the_size_limit'
-        'runtime::addon_host::tests::links_below_the_package_root_are_refused'
-        'tests::accepts_an_empty_wasm_module'
-        'tests::rejects_invalid_or_oversized_input'
-        'check::tests::direct_guests_cannot_import_host_functions'
-        'check::tests::runtime_imports_are_limited_to_the_selected_profile'
-        'check::tests::rejects_excess_memory_and_incomplete_exchange_buffers'
-        'check::tests::separate_stores_do_not_share_memory_or_fuel'
-    )
+    # xmake's command list and the launcher's ValidateSet, compared by 'layout'.
+    Commands = @{
+        Xmake = 'setup', 'doctor', 'list', 'build', 'test', 'run', 'catalog', 'addons', 'check', 'check-addon',
+            'website', 'layout', 'run-history', 'upstream', 'stale'
+        Launcher = 'setup', 'doctor', 'list', 'build', 'test', 'addons', 'check', 'check-addon', 'website',
+            'layout', 'stale'
+    }
+
+    # Keyed by the test binary Cargo names; a repeated name must run that many times.
+    # Names come from source, not from the plan. Compare them with the N0 report.
+    UnitTests = @{
+        wreckshop = @(
+            'tests::physics_and_network_plugins_update_without_a_window_or_connection'
+            'runtime::addon_host::tests::distinct_realms_cover_only_declared_and_available_addons'
+            'runtime::addon_host::tests::movement_resolves_both_realms_and_all_language_variants'
+            'runtime::addon_host::tests::catalog_lists_the_twelve_frozen_lines'
+            'runtime::addon_host::tests::folder_and_embedded_movement_definitions_agree'
+            'runtime::addon_host::tests::blank_selects_no_mode_and_no_addons'
+            'runtime::addon_host::tests::blank_is_described_from_its_folder_and_never_replaced'
+            'runtime::addon_host::tests::empty_and_unknown_modes_never_become_none'
+            'runtime::addon_host::tests::addon_lists_must_match_in_every_realm'
+            'runtime::addon_host::tests::inconsistent_packages_are_refused_by_name'
+            'runtime::addon_host::tests::definition_files_stop_at_the_size_limit'
+            'runtime::addon_host::tests::links_below_the_package_root_are_refused'
+            'runtime::addon_host::tests::definition_reads_stop_one_byte_past_the_limit'
+            'runtime::addon_host::tests::ids_and_values_cannot_forge_output_lines'
+            'runtime::addon_host::tests::opened_catalog_answers_blank_from_itself'
+            'runtime::addon_host::tests::unreadable_entries_are_refused_by_name'
+        )
+        wreckshop_worker = @(
+            'tests::accepts_an_empty_wasm_module'
+            'tests::rejects_invalid_or_oversized_input'
+            'check::tests::direct_guests_cannot_import_host_functions'
+            'check::tests::runtime_imports_are_limited_to_the_selected_profile'
+            'check::tests::rejects_excess_memory_and_incomplete_exchange_buffers'
+            'check::tests::separate_stores_do_not_share_memory_or_fuel'
+        )
+    }
+    # "binary: name" of each test allowed to be ignored. None today.
+    IgnoredTests = @()
 
     # Every current package also has the subject equal to its Path.
     Subjects = @(
@@ -137,7 +157,7 @@
         'tools/discovery.ps1', 'tools/runs.ps1', 'tools/retention.ps1', 'tools/tests/discovery.ps1'
     )
 
-    # delivery.md "Qualification order". All open: listing a check here claims no result.
+    # Compared with delivery.md "Qualification order". All open: listing a check claims no result.
     Checks = @(
         @{ Id = 'N0'; Lead = 'Tooling & Builds'; Stage = 0 }
         @{ Id = 'N0-REG'; Lead = 'Testing & Validation'; Stage = 0 }

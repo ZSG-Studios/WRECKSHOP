@@ -186,7 +186,7 @@ the newest timestamp. Create directories only when used.
 
 **Claim each name atomically.** The [run helper](../tools/runs.ps1) creates a
 claim file under `.data/tmp/run-claims/` that fails if it already exists, and
-the loser takes the next suffix.
+the loser takes the next suffix. Retention removes claims older than a day.
 
 Use `--label=physics-fix` to get a name such as
 `2026-12-27_14-02-31-physics-fix`. Use 1–40 lowercase ASCII
@@ -315,14 +315,19 @@ Missing or incomplete evidence stays unverified.
 ### Receipt fields and counts
 
 Receipts identify source by commit, dirty flag, local diff hash and pin hashes,
-and record host OS, target, features, duration and free space. Addon receipts
-store the hash of every input, so a later change can be reported as stale.
-`layout` and addon matrices count expected, executed, passed and failed cases.
-`test` compares the executed Cargo test names with the expected list and then
-the `--catalog` output.
+and record host OS, target, features, product role, compiler and linker
+versions, artifact hashes, skip reasons, duration, free space and peak volume
+use. The disk figure samples the whole volume, so other processes count too.
+A value that cannot be read is stored as `missing:` with the reason. A build or
+test cannot pass without its compiler and artifact identities.
 
-Still planned: compiler and linker versions, product role, artifact identities
-for host builds, skip reasons and peak added disk use.
+`layout`, `build`, `test` and addon package receipts list their inputs and
+hashes. `stale` reports which retained results no longer match the checkout.
+Matrix receipts hold no inputs of their own, so `stale` reports them as such;
+read their package results. `layout` counts expected, executed, passed and
+failed cases, `test` compares Cargo's test names by test binary and then the
+`--catalog` output, and addon matrices count expected, selected, executed,
+passed, failed and blocked packages.
 
 A run fails when its executed cases differ from the expected set or when it
 executes none. Exit code 0 alone is not a pass.
