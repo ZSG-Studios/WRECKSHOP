@@ -36,25 +36,34 @@ pub fn run(packages: &Path, experience: &str) -> Result<(), String> {
         session_app(selection).run(),
         &format!("experience {experience}: the session"),
     )?;
+    println!("{}", check_tasks(TASK_LIMIT)?);
+    println!("tasks local to workers unknown");
+    Ok(())
+}
+
+/// Checks Bevy's three pools and returns the line to report, so the program cannot
+/// report the result without the check.
+///
+/// A task that a worker started on its own thread is not seen, and the report says
+/// so. LIVE-01 must look at this again, because guests bring new code.
+fn check_tasks(limit: Duration) -> Result<String, String> {
     require_idle(
         &[
             ("compute", ComputeTaskPool::get()),
             ("async compute", AsyncComputeTaskPool::get()),
             ("IO", IoTaskPool::get()),
         ],
-        TASK_LIMIT,
+        limit,
     )?;
-    println!("tasks unfinished 0");
-    println!("tasks local to workers unknown");
-    Ok(())
+    Ok("tasks unfinished 0".into())
 }
 
 /// Waits until no pool has an unfinished task, or names the pools that still do.
-/// A task of the current thread counts for every pool. One that a worker started
-/// on its own thread is not seen.
+/// A task of the current thread counts for every pool. One that ends within the
+/// limit passes silently.
 ///
-/// Two clean passes in a row are needed, because a task can hand work to a pool
-/// that was already checked.
+/// Two clean passes in a row catch one task that hands work to a pool already
+/// checked. They do not prove that there was no longer chain of such handoffs.
 fn require_idle(pools: &[(&str, &TaskPool)], limit: Duration) -> Result<(), String> {
     let deadline = Instant::now() + limit;
     let mut clean = 0;
@@ -275,6 +284,31 @@ mod tests {
 
     fn small_pool() -> TaskPool {
         TaskPoolBuilder::new().num_threads(2).build()
+    }
+
+    /// Other tests use the same pools, so their work may be named as well.
+    #[test]
+    fn a_task_in_each_global_pool_is_found() {
+        App::new().add_plugins(MinimalPlugins);
+        let pools: [(&str, &TaskPool); 3] = [
+            ("compute", ComputeTaskPool::get()),
+            ("async compute", AsyncComputeTaskPool::get()),
+            ("IO", IoTaskPool::get()),
+        ];
+        for (name, pool) in pools {
+            let task = pool.spawn(pending::<()>());
+            let error = check_tasks(SHORT).unwrap_err();
+            let named = error
+                .strip_prefix("tasks unfinished after 100ms in: ")
+                .unwrap();
+            assert!(
+                named.split(", ").any(|pool| pool == name),
+                "{name}: {error}"
+            );
+
+            drop(task);
+            assert_eq!(check_tasks(TASK_LIMIT).as_deref(), Ok("tasks unfinished 0"));
+        }
     }
 
     #[test]

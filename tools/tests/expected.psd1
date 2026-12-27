@@ -113,6 +113,7 @@
             'runtime::startup::tests::session_is_entered_and_left_once'
             'runtime::startup::tests::one_session_exists_while_open_and_none_after'
             'runtime::startup::tests::a_leaked_session_entity_is_counted'
+            'runtime::startup::tests::a_task_in_each_global_pool_is_found'
             'runtime::startup::tests::an_unfinished_worker_task_is_found'
             'runtime::startup::tests::an_unfinished_main_thread_task_is_found'
             'runtime::startup::tests::a_task_that_ends_within_the_limit_passes'
