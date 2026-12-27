@@ -1,12 +1,16 @@
 # Standalone editor and content pipeline
 
-[Plan](README.md) · [Editor root](../../editor/README.md) · [Runtime](runtime.md) · [Delivery](packages.md) · [Acceptance](acceptance.md)
+[Plan](README.md) · [Editor root](../../editor/README.md) · [Runtime](runtime.md) · [Creator API](creator-api.md) · [SDK tests](sdk-tests.md) · [Diagnostics](diagnostics.md) · [Delivery](packages.md) · [Acceptance](acceptance.md)
 
 **Confirmed in voice mode.** Ship a standalone native Rust editor. GPUI Community Edition owns the desktop application and its interface. Bevy crates own viewport rendering and gameplay input. Use Bevy UI for the running game. Leave SDL3 out. Target Windows and Linux first, then Apple silicon macOS. There is no editor executable yet.
 
 ## Authoring and play boundary
 
-The editor uses Bevy directly for authoring viewport features such as camera navigation, picking, gizmos and material previews. These features work on authored data. Play mode starts a separate session from a disposable snapshot through the standard Rust platform loader. That loader is the sole gameplay integration with Bevy and its libraries. Editor play, clients and servers use the same versioned public C ABI and Wasm guest path for all executable experience, mode and addon logic, including Sandbox and all first-party projects. Data, assets and WESL remain separate non-gameplay payloads. See the [Wasm gameplay boundary](core.md#wasm-gameplay-boundary).
+**Confirmed in voice mode.** Creators develop for WRECKSHOP. Native Rust owns the GPUI host, Bevy integrations and diagnostic collection. WRECKSHOP exposes selected capabilities as typed operations and diagnostic records. Optional authoring and analysis views use those operations. Bevy types, raw engine state and engine API mirrors stay outside the creator SDK.
+
+All creator-written development tools and editor extensions run as Wasm guests, including tools written in C++. They use a distinct editor-only operation set on the common versioned public Wasm C ABI. The authoring host owns tool discovery, local activation, document edits and cleanup. Creator DLLs and direct Bevy links are outside this model. The editor-only operation set is unavailable in player and server contexts.
+
+Play starts a separate session from a disposable snapshot through the standard native Rust loader. It runs the selected WRECKSHOP project with its resolved experience, mode, addon and dependency graph, settings and realm profiles. That loader alone integrates gameplay with Bevy and its libraries. Editor Play, clients and servers share the public ABI and Wasm guest path for project logic, including Sandbox and first-party projects. Data, assets and WESL use their own payload paths. See the [Wasm gameplay boundary](core.md#wasm-gameplay-boundary).
 
 When an authored feature needs a gameplay operation, define its bindings, assign one modular Rust owner, prove the operation through an existing Bevy plugin or a thin adapter, and expose it through the public Wasm C ABI. Reuse one independently removable implementation across consumers. Pure authoring functions can stay in editor modules without a gameplay plugin. Keep movement ABI v2 unchanged.
 
@@ -17,13 +21,32 @@ Keep startup thin. Implement only the modules needed by a working feature. Keep 
 | Planned folder and run subject | Owner | First independent test |
 | --- | --- | --- |
 | `editor/interface/` | GPUI window, docking, menus, scene tree, inspectors, text fields and accessible navigation | Dock, move and restore a panel. A modal takes priority over the viewport and returns focus to the correct field. |
-| `editor/viewport/` | Bevy render target, camera, overlays, picking, gizmos, previews and render timings | Resize at different display scales, pick the same object and check pixel coordinates after docking. |
+| `editor/viewport/` | Basic authoring view and native Bevy services for rendering, camera, picking, gizmos and preview data | Resize at different display scales, pick the same object and check pixel coordinates after docking. |
 | `editor/input/` | Focus, pointer capture, shortcuts and translation to Bevy input | Hold movement, click a number field, type, switch windows and return. No stuck movement or double action. |
 | `editor/scene/` | Authored scene, selection by stable ID, edit transactions, undo, redo and recovery | Change a transform from both inspector and gizmo. Undo each edit once and reopen the saved result. |
 | `editor/assets/` | Source browser, previews, import recipes, dependencies and reimport reports | Reimport a renamed mesh without breaking an overridden material or duplicating its collider. |
+| Editor tool host | Editor-only Wasm operations, local tool lifecycle and typed access to document and diagnostic services | Enable a selected tool, use its inspector, then disable it during an import and verify cleanup. |
 | `editor/play/` | Disposable project snapshot, standard platform session, local server, test clients, diagnostic links and play/stop | Run a guest through the standard loader, stop and reopen. Authored state remains unchanged except for edits explicitly applied through a transaction. |
 
 Keep runtime schemas and reusable asset rules in the shared platform or SDK. Editor controls call those same interfaces. Test actual experience compositions under their own subject. Keep `editor/viewport/` validation distinct from `engine/bevy/core/`. A sample editor trace is `.data/logs/editor/viewport/2026-12-27_15-10-00-focus/` with matching testing and validation folders. Follow the [common retention policy](../organization.md#run-history).
+
+## Core and optional tools
+
+**Confirmed in voice mode.** Keep the editor useful with every extension disabled. Its native core owns the window and focus, project loading, shared documents, undo and save, a basic viewport, extension discovery and recovery, and the standard Play handoff. Essential platform services provide supported asset import and cook, export, project diagnostics and recovery. Features belong in the core only when they fulfill a named core responsibility. Advanced authoring tools use the public editor Wasm operations, including first-party tools. Prefer separately toggled Wasm extensions for the non-basic tools we ship.
+
+A bundled extension is included with the editor. It remains optional to projects and game packages. Show a tool's settings, declared authoring dependencies and availability separately from the game's profiles and dependencies. Keep activation local to the editor. Open with disabled tools off. Safe mode opens with all extensions off. Enable, disable and reenable tools individually. Disabling a tool closes its views, cancels its pending work and retires its callbacks while retaining document edits and their undo history. Reenable with fresh handles and the tool's saved settings. Show missing tool dependencies as an authoring issue. Stock tools can open, edit, recook and play the standard project output without the extensions that produced it.
+
+The map describes planned workflows. Optional views use the same operations available to a separately authored tool. External programs work through supported project files, source and asset formats, and the shared CLI.
+
+| Workflow | Stock editor and shared services | Optional first-party Wasm tools and external integrations |
+| --- | --- | --- |
+| Start a 2D or 3D game | Open a blank project, select its mode and profiles, and inspect resolved dependencies. Save a scene and run it through Play. | Optional template and setup tools produce ordinary projects. External source tools use the same project model and CLI. |
+| Build scenes and prefabs | Place simple 2D and 3D shapes, lights and cameras. Select and move objects in the viewport, edit properties, and save scenes and prefabs with undo. | Optional placement, lighting and prefab tools can batch edits, preview changes and manage overrides. Import models from Blender or standard 2D assets from external art tools. |
+| Import assets and set up presentation | Import and reimport supported meshes, textures and audio. Assign materials, clips, cues and camera settings by reference. Preview the result in the viewport or Play. | Optional asset inspection, animation and audio tools edit standard recipes and scene data. External art and audio tools supply source assets. |
+| Set up physics and navigation | Edit body, collider, joint and navigation inputs in scene properties. Run the shared build steps and inspect results in Play. | Optional overlays and setup tools use typed physics and navigation observations. External packages supply supported geometry and inputs. |
+| Add controls, UI and behavior | Edit action bindings and connect typed events to existing Wasm actions. Author game behavior through the public SDK. Play to check focus, remapping and camera changes. | Optional connection and layout tools edit the same data. Use an external code editor and the SDK compiler, completion and source navigation. |
+| Play and diagnose | Start a local session or one server and two clients from a profile. See startup status, package failures and basic diagnostics. Stop and return to the saved document. | Optional inspector, debugger and profiler views consume typed records. External source debuggers and the shared CLI use the supported diagnostic paths where symbols and targets permit. |
+| Export, publish and recover | Cook and export with shared validation, inspect the output and dependencies, and preview publishing. Reopen or recover documents and projects with optional tools disabled. | Optional publishing and Git views use the existing release and repository workflows. External Git, CLI and the supported distribution tools share the same project outputs. |
 
 ## First viewport
 
@@ -33,7 +56,7 @@ Use Windows hardware for this phase. Linux follows with CPU-side document, impor
 2. Prototype an embedded view with a Bevy camera and an off-screen render target, starting from [Bevy's render-to-texture example](../../engine/bevy/examples/3d/render_to_texture.rs). Determine how to present that output in GPUI on each OS. Verify device ownership, formats, color space, synchronization, window scaling, frame pacing and teardown. Do not assume GPUI can import a Bevy texture directly. Record copies and latency. A diagnostic CPU copy is insufficient evidence for production performance.
 3. Use Vulkan for the Bevy viewport on Windows and Linux, Metal on macOS. Identify the desktop compositor separately. Test resizing, docking, minimization, high DPI, moving monitors, device recovery and viewport recreation. Avoid a hidden second application window for normal authoring. In the same view, cycle overlapping hits, adjust the pivot, reparent, undo and restore selection by stable ID after reopen.
 4. Give one owner each keyboard, text, pointer or gamepad action. Mouse capture is explicit and confined to the active view. Release on Escape, focus loss, modal open, stop or view removal. Reset held input, restore the cursor and verify text entry never pans the camera.
-5. Load a small scene, edit and save a property, then start play through the standard platform loader. Move a body through the existing Rust guest and movement ABI v2. Stop and reopen. Check the saved edit and compare canonical authored data before and after play. Apply a selected result only as a deliberate undoable command. Then drive a headless server and two preview clients through the same loader with one reproducible test profile.
+5. Load a small scene, edit and save a property, then start play through the standard platform loader. Move a body through the existing Rust guest and movement ABI v2. Qualify focus and input handoff independently of where Play is presented. Enter while a key is held in authoring, open a Play modal, switch focus and stop while a control is held. Route each action once, clear held input and restore a valid authoring focus target. Reopen and compare canonical authored data before and after play. Apply a selected result only as a deliberate undoable command. Then drive a headless server and two preview clients through the same loader with one reproducible test profile.
 
 The unresolved engineering question is the cost and reliability of presenting a Bevy frame inside GPUI on each target. Record the chosen bridge only after actual resize, input, image and timing evidence.
 
@@ -47,7 +70,7 @@ Use one original Blender test scene containing a hinged gate, an independently n
 
 | Input | Reuse | What to add and verify |
 | --- | --- | --- |
-| glTF and GLB | [Pinned Bevy loader](../../engine/bevy/crates/bevy_gltf/src/loader/mod.rs), scenes, meshes, transforms, lights, skinning and animation support | Verify axes and units once, handedness, winding, tangents, node hierarchy, pivots, bounds, rig, clips, markers, missing buffers and required extensions. Compare geometry and IDs across both exports. |
+| glTF and GLB | [Pinned Bevy loader](../../engine/bevy/crates/bevy_gltf/src/loader/mod.rs), scenes, meshes, transforms, lights, skinning and animation support | Verify axes and units once, handedness, winding, node hierarchy, pivots, bounds, clips, markers, missing buffers and required extensions. Compare geometry and IDs across both exports and record the attributes and deformation data required by each primitive. |
 | Textures | Bevy image and sampler assets | Check sRGB base color and emissive versus linear normal, occlusion and metallic/roughness data. Test UV sets, alpha, mipmaps and memory limits. Begin with PNG. Check HDR and KTX2 on target hardware. Test JPEG in GLB and external references, with explicit conversion or a clear rejection until supported. |
 | Materials | Bevy PBR and typed material handles | Map each supported channel, scale, double-sided and alpha setting. Report unsupported material nodes and extensions. Keep an override on reimport. Compare a reference scene in editor and packaged client. |
 | Audio | Bevy audio and spatial emitters | Start with verified Vorbis playback. Associate cues by asset ID. Test playback, loops, volume groups, cancellation, distance and one-shot deduplication. Evaluate creator WAV conversion separately. |
@@ -56,7 +79,24 @@ Use one original Blender test scene containing a hinged gate, an independently n
 
 Use an explicit source → normalized asset → platform cook → package pipeline shared with the CLI. Record importer version, source digest, dependency closure, conversion settings, bounds, origin and notices. Separate gameplay identity from platform-specific presentation bytes. Stage changes and revalidate references before replacing an eligible result. Preserve the prior working asset on a failed import. Preview and export from clean inputs with no project plugin installed.
 
+**Planned data admission checks.** Define versioned package-creatable component
+and field sets for each realm. Scene, prefab, restore and guest paths must
+apply the same ownership, authorization and resource ceilings when requesting
+equivalent runtime effects. Internal Bevy type registration grants no package
+access. Keep editor document privileges separate from runtime authority.
+Daybreak reviews this boundary with the owning asset and runtime modules.
+
+For each applicable path, load an approved prefab with a permitted transform
+and compare its result with the equivalent authorized guest operation. Then
+include a disallowed component or protected field in an otherwise valid
+fixture. Require a named refusal before activation or mutation, unchanged
+protected and peer state, and a successful valid control afterward. Repeat
+with a content-only package in preview and packaged play. Record each path's
+own evidence; successful parsing alone leaves authorization unverified.
+
 **Pass condition.** Move and rename the mesh in Blender, export again, change one texture and remove a referenced marker. Show the minimal changed set and the broken reference. Fix the marker, keep local overrides, reopen, undo, build twice and compare manifests. Load the cooked gate graphically on Windows hardware. Follow with Linux CPU import, cook and headless simulation without a renderer. Keep Linux viewport checks pending until real hardware qualification before launch. Repeat on Apple silicon for its follow-up. Native `.blend`, direct FBX and arbitrary Blender node graph conversion require separate evidence and follow the first pipeline.
+
+**Required attributes and deformation.** Inventory required extensions and vertex attributes by primitive. Include positions, normals, tangents, UV and color sets where consumed, joint indices and weights, bind poses, named morph targets and their animation channels. Compare the source, normalized data and target cook. Animate a skinned mesh with a named morph target and compare its deformed pose in the editor and installed client. Drop that required target from an otherwise usable cook. Identify the mesh, target and failing stage, retain the last usable revision and block publication of the failed candidate. Restore the target and verify the next cook and preview agree.
 
 **Independent asset releases.** Install a map that refers to a separately
 versioned prefab, material and Wasm gameplay provider on a clean machine.
@@ -68,19 +108,21 @@ installation using the same versions.
 
 ## Authoring and tools
 
-- **Editing workflows.** Build typed connections between events and actions without requiring code. Validate payloads and show the receiving package, scope and failure reason. Edit animation clips, transitions, markers, materials and shader parameters with a live preview and an undoable change. Test text composition, keyboard navigation, localization and display scaling in the editor as well as the game.
+- **Editing workflows.** A no-code connection is data linking a typed event to a typed action backed by an existing Wasm guest. The standard loader resolves the provider through the selected project graph. The connection format supplies no native gameplay interpreter. Validate payloads and show the receiving package, scope and failure reason. Edit animation clips, transitions, markers, materials and shader parameters with a live preview and an undoable change. Test text composition, keyboard navigation, localization and display scaling in the editor as well as the game.
 - **Play and recovery.** Keep edit undo, saved project revisions, package profiles and in-game undo independent. Start the standard loader with the disposable snapshot and the resolved project. For qualification launch a fresh, unmodified game build with that same project. Compare the guest artifacts and ABI, loader path and observable results across preview, client and server. A stopped or failed session cannot silently rewrite the authored scene.
 - **Scenes and prefabs.** Use Bevy composition and test [world serialization](../../engine/bevy/crates/bevy_world_serialization) against a bounded set of editable components. Keep an explicit versioned authored model with stable IDs. Support nested prefabs, variants, local and world gizmos, multi-edit, snapping, bookmarks, reparenting, contextual editing, selective apply and revert. Preserve intentional overrides. Show effects on closed scenes, orphaned values and inbound references before a multi-file operation. Recover interrupted writes and detect concurrent disk edits.
 - **World scale.** Group persistent state by world and cell. Plan streaming by simulation readiness, dependencies and interest. Preserve cross-cell references, joints, dormant state and stable IDs. Test leave, return, late join, cell handoff and missing content. Never load a save as a raw dump of editor or Bevy process state.
 - **Shared CLI.** Provide templates for blank games, Sandbox modes, tools, libraries, services, maps and content packs. Plan create, check, cook, test, run, pack, profile, migrate, diagnose, restore and publish preview through one project model. These are planned operations. Only the [documented launcher commands](../../README.md#windows-x64) exist today. Produce matching manifests, diagnostics and noninteractive outcomes. Support external editing, completion, source mapping and breakpoints when symbols permit.
-- **Testing and inspection.** Show selected entity, origin of each value, owning package, provider, audience, cost, pending commands and last refusal. Mark missing trace information explicitly. Correlate server, worker and each client by session and tick. Include a correction trace, a busy frame and a source-linked import error. Keep private symbols out of normal exports.
-- **Integrated Git.** Support local creation and clone, status, stage and unstage, commit, branches, diff, history, stash and restore, remote management, fetch, pull, push, merge, revert and recovery. Use a three-way merge by stable ID that preserves ordering and independent field edits. Require explicit choices for conflicting values, delete-versus-edit, ambiguous moves and binary mismatches. Revalidate before writing. Detect LFS and locking availability. Protect unsaved changes. Exercise Windows/Linux edits, offline work and a lost remote. An untrusted project opens without repository commands, hooks, builds or native tool activation.
-- **Editor extensions.** Retain EGP's creator-built command, panel, inspector, gizmo and import workflows. Evaluate a versioned editor-only C interface with a C++ wrapper to preserve the original extension exercise in the Rust editor. Native code has editor privileges. Require explicit local approval of the exact project and build, renewed on change. Allow direct sharing, manual install, disable, safe startup and recovery. Keep tools outside gameplay addon discovery, network joins and runtime exports. Prove a stock installation can build and play the authored result with unchanged public runtime contracts.
+- **Testing and inspection.** Collect [WRECKSHOP diagnostic records](diagnostics.md) in native services and expose typed inspection, debugging and profiling operations to optional Wasm views. Show the live package graph, resolved dependencies, enabled and failed instances, effective settings and profiles, role and scope. Show selected entities, value origins, owning packages, pending commands and refusals. From a slow frame or tick, follow the timing sample to its operation, matching addon instance and source location when available. Mark unknown or unavailable trace data explicitly. Correlate server, worker and client observations by session and tick. Include a correction trace, a busy frame and a source-linked import error. Keep private symbols out of normal exports.
+- **Integrated Git.** Plan an optional editor view over Git for local creation and clone, status, stage and unstage, commit, branches, diff, history, stash and restore, remote management, fetch, pull, push, merge, revert and recovery. Use a three-way merge by stable ID that preserves ordering and independent field edits. Require explicit choices for conflicting values, delete-versus-edit, ambiguous moves and binary mismatches. Revalidate before writing. Detect LFS and locking availability. Protect unsaved changes. Exercise Windows/Linux edits, offline work and a lost remote. An untrusted project opens without repository commands, hooks, builds or editor tool activation.
+- **Editor extensions.** Preserve creator-built commands, panels, inspectors, diagnostics, gizmos and import workflows through the [Wasm editor tool exercise](#creator-workflows). Discover metadata without starting a guest. Require explicit local selection and activation for the exact project and build, renewed on change. Keep manual install, direct sharing, disable, safe startup and recovery. Keep tool discovery and execution in authoring. Stock Play, clients and servers load the authored result through the usual project graph and gameplay ABI.
 - **Publishing.** Preview exact contents, version, dependencies, permissions, target listing and changes. Share build and validation logic with local export and the [Workshop flow](packages.md#distribution). Keep a dry run separate from an explicit publish action.
 
 ## Game UI and shader assets
 
 Game menus, HUDs, tools and interactive 3D panels use Bevy UI. Support code-driven construction and optional data-only layouts against the same checked widgets. Test localized text, font fallback, scaling, clipping, accessible labels, keyboard and controller navigation, pointer capture and world hit coordinates on moving surfaces. Allow authorized replacement of a full game HUD or menu. Keep platform consent, recovery, microphone and moderation controls visible and independently operable. A visual effect never acquires input authority.
+
+**Addon-built UI and camera.** For UI-01, install an independently authored Wasm addon in a blank experience. Use the [creator API](creator-api.md) to replace the full game menu, its handlers and HUD, and drive a moving world panel. Build the same inventory in guest code and as a data layout. Compare keyed updates, focus, the accessibility tree, event identity and visible output. Rebind an action and trigger it once each through the prompt, panel and menu. Switch between a gameplay camera and a temporary view, then pick against the displayed frame after a cut or resize. Removing the addon must retire its handlers, views and capture and restore the eligible camera and UI. Run the [SDK tests](sdk-tests.md) in editor play and installed clients on each desktop target at its release gate.
 
 ### Shader assets
 
@@ -103,18 +145,20 @@ The first viewport proves the window and simulation boundary. The release editor
 | Creator action | Result to verify |
 | --- | --- |
 | Start a project | Pin editor, SDK, document formats and target templates. Support side-by-side installs, offline repair, explicit project upgrade and an affected-project preview before removing a version. Removing a recent-project shortcut leaves the project intact. |
-| Assemble an interaction | Wire a trigger to a door, pickup, sound or conditional spawn using typed data. Show payload, receiver, side, order, delay, repetition and cancellation. Validate at cook and again at use. Report cycles and broken links at the responsible field. |
+| Assemble an interaction | Wire a trigger to an existing Wasm door, pickup, sound or spawn action using typed data. Show payload, receiver, side, order, delay, repetition and cancellation. Validate at cook and again at use. Report cycles and broken links at the responsible field. For CREATOR-02 remove the required provider. The interaction cannot dispatch, the diagnostic identifies the missing provider, and unrelated tools remain usable. Restore the provider and verify one dispatch. |
 | Change a prefab | Edit in context, selectively apply, revert or unpack an instance. Preserve world placement and stable IDs. Compare closed scenes, external references and ordered children. Recover from interrupted writes without losing unrelated edits. |
 | Test locally | Start one isolated server and two fresh clients through the standard loader from one profile. Reproduce through the CLI. Show process, player, package, tick, order of modifiers and the actual correction. Follow a failed request back to its source when symbols are available. Report an unknown cause when the trace is incomplete. |
-| Iterate | Reload the whole multiplayer preview group at one tick. Introduce a failure with an operation in flight. Retain the last coherent preview marked stale, discard candidate callbacks and preserve unsaved edits. On successful replacement, invalidate old handles and verify exactly one handler and subscription per active instance. Restart the cohort for incompatible state. Installed play always restarts. |
+| Iterate | Run the compatible preview reload and failure checks below. Restart the preview group for incompatible state. Installed play always restarts. |
 | Share the result | For each language use a clean installed SDK to create a blank mode and tool. Inspect a refusal, run two clients, diagnose a correction, profile a busy frame, pack a map and service and install in a second profile. Compare editor and CLI manifests, dependencies, errors and tool-free gameplay. |
 
-**Native editor tool exercise.** The standalone application stays in Rust. Trial a versioned authoring-only interface with explicit memory ownership, values, threading, lifetimes, document revisions, cancellation and errors. Use a small C++ consumer to prove interoperability. Treat approved in-process tools as having the user's editor privileges. The interface exposes commands, panels, inspectors and document operations. Tools can produce ordinary data and request document edits. Direct Bevy access, play-world handles, native runtime entry, new guest imports and custom project loaders are outside the tool contract. The standard loader runs the authored result through the public gameplay ABI.
+**Compatible preview reload.** Bind the guest artifacts, cooked assets and render variants to one preview revision. Prepare the complete replacement before switching the server and both clients at an agreed tick. Resume presentation once each client can display the matching revision. Preserve compatible state through declared records and resolve fresh handles and subscriptions. Change a handler and a WESL import while a countdown and an accepted request are pending. Verify the remaining countdown, one committed effect, one current handler and subscription per active instance, and one revision across gameplay and displayed frames. Inject a candidate failure with work in flight. Keep the previous coherent preview marked stale, discard candidate callbacks and preserve unsaved edits. Use this case for PLAY-05.
 
-1. **Create** a command, dockable panel and inspector in an external project using the packaged editor SDK. Build only on the author's explicit action. Keep the manifest inert.
-2. **Install** a folder and then an archive on a second workstation. Show the publisher, target, editor ABI, license, dependencies, exact contents and privilege. Distinguish missing, disabled, incompatible, changed and blocked. Reject ambiguous paths, conflicting names and install hooks. A copied setting, signature, repository clone or collection subscription never grants permission.
-3. **Enable** after local approval of the exact project, tool and dependency set. Change a nested instance, undo, make a different edit and save. Require fresh approval for altered dependencies. Verify unchanged stock SDK operations, imports, descriptors and gameplay capability ceilings.
-4. **Disable** while a task is pending. Stop further callbacks, preserve unsaved work and defer unsafe unloading to a clean editor start. Reopen in safe mode with tools off. Test revoked approval, a missing dependency and a changed ABI. Build from a fresh checkout with no tool present. Exercise preview, client, standalone, listen and dedicated play through the standard loader. Compare guest artifacts, imports and gameplay outcomes with the tool-enabled authoring case. Inspect installed files and modules after a clean export, incremental export, upgrade and join.
+**Wasm editor tool exercise (TOOL-02).** Use the installed editor SDK to build an independent C++ tool as Wasm. The editor host runs it through the common public C ABI with the editor-only operations. Define typed values, document revisions, handle lifetimes, cancellation and structured errors. The tool can add a command, panel, inspector and gizmo, request undoable edits, orchestrate supported imports and inspect typed project and Play diagnostics. The built-in editor owns the underlying Bevy services. The tool observes a WRECKSHOP project and diagnostic records. Its current selection or document handle cannot become a live gameplay handle.
+
+1. **Create** from the shipped editor tool template in a clean SDK installation. Add a command, dockable panel, inspector, viewport gizmo and import action. Add assertions inside the guest for the returned edit outcome, undo result and diagnostic identity. Build the Wasm artifact only on the author's action and keep the discovery manifest inert.
+2. **Install** the same Wasm tool from a folder and then an archive on a second supported desktop. Show publisher, tool identity, ABI version, requested scope, license, dependencies and exact contents. Distinguish missing, disabled, incompatible, changed and blocked. Reject ambiguous paths, conflicting names and install hooks. A copied setting, signature, repository clone or collection subscription never grants permission.
+3. **Enable** by explicit local selection and activation of the exact project, tool and dependency set. Use the gizmo to edit a nested instance, undo, then make a different edit and save. Import and reimport an asset and verify that a local override and the edited scene survive. Start Play through the standard loader. In the tool's panel, follow a recorded slow sample to the matching addon instance, operation and source when available. Require the in-guest assertions to pass. Independently observe the visible edit, undo, asset and trace in GPUI, and compare with the live session and headless server observations. Verify unchanged stock gameplay operations and imports.
+4. **Disable** while a task is pending. Stop callbacks, retire tool handles, panels and outstanding requests, and preserve unsaved work and undo history. Verify disabled startup and safe mode. Reenable with saved settings and fresh handles and confirm one callback per action. Test revoked activation, a missing dependency and an incompatible tool ABI. On a second stock installation with no tool installed, open and edit the standard output, recook, export and play. Compare identical saved inputs in preview, client, standalone, listen and dedicated play. Verify editor operations are unavailable in gameplay contexts and editor tool packages are absent from clean and incremental exports, upgrades and joins. Record tool lifecycle and guest assertions separately from authoring and runtime observations. Exercise a representative bundled first-party tool through the same operations, including disable and reenable, and check that its output has the same stock workflow.
 
 **Git exercise.** Use two workstations and verify local edits while offline. Open an untrusted clone without even an automatic status command. Use the approved Git integration and ordinary OS credential storage. Show changed IDs and fields, excluded caches, personal settings, staged state, divergence and unavailable Git, LFS or locking support. Review the effect of branch, discard, merge and restore operations on unsaved files. Preserve a recovery point. Merge different fields, resolve an ambiguous move, recover a discarded binary, cancel a dirty switch and interrupt a remote operation. No automatic force push, destructive rewrite or silent data conversion. External actions have their own confirmation and recovery outside document undo.
 
@@ -142,9 +186,14 @@ Try 100,000 virtual rows and 300 moving labels separately from mandatory UI chec
 Client owns the packaged keyboard and screen-reader journey for UI-01.
 From a clean install, open the launcher offline, pick a profile, reach
 play, return to the menu, cancel a failed network join and resume the
-local game after restart. Check the focus order, names, errors and recovery
-actions in the launcher and the standalone menu. Test the same result with
-controller focus where supported. Capture actual narration on each target.
+local game after restart. On the first successful hosted join, find the
+session, hear its name and join status, reach playable controls and perform
+one confirmed action. Interrupt the connection, reconnect to the same
+session and verify narration and focus move from status to the usable
+controls once the current world is ready. Check the focus order, names,
+errors and recovery actions in the launcher and the standalone menu. Test
+the same result with controller focus where supported. Capture actual
+narration on each target.
 
 On Linux, qualify the [Unix AccessKit backend](../../engine/bevy/crates/bevy_winit/Cargo.toml#L16)
 for the game. Inspect the resolved `accesskit_unix` feature and test the
@@ -170,6 +219,26 @@ source path. Preserve the original path in diagnostics. Install two packages
 that both import `common.wesl`. Edit one import, rebuild and restart.
 Only its dependents may change. Shared public imports must resolve to
 their declared release and content identity.
+
+**Asset-only hosts and compute results.** For S4, name the platform slot or
+pass consuming each source-only fixture. Exercise a mesh material, UI or
+world-panel effect, sky and fog, particle emitter, post-process view and a
+compute pass. Use a stock scene, preset or renderer test driver to bind and
+execute the asset-only cases. Record a visible result or a known compute
+output and verify the source pack starts zero guest instances. Separately
+pair the same source with a standard guest fixture. Have the guest request
+the compute pass through the [creator API](creator-api.md), receive one
+typed result by ticket and display it. Compare it with the stock driver
+result. Repeat with cancellation or device recreation and verify a single
+terminal outcome, no obsolete result and unchanged authoritative state.
+
+Repeat one source-only effect in a stock installed scripted game. Install the
+pack as a separate release, select it through the ordinary profile and let
+the standard loader resolve the declared release and public shader or preset
+ID. Request the effect through the public ABI. Compare preview and installed
+output under the same settings and reference tolerances. Match the pack
+release, shader ID and resolved source closure identity. Verify the pack still
+starts zero guests while the game runs its own scripted guest.
 
 **Baking and compression.** The [Bevy lightmap path](../../engine/bevy/crates/bevy_pbr/src/lightmap/mod.rs)
 consumes external bakes. Start with a Blender-baked scene. Verify UV sets,

@@ -16,6 +16,10 @@ Bevy app. Use one native build per dependency and target under the
 
 ## Module ownership
 
+Use the [creator task map](creator-api.md) to trace a gameplay request to
+its owner, guest contract and release check. For [unmapped operations](creator-api.md#reviewing-a-missing-operation),
+record the consumer and evidence before expanding the SDK.
+
 Start with Bevy's existing facilities, then a focused Rust implementation.
 Give each feature one owner and a small Rust interface. For a selected
 non-Rust dependency, keep the binding and any necessary shim inside that
@@ -25,7 +29,19 @@ owner. Use the same provider in all consumers of the same operation.
 from a Bevy app for the relevant role. Prove the actual result, schedule,
 failure and shutdown behavior. Only then expose it through the
 [public Wasm C ABI](abi.md). Keep a vendor's private C interface separate
-from that contract. Tools that only produce assets have no guest API.
+from that contract. Built-in cookers need no gameplay API.
+
+**Authoring operations** use the [same public Wasm ABI](abi.md#authoring-and-gameplay-operations).
+The native Rust core owns the GPUI window and focus, project loading,
+documents, undo and save, the basic Bevy viewport, extension discovery and
+lifecycle, the standard Play handoff and essential platform services. Native
+Rust owns Bevy integrations and [diagnostic collection](diagnostics.md).
+Optional analysis and editor UI use typed authoring operations. Most
+non-basic first-party tools are separately toggleable Wasm extensions using
+the same public surface as community tools. Document any native exception by
+the core responsibility it serves. Route [tool requests](creator-api.md#develop-and-inspect-a-project)
+through the same owning services and document transactions. A pure document
+operation needs no Bevy plugin.
 
 | Feature | How the host integrates it | What the guest can request when supported |
 | --- | --- | --- |
@@ -38,7 +54,8 @@ from that contract. Tools that only produce assets have no guest API.
 | [DuckDB](#duckdb) | One Rust store service handles local and hosted roles. A Bevy resource queues requests and receives results. | Domain operations such as saving a checkpoint. No SQL connection or raw query surface. |
 | [Speech and voice](#speech-and-voice) | Client services own recognition, synthesis and codec state. Small Bevy systems route actions, results and audio. | Supported speech requests, status and channel controls. No inference or device handles. |
 | Wasmtime and language runtimes | The host supervises the Rust worker. Guest adapters stay inside Wasm. | The SDK exchange itself. No second scripting or plugin loader. |
-| Asset cookers, Git and compilers | Tool processes or authoring modules use their own Rust entry points. Keep them outside the player dependency graph. | Consume resulting assets or guest artifacts through the package format. No tool invocation. |
+| Editor extensions | The editor hosts first-party and community Wasm tools. The core owns document state and retires each tool's contributions when disabled. | Register commands, panels and gizmos, inspect typed records and propose edits while enabled in the editor. |
+| Asset cookers, Git and compilers | Own the underlying services outside the player dependency graph. Optional editor tools use public authoring operations to access them. | An authoring guest can propose an import recipe. The stock importer produces ordinary project assets. Gameplay consumes packaged artifacts. |
 
 ### Adding or removing a feature
 

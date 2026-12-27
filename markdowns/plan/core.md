@@ -29,15 +29,37 @@ editor play, offline play, listen sessions, clients and dedicated servers.
 | --- | --- | --- |
 | Experience and addons | Rules, player interactions, HUD choices and reusable tools | Compose packages by manifest. Execute behavior in the selected realm's Wasm guest. Use the public SDK even when the author also develops WRECKSHOP. |
 | SDK and worker | Idiomatic language bindings, the guest exchange and results | Translate versioned records and opaque IDs. Never expose a Bevy world, native pointer, engine plugin, library handle or private function to a package. |
-| Rust loader and host | Selection, realm lifecycle, dispatch and authoritative effects | Resolve public operations to the owning Rust feature. The [tick contract](runtime.md#one-authoritative-tick) determines when results take effect. |
+| Rust loader and host | Selection, realm lifecycle, dispatch and authoritative effects | Route platform operations to their Rust owners and [creator APIs](contracts.md) to the selected Wasm providers. The [tick contract](runtime.md#one-authoritative-tick) determines when results take effect. |
 | Bevy and libraries | ECS resources, systems, scheduling and specialized services | Register the appropriate [feature modules](bindings.md#module-ownership) once per app role. Keep native bindings private to those modules. |
 
-The editor's native authoring surface can inspect a project and edit its
-assets. Play starts the same loader and guest modules as a packaged game.
-An editor extension supplies no gameplay hooks. Manifests, scenes, assets
-and [WESL](editor.md#shader-assets) remain data or rendering inputs. A
-content-only package needs no empty Wasm stub. It cannot supply a native
-gameplay library or install a Bevy system.
+Manifests, scenes, assets and [WESL](editor.md#shader-assets) remain data or
+rendering inputs. A content-only package needs no empty Wasm stub.
+
+### Creator tools and project play
+
+**Confirmed in Voice.** Creators develop for WRECKSHOP through its
+[public SDK](creator-api.md). The built-in [editor](editor.md) is a native
+Rust application with GPUI and Bevy. Its authoring host owns project
+documents and the viewport. Play invokes the native game loader with the
+chosen project, resolved addon graph, settings and realm profiles. The
+loader runs the actual game guests through the same path used by a packaged
+release.
+
+All creator-written development and editor extensions run as Wasm guests,
+including C++ compiled to Wasm. The editor offers a distinct authoring
+operation set through the common [versioned Wasm C ABI](abi.md). It covers
+commands, panels, inspectors, gizmos, import workflows, document edits and
+typed [inspection, debugging and profiling](diagnostics.md). Tools see
+WRECKSHOP project records, authored IDs and typed observations from the
+selected play session. Direct Bevy links, creator DLLs, engine objects and
+arbitrary mirrors of native APIs are outside the SDK.
+
+Select and activate each tool explicitly on the local installation. Keep
+its authoring lifecycle separate from the game's play session. Stopping
+play ends its diagnostic subscription. Disabling the tool ends its
+authoring callbacks. Player and dedicated server contexts expose only
+their own operation sets. The authored project can play on a stock
+installation with the tool absent.
 
 **When Sandbox needs a new operation**, first look for one it can compose
 from the SDK. If a joint needs a missing angle query, implement that query
@@ -49,7 +71,7 @@ or an extra native SDK fails [core independence](acceptance.md#core-game-indepen
 
 ## Native Bevy design
 
-Build trusted features as small [Bevy plugins](../../engine/bevy/crates/bevy_app/src/plugin.rs) that register their own data, systems and tests. Compose the plugins once at app startup. Load a creator's experience as data, assets and Wasm using the registered features. Selecting an experience should never require compiling a custom game executable.
+Platform-owned [Bevy plugins](../../engine/bevy/crates/bevy_app/src/plugin.rs) register their own data, systems and tests at app startup. The game loader uses those features to load a creator's experience as data, assets and Wasm. Creator extensions use the editor's public operations. Selecting an experience should never require compiling a custom game executable.
 
 | Need | Bevy implementation to start with | What WRECKSHOP adds |
 | --- | --- | --- |
@@ -106,7 +128,58 @@ without calling private Sandbox code. In the shared race mode, test grid
 spawn, controls, checkpoints, lap timing, standings and finish. Restart into
 building and verify race handlers are gone. Keep the starter templates for
 a blank mode, Sandbox, a guest tool, a library, a service and code-free
-content distinct from the native editor tool template.
+content distinct from the editor-only Wasm tool template.
+
+### Build an original game from the installed SDK
+
+Start with a blank project and the installed public SDK and tools on a clean
+machine. Author a signal puzzle where players align receivers to decode a
+message. An optional countdown adds a timed variant. Define the starting
+scene, controls, camera, rules, success, failure and replay in the project.
+Use stock platform binaries, ordinary realm profiles and standard export.
+The proof uses original content and depends only on the public SDK and
+the packages authored for the exercise. A host edit, sample dependency or
+experience-specific loader path fails the proof.
+
+1. **Compose the game.** Bind named actions for selecting and tuning a
+   receiver. Use public camera and picking operations for a room view and a
+   close inspection view. Combine scene, query, timer and audio primitives
+   with independently versioned addon tools. The server guest owns
+   validation, progress and the round result. The client guest drives cue
+   playback and builds an accessible HUD in Wasm. Render the same HUD with
+   an optional data-only layout and the same guest handlers. Compare focus,
+   narration, rebinding, events and the confirmed result. Package selection
+   and replacement use the same public contracts as direct use of primitives.
+2. **Play and share it.** Export through the installed editor and CLI and
+   cold boot the ordinary package offline without Sandbox installed. Verify
+   a complete round, retry and return to the menu. Use the same guest release
+   in editor play, standalone and a dedicated session with two clients.
+   Compare release identities, observable results and cleanup. Export the
+   optional round countdown as a separate addon. Run it unchanged
+   in an unrelated memory game through its declared contract. Remove it from
+   the puzzle profile at restart. The puzzle remains playable and no
+   countdown UI, audio, input, callbacks or timers survive. An experience
+   that declares the timer required identifies the missing dependency
+   before activation.
+3. **Keep the controls independent.** For PLAY-03, install the same race
+   mode and checkpoint package in Sandbox and the vehicle course. Compare
+   checkpoint order, splits and finish with matching inputs. Restart each
+   independently and verify that checkpoint progress and callbacks belong
+   to its own session. Distinguish an experience that permits addons but
+   exports no game contracts from one that closes addon loading. The first
+   reports a missing contract to a dependent addon. The second refuses the
+   external addon before activation and leaves the selected game playable.
+
+Implement new game and addon contracts in Wasm using existing SDK operations.
+Only when an engine primitive is missing, record its failing creator step
+and a second use case in the [creator API plan](creator-api.md). Give that primitive one
+[Rust feature owner](bindings.md#module-ownership), prove it through Bevy
+and expose it through the versioned public ABI. Qualify generated bindings
+with executable guests in the applicable languages and reproduce the
+operation from unrelated games. Record the supported language and realm
+matrix and observable pass conditions in the [SDK test plan](sdk-tests.md).
+Keep the original game fixture blocked until it can complete through the
+installed SDK.
 
 These are planned checks. The existing checkout contains movement fixtures. It has no packaged Sandbox or live experience switcher yet.
 

@@ -4,6 +4,22 @@
 
 This is the detailed crosswalk from all six archived EGP planning documents to WRECKSHOP. Start with the [current decisions](../README.md#confirmed-scope). Use a row below to find an inherited detail, its WRECKSHOP interpretation and the section responsible for it. The main engineering plan, the individual decisions and the linked acceptance cases work together. A historical proposal cannot override a current product decision.
 
+## Creator tool decision
+
+The current Wasm-only creator boundary supersedes the archive's native C++
+editor-extension mechanism. All creator-written developer tools, including
+editor extensions, run as Wasm. C++ compiles to Wasm through the common
+language bindings. A distinct authoring SDK uses the common versioned Wasm
+exchange with explicit local enablement, project scope and bounded grants.
+The built-in Rust GPUI/Bevy host alone remains native. Keep authoring
+operations absent from player builds and ordinary gameplay.
+
+Source headings such as T421 preserve archival terminology. Adapted rows
+retain commands, panels, inspectors, undo, installation, disable, recovery
+and tool-free export while retiring creator native loading and full editor
+privilege. Wasm admission and effective containment still require evidence;
+local approval and signatures establish neither. See the [creator workflows](../editor.md#creator-workflows).
+
 ## Reviewed inputs
 
 The archive is `old/EnhancedGodotProject/Plan/` at EGP commit `250464515e856dde6c06e39b7cde4b2c8e73c6fd`, Git tree `b6c7ebca49e44a560bbd641b50b348bc25755503`. The review covers every physical line of the six files in that tree. Earlier Gantril, Framework and lab material is covered to the extent recorded in these documents. The archive is a read-only reference and is unnecessary for building, testing or using WRECKSHOP.

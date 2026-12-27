@@ -15,40 +15,79 @@ owner for integration and separate results for each target and role.
 
 ## First run and parallel work
 
-1. Verify the [checkout and tools](audit.md#build-readiness) and expected
-   test list. Keep absent future products visible. A source inventory can
-   pass without an editor executable. A product startup check cannot.
-2. Prove an empty experience with Sandbox absent. In parallel, test the
-   existing movement v2 exchange and prepare the Linux toolchain, editor
-   viewport experiment and local package format on independent outputs.
-3. Use the [first playable session](runtime.md#first-playable-session) for
-   the initial Rust guest and networking results. Capture Windows hardware
-   results first, then Linux CPU and headless evidence. Record missing
-   platform and scale results explicitly. This does not close N2 or R4.
-4. Before the first shared gate, prove the relevant C++, C# and Luau calls
-   separately. Use a minimal public-SDK Sandbox and blank mode for the early
-   proof. Check a local install, save, reopen, undo and lost connection.
-   Begin speech, transfer and scale trials without requiring their full
-   release workloads. Finish editor, package and multi-game checks only when
-   the needed products exist.
+1. **Stage 0, inventory.** N0 freezes [available inputs and products](audit.md#build-readiness).
+   Record missing targets and compare installed contents only as products
+   become available. Before adding workspace members, changing the loader
+   or introducing fixtures, complete N0-REG. Migrate the layout
+   checks, preserve all eleven movement selectors and verify discovery
+   against the [expected inventory](sdk-tests.md#define-the-expected-tests-first).
+   Record current consumers and replacement cases under R0.
+2. **Stage 0, independent controls.** Engine proves 0A in memory, without
+   a loader, addon framework, SDK, database or renderer. Shared checks the
+   unchanged Rust v2 scalar exchange under 0B-REF. Addons & Experiences
+   checks a separate empty experience from startup through exit with zero
+   guests and Sandbox absent. Preserve the offline catalog. Plan Linux,
+   the editor viewport and local packages in parallel.
+3. **Stage 1, Windows first.** Networking leads the [movement session](runtime.md#first-playable-session).
+   One headless authority at 60 Hz, one supervised server worker and two
+   graphical clients must agree after contact, contention, faults and rejoin.
+   Trace Rust requests from the host without changing v2. Report client
+   guest execution separately. This is partial N2, R4 and PLAY-02. Follow
+   with Linux CPU and headless checks. Leave Linux GPU results open.
+4. **Stage 2, construction trials.** First prove the C++ tool, managed C#
+   sensor and Luau alarm separately through Wasm. Use minimal public-SDK
+   Sandbox and blank-mode fixtures. Check a local install, save, reopen,
+   undo and lost connection. Begin speech, transfer and scale trials.
+   These checks leave full construction and reuse open.
+
+## Development candidates
+
+For stage 3, prepare the following inputs before checking their consumers.
+Record a manifest per role from the same source revision and content lock.
+Identify the toolchain, SDK, templates, worker, product builds, project,
+guest digests, settings and role-specific dependencies. A missing candidate
+leaves the affected check partial.
+
+| Producer | Handoff and observable result |
+| --- | --- |
+| Shared | Supply the versioned development SDK and reference vectors. Check the declared and invoked operations per language and role. |
+| Tooling & Builds | Package the CLI, role binaries, worker, templates, launcher and independent standalone export. Run the same prebuilt guest without compilers on both clean installations. |
+| Addons & Experiences | Supply the selected project, blank mode, saved gate and reuse fixtures. Compare the requested graph, effective settings and realm profiles with the loader’s actual session. |
+| Rendering & UI | Run editor Play on a disposable snapshot through the standard loader. Stop and reopen with the authored revision unchanged. |
+| Server | Supply the headless authority and checkpoint. Reopen the saved gate with matching ownership, pose and revision. |
+| Networking | Connect two fresh clients. Compare each with the authority at matching confirmed ticks before and after reconnect. |
+| Client | Show the gate to both players. Check input ownership and compare visible poses and one-shot cue counts with the authority. |
+| Testing & Validation | Compare observations and guest identities across Play, dedicated sessions and both packaged paths. Reproduce the same refusal and recovery in each. |
+
+N1 and 0B-REF supply the product and wire checks for N2. Run live guest
+operations against the staged SDK in all eleven languages. Prove equivalent
+reads, one accepted change and no effect on refusal. Close R1 on those live
+owners, R2 on their service integrations and R3 on the import and export
+round trip. Repeat R1 on the resulting packages. R4 adds full networking at
+supported load. Prove PLAY-01 locally after PROFILE-01 and its other inputs.
+Begin Workshop with a PROFILE-02 collection. After PLAY-01, R4 and STORE-01,
+complete PLAY-02 then PLAY-03 on the matched candidates. Keep installed SDK
+acceptance and genuine prior-minor comparisons at their later gates.
 
 ## Qualification order
 
 Each entry names earlier **results** needed to close the check. Where a row
 needs a provider, template or installed candidate, build that input first.
 Creating a candidate and signing off its conformance are separate steps.
-For example, TOOL-01 tests the staged editor and SDK before R5 accepts them.
+For example, TOOL-01 tests the installed candidate before R5 accepts it.
+A stretch prerequisite requires a recorded verdict, including the reason
+when unavailable. All applicable mandatory results must pass.
 
 | Check | Outcome | Lead | Stage | Required results |
 | --- | --- | --- | ---: | --- |
-| [N0](acceptance.md#native-and-guest-foundation) | Reproducible baseline | Tooling & Builds | 0 | — |
-| [N0-REG](acceptance.md#native-and-guest-foundation) | Expected test inventory | Testing & Validation | 0 | N0 |
+| [N0](acceptance.md#native-and-guest-foundation) | Available baseline and gaps | Tooling & Builds | 0 | — |
+| [N0-REG](acceptance.md#native-and-guest-foundation) | Layout migration and expected test inventory | Testing & Validation | 0 | N0 |
 | [R0](acceptance.md#native-and-guest-foundation) | Legacy consumers and fixture decisions | Testing & Validation | 0 | N0, N0-REG |
-| [0A](acceptance.md#native-and-guest-foundation) | Headless world and hierarchy | Engine | 0 | N0, N0-REG |
+| [0A](acceptance.md#native-and-guest-foundation) | Isolated in-memory hierarchy | Engine | 0 | N0, N0-REG |
 | [S0](acceptance.md#graphics) | Renderer and producer inventory | Rendering & UI | 2 | N0 |
 | [N1](acceptance.md#native-and-guest-foundation) | Startup by product role | Tooling & Builds | 3 | N0, 0A |
-| [0B-REF](acceptance.md#native-and-guest-foundation) | Wire and worker conformance | Shared | 3 | N0 |
-| [N2](acceptance.md#native-and-guest-foundation) | Live guest operations | Shared | 3 | N1, 0B-REF |
+| [0B-REF](acceptance.md#native-and-guest-foundation) | Wire and worker conformance | Shared | 3 | N0, N0-REG |
+| [N2](acceptance.md#native-and-guest-foundation) | Live guest operations with staged SDK | Shared | 3 | N1, 0B-REF |
 | [0B-LAB](acceptance.md#native-and-guest-foundation) | Matched language workload | Testing & Validation | 3 | 0B-REF, N2 |
 | [0B-CS](acceptance.md#native-and-guest-foundation) | Managed guest conformance | Shared | 3 | N2 |
 | [R1](acceptance.md#native-and-guest-foundation) | Feature ownership and lifecycle | Engine | 3 | N1, N2 |
@@ -65,28 +104,28 @@ For example, TOOL-01 tests the staged editor and SDK before R5 accepts them.
 | [N3](acceptance.md#native-and-guest-foundation) | World and correction regressions | Testing & Validation | 4 | R3, R4 |
 | [S2](acceptance.md#graphics) | Graphics behavior | Rendering & UI | 4 | S0, S1 |
 | [S3](acceptance.md#graphics) | Editor, baking and UI pipeline | Rendering & UI | 4 | S1, S2 |
-| [S4](acceptance.md#graphics) | Shader package combinations | Rendering & UI | 4 | N2, S1, S2, S3 |
+| [S4](acceptance.md#graphics) | Six shader families across twelve package forms | Rendering & UI | 4 | N2, S1, S2, S3 |
 | [STORE-02](acceptance.md#gameplay-editor-and-services) | Concurrent transfers and construction saves | Server | 4 | STORE-01, PLAY-02 |
 | [OPS-01](acceptance.md#distribution-and-operations) | Play routes, discovery and voice | Client | 4 | PLAY-01, R4 |
 | [OPS-02](acceptance.md#distribution-and-operations) | Four listen-host policies | Networking | 4 | R4, STORE-01 |
 | [STORE-03](acceptance.md#gameplay-editor-and-services) | Hosted data, analytics and recovery | Server | 4 | STORE-02, OPS-02 |
 | [PROFILE-03](acceptance.md#distribution-and-operations) | Update policy and server assignment | Addons & Experiences | 4 | PROFILE-01, R4 |
 | [OPS-03](acceptance.md#distribution-and-operations) | Functional Workshop and standalone delivery | Addons & Experiences | 4 | PLAY-01, PROFILE-02 |
-| [COMPAT-01](acceptance.md#release-and-compatibility) | Versioned migration fixtures | Shared | 4 | R3 |
+| [COMPAT-01](acceptance.md#release-and-compatibility) | Versioned fixture migrations and rollback | Shared | 4 | R3 |
 | [PLAY-04](acceptance.md#gameplay-editor-and-services) | Composition, conflict and rollback | Addons & Experiences | 4 | PLAY-01, PLAY-02, PLAY-03, STORE-01, COMPAT-01 |
-| [PLAY-05](acceptance.md#gameplay-editor-and-services) | Join, update and reconnect | Networking | 4 | PLAY-04, OPS-01, OPS-02, OPS-03, PROFILE-03, STORE-03 |
+| [PLAY-05](acceptance.md#gameplay-editor-and-services) | Launcher and standalone join, update and reconnect | Networking | 4 | PLAY-04, OPS-01, OPS-02, OPS-03, PROFILE-03, STORE-03 |
 | [TOOL-01](acceptance.md#gameplay-editor-and-services) | Installed editor and CLI journey | Tooling & Builds | 5 | R3 |
-| [TOOL-02](acceptance.md#gameplay-editor-and-services) | Editor-only extensions | Rendering & UI | 5 | TOOL-01 |
+| [TOOL-02](acceptance.md#gameplay-editor-and-services) | Wasm authoring tools and stock reopen | Rendering & UI | 5 | TOOL-01 |
 | [TOOL-03](acceptance.md#gameplay-editor-and-services) | Git and project recovery | Tooling & Builds | 5 | TOOL-01 |
-| [CREATOR-01](acceptance.md#gameplay-editor-and-services) | Published SDK and examples | Shared | 5 | N2, TOOL-01 |
-| [CREATOR-02](acceptance.md#gameplay-editor-and-services) | Creator exercises and failures | Testing & Validation | 5 | CREATOR-01 |
+| [CREATOR-01](acceptance.md#gameplay-editor-and-services) | Installed SDK and examples for publication | Shared | 5 | N2, TOOL-01 |
+| [CREATOR-02](acceptance.md#gameplay-editor-and-services) | Guest assertions and independent host results | Testing & Validation | 5 | CREATOR-01 |
 | [UI-01](acceptance.md#gameplay-editor-and-services) | Accessible journeys and panels | Client | 5 | R3, S3 |
 | [R5](acceptance.md#native-and-guest-foundation) | Shipped SDK and templates | Tooling & Builds | 5 | R3, R4, TOOL-01, TOOL-02, TOOL-03, CREATOR-01, CREATOR-02, UI-01 |
 | [N4](acceptance.md#native-and-guest-foundation) | Installed native products | Tooling & Builds | 5 | N2, N3, R5 |
 | [N5](acceptance.md#native-and-guest-foundation) | Removed legacy loading paths | Engine | 5 | N4, R5 |
 | [R6](acceptance.md#native-and-guest-foundation) | Replacement and retirement evidence | Testing & Validation | 5 | R2, R3, R4, R5, N4, UI-01 |
 | [S5](acceptance.md#graphics) | Final shader variants and caches | Rendering & UI | 5 | S0, S1, S2, S3, S4 |
-| [S6](acceptance.md#graphics) | Shipped renderer and native output | Rendering & UI | 5 | S5 |
+| [S6](acceptance.md#graphics) | Renderer parity, shipped path and native output | Rendering & UI | 5 | S5 |
 | [PLAY-06](acceptance.md#gameplay-editor-and-services) | Second-machine creator journey | Addons & Experiences | 5 | PLAY-05, CREATOR-01, CREATOR-02, TOOL-01, TOOL-02, TOOL-03, UI-01, N4, R5 |
 | [SPEECH-01](acceptance.md#gameplay-editor-and-services) | Offline speech packs and both directions | Client | 5 | N2, PLAY-02, PLAY-03, PLAY-04, PLAY-05, PLAY-06 |
 | [PERF-01](acceptance.md#performance-method) | Full yard workload record | Server | 5 | R4 |
@@ -101,34 +140,50 @@ For example, TOOL-01 tests the staged editor and SDK before R5 accepts them.
 
 ## Handoffs that span stages
 
-- **Feature and guest parity.** Test [module removal and the public ABI](acceptance.md#wasm-gameplay-boundary)
-  from the first provider through installed builds. Require the same shared
-  behavior with the correct dependencies for each role. Repeat R1 on the
-  imported and packaged results. Require each provider before its creator
-  exercise. Record all eleven exercises separately from the eleven languages.
-- **Local and hosted state.** Stage 3 proves local construction. Repeat its
-  durable checkpoints under the declared supported load in STORE-02 before
-  STORE-03. An early estimate of concurrency cannot qualify that load.
-  Keep compatibility samples from the first versioned formats. Use existing
-  versions during development and require real prior-minor upgrades when
-  they exist. Rerun COMPAT-01 for the release and stable support windows.
-- **Distribution.** Produce a collection fixture after local installation
-  so PROFILE-02 can run independently of final Workshop support. Complete
-  functional OPS-03 before PLAY-05. After S3–S5, repeat the packaged
-  Workshop path and the join, update and recovery cases for REL-01. An
-  earlier functional result alone cannot qualify the installed product.
-- **Performance.** From the first live network build, record the three
-  [performance verdicts](acceptance.md#performance-method) at each milestone.
-  The PERF rows above describe the final evidence review. When the full yard
-  is unavailable, report that fact on dependent stretch results and still
-  measure the supported load, ordinary play and applicable scaling cases.
-  Never record a pass without the matched workload.
-- **Launch and later products.** LAUNCH-01 includes the
-  [release decisions](acceptance.md#release-decisions), including fair play,
-  core independence and negative controls. A missing mandatory result
-  blocks the affected release. Repeat the applicable checks on Apple
+- **Creator conformance.** As each provider lands, exercise [public operations](creator-api.md)
+  with [executable test addons](sdk-tests.md#two-independent-verdicts) and
+  independent Bevy observations. Prove removal and restoration. Repeat on
+  installed candidates under TOOL-01, CREATOR-01 and CREATOR-02. Require
+  each applicable operation, language and context. Separately record all
+  121 pairs of languages and exercises, mixed composition and an
+  [independently authored game](creator-api.md#proving-a-complete-game).
+  TOOL-02 tests [personal and bundled Wasm helpers](sdk-tests.md#wasm-authoring-tools).
+  Reopen, edit, cook and export on a stock installation without them.
+  Trace the loaded graph and a refused request in [GPUI and the CLI](diagnostics.md#acceptance).
+  Check guest spans and counters in all eleven languages as the diagnostic
+  operations become available. R5 checks the packaged SDK against these
+  results. Repeat R1 on shipped artifacts. PLAY-06 repeats the creator
+  journey on a second machine.
+- **Local and hosted state.** Repeat stage 3 construction checkpoints under
+  the declared supported load in STORE-02 before STORE-03. Preserve populated
+  fixtures from the first versioned format. COMPAT-01 requires real migration
+  and rollback cases before PLAY-04. As soon as a genuine prior minor exists,
+  add its unchanged binaries and saves. Keep unavailable history explicit.
+  A rebuilt example cannot prove compatibility with a prior binary.
+- **Distribution.** Close functional OPS-03 after PROFILE-02 and before
+  PLAY-05. Test [restart and recovery](packages.md#updates-and-join) via the
+  launcher and standalone supervisor. Check failed preview reload separately.
+  After S3–S5 repeat packaged OPS-03 then PLAY-05 with rollback for REL-01.
+  Verify final contents and dependencies under N4 and REL-01.
+- **Graphics.** Test [six WESL families](editor.md#shader-assets), each as
+  an asset-only pack and with each of eleven languages. Require 72 base
+  cases per graphical target before variants. Close S6 on the shipped
+  renderer, visual parity and native output dimensions. Then measure
+  PERF-03 and PERF-04 on those artifacts.
+- **Performance.** From the first network build report [three verdicts](acceptance.md#performance-method)
+  at each milestone. Keep the 128-builder server trial and native 1440p
+  at 144 Hz for normal and yard clients independent. Report every miss,
+  invalid run or unavailable workload. PERF-02 and PERF-04 can pass only
+  with a valid PERF-01 workload. Require 60 Hz at supported load, minimum
+  client responsiveness and applicable PERF-05 measurements, including
+  capture overhead, even when the full yard is unavailable.
+- **Launch and later products.** LAUNCH-01 includes the [release decisions](acceptance.md#release-decisions),
+  fair play, core independence and negative controls. Missing mandatory
+  results block the affected release. Repeat applicable checks on Apple
   silicon and the [mobile client matrix](acceptance.md#mobile-client-parity)
-  for their own releases. Keep V1-01 a separate compatibility decision.
+  for their own releases. V1-01 separately qualifies the oldest promised
+  inputs and last supported pre-1.0 binaries. Repeat affected compatibility,
+  migration and recovery cases for every later same-major candidate.
 
 ## Evidence and recovery
 

@@ -6,7 +6,7 @@ package IDs, their build profiles and the [C# SDK source](../sdk/languages/cshar
 The [WESL guide](../sdk/shaders/README.md) covers package placement and
 planned rendering support.
 
-Use PowerShell 7.2 or later on Windows x64. [The launcher](../tools/xmake.ps1) resolves paths from its own location. The portable Xmake launcher uses the pinned tool catalog and requires no sibling checkout.
+Use a full Git clone on Windows x64 with PowerShell 7.2 or later and `git`, `curl.exe` and `tar.exe` on `PATH`. Start online for the first setup and worker check. [The launcher](../tools/xmake.ps1) uses the pinned tool catalog and requires no sibling checkout or `old/` archive. Place Xmake options before the command.
 
 ```powershell
 .\tools\xmake.ps1 setup
@@ -19,14 +19,14 @@ Use PowerShell 7.2 or later on Windows x64. [The launcher](../tools/xmake.ps1) r
 .\tools\xmake.ps1 check
 ```
 
-`addons` builds the selected examples. `check` also builds the Wasmtime worker and runs the movement test. Both accept the display names or IDs from [the catalog](../tools/addons/catalog.psd1). The aliases `cs`, `js` and `ts` also work. Omitting `--language` selects all eleven. `--rebuild` forces the selected shared runtimes to recompile. `--offline` forbids downloads during setup and Cargo builds. A fresh clone needs an initial online setup and Cargo build to populate both caches.
+`addons` builds the selected examples. `check` also builds the Wasmtime worker and runs the movement test. Both accept the display names or IDs from [the catalog](../tools/addons/catalog.psd1). The aliases `cs`, `js` and `ts` also work. Omitting `--language` selects all eleven. `--rebuild` forces the selected shared runtimes to recompile. After a successful online setup and check, use `--offline` to repeat the check with cached inputs. The separate [cache-only bootstrap proof](plan/audit.md#build-readiness) starts without installed tools or prior build output.
 
 ## Independent packages
 
 Run `check-addon movement-<id>` with the exact language ID from `list`.
-For example, `check-addon movement-cpp -Offline` builds just the C++ example
-and checks it with the worker. Run the launcher from any directory using its
-path. The original `check -Language` selectors still work.
+For example, `./tools/xmake.ps1 --offline check-addon movement-cpp` builds just
+the C++ example and checks it with the worker using cached inputs. Run the
+launcher from another directory by giving its path.
 
 Each package has an `addon.toml` and a `tests/validation.toml`. The launcher
 checks the fixed fixture declarations against the package ID, language, realm profiles, version
@@ -83,11 +83,12 @@ individual files under `.data/logs/addons/rust/movement/<run>/`. Open
 | Workspace build or test | `workspace/build/<run>/` or `workspace/test/<run>/` |
 | Shared worker build | `game/runtime/addon-worker/build/<run>/` |
 | One addon | `addons/<language>/movement/<run>/` |
-| Matrix index | `workspace/addons/<run>/` |
+| Aggregate index, including a single-addon invocation | `workspace/addons/<run>/` |
 
 Use `.data/testing/` for staged test inputs and `.data/validation/` for
-`result.json` at the same relative path. The matrix index links to the
-worker build and individual results. A build alone does not exercise a guest.
+`result.json` at the same relative path. The aggregate receipt links to the
+individual results and, for checks, the worker build. Read the addon receipt
+and `test.log` for the fixture verdict. A build alone does not exercise a guest.
 A missing or interrupted check provides no pass. Compare hashes when reusing
 a finished export because later builds may replace it.
 

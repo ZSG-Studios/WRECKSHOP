@@ -1,8 +1,10 @@
 # Addon languages
 
-Each ID below selects an independent ABI v2 movement example. Use the
-ID with `check -Language` or prefix it with `movement-` for `check-addon`.
-See the [launcher guide](../../markdowns/wasm.md) for setup and compiler versions.
+Each ID below selects an independent ABI v2 movement example. From the
+checkout root, use `./tools/xmake.ps1 --language=rust check` to select by
+language ID, or `./tools/xmake.ps1 check-addon movement-rust` to select by
+package ID. See the [launcher guide](../../markdowns/wasm.md) for setup and
+compiler versions.
 
 | Language ID | Package | How the worker runs it |
 | --- | --- | --- |

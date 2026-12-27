@@ -86,7 +86,7 @@ package requests.
 - Follow [module ownership](plan/bindings.md#module-ownership). Verify library bindings, then give each feature one independently removable Rust owner. Prove its single implementation through an existing Bevy plugin or a thin adapter before exposing gameplay operations through the public Wasm C ABI. Pure tooling functions need no Bevy plugin.
 - Run guests in isolated Wasmtime workers. Generate SDK bindings from a shared API definition and keep Rust layouts private.
 - Expose selected Bevy capabilities through typed queries, validated commands, and bounded events. The host owns the live world, rendering, and server authority.
-- Ship WESL shader assets alongside an addon's Wasm gameplay module. Addon code runs in Wasmtime and requests approved effects through the C ABI. Bevy compiles and runs shaders on the GPU after the host checks the declared stages and resource needs. The host controls GPU resource access.
+- Keep WESL in the owning package's `shaders/` directory. Ship it alongside Wasm gameplay or in a source-only pack with no guest language or stub. A scripted game can select a separate pack through its ordinary profile and request its public effect through the C ABI. The standard loader resolves the pack in preview and installed play. Bevy compiles and runs the shader after the host checks the declared stages and resource needs. See the [package model](plan/packages.md#one-package-model), [SDK shader guidance](../sdk/shaders/README.md) and [S4 checks](plan/acceptance.md#graphics).
 
 ## EGP-Wasm execution model
 

@@ -15,7 +15,7 @@ Source `EGP-Roadmap-Coverage.md` at Git blob `a53e36dff7e3319858cf50a442b2d6ddba
 
 | Line | Decision | WRECKSHOP requirement or disposition | Plan |
 | ---: | --- | --- | --- |
-| 9 | Keep | Preserve local tool trust, separate replay physics, recheck delayed rights and recover interrupted changes. Track each with a negative control. | [Where WRECKSHOP differs](../audit.md#where-wreckshop-differs) |
+| 9 | Adapt | Preserve explicit local enablement and scoped grants for Wasm authoring tools, separate replay physics, delayed-rights checks and interrupted-change recovery. Track each with a negative control. | [Where WRECKSHOP differs](../audit.md#where-wreckshop-differs) |
 | 13 | Keep | Exercise the independent armor addon with only its declared right and matching denials in each language. | [Creator exercises](../acceptance.md#creator-exercises) |
 | 14 | Adapt | Use ABI v2 controls, separate seven and eight-language lab history and collect new matched eleven-language evidence. | [Guest lifecycle and conformance](../runtime.md#guest-lifecycle-and-conformance) |
 | 15 | Adapt | Approve and share a local inspector, merge nested prefab edits and export without the inspector on a second machine. No execution on clone. | [Creator workflows](../editor.md#creator-workflows) |
@@ -46,7 +46,7 @@ Source `EGP-Roadmap-Coverage.md` at Git blob `a53e36dff7e3319858cf50a442b2d6ddba
 
 | Line | Decision | WRECKSHOP requirement or disposition | Plan |
 | ---: | --- | --- | --- |
-| 45 | Adapt | Build on native Bevy ECS and rendering. Put creator gameplay in Wasmtime and keep trusted author tools in the standalone editor. | [Native Bevy design](../core.md#native-bevy-design) |
+| 45 | Adapt | Build the trusted host on native Rust, Bevy and GPUI. Run all creator gameplay and authoring tools in Wasm, with a distinct authoring SDK over the common exchange. | [Native Bevy design](../core.md#native-bevy-design) |
 | 46 | Adapt | Report measured limits. Bevy UI and Rapier 2D do not imply legacy project import or native gameplay support. | [Product goals carried forward](../README.md#product-goals-carried-forward) |
 | 47 | Adapt | Test ten tasks plus addon panel, first use, latency, errors and guides separately from the 128-builder workload. | [Creator workflows](../editor.md#creator-workflows) · [Performance method](../acceptance.md#performance-method) |
 | 48 | Adapt | Separate native hardware minima from headless and reference configurations. Windows and Linux launch first. Keep required follow-ups distinct. | [Products and systems](../README.md#products-and-systems) · [Release and compatibility](../acceptance.md#release-and-compatibility) |
@@ -65,7 +65,7 @@ Source `EGP-Roadmap-Coverage.md` at Git blob `a53e36dff7e3319858cf50a442b2d6ddba
 | 61 | Keep | Check durable receipts, journal, checkpoints and restoration against every acknowledged operation. | [Saves and services](../packages.md#saves-and-services) |
 | 62 | Keep | Expose typed records and scoped search, audit delayed work and recheck current grants for timers. | [Public gameplay contracts](../runtime.md#public-gameplay-contracts) |
 | 63 | Adapt | Test units, handedness, matrix conventions, scale and precision across Blender, Bevy, Rapier and WESL. | [First import](../editor.md#first-import) |
-| 64 | Adapt | Separate native service APIs, guest messages and the editor SDK. Editor extensions cannot expand runtime contracts. | [Who owns what](../runtime.md#who-owns-what) |
+| 64 | Adapt | Separate private native service APIs from public Wasm operations. The authoring SDK uses the common versioned exchange and bindings with editor-only scope. Editor extensions cannot expand gameplay contracts. | [Who owns what](../runtime.md#who-owns-what) |
 | 65 | Adapt | Use bounded command batches and immutable views with explicit ownership. Retire old call counts and any unrelated shared private memory. | [Keep the existing movement ABI](../runtime.md#keep-the-existing-movement-abi) |
 | 66 | Keep | Scope actors and IDs at the host boundary. Budget compiler, guest and host independently. Reproduce denied operations on real candidates. | [Required fault evidence](../runtime.md#required-fault-evidence) |
 | 67 | Keep | Distinguish simulation, deadlines, audio and display time. Report actual delivery ticks. | [One authoritative tick](../runtime.md#one-authoritative-tick) |
@@ -116,7 +116,7 @@ Source `EGP-Roadmap-Coverage.md` at Git blob `a53e36dff7e3319858cf50a442b2d6ddba
 | 112 | Adapt | Compose replaceable Wasm gameplay over native services. Verify both camera perspectives, focus, rebinding and interaction. | [Public gameplay contracts](../runtime.md#public-gameplay-contracts) |
 | 113 | Keep | Pick on the frame the user saw. Authorize use on the server, protect private tags and show current bindings. | [Public gameplay contracts](../runtime.md#public-gameplay-contracts) |
 | 114 | Keep | Create, select, snap, inspect, play, undo, save and export a level with persistent docks and debugging. | [Creator workflows](../editor.md#creator-workflows) |
-| 115 | Adapt | Support explicit tool creation, discovery, activation and removal. Require machine-local trust for native installs. No project auto-execution or changed gameplay API. | [Creator workflows](../editor.md#creator-workflows) |
+| 115 | Adapt | Support explicit Wasm tool creation, discovery, installation, enablement and removal. Require local approval of exact closure and authoring grants. No project auto-execution or changed gameplay API. | [Creator workflows](../editor.md#creator-workflows) |
 | 116 | Defer | Agent tooling is outside launch. Never infer trust, execution or publication rights from automation. | [Later experiments](../audit.md#later-experiments) |
 | 117 | Adapt | Run shared checks headlessly, explain recorded causes only and keep irreversible actions out of ordinary edit history. | [Creator workflows](../editor.md#creator-workflows) |
 | 118 | Keep | Qualify Git local and remote journeys including stable-ID merges, conflict handling, dirty work and recovery. LFS remains optional. | [Creator workflows](../editor.md#creator-workflows) |
@@ -164,7 +164,7 @@ Source `EGP-Roadmap-Coverage.md` at Git blob `a53e36dff7e3319858cf50a442b2d6ddba
 | 161 | Adapt | Retain stable nested scenes in WRECKSHOP authoring data and Bevy scenes. No Godot file loader. | [Creator workflows](../editor.md#creator-workflows) |
 | 162 | Retire | Replace Friflo and the custom ECS proposal with Bevy ECS. No extra EnTT layer. | [Native Bevy design](../core.md#native-bevy-design) |
 | 163 | Keep | Keep private native integration contracts separate from generated versioned C ABI guest bindings. | [Keep the existing movement ABI](../runtime.md#keep-the-existing-movement-abi) |
-| 164 | Adapt | C++ gameplay compiles to Wasm and managed C# runs in a .NET 11+ guest. Native editor code is separately qualified. | [Guest lifecycle and conformance](../runtime.md#guest-lifecycle-and-conformance) |
+| 164 | Adapt | C++ creator code compiles to Wasm and managed C# runs in a .NET 11+ guest. Qualify authoring operations separately over the common bindings. Only built-in editor host code remains native. | [Guest lifecycle and conformance](../runtime.md#guest-lifecycle-and-conformance) |
 | 165 | Keep | Luau uses its pinned interpreter in a private store with the same contracts. | [Guest lifecycle and conformance](../runtime.md#guest-lifecycle-and-conformance) |
 | 166 | Retire | Remove .NET host prerequisites. Compile externally and ship only applicable guest runtime dependencies. | [Guest lifecycle and conformance](../runtime.md#guest-lifecycle-and-conformance) |
 | 167 | Adapt | Use Rust GPUI Community Edition for the editor and Bevy UI for the game. Markup is optional and inert. | [Game UI and shader assets](../editor.md#game-ui-and-shader-assets) |
@@ -199,7 +199,7 @@ Source `EGP-Roadmap-Coverage.md` at Git blob `a53e36dff7e3319858cf50a442b2d6ddba
 | 196 | Keep | Advance one live fixed step, order emitted events and keep unrelated clocks separate. | [One authoritative tick](../runtime.md#one-authoritative-tick) |
 | 197 | Keep | Keep preview state separate and use reversible transactions for intentional document changes. | [First viewport](../editor.md#first-viewport) |
 | 198 | Keep | Isolate cooking, check cache inputs per profile and activate cells in a controlled order. | [First import](../editor.md#first-import) · [World services](../runtime.md#world-services) |
-| 199 | Adapt | Distribute optional native editor tools independently. Explicitly approve local folder or archive installs, with inert metadata and tool-free exports. | [Creator workflows](../editor.md#creator-workflows) |
+| 199 | Adapt | Distribute optional Wasm editor tools independently. Explicitly approve local folder or archive installs, exact closure and authoring grants, with inert metadata and tool-free exports. | [Creator workflows](../editor.md#creator-workflows) |
 | 200 | Adapt | Author state, behavior and animation through code and typed data with read-only live inspection. No visual shader authoring. | [Creator workflows](../editor.md#creator-workflows) |
 | 201 | Defer | Require a specific skeleton and motion workload before adding retargeting. | [Later experiments](../audit.md#later-experiments) |
 | 202 | Keep | Version saves and migrations with operation receipts and exact restoration. | [Saves and services](../packages.md#saves-and-services) |
@@ -220,7 +220,7 @@ Source `EGP-Roadmap-Coverage.md` at Git blob `a53e36dff7e3319858cf50a442b2d6ddba
 | 218 | Adapt | First-party host work uses Rust. Preserve third-party languages and review compiler redistribution separately. No managed host. | [Where work belongs](../README.md#where-work-belongs) |
 | 219 | Adapt | Eleven languages share one public contract. Keep independently packaged official providers replaceable over native operations. | [Who owns what](../runtime.md#who-owns-what) |
 | 220 | Adapt | Use dockable GPUI, Bevy in-game UI and typed inert layouts and events. Check real fonts, missing glyphs and Wayland behavior during Linux graphics qualification. | [Game UI and shader assets](../editor.md#game-ui-and-shader-assets) |
-| 221 | Adapt | Require integrated Git and separately approved native editor tools without project auto-loading or runtime API changes. | [Creator workflows](../editor.md#creator-workflows) |
+| 221 | Adapt | Require built-in Git and separately enabled Wasm editor tools without project auto-loading, native creator libraries or runtime API changes. | [Creator workflows](../editor.md#creator-workflows) |
 | 222 | Keep | Default open within declared bounds. Keep optional features opt-in, input scoped, conflicts visible and automatic sync conditional on checks. | [Resolution and permissions](../packages.md#resolution-and-permissions) · [Updates and join](../packages.md#updates-and-join) |
 | 223 | Keep | Measure edit to first result through the actual Wasm path without a native or managed shortcut. | [Creator workflows](../editor.md#creator-workflows) |
 | 224 | Keep | Use a qualified platform transfer service for authorized operations. No general guest web access at launch. | [Distribution](../packages.md#distribution) |
@@ -248,7 +248,7 @@ Source `EGP-Roadmap-Coverage.md` at Git blob `a53e36dff7e3319858cf50a442b2d6ddba
 | 247 | Adapt | Author stable WRECKSHOP scenes and prefab overrides using Bevy facilities. No Godot import path. | [First import](../editor.md#first-import) |
 | 248 | Adapt | Use scoped verified packages, isolated parsing and platform-owned namespaces for resource loading. | [One package model](../packages.md#one-package-model) |
 | 249 | Retire | No host scripts or native Mono dependency. Run managed payloads under the isolated guest contract. | [Guest lifecycle and conformance](../runtime.md#guest-lifecycle-and-conformance) |
-| 250 | Retire | Drop GDExtension. Local tools attach to the editor alone through an explicit manager. | [Creator workflows](../editor.md#creator-workflows) |
+| 250 | Retire | Drop GDExtension and native creator-tool attachment. Local tools run as Wasm through the editor manager and scoped authoring SDK. | [Creator workflows](../editor.md#creator-workflows) |
 | 251 | Adapt | Rapier owns 3D dynamics with one live step and separate correction state. | [One authoritative tick](../runtime.md#one-authoritative-tick) |
 | 252 | Adapt | Use Rerecast for multi-level walkable surfaces, Landmass for agents, avoidance and routes, and Rapier for movement. Verify link traversal and independent 2D input. | [Character navigation](../runtime.md#character-navigation) |
 | 253 | Adapt | Use Bevy clips and mixing with typed state, scheduled poses and externally defined gameplay decisions. | [Visual quality](../editor.md#visual-quality) |
@@ -273,14 +273,14 @@ Source `EGP-Roadmap-Coverage.md` at Git blob `a53e36dff7e3319858cf50a442b2d6ddba
 | 272 | Keep | Isolate import, retain stable IDs and check animation, materials and physical data independently. | [First import](../editor.md#first-import) |
 | 273 | Adapt | Export only approved template files, with independent package checks and no editor runtime dependency. | [Release and compatibility](../acceptance.md#release-and-compatibility) |
 | 274 | Adapt | Preserve diagnostics, attribute Wasm work and keep private input out of reports. | [Evidence rules](../acceptance.md#evidence-rules) |
-| 275 | Adapt | Plan WRECKSHOP updates and Workshop for launch. Share trusted editor tools separately. Leave a content site and sales for later and drop obsolete installers and feeds. | [Distribution](../packages.md#distribution) |
+| 275 | Adapt | Plan WRECKSHOP updates and Workshop for launch. Share scoped Wasm editor tools separately. Leave a content site and sales for later and drop obsolete installers and feeds. | [Distribution](../packages.md#distribution) |
 
 ## R277 · 6 · API review and creator exercises
 
 | Line | Decision | WRECKSHOP requirement or disposition | Plan |
 | ---: | --- | --- | --- |
 | 279 | History | The 37 earlier API findings have local IDs. Each becomes a regression or explicit replacement, never an inherited pass. | [Source record](../audit.md#source-record) |
-| 283 | Retire | api 0. Use real guest execution for preview. Native editor tools never grant a CLR gameplay shortcut. | [Guest lifecycle and conformance](../runtime.md#guest-lifecycle-and-conformance) |
+| 283 | Retire | api 0. Use real guest execution for preview and Wasm for creator editor tools. Authoring scope grants no host CLR or gameplay shortcut. | [Guest lifecycle and conformance](../runtime.md#guest-lifecycle-and-conformance) |
 | 284 | Keep | api 1. A guard can reject before commit. Observer failure afterward cannot undo an accepted effect. | [Public gameplay contracts](../runtime.md#public-gameplay-contracts) |
 | 285 | Keep | api 2. Discard a trapped uncommitted batch in full, including any previously valid prefix. | [Required fault evidence](../runtime.md#required-fault-evidence) |
 | 286 | Keep | api 3. Guest caches can be rebuilt. Restore authoritative state in a fresh instance. | [Guest lifecycle and conformance](../runtime.md#guest-lifecycle-and-conformance) |
@@ -313,7 +313,7 @@ Source `EGP-Roadmap-Coverage.md` at Git blob `a53e36dff7e3319858cf50a442b2d6ddba
 | 313 | Keep | rest 8. Accept authorized panel changes in batches without native per-panel pointers. | [Game UI and shader assets](../editor.md#game-ui-and-shader-assets) |
 | 314 | Keep | rest 9. Install and verify working providers before crediting an example. | [Creator exercises](../acceptance.md#creator-exercises) |
 | 315 | Keep | rest 10. Use ordered shape and ray query batches with explicit misses. | [Public gameplay contracts](../runtime.md#public-gameplay-contracts) |
-| 316 | Keep | rest 11. Limit native trust to the editor. No gameplay shortcut, package hooks or runtime API changes. | [Creator workflows](../editor.md#creator-workflows) |
+| 316 | Adapt | rest 11. Keep native integration in the built-in host. Creator tools use locally approved Wasm authoring operations, with no gameplay shortcut, package hooks or runtime API changes. | [Creator workflows](../editor.md#creator-workflows) |
 | 317 | Keep | rest 12. Require player attachment plus independent input and aim rights for a weapon. | [Public gameplay contracts](../runtime.md#public-gameplay-contracts) |
 | 318 | Keep | rest 13. Use the generated cancel operation. Reject obsolete symbols and late completions. | [Guest lifecycle and conformance](../runtime.md#guest-lifecycle-and-conformance) |
 | 319 | Keep | rest 14. Verify eligible prediction and server-only refusal in each language. | [Network and authority](../runtime.md#network-and-authority) |
