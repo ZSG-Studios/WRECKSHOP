@@ -2,15 +2,15 @@
 
 The [core game](../game) implements reusable tools and services. The SDK
 exposes their public contracts to addons and experiences. The planned
-[Sandbox experience](../docs/design.md#core-game-and-sandbox) uses these
+[Sandbox experience](../markdowns/design.md#core-game-and-sandbox) uses these
 same contracts with the same access checks as every other creator.
 
 Start with the [language guide](languages/README.md) to find a movement
-addon and see how it runs. After [Windows setup](../docs/wasm.md), run
+addon and see how it runs. After [Windows setup](../markdowns/wasm.md), run
 one fixture from the repository root.
 
 ```powershell
-.\tools\wreckshop.ps1 check-addon movement-rust
+.\tools\xmake.ps1 check-addon movement-rust
 ```
 
 The check builds the package and exercises one movement exchange protocol

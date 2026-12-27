@@ -2,7 +2,7 @@
 
 Each ID below selects an independent ABI v2 movement example. Use the
 ID with `check -Language` or prefix it with `movement-` for `check-addon`.
-See the [launcher guide](../../docs/wasm.md) for setup and compiler versions.
+See the [launcher guide](../../markdowns/wasm.md) for setup and compiler versions.
 
 | Language ID | Package | How the worker runs it |
 | --- | --- | --- |

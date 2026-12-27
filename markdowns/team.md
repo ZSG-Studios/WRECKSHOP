@@ -21,7 +21,7 @@ models. Do not substitute EGP workers or spawn extra agents.
 | --- | --- |
 | MAIN | Architecture, scope, integration decisions, queue and acceptance |
 | Voice | Voice-mode planning with the user, decisions and open questions |
-| Warden | Observe live progress, check missed pickups and record exceptions |
+| Warden | Observe authorized work and handle assigned Git checkpoints |
 | Engine | Bevy, Rapier, Wasmtime integration and upstream patches |
 | Shared | Contracts, ABI, schemas, bindings and shared types |
 | Server | Authoritative simulation, game rules and persistence |
@@ -38,7 +38,8 @@ questions saved for voice mode and summarize the answers in that chat.
 Keep undecided items open. MAIN uses confirmed decisions when updating the plan.
 Exclude Voice from dispatch, worker checks and refill.
 
-For the EGP plan review, MAIN checks all six documents in the
+Route outstanding project questions through Voice. Resolve them from recorded
+decisions first. For the EGP plan review, MAIN checks all six documents in the
 [source record](plan/audit.md#source-record) against current WRECKSHOP
 decisions before raising questions. Carry forward compatible answers and
 record conflicts or missing decisions in the plan. Voice asks the user only
@@ -46,6 +47,26 @@ about those remaining decisions, one at a time.
 
 Daybreak takes precedence over domain ownership. MAIN resolves overlaps before
 work begins, including shared manifests, lockfiles and host registration.
+
+## Git handoff
+
+Use the single private WRECKSHOP repository for the platform, engine subtrees,
+editor, addons, experiences, SDK, tooling, guides and website. The ignored
+`old/` archive and `.data/` stay local. The five upstream remotes are for
+source review. Keep local engine patches in separate WRECKSHOP commits.
+
+During an authorized team session, MAIN can assign Warden the Git index at
+an accepted milestone or final handoff. No timer or background job is needed.
+
+1. Verify the repository, branch, current commit, changed files, staged files
+   and writer reservations. Match the accepted scope and test evidence.
+2. Review the diff, stage explicit paths and run `git diff --cached --check`.
+   Preserve other writers' edits and commits. Stop on overlapping ownership.
+3. Commit one coherent change at a time. For an authorized sync, verify the
+   private origin, fetch its main branch and check for divergence. Push only
+   the agreed branch by fast-forward. Stop on divergence or a rejected push.
+4. Compare the GitHub branch head with the local commit and record both in
+   the local handoff. Release the index. Report any unpushed work separately.
 
 ## Local records
 

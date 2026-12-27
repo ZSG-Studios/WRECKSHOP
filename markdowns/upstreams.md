@@ -6,6 +6,12 @@ Wasmtime now lives at `engine/wasmtime`. Until that path has a subtree record, `
 
 ## Review updates
 
+Use `.\tools\xmake.ps1 upstream` to compare all five pins with cached
+tracking refs. Use `.\tools\xmake.ps1 --fetch upstream bevy` for a fresh
+Bevy comparison. These checks leave local changes in place. A local patch
+does not change the imported revision. A different tip is only reported
+as ahead of the import if Git can verify the ancestry.
+
 List the pins, then fetch the branch you want to review. Fetching restores the upstream remote on a fresh clone and leaves the working tree alone.
 
 ```powershell

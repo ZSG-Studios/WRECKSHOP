@@ -1,8 +1,8 @@
 # WRECKSHOP agent guide
 
-Start with [README](README.md), the [platform plan](docs/plan/README.md)
-and the relevant [design](docs/design.md),
-[Wasm](docs/wasm.md) or [upstream](docs/upstreams.md) guide. Read applicable
+Start with [README](README.md), the [platform plan](markdowns/plan/README.md)
+and the relevant [design](markdowns/design.md),
+[Wasm](markdowns/wasm.md) or [upstream](markdowns/upstreams.md) guide. Read applicable
 subtree instructions, especially [Wasmtime's rules](engine/wasmtime/AGENTS.md).
 Verify the selected project and worktree with `git rev-parse --show-toplevel`,
 `git status -sb` and `git rev-parse HEAD`. Use an explicit working directory
@@ -20,11 +20,14 @@ untouched. Never stage them or depend on their presence for builds or tests.
   Keep questions deferred to voice mode open until the user answers. Summarize
   confirmed decisions separately from proposals and unresolved questions.
   Exclude Voice from worker assignments and monitoring rotations.
+- Route project questions through Voice. Check the full plan and confirmed
+  decisions first. Record remaining choices in the plan for Voice to ask.
+  Use the [Git handoff](markdowns/team.md#git-handoff) for Warden checkpoints.
 - Keep routine updates, reviews and handoffs in the owning chat and local records.
   Read worker final replies. Use `send_message_to_thread` only when the user
   explicitly requests cross-chat messaging for this task. Never retry a denied
   send, relay it through another chat or bypass a hold.
-- Use the [team procedure](docs/team.md) for assignments, handoffs and swarm
+- Use the [team procedure](markdowns/team.md) for assignments, handoffs and swarm
   work. Read the current local `.data/team/Sessions.md` and `Queue.md` when
   present. Monitoring, nudges, continued refill and persistent goals each need
   explicit scope. No automatic schedules. Stop on user pause, cancellation,
@@ -45,7 +48,7 @@ untouched. Never stage them or depend on their presence for builds or tests.
 
 ## Modular layout
 
-- Keep the [core game and Sandbox](docs/design.md#core-game-and-sandbox)
+- Keep the [core game and Sandbox](markdowns/design.md#core-game-and-sandbox)
   independent. Build general addon tools, runtime services and authoritative
   operations in `game/`. Expose them through `sdk/`. Author Sandbox in
   `experiences/sandbox/` using the same public APIs, realm profiles, package
@@ -64,7 +67,7 @@ untouched. Never stage them or depend on their presence for builds or tests.
   the same naming, tooling and test layout as the platform. Reuse shared
   contracts through public interfaces. Keep editor dependencies out of the
   game and server. Document planned modules before creating source folders.
-- Follow the [source map](README.md) and [package layout](docs/design.md#package-layout).
+- Follow the [source map](README.md) and [package layout](markdowns/design.md#package-layout).
   Build the WRECKSHOP platform in `game/`. Keep startup in `game/main.rs`
   and put features under `game/client/`, `game/shared/` or
   `game/server/`. Client owns rendering, interface, input, camera and audio.
@@ -96,7 +99,7 @@ untouched. Never stage them or depend on their presence for builds or tests.
 - Keep assets, WESL shaders, test inputs, expected outputs and validation
   definitions with their package. Use `tests/validation.toml` for the suite.
   Test each addon independently before testing its composition. Use
-  `tools/wreckshop.ps1 check-addon movement-rust` for a single example.
+  `tools/xmake.ps1 check-addon movement-rust` for a single example.
 - Compose experiences in `experiences/<id>/` via `experience.toml` and
   `client/profile.toml`, `shared/profile.toml` and `server/profile.toml`.
   Reference versioned addons instead of copying source. Check dependencies,
@@ -105,14 +108,14 @@ untouched. Never stage them or depend on their presence for builds or tests.
 - Treat `.data/` as disposable and untracked. A fresh clone must contain all
   rules, manifests, source, test definitions, pins and setup procedures.
   Never require a previous run, roster or receipt to reconstruct the setup.
-  Follow the [organization plan](docs/organization.md) for every new or
+  Follow the [organization plan](markdowns/organization.md) for every new or
   migrated runner. Mirror `<subject>/yyyy-MM-dd_HH-mm-ss[-label]/` (UTC) under
   `.data/logs/`, `.data/testing/` and `.data/validation/`. Keep loose logs
   directly in the run folder, scratch state in testing and JSON in validation.
   Use `addons/<language>/<addon-type>/` for each language independently.
   Reserve `engine/bevy/core/` for whole native Bevy runs. Keep subsystem,
   host, worker and workspace checks separate. Use the common launcher for
-  [run labels and retention](docs/organization.md#run-history). Keep the
+  [run labels and retention](markdowns/organization.md#run-history). Keep the
   newest five completed runs per subject by default. Only the verified
   retention helper may retire old run history automatically. Keep active,
   incomplete, unrecognized and linked paths untouched.
@@ -125,7 +128,7 @@ untouched. Never stage them or depend on their presence for builds or tests.
   source, tooling, tests, docs and generated paths. Preserve upstream, Cargo
   and SDK conventions. Apply realm folders to code and profiles with realm
   responsibilities. Avoid empty placeholders and repeated folder names.
-  Keep internal plans and procedures in `docs/`, public guides in
+  Keep internal plans and procedures in `markdowns/`, public guides in
   `documents/`, site sources in `website/` and scripts in `tools/`.
   Preserve upstream pins, licenses, notices and local patches.
   Follow the subtree workflow. Do not mix upgrades into unrelated changes.
@@ -141,15 +144,15 @@ untouched. Never stage them or depend on their presence for builds or tests.
   applying any effect and checks WESL assets before GPU use. Treat the eleven
   movement examples as fixtures. Require live evidence for host integration,
   denied permissions, stale handles, atomic rejection and worker recovery.
-  Follow the [acceptance register](docs/plan/acceptance.md) for milestones.
+  Follow the [acceptance register](markdowns/plan/acceptance.md) for milestones.
   Keep confirmed WRECKSHOP decisions separate from inherited EGP goals,
   engineering trials and observed results. Keep new plan decisions in Git.
 - Use [Xmake workspace tasks](README.md#windows-x64) with the documented
   local Xmake directories. Keep the PowerShell 7.2+ launcher
   `tools/wreckshop.ps1`, Cargo and pinned portable compilers as the underlying
   tools on Windows x64. Use `doctor` for readiness, `build` and `test` for the locked
-  workspace, and `check -Language <id>` for an affected fixture. Use the full
-  matrix when shared changes warrant it. Use `-Offline` with populated caches.
+  workspace, and `--language=<id> check` for an affected fixture. Use the full
+  matrix when shared changes warrant it. Use `--offline` with populated caches.
   Verify sources and hashes before use. Keep system PATH unchanged.
 - Keep generated data under ignored `.data/`. One writer per file, Git index,
   artifact and environment, one heavy workload at a time. Preserve user edits,

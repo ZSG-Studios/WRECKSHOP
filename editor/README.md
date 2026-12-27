@@ -16,7 +16,7 @@ Reuse the [game's shared contracts](../game/shared/) when opening and testing
 ## Proposed module boundaries
 
 Keep startup limited to application setup and module registration. Add each
-feature when its implementation lands. Follow the [project layout](../docs/organization.md)
+feature when its implementation lands. Follow the [project layout](../markdowns/organization.md)
 for source names, tooling, tests and generated files.
 
 | Module | Responsibility |

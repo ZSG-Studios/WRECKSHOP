@@ -6,20 +6,20 @@ package IDs, their build profiles and the [C# SDK source](../sdk/languages/cshar
 The [WESL guide](../sdk/shaders/README.md) covers package placement and
 planned rendering support.
 
-Use PowerShell 7.2 or later on Windows x64. [The launcher](../tools/wreckshop.ps1) resolves paths from its own location. A sibling EGP checkout, global SDKs and xmake are unnecessary.
+Use PowerShell 7.2 or later on Windows x64. [The launcher](../tools/xmake.ps1) resolves paths from its own location. The portable Xmake launcher uses the pinned tool catalog and requires no sibling checkout.
 
 ```powershell
-.\tools\wreckshop.ps1 setup
-.\tools\wreckshop.ps1 doctor
-.\tools\wreckshop.ps1 list
-.\tools\wreckshop.ps1 check-addon movement-csharp
-.\tools\wreckshop.ps1 check-addon movement-rust -RunLabel physics-fix -KeepRuns 5
-.\tools\wreckshop.ps1 check -Language C3
-.\tools\wreckshop.ps1 check -Language Rust,'C++','C#',Luau
-.\tools\wreckshop.ps1 check
+.\tools\xmake.ps1 setup
+.\tools\xmake.ps1 doctor
+.\tools\xmake.ps1 list
+.\tools\xmake.ps1 check-addon movement-csharp
+.\tools\xmake.ps1 --label=physics-fix --keep=5 check-addon movement-rust
+.\tools\xmake.ps1 --language=c3 check
+.\tools\xmake.ps1 --language=rust,cpp,csharp,luau check
+.\tools\xmake.ps1 check
 ```
 
-`addons` builds the selected examples. `check` also builds the Wasmtime worker and runs the movement test. Both accept the display names or IDs from [the catalog](../tools/addons/catalog.psd1). The aliases `cs`, `js` and `ts` also work. Omitting `-Language` selects all eleven. `-Rebuild` forces the selected shared runtimes to recompile. `-Offline` forbids downloads during setup and Cargo builds. A fresh clone needs an initial online setup and Cargo build to populate both caches.
+`addons` builds the selected examples. `check` also builds the Wasmtime worker and runs the movement test. Both accept the display names or IDs from [the catalog](../tools/addons/catalog.psd1). The aliases `cs`, `js` and `ts` also work. Omitting `--language` selects all eleven. `--rebuild` forces the selected shared runtimes to recompile. `--offline` forbids downloads during setup and Cargo builds. A fresh clone needs an initial online setup and Cargo build to populate both caches.
 
 ## Independent packages
 

@@ -75,8 +75,20 @@ Treat the viewport bridge, scene round trip, physics synchronization, speech mod
 
 ## Where work belongs
 
+Keep one private WRECKSHOP repository and use the [Git handoff](../team.md#git-handoff)
+at accepted milestones. GitHub tracks the vendored engines and local patches
+with the rest of the source. Public guides are built separately from internal
+planning. Publishing a site requires its own release decision.
+
+Use Xmake for workspace tasks on each supported platform. Cargo owns Rust
+packages and incremental compilation. Use Xmake for additional native libraries
+outside Cargo, with pinned sources and platform-specific checks. Retain the
+language compiler catalog. Measure clean and incremental builds on the same
+inputs before reporting any speed improvement. The portable bootstrap currently
+targets Windows x64. Linux and macOS still need native qualification.
+
 Use the existing [source map](../organization.md#engine-source-layout). Keep shared schemas, package resolution and simulation contracts in `game/shared/`, authorities in `game/server/` and player-facing features in `game/client/`. Keep the host, worker and bindings in `game/runtime/`. Put experience-specific logic in packages. The standalone editor belongs in `editor/` as a separate workspace application when implemented. Share asset, project and package code through documented interfaces. Avoid adding empty folders for future products.
 
 Keep authored projects, fixtures, expected outcomes, dependency pins, migration samples and test definitions in source control. Generated tools, logs, scratch and validation runs under `.data/` must be disposable. Installed player saves and creator projects need independent durable storage. No acceptance criterion may depend on recovering a deleted local run directory.
 
-[Xmake](../../xmake.lua) exposes workspace commands through the existing [PowerShell launcher](../../tools/wreckshop.ps1). Cargo owns Rust dependencies and compilation. Reuse the same compiler catalog, subject names, labels and retention for new runners. Put internal planning in `docs/`, reader guides in [documents](../../documents/README.md) and the public site in [website](../../website/README.md).
+[Xmake](../../xmake.lua) exposes workspace commands through the existing [PowerShell launcher](../../tools/wreckshop.ps1). Cargo owns Rust dependencies and compilation. Reuse the same compiler catalog, subject names, labels and retention for new runners. Put internal planning in `markdowns/`, reader guides in [documents](../../documents/README.md) and the public site in [website](../../website/README.md).

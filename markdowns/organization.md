@@ -66,7 +66,7 @@ experiences/<id>/
   server/profile.toml
 xmake.lua               Workspace task entry point
 tools/                  Shared launchers and subject-specific builders
-docs/                   Internal design, organization, setup and procedures
+markdowns/              Internal design, organization, setup and procedures
   plan/                 Platform roadmap, source audit and acceptance criteria
 documents/              Public Markdown pages and task guides
 website/                Astro and Starlight website sources
@@ -173,7 +173,7 @@ and propagate it to each subject. Reserve a fresh name on collision. Give
 retries fresh folders. Never overwrite a previous run or infer success from
 the newest timestamp. Create directories only when used.
 
-Use `-RunLabel physics-fix` to get a name such as
+Use `--label=physics-fix` to get a name such as
 `2026-12-27_14-02-31-physics-fix`. Use 1–40 lowercase ASCII
 letters or digits with optional single hyphens between words. The label
 travels with the run across logs, staged tests, results and matrix links.
@@ -182,7 +182,7 @@ Labels do not rename source packages or compiled modules.
 The launcher applies the same retention policy to `build`, `test`, `addons`,
 `check` and `check-addon`. By default keep the newest **five completed runs
 per subject**, counting labeled and unlabeled runs together. Passing, failed
-and blocked runs count. Use a positive `-KeepRuns N` for a different limit
+and blocked runs count. Use a positive `--keep=N` for a different limit
 on that invocation. A later invocation uses the default again. This limits
 the number of runs, not their size in bytes.
 
@@ -194,7 +194,7 @@ toolchains, exports, source and team records outside this policy. A label
 does not pin a run. Record lasting decisions and essential acceptance results
 outside disposable local history.
 
-Use [the launcher](../tools/wreckshop.ps1) for automatic history management.
+Use [the launcher](../tools/xmake.ps1) for automatic history management.
 The [retention helper](../tools/retention.ps1) reports runs and folders
 removed and items skipped. Run `.\tools\tests\run-history.ps1` to check the
 policy against disposable fixtures without altering existing history.

@@ -19,6 +19,10 @@ function Assert-Content([string] $Path, [string] $Pattern) {
 }
 
 $layoutFiles = @(
+    'xmake.lua', 'tools/xmake.ps1', 'tools/website/build.ps1',
+    'editor/README.md', 'markdowns/plan/README.md', 'markdowns/team.md',
+    'documents/index.md', 'documents/guides/check-an-addon.md',
+    'website/astro.config.mjs', 'website/src/content.config.ts', 'website/package-lock.json',
     'game/main.rs', 'game/client/mod.rs', 'game/shared/mod.rs', 'game/server/mod.rs',
     'game/runtime/mod.rs', 'game/runtime/addon-host/mod.rs', 'game/runtime/bindings/mod.rs',
     'game/runtime/addon-worker/src/main.rs', 'game/runtime/addon-worker/src/check.rs',

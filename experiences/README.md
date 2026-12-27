@@ -5,7 +5,7 @@ experience chooses its own gameplay and content through the [public SDK](../sdk/
 The planned `experiences/sandbox/` follows the same package and permission
 rules as an independently authored experience. Its maps, presets and default
 tools belong to the package. Keep other experiences runnable without it.
-See [core game and Sandbox](../docs/design.md#core-game-and-sandbox).
+See [core game and Sandbox](../markdowns/design.md#core-game-and-sandbox).
 
 An experience selects a game mode and addons by ID. The local
 [movement example](movement/experience.toml) selects the movement mode and
@@ -21,7 +21,7 @@ An experience selects a game mode and addons by ID. The local
 Each addon profile resolves its module from the addon package root. Both
 movement profiles use the same shared source. The profiles describe local
 composition. They do not start a session or run guest code. The
-[worker checks](../docs/wasm.md) exercise individual movement fixtures.
+[worker checks](../markdowns/wasm.md) exercise individual movement fixtures.
 
 Keep experience-specific maps, assets and tests under the experience folder.
-Follow the [organization plan](../docs/organization.md) for generated results.
+Follow the [organization plan](../markdowns/organization.md) for generated results.
