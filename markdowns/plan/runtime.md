@@ -678,7 +678,8 @@ The Odin and C3 builds also set no explicit memory maximum. Prove each result
 declares the required limit or set it.
 
 **Inherited adapters.** The Mono, QuickJS and Luau files in `sdk/runtimes/`
-and the .NET packing scripts closely match EGP-Wasm. Treat them as inherited
+and the .NET binding scripts closely match EGP-Wasm, and the Rust .NET packer
+was rewritten from its packing scripts. Treat them as inherited
 fixtures. R0 records a decision for each one: rewrite it in Rust after a
 short trial, or keep a small C or C++ shim and name the interpreter API that
 needs it. Shared owns the adapters and Tooling & Builds the packing.
