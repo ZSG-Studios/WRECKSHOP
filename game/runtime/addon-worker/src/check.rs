@@ -1,86 +1,25 @@
 //! Explicit development check for the WRECKSHOP movement examples.
 //! Production stdin validation never instantiates a module.
-#[cfg(test)]
 mod cases;
 #[cfg(test)]
 pub(crate) mod faults;
 
-use crate::{
-    bindings::Record,
-    guest::{Guest, Outcome, Profile, Query, Runtime},
-};
+use crate::guest::{Guest, Profile, Query, Runtime};
 use std::{ffi::OsString, fs::File};
 use wasmtime::{Result, bail, ensure, format_err};
 
-/// One exchange. `None` expects the guest to decline.
-fn expect(
-    guest: Guest,
-    name: &str,
-    request: Record,
-    length: u32,
-    expected: Option<Record>,
-) -> Result<Guest> {
-    let (guest, outcome) = guest
-        .exchange(&request, length)
-        .map_err(|fault| format_err!("{name}: exchange failed: {fault}"))?;
-    match (outcome, expected) {
-        (Outcome::Reply(actual), Some(reply)) => {
-            ensure!(actual == reply, "{name}: unexpected reply {actual:?}");
-        }
-        (Outcome::Declined, None) => {}
-        (Outcome::Declined, Some(_)) => bail!("{name}: expected 48 bytes, got 0"),
-        (Outcome::Reply(_), None) => bail!("{name}: invalid request accepted"),
-    }
-    Ok(guest)
-}
-
-fn exchanges(mut guest: Guest, profile: Profile) -> Result<()> {
-    // ABI v2. The signed coordinates are encoded as little-endian two's-complement words.
-    let x = (-320i32) as u32;
-    let neg = (-1i32) as u32;
-    let request = [48, 2, 17, 3, 41, 7, x, neg, 1, 15, 2, 0];
-    let reply = [48, 2, 17, 3, 41, 7, neg, x, 16, 3, 1, 0];
-    guest = expect(guest, "move and contact", request, 48, Some(reply))?;
-    guest = expect(guest, "short exchange", request, 47, None)?;
-    for (name, word, invalid) in [
-        ("length", 0, 47),
-        ("version", 1, 3),
-        ("owner", 2, 0),
-        ("generation", 3, 0),
-        ("sequence", 4, 0),
-        ("unknown grant", 5, 8),
-        ("no move grant", 5, 6),
-        ("no read grant", 5, 5),
-        ("no contact grant", 5, 3),
-        ("position", 6, 9001),
-        ("movement", 7, 2),
-        ("contact", 8, 2),
-        ("overflow", 9, u32::MAX),
-        ("hits", 10, 16),
-        ("reserved", 11, 1),
-    ] {
-        let mut bad = request;
-        bad[word] = invalid;
-        guest = expect(guest, name, bad, 48, None)?;
-    }
-    guest = expect(
-        guest,
-        "no grants",
-        [48, 2, 17, 3, 42, 0, 0, 0, 0, 16, 3, 0],
-        48,
-        Some([48, 2, 17, 3, 42, 0, 0, 0, 17, 3, 0, 0]),
-    )?;
-    guest = expect(
-        guest,
-        "resume",
-        [48, 2, 17, 3, 43, 3, 9000, 1, 0, 17, 3, 0],
-        48,
-        Some([48, 2, 17, 3, 43, 3, 1, 9000, 18, 3, 0, 0]),
-    )?;
+fn exchanges(guest: Guest, profile: Profile) -> Result<()> {
+    let (mut guest, passed) = cases::run(guest)?;
+    let counts = passed.counts;
+    println!("CASES {}", passed.ids.join(" "));
+    println!(
+        "{} accepted, {} refused, {} recovered",
+        counts.accepted, counts.refused, counts.recovered
+    );
     if profile == Profile::Dotnet {
         // Check that rejected requests did not advance the managed counter.
         for (query, name, expected) in [
-            (Query::Ticks, "wreck_managed_ticks", 3),
+            (Query::Ticks, "wreck_managed_ticks", 51),
             (Query::Proof, "wreck_managed_proof", 1),
             (Query::Features, "wreck_managed_features", 0xffff),
         ] {
