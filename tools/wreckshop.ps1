@@ -225,6 +225,9 @@ elseif ($Command -eq 'layout') { 'workspace/discovery' }
 else { "workspace/$Command" }
 $runId = New-RunId $startedAt $subjects -Label $RunLabel
 $diskSampler = Start-DiskSampler $root
+# Git also searches upward. Without its own repository this folder would record another checkout's commit.
+$prefix = git -C $root rev-parse --show-prefix
+if ($LASTEXITCODE -or $prefix) { throw "$root is not the top of a Git checkout, so a run cannot name its commit." }
 $sourceIdentity = [ordered]@{
     commit = git -C $root rev-parse HEAD
     dirty = [bool](git --no-optional-locks -C $root status --porcelain | Select-Object -First 1)

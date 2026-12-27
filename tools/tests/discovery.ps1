@@ -81,7 +81,7 @@ function Invoke-Launcher([string] $Copy, [string] $Subject, [string[]] $Argument
 # Changes the stand-in test output, runs 'test' and requires the verdict and message.
 function Assert-TestRun([string] $Copy, [string] $Old, [string[]] $New, [string] $Message) {
     New-Launcher $Copy
-    if ($Old) { Edit-File "$Copy/tools/stub-test.txt" $Old ($New -join "`n") }
+    if ($Old) { Edit-WorkerBlock $Copy $Old ($New -join "`n") }
     $run = Invoke-Launcher $Copy 'workspace/test' 'test'
     if (!$Message) {
         if ($run.Exit -or $run.Receipt.result -ne 'pass') { throw "expected a pass: $($run.Output)" }
@@ -92,8 +92,23 @@ function Assert-TestRun([string] $Copy, [string] $Old, [string[]] $New, [string]
 
 function Add-ToWorkerBlock([string] $Copy, [string] $Line) {
     $last = 'test check::tests::separate_stores_do_not_share_memory_or_fuel ... ok'
-    Edit-File "$Copy/tools/stub-test.txt" $last "$last`n$Line"
-    Edit-File "$Copy/tools/stub-test.txt" 'running 6 tests' 'running 7 tests'
+    Edit-WorkerBlock $Copy $last "$last`n$Line"
+    Edit-WorkerBlock $Copy 'running 6 tests' 'running 7 tests'
+}
+
+# Binaries can share a count line: "6 passed;" is also the end of "16 passed;".
+function Edit-WorkerBlock([string] $Copy, [string] $Old, [string] $New) {
+    $path = "$Copy/tools/stub-test.txt"
+    $text = Get-Content -LiteralPath $path -Raw
+    $block = [regex]::Match($text, '(?s)deps\\wreckshop_worker-.*?(?=\s+Running |\z)')
+    if (!$block.Success -or !$block.Value.Contains($Old)) { throw "Fixture edit found nothing in the worker block: $Old" }
+    $text = $text.Remove($block.Index, $block.Length).Insert($block.Index, $block.Value.Replace($Old, $New))
+    Set-Content -LiteralPath $path -Value $text -NoNewline
+}
+
+# What a failed control saw, so a failure that does not repeat still explains itself.
+function Format-Run($Run) {
+    return "exit $($Run.Exit)`nreceipt $($Run.Receipt | ConvertTo-Json -Depth 8 -Compress)`n$($Run.Output)"
 }
 
 function Edit-File([string] $Path, [string] $Old, [string] $New) {
@@ -257,14 +272,14 @@ $cases = [ordered]@{
     'test-ignored-extra' = { param($copy)
         New-Launcher $copy
         Add-ToWorkerBlock $copy 'test tests::sneaky ... ignored'
-        Edit-File "$copy/tools/stub-test.txt" '6 passed; 0 failed; 0 ignored' '6 passed; 0 failed; 1 ignored'
+        Edit-WorkerBlock $copy '6 passed; 0 failed; 0 ignored' '6 passed; 0 failed; 1 ignored'
         $run = Invoke-Launcher $copy 'workspace/test' 'test'
         if (!$run.Exit -or !"$($run.Receipt.error)".Contains('results: ignored case wreckshop_worker: tests::sneaky') -or
-            $run.Receipt.skipped[0].reason -ne 'missing: Cargo printed no reason') { throw "passed or unexplained: $($run.Output)" } }
+            $run.Receipt.skipped[0].reason -ne 'missing: Cargo printed no reason') { throw "passed or unexplained: $(Format-Run $run)" } }
     'test-should-panic-extra' = { param($copy)
         New-Launcher $copy
         Add-ToWorkerBlock $copy 'test tests::boom - should panic ... ok'
-        Edit-File "$copy/tools/stub-test.txt" '6 passed;' '7 passed;'
+        Edit-WorkerBlock $copy '6 passed;' '7 passed;'
         $run = Invoke-Launcher $copy 'workspace/test' 'test'
         if (!$run.Exit -or !"$($run.Receipt.error)".Contains('results: unexpected case wreckshop_worker: tests::boom')) { throw $run.Output } }
     'test-doc-extra' = { param($copy)
@@ -280,7 +295,7 @@ $cases = [ordered]@{
         }
         New-Launcher $copy
         Add-ToWorkerBlock $copy 'test tests::same ... ok'
-        Edit-File "$copy/tools/stub-test.txt" '6 passed;' '7 passed;'
+        Edit-WorkerBlock $copy '6 passed;' '7 passed;'
         $run = Invoke-Launcher $copy 'workspace/test' 'test'
         if (!$run.Exit -or !"$($run.Receipt.error)".Contains('results: missing case wreckshop: tests::same')) { throw $run.Output } }
     'test-total-mismatch' = { param($copy)
@@ -386,6 +401,71 @@ $cases = [ordered]@{
             'inventory: missing pin zig in tools/windows/packages.psd1'
             'inventory: unexpected pin clippy in tools/windows/rust.psd1'
             'inventory: missing pin rustfmt in tools/windows/rust.psd1') }
+    'line-endings-fixed' = { param($copy)
+        # Under core.autocrlf=true a file converts unless its attributes say -text or eol=lf.
+        $converted = @(git -C $root ls-files --eol | Where-Object { $_ -cnotmatch 'attr/(-text|[^\t]*eol=lf)' })
+        if ($LASTEXITCODE -or $converted) {
+            throw "a clone could change $($converted.Count) files, such as $($converted | Select-Object -First 3)"
+        } }
+    'large-disk-use' = { param($copy)
+        New-Launcher $copy
+        # A sampler that saw 5 GiB go. PowerShell once bound Max to Int32 and threw above 2 GiB.
+        @'
+function Start-DiskSampler([string] $Path) {
+    $volume = [IO.Path]::GetPathRoot([IO.Path]::GetFullPath($Path))
+    $start = [IO.DriveInfo]::new($volume).AvailableFreeSpace + 5GB
+    return @{ State = @{ volume = $volume; start = [long]$start; low = [long]$start; stop = $false } }
+}
+'@ | Add-Content -LiteralPath "$copy/tools/runs.ps1"
+        $run = Invoke-Launcher $copy 'workspace/test' 'test'
+        if ($run.Exit -or $run.Receipt.result -cne 'pass' -or $run.Receipt.peakVolumeBytesAdded -lt 4GB) {
+            throw "no sound receipt: $(Format-Run $run)"
+        } }
+    'failed-receipt-exit-code' = { param($copy)
+        New-Launcher $copy
+        "function Get-ToolVersion { 'missing: control' }" | Add-Content -LiteralPath "$copy/tools/runs.ps1"
+        $run = Invoke-Launcher $copy 'workspace/test' 'test'
+        if (!$run.Exit -or $run.Receipt.result -cne 'fail' -or $run.Receipt.exitCode -ne 1 -or
+            !"$($run.Receipt.error)".StartsWith('Receipt lacks a required field: build.compiler')) {
+            throw "a failed receipt recorded success: $(Format-Run $run)"
+        } }
+    'nested-checkout' = { param($copy)
+        $xmake = (Import-PowerShellDataFile -LiteralPath "$toolsDirectory/windows/packages.psd1").xmake.Directory
+        if (!(Test-Path -LiteralPath "$root/.data/tools/$xmake")) { throw 'Missing Xmake. Run tools/xmake.ps1 once.' }
+        $inner = "$copy/inner"
+        [void][IO.Directory]::CreateDirectory($inner)
+        Copy-Item -LiteralPath "$copy/tools", "$copy/xmake.lua" -Destination $inner -Recurse
+        foreach ($tree in $copy, $inner) {
+            $name = if ($tree -ceq $inner) { 'INNER' } else { 'OUTER' }
+            Edit-File "$tree/tools/addons/catalog.psd1" "Name = 'C#';" "Name = '$name';"
+            # A layout run only has to write its receipt here.
+            foreach ($stub in 'layout', 'discovery') { Set-Content -LiteralPath "$tree/tools/tests/$stub.ps1" -Value '' }
+            [void][IO.Directory]::CreateDirectory("$tree/.data/tools/$xmake")
+            Copy-Item -Path "$root/.data/tools/$xmake/*" -Destination "$tree/.data/tools/$xmake" -Recurse -Force
+            Set-Content -LiteralPath "$tree/.gitignore" -Value '/.data/', '/inner/'
+            git -C $tree init --quiet
+            git -C $tree add --all 2>$null
+            git -C $tree -c user.name=control -c user.email=control@example.invalid commit --quiet -m $name
+            if ($LASTEXITCODE) { throw "git commit failed in $name" }
+        }
+        # Called from the outer folder, the inner launcher must still work on the inner checkout.
+        Push-Location -LiteralPath $copy
+        try {
+            $output = & pwsh -NoProfile -File "$inner/tools/xmake.ps1" list 2>&1 | Out-String
+            if ($LASTEXITCODE -or $output -cnotmatch 'INNER' -or $output -cmatch 'OUTER') { throw "ran another checkout: $output" }
+            $output = & pwsh -NoProfile -File "$inner/tools/xmake.ps1" layout 2>&1 | Out-String
+            $receipt = Get-ChildItem -LiteralPath "$inner/.data/validation" -Recurse -Filter result.json -ErrorAction SilentlyContinue |
+                Select-Object -First 1 | Get-Content -Raw | ConvertFrom-Json
+            if ($receipt.source.commit -cne (git -C $inner rev-parse HEAD)) { throw "receipt names another commit: $output" }
+            $output = & pwsh -NoProfile -File "$inner/tools/xmake.ps1" -P $copy list 2>&1 | Out-String
+            if (!$LASTEXITCODE -or $output -cnotmatch 'This launcher chooses the project folder') { throw "project override accepted: $output" }
+            Rename-Item -LiteralPath "$inner/.git" -NewName 'no-git'
+            $output = & pwsh -NoProfile -File "$inner/tools/xmake.ps1" layout 2>&1 | Out-String
+            if (!$LASTEXITCODE -or $output -cnotmatch 'is not the top of a Git checkout') { throw "borrowed a commit: $output" }
+            Rename-Item -LiteralPath "$inner/xmake.lua" -NewName 'no-xmake.lua'
+            $output = & pwsh -NoProfile -File "$inner/tools/xmake.ps1" list 2>&1 | Out-String
+            if (!$LASTEXITCODE -or $output -cnotmatch 'Xmake would use project folder') { throw "used a parent project: $output" }
+        } finally { Pop-Location } }
     'unknown-addon-cli' = {
         $validation = "$root/.data/validation"
         $before = @(Get-ChildItem -LiteralPath $validation -Recurse -Directory -ErrorAction SilentlyContinue).Count
