@@ -26,10 +26,16 @@ addon decides how a player picks the anchors. Sandbox selects that tool and
 its defaults. A vehicle experience can reuse the same operation and supply a
 different interaction. Neither experience needs a private engine hook.
 
-Use Bevy plugins, components, resources, systems and assets for trusted
-implementation. Keep creator-facing contracts independent of Rust type
-layouts. A missing general capability belongs in the core and public SDK
-with a repeatable test. A rule specific to one experience belongs with it.
+The [native Rust platform loader](plan/core.md#wasm-gameplay-boundary) is
+the sole integration between gameplay and Bevy or its libraries. All
+executable experience, game mode and addon logic runs as Wasm guests.
+Sandbox and every other first-party project use the same versioned public
+C ABI as community projects in editor play, clients and servers. Only data,
+assets and WESL travel outside Wasm. None can supply gameplay logic.
+
+If the hinge tool needs a missing capability, add the reusable operation
+to the platform and expose it through the public ABI. Test it in another
+experience. Keep the tool's interaction rules in its Wasm guest.
 
 ## Game modes and addons
 
@@ -77,13 +83,14 @@ package requests.
 - Use [Landmass and Rerecast](plan/runtime.md#character-navigation) through the existing Bevy plugins. Supply 2D navigation geometry independently of the 3D bake. Check multi-level paths, avoidance and actual Rapier movement separately.
 - Qualify [Glaze for typed platform data](plan/core.md#platform-data) through a private adapter. Keep Serde/TOML for current manifests until migration checks pass. Bevy owns world serialization. Persistence owns durable transactions.
 - Keep game UI in Bevy. Build the [standalone Rust editor](plan/editor.md) with GPUI Community Edition for the desktop UI and Bevy crates for the viewport and input. Use Bevy/wgpu Vulkan on Windows and Linux and Metal on Apple silicon macOS. Launch the client, editor and headless dedicated server on Windows and Linux. Apple silicon macOS gets all three afterward. Android and iOS game clients also follow with [full addon parity](plan/acceptance.md#mobile-client-parity).
-- Run the trusted game as native Bevy code. Run experience and addon guest code in isolated Wasmtime workers. Expose a versioned C ABI to Wasm guests and generate language bindings from a shared API definition.
+- Follow [module ownership](plan/bindings.md#module-ownership). Verify library bindings, then give each feature one independently removable Rust owner. Prove its single implementation through an existing Bevy plugin or a thin adapter before exposing gameplay operations through the public Wasm C ABI. Pure tooling functions need no Bevy plugin.
+- Run guests in isolated Wasmtime workers. Generate SDK bindings from a shared API definition and keep Rust layouts private.
 - Expose selected Bevy capabilities through typed queries, validated commands, and bounded events. The host owns the live world, rendering, and server authority.
 - Ship WESL shader assets alongside an addon's Wasm gameplay module. Addon code runs in Wasmtime and requests approved effects through the C ABI. Bevy compiles and runs shaders on the GPU after the host checks the declared stages and resource needs. The host controls GPU resource access.
 
 ## EGP-Wasm execution model
 
-The [WRECKSHOP Wasm toolchain](wasm.md) adapts the EGP-Wasm movement example and ABI v2 to a Rust worker. All source required for the examples lives in this repository. The Bevy integration follows the same model.
+The [WRECKSHOP Wasm toolchain](wasm.md) adapts the EGP-Wasm movement example to a Rust worker. All source required for the examples lives in this repository. Keep movement ABI v2 unchanged for the first live Bevy integration.
 
 - Give each addon instance a private Wasmtime store, memory, and grants. Share verified compiled code where supported. Keep package identity, permissions, and resource budgets in the trusted broker.
 - Use one versioned C ABI for Rust, C, C++, Zig, Odin, C3, AssemblyScript, C#, Luau, JavaScript and TypeScript. Keep the language list in the [compiler catalog](../tools/addons/catalog.psd1). Run the interpreters and managed runtime inside their Wasm guests.

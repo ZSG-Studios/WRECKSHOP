@@ -4,16 +4,18 @@
 
 ## Who owns what
 
+In the planned runtime, the native Rust platform loader is the sole gameplay integration with Bevy and its libraries. Editor play, clients and servers load all executable experience, mode and addon logic as Wasm guests through the same [versioned public C ABI](core.md#wasm-gameplay-boundary). This includes Sandbox and every other first-party project. Only data, assets and WESL travel as non-gameplay payloads.
+
 | Owner | Responsibility |
 | --- | --- |
 | `engine/bevy/` | One ECS world per running simulation, schedules, transforms, assets, state, input, presentation and diagnostics. Separate preview and prediction worlds when isolation is needed. |
-| `game/shared/` | Typed gameplay data, protocol registration, package identity, schemas, clock configuration, physics integration and the rules needed by both ends. Shared source compiles into consumers. |
-| `game/server/` | Session membership, decisions, admitted input, permission policy, authoritative Rapier state, persistence and committed effects. A listen host uses the same rules. |
-| `game/client/` | Local input, focus, camera, presentation, interpolation, UI, audio and opt-in prediction. The camera, controlled character, seat, player and connection each have a distinct identity. |
-| `game/runtime/addon-host/` | Resolve session selections, run the worker lifecycle, prepare snapshots, correlate replies and submit proposed commands to the owning realm. Keep grant decisions with the authority. |
-| `game/runtime/addon-worker/` and `bindings/` | Isolated execution and a versioned exchange. Keep `wreckshop-worker` and its existing validation modes working. Host and worker agree on exact data layout. |
+| `game/shared/` | Own reusable platform types, protocol registration, package identity, schemas, clock configuration and physics integration. Compile shared source into each consumer. |
+| `game/server/` | Admit input, manage membership and permissions, validate guest proposals and commit authoritative effects. Own Rapier state and persistence. A listen host uses the same server path. |
+| `game/client/` | Supply local input, focus, camera controls, presentation, interpolation, UI, audio and opt-in prediction. Keep distinct identities for camera, controlled character, seat, player and connection. |
+| `game/runtime/addon-host/` | Resolve packages and realm profiles, manage workers, prepare snapshots and route guest requests to the Rust feature owner. Correlate replies with the originating instance. |
+| `game/runtime/addon-worker/` and `game/runtime/bindings/` | Execute guests in isolated instances and agree with the host on the wire layout. Keep `wreckshop-worker` and its existing validation modes working. |
 | `sdk/` | Public ABI, generated contracts, language adapters, diagnostics, examples and shader contract. Do not expose Rust memory layouts, Bevy entity internals or private Sandbox functions. |
-| `addons/<language>/<type>/` and `experiences/<id>/` | Package-local behavior, assets, shaders, validation and realm profiles. An experience selects versions and a mode. Install examples separately so another author's mode can reuse one unchanged. |
+| `addons/<language>/<type>/` and `experiences/<id>/` | Guests decide gameplay rules and interactions. Experience profiles select the mode, package versions and realm assignments. Shared guest source runs with separate stores and state in each realm. |
 
 ## Before the first session
 
@@ -109,7 +111,15 @@ Reject a reply containing the hidden position. Verify the sequence, counters and
 
 ## Public gameplay contracts
 
-A creator should be able to ask for the angle of a hinge without learning which Rapier component stores it. Start with the smallest read, a versioned result in radians, a threshold notification and a separate request to change a motor. A read never implies a write. Map native state once through normal Bevy queries. Keep modes, overlays, linked libraries and services on [one package model](packages.md#one-package-model).
+When a package needs a missing operation, publish a reusable capability under the [module ownership rules](bindings.md#module-ownership). Keep modes, overlays, linked libraries and services on [one package model](packages.md#one-package-model).
+
+**Reading a hinge angle** · [Proposed SDK calls in all eleven languages](abi.md#reading-a-hinge-angle)
+
+1. Give the Rust physics module sole ownership of the read through the Rapier bindings. Use the existing Bevy plugin or a thin adapter for any missing integration. Pure tool functions can run without a plugin.
+2. In headless Bevy, rotate a known hinge and verify the signed angle in radians after physics writeback. Check that a removed hinge returns a stale-handle result.
+3. Publish that read through the public Wasm C ABI. The loader resolves the opaque hinge handle and returns the approved snapshot value through the generated SDK. Test the same operation from a Sandbox gate and a puzzle bridge. Each guest chooses its threshold. Motor changes require a separate command. Leave [movement v2](#keep-the-existing-movement-abi) unchanged.
+
+**Removal check.** Build without the optional hinge feature. Omit its systems, registrations and exclusive dependencies. Keep operation IDs reserved and omit the capability from discovery. Report the missing requirement before activating a dependent package. Optional callers receive `unavailable`. Run an unrelated experience unchanged and verify that removing Sandbox alone leaves the bridge working when the feature is enabled.
 
 | Contract record | Fields and behavior |
 | --- | --- |

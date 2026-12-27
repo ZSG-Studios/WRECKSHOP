@@ -17,6 +17,36 @@ WRECKSHOP should run a racing game, a puzzle room or an empty project on a machi
 
 The same joint operation can steer a vehicle or rotate a puzzle bridge. A creator can write a different tool or use the operation without a tool UI. If the SDK lacks a general operation, implement it in the appropriate core feature, document it and test it outside Sandbox. Keep a package's gameplay choices in the package.
 
+## Wasm gameplay boundary
+
+**Confirmed in Voice.** WRECKSHOP's Rust platform loader owns every native
+gameplay integration. Every experience, game mode and addon runs its executable
+gameplay in Wasm through the same [versioned C ABI](abi.md). This includes
+Sandbox, first-party examples and guests authored in Rust. The rule holds in
+editor play, offline play, listen sessions, clients and dedicated servers.
+
+| Layer | Owns | Boundary |
+| --- | --- | --- |
+| Experience and addons | Rules, player interactions, HUD choices and reusable tools | Compose packages by manifest. Execute behavior in the selected realm's Wasm guest. Use the public SDK even when the author also develops WRECKSHOP. |
+| SDK and worker | Idiomatic language bindings, the guest exchange and results | Translate versioned records and opaque IDs. Never expose a Bevy world, native pointer, engine plugin, library handle or private function to a package. |
+| Rust loader and host | Selection, realm lifecycle, dispatch and authoritative effects | Resolve public operations to the owning Rust feature. The [tick contract](runtime.md#one-authoritative-tick) determines when results take effect. |
+| Bevy and libraries | ECS resources, systems, scheduling and specialized services | Register the appropriate [feature modules](bindings.md#module-ownership) once per app role. Keep native bindings private to those modules. |
+
+The editor's native authoring surface can inspect a project and edit its
+assets. Play starts the same loader and guest modules as a packaged game.
+An editor extension supplies no gameplay hooks. Manifests, scenes, assets
+and [WESL](editor.md#shader-assets) remain data or rendering inputs. A
+content-only package needs no empty Wasm stub. It cannot supply a native
+gameplay library or install a Bevy system.
+
+**When Sandbox needs a new operation**, first look for one it can compose
+from the SDK. If a joint needs a missing angle query, implement that query
+once in the Rust physics feature and exercise it from Bevy. Define the
+public result, units, availability and errors. Generate the bindings and
+test the same contract from Sandbox and a separate puzzle room. Keep the
+door rule in the guest. A private Sandbox hook, a hard-coded mode branch
+or an extra native SDK fails [core independence](acceptance.md#core-game-independence).
+
 ## Native Bevy design
 
 Build trusted features as small [Bevy plugins](../../engine/bevy/crates/bevy_app/src/plugin.rs) that register their own data, systems and tests. Compose the plugins once at app startup. Load a creator's experience as data, assets and Wasm using the registered features. Selecting an experience should never require compiling a custom game executable.

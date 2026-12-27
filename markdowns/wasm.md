@@ -50,7 +50,18 @@ This is a fixture check. It does not load arbitrary TOML packages.
 | JavaScript | [addon.js](../addons/javascript/movement/shared/src/addon.js) | QuickJS 2026-06-04 |
 | TypeScript | [addon.ts](../addons/typescript/movement/shared/src/addon.ts) | TypeScript 7.1.2 to JavaScript, then QuickJS |
 
-The first seven produce standalone Wasm modules with no host imports. C# produces a managed bundle, Luau produces bytecode, and JavaScript and TypeScript supply script payloads. Each payload runs in its own Wasmtime store with the appropriate Wasm runtime. Node is a build tool. Only use Luau bytecode produced by the pinned compiler from trusted source for these local checks.
+The first seven produce standalone Wasm modules with no host imports. The
+other four pair a payload with a runtime compiled to Wasm. Mono WASI runs
+the C# bundle, the Luau VM runs bytecode and QuickJS runs JavaScript supplied
+directly or emitted by TypeScript. Each guest has its own Wasmtime store.
+Node is a build tool. Only use Luau bytecode produced by the pinned compiler
+from trusted source for these local checks.
+
+Both forms follow the planned [Wasm gameplay boundary](plan/core.md#wasm-gameplay-boundary).
+The same versioned public C ABI applies in editor play, on clients and on
+servers, including for first-party gameplay. Packages containing only data,
+assets or WESL need no Wasm module. The checks here exercise movement ABI v2
+in the worker. They do not verify live gameplay or shader execution.
 
 ## Files and builds
 

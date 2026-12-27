@@ -55,11 +55,22 @@ untouched. Never stage them or depend on their presence for builds or tests.
   rules, budgets and tests as any other creator. Keep its content, tool
   choices, HUD and gameplay rules out of the core. A blank experience must
   run with Sandbox absent. Test reuse across experiences as the SDK matures.
-- Use EGP to identify user needs and regression cases. Design around the
-  pinned Bevy stack. Prefer native plugins, ECS data, systems, schedules,
-  assets and scenes. Check what is already supported before building an
-  adapter or adopting another library. Keep native plugin registration in
-  trusted platform code and expose bounded public operations to guests.
+- Enforce the [Wasm gameplay boundary](markdowns/plan/core.md#wasm-gameplay-boundary).
+  Only the native Rust platform loader connects gameplay to Bevy and its
+  libraries. Run all executable experience, game mode and addon logic as Wasm
+  guests through the same versioned public C ABI in editor play, clients and
+  servers. This includes Sandbox and every first-party project. Only data,
+  assets and WESL may ship outside Wasm as non-gameplay payloads.
+- Follow [module ownership](markdowns/plan/bindings.md#module-ownership).
+  Use EGP for requirements and regression cases. Check the pinned Bevy
+  stack first. Keep native plugin registration in trusted platform code.
+  Verify library bindings and give each feature one independently removable
+  Rust module. Keep one implementation per job. Test that module through
+  an existing Bevy plugin or thin adapter, then expose bounded operations
+  through the public Wasm C ABI. Add missing capabilities there for reuse.
+  Pure tooling functions need no Bevy plugin. Follow the
+  [creator binding rules](markdowns/plan/abi.md) for typed, idiomatic calls,
+  shared definitions, compatibility tests and measured overhead.
 - Keep the [standalone editor](editor/README.md) in top-level `editor/`,
   alongside `game/` and `experiences/`. Use native Rust, GPUI Community Edition
   for desktop UI and Bevy crates for viewport rendering and input. Omit SDL3.
@@ -156,11 +167,12 @@ untouched. Never stage them or depend on their presence for builds or tests.
   Lightyear owns multiplayer with Replicon synchronization. The server owns
   shared state. Keep client, shared and server responsibilities distinct.
   Keep experiences and addons modular and independently testable.
-- Keep the versioned C ABI matched across host, worker and guests. Isolate
-  stores, memory and grants. The host validates bounded command batches before
-  applying any effect and checks WESL assets before GPU use. Treat the eleven
-  movement examples as fixtures. Require live evidence for host integration,
-  denied permissions, stale handles, atomic rejection and worker recovery.
+- Match the public C ABI across host, worker and guests. Keep movement ABI v2
+  unchanged. Isolate stores, memory and grants. The host validates bounded
+  command batches before applying any effect and checks WESL assets before
+  GPU use. Treat the eleven movement examples as fixtures. Require live
+  evidence for host integration, denied permissions, stale handles, atomic
+  rejection and worker recovery.
   Follow the [acceptance register](markdowns/plan/acceptance.md) for milestones.
   Keep confirmed WRECKSHOP decisions separate from inherited EGP goals,
   engineering trials and observed results. Keep new plan decisions in Git.

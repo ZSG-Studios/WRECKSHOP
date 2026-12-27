@@ -5,6 +5,13 @@ provides the tools and services that power addons. **Sandbox** is a planned,
 independent [experience](experiences/README.md) built with the same public
 SDK available to every creator. See [how the two fit together](markdowns/design.md#core-game-and-sandbox).
 
+In the [planned architecture](markdowns/plan/core.md#wasm-gameplay-boundary),
+only the native Rust platform loader connects gameplay to Bevy and its
+libraries. All executable logic for experiences, game modes and addons runs
+in Wasm guests. Sandbox and every first-party project use the same versioned
+public C ABI as community projects in editor play, clients and servers.
+Only data, assets and WESL ship outside Wasm as non-gameplay content.
+
 Read the [engine and platform plan](markdowns/plan/README.md) for milestones and
 release targets. The [EGP review](markdowns/plan/coverage/README.md) maps each source decision
 and the [source audit](markdowns/plan/audit.md) distinguishes current
@@ -52,7 +59,9 @@ this phase. Linux CPU and headless checks follow immediately. Graphics on
 Linux and all later targets remain unverified until separately exercised.
 
 The first playable [session](markdowns/plan/runtime.md#first-playable-session)
-will use one host, two clients and the Rust movement addon.
+will use one host, two clients and the Rust movement addon compiled to Wasm
+with movement ABI v2 unchanged. The [module ownership rules](markdowns/plan/bindings.md#module-ownership)
+explain how reusable platform features reach the public SDK.
 
 ## Windows x64
 

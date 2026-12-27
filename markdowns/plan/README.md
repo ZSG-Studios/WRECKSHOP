@@ -2,7 +2,7 @@
 
 **27 December 2026 · Planning baseline** · [Core game](core.md) · [Source audit](audit.md) · [Multiplayer and addons](runtime.md) · [Editor and content](editor.md) · [Packages and operations](packages.md) · [Acceptance](acceptance.md)
 
-[Full EGP review](coverage/README.md) · [Fixture and validation decisions](coverage/fixtures.md) · [Library choices and trials](libraries.md)
+[Full EGP review](coverage/README.md) · [Fixture and validation decisions](coverage/fixtures.md) · [Library choices and trials](libraries.md) · [Rust and Bevy integration](bindings.md) · [Wasm C ABI and creator bindings](abi.md)
 
 Build a multiplayer game platform around Bevy. The [core game](core.md) gives creators reusable tools and services. **Sandbox is an independent experience**, built like an addon through the same public SDK as any other game. A creator can start from a blank mode, publish a reusable tool or make a full experience without installing Sandbox.
 
@@ -22,7 +22,9 @@ Build a multiplayer game platform around Bevy. The [core game](core.md) gives cr
 | Decision | WRECKSHOP direction |
 | --- | --- |
 | Engine | Keep Bevy's ECS, schedules, assets, scenes, transforms, input, game UI, animation, audio and rendering. Use Rapier 2D and 3D for physics and Lightyear with its Replicon backend for multiplayer. |
-| Core game | Implement the trusted platform and general addon tools in `game/`. Keep the engine trees in `engine/`. Expose public contracts through `sdk/`. A server controls shared effects. |
+| Core game | The native Rust platform loader in `game/` is the sole gameplay integration with Bevy and its libraries. Keep engine sources in `engine/` and public contracts in `sdk/`. The server controls shared effects. |
+| [Gameplay boundary](core.md#wasm-gameplay-boundary) | Run all executable experience, game mode and addon logic as Wasm guests, including Sandbox and every first-party project. Use the same versioned public C ABI in editor play, clients and servers. Only data, assets and WESL are non-gameplay payloads outside Wasm. |
+| [Module ownership](bindings.md#module-ownership) | Verify bindings, assign one independently removable Rust owner per feature and prove its implementation through an existing Bevy plugin or thin adapter. Expose missing reusable gameplay capabilities through the public Wasm C ABI. Keep one implementation per job. Pure tooling functions need no plugin. |
 | Steam | The [optional desktop integration](../upstreams.md#steamworks-compatibility) initializes client services and handles callbacks. Workshop, verified online identity and any future transport choice require independent evidence. Preserve Steam-free local play. |
 | Sandbox | Build `experiences/sandbox/` as a separate, replaceable package with ordinary realm profiles, permissions and tests. Its gameplay, assets and chosen tools stay out of the core. |
 | Fair play | Provide [WRECKSHOP-owned anti-cheat](core.md#fair-play) across desktop, mobile and headless hosting. Keep detection separate from server authority, preserve legitimate mods and offline use, and require no outside detection provider. |
@@ -33,7 +35,7 @@ Build a multiplayer game platform around Bevy. The [core game](core.md) gives cr
 | Terrain and textures | Use [FastNoise2 with FastSIMD](core.md#terrain-and-procedural-textures) for terrain and procedural textures. Preserve versioned recipes and edited cells. |
 | Navigation | Use [Landmass and Rerecast](runtime.md#character-navigation) through the existing Bevy plugins. Supply 2D mesh input independently of the multi-level 3D bake. Landmass handles routes and avoidance. Rapier resolves physical movement. |
 | Platform data | [Glaze](core.md#platform-data) is selected for qualification, including typed records, validation, queries and performance. Preserve the existing manifest workflow until equivalent behavior and a compatible migration are proven. |
-| Programming | Retain all [eleven languages](../../sdk/languages/README.md), one versioned guest ABI, private Wasmtime instances and typed host services. Start live play with Rust. WESL ships as a separate asset. |
+| [Creator bindings](abi.md) | Support all [eleven languages](../../sdk/languages/README.md). Generate idiomatic, typed calls from one definition per feature. Test discoverability, equivalent results and measured overhead. Start live play with the Rust movement guest compiled to Wasm. Preserve private Wasmtime instances and typed host services. |
 | Scale | Target 128 players at a 60 Hz simulation rate and native 2560 × 1440 at 144 Hz. Treat these as **stretch targets** until measurements justify a release guarantee. Report normal play and the crowded yard separately. |
 
 ## Product goals carried forward
@@ -77,9 +79,9 @@ Each row has an observable exit. Plan Linux setup, the [editor viewport proof](e
 
 ## What to implement first
 
-1. Separate the [embedded movement fixture](../../game/runtime/addon-host/mod.rs) from the general experience loader. Keep `--catalog` offline. Resolve a blank profile and `movement@0.1.0` with its locally built Rust module through the same path.
+1. Separate the [embedded movement fixture](../../game/runtime/addon-host/mod.rs) from the general experience loader. Keep `--catalog` offline. Resolve a blank profile and `movement@0.1.0` with its locally compiled Wasm guest through the same loader.
 2. Split startup into role-specific Bevy apps. Register one authoritative 3D simulation with a fixed tick, and a visible client scene with input and a camera. Add real Lightyear endpoints, a protocol and explicit replication.
-3. Give the host a supervised worker exchange and commit validated results at the tick boundary. Keep the current ABI unchanged. Prove a negative case for every accepted effect.
+3. Give the host a supervised worker exchange and commit validated results at the tick boundary. Keep movement ABI v2 unchanged. Prove a negative case for every accepted effect.
 4. Run the [three-process gameplay check](runtime.md#first-playable-session) plus the isolated worker. Record observable state from both clients and the server before adding hinge operations.
 
 ## Decisions for Voice

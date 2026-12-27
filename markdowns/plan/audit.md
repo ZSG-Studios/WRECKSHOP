@@ -28,7 +28,19 @@ The source inventory was refreshed at WRECKSHOP `61b9121c` for the sixth subtree
 
 ## Where WRECKSHOP differs
 
-The core in `game/` implements reusable tools and services. Sandbox goes through the same public SDK as every other experience. Use the [empty and interchangeable experience tests](core.md#make-the-separation-testable) to catch hidden dependencies. Keep the old test IDs as a cross-reference only.
+The core in `game/` owns native gameplay integrations. Sandbox, modes and
+every other creator package run gameplay through the [same Wasm boundary](core.md#wasm-gameplay-boundary).
+Use the [empty and interchangeable experience tests](core.md#make-the-separation-testable)
+to catch hidden dependencies. Keep the old test IDs as a cross-reference only.
+
+The [binding review](bindings.md) distinguishes existing plugins, Rust
+wrappers and proposed adapters. The [current C header](../../sdk/abi/abi.h)
+and [worker records](../../game/runtime/bindings/mod.rs) describe movement
+v2. The [Rust example](../../addons/rust/movement/shared/src/addon.rs) and
+[C# tick types](../../sdk/languages/csharp/Tick.cs) separate typed gameplay
+from byte layout. The [creator SDK design](abi.md) extends that separation
+to all languages. The existing fixtures do not establish generated SDK
+parity, runtime service removal or end-to-end performance.
 
 | EGP assumption | WRECKSHOP decision and consequence |
 | --- | --- |

@@ -1,6 +1,6 @@
 # Library decisions for WRECKSHOP
 
-[Plan](README.md) · [Source record](audit.md#source-record) · [Core](core.md) · [Editor](editor.md) · [Operations](packages.md) · [Acceptance](acceptance.md)
+[Plan](README.md) · [Rust bindings and Bevy integration](bindings.md) · [Source record](audit.md#source-record) · [Core](core.md) · [Editor](editor.md) · [Operations](packages.md) · [Acceptance](acceptance.md)
 
 This register translates EGP Master §19, Embedded Source Audit §§5–6 and 8, and the library decisions in Roadmap Coverage. The archive is optional. A candidate below is a proposal for comparison, never an installed dependency or a second runtime selected automatically.
 
@@ -51,7 +51,7 @@ against the actual Bevy revision before shipping.
 
 ### Character navigation integrations
 
-Use the existing plugins together. Keep each responsibility in one place.
+Use the existing plugins together. Follow the [plugin authors' examples and WRECKSHOP schedule](bindings.md#navigation-with-community-bevy-plugins) for the two dimensions.
 
 | Integration | Responsibility |
 | --- | --- |
@@ -85,7 +85,9 @@ and Rapier before considering a change. Keep the comparison outside the selected
 ### Terrain and procedural textures
 
 **Confirmed in Voice.** Use FastNoise2 with a pinned FastSIMD revision.
-Xmake builds the native library and a narrow adapter. A Rust service accepts
+Xmake builds one native copy. Check the [Rust bindings and exported symbols](bindings.md#fastnoise2-and-fastsimd)
+against that build before choosing the wrapper. Add a shim only for missing
+operations. A Rust service accepts
 versioned generator recipes, seeds, coordinates, spacing and output dimensions.
 Schedule batches through Bevy tasks. Keep terrain generation and procedural
 texture tools on the same sampling path. Pass complete buffers across the
@@ -129,7 +131,7 @@ and detection are separate responsibilities. Preserve offline and modded play.
 
 | Need | Proposed direction | Comparison and release boundary |
 | --- | --- | --- |
-| Playback, voice and capture | Use [Bevy audio and Rodio](../../engine/bevy/crates/bevy_audio/Cargo.toml) for playback. Check existing device support before adding [CPAL](https://docs.rs/cpal/latest/cpal/) for capture. Evaluate [Rust bindings to libopus](https://docs.rs/opus/latest/opus/) for one Opus implementation. | Check mixing, device changes, packet loss, delay, push-to-talk, spatial, team and radio channels separately. Compare the native Opus API if the binding misses required controls. Defer Amplitude Audio and Steam Audio until a specific workload fails. |
+| Playback, voice and capture | Use [Bevy audio and Rodio](../../engine/bevy/crates/bevy_audio/Cargo.toml) for playback. Check capture against the existing [CPAL](https://docs.rs/cpal/latest/cpal/) version. Select [one Rust binding to libopus](bindings.md#opus-voice-chat) per target. | Check mixing, device changes, packet loss, delay, push-to-talk, spatial, team and radio channels separately. Compare the native Opus API if the binding misses required controls. Defer Amplitude Audio and Steam Audio until a specific workload fails. |
 | Offline English recognition and synthesis | [sherpa-onnx](#offline-speech) is the official engine for speech-to-text and text-to-speech. Use CPU ONNX Runtime. Evaluate Rust bindings first, then a small native adapter for missing operations. | Qualify recognition and synthesis independently. Preserve captions and screen readers. Require offline operation without implicit downloads, a cloud account or dedicated-server inference. |
 | Data and conversion | Use [Glaze](#glaze-and-world-data) for high-performance structured data, queries and conversion. Keep the existing Serde and TOML reader for current package definitions during qualification. | Compare identical records, exact large IDs, finite values, Unicode, ordering, errors, latency and memory. Keep archive import and platform schemas distinct. |
 | Persistence and reporting | [DuckDB](#one-database-engine) is the official database for every role. Use Rust services and separate stores for live records, local worlds, hosted workloads and rebuildable indexes. | Verify offline play, concurrent transactions, analytical queries, service failure, backups and restore on the same engine. |
@@ -141,7 +143,7 @@ and detection are separate responsibilities. Preserve offline and modded play.
 
 ### Offline speech
 
-**Confirmed in Voice.** Use sherpa-onnx for both directions. Require English
+**Confirmed in Voice.** Use the [official sherpa-onnx Rust API](bindings.md#speech-and-voice) for both directions. Require English
 recognition and synthesis at launch. Start the model comparison with streaming
 Zipformer for recognition and VITS LJ Speech for synthesis. The engine decision
 does not approve individual model weights or voices. Pin the runtime, models,
@@ -176,7 +178,7 @@ receipt in one transaction. Confirm that short writes remain responsive under
 load while analytical jobs read separate snapshots. Verify offline recovery
 on real Android and iOS devices as well as the desktop platforms.
 
-Qualify the Rust binding with a single native DuckDB build. Keep SQLite,
+Qualify the [official DuckDB Rust binding](bindings.md#duckdb) with a single native DuckDB build. Keep SQLite,
 PostgreSQL and SurrealDB as comparison references. A client crate or an
 optional protocol such as Quack does not establish engine capability.
 If a required workload fails, record its inputs and the measured shortfall.
@@ -195,7 +197,7 @@ serialization dependencies and avoid a second parser for the same production tas
 | Typed documents and conversion | Use Glaze behind a Rust API for structured records. Exercise JSON text and UTF-8 input, JSON Pointer, JMESPath queries, JSON Patch, Merge Patch and SQLite JSONB. Compare BEVE round trips for byte, signed 32/64-bit and floating-point 32/64-bit arrays. Record which operations the editor, asset tools and runtime actually consume. SQLite JSONB compatibility does not select the save database. |
 | Durable records | The [storage service](packages.md#saves-and-services) owns transactions, recovery and the commit that publishes a matching set of records. Test that a restart during an inventory transfer yields one durable outcome. |
 
-Use Xmake to pin Glaze headers and build a small C++23 adapter under the
+Use Xmake to pin Glaze headers and build a [small C++23 adapter](bindings.md#glaze) under the
 [native integration procedure](#native-integration). Keep C++ objects and
 exceptions inside that adapter. Pass typed values or length-delimited buffers
 with explicit ownership. Keep the old Godot bindings out of the Rust host.
@@ -239,6 +241,10 @@ Source key order follows Embedded Source Audit §6. These are responsibilities f
 | `tilemap`, `camera`, `openxr` | Evaluate tile authoring, device camera capture and XR separately. A Bevy view camera does not implement camera capture. No new device or XR launch promise. |
 
 ## Native integration
+
+Use [one Rust owner per feature](bindings.md#module-ownership). Verify each
+gameplay operation from Bevy before publishing a [guest binding](abi.md).
+Keep service implementations and vendor adapters out of the guest SDK.
 
 1. Document the failing Rust or Bevy case, including target, input, expected output and cost ceiling. Prefer a supported binding over a new wrapper. For heavy authoring tasks, consider a standalone cooker so the player reads only cooked assets.
 2. Assign a single owner for each native build. Cargo manages the Rust dependency graph. Use Xmake for external native sources outside Cargo. Avoid compiling the same library through both. Record source revision, archive and patch digests, licenses, notices, compiler, features, transitive inputs, ABI, link mode, target and installed hashes. Review the later EGP pins before reusing a recipe. Never treat a historical trial revision as a release lock.
