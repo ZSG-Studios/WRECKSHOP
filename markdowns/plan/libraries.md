@@ -40,12 +40,27 @@ Launch on Windows and Linux. Test Windows hardware graphics first and Linux CPU 
 | Text, languages and vectors | Use [Bevy text with Parley and Swash](../../engine/bevy/crates/bevy_text/Cargo.toml), existing input and accessibility services, and GPUI's editor text path. Test complex script features and shared translation keys. | Trial targeted HarfBuzz, FreeType, ICU or msdfgen support only for reproduced shaping, fallback, locale or scaling gaps. Cook SVG icons first. Compare RTL, IME, mixed fonts, controller navigation, screen reader output and world panel clarity. |
 | Lighting and shaders | Bevy PBR, lightmaps, rendering tools, wgpu, WESL and Naga. Use Rapier queries for gameplay and Bevy picking for authoring. Evaluate Solari on qualifying hardware. | Check stock lighting first and add an offline baker only for uncovered lightmap production. Keep native resolution. No custom NRI, D3D12-only backend, CUDA requirement, FSR upscaler or shader graph. Slang, glslang, SPIRV-Tools, SPIRV-Headers and SPIRV-Reflect are historical toolchain inputs. Keep any offline comparison separate from shipping paths. Do not remove transitive wgpu tooling by name. |
 
+### Shader source and compilation
+
+Use the same `.wesl` source format as [Bevy's material example](../../engine/bevy/assets/shaders/custom_material.wesl)
+and [built-in rendering code](../../engine/bevy/crates/bevy_pbr/src/atmosphere/aerial_view_lut.wesl).
+The pinned [shader loader](../../engine/bevy/crates/bevy_shader/src/shader.rs)
+accepts WESL and plain WGSL. Its [shader cache](../../engine/bevy/crates/bevy_shader/src/shader_cache.rs)
+resolves WESL imports and compiles the source to WGSL. Use that path for creator
+previews and gameplay. Keep one editable source per shader. A creator does
+not need to maintain a generated WGSL copy or a WRECKSHOP-specific language.
+
+Keep the [addon package contract](editor.md#shader-assets) narrower than
+the engine loader. Author WESL alongside Wasm or ship a shader-only package.
+The [graphics checks](acceptance.md#graphics) still need to establish preview
+and runtime parity, resource limits and device behavior.
+
 ## Services and distribution
 
 The optional [Bevy Steamworks integration](../upstreams.md#steamworks-compatibility)
-owns desktop client initialization and callbacks. Workshop features and
-Lightyear Steam transport remain separate decisions. WRECKSHOP owns its
-cross-platform anti-cheat independently of Steam, VAC or EAC. Server authority
+owns desktop client initialization and callbacks. Plan [Workshop delivery](packages.md#distribution)
+after local packages. It does not require Lightyear's Steam transport.
+WRECKSHOP owns its cross-platform anti-cheat independently of Steam, VAC or EAC. Server authority
 and detection are separate responsibilities. Preserve offline and modded play.
 
 | Need | Proposed direction | Comparison and release boundary |
@@ -109,4 +124,5 @@ Android and iOS clients have the same addon-facing contract as desktop. Qualify 
 | Protection | Require Daybreak evidence for equivalent isolation, grants, resource limits, fault recovery and private state. A different host implementation may qualify only if it meets the same guarantees. A Wasm target alone cannot establish this. |
 | Distribution | Evaluate bundled and downloaded packages independently for each channel. Record unresolved restrictions as blockers. Keep local and modded play independent of optional online protection. No assumption that an SDK's general OS support extends to its anti-cheat client. |
 
-Mobile launch timing, mobile editors and mobile dedicated servers remain separate decisions.
+Mobile clients are required after Windows and Linux launch. Dates, mobile
+editors and mobile dedicated servers remain open.
