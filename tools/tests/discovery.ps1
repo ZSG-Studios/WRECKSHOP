@@ -16,6 +16,13 @@ $fixture = Join-Path $fixtureParent "n0reg-$([guid]::NewGuid().ToString('N'))"
 if (Test-Path -LiteralPath $fixture) { throw "Fixture already exists: $fixture" }
 [void][IO.Directory]::CreateDirectory($fixture)
 
+# Controls make real commits, so the user's and the system's Git settings must not reach them.
+$gitEnvironment = $env:GIT_CONFIG_GLOBAL, $env:GIT_CONFIG_NOSYSTEM
+Set-Content -LiteralPath "$fixture/gitignore" -Value '' -NoNewline
+Set-Content -LiteralPath "$fixture/gitconfig" -Value "[core]`nexcludesFile = `"$($fixture.Replace('\', '/'))/gitignore`"`nattributesFile = `"$($fixture.Replace('\', '/'))/gitignore`""
+$env:GIT_CONFIG_GLOBAL = "$fixture/gitconfig"
+$env:GIT_CONFIG_NOSYSTEM = '1'
+
 $sources = @(git -C $root ls-files --cached --others --exclude-standard -- Cargo.toml Cargo.lock README.md .cargo xmake.lua markdowns/plan/delivery.md game addons experiences sdk tools |
     Where-Object { Test-Path -LiteralPath "$root/$_" -PathType Leaf })
 if (!$sources) { throw 'No sources to copy.' }
@@ -479,11 +486,11 @@ function Build-DirectGuest([string] $Id, [string] $OutputPath) { Set-Content -Li
     'large-disk-use' = { param($copy)
         New-Launcher $copy
         # A sampler that saw 5 GiB go. PowerShell once bound Max to Int32 and threw above 2 GiB.
+        # The low is under any real free space, so what the disk does during the run cannot count.
         @'
 function Start-DiskSampler([string] $Path) {
     $volume = [IO.Path]::GetPathRoot([IO.Path]::GetFullPath($Path))
-    $start = [IO.DriveInfo]::new($volume).AvailableFreeSpace + 5GB
-    return @{ State = @{ volume = $volume; start = [long]$start; low = [long]$start; stop = $false } }
+    return @{ State = @{ volume = $volume; start = [long]5GB; low = [long]0; stop = $false } }
 }
 '@ | Add-Content -LiteralPath "$copy/tools/runs.ps1"
         $run = Invoke-Launcher $copy 'workspace/test' 'test'
@@ -535,13 +542,12 @@ function Start-DiskSampler([string] $Path) {
             $output = & pwsh -NoProfile -File "$inner/tools/xmake.ps1" list 2>&1 | Out-String
             if (!$LASTEXITCODE -or $output -cnotmatch 'Xmake would use project folder') { throw "used a parent project: $output" }
         } finally { Pop-Location } }
-    'unknown-addon-cli' = {
-        $validation = "$root/.data/validation"
-        $before = @(Get-ChildItem -LiteralPath $validation -Recurse -Directory -ErrorAction SilentlyContinue).Count
-        $output = & pwsh -NoProfile -File "$toolsDirectory/wreckshop.ps1" check-addon movement-nope 2>&1 | Out-String
-        if (!$LASTEXITCODE -or $output -cnotmatch 'unknown addon movement-nope') { throw "not refused: $output" }
-        $after = @(Get-ChildItem -LiteralPath $validation -Recurse -Directory -ErrorAction SilentlyContinue).Count
-        if ($after -ne $before) { throw 'A refused addon created a run.' } }
+    'unknown-addon-cli' = { param($copy)
+        # In a copy, so another run in this checkout cannot add or retire a folder.
+        New-Launcher $copy
+        $run = Invoke-Launcher $copy '' 'check-addon', 'movement-nope'
+        if (!$run.Exit -or $run.Output -cnotmatch 'unknown addon movement-nope') { throw "not refused: $($run.Output)" }
+        if (Test-Path -LiteralPath "$copy/.data/validation") { throw 'A refused addon created a run.' } }
     'removed-language' = { param($copy, $inventory)
         foreach ($id in 'javascript', 'typescript') {
             $path = "addons/$id/movement"
@@ -623,6 +629,7 @@ try {
         $executed += $name
     }
 } finally {
+    $env:GIT_CONFIG_GLOBAL, $env:GIT_CONFIG_NOSYSTEM = $gitEnvironment
     $item = Get-Item -LiteralPath $fixture
     if ($item.Parent.FullName -ne [IO.Path]::GetFullPath($fixtureParent) -or
         $item.Name -cnotmatch '^n0reg-[0-9a-f]{32}$' -or
