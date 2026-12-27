@@ -50,6 +50,22 @@ foreach ($package in $inventory.Packages | Where-Object State -eq 'current') {
     } finally { Remove-Item -LiteralPath $damaged }
 }
 
+# Control: a selector for an absent addon must fail and print no other package.
+$absent = @(& $program --catalog movement-absent 2>$null)
+if (!$LASTEXITCODE -or $absent) { $findings += 'consumers: an absent selector did not fail cleanly' }
+
+# Control: a guest that accepts the request but writes no reply must be refused.
+$script = $targets | Where-Object Id -eq 'javascript'
+$module = "$exports/addons/runtimes/$($script.Profile).wasm"
+if (Test-Path -LiteralPath $module) {
+    $wrong = "$data/tmp/r0-wrong-reply-$([guid]::NewGuid().ToString('N')).js"
+    Set-Content -LiteralPath $wrong -Value '(() => function bind(record) { return function exchange() { return true; }; })();' -NoNewline
+    try {
+        & $worker --check-addon $script.Profile $module $wrong | Out-Host
+        if (!$LASTEXITCODE) { $findings += 'consumers: worker accepted a guest with a wrong reply' }
+    } finally { Remove-Item -LiteralPath $wrong }
+} else { $findings += 'consumers: missing artifact for the wrong-reply control' }
+
 if ($Reference) {
     $findings += @(Compare-Artifact "$Reference/dotnet.wasm" "$exports/addons/runtimes/dotnet.wasm")
     $managed = ($targets | Where-Object Profile -eq 'dotnet').File
