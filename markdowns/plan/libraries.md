@@ -9,7 +9,7 @@ This register translates EGP Master §19, Embedded Source Audit §§5–6 and 8,
 1. Name the user task, consuming module, target profile, test inputs and required behavior. Inspect the pinned Bevy examples, tools, plugins and optional features first. Do the same for the selected Rapier, Lightyear, Replicon and Wasmtime integrations. Distinguish available source from enabled features in the target graph.
 2. Try configuration and a small Rust system around existing APIs. Keep reusable services in the platform. Leave experience policy in packages. Avoid a second representation of the same world, transport, UI surface or asset database.
 3. For a demonstrated gap, evaluate a maintained Rust crate with the same inputs. Check compatibility with the vendored Bevy revision before adopting any plugin. A Rust binding still brings its native dependencies.
-4. Follow the [native integration procedure](#native-integration) if the Rust path fails a requirement. Preserve a working implementation until the alternative passes. Record what failed and why the new dependency earns its place.
+4. Follow the [native integration procedure](#native-integration) for a confirmed native choice such as [Glaze](#glaze-and-world-data) or a requirement the Rust path cannot meet. Preserve the working implementation until the replacement passes. Document scope, costs and evidence.
 
 Launch on Windows and Linux. Test Windows hardware graphics first and Linux CPU and headless behavior next. Defer non-Windows graphics tests for now. Keep Linux graphics unverified until measured. Apple silicon Mac client, editor and headless server and full-parity Android and iOS clients are required follow-ups. Use Vulkan on Windows and Linux and Metal on Mac. Headless startup requires no display, GPU, microphone or editor. Intel Macs have no launch commitment.
 
@@ -67,13 +67,39 @@ and detection are separate responsibilities. Preserve offline and modded play.
 | --- | --- | --- |
 | Playback, voice and capture | Use [Bevy audio and Rodio](../../engine/bevy/crates/bevy_audio/Cargo.toml) for playback. Check existing device support before adding [CPAL](https://docs.rs/cpal/latest/cpal/) for capture. Evaluate [Rust bindings to libopus](https://docs.rs/opus/latest/opus/) for one Opus implementation. | Check mixing, device changes, packet loss, delay, push-to-talk, spatial, team and radio channels separately. Compare the native Opus API if the binding misses required controls. Defer Amplitude Audio and Steam Audio until a specific workload fails. |
 | Offline English recognition and synthesis | Keep sherpa-onnx with CPU ONNX Runtime as the inherited candidate. Trial Rust bindings where compatible. Use a narrow native speech adapter otherwise. Pin Zipformer, VITS, vocabulary and voice data separately. | Verify model rights, accuracy, first audio, peak memory, cancellation, missing packs, device loss and locale coverage. Keep captions and screen readers independent. No implicit model downloads, mandatory cloud service or dedicated-server inference. |
-| Data and conversion | Use Serde and TOML for existing definitions. Trial typed Rust JSON for editor metadata, diagnostics, converter inputs and reports. | Check exact sequence numbers, large IDs, finite values, Unicode, deterministic ordering, round trips and useful errors. Compare Glaze only for measured conversion gaps on equivalent records. Keep archive import and platform schemas distinct. |
+| Data and conversion | Use [Glaze](#glaze-and-world-data) for high-performance structured data, queries and conversion. Keep the existing Serde and TOML reader for current package definitions during qualification. | Compare identical records, exact large IDs, finite values, Unicode, ordering, errors, latency and memory. Keep archive import and platform schemas distinct. |
 | Local saves and hosted state | Retain the [storage comparison](packages.md) of DuckDB with SQLite locally and PostgreSQL for hosted transactions. Use a Rust service boundary, a supported Rust adapter or DuckDB C API. Keep saves independent of the asset catalog. | Compare identical durability and recovery rules under concurrent transfers, checkpoints, disk pressure, backup and restore. Test Quack separately inside hosted services only. Keep extensions out of project control. Do not assume atomic writes across attached databases. |
 | Distribution and networking providers | Use local packages first. Evaluate [Steamworks Rust bindings](https://docs.rs/steamworks/latest/steamworks/) for Workshop after testing existing integration points. Keep Steam delivery separate from online sessions and any relay provider. | Verify free publication, subscriptions, collections, updates, unavailable pins, interruption and offline recovery. Use the native Steamworks SDK through an adapter if bindings lack required operations. Check platform redistribution and provider access separately. No Steam dependency for local play. |
 | HTTPS, updater and hosted APIs | Use one platform download client for launcher, editor and updater. Compare a maintained Rust HTTP client with libcurl for unmet proxy, resume or cancellation requirements. Prefer a Rust service for the directory, issues and compatibility reports. | Keep Drogon as a backend-only comparison. No second registry or obligatory package archive. Test status reporting, recovery and service cost. Keep TLS and release decisions with Daybreak. |
 | Content IDs and release metadata | Retain EGP's BLAKE3 content-ID candidate and existing SHA-256 source receipts as separate concerns. Record libsodium manifest signatures and TUF platform updates for Daybreak review. | Keep package publisher identity, platform updates, transport and grants independent. Manual verified platform releases remain the baseline until unattended updates qualify. No automatic provider substitution or custom cryptography. |
 | Compression and archives | Reuse the selected Bevy KTX2 and Zstd path for textures. Evaluate LZ4 only for a separate workload with measured latency and size. | Keep trusted authoring archives separate from installed packages. Review actual zstd, zlib and minizip inputs and patches with Daybreak. No Godot PCK dependency or archive mounting as a game. |
 | Asset and platform extensions | Keep full OpenUSD, Eigen, Rhubarb, Blast, Flow, SDF collision and advanced fluid effects outside the initial distribution. Evaluate Bevy tone mapping before a separate AgX path. | Reopen with an owned scene and measured requirement. Start with authored fracture pieces, ordinary physics and material effects. Use native-resolution comparisons. |
+
+### Glaze and world data
+
+**Confirmed in Voice.** Glaze is the selected data library. This is a plan
+decision. The [current manifest reader](../../game/shared/schemas/mod.rs)
+uses Serde and TOML. Keep the public file formats stable. Preserve Bevy's own
+serialization dependencies and avoid a second parser for the same production task.
+
+| Responsibility | Owner and qualification |
+| --- | --- |
+| Scene composition and snapshots | [Bevy's world builder](../../engine/bevy/crates/bevy_world_serialization/src/dynamic_world_builder.rs) selects entities, registered components and resources. WRECKSHOP maps durable IDs, versions and references. Round-trip a gate, its hinge and a sensor without copying transient runtime state. |
+| Typed documents and conversion | Use Glaze behind a Rust API for structured records. Exercise JSON text and UTF-8 input, JSON Pointer, JMESPath queries, JSON Patch, Merge Patch and SQLite JSONB. Compare BEVE round trips for byte, signed 32/64-bit and floating-point 32/64-bit arrays. Record which operations the editor, asset tools and runtime actually consume. SQLite JSONB compatibility does not select the save database. |
+| Durable records | The [storage service](packages.md#saves-and-services) owns transactions, recovery and the commit that publishes a matching set of records. Test that a restart during an inventory transfer yields one durable outcome. |
+
+Use Xmake to pin Glaze headers and build a small C++23 adapter under the
+[native integration procedure](#native-integration). Keep C++ objects and
+exceptions inside that adapter. Pass typed values or length-delimited buffers
+with explicit ownership. Keep the old Godot bindings out of the Rust host.
+
+For [R2](acceptance.md#native-and-guest-foundation), use the same valid and
+invalid documents for Glaze and the relevant Rust baseline. Include tiny
+manifests, large scene documents, partial reads, queries, patches and packed
+arrays. Measure parse, write and query time, allocations, peak memory and
+adapter copies separately. Report cold and warm results and end-to-end costs.
+Check exact IDs, error positions, numeric ranges, duplicate keys and round
+trips before comparing speed. Record unsupported operations explicitly.
 
 ## Guest toolchains
 
