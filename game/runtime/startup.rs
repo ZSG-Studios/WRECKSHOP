@@ -43,8 +43,10 @@ pub fn run(packages: &Path, experience: &str) -> Result<(), String> {
 /// What `check_tasks` found when nothing is left.
 const NO_TASKS: &str = "tasks unfinished 0\ntasks tied to one thread 0";
 
-/// Checks Bevy's three pools and every thread, and returns the lines to report, so the
-/// program cannot report the result without the check.
+/// Checks the tasks in Bevy's executors: its three pools and those tied to one thread.
+/// Returns the lines to report, so the program cannot report the result without the check.
+///
+/// Threads that Bevy does not own, such as those of `blocking`, are not seen.
 fn check_tasks(limit: Duration) -> Result<&'static str, String> {
     require_idle(
         &[
@@ -385,6 +387,34 @@ mod tests {
         // Nothing else runs this executor, so finish the cancellation here.
         assert!(executor.ticker().unwrap().try_tick());
         assert_eq!(require_idle(&[("test", &pool)], TASK_LIMIT), Ok(()));
+    }
+
+    /// Dropping a task's values can still do work, so the task must count until then.
+    #[test]
+    fn a_task_cancelled_before_it_ran_counts_until_its_values_drop() {
+        struct CountOnDrop(mpsc::Sender<usize>);
+        impl Drop for CountOnDrop {
+            fn drop(&mut self) {
+                self.0.send(TaskPool::thread_tasks()).unwrap();
+            }
+        }
+
+        let _turn = only_thread_task();
+        let pool = small_pool();
+        let pools = [("test", &pool)];
+        let (sender, counts) = mpsc::channel();
+        // A system of another test may hide one early drop, but not all of these.
+        for _ in 0..100 {
+            let value = CountOnDrop(sender.clone());
+            // A task that did run would send an extra 0.
+            drop(pool.spawn_local(async move { value.0.send(0).unwrap() }));
+            run_local_tasks(&pools);
+        }
+        drop(sender);
+        let counts: Vec<_> = counts.iter().collect();
+        assert_eq!(counts.len(), 100);
+        assert!(counts.iter().all(|count| *count > 0), "{counts:?}");
+        assert_eq!(require_idle(&pools, TASK_LIMIT), Ok(()));
     }
 
     #[test]

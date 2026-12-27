@@ -86,7 +86,8 @@ pub(crate) fn count_thread_task<T>(future: impl Future<Output = T>) -> impl Futu
         THREAD_TASKS.fetch_sub(1, Ordering::Release);
     });
     async move {
-        let _guard = guard;
+        // Take the future first, so an unstarted task is also dropped before it leaves the count.
+        let (future, _guard) = (future, guard);
         future.await
     }
 }
