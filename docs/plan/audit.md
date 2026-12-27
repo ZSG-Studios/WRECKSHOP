@@ -1,0 +1,113 @@
+# Bevy and EGP audit
+
+[Plan](README.md) · [Bevy architecture](core.md) · [Runtime](runtime.md) · [Editor](editor.md) · [Delivery](packages.md) · [Test register](acceptance.md)
+
+## Source record
+
+Reviewed the six Draft 11 planning documents in full on 27 December 2026. WRECKSHOP runtime baseline `10953cb26b52e7ebf9aaf1086ca662bca5e21fad`. The editor brief, Xmake and public documentation changes through `ed2064dd` leave the runtime sources and Cargo graph unchanged. The separate EnhancedGodotProject reference was at `250464515e856dde6c06e39b7cde4b2c8e73c6fd`. Its `Plan/` tree was `b6c7ebca49e44a560bbd641b50b348bc25755503`. The tree identifies the six inputs independently of later engine commits. The ignored local archive is optional.
+
+| EGP input | What transfers | WRECKSHOP disposition |
+| --- | --- | --- |
+| `EGP-Master-Plan.md` §§1–6 | Decisions, layout, package unit, resolution, hosting and sequence | Use WRECKSHOP realms and tooling. Bring the multiplayer proof forward. Keep restart, recovery and dependency semantics. |
+| Master §§7–12 | Product, extensibility, opt-in multiplayer, tools, operating experience and measurements | Retain public Sandbox and blank mode, shared creation, communications and reproducible traces. Apply the revised platform and 144 Hz targets. |
+| Master §§13–15 | Engine rewrite, physics, UI, guest contracts | Replace Godot migration work with the native Bevy baseline, Rapier, host-owned SDK and bounded Wasmtime exchanges. |
+| Master §§16–18 | Workshop, public release and older commitments | Carry local-first distribution, community tools, launch evidence and unresolved product tests forward. |
+| Master §§19–23 | Libraries, managed-code removal, networking, storage and speech | Keep the behavior and comparative trials. Use Rust host services, Lightyear/Replicon and guest C#. Qualify missing services individually. |
+| `EGP-Technical-Specification.md` §§1–3, 6–9 | Execution, ABI, world, player authority, services, order and exercises | [Runtime boundaries](runtime.md), [eleven exercises](acceptance.md#creator-exercises) and [implementation sequence](README.md#delivery-order). |
+| Technical §§4–5, 10–12 | Profiles, persistence, editor, Git, service semantics and compatibility | [Delivery and recovery](packages.md), [editor workflows](editor.md) and the release register. |
+| `EGP-Acceptance-Matrix.md` | All 57 source check IDs with dependencies and intended failure cases | [Crosswalk](acceptance.md). Preserve independent pass decisions. Explicitly replace or retire historical engine-only work. |
+| `EGP-Shader-Packs.md` §§1–6 | Source assets, typed resources, admission, device limits, cache, parity and retirement | [WESL through Bevy](editor.md#shader-assets). Drop Godot shader conversion, Slang and a Vulkan-only binary format as prerequisites. |
+| `EGP-Embedded-Source-Audit.md` §§1–3, 4–8, 9–11 | Evidence discipline, library overlap, scene and addon behavior, regression ownership | Inventory the five local engines and WRECKSHOP fixtures. Keep behavior tests for reused concepts. Exclude Godot module counts, obsolete removals and inherited pass totals. |
+| `EGP-Roadmap-Coverage.md` §§1–5, 6–9 | Older framework goals, API exercises, missing evidence and historical regressions | Use as a gap check. Preserve reusable frameworks, offline play and creator journeys. Superseded proposals and missing historical inputs confer no current support. |
+
+**Review limits.** The six files contain 2,870 lines in this tree. The roadmap traces 26 earlier chapters, 188 subordinate headings, 48 inherited items and 37 API findings. That is secondary coverage. The roadmap reports that the separate December 5 original and the live Gantril plan were unavailable. Neither is counted as an independently reviewed source here.
+
+## Where WRECKSHOP differs
+
+The core in `game/` implements reusable tools and services. Sandbox goes through the same public SDK as every other experience. Use the [empty and interchangeable experience tests](core.md#make-the-separation-testable) to catch hidden dependencies. Keep the old test IDs as a cross-reference only.
+
+| EGP assumption | WRECKSHOP decision and consequence |
+| --- | --- |
+| Rewrite eight runtime systems inside a Godot fork | Reuse Bevy's ECS, schedules, scene composition, loaders, renderer, input, UI, animation and audio. WRECKSHOP provides the product contracts, authority, creator workflows and tests that integrate them. |
+| Jolt, custom replication and GameNetworkingSockets | Rapier handles 2D and 3D, starting with 3D. Use Lightyear's transport and Replicon integration. Keep authorization, relevance, resync and prediction tests. No second gameplay world or network stack. |
+| Custom C++ UI for every surface | Bevy UI for players. GPUI Community Edition in a standalone Rust editor, with a Bevy viewport and input. Keep editor extension compatibility separate from the gameplay ABI. |
+| Slang embedded in Wasm and Vulkan on both targets | WESL assets beside Wasm, through Bevy/wgpu. Add Metal for macOS. Keep independent admission, device budgets, protected surfaces, native resolution and visual comparisons. |
+| Eight guest languages with three priority SDKs | Retain all eleven WRECKSHOP fixtures. Rust goes first for live movement. C++, managed C# and Luau prove independent tool, sensor and alarm interoperability. |
+| Hinged gate as the first demo and 120 FPS required for launch | Prove one shared moving object first. Measure 128 builders at 60 Hz and native 1440p at 144 Hz as stretch targets. Preserve EGP's measurement rigor. |
+| Legacy engine pin repair and deletion program | Maintain five vendored Git subtrees, Cargo patches and a shared Xmake entry point. Preserve provenance and fixture intent. No EGP source, removal work or team procedures become build inputs. |
+
+## What was checked
+
+Follow the [subtree workflow](../upstreams.md) to distinguish upstream pins from local patches. The root [Cargo workspace](../../Cargo.toml) redirects plugin dependencies to local trees. Upstream Bevy is a development snapshot. Its compatibility versions and shared `glam` changes are local. Recheck these seams when updating any engine.
+
+| Source in `engine/` | Upstream commit | Integration surface |
+| --- | --- | --- |
+| [Bevy](../../engine/bevy) | `257d66e43afe776153eedb680bbf9171cd712f27` | ECS, platform services and renderer |
+| [Rapier](../../engine/rapier) | `475caa3ff4646fd9a796b67d14116256f4962bc7` | Two physics libraries and Bevy bindings |
+| [Lightyear](../../engine/lightyear) | `e9992b7bc47b0829fcdd38394092b9a690c44969` | Protocol, connections, transport and timing |
+| [Bevy Replicon](../../engine/bevy_replicon) | `6b8c5f49493baf1051c4448b3cb6b3e0a76f1736` | Lightyear's replication backend |
+| [Wasmtime](../../engine/wasmtime) | `2984ebe33cde25d67ea118063785fd101690c13b` | Worker-side Wasm engine and compiler |
+
+Reproduce the Windows normal-dependency view after [setup](../../README.md#windows-x64). Keep Cargo's default deduplication. Count unique first-level folders below `engine/bevy/crates/` found in the resolved local paths. Count nested macro crates under their parent folder. A feature list, a source directory, a plugin registration and observed behavior are four different things.
+
+```powershell
+.\tools\upstream.ps1 | Format-List
+.\tools\cargo.ps1 tree --locked --offline -p wreckshop --prefix none --format '{p}|{f}' --edges normal
+.\tools\cargo.ps1 tree --locked --offline -p wreckshop --all-features --prefix none --format '{p}|{f}' --edges normal
+.\tools\cargo.ps1 tree --locked --offline -p wreckshop-worker --prefix none --format '{p}|{f}' --edges normal
+```
+
+At this revision **59 of 67** top-level Bevy crate directories appear in the normal Windows host graph. The table omits the common `bevy_` prefix. The first seven groups appear in the graph. The last group is outside this configuration.
+
+| Area | [Local crate directories](../../engine/bevy/crates) |
+| --- | --- |
+| App and world | `app`, `ecs`, `internal`, `reflect`, `state`, `tasks`, `time`, `transform`, `platform`, `ptr`, `utils` |
+| Common code | `annotations`, `derive`, `encase_derive`, `macro_utils`, `math`, `curve`, `shape`, `fuzzy`, `diagnostic`, `log` |
+| Content | `asset`, `audio`, `animation`, `gltf`, `image`, `scene`, `world_serialization` |
+| Display and input | `window`, `winit`, `input`, `input_focus`, `gilrs`, `camera`, `camera_controller`, `picking`, `clipboard`, `settings` |
+| User interface | `a11y`, `text`, `ui`, `ui_render`, `ui_widgets` |
+| Graphics | `render`, `extract`, `core_pipeline`, `shader`, `mesh`, `material`, `color`, `light`, `pbr`, `post_process`, `anti_alias`, `solari` |
+| Sprites and diagnostics | `sprite`, `sprite_render`, `gizmos`, `gizmos_render` |
+| Outside the standard graph | `android`, `bsn`, `dev_tools`, `dylib`, `feathers`, `inspector`, `reflect2`, `remote` |
+
+With `dev-remote`, the graph also includes `bevy_remote` with HTTP support and `bevy_dev_tools`. Enabling both optional WRECKSHOP features adds `bevy_dylib` as well. This resolves 62 directories. These switches do not enable every feature in the upstream Bevy workspace. For example, neither configuration resolves the standalone `bevy_bsn` crate. The lockfile alone also includes packages such as Avian that are absent from the standard host graph.
+
+## Capability findings
+
+| Area | Evidence at this revision | What the platform still needs |
+| --- | --- | --- |
+| Startup and catalog | [main](../../game/main.rs) opens a window or calls the [embedded catalog](../../game/runtime/addon-host/mod.rs) and exits. The catalog lists eleven movement packages and one experience. Its validation requires the literal ID `movement` and a nonempty addon list. The smoke test advances a minimal app twice and counts physics contexts. | Keep fixture assertions in tests and generalize selection. A blank experience must load without any Sandbox data. Link selection to a running world. Separate windowless tests from real sessions and packaged dedicated servers. |
+| ECS and scheduling | Bevy [default plugins](../../engine/bevy/crates/bevy_internal/src/default_plugins.rs) supply task, time, state, transform and other services according to features. | Define tick order, stable game identities, command visibility, rollback limits and snapshot formats. Avoid a parallel ECS or custom general scheduler. |
+| Multiplayer | [Both roles](../../game/shared/networking/mod.rs) register Lightyear 0.31.0 plugins. Selected features include UDP, netcode, prediction, interpolation and replication. The [shared plugin](../../engine/lightyear/crates/core/lightyear/src/shared.rs) installs the Replicon backend (0.45.11). | Start explicit endpoints, define messages, entity and component replication, input routing, relevance and correction. No session or gameplay protocol exists. No second Replicon stack. Native input helpers, Steam transport and a Rapier prediction adapter are not established by this graph. |
+| Physics | [Both dimensions](../../game/shared/physics/mod.rs) register bindings 0.37.0 to Rapier 0.36.1. The [plugin](../../engine/rapier/bindings/bevy_rapier/src/plugin/plugin.rs) normally runs in PostUpdate. The [timestep](../../engine/rapier/bindings/bevy_rapier/src/plugin/configuration.rs) defaults to variable. Lightyear [server](../../engine/lightyear/crates/core/lightyear/src/server.rs) and [client](../../engine/lightyear/crates/core/lightyear/src/client.rs) default to 60 Hz. | Configure the same fixed clock and one authoritative physics step. Prove contacts, joints, interpolation and reconciliation. Lightyear's [optional physics features](../../engine/lightyear/crates/core/lightyear/Cargo.toml) include Avian. Keep Rapier and test the bridge explicitly. |
+| Renderer | [Presentation](../../game/client/rendering/mod.rs) requests Vulkan through Bevy. The locked graph includes wgpu 31.0.1, Naga 31.0.1 and WESL 0.6.0. | Select Metal on macOS. Test adapter, swapchain, viewport, UI, materials and capture on each OS. Backend availability in [wgpu](https://wgpu.rs/) does not demonstrate a WRECKSHOP window. |
+| Shaders and Solari | [Shader loading](../../engine/bevy/crates/bevy_shader/src/shader.rs) and [compilation](../../engine/bevy/crates/bevy_shader/src/shader_cache.rs) include WESL. [Solari](../../engine/bevy/crates/bevy_solari/src/lib.rs) is selected but needs explicit plugins and device features, including experimental ray queries. | Qualify host-approved shader packs on Vulkan and Metal. Keep stock lighting usable. Evaluate Solari as an optional path on qualifying devices, with fallback and performance evidence. |
+| Camera, settings and developer tools | Free, pan and orbit controllers and [settings](../../engine/bevy/crates/bevy_settings/src/lib.rs) are compiled. [Host features](../../game/Cargo.toml) opt into remote and dynamic linking. Windows dynamic linking is partial. | Spawn and switch actual cameras, integrate settings groups and persistence. Test dev inspection in an explicitly enabled build. Confirm shipping defaults omit developer access and DLL dependencies. |
+| Scenes | [Bevy scenes](../../engine/bevy/crates/bevy_scene/src/lib.rs) provide inline composition. This pin documents a future external `.bsn` loader. [World serialization](../../engine/bevy/crates/bevy_world_serialization/src/world_asset_loader.rs) can load reflected dynamic worlds from `.scn` and `.scn.ron`. | Prototype editable round trips with a constrained component set. Add authored identity, nested overrides, migrations, streaming and durable state. Avoid a dependency on an unreleased file loader. |
+| Imports | [glTF](../../engine/bevy/crates/bevy_gltf/src/loader/mod.rs) includes animation and extras. Enabled Bevy image formats include PNG, HDR and KTX2 with Zstd. JPEG is absent from the selected Bevy image features. Bevy audio selects Vorbis. The asset graph omits the file watcher and asset processor features. | Verify GLB embedded and external images separately. Convert unsupported sources during cooking or diagnose them. Implement metadata mapping, collider recipes and explicit reimport. Evaluate editor-only watcher and processing features. |
+| UI and authoring | The standard plugins cover game UI, text, widgets, input, picking and accessibility foundations. [Feathers](../../engine/bevy/crates/bevy_feathers) and [Inspector](../../engine/bevy/crates/bevy_inspector) are outside the standard graph. The [editor](../../editor/README.md) has no Cargo target yet. | Keep Bevy UI in game. Integrate GPUI Community Edition with a Bevy viewport and Bevy input in the native Rust editor. Verify focus, capture, play isolation and native composition. Exclude SDL3. |
+| Addons | [Worker main](../../game/runtime/addon-worker/src/main.rs) validates up to 64 MiB from stdin without execution. [Explicit checks](../../game/runtime/addon-worker/src/check.rs) instantiate guests and test known movement cases. [Bindings](../../game/runtime/bindings/mod.rs) currently define a record and byte count. | Add live exchange, supervision, capability decisions and a commit boundary. A rejected zero generation cannot prove rejection of a superseded nonzero generation. A later valid request cannot demonstrate process recovery. |
+| Portability | [Workspace setup](../../tools/workspace.ps1) has Windows pins. [Launcher](../../tools/wreckshop.ps1) dispatches Windows setup and rejects non-Windows addon runs. | Add native tool manifests, setup and checks for Linux first, then macOS clients and creator tools. Verify actual guest runtimes, dynamic libraries and installations. |
+
+**Historical evidence.** Local Windows receipts on 27 December reported a build, nine workspace tests and eleven successful addon checks. Their recorded source was a dirty tree based on `bf07800c`, before the layout commit. They describe fixture coverage only. The dependency inspection above used the locked layout commit. No fresh gameplay, GPU, Linux, Mac or clean-release test is claimed.
+
+## Moving the guest contract
+
+EGP Technical §2 names `egp_buffer_v2`, `egp_exchange_v2`, `egp_managed_alloc_v2` and `egp_managed_load_v2`. WRECKSHOP already uses `egp_buffer` and `egp_exchange` in its [public header](../../sdk/abi/abi.h), with version 2 in the record. The [worker's development check](../../game/runtime/addon-worker/src/check.rs) uses `egp_managed_alloc` and `egp_managed_load` for .NET and `egp_load` for scripts. Keep the current exports. Port the [wire tests](runtime.md#keep-the-existing-movement-abi) against those names. Grouped exchanges would need a separately agreed interface.
+
+The [lockfile](../../Cargo.lock) resolves Wasmtime 53.0.0-dev through the Rust worker. The [Windows guest tools](../wasm.md) include Rust 1.101.0, Luau 0.751 and TypeScript 7.1.2. EGP's comparison used Wasmtime 52.0.1, Rust 1.90.0, Luau 0.710 and TypeScript 5.9.3. Rebuild comparable inputs and measure again before assigning either performance or compatibility to this workspace.
+
+The development check caps linear memory at 4 MiB for direct and script fixtures and 64 MiB for managed C#. Script payloads are limited to 16 KiB and the managed payload to 4 MiB. These are fixture limits. Fuel accounting and store limits alone do not measure process memory, guarantee a response deadline or demonstrate recovery.
+
+## Later experiments
+
+- Compare 64, 128 and 256 metre cells on the same route. Measure time to safe arrival, frame stalls, memory, bytes and recook cost. Keep IDs and hand edits stable as terrain, procedural scattering, roads, rivers and spline junctions regenerate.
+- Trial the inherited 8 × 8 km terrain with a detailed 1 × 1 km region. Measure a 5,000-piece base and 500,000-piece world separately from active rigid bodies. Keep exploratory 256-player and 400–500 FPS trials separate from [the agreed yard and native frame targets](acceptance.md#performance-method).
+- Defer paid distribution, cloud saves, agent workflows and automatic traversal authoring beyond the initial launch scope. Full OpenUSD interchange and the historical advanced effects program, including fluid and distance-field experiments, are outside launch and 1.0 requirements. Revisit them for a specific creator workflow.
+
+## Boundaries for new dependencies
+
+- Start with the checked-in engines. Preserve the [upstream update procedure](../upstreams.md), licenses, local patches and exact pins. Verify the Wasmtime subtree prefix before its first update. Avoid importing EGP's xmake pipeline, Godot module rewrite, Mono host, Jolt, bespoke ECS networking, custom render backend or editor shell.
+- Retain EGP's missing-service questions. Trial navigation and avoidance, AI tasks, terrain and procedural data, streaming, voice codecs, database durability, offline speech and hosted services against real creator stories. Prefer existing Bevy facilities and small adapters. Document alternatives and costs before adding native dependencies.
+- For Linux, start with [Bevy's native requirements](../../engine/bevy/docs/linux_dependencies.md), build the dedicated target without a display, then test Wayland and X11 presentation, inputs, sound and Vulkan as supported. For macOS, verify Apple build tools, Metal, packaging and the worker in a signed application. Check upstream [Bevy setup](https://bevy.org/learn/quick-start/getting-started/setup/) and [Wasmtime platform tiers](https://docs.wasmtime.dev/stability-platform-support.html) when selecting targets. Each native artifact still needs its own test.
+- Keep the engine's job system and a bounded worker pool. Compare actual CPU, memory, scheduling and interprocess costs before optimizing. Record what needs a platform service, what belongs in a reusable package, and what the engine already provides.

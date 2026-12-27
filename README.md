@@ -1,8 +1,14 @@
 # WRECKSHOP
 
-A multiplayer sandbox where communities combine game modes and addons. See the [game and addon design](docs/design.md).
+WRECKSHOP is a multiplayer game platform. The core in [game/](game)
+provides the tools and services that power addons. **Sandbox** is a planned,
+independent [experience](experiences/README.md) built with the same public
+SDK available to every creator. See [how the two fit together](docs/design.md#core-game-and-sandbox).
 
-Start with the [project layout](docs/organization.md) for source ownership, language-first addon runs and native engine checks.
+Read the [engine and platform plan](docs/plan/README.md) for milestones and
+release targets. The [source audit](docs/plan/audit.md) distinguishes current
+features from work still needed. See the [project layout](docs/organization.md)
+for source ownership, language-first addon runs and native engine checks.
 
 | Folder | Contents |
 | --- | --- |
@@ -14,18 +20,44 @@ Start with the [project layout](docs/organization.md) for source ownership, lang
 | [sdk](sdk/README.md) | Shared ABI, [language guide](sdk/languages/README.md) and runtime adapters. Shader support is planned. |
 | [addons](addons) | Eleven independent [movement addons](docs/wasm.md) grouped by language and type |
 | [experiences](experiences) | Game modes, addon selections and realm profiles |
+| [editor](editor/README.md) | Planned standalone Rust editor with GPUI Community Edition and a Bevy viewport |
 | [engine/bevy](engine/bevy) | Full Bevy source, including [its engine crates](engine/bevy/crates) |
 | [engine/rapier](engine/rapier) | 2D and 3D physics with both Bevy bindings |
 | [engine/lightyear](engine/lightyear) and [engine/bevy_replicon](engine/bevy_replicon) | Lightyear networking and its Replicon synchronization layer |
 | [engine/wasmtime](engine/wasmtime) | Wasmtime and Cranelift source |
-| [tools](tools) and [docs](docs) | Build scripts, [upstream updates](docs/upstreams.md) and design notes |
+| [xmake.lua](xmake.lua) and [tools](tools) | Workspace tasks, PowerShell launcher, run records and portable compilers |
+| [docs](docs) | Internal [plan](docs/plan/README.md), design, procedures and [upstream updates](docs/upstreams.md) |
+| [documents](documents/README.md) and [website](website/README.md) | Public Markdown guides and the Astro and Starlight site |
 | `.data/` | Ignored build files, caches, tools, exports, logs, temporary files, tests and validation output |
+| `old/` | Ignored local references, independent of the build and safe to omit from a clone |
 
 The root [Cargo workspace](Cargo.toml) owns the platform and worker. Addons and experiences live alongside the platform so their source can evolve independently. Each upstream retains its own source layout and licenses. A normal Git clone includes all five source trees.
 
+The client and editor target Windows and Linux with Vulkan and macOS with
+Metal through Bevy/wgpu. Dedicated servers target Windows and Linux.
+The first playable [session](docs/plan/runtime.md#first-playable-session)
+will use one host, two clients and the Rust movement addon.
+
 ## Windows x64
 
-Run [WRECKSHOP tooling](tools/wreckshop.ps1) in PowerShell 7.2 or later. Setup uses Windows `curl.exe` and `tar.exe` to install the pinned compilers and SDKs under `.data/tools/`. It leaves the system PATH unchanged.
+Run the [portable Xmake launcher](tools/xmake.ps1) from the checkout root
+with PowerShell 7.2 or later. It provisions Xmake 3.1.3, keeps its local
+paths under `.data/` and calls the [workspace task](xmake.lua). Cargo
+manages Rust dependencies and compilation.
+
+```powershell
+.\tools\xmake.ps1 list
+.\tools\xmake.ps1 setup
+.\tools\xmake.ps1 doctor
+.\tools\xmake.ps1 layout
+.\tools\xmake.ps1 build
+.\tools\xmake.ps1 test
+.\tools\xmake.ps1 --label movement check-addon movement-rust
+```
+
+The underlying PowerShell commands also work directly. Setup uses Windows
+`curl.exe` and `tar.exe` to install pinned compilers and SDKs under
+`.data/tools/`. It leaves the system PATH unchanged.
 
 ```powershell
 .\tools\wreckshop.ps1 setup

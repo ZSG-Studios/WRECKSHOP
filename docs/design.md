@@ -1,6 +1,35 @@
 # WRECKSHOP design
 
-WRECKSHOP is a multiplayer sandbox where creators build original games and communities choose how to play them. A game mode can combine addons from different creators to change its tools, rules, interface, or presentation.
+WRECKSHOP is a multiplayer game platform where creators build original experiences and communities choose how to play them. A game mode can combine addons from different creators to change its tools, rules, interface or presentation.
+
+See the [engine and platform plan](plan/README.md) for delivery order,
+[source audit](plan/audit.md) for the current implementation and
+[acceptance register](plan/acceptance.md) for the required proofs.
+
+## Core game and Sandbox
+
+The **core game** in [game/](../game) implements the general tools that give
+addons their capabilities. **Sandbox** is a separately installable experience
+planned for `experiences/sandbox/`. Build it like a creator addon, using public
+interfaces, its own profiles, assets, tests and selectable dependencies. The
+core must start and load other experiences with Sandbox completely absent.
+
+| Concern | Core game and public SDK | Sandbox or another creator package |
+| --- | --- | --- |
+| Building | Pick an object, query a surface, validate a transform, create a joint and undo an accepted edit | Choose a weld tool, show a preview, choose snapping defaults and bind a shortcut |
+| Player | Supply input actions, camera controls, physics, ownership and replicated state | Choose movement rules, spawn locations, equipment and camera behavior |
+| Interface | Expose Bevy UI widgets, bindings, focus and accessibility | Assemble a spawn menu, HUD and tool palette |
+| Content | Load approved assets and scenes, resolve packages, run guests and save versioned state | Supply maps, props, blueprints, rules, presets and dependencies |
+
+For example, the core implements the operation to connect two bodies. A tool
+addon decides how a player picks the anchors. Sandbox selects that tool and
+its defaults. A vehicle experience can reuse the same operation and supply a
+different interaction. Neither experience needs a private engine hook.
+
+Use Bevy plugins, components, resources, systems and assets for trusted
+implementation. Keep creator-facing contracts independent of Rust type
+layouts. A missing general capability belongs in the core and public SDK
+with a repeatable test. A rule specific to one experience belongs with it.
 
 ## Game modes and addons
 
@@ -44,7 +73,8 @@ package requests.
 ## Engine and creator API
 
 - Build the trusted host on Bevy, with Rapier for physics and Lightyear for multiplayer.
-- Run game and addon code in isolated Wasmtime workers. Expose a versioned C ABI to Wasm guests and generate language bindings from a shared API definition.
+- Keep game UI in Bevy. Build the [standalone Rust editor](plan/editor.md) with GPUI Community Edition for the desktop UI and Bevy crates for the viewport and input. Use Bevy/wgpu Vulkan on Windows and Linux and Metal on macOS.
+- Run the trusted game as native Bevy code. Run experience and addon guest code in isolated Wasmtime workers. Expose a versioned C ABI to Wasm guests and generate language bindings from a shared API definition.
 - Expose selected Bevy capabilities through typed queries, validated commands, and bounded events. The host owns the live world, rendering, and server authority.
 - Ship WESL shader assets alongside an addon's Wasm gameplay module. Addon code runs in Wasmtime and requests approved effects through the C ABI. Bevy compiles and runs shaders on the GPU after the host checks the declared stages and resource needs. The host controls GPU resource access.
 

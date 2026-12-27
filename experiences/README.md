@@ -1,5 +1,12 @@
 # Experiences
 
+The [core game](../game) supplies the platform and general tools. Each
+experience chooses its own gameplay and content through the [public SDK](../sdk/README.md).
+The planned `experiences/sandbox/` follows the same package and permission
+rules as an independently authored experience. Its maps, presets and default
+tools belong to the package. Keep other experiences runnable without it.
+See [core game and Sandbox](../docs/design.md#core-game-and-sandbox).
+
 An experience selects a game mode and addons by ID. The local
 [movement example](movement/experience.toml) selects the movement mode and
 [the Rust movement addon](../addons/rust/movement/addon.toml) for both realms.

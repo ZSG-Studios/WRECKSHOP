@@ -27,7 +27,7 @@ models. Do not substitute EGP workers or spawn extra agents.
 | Server | Authoritative simulation, game rules and persistence |
 | Client | Input, local presentation, prediction and camera behavior |
 | Networking | Lightyear transport, replication and synchronization |
-| Rendering & UI | Bevy renderer, Vulkan, UI, camera rendering and shader integration |
+| Rendering & UI | Bevy/wgpu Vulkan and Metal, game UI, camera rendering, editor viewport and shader integration |
 | Addons & Experiences | Packages, profiles, modular layouts and language examples |
 | Tooling & Builds | Pins, build scripts, exports, build capacity and toolchains |
 | Testing & Validation | Fixtures, independent checks, regression evidence |

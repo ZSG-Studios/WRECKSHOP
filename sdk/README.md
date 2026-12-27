@@ -1,5 +1,10 @@
 # WRECKSHOP creator SDK
 
+The [core game](../game) implements reusable tools and services. The SDK
+exposes their public contracts to addons and experiences. The planned
+[Sandbox experience](../docs/design.md#core-game-and-sandbox) uses these
+same contracts with the same access checks as every other creator.
+
 Start with the [language guide](languages/README.md) to find a movement
 addon and see how it runs. After [Windows setup](../docs/wasm.md), run
 one fixture from the repository root.

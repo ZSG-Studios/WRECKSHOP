@@ -18,9 +18,9 @@ engine/
   wasmtime/             WebAssembly engine and Cranelift
 game/
   Cargo.toml
-  main.rs               Platform startup and offline catalog commands
+  main.rs               Core platform startup and offline catalog commands
   client/
-    rendering/          Bevy presentation and Vulkan selection
+    rendering/          Bevy presentation, Vulkan today and Metal planned for macOS
     interface/          Reserved for game UI
     input/              Reserved for local controls
     camera/             Reserved for camera behavior
@@ -41,6 +41,13 @@ game/
     addon-host/         Offline catalog and realm selection
     addon-worker/       Wasmtime validation and explicit guest checks
     bindings/           Host types for the movement ABI
+editor/                 Standalone native Rust editor, planned
+  interface/            GPUI Community Edition window, panels and focus
+  viewport/             Bevy render target, camera, picking and transform tools
+  input/                Focus, mouse capture and routing to the active view
+  scene/                Authored state, edit commands, undo and recovery
+  assets/               Import recipes, previews and reimport workflows
+  play/                 Isolated play sessions and test clients
 sdk/
   abi/                  Shared guest ABI
   languages/            Language integration guides
@@ -57,15 +64,37 @@ experiences/<id>/
   client/profile.toml
   shared/profile.toml
   server/profile.toml
+xmake.lua               Workspace task entry point
 tools/                  Shared launchers and subject-specific builders
-docs/                   Design, organization, setup and procedures
+docs/                   Internal design, organization, setup and procedures
+  plan/                 Platform roadmap, source audit and acceptance criteria
+documents/              Public Markdown pages and task guides
+website/                Astro and Starlight website sources
 .data/                  Disposable local state
+old/                    Ignored reference projects, independent of the workspace
 ```
 
 Start at [game/main.rs](../game/main.rs) to trace startup. The catalog reads
 embedded definitions. Registering the networking plugins opens no connection.
 Only the worker runs the explicit addon checks. Live guest execution and
 multiplayer sessions remain planned. Reserved paths mark future responsibilities.
+
+The [editor](../editor/README.md) is a sibling of `game/` and `experiences/`.
+The modules above are planned responsibilities. Create them as features land.
+Use [editor subjects](plan/editor.md#editor-modules) for tooling and tests.
+Keep GPUI desktop state out of game packages and share the same import,
+schema and package contracts with the CLI. Apply client, shared and server
+boundaries to the experience being edited and to its test sessions.
+
+**Core and Sandbox.** Build reusable tool operations in `game/` and expose
+them through `sdk/`. Keep selection, previews and input in `game/client/`,
+shared contracts in `game/shared/` and authoritative changes in `game/server/`.
+The planned `experiences/sandbox/` owns its experience manifest, client,
+shared and server profiles, maps, defaults and tests. Keep reusable tool
+addons in `addons/<language>/<type>/` and select them by ID. A Sandbox
+composition test belongs under `experiences/sandbox/<suite>`. Give the core
+operation and each addon their own independent tests. See the
+[ownership examples](design.md#core-game-and-sandbox).
 
 See the [SDK overview](../sdk/README.md) and [language guide](../sdk/languages/README.md)
 for addon development. Keep the platform independent of any particular mode.
@@ -182,8 +211,10 @@ policy against disposable fixtures without altering existing history.
 | Wasmtime | `engine/wasmtime/<suite>` | Whole runtime under `core`, focused suites separately |
 | Game host | `game/platform/<suite>` | Client, shared, server or combined host behavior |
 | Game worker | `game/runtime/addon-worker/<suite>` | Worker process and ABI checks |
+| Editor | `editor/<module>` | Planned interface, viewport, input, scene, assets and play checks |
 | Shared Wasm support | `sdk/<component>` | ABI, dotnet, Luau or QuickJS adapter |
 | Tooling | `tools/<tool>/<suite>` | Setup, compiler, packaging or launcher checks |
+| Website | `website/build` | Static site build and guide checks |
 | Workspace | `workspace/<suite>` | Combined Cargo, addon matrix or integration summary |
 
 Use stable lowercase IDs. All eleven languages have separate paths even when

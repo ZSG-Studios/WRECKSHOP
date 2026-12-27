@@ -1,6 +1,7 @@
 # WRECKSHOP agent guide
 
-Start with [README](README.md) and the relevant [design](docs/design.md),
+Start with [README](README.md), the [platform plan](docs/plan/README.md)
+and the relevant [design](docs/design.md),
 [Wasm](docs/wasm.md) or [upstream](docs/upstreams.md) guide. Read applicable
 subtree instructions, especially [Wasmtime's rules](engine/wasmtime/AGENTS.md).
 Verify the selected project and worktree with `git rev-parse --show-toplevel`,
@@ -44,6 +45,18 @@ untouched. Never stage them or depend on their presence for builds or tests.
 
 ## Modular layout
 
+- Keep the [core game and Sandbox](docs/design.md#core-game-and-sandbox)
+  independent. Build general addon tools, runtime services and authoritative
+  operations in `game/`. Expose them through `sdk/`. Author Sandbox in
+  `experiences/sandbox/` using the same public APIs, realm profiles, package
+  rules, budgets and tests as any other creator. Keep its content, tool
+  choices, HUD and gameplay rules out of the core. A blank experience must
+  run with Sandbox absent. Test reuse across experiences as the SDK matures.
+- Use EGP to identify user needs and regression cases. Design around the
+  pinned Bevy stack. Prefer native plugins, ECS data, systems, schedules,
+  assets and scenes. Check what is already supported before building an
+  adapter or adopting another library. Keep native plugin registration in
+  trusted platform code and expose bounded public operations to guests.
 - Keep the [standalone editor](editor/README.md) in top-level `editor/`,
   alongside `game/` and `experiences/`. Use native Rust, GPUI Community Edition
   for desktop UI and Bevy crates for viewport rendering and input. Omit SDL3.
@@ -112,10 +125,14 @@ untouched. Never stage them or depend on their presence for builds or tests.
   source, tooling, tests, docs and generated paths. Preserve upstream, Cargo
   and SDK conventions. Apply realm folders to code and profiles with realm
   responsibilities. Avoid empty placeholders and repeated folder names.
-  Keep maintained documentation and scripts under `docs/`
-  and `tools/`. Preserve upstream pins, licenses, notices and local patches.
+  Keep internal plans and procedures in `docs/`, public guides in
+  `documents/`, site sources in `website/` and scripts in `tools/`.
+  Preserve upstream pins, licenses, notices and local patches.
   Follow the subtree workflow. Do not mix upgrades into unrelated changes.
-- Bevy owns ECS, UI and Vulkan rendering. Rapier handles 2D and 3D physics.
+- Reuse Bevy for ECS, schedules, assets, scenes, game UI and rendering.
+  Target Bevy/wgpu Vulkan on Windows and Linux and Metal on macOS for
+  the client and editor viewport. Dedicated servers target Windows and
+  Linux without a display or GPU. Rapier handles 2D and 3D physics.
   Lightyear owns multiplayer with Replicon synchronization. The server owns
   shared state. Keep client, shared and server responsibilities distinct.
   Keep experiences and addons modular and independently testable.
@@ -124,8 +141,13 @@ untouched. Never stage them or depend on their presence for builds or tests.
   applying any effect and checks WESL assets before GPU use. Treat the eleven
   movement examples as fixtures. Require live evidence for host integration,
   denied permissions, stale handles, atomic rejection and worker recovery.
-- Use PowerShell 7.2+ on Windows x64, `tools/wreckshop.ps1` and the pinned
-  portable tools. Use `doctor` for readiness, `build` and `test` for the locked
+  Follow the [acceptance register](docs/plan/acceptance.md) for milestones.
+  Keep confirmed WRECKSHOP decisions separate from inherited EGP goals,
+  engineering trials and observed results. Keep new plan decisions in Git.
+- Use [Xmake workspace tasks](README.md#windows-x64) with the documented
+  local Xmake directories. Keep the PowerShell 7.2+ launcher
+  `tools/wreckshop.ps1`, Cargo and pinned portable compilers as the underlying
+  tools on Windows x64. Use `doctor` for readiness, `build` and `test` for the locked
   workspace, and `check -Language <id>` for an affected fixture. Use the full
   matrix when shared changes warrant it. Use `-Offline` with populated caches.
   Verify sources and hashes before use. Keep system PATH unchanged.
