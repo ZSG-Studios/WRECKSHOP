@@ -17,15 +17,12 @@ compiler versions.
 | `assemblyscript` | [AssemblyScript](../../addons/assemblyscript/movement/) | Standalone Wasm with a static exchange buffer |
 | `csharp` | [C#](../../addons/csharp/movement/) | Managed bundle with the [Mono WASI adapter](../runtimes/dotnet/reactor.c) |
 | `luau` | [Luau](../../addons/luau/movement/) | Compiled bytecode with the [Luau VM adapter](../runtimes/luau/adapter.cpp) |
-| `javascript` | [JavaScript](../../addons/javascript/movement/) | JavaScript source with the [QuickJS adapter](../runtimes/quickjs/adapter.c) |
-| `typescript` | [TypeScript](../../addons/typescript/movement/) | JavaScript emitted by TypeScript with the same QuickJS adapter |
 
 ## Reusable source
 
 The [ABI header](../abi/abi.h) defines the shared wire format. The seven
 standalone examples implement the exchange in their own packages. The
-other four pair an addon payload with a runtime compiled to Wasm. JavaScript
-and TypeScript reuse the same runtime module in separate worker stores.
+other two pair an addon payload with a runtime compiled to Wasm.
 
 C# currently has its own SDK source here. The [SDK project](csharp/Wreck.Managed.Sdk.csproj)
 compiles [Tick.cs](csharp/Tick.cs) for the request and reply types. The

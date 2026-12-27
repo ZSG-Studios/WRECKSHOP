@@ -23,7 +23,7 @@ follow the [evidence rules](acceptance.md#evidence-rules).
    Record missing targets and compare installed contents only as products
    become available. Before adding workspace members, changing the loader
    or introducing fixtures, complete N0-REG. Migrate the layout
-   checks, preserve all eleven movement selectors and verify discovery
+   checks, preserve all nine movement selectors and verify discovery
    against the [expected inventory](sdk-tests.md#define-the-expected-tests-first).
    Record current consumers and replacement cases under R0.
    Then make these two changes. Neither adds a check ID.
@@ -98,7 +98,7 @@ leaves the affected check partial.
 | Testing & Validation | Compare observations and guest identities across Play, dedicated sessions and both packaged paths. Reproduce the same refusal and recovery in each. |
 
 N1 and 0B-REF supply the product and wire checks for N2. Run live guest
-operations against the staged SDK in all eleven languages. Prove equivalent
+operations against the staged SDK in all nine languages. Prove equivalent
 reads, one accepted change and no effect on refusal. Close R1 on those live
 owners, R2 on their service integrations and R3 on the import and export
 round trip. Repeat R1 on the resulting packages. R4 adds full networking at
@@ -151,7 +151,7 @@ when unavailable. All applicable mandatory results must pass.
 | [N3](acceptance.md#native-and-guest-foundation) | World and correction regressions | Testing & Validation | 4 | R3, R4 |
 | [S2](acceptance.md#graphics) | Graphics behavior | Rendering & UI | 4 | S0, S1 |
 | [S3](acceptance.md#graphics) | Editor, baking and UI pipeline | Rendering & UI | 4 | S1, S2 |
-| [S4](acceptance.md#graphics) | Six shader families across twelve package forms | Rendering & UI | 4 | N2, S1, S2, S3 |
+| [S4](acceptance.md#graphics) | Six shader families across ten package forms | Rendering & UI | 4 | N2, S1, S2, S3 |
 | [STORE-02](acceptance.md#gameplay-editor-and-services) | Concurrent transfers and construction saves | Server | 4 | STORE-01, PLAY-02 |
 | [OPS-01](acceptance.md#distribution-and-operations) | Play routes, discovery and voice | Client | 4 | PLAY-01, R4 |
 | [OPS-02](acceptance.md#distribution-and-operations) | Four listen-host policies | Networking | 4 | R4, STORE-01 |
@@ -204,12 +204,12 @@ when unavailable. All applicable mandatory results must pass.
   independent Bevy observations. Prove removal and restoration. Repeat on
   installed candidates under TOOL-01, CREATOR-01 and CREATOR-02. Require
   each applicable operation, language and context. Separately record all
-  121 pairs of languages and exercises, mixed composition and an
+  99 pairs of languages and exercises, mixed composition and an
   [independently authored game](creator-api.md#proving-a-complete-game).
   TOOL-02 tests [personal and bundled Wasm helpers](sdk-tests.md#wasm-authoring-tools).
   Reopen, edit, cook and export on a stock installation without them.
   Trace the loaded graph and a refused request in [GPUI and the CLI](diagnostics.md#acceptance).
-  Check guest spans and counters in all eleven languages as the diagnostic
+  Check guest spans and counters in all nine languages as the diagnostic
   operations become available. R5 checks the packaged SDK against these
   results. Repeat R1 on shipped artifacts. PLAY-06 repeats the creator
   journey on a second machine.
@@ -225,7 +225,7 @@ when unavailable. All applicable mandatory results must pass.
   After S3–S5 repeat packaged OPS-03 then PLAY-05 with rollback for REL-01.
   Verify final contents and dependencies under N4 and REL-01.
 - **Graphics.** Test [six WESL families](editor.md#shader-assets), each as
-  an asset-only pack and with each of eleven languages. Require 72 base
+  an asset-only pack and with each of nine languages. Require 60 base
   cases per graphical target before variants. Close S6 on the shipped
   renderer, visual parity and native output dimensions. Then measure
   PERF-03 and PERF-04 on those artifacts.

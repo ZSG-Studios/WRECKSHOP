@@ -72,7 +72,6 @@ foreach ($package in $inventory.Packages | Where-Object State -eq 'current') {
             $project = @($package.Sources -like '*.csproj' -notlike '*/*')[0]
             Assert-Content "$source/$project" '<ManagedSdkDirectory>(?:\.\./){5}sdk/languages/csharp</ManagedSdkDirectory>'
         }
-        'typescript' { Assert-Content "$source/tsconfig.json" '"files"\s*:\s*\[\s*"\./addon\.ts"\s*\]' }
     }
 }
 

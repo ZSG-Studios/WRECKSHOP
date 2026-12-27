@@ -55,13 +55,7 @@ function Get-GuestTools([string] $Language) {
             Get-ToolVersion "$rust/bin/rustc.exe" '--version'
             Get-ToolVersion "$rust/lib/rustlib/$($pin.Target)/bin/rust-lld.exe" '-flavor', 'wasm', '--version'
         }
-        { $_ -in 'c', 'cpp', 'luau', 'javascript' } { $clang; $wasmLd }
-        'typescript' {
-            $tsc = Get-ToolVersion "$($paths.ts)/lib/tsc.exe" '--version'
-            if ($tsc.StartsWith('missing:') -or $clang.StartsWith('missing:')) { "missing: tsc: $tsc; clang: $clang" }
-            else { "$tsc; runtime: $clang" }
-            $wasmLd
-        }
+        { $_ -in 'c', 'cpp', 'luau' } { $clang; $wasmLd }
         'zig' { Get-ToolVersion "$($paths.zig)/zig.exe" 'version'; $own }
         'odin' { Get-ToolVersion "$($paths.odin)/odin.exe" 'version'; $own }
         'c3' { Get-ToolVersion "$($paths.c3)/c3c.exe" '--version'; $own }

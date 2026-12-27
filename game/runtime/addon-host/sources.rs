@@ -77,9 +77,7 @@ impl Sources {
             "c3",
             "assemblyscript",
             "csharp",
-            "luau",
-            "javascript",
-            "typescript"
+            "luau"
         );
         sources
     }

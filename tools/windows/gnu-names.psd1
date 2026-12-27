@@ -24,6 +24,8 @@
            Reason = 'Rust''s name for its Windows runtime component on every target.' }
         @{ Path = 'tools/windows/rust.psd1'; Line = '# Windows libraries that locked crates link by name and rust-mingw does not carry.'
            Reason = 'Rust''s name for its Windows runtime component on every target.' }
+        @{ Path = 'tools/tests/expected.psd1'; Line = '''tools/windows/rust.psd1'' = ''cargo'', ''rustc'', ''rustfmt'', ''rust-std'', ''rust-mingw'', ''wasm-std'''
+           Reason = 'Rust''s name for its Windows runtime component on every target.' }
         @{ Path = 'tools/windows/setup.ps1'; Line = '''rust-mingw'' = "$libraries/self-contained/libunwind.a"'
            Reason = 'Rust''s name for its Windows runtime component on every target.' }
     )

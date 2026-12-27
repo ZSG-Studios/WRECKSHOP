@@ -29,9 +29,9 @@ omission or changed meaning. A missing binding cannot shrink the expected set.
 
 Expand each operation across all [catalog languages](../../tools/addons/catalog.psd1)
 and each applicable context. The IDs are `rust`, `c`, `cpp`,
-`zig`, `odin`, `c3`, `assemblyscript`, `csharp`, `luau`, `javascript` and
-`typescript`. A client and server operation starts with 22 language and realm pairs.
-Each editor-only operation has eleven authoring cases per supported editor
+`zig`, `odin`, `c3`, `assemblyscript`, `csharp` and `luau`. A client and
+server operation starts with 18 language and realm pairs.
+Each editor-only operation has nine authoring cases per supported editor
 target. Shared source compiles into its consumers. Check
 wrong-realm use separately against the documented outcome. Record editor
 play, packaged client, listen host and dedicated server as execution contexts.
@@ -109,7 +109,7 @@ normal creator workflow. For example, a proposed `hinge-read-rust` lives in
 Use one reviewed set of common wire vectors under `sdk/abi/` for all bindings.
 Reference cases by stable ID. Keep expected values outside generated code.
 Use each language's real compiler, runtime and payload, including managed C#
-inside Wasm, Luau and separate JavaScript and emitted TypeScript packages.
+inside Wasm and Luau.
 The same addon must run alone in a minimal experience without any sibling
 test addon. Supply ordinary scene data, a peer or a device where required.
 
@@ -211,7 +211,7 @@ peer. Build from the reference package alone.
 
 - **PLAY-03.** Bind inventory first as an independent Rust game part with
   no crafting startup dependency. Bind the C# crafting provider second,
-  requiring inventory. Then bind the round controller and the TypeScript
+  requiring inventory. Then bind the round controller and the AssemblyScript
   workbench as separate consumers that require crafting. With no HUD, run
   the workbench request and trace its child call to inventory. Independently
   observe one matching reservation, one job start and one stock change.
@@ -280,9 +280,9 @@ by a passing child, retry or aggregate percentage.
 Follow [delivery order](delivery.md#qualification-order). After N0-REG,
 run the [stage 0 controls](runtime.md#before-the-first-session), including
 the Rust scalar subset of 0B-REF. Run live Rust movement in stage 1.
-Complete 0B-REF and N1 before closing N2 across all eleven languages
+Complete 0B-REF and N1 before closing N2 across all nine languages
 in stage 3. Carry
-R2–R4, 0B-LAB and 0B-CS evidence separately. Track all 121 C01–C11 language
+R2–R4, 0B-LAB and 0B-CS evidence separately. Track all 99 C01–C11 language
 pairs under CREATOR-01 and composition under CREATOR-02. These complement
 the operation matrix. Repeat applicable cases on REL-01 and REL-02 artifacts
 before LAUNCH-01 and retain the [compatibility evidence](acceptance.md#release-and-compatibility)

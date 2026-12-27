@@ -38,7 +38,7 @@ with neither helper nor authoring cache, reopen and edit the project,
 undo, recook and export. Compare the same saved inputs, asset references,
 game digests and behavior in Play and the export. Remove one required
 asset and require the stock cooker to name it.
-Run [authoring tests](sdk-tests.md#wasm-authoring-tools) in all eleven
+Run [authoring tests](sdk-tests.md#wasm-authoring-tools) in all nine
 languages. Require zero authoring modules or operations in gameplay.
 
 ### Game and mode releases

@@ -377,7 +377,7 @@ $cases = [ordered]@{
         New-Launcher $copy
         Edit-File "$copy/tools/addons/catalog.psd1" "Id = 'zig';" "Id = 'gone';"
         $run = Invoke-Launcher $copy 'workspace/addons' 'addons'
-        if (!$run.Exit -or $run.Receipt.counts.expected -ne 11 -or
+        if (!$run.Exit -or $run.Receipt.counts.expected -ne 9 -or
             $run.Output -cnotmatch 'No compiler target for movement-zig') { throw $run.Output } }
     'stale-report' = { param($copy)
         New-Launcher $copy
@@ -449,6 +449,18 @@ $cases = [ordered]@{
         if (!$run.Exit -or "$($run.Receipt.error)" -cne 'results: --catalog exited with code 3') {
             throw "unclear: $($run.Receipt.error)"
         } }
+    'pin-unknown' = { param($copy, $inventory)
+        # The QuickJS pin as it was before its removal.
+        Edit-File "$copy/tools/windows/packages.psd1" '    xmake = @{' "    quickjs = @{ Directory = 'quickjs/old' }`n    xmake = @{"
+        Assert-Findings (Compare-Inventory $copy $inventory) 'inventory: unexpected pin quickjs in tools/windows/packages.psd1' }
+    'pin-renamed' = { param($copy, $inventory)
+        Edit-File "$copy/tools/windows/packages.psd1" '    zig = @{' '    zigg = @{'
+        Edit-File "$copy/tools/windows/rust.psd1" 'rustfmt = ' 'clippy = '
+        Assert-Findings (Compare-Inventory $copy $inventory) @(
+            'inventory: unexpected pin zigg in tools/windows/packages.psd1'
+            'inventory: missing pin zig in tools/windows/packages.psd1'
+            'inventory: unexpected pin clippy in tools/windows/rust.psd1'
+            'inventory: missing pin rustfmt in tools/windows/rust.psd1') }
     'line-endings-fixed' = { param($copy)
         # Under core.autocrlf=true a file converts unless its attributes say -text or eol=lf.
         $converted = @(git -C $root ls-files --eol | Where-Object { $_ -cnotmatch 'attr/(-text|[^\t]*eol=lf)' })
@@ -520,6 +532,27 @@ function Start-DiskSampler([string] $Path) {
         $run = Invoke-Launcher $copy '' 'check-addon', 'movement-nope'
         if (!$run.Exit -or $run.Output -cnotmatch 'unknown addon movement-nope') { throw "not refused: $($run.Output)" }
         if (Test-Path -LiteralPath "$copy/.data/validation") { throw 'A refused addon created a run.' } }
+    'removed-language' = { param($copy, $inventory)
+        foreach ($id in 'javascript', 'typescript') {
+            $path = "addons/$id/movement"
+            [void][IO.Directory]::CreateDirectory("$copy/addons/$id")
+            Copy-Item -LiteralPath "$copy/$rust" -Destination "$copy/$path" -Recurse
+            Edit-File "$copy/$path/addon.toml" 'movement-rust' "movement-$id"
+            Edit-File "$copy/$path/addon.toml" 'language = "rust"' "language = `"$id`""
+            $record = @($inventory.Packages | Where-Object Id -ceq 'movement-rust')[0].Clone()
+            $record.Id = "movement-$id"
+            $record.Language = $id
+            $record.Path = $path
+            $inventory.Packages = @($inventory.Packages) + $record
+            foreach ($command in @('check-addon', "movement-$id"), @('list', '-Language', $id)) {
+                $output = & pwsh -NoProfile -File "$toolsDirectory/wreckshop.ps1" @command 2>&1 | Out-String
+                $message = if ($command[0] -eq 'list') { "Unknown language '$id'" } else { "unknown addon movement-$id" }
+                if (!$LASTEXITCODE -or !$output.Contains($message)) { throw "not refused: $output" }
+            }
+        }
+        Assert-Findings (Compare-Inventory $copy $inventory) @(
+            'inventory: unknown language javascript for package movement-javascript'
+            'inventory: unknown language typescript for package movement-typescript') }
     'result-duplicate' = {
         Assert-Findings (Compare-Cases 'a', 'b' 'a', 'a', 'b') 'results: duplicate case a' }
     'result-missing' = {
@@ -553,14 +586,14 @@ function Start-DiskSampler([string] $Path) {
         Assert-Findings (Get-States $copy $before) @(
             'addons/c/movement: current', "${rust}: current", 'experiences: current') }
     'runtime-key-refresh' = { param($copy)
-        $keys = { foreach ($name in 'quickjs', 'luau', 'dotnet') { Get-RuntimeKey $copy $name } }
+        $keys = { foreach ($name in 'luau', 'dotnet') { Get-RuntimeKey $copy $name } }
         $before = @(& $keys)
         $header = "$copy/sdk/abi/abi.h"
         $original = [IO.File]::ReadAllBytes($header)
         Add-Content -LiteralPath $header -Value '// changed'
         $changed = @(& $keys)
-        if ($changed[0] -ceq $before[0] -or $changed[1] -ceq $before[1]) { throw 'A consumed header kept the cached build.' }
-        if ($changed[2] -cne $before[2]) { throw 'The managed runtime does not consume abi.h.' }
+        if ($changed[0] -ceq $before[0]) { throw 'A consumed header kept the cached build.' }
+        if ($changed[1] -cne $before[1]) { throw 'The managed runtime does not consume abi.h.' }
         [IO.File]::WriteAllBytes($header, $original)
         if ((@(& $keys) -join ',') -cne ($before -join ',')) { throw 'Restoring the header did not restore the key.' } }
     'abi-expected-run' = { param($copy, $inventory)

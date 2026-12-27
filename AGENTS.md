@@ -74,7 +74,7 @@ this summary falls behind. Bring conflicts to Voice.
   input. Name the missing dependency and keep the previous selection intact.
   A required provider blocks activation. An optional one reports unavailable.
 - Add a public operation only for a [missing platform primitive](markdowns/plan/creator-api.md#reviewing-a-missing-operation).
-  Prove it from Bevy, define it once, then generate all eleven bindings. Put
+  Prove it from Bevy, define it once, then generate all nine bindings. Put
   new gameplay rules in a guest contract. Never expose Bevy objects, native
   pointers, vendor handles, SQL or private Sandbox hooks.
 - Never reuse a retired public ID. Version the ABI, SDK, packages, state and
@@ -217,7 +217,7 @@ this summary falls behind. Bring conflicts to Voice.
   Use the canonical language ID and a lower-case, hyphenated type name.
   Put realm profiles in `client/profile.toml` and `server/profile.toml`
   and common logic in `shared/src/`. Do not duplicate identical implementations.
-  Keep all eleven movement languages independently selectable. Never make
+  Keep all nine movement languages independently selectable. Never make
   one example depend on another. Keep compilers in the tooling catalog and
   package identity in `addon.toml`. Share SDKs and runtime sources.
 - Add realm-specific sources when needed. `client/src/` handles presentation, input,
@@ -275,7 +275,7 @@ this summary falls behind. Bring conflicts to Voice.
   Linux with Bevy/wgpu Vulkan for graphics. Require all three products on
   Apple silicon macOS afterward, with Metal for graphics. Dedicated servers
   need no display or GPU. Android and iOS clients are required follow-ups.
-  Android and iOS game clients require the same eleven-language addon API,
+  Android and iOS game clients require the same nine-language addon API,
   packages, client behavior and protections as desktop. Missing functionality
   blocks that platform. Keep build, runtime and store verdicts separate.
   Follow-up dates, mobile editors and mobile servers remain uncommitted.
@@ -296,7 +296,7 @@ this summary falls behind. Bring conflicts to Voice.
   record layout and behavior. Use the `wreck_` prefix for every
   public symbol. Isolate stores, memory and grants. The host validates bounded
   command batches before applying any effect and checks WESL assets before
-  GPU use. Treat the eleven movement examples as fixtures. Require live
+  GPU use. Treat the nine movement examples as fixtures. Require live
   evidence for host integration, denied permissions, stale handles, atomic
   rejection and worker recovery.
   Follow the [acceptance register](markdowns/plan/acceptance.md) for milestones.

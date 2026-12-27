@@ -32,7 +32,7 @@ These integrations still need implementation and testing.
 | [game/server](game/server) | Server plugin registration in `sessions/`. Authoritative simulation, permissions and persistence are planned. |
 | [game/runtime](game/runtime) | [Catalog selection](game/runtime/addon-host), [Wasmtime worker](game/runtime/addon-worker) for validation and explicit addon checks, and [movement ABI bindings](game/runtime/bindings) |
 | [sdk](sdk/README.md) | Shared ABI, [language guide](sdk/languages/README.md) and runtime adapters. Shader support is planned. |
-| [addons](addons) | Eleven independent [movement addons](markdowns/wasm.md) grouped by language and type |
+| [addons](addons) | Nine independent [movement addons](markdowns/wasm.md) grouped by language and type |
 | [experiences](experiences) | Game modes, addon selections and realm profiles |
 | [editor](editor/README.md) | Planned standalone Rust editor with GPUI Community Edition and a Bevy viewport |
 | [engine/bevy](engine/bevy) | Full Bevy source, including [its engine crates](engine/bevy/crates) |

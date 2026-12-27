@@ -63,13 +63,6 @@
         Url = 'https://github.com/luau-lang/luau/releases/download/0.751/luau-windows.zip'
         Hash = '07381c4c45006cbf4e26082729163ad89a7dea41430430c5dbb1322ab99e1752'
     }
-    quickjs = @{
-        Directory = 'quickjs/2026-06-04'
-        Probe = 'quickjs.c'
-        Strip = 1
-        Url = 'https://bellard.org/quickjs/quickjs-2026-06-04.tar.xz'
-        Hash = 'b376e839b322978313d929fd20663b11ba58b75df5a46c126dd19ea2fa70ad2a'
-    }
     monotargets = @{
         Directory = 'mono/11.0.1/Microsoft.NET.Runtime.MonoTargets.Sdk'
         Probe = 'tasks/net/MonoTargetsTasks.dll'
@@ -97,13 +90,6 @@
         Strip = 1
         Url = 'https://registry.npmjs.org/long/-/long-5.3.2.tgz'
         Hash = '98d0206751a6c8d843ec0baa9d31b7fd5436ea8efad3e65804f2a33efba03bcfa72db61f5fa4d5a493ec781be8a5b758faaa59fe52949e611cd4b799612dd000'
-    }
-    ts = @{
-        Directory = 'typescript/7.1.2'
-        Probe = 'lib/tsc.exe'
-        Strip = 1
-        Url = 'https://registry.npmjs.org/@typescript/typescript-win32-x64/-/typescript-win32-x64-7.1.2.tgz'
-        Hash = '48d55d19a20eab526edc3c206c5a7a6603b798b8d1d8695abfc55991355c7e5df2ad55675395d72872c7cd236eb90ce1fde07bd80ffe7a4a9e277bebf287ef81'
     }
     c3 = @{
         Directory = 'c3/0.8.7'
