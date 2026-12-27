@@ -1,6 +1,7 @@
 #[path = "../../bindings/mod.rs"]
 mod bindings;
 mod check;
+mod guest;
 #[cfg(test)]
 mod unwind;
 

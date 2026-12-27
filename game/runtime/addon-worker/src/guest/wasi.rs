@@ -1,13 +1,13 @@
 //! Minimal Preview 1 imports for the fixture runtimes. There are no inherited
 //! descriptors, directories, environment variables, network services or clocks.
-use super::{Guest, Profile};
+use super::{Profile, State};
 use wasmtime::{Caller, Linker, Result, bail, format_err};
 
 const WASI: &str = "wasi_snapshot_preview1";
 const BADF: u32 = 8;
 const NOSYS: u32 = 52;
 
-fn write(caller: &mut Caller<'_, Guest>, address: u32, data: &[u8]) -> Result<()> {
+fn write(caller: &mut Caller<'_, State>, address: u32, data: &[u8]) -> Result<()> {
     let memory = caller
         .get_export("memory")
         .and_then(|export| export.into_memory())
@@ -16,7 +16,7 @@ fn write(caller: &mut Caller<'_, Guest>, address: u32, data: &[u8]) -> Result<()
     Ok(())
 }
 
-pub(super) fn attach(linker: &mut Linker<Guest>, profile: Profile) -> Result<()> {
+pub(super) fn attach(linker: &mut Linker<State>, profile: Profile) -> Result<()> {
     if profile == Profile::Direct {
         return Ok(());
     }
@@ -24,7 +24,7 @@ pub(super) fn attach(linker: &mut Linker<Guest>, profile: Profile) -> Result<()>
     linker.func_wrap(
         WASI,
         "clock_time_get",
-        |mut caller: Caller<'_, Guest>, id: u32, _: u64, dest: u32| -> Result<u32> {
+        |mut caller: Caller<'_, State>, id: u32, _: u64, dest: u32| -> Result<u32> {
             if id > 3 {
                 return Ok(28);
             }
@@ -37,10 +37,6 @@ pub(super) fn attach(linker: &mut Linker<Guest>, profile: Profile) -> Result<()>
     linker.func_wrap(WASI, "fd_close", |_: u32| BADF)?;
     linker.func_wrap(WASI, "fd_seek", |_: u32, _: u64, _: u32, _: u32| BADF)?;
     linker.func_wrap(WASI, "fd_write", |_: u32, _: u32, _: u32, _: u32| BADF)?;
-    if profile == Profile::QuickJs {
-        return Ok(());
-    }
-
     linker.func_wrap(WASI, "fd_fdstat_get", |_: u32, _: u32| BADF)?;
     if profile == Profile::Luau {
         return Ok(());
@@ -50,7 +46,7 @@ pub(super) fn attach(linker: &mut Linker<Guest>, profile: Profile) -> Result<()>
     linker.func_wrap(
         WASI,
         "environ_sizes_get",
-        |mut caller: Caller<'_, Guest>, count: u32, bytes: u32| -> Result<u32> {
+        |mut caller: Caller<'_, State>, count: u32, bytes: u32| -> Result<u32> {
             write(&mut caller, count, &[0; 4])?;
             write(&mut caller, bytes, &[0; 4])?;
             Ok(0)
@@ -59,7 +55,7 @@ pub(super) fn attach(linker: &mut Linker<Guest>, profile: Profile) -> Result<()>
     linker.func_wrap(
         WASI,
         "clock_res_get",
-        |mut caller: Caller<'_, Guest>, id: u32, dest: u32| -> Result<u32> {
+        |mut caller: Caller<'_, State>, id: u32, dest: u32| -> Result<u32> {
             if id > 3 {
                 return Ok(28);
             }
