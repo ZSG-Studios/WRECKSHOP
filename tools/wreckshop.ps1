@@ -51,6 +51,7 @@ if ($Command -eq 'setup') {
     return
 }
 . "$PSScriptRoot/workspace.ps1"
+. "$PSScriptRoot/windows/toolchain.ps1"
 $targets = (Import-PowerShellDataFile "$PSScriptRoot/addons/catalog.psd1").Targets
 if ($Language) {
     $selected = @{}
@@ -82,7 +83,6 @@ if ($Command -eq 'stale') {
     return
 }
 if ($Command -eq 'doctor') {
-    . "$PSScriptRoot/windows/toolchain.ps1"
     Invoke-InWorkspace {
         $findings = @(Get-ToolchainFindings)
         if ($findings) { throw "$($findings -join "`n")`nRun setup." }
@@ -118,10 +118,12 @@ function Invoke-CargoRun([string] $Subject, [string[]] $CargoArgs) {
     "cargo $($cargoArgs -join ' ')" | Set-Content -LiteralPath $log
     $isWorker = $Subject -eq 'game/runtime/addon-worker/build'
     $receipt.build.role = if ($isWorker) { 'addon-worker' } else { 'host workspace, default features; no separate server role is built' }
-    $receipt.build.compiler = Get-ToolVersion "$rust/bin/rustc.exe" '--version'
-    $receipt.build.linker = Get-ToolVersion "$rust/lib/rustlib/$($pin.Target)/bin/rust-lld.exe" '-flavor', 'gnu', '--version'
     $receipt.required = 'compiler', 'linker', 'artifacts'
     try {
+        # Asking a program for its version starts it.
+        if ($IsWindows) { Assert-RecordedCompiler }
+        $receipt.build.compiler = Get-ToolVersion "$rust/bin/rustc.exe" '--version'
+        $receipt.build.linker = Get-ToolVersion "$rust/lib/rustlib/$($pin.Target)/bin/rust-lld.exe" '-flavor', 'gnu', '--version'
         $receipt.inputPaths = @(if ($isWorker) {
                 Get-BuildInputs; 'game/runtime/addon-worker', 'game/runtime/bindings', 'engine/wasmtime'
             } else { Get-WorkspaceInputs })

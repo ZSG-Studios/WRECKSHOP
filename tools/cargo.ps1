@@ -10,11 +10,7 @@ if ($IsWindows) {
     foreach ($exe in $cargo, "$data/tools/bin/zig-cc.exe", "$($paths.zig)/zig.exe") {
         if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Run tools/windows/setup.ps1 first.' }
     }
-    # These two only read the crate graph. Everything else may compile.
-    if ($arguments[0] -cnotin 'metadata', 'tree') {
-        . "$PSScriptRoot/windows/toolchain.ps1"
-        Assert-RecordedCompiler
-    }
+    . "$PSScriptRoot/windows/toolchain.ps1"
 }
 Invoke-InWorkspace -TestAssets:$TestAssets { Invoke-Cargo $cargo $arguments }
 exit $LASTEXITCODE

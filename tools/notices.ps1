@@ -13,6 +13,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $toolData = $Data
 . "$PSScriptRoot/workspace.ps1"
+. "$PSScriptRoot/windows/toolchain.ps1"
 if ($toolData) {
     $data = $toolData
     $rust = "$data/tools/rust/$($pin.Version)-$($pin.Target)"

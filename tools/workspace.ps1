@@ -54,8 +54,11 @@ function Get-OutsideCargoConfigs([string] $Tree, [string] $CargoHome) {
     }
 }
 
-# Run Cargo inside Invoke-InWorkspace.
+# Every Cargo start. Run it inside Invoke-InWorkspace, with windows/toolchain.ps1 loaded.
 function Invoke-Cargo([string] $Cargo, [string[]] $Arguments) {
+    if ($Arguments -cmatch '^--config(=|$)') { throw 'Drop --config. It can replace the compiler or the linker.' }
+    # The toolchain folders come first on Path, so check them before git runs too.
+    if ($IsWindows) { Assert-RecordedCompiler }
     $outside = @(Get-OutsideCargoConfigs $root $env:CARGO_HOME)
     if ($outside) { throw "Cargo would read settings from outside this checkout: $($outside -join ', ')" }
     & $Cargo @Arguments
