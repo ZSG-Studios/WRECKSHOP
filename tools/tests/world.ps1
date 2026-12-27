@@ -275,9 +275,10 @@ function Test-MissingCase([hashtable] $Run, [string[]] $Expected) {
             Complete-WorldRun $paths $receipt @($Expected; if ($control.Extra) { $control.Extra }) $cases @() 6>$null
         } catch { $threw = $true }
         $saved = Get-Content -LiteralPath "$($paths.validation)/result.json" -Raw | ConvertFrom-Json -AsHashtable
+        $fails = $control.Result -ne 'pass'
         if ($saved.result -cne $control.Result -or $saved.error -cne $control.Error -or
-            $threw -ne ($control.Result -ne 'pass')) {
-            "$($control.Name) run: $($saved.result), threw $threw, $($saved.error)"
+            $saved.exitCode -ne [int]$fails -or $threw -ne $fails) {
+            "$($control.Name) run: $($saved.result), exit code $($saved.exitCode), threw $threw, $($saved.error)"
         }
     }
 }
