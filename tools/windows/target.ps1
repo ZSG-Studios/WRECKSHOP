@@ -6,7 +6,7 @@ function Get-SourceFindings([string] $Tree, [string[]] $Files) {
     $kept = @{}
     foreach ($entry in $names.Kept) { $kept["$($entry.Path): $($entry.Line)"] = 0 }
     foreach ($file in $Files) {
-        if ($names.Unread | Where-Object { $file -ceq $_ -or ($_.EndsWith('/') -and $file.StartsWith($_)) }) { continue }
+        if ($names.Unread | Where-Object { $file -clike $_ }) { continue }
         $path = "$Tree/$file"
         if (!(Test-Path -LiteralPath $path -PathType Leaf)) { continue }
         $number = 0

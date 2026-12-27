@@ -4,6 +4,8 @@
 
 # Loaded before workspace.ps1, so it sets the same module folder.
 $env:PSModulePath = "$PSHOME/Modules"
+# Addon builds hash the engine with the toolchain folders first on Path, so find Git now.
+$gitProgram = (Get-Command git -CommandType Application -TotalCount 1 -ErrorAction Ignore).Source
 
 function Get-Inventory([string] $Path = "$PSScriptRoot/tests/expected.psd1") {
     return Import-PowerShellDataFile -LiteralPath $Path
@@ -334,10 +336,10 @@ function Compare-CargoTests([string[]] $Lines, [hashtable] $Inventory) {
 function Get-TreeIdentity([string] $Root, [string] $Path) {
     $text = @()
     foreach ($arguments in @('ls-files', '-s'), @('diff', '--binary', '--no-ext-diff')) {
-        $text += git -C $Root --no-optional-locks @arguments -- $Path
+        $text += & $gitProgram -C $Root --no-optional-locks @arguments -- $Path
         if ($LASTEXITCODE) { throw "git $($arguments[0]) failed for $Path" }
     }
-    $others = git -C $Root -c core.quotepath=off ls-files --others --exclude-standard -- $Path
+    $others = & $gitProgram -C $Root -c core.quotepath=off ls-files --others --exclude-standard -- $Path
     if ($LASTEXITCODE) { throw "git ls-files failed for $Path" }
     foreach ($file in $others) { $text += "$file $((Get-FileHash -LiteralPath "$Root/$file").Hash)" }
     return Get-TextHash ($text -join "`n")
