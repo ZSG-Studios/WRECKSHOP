@@ -94,7 +94,7 @@ if ($Command -eq 'doctor') {
         $findings = @(Get-ToolchainFindings)
         if ($findings) { throw "$($findings -join "`n")`nRun setup." }
         Invoke-Compiler "$rust/bin/rustc.exe" --version
-        Invoke-Compiler "$rust/bin/cargo.exe" --version
+        Invoke-LoggedCargo '--version'
         Invoke-Compiler "$($paths.wasi)/bin/clang.exe" --version
         Write-Host 'Zig ' -NoNewline
         Invoke-Compiler "$($paths.zig)/zig.exe" version

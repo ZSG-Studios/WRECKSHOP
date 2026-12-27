@@ -153,6 +153,35 @@ function Get-GuestAnswer([string] $Copy) {
     function Invoke-Compiler { throw 'started' }
     try { Build-DirectGuest rust "$Copy/guest.wasm" } catch { $_.Exception.Message }
 }
+# Every line in tools/ that names rustc or cargo by path, or runs one by name.
+function Get-RustStarts([string] $Root, [string[]] $Files) {
+    # These two name them only to build controls.
+    $controls = 'tools/tests/discovery.ps1', 'tools/tests/target.ps1'
+    foreach ($file in $Files | Where-Object { $_ -like 'tools/*.ps1' -and $_ -cnotin $controls }) {
+        foreach ($line in Get-Content -LiteralPath "$Root/$file") {
+            $text = $line.Trim()
+            if (!$text.StartsWith('#') -and
+                $text -match '(?i)\bbin[\\/](cargo|rustc)(\.exe)?\b|^(&\s*)?(cargo|rustc)(\.exe)?\s') { "${file}: $text" }
+        }
+    }
+}
+# Written by hand. Cargo starts only through Invoke-Cargo. rustc starts after the compiler check:
+# direct.ps1 asks just before it, Get-ToolVersion and doctor check for themselves, and setup
+# compiles its wrapper before there is a record to check.
+$rustStarts = @(
+    'tools/addons/build.ps1: Get-ToolVersion "$rust/bin/rustc.exe" ''--version'''
+    'tools/addons/direct.ps1: Invoke-Compiler "$rust/bin/rustc.exe" @flags "$src/bridge.rs" -o $OutputPath'
+    'tools/cargo.ps1: $cargo = "$rust/bin/cargo.exe"'
+    'tools/notices.ps1: $output = Invoke-Cargo "$rust/bin/cargo.exe" ($Arguments + ''--locked'', ''--offline'')'
+    'tools/tests/world.ps1: $receipt.build.compiler = Get-ToolVersion "$rust/bin/rustc.exe" ''--version'''
+    'tools/windows/setup.ps1: cargo = ''bin/cargo.exe'''
+    'tools/windows/setup.ps1: rustc = ''bin/rustc.exe'''
+    'tools/windows/setup.ps1: Invoke-Compiler "$rust/bin/rustc.exe" --edition 2024 -C "linker=$env:CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER" `'
+    'tools/workspace.ps1: Invoke-Cargo Invoke-Compiler (@("$rust/bin/cargo.exe") + $Arguments)'
+    'tools/workspace.ps1: RUSTC = "$rust/bin/rustc.exe"'
+    'tools/wreckshop.ps1: Invoke-Compiler "$rust/bin/rustc.exe" --version'
+    @('tools/wreckshop.ps1: $receipt.build.compiler = Get-ToolVersion "$rust/bin/rustc.exe" ''--version''') * 3
+)
 $compiling = 'build', 'test --locked', 'run --locked -p wreckshop', 'rustc -p wreckshop', '-v build'
 $refused = 'Nothing was started. The Rust toolchain differs from what setup recorded: '
 
@@ -175,6 +204,20 @@ $sourceCases = [ordered]@{
         $line = '| Target | `x86_64-pc-windows-gnu` |'
         Add-File "$copy/markdowns/plan/N0.md" $line
         Assert-Findings (Get-SourceFindings $copy ($subset + 'markdowns/plan/N0.md')) "source: markdowns/plan/N0.md:1 $line" }
+    'rust-starts-listed' = { Assert-Findings (Get-RustStarts $root $files) $rustStarts }
+    'rust-start-planted' = { param($copy)
+        $lines = 'Invoke-Compiler "$rust/bin/cargo.exe" @cargo', '& "$rust/bin/rustc.exe" -vV', 'cargo build',
+            '& rustc --version', '$tool = "$rust\bin\cargo.exe"'
+        Add-File "$copy/tools/tests/planted.ps1" ($lines -join "`n")
+        Assert-Findings (Get-RustStarts $copy 'tools/tests/planted.ps1') @($lines | ForEach-Object { "tools/tests/planted.ps1: $_" }) }
+    'version-refused-toolchain' = { param($copy)
+        # Asking a Rust program for its version starts it.
+        . "$toolsDirectory/runs.ps1"
+        function Assert-RecordedCompiler { throw 'toolchain refused' }
+        $rust = "$copy/rust"
+        Add-File "$rust/bin/rustc.exe"
+        $answer = try { Get-ToolVersion "$rust/bin/rustc.exe" '--version' } catch { $_.Exception.Message }
+        Assert-Findings $answer 'toolchain refused' }
     'gnu-linker-table' = { param($copy)
         Edit-Tooling $copy '.cargo/config.toml' 'windows-gnullvm' 'windows-gnu'
         Assert-Findings (Get-SourceFindings $copy $subset) 'source: .cargo/config.toml:5 [target.x86_64-pc-windows-gnu]' }
@@ -378,7 +421,7 @@ $sourceCases = [ordered]@{
         }
         Assert-Findings $answers (@('Drop --%. PowerShell would pass on the rest of the line unread.') * 3) }
     'planted-git' = { param($copy)
-        # The check before Cargo reads neither the Zig nor the Node folder, and both come before Git on Path.
+        # The check before Cargo reads neither the Zig nor the Node folder.
         [void](New-Toolchain $copy)
         $marker = [IO.Path]::GetFullPath("$copy/ran.txt")
         foreach ($folder in $paths.zig, $paths.node) {
@@ -389,10 +432,33 @@ $sourceCases = [ordered]@{
         # Addon builds hash the engine inside the same environment.
         $tools = "$copy/tree/tools"
         pwsh -NoProfile -Command ". '$tools/discovery.ps1'; . '$tools/workspace.ps1'; Invoke-InWorkspace { Get-TreeIdentity '$root' '.cargo' }" | Out-Null
-        if ($LASTEXITCODE -or (Test-Path -LiteralPath $marker)) { throw 'The engine hash started the planted git.' }
-        # The control: by name alone, the planted one wins.
-        pwsh -NoProfile -Command ". '$tools/workspace.ps1'; Invoke-InWorkspace { git --version }" | Out-Null
-        if (!(Test-Path -LiteralPath $marker)) { throw 'The planted git is not first on Path.' } }
+        if ($LASTEXITCODE -or (Test-Path -LiteralPath $marker)) { throw 'The engine hash started the planted git.' } }
+    'planted-git-by-name' = { param($copy)
+        # Wasmtime's build scripts ask for git by name, so Windows looks it up on Path.
+        [void](New-Toolchain $copy)
+        $planted = foreach ($folder in "$data/tools/bin", "$rust/bin", $paths.zig, $paths.node) {
+            [IO.Path]::GetFullPath("$copy/tree/$([IO.Path]::GetRelativePath($root, $folder))/git.exe")
+        }
+        foreach ($file in $planted) { Add-File $file }
+        $where = "$([Environment]::SystemDirectory)/where.exe"
+        $found = @(pwsh -NoProfile -Command ". '$copy/tree/tools/workspace.ps1'; Invoke-InWorkspace { & '$where' git }" |
+            ForEach-Object { [IO.Path]::GetFullPath($_) })
+        Assert-Findings $found[0] $gitProgram
+        # The control: the lookup does see every planted one, only later.
+        Assert-Findings @($planted | Where-Object { $_ -notin $found }) @() }
+    'git-in-shared-folder' = { param($copy)
+        Edit-Tooling "$copy/tree" 'tools/cargo.ps1' 'throw' 'throw'
+        Add-File "$copy/shims/git.cmd"
+        $folder = [IO.Path]::GetFullPath("$copy/shims")
+        $pinned = 'cargo.exe', 'rustc.exe', 'zig.exe', 'node.exe', 'xmake.exe', 'clang.exe', 'dotnet.exe', 'zig.cmd'
+        $script = "`$env:Path = '$folder;' + `$env:Path; . '$copy/tree/tools/workspace.ps1'
+            foreach (`$name in '', '$($pinned -join "', '")') {
+                if (`$name) { [IO.File]::WriteAllText('$folder/' + `$name, '') }
+                try { Invoke-InWorkspace { 'ran' } } catch { `$_.Exception.Message }
+                if (`$name) { [IO.File]::Delete('$folder/' + `$name) }
+            }"
+        Assert-Findings @(pwsh -NoProfile -Command $script) (@('ran') + @($pinned | ForEach-Object {
+            "$folder holds $_ beside git, which would run before the pinned tools. Put a folder with only Git first on Path." })) }
 
     'compile-recorded' = { param($copy)
         [void](New-Toolchain $copy)

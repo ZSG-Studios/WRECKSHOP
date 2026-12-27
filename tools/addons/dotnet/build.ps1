@@ -8,7 +8,7 @@ function Invoke-DotnetPack([string[]] $Arguments) {
     $argsCargo += @('--') + $Arguments
     # Cargo reads .cargo/config.toml from the current folder, so run at the repository root.
     Push-Location -LiteralPath $root
-    try { Invoke-Compiler "$rust/bin/cargo.exe" @argsCargo }
+    try { Invoke-LoggedCargo $argsCargo }
     finally { Pop-Location }
 }
 

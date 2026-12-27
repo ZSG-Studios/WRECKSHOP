@@ -1,7 +1,7 @@
 # Shared by setup, Cargo and the addon builders. Never persist an absolute checkout path.
 # Load commands only from PowerShell itself. A module elsewhere could replace Get-FileHash.
 $env:PSModulePath = "$PSHOME/Modules"
-# Found before Invoke-InWorkspace puts the toolchain folders first on Path, where another git could sit.
+# Found before Invoke-InWorkspace changes Path. A toolchain folder could hold another git.
 $gitProgram = (Get-Command git -CommandType Application -TotalCount 1 -ErrorAction Ignore).Source
 $root = Split-Path -Parent $PSScriptRoot
 $data = Join-Path $root '.data'
@@ -66,6 +66,11 @@ function Invoke-Cargo([string] $Cargo, [string[]] $Arguments) {
     & $Cargo @Arguments
 }
 
+# A Cargo start that also writes to the compiler log. It passes the same checks as every other.
+function Invoke-LoggedCargo([string[]] $Arguments) {
+    Invoke-Cargo Invoke-Compiler (@("$rust/bin/cargo.exe") + $Arguments)
+}
+
 # Invoke-Compiler with a wall-clock limit, so a hung program fails the run instead of stalling it.
 function Invoke-Bounded([int] $Seconds, [string] $Executable, [string[]] $Arguments) {
     $name = [IO.Path]::GetFileName($Executable)
@@ -94,6 +99,17 @@ function Invoke-Bounded([int] $Seconds, [string] $Executable, [string[]] $Argume
     } finally { $process.Dispose() }
 }
 
+# Git's own folder, which goes first on Path so build scripts that ask for git by name get this one.
+# A folder shared with other programs would put those before the pinned tools.
+function Get-GitFolder {
+    if (!$gitProgram) { throw 'Git is not on Path. Install Git for Windows.' }
+    $folder = Split-Path -Parent $gitProgram
+    $pinned = 'cargo', 'rustc', 'rustdoc', 'rust-lld', 'zig', 'zig-cc', 'zig-cxx', 'zig-ar', 'node', 'xmake', 'clang', 'dotnet'
+    $shadows = @(Get-ChildItem -LiteralPath $folder -File -Force | Where-Object BaseName -in $pinned | ForEach-Object Name)
+    if ($shadows) { throw "$folder holds $($shadows -join ', ') beside git, which would run before the pinned tools. Put a folder with only Git first on Path." }
+    return $folder
+}
+
 function Invoke-InWorkspace([scriptblock] $Action, [switch] $TestAssets) {
     foreach ($dir in 'build','cache/cargo','tmp') {
         [void][IO.Directory]::CreateDirectory((Join-Path $data $dir))
@@ -105,7 +121,7 @@ function Invoke-InWorkspace([scriptblock] $Action, [switch] $TestAssets) {
     }
     if ($IsWindows) {
         $environment += @{
-            Path = "$data/tools/bin;$rust/bin;$rust/lib/rustlib/$($pin.Target)/bin;$($paths.zig);$($paths.node);$env:Path"
+            Path = "$(Get-GitFolder);$data/tools/bin;$rust/bin;$rust/lib/rustlib/$($pin.Target)/bin;$($paths.zig);$($paths.node);$env:Path"
             ComSpec = "$([Environment]::SystemDirectory)\cmd.exe"
             RUSTC = "$rust/bin/rustc.exe"
             RUSTDOC = "$rust/bin/rustdoc.exe"

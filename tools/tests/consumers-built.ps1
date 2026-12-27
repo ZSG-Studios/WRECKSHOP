@@ -7,6 +7,7 @@ $toolsDirectory = Split-Path -Parent $PSScriptRoot
 $root = Split-Path -Parent $toolsDirectory
 . "$toolsDirectory/consumers.ps1"
 . "$toolsDirectory/workspace.ps1"
+. "$toolsDirectory/windows/toolchain.ps1"
 . "$toolsDirectory/addons/scripts.ps1"
 $list = Get-ConsumerList
 $inventory = Get-Inventory
@@ -18,7 +19,7 @@ $scratch = "$data/tmp/r0-built-$([guid]::NewGuid().ToString('N'))"
 Invoke-InWorkspace {
     $cargo = @('build', '--locked', '--package', 'wreckshop', '--package', 'wreckshop-worker')
     if ($Offline) { $cargo += '--offline' }
-    Invoke-Compiler "$rust/bin/cargo.exe" @cargo
+    Invoke-LoggedCargo $cargo
 }
 $worker = "$data/build/debug/wreckshop-worker.exe"
 $program = "$data/build/debug/wreckshop.exe"
@@ -117,7 +118,7 @@ Write-Check 'validator-refuses' $(
         Invoke-InWorkspace {
             $cargo = @('build', '--locked', '--package', 'wreckshop-dotnet-pack')
             if ($Offline) { $cargo += '--offline' }
-            Invoke-Compiler "$rust/bin/cargo.exe" @cargo
+            Invoke-LoggedCargo $cargo
         }
         $run = Invoke-Captured $tool @('check-image', $dotnet.Module, $framework)
         if ($run.Failure) { "consumers: the validator refused the built module: $($run.Failure)" }

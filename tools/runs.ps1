@@ -48,6 +48,8 @@ function Get-DiffIdentity([string] $Root) {
 function Get-ToolVersion([string] $Tool, [string[]] $Arguments) {
     $name = [IO.Path]::GetFileName($Tool)
     if (!(Test-Path -LiteralPath $Tool -PathType Leaf)) { return "missing: $name is not installed" }
+    # Asking a Rust program for its version starts it.
+    if ($IsWindows -and $rust -and $Tool.StartsWith("$rust/")) { Assert-RecordedCompiler }
     try { $text = (& $Tool @Arguments 2>&1 | Out-String).Trim() }
     catch { return "missing: $name did not run: $($_.Exception.Message)" }
     if ($LASTEXITCODE -or !$text) { return "missing: $name did not report a version" }
