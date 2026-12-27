@@ -41,7 +41,7 @@ function Invoke-Git([string] $Path) {
 # A copy whose launcher runs for real while Cargo and the version tools are stand-ins.
 function New-Launcher([string] $Copy) {
     $names = if ((Get-Inventory).UnitTests -is [hashtable]) { (Get-Inventory).UnitTests } else { @{} }
-    $lines = foreach ($binary in 'wreckshop', 'wreckshop_worker') {
+    $lines = foreach ($binary in 'wreckshop', 'wreckshop_worker', 'wreckshop_dotnet_pack') {
         "     Running unittests main.rs (.data\build\debug\deps\$binary-0123456789abcdef.exe)"
         "running $($names[$binary].Count) tests"
         foreach ($name in $names[$binary]) { "test $name ... ok" }

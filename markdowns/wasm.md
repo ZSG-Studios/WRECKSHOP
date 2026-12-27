@@ -66,7 +66,7 @@ in the worker. They do not verify live gameplay or shader execution.
 ## Files and builds
 
 - [Rust pins](../tools/windows/rust.psd1) and [package pins](../tools/windows/packages.psd1) track archive URLs and hashes in Git. Setup verifies cached or downloaded archives before extraction. Official portable compiler distributions live in `.data/tools/`. The Windows Cargo shims compile from [Rust source](../tools/windows/zig.rs).
-- The [runtime builders](../tools/addons) compile QuickJS and the Luau VM from pinned upstream sources. The .NET builder compiles the adapter and links Microsoft's Mono WASI libraries with the managed framework. WRECKSHOP's [runtime adapters](../sdk/runtimes) and [movement examples](../addons) are adapted from EGP-Wasm.
+- The [runtime builders](../tools/addons) compile QuickJS and the Luau VM from pinned upstream sources. The .NET builder compiles the adapter and links Microsoft's Mono WASI libraries with the managed framework. Its [Rust packer](../tools/addons/dotnet/pack) adds the framework to the module, writes the C# bundle and checks both against the source files. WRECKSHOP's [runtime adapters](../sdk/runtimes) and [movement examples](../addons) are adapted from EGP-Wasm.
 - `.data/cache/downloads/` holds archives. Cargo and Zig use their own directories under `.data/cache/`. Intermediate addon builds go to `.data/build/addons/<language>/movement/`.
 - `.data/exports/addons/<language>/movement/` contains the finished module or payload. Shared runtime modules live in `.data/exports/addons/runtimes/`.
 

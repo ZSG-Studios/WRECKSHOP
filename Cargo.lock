@@ -10362,6 +10362,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "wreckshop-dotnet-pack"
+version = "0.1.0"
+dependencies = [
+ "wasmparser",
+]
+
+[[package]]
 name = "wreckshop-worker"
 version = "0.1.0"
 dependencies = [

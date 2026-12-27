@@ -1,12 +1,20 @@
 # Build Mono as a WASI reactor, then pack the addon's managed assemblies separately.
 # Only framework metadata is inspected by the build host.
+
+# Runs the Rust packer and checker in pack/. Paths in the arguments are absolute.
+function Invoke-DotnetPack([string[]] $Arguments) {
+    $argsCargo = @('run', '--locked', '--manifest-path', "$root/Cargo.toml", '--package', 'wreckshop-dotnet-pack')
+    if ($Offline) { $argsCargo += '--offline' }
+    $argsCargo += @('--') + $Arguments
+    Invoke-Compiler "$rust/bin/cargo.exe" @argsCargo
+
+}
 function Build-ManagedRuntime([string] $OutputPath) {
     $stage = (Get-Location).Path
     $runtime = "$($paths.monowasi)/runtimes/wasi-wasm"
     $native = "$runtime/native"
     $src = "$sdkRoot/runtimes/dotnet"
     $cc = "$($paths.wasi)/bin/clang.exe"
-    $node = "$($paths.node)/node.exe"
 
     [string[]]$files = (Get-ChildItem -LiteralPath "$runtime/lib/net11.0" -Filter '*.dll' -File).FullName
     [Array]::Sort($files, [StringComparer]::Ordinal)
@@ -14,7 +22,7 @@ function Build-ManagedRuntime([string] $OutputPath) {
     if ($files.Count -ne 181) { throw 'Unexpected .NET 11.0.1 framework' }
     $rows = [Collections.Generic.List[string]]::new()
     $offset = 0
-    $catalog = foreach ($path in $files) {
+    $names = foreach ($path in $files) {
         $file = Get-Item -LiteralPath $path
         $core = $file.Name -ceq 'System.Private.CoreLib.dll'
         $id = [Reflection.AssemblyName]::GetAssemblyName($file.FullName)
@@ -23,11 +31,11 @@ function Build-ManagedRuntime([string] $OutputPath) {
         $version = $id.Version.ToString().Split('.')
         $start = if ($core) { 0 } else { $offset }
         $rows.Add(('    {{{0}, {1}, {{{2}}}, "{3}", "{4}"}},' -f $start,$file.Length,($version -join ','),$token,$file.Name))
-        [ordered]@{ name = $file.Name; size = $file.Length; offset = $start }
+        $file.Name
         if (!$core) { $offset += $file.Length }
     }
     if ($offset -ne 17777928 -or $file.Length -ne 5372712) { throw 'Framework image sizes changed' }
-    $catalog | ConvertTo-Json | Set-Content catalog.json -Encoding utf8
+    $names | Set-Content framework.txt -Encoding ascii
     @('static const Framework framework[] = {'; $rows.ToArray(); '};') | Set-Content framework.h -Encoding ascii
     Copy-Item -LiteralPath "$native/System.Private.CoreLib.dll","$src/noncrypto.h" -Destination $stage -Force
 
@@ -64,8 +72,9 @@ function Build-ManagedRuntime([string] $OutputPath) {
         '-lwasi-emulated-process-clocks', '-lwasi-emulated-signal', '-lwasi-emulated-mman', '-lpthread'
     )
     Invoke-Compiler "$($paths.wasi)/bin/clang++.exe" $target '-mexec-model=reactor' @objects framework.o @libs @link -o linked.wasm
-    Invoke-Compiler $node "$PSScriptRoot/pack.mjs" $OutputPath "$runtime/lib/net11.0"
-    Invoke-Compiler $node "$PSScriptRoot/validate.mjs" $OutputPath
+    $framework = "$runtime/lib/net11.0"
+    Invoke-DotnetPack 'image', "$stage/linked.wasm", "$stage/framework.txt", $framework, $OutputPath
+    Invoke-DotnetPack 'check-image', $OutputPath, $framework
 }
 
 function Build-ManagedPayload([string] $OutputPath, [string[]] $Assemblies) {
@@ -85,29 +94,6 @@ function Build-ManagedPayload([string] $OutputPath, [string[]] $Assemblies) {
     Invoke-Compiler "$($paths.dotnet)/dotnet.exe" @argsBuild
     # The entry assembly is first. Dependencies follow in ordinal order.
     $entry = "$($projects[0].BaseName).dll"
-    [string[]]$others = @(Get-ChildItem -LiteralPath "$stage/assemblies" -Filter '*.dll' -File |
-        ForEach-Object Name | Where-Object { $_ -cne $entry })
-    [Array]::Sort($others, [StringComparer]::Ordinal)
-    $names = @($entry) + $others
-    if (($names -join ',') -cne ($Assemblies -join ',')) { throw "Unexpected C# assemblies: $($names -join ', ')" }
-    $writer = [IO.BinaryWriter]::new([IO.File]::Create($OutputPath))
-    try {
-        $writer.Write([Text.Encoding]::ASCII.GetBytes('WRKD'))
-        $writer.Write([uint32]1)
-        $writer.Write([uint32]$names.Count)
-        $writer.Write([uint32]0)
-        foreach ($name in $names) {
-            $image = [IO.File]::ReadAllBytes("$stage/assemblies/$name")
-            $writer.Write([uint32]$name.Length)
-            $writer.Write([uint32]$image.Length)
-            $writer.Write([Text.Encoding]::ASCII.GetBytes($name))
-            $writer.Write([byte[]]::new((4 - $name.Length % 4) % 4))
-            $writer.Write($image)
-            $writer.Write([byte[]]::new((4 - $image.Length % 4) % 4))
-        }
-        $size = $writer.BaseStream.Position
-        if ($size -gt 4MB) { throw 'C# payload exceeds the 4 MiB guest limit' }
-        $writer.BaseStream.Position = 12
-        $writer.Write([uint32]$size)
-    } finally { $writer.Dispose() }
+    Invoke-DotnetPack (@('bundle', $OutputPath, "$stage/assemblies", $entry) + $Assemblies)
+    Invoke-DotnetPack (@('check-bundle', $OutputPath, "$stage/assemblies") + $Assemblies)
 }

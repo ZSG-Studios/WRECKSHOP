@@ -7,7 +7,8 @@
 function Get-RuntimeKey([string] $Root, [string] $Profile) {
     $inputs = @("$Root/tools/windows/packages.psd1", "$Root/tools/addons/build.ps1")
     if ($Profile -eq 'dotnet') {
-        $inputs += (Get-ChildItem -File -LiteralPath "$Root/tools/addons/dotnet", "$Root/sdk/runtimes/dotnet").FullName
+        $inputs += "$Root/Cargo.lock"
+        $inputs += (Get-ChildItem -File -Recurse -LiteralPath "$Root/tools/addons/dotnet", "$Root/sdk/runtimes/dotnet").FullName
     } else {
         $inputs += "$Root/tools/addons/scripts.ps1", "$Root/sdk/abi/abi.h"
         $inputs += (Get-ChildItem -File -LiteralPath "$Root/sdk/runtimes/$Profile" -Filter 'adapter.*').FullName
