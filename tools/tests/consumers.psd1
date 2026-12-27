@@ -160,6 +160,8 @@
         @{ Id = 'D37'; Path = 'game/runtime/addon-worker/src/guest/admission.rs'; Disposition = 'keep'; Note = 'Export lists each profile must have.' }
         @{ Id = 'D38'; Path = 'game/runtime/addon-worker/src/check/faults.rs'; Disposition = 'keep'; Note = 'Guest fault tests under the public export names.' }
         @{ Id = 'D39'; Path = 'game/runtime/addon-worker/src/unwind.rs'; Disposition = 'keep'; Note = 'Contains host panics raised during a guest call.' }
+        @{ Id = 'D40'; Path = 'game/runtime/addon-worker/src/check/checkpoint.rs'; Disposition = 'keep'; Note = 'Checkpoint case K1 runs the movement guests.' }
+        @{ Id = 'D41'; Path = 'game/runtime/addon-worker/tests/cli.rs'; Disposition = 'keep'; Note = 'Worker command tests, the --check-addon entry.' }
     )
 
     # Matches the search but consumes nothing.

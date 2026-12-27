@@ -231,7 +231,7 @@ pub(crate) fn run(guest: Guest) -> Result<(Guest, Passed), Failure> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::super::faults::{DIRECT_FUNCTIONS, PAGE_MEMORY, compile, direct, open};
     use super::*;
     use crate::guest::{OpenError, Profile, Runtime};
@@ -239,7 +239,7 @@ mod tests {
     use wasmtime::Trap;
 
     /// Follows the header. Each rule is one line, so a test can break one.
-    const CORRECT: &str = r#"(module
+    pub(crate) const CORRECT: &str = r#"(module
         (memory (export "memory") 1 1)
         (global $refusals (mut i32) (i32.const 0))
         (func (export "wreck_buffer") (result i32) (i32.const 1024))

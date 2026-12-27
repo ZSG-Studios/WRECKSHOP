@@ -2,6 +2,8 @@
 //! Production stdin validation never instantiates a module.
 mod cases;
 #[cfg(test)]
+mod checkpoint;
+#[cfg(test)]
 pub(crate) mod faults;
 
 use crate::guest::{Guest, Profile, Query, Runtime};
@@ -62,6 +64,7 @@ pub(crate) fn run(args: &[OsString]) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    use super::cases::tests::CORRECT;
     use super::faults::{DIRECT_FUNCTIONS, GUEST, accept, compile, direct, fault, open};
     use super::*;
     use crate::guest::{AdmissionError, Fault, OpenError};
@@ -89,6 +92,103 @@ mod tests {
             refused,
             Some(OpenError::Admission(AdmissionError::Imports(message))) if message.contains(name)
         )
+    }
+
+    /// Runs the command on files, as `--check-addon` does. Script and C# guests
+    /// get a payload file. Returns the reason it failed.
+    fn command(test: &str, profile: &str, wat: &str) -> Option<String> {
+        let folder = std::env::temp_dir().join(format!("wreck-{test}-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let module = folder.join("module.wasm");
+        std::fs::write(&module, wat::parse_str(wat).unwrap()).unwrap();
+        let mut args: Vec<OsString> = vec![profile.into(), module.into()];
+        if profile != "direct" {
+            let payload = folder.join("payload");
+            std::fs::write(&payload, b"x").unwrap();
+            args.push(payload.into());
+        }
+        let failure = run(&args).err().map(|error| format!("{error:#}"));
+        std::fs::remove_dir_all(&folder).unwrap();
+        failure
+    }
+
+    /// The correct guest with further exports.
+    fn with_exports(exports: &str) -> String {
+        let buffer = r#"(func (export "wreck_buffer")"#;
+        assert_eq!(CORRECT.matches(buffer).count(), 1);
+        CORRECT.replace(buffer, &format!("{exports}\n{buffer}"))
+    }
+
+    /// The same guest, declining every request.
+    fn declining(wat: &str) -> String {
+        let first = "(i32.ne (local.get $length) (i32.const 48))";
+        assert_eq!(wat.matches(first).count(), 1);
+        wat.replace(first, "(i32.const 1)")
+    }
+
+    const SCRIPT: &str = r#"(func (export "_initialize"))
+        (func (export "wreck_load") (param i32) (result i32) (i32.const 1))"#;
+
+    fn managed(ticks: u32, proof: u32, features: u32) -> String {
+        with_exports(&format!(
+            r#"(func (export "_initialize"))
+            (func (export "wreck_managed_alloc") (param i32) (result i32) (i32.const 2048))
+            (func (export "wreck_managed_load") (param i32) (result i32) (i32.const 1))
+            (func (export "wreck_managed_ticks") (result i32) (i32.const {ticks}))
+            (func (export "wreck_managed_proof") (result i32) (i32.const {proof}))
+            (func (export "wreck_managed_features") (result i32) (i32.const {features}))"#
+        ))
+    }
+
+    const DECLINED: &str = "V1: valid request declined";
+
+    #[test]
+    fn the_command_runs_the_cases_for_a_direct_guest() {
+        let test = "direct";
+        assert_eq!(command(test, "direct", CORRECT), None);
+        assert_eq!(
+            command(test, "direct", &declining(CORRECT)).as_deref(),
+            Some(DECLINED)
+        );
+    }
+
+    #[test]
+    fn the_command_runs_the_cases_for_a_script_guest() {
+        let test = "script";
+        let guest = with_exports(SCRIPT);
+        assert_eq!(command(test, "luau", &guest), None);
+        assert_eq!(
+            command(test, "luau", &declining(&guest)).as_deref(),
+            Some(DECLINED)
+        );
+    }
+
+    #[test]
+    fn the_command_checks_the_managed_counters() {
+        let test = "managed";
+        // 51 ticks are the 16 accepted requests and the 35 recoveries.
+        let correct = managed(51, 1, 0xffff);
+        assert_eq!(command(test, "dotnet", &correct), None);
+        assert_eq!(
+            command(test, "dotnet", &declining(&correct)).as_deref(),
+            Some(DECLINED)
+        );
+        for (wat, reason) in [
+            (
+                managed(50, 1, 0xffff),
+                "wreck_managed_ticks: expected 0x33, got 0x32",
+            ),
+            (
+                managed(51, 0, 0xffff),
+                "wreck_managed_proof: expected 0x1, got 0x0",
+            ),
+            (
+                managed(51, 1, 0x7fff),
+                "wreck_managed_features: expected 0xffff, got 0x7fff",
+            ),
+        ] {
+            assert_eq!(command(test, "dotnet", &wat).as_deref(), Some(reason));
+        }
     }
 
     #[test]

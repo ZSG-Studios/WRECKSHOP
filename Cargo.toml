@@ -33,6 +33,8 @@ bevy_rapier3d = { path = "engine/rapier/bindings/bevy_rapier/bevy_rapier3d" }
 bevy-steamworks = { path = "engine/bevy_steamworks" }
 lightyear = { path = "engine/lightyear/crates/core/lightyear", features = ["netcode", "udp"] }
 wasmtime = { path = "engine/wasmtime/crates/wasmtime" }
+# Already locked through wasmtime. Tests use it to write guest files.
+wat = "1.264.0"
 
 # Redirect engine dependencies of plugins to the same local engine as the host.
 [patch.crates-io]
