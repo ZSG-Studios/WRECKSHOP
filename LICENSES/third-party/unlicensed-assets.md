@@ -15,7 +15,7 @@ fall under different open licenses and points to
 Apache-2.0 and says nothing about assets. Bevy's logos under
 `engine/bevy/assets/branding` are trademarks and are not listed here.
 
-136 files.
+137 files.
 
 | Path | Added in | What upstream says |
 | --- | --- | --- |
@@ -37,6 +37,7 @@ Apache-2.0 and says nothing about assets. Bevy's logos under
 | `engine/bevy/assets/lightmaps/torch_spotlight_texture.png` | [a2992fcffd](https://github.com/bevyengine/bevy/commit/a2992fcffd4e977075aea28801ffbb5d7aaefd91) | No source or license stated. |
 | `engine/bevy/assets/models/Box0.bin` | [86a467f0f3](https://github.com/bevyengine/bevy/commit/86a467f0f36151e7d0243bb2fe216ad21e475ea8) as `examples/assets/Box0.bin` | No source or license stated. |
 | `engine/bevy/assets/models/CornellBox/CornellBox.glb` | [dd14f3a477](https://github.com/bevyengine/bevy/commit/dd14f3a47730121a5715473fda843e4b30c3cea9) | No source or license stated. |
+| `engine/bevy/assets/models/DepthOfFieldExample/CircuitBoardLightmap.hdr` | [df31b808c3](https://github.com/bevyengine/bevy/commit/df31b808c3f49715b93e3b4c84f6b32aa9f4005c) | No source or license stated. |
 | `engine/bevy/assets/models/DepthOfFieldExample/DepthOfFieldExample.glb` | [df31b808c3](https://github.com/bevyengine/bevy/commit/df31b808c3f49715b93e3b4c84f6b32aa9f4005c) | The pull request says all its assets are original. It names no license. |
 | `engine/bevy/assets/models/Faces/faces.glb` | [a2992fcffd](https://github.com/bevyengine/bevy/commit/a2992fcffd4e977075aea28801ffbb5d7aaefd91) | No source or license stated. |
 | `engine/bevy/assets/models/FlightHelmet/FlightHelmet.bin` | [c32e637384](https://github.com/bevyengine/bevy/commit/c32e637384936d973918fb59d1c37c0a4f4f41f7) | No source or license stated. |
@@ -120,7 +121,7 @@ Apache-2.0 and says nothing about assets. Bevy's logos under
 | `engine/bevy/crates/bevy_core_pipeline/src/tonemapping/luts/tony_mc_mapface.ktx2` | [912fb58869](https://github.com/bevyengine/bevy/commit/912fb5886908373db2b7c0140ae15961ccd92f72) | `info.txt` beside it says it was converted from https://github.com/h3r2tic/tony-mc-mapface. No license stated there. |
 | `engine/bevy/crates/bevy_pbr/src/bluenoise/stbn.ktx2` | [7b866ee4c3](https://github.com/bevyengine/bevy/commit/7b866ee4c31f54ae2dfcd510a83b6e03825ba91a) as `crates/bevy_pbr/src/stbn.ktx2` | No source or license stated. |
 | `engine/bevy/crates/bevy_pbr/src/environment_map/dfg.ktx2` | [5927c47b8d](https://github.com/bevyengine/bevy/commit/5927c47b8d04edab9fddbeda175981816dd542ea) | No source or license stated. |
-| `engine/bevy/crates/bevy_pbr/src/ltc/ltc.ktx2` | [c757497b27](https://github.com/bevyengine/bevy/commit/c757497b27b16203062e97b9e5ddfd474f9f8bae) | No source or license stated. |
+| `engine/bevy/crates/bevy_pbr/src/ltc/ltc.ktx2` | [c757497b27](https://github.com/bevyengine/bevy/commit/c757497b27b16203062e97b9e5ddfd474f9f8bae) | Source comments point to selfshadow/ltc_code. No statement beside the file. |
 | `engine/bevy/examples/asset/files/bevy_pixel_dark.png` | [c0aa5170bc](https://github.com/bevyengine/bevy/commit/c0aa5170bc0aa391709042161089e005260fd332) | No source or license stated. |
 | `engine/bevy/examples/asset/files/bevy_pixel_dark_with_meta.png` | [c0aa5170bc](https://github.com/bevyengine/bevy/commit/c0aa5170bc0aa391709042161089e005260fd332) | No source or license stated. |
 | `engine/bevy/examples/asset/files/bevy_pixel_dark_with_settings.png` | [c0aa5170bc](https://github.com/bevyengine/bevy/commit/c0aa5170bc0aa391709042161089e005260fd332) | No source or license stated. |

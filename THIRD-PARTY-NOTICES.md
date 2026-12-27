@@ -72,9 +72,10 @@ These carry their own notices in the named files. Keep them in place.
 
 ### Code adapted from other projects
 
-Source comments in the engines name these origins. Terms were read from each
-origin at the revision the comment cites, or at the revision in the linked
-address where the comment cites none.
+These are the origins a keyword search of the engine source found. It is not a
+complete list: code copied without a comment, or with wording the search did not
+look for, is not here. Terms were read at the revision the comment cites, or else
+at the revision in the download table below.
 
 | Path under `engine/` | Origin | License and text |
 | --- | --- | --- |
@@ -96,6 +97,39 @@ address where the comment cites none.
 | `wasmtime/crates/wasmtime/src/runtime/vm/sys/unix/machports.rs` | Mozilla SpiderMonkey `WasmSignalHandlers.cpp` | Apache-2.0, per that file's header |
 | `wasmtime/crates/wasi/src/filesystem/primitives` | Rust standard library | MIT or Apache-2.0 |
 | `wasmtime/cranelift/filetests/src/test_unwind.rs` | [gimli-rs/gimli](https://github.com/gimli-rs/gimli) example | [MIT](LICENSES/third-party/adapted/gimli-LICENSE-MIT.txt) or Apache-2.0 |
+| `bevy/crates/bevy_pbr/src/ssao/ssao.wesl` | Intel XeGTAO and [cdrinmatane/SSRT3](https://github.com/cdrinmatane/SSRT3) | [MIT, XeGTAO](LICENSES/third-party/adapted/xegtao-LICENSE.txt), [MIT, SSRT3](LICENSES/third-party/adapted/ssrt3-LICENSE.txt) |
+| `bevy/crates/bevy_pbr/src/ssao/mod.rs`, Hilbert index | A Shadertoy page. XeGTAO carries the same function and cites the same page | [MIT, XeGTAO](LICENSES/third-party/adapted/xegtao-LICENSE.txt). The page's own terms are not confirmed |
+| `bevy/crates/bevy_anti_alias/src/taa/taa.wesl` | Three functions from [playdeadgames/temporal](https://github.com/playdeadgames/temporal) | [MIT](LICENSES/third-party/adapted/playdead-temporal-LICENSE.txt) |
+| `bevy/crates/bevy_core_pipeline/src/tonemapping.wesl`, ACES fit | [TheRealMJP/BakingLab](https://github.com/TheRealMJP/BakingLab), written by Stephen Hill | [MIT](LICENSES/third-party/adapted/bakinglab-LICENSE.txt) |
+| `bevy/crates/bevy_anti_alias/src/fxaa/fxaa.wesl` | NVIDIA FXAA 3.11 by Timothy Lottes, through [Rendu](https://github.com/kosua20/Rendu) with changes from [Fyrox](https://github.com/FyroxEngine/Fyrox) | [MIT, Rendu](LICENSES/third-party/adapted/rendu-LICENSE.txt), [MIT, Fyrox](LICENSES/third-party/adapted/fyrox-LICENSE.md). NVIDIA's own terms are not confirmed |
+| `bevy/crates/bevy_pbr/src/meshlet/cull_shared.wesl` | LOD error calculation from [zeux/meshoptimizer](https://github.com/zeux/meshoptimizer) | [MIT](LICENSES/third-party/adapted/meshoptimizer-LICENSE.md) |
+| `bevy/crates/bevy_pbr/src/meshlet/visibility_buffer_resolve.wesl` | Partial derivatives from [ConfettiFX/The-Forge](https://github.com/ConfettiFX/The-Forge) | [Apache-2.0](LICENSES/third-party/adapted/the-forge-LICENSE.txt) |
+| `bevy/crates/bevy_core_pipeline/src/oit/resolve/oit_resolve.wesl` | [KhronosGroup/Vulkan-Samples](https://github.com/KhronosGroup/Vulkan-Samples), Google | [Apache-2.0](LICENSES/third-party/adapted/vulkan-samples-LICENSE.txt) |
+| `bevy/crates/bevy_pbr/src/render/pbr_lighting.wesl`, light attenuation and BRDF terms | [google/filament](https://github.com/google/filament) | [Apache-2.0](LICENSES/third-party/adapted/filament-LICENSE.txt) |
+| `bevy/crates/bevy_pbr/src/ltc/ltc.ktx2` and its use in `pbr_lighting.wesl` | [selfshadow/ltc_code](https://github.com/selfshadow/ltc_code), Heitz, Dupuy, Hill and Neubelt | [BSD-style](LICENSES/third-party/adapted/ltc-code-LICENSE.txt) |
+| `bevy/crates/bevy_ui_render/src/blur.rs`, `blur.wesl` | Kernel constants from [mikepound/convolve](https://github.com/mikepound/convolve) | [Unlicense](LICENSES/third-party/adapted/convolve-LICENSE.txt) |
+| `bevy/crates/bevy_color/src/okcolor_convert.rs`, cube root | `libm` | [Compiler builtins text](LICENSES/third-party/rust/compiler-builtins-LICENSE.txt) |
+| `bevy/crates/bevy_tasks/src/edge_executor.rs` | [ivmarkov/edge-executor](https://github.com/ivmarkov/edge-executor) | [MIT](LICENSES/third-party/adapted/edge-executor-LICENSE-MIT.txt) or Apache-2.0 |
+| `bevy/crates/bevy_camera_controller/src/pan_orbit_camera` | [aevyrie/bevy_editor_cam](https://github.com/aevyrie/bevy_editor_cam) | [MIT](LICENSES/third-party/adapted/bevy-editor-cam-LICENSE-MIT.txt) or Apache-2.0 |
+| `bevy/crates/bevy_transform/src/components/global_transform.rs` | Formula from [bitshifter/glam-rs](https://github.com/bitshifter/glam-rs) | [MIT](LICENSES/third-party/adapted/glam-LICENSE-MIT.txt) or Apache-2.0 |
+| `bevy/assets/shaders/sprite_material.wesl`, simplex noise | [johanhelsing/noisy_bevy](https://github.com/johanhelsing/noisy_bevy) | [MIT](LICENSES/third-party/adapted/noisy-bevy-LICENSE-MIT.txt), see [its note](LICENSES/third-party/adapted/noisy-bevy-LICENSE.txt) |
+| `bevy/crates/bevy_input/src/keyboard.rs`, `bevy/crates/bevy_window/src/cursor/system_cursor.rs` | Documentation from [winit](https://github.com/rust-windowing/winit) and [cursor-icon](https://github.com/rust-windowing/cursor-icon) | [Apache-2.0](LICENSES/third-party/adapted/winit-LICENSE.txt), [MIT](LICENSES/third-party/adapted/cursor-icon-LICENSE-MIT.txt) |
+| `bevy/examples/animation/custom_skinned_mesh.rs`, `examples/gltf/gltf_skinned_mesh.rs` | [KhronosGroup/glTF-Tutorials](https://github.com/KhronosGroup/glTF-Tutorials) | [CC BY 4.0](LICENSES/third-party/adapted/gltf-tutorials-LICENSE.txt) |
+| `bevy/examples/app/headless_renderer.rs` | [sotrh/learn-wgpu](https://github.com/sotrh/learn-wgpu) | [MIT](LICENSES/third-party/adapted/learn-wgpu-LICENSE.md) |
+| `bevy/examples/mobile/build_rust_deps.sh` | [mozilla/glean](https://github.com/mozilla/glean) build script | [MPL-2.0](LICENSES/third-party/adapted/glean-LICENSE.txt), see [open items](#open-items) |
+| `rapier/examples2d/b2d_*.rs` and their C ports | Benchmarks from [erincatto/box2d](https://github.com/erincatto/box2d) | [MIT](LICENSES/third-party/adapted/box2d-LICENSE.txt) |
+| `rapier/examples3d/b3d_*.rs` and their C ports | Benchmarks from [erincatto/box3d](https://github.com/erincatto/box3d) | [MIT](LICENSES/third-party/adapted/box3d-LICENSE.txt) |
+| `rapier/examples2d/s2d_*.rs` and their C ports | Scenes inspired by [erincatto/solver2d](https://github.com/erincatto/solver2d) | [MIT](LICENSES/third-party/adapted/solver2d-LICENSE.txt) |
+| `rapier/src/control/ray_cast_vehicle_controller.rs` | `btRaycastVehicle` from [bulletphysics/bullet3](https://github.com/bulletphysics/bullet3) | [zlib](LICENSES/third-party/adapted/bullet3-LICENSE.txt) |
+| `rapier/examples3d/vehicle_joints3.rs` | [h3r2tic/cornell-mcray](https://github.com/h3r2tic/cornell-mcray) | [MIT](LICENSES/third-party/adapted/cornell-mcray-LICENSE-MIT.txt) or Apache-2.0 |
+| `rapier/bindings/bevy_rapier/bevy_rapier_benches3d/benches/cubes.rs` | [Jondolf/avian](https://github.com/Jondolf/avian) benchmark | [MIT](LICENSES/third-party/adapted/avian-LICENSE-MIT.txt) or Apache-2.0 |
+| `wasmtime/cranelift/codegen/src/isa/aarch64/inst/imms.rs` | Port from [VIXL](https://github.com/Linaro/vixl) | [BSD-3-Clause](LICENSES/third-party/adapted/vixl-LICENCE.txt) |
+| `wasmtime/cranelift/codegen/src/isa/x64/lower.isle`, one conversion sequence | LLVM | [Apache-2.0 WITH LLVM-exception](LICENSES/third-party/llvm-compiler-rt-LICENSE.txt) |
+| `wasmtime/cranelift/control/src/chaos.rs` | Documentation example of [rust-fuzz/arbitrary](https://github.com/rust-fuzz/arbitrary) | [MIT](LICENSES/third-party/adapted/arbitrary-LICENSE-MIT.txt) or Apache-2.0 |
+| `wasmtime/crates/fuzzing/src/generators/single_inst_module.rs` | `wasm-smith`, [bytecodealliance/wasm-tools](https://github.com/bytecodealliance/wasm-tools) | [MIT](LICENSES/third-party/adapted/wasm-tools-LICENSE-MIT.txt) or Apache-2.0 |
+| `wasmtime/crates/wasmtime/src/runtime/vm/parking_spot.rs`, tests | [Amanieu/parking_lot](https://github.com/Amanieu/parking_lot) | [MIT](LICENSES/third-party/adapted/parking-lot-LICENSE-MIT.txt) or Apache-2.0 |
+| `wasmtime/crates/wasi/witx/p0` | Content derived from [NuxiNL/cloudabi](https://github.com/NuxiNL/cloudabi) | [BSD-2-Clause](LICENSES/third-party/adapted/cloudabi-LICENSE.txt) |
+| `wasmtime/examples/memory.c`, `multi.c` | Examples from [WebAssembly/wasm-c-api](https://github.com/WebAssembly/wasm-c-api) | [Apache-2.0](LICENSES/third-party/adapted/wasm-c-api-LICENSE.txt) |
 
 #### Terms not confirmed
 
@@ -108,6 +142,23 @@ address where the comment cites none.
 | `bevy/crates/bevy_pbr/src/render/parallax_mapping.wesl` | An archived tutorial linked there | No license stated in the source |
 | `wasmtime/cranelift/isle/veri/veri/src/encoded/clz.rs`, `cls.rs` | A Stack Overflow answer | Stack Overflow content is CC BY-SA, version not confirmed |
 | `wasmtime/crates/explorer/src/index.js`, CRC | Wikipedia | Wikipedia text is CC BY-SA, whether this covers the code is not determined |
+| `bevy/crates/bevy_core_pipeline/src/tonemapping.wesl`, colour grading | Blender's compositor | The comment says the formulas are taken from it. Blender is GPL-licensed. Whether formulas alone carry that is not determined |
+| `bevy/crates/bevy_core_pipeline/src/tonemapping.wesl`, dithering and AgX | A Valve GDC 2015 slide, and AgX | No license stated |
+| `bevy/crates/bevy_anti_alias/src/taa/taa.wesl`, Catmull-Rom filter | A gist by TheRealMJP | No license stated in the source |
+| `bevy/crates/bevy_pbr/src/atmosphere/mod.rs` | A Shadertoy page and sebh/UnrealEngineSkyAtmosphere, named as reference implementations | Whether code came from them is not determined |
+| `bevy/crates/bevy_pbr/src/render/pbr_lighting.wesl`, `light_probe/environment_filter.wesl`, `generate.rs` | Fits and listings from talks, blogs and an AMD paper | No license looked up |
+| `bevy/crates/bevy_pbr/src/render/pbr_fragment.wesl`, `shadow_sampling.wesl`, `utils.wesl` | Blog posts, a PCG hash and Ray Tracing Gems | No license looked up |
+| `bevy/crates/bevy_post_process/src/bloom/bloom.wesl`, `effect_stack/chromatic_aberration.rs` | A blog post and the *Inside* GDC talk | No license looked up |
+| `bevy/crates/bevy_gizmos_render/src/lines.wesl`, `bevy_light/src/cluster/assign.rs`, `bevy_pbr/src/cluster/cluster_raster.wesl` | Two blog posts | No license looked up |
+| `bevy/crates/bevy_ui_render/src/blur.rs`, `blur.wesl` | Parameters from a blog post | No license looked up |
+| `bevy/crates/bevy_color/src/okhwba.rs` | An article by Björn Ottosson | No license looked up for the article |
+| `bevy/crates/bevy_pbr/src/deferred/types.wesl`, `bevy_solari/src/scene/ray_cone.wesl`, `realtime/world_cache_query.wesl` | Journal papers and a blog | No license looked up |
+| `bevy/crates/bevy_input/src/gamepad.rs`, `rapier/src/utils/copysign.rs` | Stack Overflow answers | Stack Overflow content is CC BY-SA, whether these lines are covered is not determined |
+| `rapier/src/utils/orthonormal_basis.rs` | A Pixar paper | No license looked up |
+| `bevy/examples/large_scenes/caldera_hotel/src/main.rs` | A hash function from a blog | No license looked up |
+| `wasmtime/cranelift/codegen/src/isa/aarch64/spec/primitives.isle` | Arm architecture pseudocode | No license looked up |
+| `wasmtime/winch/codegen/src/isa/x64/masm.rs` | A SpiderMonkey instruction sequence is cited | Whether code was copied is not determined |
+| `wasmtime/crates/*/wit/deps` | WASI interface definitions vendored from WebAssembly repositories | No license file looked up |
 
 [Bevy's credits](engine/bevy/CREDITS.md) also name `hecs`, `legion_transform`,
 the `wgpu-rs` examples and `yaks` as adapted code.
@@ -234,15 +285,50 @@ license comment at the top of the source file.
 | [LICENSE-MIT.txt](LICENSES/third-party/rust/LICENSE-MIT.txt) | https://raw.githubusercontent.com/rust-lang/rust/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/LICENSE-MIT | `b71bd43a069ca0641a9ecfe585ca7b3c53b5cc1608f8b68321168698e28b5ea1` |
 | [LICENSE-APACHE.txt](LICENSES/third-party/rust/LICENSE-APACHE.txt) | https://raw.githubusercontent.com/rust-lang/rust/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/LICENSE-APACHE | `62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a` |
 | [compiler-builtins-LICENSE.txt](LICENSES/third-party/rust/compiler-builtins-LICENSE.txt) | https://raw.githubusercontent.com/rust-lang/rust/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library/compiler-builtins/LICENSE.txt | `ab6eec6caf0fa5775e411c7a8bc6a45c4ef2956b0980b157ab74fc5cd62a928b` |
+| [xegtao-LICENSE.txt](LICENSES/third-party/adapted/xegtao-LICENSE.txt) | https://raw.githubusercontent.com/GameTechDev/XeGTAO/0d177ce06bfa642f64d8af4de1197ad1bcb862d4/LICENSE | `1f3bfd6b628535f0f0e779e70c260cfdc1bb45bc8644d7108e65f83e24a05cba` |
+| [ssrt3-LICENSE.txt](LICENSES/third-party/adapted/ssrt3-LICENSE.txt) | https://raw.githubusercontent.com/cdrinmatane/SSRT3/b38d82140acf646ee485f9ab16a5fa84906f2231/LICENSE | `87f3f863d2637c5dd769a860ce0c53ff8029e63cd31a6259cf9493d32f7716c5` |
+| [playdead-temporal-LICENSE.txt](LICENSES/third-party/adapted/playdead-temporal-LICENSE.txt) | https://raw.githubusercontent.com/playdeadgames/temporal/4795aa0007d464371abe60b7b28a1cf893a4e349/LICENSE.txt | `195e45a4125ef86ed9363924fe5804a16e1193f06d8c9bda801470dd7e720aa2` |
+| [bakinglab-LICENSE.txt](LICENSES/third-party/adapted/bakinglab-LICENSE.txt) | https://raw.githubusercontent.com/TheRealMJP/BakingLab/c3868af50d72afc13cdfe513a1e0c6a4fafdac8c/LICENSE | `751878625007bd944c6f0b8b43e1bbdf47da639975d49c358832043a31f1f3e8` |
+| [rendu-LICENSE.txt](LICENSES/third-party/adapted/rendu-LICENSE.txt) | https://raw.githubusercontent.com/kosua20/Rendu/31dfb8a1ea9ecdfa6a6945bb0371c29ed6a8a317/LICENSE | `74b77f8114a204e1b8702f1aeef83985f6738c30fd24e6f25d7d54d4b7501d3f` |
+| [fyrox-LICENSE.md](LICENSES/third-party/adapted/fyrox-LICENSE.md) | https://raw.githubusercontent.com/FyroxEngine/Fyrox/8f81f8943334cd3f65160536963ac9a8bb4cd5f5/LICENSE.md | `f3fe8ba7f8ef5a1d119ce63c77f68a0b7dec2dd5a8511e5541522212d31ec7b8` |
+| [box2d-LICENSE.txt](LICENSES/third-party/adapted/box2d-LICENSE.txt) | https://raw.githubusercontent.com/erincatto/box2d/1b7aa84014e40caeb90cd80523d08f1473a2ebbc/LICENSE | `68a3e676d7e94093b102d5cba0d4e04af812040d6f230c3db67a6664574e43d2` |
+| [box3d-LICENSE.txt](LICENSES/third-party/adapted/box3d-LICENSE.txt) | https://raw.githubusercontent.com/erincatto/box3d/804557eb957ae77454c33f09b34a23bd4ffb0708/LICENSE | `da5e31a26bf3cfd5ba5c96d6823e480128c81e76c107ef9d3ee5d94789184b90` |
+| [solver2d-LICENSE.txt](LICENSES/third-party/adapted/solver2d-LICENSE.txt) | https://raw.githubusercontent.com/erincatto/solver2d/1e0492d81f68c7831cfa549699dd98bcb8454060/LICENSE | `ed035bb61fa9d2595b5ec3e2e49638922b23894226d53f6b1631c96ecaaa7dc9` |
+| [meshoptimizer-LICENSE.md](LICENSES/third-party/adapted/meshoptimizer-LICENSE.md) | https://raw.githubusercontent.com/zeux/meshoptimizer/1e48e96c7e8059321de492865165e9ef071bffba/LICENSE.md | `d1bc307ff896c7fc65e3ff4823cc478194f7a5bc6436f99534ebede4d9e2017a` |
+| [the-forge-LICENSE.txt](LICENSES/third-party/adapted/the-forge-LICENSE.txt) | https://raw.githubusercontent.com/ConfettiFX/The-Forge/9d43e69141a9cd0ce2ce2d2db5122234d3a2d5b5/LICENSE | `08aeea51934479cb3f65e382f950a312d935ba5848bc930032c619aea2c8b82e` |
+| [vulkan-samples-LICENSE.txt](LICENSES/third-party/adapted/vulkan-samples-LICENSE.txt) | https://raw.githubusercontent.com/KhronosGroup/Vulkan-Samples/6a38c1d909a233a2a5ac26f57e6235d1733aa42c/LICENSE | `9c18288ad9997b4b8d62a544e01d960d3effa28e45e8cfcea6e0cacb9db33f6b` |
+| [bullet3-LICENSE.txt](LICENSES/third-party/adapted/bullet3-LICENSE.txt) | https://raw.githubusercontent.com/bulletphysics/bullet3/d3afe76132fc76b0f9b2359cbaef47a3766e7fbb/LICENSE.txt | `885cd516a8420acb7c3e0b1a7119913b686495001ae564e3229740460e8cff59` |
+| [bevy-editor-cam-LICENSE-MIT.txt](LICENSES/third-party/adapted/bevy-editor-cam-LICENSE-MIT.txt) | https://raw.githubusercontent.com/aevyrie/bevy_editor_cam/03dd4d81074efdace5661d12510145483327021a/LICENSE-MIT | `32a2b4a441ead9242eb288c9aefbd09ef9b5cbe6ea5d9d4a2cdd4c6e7af5527c` |
+| [edge-executor-LICENSE-MIT.txt](LICENSES/third-party/adapted/edge-executor-LICENSE-MIT.txt) | https://raw.githubusercontent.com/ivmarkov/edge-executor/459b7aac4dc627bd1bbc17954c1db55e6a18cf60/LICENSE-MIT | `14864e5895b700a5018f14bb54c33b15a043f2ff55c7279599aed55275e7210e` |
+| [vixl-LICENCE.txt](LICENSES/third-party/adapted/vixl-LICENCE.txt) | https://raw.githubusercontent.com/Linaro/vixl/59921852720418d0c27d443167af0df387f78f4e/LICENCE | `11752b98d1c8e77c774fe092219e7faa0865bb77bdb741b71b123b26fc896ea5` |
+| [noisy-bevy-LICENSE.txt](LICENSES/third-party/adapted/noisy-bevy-LICENSE.txt) | https://raw.githubusercontent.com/johanhelsing/noisy_bevy/0bb1c1b3cf32fcf15b9bed1f911b8b25555dcf39/LICENSE | `6a35b6d3348a8ccfe66101ab138d32f7ec1e6d7a1289ab5f9510aadf55a4950c` |
+| [noisy-bevy-LICENSE-MIT.txt](LICENSES/third-party/adapted/noisy-bevy-LICENSE-MIT.txt) | https://raw.githubusercontent.com/johanhelsing/noisy_bevy/0bb1c1b3cf32fcf15b9bed1f911b8b25555dcf39/LICENSE-MIT | `81a57b36af317ca61c7c70f94231027823e548fb77370d9a274c2756c1b6cdf8` |
+| [glean-LICENSE.txt](LICENSES/third-party/adapted/glean-LICENSE.txt) | https://raw.githubusercontent.com/mozilla/glean/5be320cc640cfd438166f6b72bdacc6e4346dd13/LICENSE | `1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5` |
+| [cloudabi-LICENSE.txt](LICENSES/third-party/adapted/cloudabi-LICENSE.txt) | https://raw.githubusercontent.com/NuxiNL/cloudabi/b3609d5686bbc04655e57fc3913fd2f14a77d41a/LICENSE | `71e228325c4ffa0fa1ddeee7575b3498fe5f7c9e7bad994b0aeeda01e1585422` |
+| [winit-LICENSE.txt](LICENSES/third-party/adapted/winit-LICENSE.txt) | https://raw.githubusercontent.com/rust-windowing/winit/367310141f04c062d6771d6b5c28f0b8b2f7631c/LICENSE | `6dc0e068dcf3a5bc8e054205b85b7720e1d49265bbc64bf515d2cf79197df69a` |
+| [cursor-icon-LICENSE-MIT.txt](LICENSES/third-party/adapted/cursor-icon-LICENSE-MIT.txt) | https://raw.githubusercontent.com/rust-windowing/cursor-icon/5f76b2c1d99a4c3e16967c180219054edbe881b3/LICENSE-MIT | `c138726a726ac37bae09d0f8a48e74e8e3aa8a8952fcd10fae0fb224cc1c05f1` |
+| [cornell-mcray-LICENSE-MIT.txt](LICENSES/third-party/adapted/cornell-mcray-LICENSE-MIT.txt) | https://raw.githubusercontent.com/h3r2tic/cornell-mcray/daebdc40f9762688c48f9408adcb3c31a33472b3/LICENSE-MIT | `0cd33b76edd1dd8dbe5de9d8db707bb55ccb80e4187163ca5dfbc88e3767c435` |
+| [avian-LICENSE-MIT.txt](LICENSES/third-party/adapted/avian-LICENSE-MIT.txt) | https://raw.githubusercontent.com/Jondolf/avian/81290423e146264120cf9711af716f6faf669717/LICENSE-MIT | `276427f23b007709dccecd902c44ca9b61d43d9b3778838c10f7bdfb4a311ab3` |
+| [learn-wgpu-LICENSE.md](LICENSES/third-party/adapted/learn-wgpu-LICENSE.md) | https://raw.githubusercontent.com/sotrh/learn-wgpu/5c97f97b423958a7f6badbbbeb00102aab9f3341/LICENSE.md | `aef9d5b9188fd25958f6107e401aaf0d12894cc155fcd70f547d072c001597c6` |
+| [gltf-tutorials-LICENSE.txt](LICENSES/third-party/adapted/gltf-tutorials-LICENSE.txt) | https://raw.githubusercontent.com/KhronosGroup/glTF-Tutorials/81ea5b235575e4cbc75e95088cc07a5bcbc77176/LICENSE | `20d98633e0cbf7a2bdde850b22f5b7ad69b8a3204cc6eb36e6721685cad7d63c` |
+| [ltc-code-LICENSE.txt](LICENSES/third-party/adapted/ltc-code-LICENSE.txt) | https://raw.githubusercontent.com/selfshadow/ltc_code/31e5e96b54f98f33098f8503003119ba2231a1c6/LICENSE | `692a54e97fcadd0f04b14027386e53809c1dcf96de3e15b15af15731b15c1e94` |
+| [glam-LICENSE-MIT.txt](LICENSES/third-party/adapted/glam-LICENSE-MIT.txt) | https://raw.githubusercontent.com/bitshifter/glam-rs/2e4443e70c709710dfb25958d866d29b11ed3e2b/LICENSE-MIT | `23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3` |
+| [wasm-tools-LICENSE-MIT.txt](LICENSES/third-party/adapted/wasm-tools-LICENSE-MIT.txt) | https://raw.githubusercontent.com/bytecodealliance/wasm-tools/c42b6f1e79b4aa64cc5fa570d4bcaba3139a5f2c/LICENSE-MIT | `23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3` |
+| [parking-lot-LICENSE-MIT.txt](LICENSES/third-party/adapted/parking-lot-LICENSE-MIT.txt) | https://raw.githubusercontent.com/Amanieu/parking_lot/e20a42cb18bb98b8e42a059fbb27253f9aea01b8/LICENSE-MIT | `c9a75f18b9ab2927829a208fc6aa2cf4e63b8420887ba29cdb265d6619ae82d5` |
+| [convolve-LICENSE.txt](LICENSES/third-party/adapted/convolve-LICENSE.txt) | https://raw.githubusercontent.com/mikepound/convolve/7f579ada8ab8c426cc157bf5f200a94dfdb50830/LICENSE | `88d9b4eb60579c191ec391ca04c16130572d7eedc4a86daa58bf28c6e14c9bcd` |
+| [filament-LICENSE.txt](LICENSES/third-party/adapted/filament-LICENSE.txt) | https://raw.githubusercontent.com/google/filament/e617d5e7de692885c60b940c521f4a9c4eb25e39/LICENSE | `02d70b593dd8e9355dd8e1ca8d13c303bee5bcaf3065b66ff6e4f534e1e6a2c1` |
+| [arbitrary-LICENSE-MIT.txt](LICENSES/third-party/adapted/arbitrary-LICENSE-MIT.txt) | https://raw.githubusercontent.com/rust-fuzz/arbitrary/9807b599146c301a67e20692635352c9db70bff2/LICENSE-MIT | `15656cc11a8331f28c0986b8ab97220d3e76f98e60ed388b5ffad37dfac4710c` |
 
 ## Code in the WRECKSHOP tree
 
 `sdk/`, `tools/`, `addons/`, `game/` and `editor/` hold no copied third-party
 source and no third-party license headers. The interpreter and runtime adapters
 in `sdk/runtimes/` and the sources in `tools/addons/` call the public
-interfaces of QuickJS, Luau and Mono. `sdk/runtimes/dotnet/reactor.c` and the
-QuickJS and Luau adapters come from the EGP-Wasm project, see
-[open items](#open-items).
+interfaces of QuickJS, Luau and Mono. These files come from the EGP-Wasm project,
+see [open items](#open-items): the QuickJS and Luau adapters; `reactor.c`,
+`defer.h`, `framework.s`, `network-deny.c` and `noncrypto.h` in
+`sdk/runtimes/dotnet`; and `pack.mjs`, `validate.mjs`, `bindings.ps1` and
+`bindings.proj` in `tools/addons/dotnet`.
 
 ## Rust packages
 
@@ -1483,6 +1569,48 @@ Not part of the default Windows build. Linux, macOS, web, mobile and optional fe
 | objc2-quartz-core | 0.3.2 | crates.io |
 <!-- end:rust -->
 
+## Code inside the built website
+
+The site the build writes contains code from the packages below.
+[website-bundle.txt](LICENSES/third-party/website-bundle.txt) holds their
+license texts, read from the packages at the locked versions. Ship it with the
+site. The list was read from one built site, so a build that uses more features
+can include more. The package list further down covers everything installed.
+
+Downloads were checked against the integrity value in each lockfile. Pagefind's
+own lockfiles were read at commit
+`860a4ea87e7a52379520f9eaefd0f8a6b23eb462` (release 1.6.0).
+
+| npm package | Version | License | Locked in |
+| --- | --- | --- | --- |
+| `astro` | 7.5.3 | MIT | website/package-lock.json |
+| `@astrojs/starlight` | 0.43.4 | MIT | website/package-lock.json |
+| `@expressive-code/core` | 0.44.4 | MIT | website/package-lock.json |
+| `@expressive-code/plugin-frames` | 0.44.4 | MIT | website/package-lock.json |
+| `@expressive-code/plugin-shiki` | 0.44.4 | MIT | website/package-lock.json |
+| `@expressive-code/plugin-text-markers` | 0.44.4 | MIT | website/package-lock.json |
+| `tailwindcss` | 4.3.5 | MIT | website/package-lock.json |
+| `pagefind` | 1.6.0 | MIT | website/package-lock.json |
+| `@pagefind/default-ui` | 1.6.0 | MIT | website/package-lock.json |
+| `svelte` | 4.2.20 | MIT | Pagefind pagefind_ui/default/package-lock.json |
+| `bcp-47` | 2.1.2 | MIT | Pagefind pagefind_ui/default/package-lock.json |
+| `is-alphabetical` | 2.0.1 | MIT | Pagefind pagefind_ui/default/package-lock.json |
+| `is-alphanumerical` | 2.0.1 | MIT | Pagefind pagefind_ui/default/package-lock.json |
+| `is-decimal` | 2.0.1 | MIT | Pagefind pagefind_ui/default/package-lock.json |
+| `adequate-little-templates` | 1.0.2 | MIT | Pagefind pagefind_ui/component/package-lock.json |
+| `mark.js` | 8.11.1 | MIT | Pagefind pagefind_web_js/package-lock.json |
+
+Starlight also carries the Night Owl colour themes by Sarah Drasner (MIT).
+
+Pagefind's WebAssembly files are built from these crates, listed in
+`pagefind_web/Cargo.lock` and checked against its checksums. The list includes
+build-time macro crates:
+`bit-set` 0.11.1 (Apache-2.0 OR MIT), `bit-vec` 0.10.1 (Apache-2.0 OR MIT), `borsh` 1.7.0 (MIT OR Apache-2.0), `borsh-derive` 1.7.0 (Apache-2.0), `bumpalo` 3.20.2 (MIT OR Apache-2.0), `bytes` 1.12.1 (MIT), `cfg-if` 1.0.4 (MIT OR Apache-2.0), `cfg_aliases` 0.2.1 (MIT), `equivalent` 1.0.2 (Apache-2.0 OR MIT), `hashbrown` 0.17.1 (MIT OR Apache-2.0), `hifijson` 0.5.0 (MIT), `indexmap` 2.14.0 (Apache-2.0 OR MIT), `memchr` 2.8.3 (Unlicense OR MIT), `minicbor` 2.3.1 (BlueOak-1.0.0), `once_cell` 1.21.4 (MIT OR Apache-2.0), `pagefind_stem` 1.0.0 (MIT), `proc-macro-crate` 3.5.0 (MIT OR Apache-2.0), `proc-macro2` 1.0.106 (MIT OR Apache-2.0), `quote` 1.0.45 (MIT OR Apache-2.0), `rustversion` 1.0.22 (MIT OR Apache-2.0), `serde` 1.0.228 (MIT OR Apache-2.0), `serde_core` 1.0.228 (MIT OR Apache-2.0), `serde_derive` 1.0.228 (MIT OR Apache-2.0), `syn` 2.0.117 (MIT OR Apache-2.0), `syn` 3.0.5 (MIT OR Apache-2.0), `toml_datetime` 1.1.1+spec-1.1.0 (MIT OR Apache-2.0), `toml_edit` 0.25.12+spec-1.1.0 (MIT OR Apache-2.0), `toml_parser` 1.1.2+spec-1.1.0 (MIT OR Apache-2.0), `unicode-ident` 1.0.24 ((MIT OR Apache-2.0) AND Unicode-3.0), `wasm-bindgen` 0.2.129 (MIT OR Apache-2.0), `wasm-bindgen-macro` 0.2.129 (MIT OR Apache-2.0), `wasm-bindgen-macro-support` 0.2.129 (MIT OR Apache-2.0), `wasm-bindgen-shared` 0.2.129 (MIT OR Apache-2.0), `winnow` 1.0.3 (MIT), `write-json` 0.1.4 (MIT OR Apache-2.0).
+
+Not confirmed: `hifijson` and `pagefind_stem` ship no license file, only the
+license named in their manifest. `pagefind_stem` is built from Snowball stemming
+algorithms, whose terms were not collected.
+
 ## Website packages
 
 Every package in [the website lockfile](website/package-lock.json). They are
@@ -1989,25 +2117,36 @@ downloaded from npm and are not stored in this repository.
 These need an answer before a release, and some before the source is public.
 Nothing was removed.
 
-1. **Assets with no license statement** (136 engine files, among them models, sounds, textures, lookup tables compiled into Bevy
+1. **Assets with no license statement** (137 engine files, among them models, sounds, textures, lookup tables compiled into Bevy
    and three physics engine wasm files).
    [Each path and what upstream says about it](LICENSES/third-party/unlicensed-assets.md).
 2. **Logos.** Those under `bevy/assets/branding` and the `rapier-logo*` files in
-   `rapier/assets` are upstream's marks. A code license grants no trademark right.
+   `rapier/assets` are upstream's marks. `croquet_logo.png`,
+   `logo_resolution_games.png` and the `fragcolor_logo*` files under
+   `rapier/website/static/img` are other
+   companies' marks. A code license grants no trademark right.
 3. **Test key.** `engine/lightyear/certificates/key.pem` is an upstream private
    test key and becomes public with the repository.
 4. **Copyleft.** MPL-2.0: the Rust packages `option-ext`, in the Windows build,
    and `dyn-eq`, outside it, and `lightningcss` in the website tools.
    `rapier/src/data/arena.rs` says it is adapted from the MPL-2.0
    `generational-arena` crate while Rapier ships it under Apache-2.0.
+   `bevy/examples/mobile/build_rust_deps.sh` says it is based on a script
+   from the MPL-2.0 `glean` project.
    LGPL-3.0-or-later: the `@img/sharp-libvips-*`, `@img/sharp-win32-*` and
    `@img/sharp-wasm32` packages used while building the website. None is stored
    here. Shipping them brings their source obligations.
-5. **EGP-Wasm** is an earlier project by the WRECKSHOP owner. The adapters taken
-   from it are published here under the WRECKSHOP licenses.
+5. **EGP-Wasm** is an earlier project by the WRECKSHOP owner under the same
+   licenses. The adapters and .NET packing files taken from it are published here
+   under the WRECKSHOP licenses.
 6. **Host binaries.** A distributed build needs
-   [rust-crates.txt](LICENSES/third-party/rust-crates.txt), the engine licenses
-   and the notices of any native library inside a crate. A distributed website
+   [rust-crates.txt](LICENSES/third-party/rust-crates.txt), the engine licenses,
+   the texts for adapted code that ships in it, the notices of any native library
+   inside a crate and the
+   [Rust standard library notices](LICENSES/third-party/rust/COPYRIGHT-library.html).
+   It also needs the license texts of the C runtime linked into it, MinGW-w64
+   today or LLVM after the planned move. The MinGW-w64 texts are not collected
+   here. A distributed website
    needs the texts of the npm code it includes, which are not collected here.
 7. **Crates without a license file.** Some crates.io packages ship only a
    license name. [rust-crates.txt](LICENSES/third-party/rust-crates.txt) lists
