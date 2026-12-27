@@ -313,6 +313,21 @@ $cases = [ordered]@{
         $run = Invoke-Launcher $copy 'workspace/addons' 'addons'
         if (!$run.Exit -or $run.Receipt.counts.expected -ne 11 -or
             $run.Output -cnotmatch 'No compiler target for movement-zig') { throw $run.Output } }
+    'guest-timeout' = { param($copy)
+        New-Launcher $copy
+        Add-Content -LiteralPath "$copy/tools/addons/direct.ps1" -Value @'
+
+function Build-DirectGuest([string] $Id, [string] $OutputPath) { Set-Content -LiteralPath $OutputPath -Value 'guest' }
+'@
+        # The real matrix and limit, with a program that never finishes in place of the worker.
+        Edit-File "$copy/tools/addons/build.ps1" '$workerSeconds = 600' '$workerSeconds = 3'
+        Edit-File "$copy/tools/addons/build.ps1" 'Invoke-Bounded $workerSeconds $worker $fixtureArgs' `
+            'Invoke-Bounded $workerSeconds (Get-Process -Id $PID).Path @(''-NoProfile'', ''-c'', ''Start-Sleep 120'')'
+        $run = Invoke-Launcher $copy 'addons/rust/movement' 'check-addon', 'movement-rust'
+        if (!$run.Exit -or $run.Receipt.result -cne 'fail' -or !$run.Receipt.exitCode -or
+            !"$($run.Receipt.error)".Contains('did not finish within 3 seconds and was stopped')) {
+            throw "no timeout failure: exit $($run.Exit), $($run.Receipt.result), $($run.Receipt.error)"
+        } }
     'stale-report' = { param($copy)
         New-Launcher $copy
         $null = Invoke-Launcher $copy '' 'test'

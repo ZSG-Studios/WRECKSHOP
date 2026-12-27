@@ -21,6 +21,34 @@ function Invoke-Compiler([string] $Executable) {
     }
 }
 
+# Invoke-Compiler with a wall-clock limit, so a hung program fails the run instead of stalling it.
+function Invoke-Bounded([int] $Seconds, [string] $Executable, [string[]] $Arguments) {
+    $name = [IO.Path]::GetFileName($Executable)
+    $start = [Diagnostics.ProcessStartInfo]::new($Executable)
+    $start.UseShellExecute = $false
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    foreach ($argument in $Arguments) { $start.ArgumentList.Add($argument) }
+    if ($compilerLog) { "$Executable $($Arguments -join ' ')" | Add-Content -LiteralPath $compilerLog }
+    $process = [Diagnostics.Process]::Start($start)
+    try {
+        $output = $process.StandardOutput.ReadToEndAsync()
+        $errors = $process.StandardError.ReadToEndAsync()
+        $finished = $process.WaitForExit($Seconds * 1000)
+        if (!$finished) { $process.Kill($true); $process.WaitForExit() }
+        foreach ($text in $output.GetAwaiter().GetResult(), $errors.GetAwaiter().GetResult()) {
+            if (!$text) { continue }
+            if ($compilerLog) { $text.TrimEnd() | Add-Content -LiteralPath $compilerLog }
+            $text.TrimEnd() | Out-Host
+        }
+        if (!$finished) { throw "$name did not finish within $Seconds seconds and was stopped" }
+        if ($process.ExitCode) {
+            if ($receipt) { $receipt.exitCode = $process.ExitCode }
+            throw "$name failed with code $($process.ExitCode)"
+        }
+    } finally { $process.Dispose() }
+}
+
 function Invoke-InWorkspace([scriptblock] $Action, [switch] $TestAssets) {
     foreach ($dir in 'build','cache/cargo','tmp') {
         [void][IO.Directory]::CreateDirectory((Join-Path $data $dir))

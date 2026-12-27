@@ -53,10 +53,21 @@ function New-Module([string[]] $Names) {
         $section.AddRange([Text.Encoding]::ASCII.GetBytes($name))
         $section.AddRange([byte[]](0, 0))
     }
-    return [byte[]](@(0, 97, 115, 109, 1, 0, 0, 0, 7, $section.Count) + $section.ToArray())
+    $length = $section.Count -lt 128 ? @($section.Count) : @((($section.Count -band 127) -bor 128), ($section.Count -shr 7))
+    return [byte[]](@(0, 97, 115, 109, 1, 0, 0, 0, 7) + $length + $section.ToArray())
+}
+
+# A receipt as consumers-built writes it, over the copy's own inputs.
+function New-Result([string] $Copy, [string] $Check) {
+    $paths = 'Cargo.lock', 'addons', 'game', 'sdk', 'tools'
+    $name = "markdowns/result-$Check.json"
+    @{ subject = 'workspace/consumers-built'; checks = @($Check); inputPaths = $paths
+        inputs = Get-InputHashes $Copy $paths; expected = Get-ExpectedHash (Get-ConsumerList) } | ConvertTo-Json | Set-Content -LiteralPath "$Copy/$name"
+    return $name
 }
 
 $register = 'markdowns/plan/coverage/fixtures.md'
+$source = 'egp-project/demos/egp_demo/egp_demo.tscn'
 $firstRow = '| E474 | `egp-project/demos/egp_demo/egp_demo.tscn` |'
 function Get-RegisterLine([string] $Copy) {
     (Get-Content -LiteralPath "$Copy/$register" | Where-Object { $_.StartsWith($firstRow) })
@@ -67,20 +78,27 @@ $cases = [ordered]@{
         Assert-Findings (Get-Findings $copy $list) @() }
     'register-row-removed' = { param($copy, $list)
         Edit-File "$copy/$register" (Get-RegisterLine $copy) ''
+        Assert-Findings (Get-Findings $copy $list) @(
+            "consumers: register row is missing: $source"
+            'consumers: register Scene has 47 rows, expected 48') }
+    'register-row-removed-both' = { param($copy, $list)
+        Edit-File "$copy/$register" (Get-RegisterLine $copy) ''
+        $frozen = "$copy/tools/tests/register.psd1"
+        Set-Content -LiteralPath $frozen -Value (Get-Content -LiteralPath $frozen | Where-Object { !$_.Contains(";$source;") })
         Assert-Findings (Get-Findings $copy $list) 'consumers: register Scene has 47 rows, expected 48' }
     'register-row-duplicated' = { param($copy, $list)
         $line = Get-RegisterLine $copy
         Edit-File "$copy/$register" $line "$line`n$line"
-        Assert-Findings (Get-Findings $copy $list) @(
-            'consumers: register repeats egp-project/demos/egp_demo/egp_demo.tscn'
-            'consumers: register Scene has 49 rows, expected 48') }
+        Assert-Findings (Get-Findings $copy $list) "consumers: register repeats $source" }
     'register-disposition-empty' = { param($copy, $list)
         Edit-File "$copy/$register" 'Recreate the interaction and instanced drone blend as a public package with WESL. No host gameplay script.' ''
-        Assert-Findings (Get-Findings $copy $list) 'consumers: register has no disposition for egp-project/demos/egp_demo/egp_demo.tscn' }
+        Assert-Findings (Get-Findings $copy $list) "consumers: register disposition changed for $source" }
     'register-anchor-broken' = { param($copy, $list)
         $line = Get-RegisterLine $copy
         Edit-File "$copy/$register" $line $line.Replace('#graphics', '#graphic')
-        Assert-Findings (Get-Findings $copy $list) 'consumers: register links to a missing heading for egp-project/demos/egp_demo/egp_demo.tscn' }
+        Assert-Findings (Get-Findings $copy $list) @(
+            "consumers: register links to a missing heading for $source"
+            "consumers: register checks changed for $source") }
     'consumer-new-file' = { param($copy, $list)
         Set-Content -LiteralPath "$copy/tools/new-reader.ps1" -Value "# reads movement-rust"
         Assert-Findings (Get-Findings $copy $list) 'consumers: unlisted consumer tools/new-reader.ps1' }
@@ -99,22 +117,26 @@ $cases = [ordered]@{
         Set-Content -LiteralPath "$copy/addons/rust/movement/shared/src/stray.rs" -Value '// stray'
         Assert-Findings (Get-Findings $copy $list) 'inventory: unexpected file addons/rust/movement/shared/src/stray.rs' }
     'adapter-new-file' = { param($copy, $list)
-        Set-Content -LiteralPath "$copy/sdk/runtimes/quickjs/more.c" -Value '// more'
-        Assert-Findings (Get-Findings $copy $list) 'consumers: no adapter decision for sdk/runtimes/quickjs/more.c' }
+        Set-Content -LiteralPath "$copy/sdk/runtimes/luau/more.c" -Value '// more'
+        Assert-Findings (Get-Findings $copy $list) 'consumers: no adapter decision for sdk/runtimes/luau/more.c' }
     'adapter-decision-empty' = { param($copy, $list)
         (Get-Row $list.Adapters 'sdk/runtimes/luau/adapter.cpp').Decision = ''
-        Assert-Findings (Get-Findings $copy $list) 'consumers: no decision for sdk/runtimes/luau/adapter.cpp' }
+        Assert-Findings (Get-Findings $copy $list) @(
+            'consumers: adapter decision, owner or state changed: sdk/runtimes/luau/adapter.cpp'
+            'consumers: no decision for sdk/runtimes/luau/adapter.cpp') }
     'adapter-api-empty' = { param($copy, $list)
-        (Get-Row $list.Adapters 'sdk/runtimes/luau/adapter.cpp').Api = ''
-        Assert-Findings (Get-Findings $copy $list) 'consumers: shim names no API: sdk/runtimes/luau/adapter.cpp' }
+        (Get-Row $list.Adapters 'sdk/runtimes/luau/adapter.cpp').Serves = ''
+        Assert-Findings (Get-Findings $copy $list) 'consumers: shim names nothing it serves: sdk/runtimes/luau/adapter.cpp' }
     'adapter-removed-early' = { param($copy, $list)
         Remove-Item -LiteralPath "$copy/tools/addons/dotnet/pack.mjs"
         Assert-Findings (Get-Findings $copy $list) 'consumers: adapter removed before its rewrite was recorded: tools/addons/dotnet/pack.mjs' }
     'adapter-old-kept' = { param($copy, $list)
         $row = Get-Row $list.Adapters 'tools/addons/dotnet/pack.mjs'
-        $row.State = 'done'
+        $row.State = 'replaced'
         $row.Replacement = 'tools/addons/dotnet/bindings.proj'
-        Assert-Findings (Get-Findings $copy $list) 'consumers: old adapter still beside its replacement: tools/addons/dotnet/pack.mjs' }
+        Assert-Findings (Get-Findings $copy $list) @(
+            'consumers: adapter decision, owner or state changed: tools/addons/dotnet/pack.mjs'
+            'consumers: old adapter still beside its replacement: tools/addons/dotnet/pack.mjs') }
     'scenario-unmapped' = { param($copy, $list)
         $list.Scenarios = @($list.Scenarios | Where-Object Name -cne 'rejoin')
         Assert-Findings (Get-Findings $copy $list) 'consumers: scenario rejoin is not mapped' }
@@ -131,17 +153,167 @@ $cases = [ordered]@{
         }
         Assert-Findings (Get-Findings $copy $list) @(
             'consumers: unlisted export egp_managed_tocks'
+            'consumers: shim export managed_ticks is gone from sdk/runtimes/dotnet/reactor.c'
+            'consumers: worker vectors: managed counters is gone from game/runtime/addon-worker/src/check.rs'
             'consumers: listed export not in source: egp_managed_ticks') }
     'built-export-extra' = { param($copy, $list)
-        Assert-Findings (Compare-BuiltExports 'ok' (New-Module 'memory', 'egp_buffer', 'egp_exchange') 'direct' $list) @()
-        Assert-Findings (Compare-BuiltExports 'bad' (New-Module 'egp_buffer', 'egp_exchange', 'egp_load') 'direct' $list) `
-            'consumers: bad exports egp_buffer, egp_exchange, egp_load' }
+        Assert-Findings (Compare-BuiltExports 'ok' (New-Module $list.Names.Exports.direct) 'direct' $list) @()
+        Assert-Findings (Compare-BuiltExports 'ok' (New-Module $list.Names.Exports.dotnet) 'dotnet' $list) @()
+        Assert-Findings (Compare-BuiltExports 'bad' (New-Module 'memory', 'egp_buffer', 'egp_exchange', 'egp_load') 'direct' $list) `
+            'consumers: bad exports egp_buffer, egp_exchange, egp_load, memory' }
     'built-bytes-differ' = { param($copy, $list)
-        [IO.File]::WriteAllBytes("$copy/old.bin", [byte[]](1, 2, 3))
         [IO.File]::WriteAllBytes("$copy/new.bin", [byte[]](1, 2, 3))
-        Assert-Findings (Compare-Artifact "$copy/old.bin" "$copy/new.bin") @()
+        $hash = '039058C6F2C0CB492C533B0A4D14EF77CC0F78ABCCCED5287D84A1A2011CFB81'
+        Assert-Findings (Compare-Artifact "$copy/new.bin" $hash) @()
+        Assert-Findings (Compare-Artifact "$copy/new.bin" '') 'consumers: no frozen reference hash for new.bin'
         [IO.File]::WriteAllBytes("$copy/new.bin", [byte[]](1, 2, 4))
-        Assert-Findings (Compare-Artifact "$copy/old.bin" "$copy/new.bin") 'consumers: new.bin differs from its reference' }
+        Assert-Findings (Compare-Artifact "$copy/new.bin" $hash) 'consumers: new.bin differs from its reference' }
+    'anchor-removed' = { param($copy, $list)
+        $list.Anchors = @($list.Anchors | Select-Object -Skip 1)
+        Assert-Findings (Get-Findings $copy $list) 'consumers: the anchor list differs from the one the check holds' }
+    'result-current' = { param($copy, $list)
+        $row = $list.Heavy | Where-Object Id -ceq 'exports-built'
+        $row.State = 'passed'
+        $row.Result = New-Result $copy 'exports-built'
+        # Recording the result edits the list, which must not stale it.
+        Add-Content -LiteralPath "$copy/tools/tests/consumers.psd1" -Value '# recorded'
+        Assert-Findings (Get-Findings $copy $list) @()
+        $list.Reference['dotnet.wasm'] = 'changed'
+        Assert-Findings (Get-Findings $copy $list) 'consumers: exports-built names a result for other expected values'
+        $list.Reference['dotnet.wasm'] = ''
+        Add-Content -LiteralPath "$copy/game/main.rs" -Value '// changed'
+        Assert-Findings (Get-Findings $copy $list) `
+            'consumers: exports-built names a result that is stale: game/main.rs'
+        $row.Result = New-Result $copy 'startup-catalog'
+        Assert-Findings (Get-Findings $copy $list) 'consumers: exports-built names a result that did not pass exports-built' }
+    'open-work' = { param($copy, $list)
+        Assert-Findings (Get-OpenWork $list) @(
+            'rewrite pending: tools/addons/dotnet/pack.mjs'
+            'rewrite pending: tools/addons/dotnet/validate.mjs'
+            'rewrite pending: tools/addons/dotnet/build.ps1 Build-ManagedPayload'
+            'not run: artifacts-current', 'not run: exports-built', 'not run: startup-catalog'
+            'not run: startup-worker', 'not run: adapter-bytes', 'not run: validator-refuses') }
+    'refusal-reason' = { param($copy, $list)
+        $shell = (Get-Process -Id $PID).Path
+        Assert-Findings (Test-Refusal 'x' 'bad tag' $shell @('-NoProfile', '-c', 'Write-Output "bad tag"; exit 1')) @()
+        Assert-Findings (Test-Refusal 'x' 'bad tag' $shell @('-NoProfile', '-c', 'Write-Output "crash"; exit 1')) `
+            'consumers: x failed for another reason: crash'
+        Assert-Findings (Test-Refusal 'x' 'bad tag' $shell @('-NoProfile', '-c', 'exit 0')) 'consumers: x was accepted' }
+    'bad-modules' = { param($copy, $list)
+        $module = [byte[]](@(0, 97, 115, 109, 1, 0, 0, 0, 7, 10, 1, 6) + [Text.Encoding]::ASCII.GetBytes('memory') + @(2, 0))
+        foreach ($bad in $list.BadModules | Where-Object Id -cin 'wrong-magic', 'truncated', 'memory-renamed') {
+            $damaged = New-BadModule $module $bad
+            if ([Convert]::ToHexString($damaged) -ceq [Convert]::ToHexString($module)) { throw "$($bad.Id) changed nothing" }
+        }
+        $list.BadModules = @($list.BadModules | Where-Object Id -cne 'truncated')
+        Assert-Findings (Get-Findings $copy $list) 'consumers: missing bad module truncated' }
+    'archive-exposed' = { param($copy, $list)
+        Edit-File "$copy/.gitignore" '/old/' '/older/'
+        [void][IO.Directory]::CreateDirectory("$copy/old")
+        Set-Content -LiteralPath "$copy/old/notes.txt" -Value 'x'
+        git -C $copy add old/notes.txt
+        $list.Kept.Comparisons = @('game/compare/')
+        Assert-Findings (Get-Findings $copy $list) @(
+            'consumers: Git does not ignore old/'
+            'consumers: kept material is tracked: old/notes.txt'
+            'consumers: kept inside a deliverable: game/compare/') }
+    'product-dropped' = { param($copy, $list)
+        $list.Products = @($list.Products | Where-Object { $_ -cne 'luau luau addon.luac' })
+        Assert-Findings (Get-Findings $copy $list) @(
+            'consumers: unlisted product luau luau addon.luac'
+            'consumers: 8 products, expected 9') }
+    # Server's twenty planted faults, review of 27 December 2026.
+    'fault-01-bundle-tag' = { param($copy, $list)
+        Edit-File "$copy/sdk/runtimes/dotnet/reactor.c" '"EGPD"' '"AAAA"'
+        Edit-File "$copy/tools/addons/dotnet/build.ps1" "'EGPD'" "'BBBB'"
+        Assert-Findings (Get-Findings $copy $list) @(
+            'consumers: bundle tag check is gone from sdk/runtimes/dotnet/reactor.c'
+            'consumers: bundle tag writer is gone from tools/addons/dotnet/build.ps1') }
+    'fault-02-managed-names' = { param($copy, $list)
+        Edit-File "$copy/sdk/runtimes/dotnet/reactor.c" '"Egp.Managed"' '"Other.Managed"'
+        Edit-File "$copy/sdk/runtimes/dotnet/reactor.c" '"Egp.Addon.dll"' '"Other.Addon.dll"'
+        Assert-Findings (Get-Findings $copy $list) @(
+            'consumers: entry assembly check is gone from sdk/runtimes/dotnet/reactor.c'
+            'consumers: managed namespace lookup is gone from sdk/runtimes/dotnet/reactor.c') }
+    'fault-03-abi-constant' = { param($copy, $list)
+        $abi = "$copy/sdk/abi/abi.h"
+        $text = Get-Content -LiteralPath $abi -Raw
+        Set-Content -LiteralPath $abi -Value ($text -creplace 'EGP_CAPACITY(\s*=\s*)64', 'EGP_LIMIT${1}65') -NoNewline
+        Assert-Findings (Get-Findings $copy $list) @(
+            'consumers: unlisted constant LIMIT=65'
+            'consumers: listed constant is not in sdk/abi/abi.h: CAPACITY=64') }
+    'fault-04-script-export' = { param($copy, $list)
+        Edit-File "$copy/tools/addons/scripts.ps1" ',--export=egp_load' ''
+        Assert-Findings (Get-Findings $copy $list) 'consumers: script runtime export flags is gone from tools/addons/scripts.ps1' }
+    'fault-05-worker-flag' = { param($copy, $list)
+        Edit-File "$copy/game/runtime/addon-worker/src/main.rs" 'flag == "--check-addon"' 'flag == "--check-guest"'
+        Assert-Findings (Get-Findings $copy $list) 'consumers: startup path S3, --check-addon is gone from game/runtime/addon-worker/src/main.rs' }
+    'fault-06-generic-consumer' = { param($copy, $list)
+        Set-Content -LiteralPath "$copy/tools/scan.ps1" -Value 'Get-ChildItem addons/*/*/addon.toml | ForEach-Object { check-addon $_ }'
+        Assert-Findings (Get-Findings $copy $list) 'consumers: unlisted consumer tools/scan.ps1' }
+    'fault-07-reader-in-addons' = { param($copy, $list)
+        Set-Content -LiteralPath "$copy/addons/collect.ps1" -Value '# reads movement-rust'
+        Assert-Findings (Get-Findings $copy $list) 'consumers: unlisted consumer addons/collect.ps1' }
+    'fault-08-register-source' = { param($copy, $list)
+        Edit-File "$copy/$register" $source 'invented/path.tscn'
+        Assert-Findings (Get-Findings $copy $list) @(
+            "consumers: register row is missing: $source"
+            'consumers: register row is not frozen: invented/path.tscn') }
+    'fault-09-register-disposition' = { param($copy, $list)
+        Edit-File "$copy/$register" 'Recreate the interaction and instanced drone blend as a public package with WESL. No host gameplay script.' 'TBD'
+        Assert-Findings (Get-Findings $copy $list) "consumers: register disposition changed for $source" }
+    'fault-10-rewrite-kept' = { param($copy, $list)
+        $row = Get-Row $list.Adapters 'tools/addons/dotnet/pack.mjs'
+        $row.Decision = 'keep'
+        $row.Reason = 'Works.'
+        Assert-Findings (Get-Findings $copy $list) 'consumers: adapter decision, owner or state changed: tools/addons/dotnet/pack.mjs' }
+    'fault-11-done-with-readme' = { param($copy, $list)
+        $expected = foreach ($path in 'tools/addons/dotnet/pack.mjs', 'tools/addons/dotnet/validate.mjs') {
+            Remove-Item -LiteralPath "$copy/$path"
+            $row = Get-Row $list.Adapters $path
+            $row.State = 'done'
+            $row.Replacement = 'README.md'
+            "consumers: adapter decision, owner or state changed: $path"
+            "consumers: $path names no result"
+        }
+        Assert-Findings (Get-Findings $copy $list) $expected }
+    'fault-12-rewrite-owner' = { param($copy, $list)
+        (Get-Row $list.Adapters 'tools/addons/dotnet/pack.mjs').Owner = 'Nobody'
+        Assert-Findings (Get-Findings $copy $list) 'consumers: adapter decision, owner or state changed: tools/addons/dotnet/pack.mjs' }
+    'fault-13-heavy-passed' = { param($copy, $list)
+        foreach ($check in $list.Heavy) { $check.State = 'passed' }
+        Assert-Findings (Get-Findings $copy $list) @($list.Heavy | ForEach-Object { "consumers: $($_.Id) names no result" }) }
+    'fault-14-shim-to-rewrite' = { param($copy, $list)
+        $row = Get-Row $list.Adapters 'sdk/runtimes/luau/adapter.cpp'
+        $row.Decision = 'rewrite'
+        $row.Owner = 'Tooling & Builds'
+        $row.ClosedBy = 'adapter-bytes'
+        $row.Replacement = 'tools/addons/dotnet/pack'
+        $row.State = 'pending'
+        Assert-Findings (Get-Findings $copy $list) 'consumers: adapter decision, owner or state changed: sdk/runtimes/luau/adapter.cpp' }
+    'fault-15-bridge-method' = { param($copy, $list)
+        Edit-File "$copy/sdk/runtimes/dotnet/reactor.c" 'resolve(bridge, "Ticks", 0, MONO_TYPE_I4);' `
+            'resolve(bridge, "Ticks", 0, MONO_TYPE_I4); resolve(bridge, "Missing", 0, MONO_TYPE_I4);'
+        Assert-Findings (Get-Findings $copy $list) @(
+            'consumers: unlisted Bridge method Missing 0 int') }
+    'fault-16-wasi-import' = { param($copy, $list)
+        $wasi = "$copy/game/runtime/addon-worker/src/check/wasi.rs"
+        $text = Get-Content -LiteralPath $wasi -Raw
+        Set-Content -LiteralPath $wasi -Value ($text -creplace '\s*"fd_tell",', '') -NoNewline
+        Assert-Findings (Get-Findings $copy $list) 'consumers: listed dotnet WASI import is not in wasi.rs: fd_tell' }
+    'fault-17-register-link' = { param($copy, $list)
+        $line = Get-RegisterLine $copy
+        Edit-File "$copy/$register" $line $line.Replace('#graphics', '#native-and-guest-foundation')
+        Assert-Findings (Get-Findings $copy $list) "consumers: register checks changed for $source" }
+    'fault-18-unprefixed-export' = { param($copy, $list)
+        Assert-Findings (Compare-BuiltExports 'bad' (New-Module ($list.Names.Exports.direct + 'debug_dump')) 'direct' $list) `
+            'consumers: bad exports debug_dump, egp_buffer, egp_exchange, memory' }
+    'fault-19-wreck-export' = { param($copy, $list)
+        Assert-Findings (Compare-BuiltExports 'bad' (New-Module ($list.Names.Exports.direct + 'wreck_buffer')) 'direct' $list) `
+            'consumers: bad exports egp_buffer, egp_exchange, memory, wreck_buffer' }
+    'fault-20-no-memory' = { param($copy, $list)
+        Assert-Findings (Compare-BuiltExports 'bad' (New-Module 'egp_buffer', 'egp_exchange') 'direct' $list) `
+            'consumers: bad exports egp_buffer, egp_exchange' }
 }
 
 $executed = @()

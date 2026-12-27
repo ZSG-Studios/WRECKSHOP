@@ -1,10 +1,35 @@
 #Requires -Version 7.2
 # R0: compares the checkout with the frozen list in tools/tests/consumers.psd1.
 . "$PSScriptRoot/discovery.ps1"
+. "$PSScriptRoot/consumers-artifacts.ps1"
 
-# Consumer and adapter rows the plan requires. Removing one from the list must fail.
-$requiredConsumers = 1..16 | ForEach-Object { 'C{0:D2}' -f $_ }
+# Rows the plan and Server's review require. The check holds them, so editing the list alone fails.
+$requiredConsumers = @(1..16 | ForEach-Object { 'C{0:D2}' -f $_ }) + @(1..33 | ForEach-Object { 'D{0:D2}' -f $_ })
 $requiredScenarios = 'identity', 'impairment', 'rejoin'
+# Decision, then owner, closing check, replacement and state of a rewrite.
+$rewriteByTooling = 'rewrite|Tooling & Builds|{0}|tools/addons/dotnet/pack|pending'
+$frozenAdapters = @{
+    'sdk/runtimes/luau/adapter.cpp' = 'shim'
+    'sdk/runtimes/dotnet/reactor.c' = 'shim'
+    'sdk/runtimes/dotnet/defer.h' = 'shim'
+    'sdk/runtimes/dotnet/framework.s' = 'shim'
+    'sdk/runtimes/dotnet/network-deny.c' = 'shim'
+    'sdk/runtimes/dotnet/noncrypto.h' = 'shim'
+    'tools/addons/dotnet/pack.mjs' = $rewriteByTooling -f 'adapter-bytes'
+    'tools/addons/dotnet/validate.mjs' = $rewriteByTooling -f 'validator-refuses'
+    'tools/addons/dotnet/build.ps1 Build-ManagedPayload' = $rewriteByTooling -f 'adapter-bytes'
+    'tools/addons/dotnet/bindings.ps1' = 'keep'
+    'tools/addons/dotnet/bindings.proj' = 'keep'
+}
+$requiredBadModules = 'wrong-magic', 'truncated', 'framework-byte', 'export-renamed', 'memory-renamed', 'import-renamed', 'import-module'
+$requiredChecks = 'artifacts-current', 'exports-built', 'startup-catalog', 'startup-worker', 'adapter-bytes', 'validator-refuses'
+# SHA-256 over every anchor's What, File and Text. Changing an anchor changes it here too.
+$anchorHash = '09412898CBCCB5E79C355A9F14D0C60E5BF93246A853F9D8988CB953C139F9A5'
+# A named result stays current only if its receipt hashed at least these.
+$resultInputs = 'Cargo.lock', 'addons', 'game', 'sdk', 'tools'
+# Recording a result edits these two, so a result holds their expected values as one hash instead.
+$recordFiles = 'tools/consumers.ps1', 'tools/tests/consumers.psd1'
+$registerRows = @{ Scene = 48; Support = 35; Validation = 45 }
 
 function Get-ConsumerList([string] $Path = "$PSScriptRoot/tests/consumers.psd1") {
     return Import-PowerShellDataFile -LiteralPath $Path
@@ -18,7 +43,8 @@ function Get-CheckoutFiles([string] $Root) {
         if ($LASTEXITCODE) { throw "consumers: git ls-files failed in $Root" }
     } finally { [Console]::OutputEncoding = $encoding }
     $text.Split([char]0, [StringSplitOptions]::RemoveEmptyEntries) |
-        Where-Object { Test-Path -LiteralPath "$Root/$_" -PathType Leaf }
+        Where-Object { Test-Path -LiteralPath "$Root/$_" -PathType Leaf } |
+        Sort-Object -Unique -CaseSensitive
 }
 
 function Test-Covered([string] $File, [object[]] $Rows) {
@@ -56,37 +82,167 @@ function Test-Consumers([string] $Root, [hashtable] $List, [hashtable] $Inventor
     }
 }
 
+# A result is a launcher receipt that passed this check on inputs that still match.
+function Test-Result([string] $Root, [hashtable] $List, [string] $Check, [string] $Path, [string] $Name) {
+    if (!$Path) { return "consumers: $Name names no result" }
+    if (!(Test-Path -LiteralPath "$Root/$Path" -PathType Leaf)) { return "consumers: $Name names a missing result: $Path" }
+    $receipt = Get-Content -LiteralPath "$Root/$Path" -Raw | ConvertFrom-Json
+    if ($receipt.subject -cne 'workspace/consumers-built' -or $Check -cnotin @($receipt.checks)) {
+        return "consumers: $Name names a result that did not pass $Check"
+    }
+    if ($resultInputs.Where({ $_ -cnotin @($receipt.inputPaths) })) { return "consumers: $Name names a result that hashed too little" }
+    if ($receipt.expected -cne (Get-ExpectedHash $List)) { return "consumers: $Name names a result for other expected values" }
+    $now = Get-InputHashes $Root @($receipt.inputPaths)
+    $then = @{}
+    foreach ($entry in $receipt.inputs.PSObject.Properties) { $then[$entry.Name] = $entry.Value }
+    foreach ($file in @($then.Keys) + @($now.Keys) | Sort-Object -Unique) {
+        if ($file -cnotin $recordFiles -and $then[$file] -cne $now[$file]) {
+            return "consumers: $Name names a result that is stale: $file"
+        }
+    }
+}
+
+# The expected values a built result was checked against.
+function Get-ExpectedHash([hashtable] $List) {
+    $text = @(
+        $List.Reference.Keys | Sort-Object | ForEach-Object { "$_=$($List.Reference[$_])" }
+        foreach ($bad in $List.BadModules) { ($bad.Keys | Sort-Object | ForEach-Object { "$_=$($bad[$_])" }) -join ';' }
+        $List.Names.Exports.Keys | Sort-Object | ForEach-Object { "$_=$($List.Names.Exports[$_] -join ',')" }
+        $List.Products
+    ) -join "`n"
+    return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($text)))
+}
+
 function Test-Adapters([string] $Root, [hashtable] $List, [string[]] $Files) {
     foreach ($file in $Files) {
         if ($List.AdapterFolders.Where({ $file.StartsWith("$_/", [StringComparison]::Ordinal) }) -and
-            $file -cnotin $List.Adapters.Path) { "consumers: no adapter decision for $file" }
+            $file -cnotin $List.Adapters.Path -and
+            !$List.Adapters.Where({ $_.Replacement -and $file.StartsWith("$($_.Replacement)/", [StringComparison]::Ordinal) })) {
+            "consumers: no adapter decision for $file"
+        }
     }
+    $names = @()
     foreach ($row in $List.Adapters) {
+        $name = $row.Part ? "$($row.Path) $($row.Part)" : $row.Path
+        $names += $name
+        $decision = $row.Decision -ceq 'rewrite' ?
+            "rewrite|$($row.Owner)|$($row.ClosedBy)|$($row.Replacement)|$($row.State)" : $row.Decision
+        if (!$frozenAdapters.ContainsKey($name)) { "consumers: adapter decision is not frozen: $name" }
+        elseif ($frozenAdapters[$name] -cne $decision) { "consumers: adapter decision, owner or state changed: $name" }
         $exists = Test-Path -LiteralPath "$Root/$($row.Path)" -PathType Leaf
         if ($row.Part -and $exists) {
             $exists = (Get-Content -LiteralPath "$Root/$($row.Path)" -Raw) -cmatch "function $([regex]::Escape($row.Part))\b"
         }
-        $name = $row.Part ? "$($row.Path) $($row.Part)" : $row.Path
         switch -CaseSensitive ($row.Decision) {
-            'shim' { if (!$row.Api) { "consumers: shim names no API: $name" }; if (!$exists) { "consumers: adapter is gone: $name" } }
+            'shim' { if (!$row.Serves) { "consumers: shim names nothing it serves: $name" }; if (!$exists) { "consumers: adapter is gone: $name" } }
             'keep' { if (!$row.Reason) { "consumers: kept without a reason: $name" }; if (!$exists) { "consumers: adapter is gone: $name" } }
             'rewrite' {
-                if (!$row.Owner -or $row.ClosedBy -cnotin $List.Heavy.Id) { "consumers: rewrite has no owner or closing check: $name" }
                 if ($row.State -ceq 'pending') { if (!$exists) { "consumers: adapter removed before its rewrite was recorded: $name" } }
-                elseif ($row.State -ceq 'done') {
-                    if ($exists) { "consumers: old adapter still beside its replacement: $name" }
+                elseif ($row.State -cin 'replaced', 'done') {
+                    # A rewritten part keeps its file, which then calls the replacement.
+                    if ($exists -and !$row.Part) { "consumers: old adapter still beside its replacement: $name" }
                     if (!$row.Replacement -or !(Test-Path -LiteralPath "$Root/$($row.Replacement)")) {
                         "consumers: replacement is missing: $name"
                     }
+                    if ($row.State -ceq 'done') { Test-Result $Root $List $row.ClosedBy $row.Result $name }
                 } else { "consumers: unknown rewrite state: $name" }
             }
             default { "consumers: no decision for $name" }
         }
     }
+    foreach ($name in $frozenAdapters.Keys) { if ($name -cnotin $names) { "consumers: frozen adapter has no decision: $name" } }
+    foreach ($id in $requiredChecks) { if ($id -cnotin $List.Heavy.Id) { "consumers: missing closing check $id" } }
+    foreach ($id in $requiredBadModules) { if ($id -cnotin $List.BadModules.Id) { "consumers: missing bad module $id" } }
+    foreach ($check in $List.Heavy) {
+        if ($check.State -ceq 'passed') { Test-Result $Root $List $check.Id $check.Result $check.Id }
+        elseif ($check.State -cne 'not run') { "consumers: unknown state of $($check.Id)" }
+    }
+}
+
+# What the frozen list still owes R0. A light run with any of these is not an R0 pass.
+function Get-OpenWork([hashtable] $List) {
+    foreach ($row in $List.Adapters) {
+        if ($row.Decision -ceq 'rewrite' -and $row.State -cne 'done') {
+            "rewrite $($row.State): $($row.Part ? "$($row.Path) $($row.Part)" : $row.Path)"
+        }
+    }
+    foreach ($check in $List.Heavy) { if ($check.State -cne 'passed') { "$($check.State): $($check.Id)" } }
+}
+
+function Expand-Name([string] $Text, [hashtable] $List) {
+    foreach ($key in $List.Names.Keys) { if ($List.Names[$key] -is [string]) { $Text = $Text.Replace("{$key}", $List.Names[$key]) } }
+    return $Text
+}
+
+function Get-AnchorHash([hashtable] $List) {
+    $text = ($List.Anchors | ForEach-Object { "$($_.What)`t$($_.File)`t$($_.Text)" }) -join "`n"
+    return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($text)))
+}
+
+# Compares two sets and names each side's extras.
+function Compare-Names([string[]] $Found, [string[]] $Listed, [string] $What, [string] $Where) {
+    foreach ($name in $Found) { if ($name -cnotin $Listed) { "consumers: unlisted $What $name" } }
+    foreach ($name in $Listed) { if ($name -cnotin $Found) { "consumers: listed $What is not in ${Where}: $name" } }
+}
+
+# Entry points, startup paths, names and worker vectors, read from the sources that hold them.
+function Test-Anchors([string] $Root, [hashtable] $List) {
+    if ((Get-AnchorHash $List) -cne $anchorHash) { 'consumers: the anchor list differs from the one the check holds' }
+    $text = @{}
+    foreach ($anchor in $List.Anchors) {
+        $file = "$Root/$($anchor.File)"
+        if (!$text.ContainsKey($file)) {
+            $text[$file] = (Test-Path -LiteralPath $file) ? ((Get-Content -LiteralPath $file -Raw) -replace '\s') : ''
+        }
+        if (!$text[$file].Contains((Expand-Name $anchor.Text $List) -replace '\s', [StringComparison]::Ordinal)) {
+            "consumers: $($anchor.What) is gone from $($anchor.File)"
+        }
+    }
+}
+
+function Test-Surfaces([string] $Root, [hashtable] $List) {
+    $constant = [regex]::Escape($List.Names.Constant)
+    $abi = [string](Get-Content -LiteralPath "$Root/sdk/abi/abi.h" -Raw)
+    Compare-Names @([regex]::Matches($abi, "\b${constant}_([A-Z0-9_]+)\s*=\s*(\d+)") |
+        ForEach-Object { "$($_.Groups[1].Value)=$($_.Groups[2].Value)" }) $List.Constants 'constant' 'sdk/abi/abi.h'
+
+    $reactor = [string](Get-Content -LiteralPath "$Root/sdk/runtimes/dotnet/reactor.c" -Raw)
+    Compare-Names @([regex]::Matches($reactor, 'resolve\(bridge,\s*"(\w+)",\s*(\d+),\s*MONO_TYPE_(\w+)') |
+        ForEach-Object { "$($_.Groups[1].Value) $($_.Groups[2].Value) $($_.Groups[3].Value -ceq 'I4' ? 'int' : $_.Groups[3].Value.ToLowerInvariant())" }) `
+        $List.Bridge 'Bridge method' 'sdk/runtimes/dotnet/reactor.c'
+    $bridge = [string](Get-Content -LiteralPath "$Root/sdk/languages/csharp/Bridge.cs" -Raw)
+    Compare-Names @([regex]::Matches($bridge, 'public static (int|void) (\w+)\(([^)]*)\)') | ForEach-Object {
+            "$($_.Groups[2].Value) $($_.Groups[3].Value ? $_.Groups[3].Value.Split(',').Count : 0) $($_.Groups[1].Value)" }) `
+        $List.Bridge 'Bridge method' 'sdk/languages/csharp/Bridge.cs'
+
+    # wasi.rs supplies the Luau imports, returns, then adds the .NET ones.
+    $wasi = [string](Get-Content -LiteralPath "$Root/game/runtime/addon-worker/src/check/wasi.rs" -Raw)
+    $start = $wasi.IndexOf('pub(super) fn attach', [StringComparison]::Ordinal)
+    $parts = @($wasi.Substring([Math]::Max($start, 0)) -split 'if profile == Profile::Luau \{')
+    $profiles = 'luau', 'dotnet'
+    if ($start -lt 0 -or $parts.Count -ne 2) { 'consumers: cannot read the WASI profiles in wasi.rs' }
+    else {
+        foreach ($index in 0..1) {
+            Compare-Names @([regex]::Matches($parts[$index], '(?:WASI,\s*|[\[,]\s*)"([a-z]+_[a-z_]+)"|^\s*"([a-z]+_[a-z_]+)",', 'Multiline') |
+                ForEach-Object { $_.Groups[1].Value + $_.Groups[2].Value } | Where-Object { $_ -cne 'wasi_snapshot_preview1' } | Sort-Object -Unique) `
+                $List.Wasi[$profiles[$index]] "$($profiles[$index]) WASI import" 'wasi.rs'
+        }
+    }
+}
+
+# The guest products: each frozen language has its current movement package and target.
+function Test-Products([string] $Root, [hashtable] $List, [hashtable] $Inventory) {
+    $targets = (Import-PowerShellDataFile -LiteralPath "$Root/tools/addons/catalog.psd1").Targets
+    $found = foreach ($package in $Inventory.Packages | Where-Object State -eq 'current') {
+        $target = $targets | Where-Object Id -ceq $package.Language
+        "$($package.Language) $($target.Profile)$($target.Profile -ceq 'direct' ? '' : " $($target.File)")"
+    }
+    Compare-Names @($found) $List.Products 'product' 'the inventory'
+    if ($List.Products.Count -ne 9) { "consumers: $($List.Products.Count) products, expected 9" }
 }
 
 function Test-Exports([string] $Root, [hashtable] $List, [string[]] $Files) {
-    $listed = @($List.Names.Exports.Values | ForEach-Object { $_ } | Sort-Object -Unique -CaseSensitive)
+    $listed = @($List.Names.Exports.Values | ForEach-Object { $_ } | Where-Object { $_ -cmatch $List.Names.SymbolPattern } | Sort-Object -Unique -CaseSensitive)
     $found = foreach ($file in $Files) {
         if ($file -cmatch '^(markdowns|documents|tools/tests)/|\.md$') { continue }
         foreach ($match in [regex]::Matches([string](Get-Content -LiteralPath "$Root/$file" -Raw), $List.Names.SymbolPattern)) {
@@ -98,12 +254,11 @@ function Test-Exports([string] $Root, [hashtable] $List, [string[]] $Files) {
     foreach ($name in $listed) { if ($name -cnotin $found) { "consumers: listed export not in source: $name" } }
 }
 
-# Fixture register: section counts, unique sources, a check link with a real heading and a disposition.
-function Test-Register([string] $Root, [hashtable] $List) {
+# Fixture register: every row as frozen, each link with a real heading.
+function Test-Register([string] $Root, [hashtable] $List, [string[]] $Frozen) {
     $folder = "$Root/markdowns/plan/coverage"
     $section = $null
-    $count = @{ Scene = 0; Support = 0; Validation = 0 }
-    $sources = [Collections.Generic.Dictionary[string, string]]::new([StringComparer]::Ordinal)
+    $rows = [Collections.Generic.Dictionary[string, string[]]]::new([StringComparer]::Ordinal)
     $headings = @{}
     foreach ($line in Get-Content -LiteralPath "$folder/fixtures.md") {
         if ($line -cmatch '^## (Scene|Project|Validation)') {
@@ -111,34 +266,60 @@ function Test-Register([string] $Root, [hashtable] $List) {
         }
         if ($line -cnotmatch '^\| E\d') { continue }
         $cells = @($line.Split('|') | ForEach-Object Trim)
-        $source = $cells[2].Trim([char]'`')
-        $count[$section]++
-        if ($sources.ContainsKey($source)) { "consumers: register repeats $source" }
-        $sources[$source] = $cells[3]
-        if ($cells.Count -ne 6 -or !$cells[4]) { "consumers: register has no disposition for $source"; continue }
-        $links = [regex]::Matches($cells[3], '\]\(([^)#]+)#([^)]+)\)')
-        if (!$links.Count) { "consumers: register has no check for $source" }
+        $source = $cells[2].Replace('`', '')
+        if ($rows.ContainsKey($source)) { "consumers: register repeats $source"; continue }
+        $links = [regex]::Matches($cells[3], '\[([^\]]+)\]\(([^)#]+)#([^)]+)\)')
         foreach ($link in $links) {
-            $target = "$folder/$($link.Groups[1].Value)"
+            $target = "$folder/$($link.Groups[2].Value)"
             if (!$headings.ContainsKey($target)) {
                 $headings[$target] = @(Get-Content -LiteralPath $target | Where-Object { $_.StartsWith('#') } | ForEach-Object {
                     ($_ -replace '^#+ ', '').ToLowerInvariant() -replace '[^a-z0-9 _-]', '' -replace ' ', '-'
                 })
             }
-            if ($link.Groups[2].Value -cnotin $headings[$target]) {
-                "consumers: register links to a missing heading for $source"
-            }
+            if ($link.Groups[3].Value -cnotin $headings[$target]) { "consumers: register links to a missing heading for $source" }
         }
+        $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData(
+            [Text.Encoding]::UTF8.GetBytes($cells[4]))).Substring(0, 16).ToLowerInvariant()
+        $checks = ($links | ForEach-Object { "$($_.Groups[1].Value)=$(Split-Path -Leaf $_.Groups[2].Value)#$($_.Groups[3].Value)" }) -join ','
+        $rows[$source] = $section, $cells[1], $checks, $hash
     }
-    foreach ($key in 'Scene', 'Support', 'Validation') {
-        if ($count[$key] -ne $List.Register[$key]) { "consumers: register $key has $($count[$key]) rows, expected $($List.Register[$key])" }
+    $known = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($row in $Frozen) {
+        $field = $row.Split(';')
+        $source = $field[2]
+        [void]$known.Add($source)
+        if (!$rows.ContainsKey($source)) { "consumers: register row is missing: $source"; continue }
+        $now = $rows[$source]
+        if ($now[0] -cne $field[0] -or $now[1] -cne $field[1]) { "consumers: register section or group changed for $source" }
+        if ($now[2] -cne $field[3]) { "consumers: register checks changed for $source" }
+        if ($now[3] -cne $field[4]) { "consumers: register disposition changed for $source" }
+    }
+    foreach ($source in $rows.Keys) { if (!$known.Contains($source)) { "consumers: register row is not frozen: $source" } }
+    foreach ($key in $registerRows.Keys) {
+        $count = @($rows.Values | Where-Object { $_[0] -ceq $key }).Count
+        if ($count -ne $registerRows[$key]) { "consumers: register $key has $count rows, expected $($registerRows[$key])" }
     }
     foreach ($name in $requiredScenarios) {
         if ($name -cnotin $List.Scenarios.Name) { "consumers: scenario $name is not mapped" }
     }
     foreach ($scenario in $List.Scenarios) {
-        if (!$sources.ContainsKey($scenario.Source) -or $sources[$scenario.Source] -cnotmatch "\[$([regex]::Escape($scenario.Check))\]") {
+        if (!$rows.ContainsKey($scenario.Source) -or $rows[$scenario.Source][2] -cnotmatch "(^|,)$([regex]::Escape($scenario.Check))=") {
             "consumers: scenario $($scenario.Name) has no register row for $($scenario.Check)"
+        }
+    }
+}
+
+# The archive and every comparison stay outside deliverables.
+function Test-Kept([string] $Root, [hashtable] $List, [string[]] $Files) {
+    foreach ($folder in 'old', '.data') {
+        if ($folder -cnotin $List.Kept.Ignored) { "consumers: $folder/ is not listed as ignored" }
+        git -C $Root check-ignore -q --no-index "$folder/probe"
+        if ($LASTEXITCODE) { "consumers: Git does not ignore $folder/" }
+        foreach ($file in @(git -C $Root ls-files --cached -- $folder)) { "consumers: kept material is tracked: $file" }
+    }
+    foreach ($place in @($List.Kept.Archive) + @($List.Kept.Comparisons)) {
+        if ($List.Kept.Deliverables.Where({ $place.StartsWith($_, [StringComparison]::Ordinal) })) {
+            "consumers: kept inside a deliverable: $place"
         }
     }
 }
@@ -151,58 +332,11 @@ function Compare-Consumers([string] $Root, [hashtable] $List, [hashtable] $Inven
     Test-Consumers $Root $List $Inventory $files
     Test-Adapters $Root $List $files
     Test-Exports $Root $List $files
-    Test-Register $Root $List
+    Test-Anchors $Root $List
+    Test-Surfaces $Root $List
+    Test-Products $Root $List $Inventory
+    Test-Kept $Root $List $files
+    Test-Register $Root $List (Import-PowerShellDataFile -LiteralPath "$Root/tools/tests/register.psd1").Rows
     foreach ($record in $Inventory.Packages | Where-Object State -eq 'current') { Test-Package $Root $record $Inventory }
     foreach ($record in $Inventory.Experiences | Where-Object State -eq 'current') { Test-Experience $Root $record }
-}
-
-# Export names of a core Wasm module, read from its export section.
-function Get-WasmExports([byte[]] $Bytes) {
-    if ($Bytes.Length -lt 8 -or [Text.Encoding]::ASCII.GetString($Bytes, 0, 4) -cne "`0asm") {
-        throw 'consumers: not a Wasm module'
-    }
-    $position = @{ At = 8 }
-    $readNumber = {
-        $value = [long]0
-        for ($shift = 0; $shift -le 28; $shift += 7) {
-            if ($position.At -ge $Bytes.Length) { break }
-            $byte = $Bytes[$position.At++]
-            $value = $value -bor ([long]($byte -band 127) -shl $shift)
-            if ($byte -lt 128) { return $value }
-        }
-        throw 'consumers: broken number in Wasm module'
-    }
-    while ($position.At -lt $Bytes.Length) {
-        $id = $Bytes[$position.At++]
-        $length = & $readNumber
-        if ($length -gt $Bytes.Length - $position.At) { throw 'consumers: truncated Wasm section' }
-        $end = $position.At + $length
-        if ($id -eq 7) {
-            for ($left = & $readNumber; $left -gt 0; $left--) {
-                $size = & $readNumber
-                [Text.Encoding]::UTF8.GetString($Bytes, $position.At, $size)
-                $position.At += $size + 1
-                $null = & $readNumber
-            }
-        }
-        $position.At = $end
-    }
-}
-
-# The prefixed exports of a built module must be exactly the frozen ones for its profile.
-function Compare-BuiltExports([string] $Name, [byte[]] $Bytes, [string] $Profile, [hashtable] $List) {
-    $prefix = $List.Names.Exports.direct[0].Split('_')[0] + '_'
-    $found = @(Get-WasmExports $Bytes | Where-Object { $_.StartsWith($prefix, [StringComparison]::Ordinal) } | Sort-Object -CaseSensitive)
-    $expected = @($List.Names.Exports[$Profile] | Sort-Object -CaseSensitive)
-    if (($found -join ',') -cne ($expected -join ',')) { "consumers: $Name exports $($found -join ', ')" }
-}
-
-# A rewritten packer must reproduce the old bytes.
-function Compare-Artifact([string] $Reference, [string] $Built) {
-    foreach ($path in $Reference, $Built) {
-        if (!(Test-Path -LiteralPath $path -PathType Leaf)) { return "consumers: missing artifact $path" }
-    }
-    if ((Get-FileHash -LiteralPath $Reference).Hash -cne (Get-FileHash -LiteralPath $Built).Hash) {
-        "consumers: $([IO.Path]::GetFileName($Built)) differs from its reference"
-    }
 }

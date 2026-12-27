@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('setup','doctor','list','build','test','addons','check','check-addon','website','layout','consumers','stale')]
+    [ValidateSet('setup','doctor','list','build','test','addons','check','check-addon','website','layout','consumers','consumers-built','stale')]
     [string] $Command = 'list',
     [Parameter(Position = 1)]
     [string] $Addon,
@@ -20,7 +20,7 @@ param(
 $ErrorActionPreference = 'Stop'
 if ($Command -in 'setup','doctor','list' -and
     ($PSBoundParameters.ContainsKey('KeepRuns') -or $PSBoundParameters.ContainsKey('RunLabel'))) {
-    throw '-KeepRuns and -RunLabel apply to build, test, addons, check, check-addon, website, layout or consumers.'
+    throw '-KeepRuns and -RunLabel apply to build, test, addons, check, check-addon, website, layout, consumers or consumers-built.'
 }
 $launcherInvocation = @('tools/wreckshop.ps1', $Command)
 if ($Steam) {
@@ -223,6 +223,7 @@ if ($isAddonRun) {
 $scriptRuns = @{
     layout = @{ Subject = 'workspace/discovery'; Suite = 'discovery'; Scripts = 'tests/layout.ps1', 'tests/discovery.ps1' }
     consumers = @{ Subject = 'workspace/consumers'; Suite = 'consumers'; Scripts = @('tests/consumers.ps1') }
+    'consumers-built' = @{ Subject = 'workspace/consumers-built'; Suite = 'consumers-built'; Scripts = @('tests/consumers-built.ps1') }
 }
 $subjects = if ($isAddonRun) {
     'workspace/addons'
@@ -263,7 +264,14 @@ if ($scriptRuns.ContainsKey($Command)) {
         if ($Command -eq 'consumers') {
             . "$PSScriptRoot/consumers.ps1"
             $receipt.inputPaths += 'README.md', 'AGENTS.md', 'CLAUDE.md', 'THIRD-PARTY-NOTICES.md', 'documents', 'editor', 'website', 'markdowns'
-            $receipt.skipped = @((Get-ConsumerList).Heavy | ForEach-Object { @{ what = $_.Id; reason = "$($_.State): needs built artifacts and HEAVY" } })
+            # Open work keeps the result from reading as an R0 pass.
+            $open = @(Get-OpenWork (Get-ConsumerList))
+            $receipt.r0 = $open ? 'incomplete' : 'complete'
+            $receipt.skipped = @($open | ForEach-Object { @{ what = $_; reason = 'R0 is incomplete' } })
+        } elseif ($Command -eq 'consumers-built') {
+            . "$PSScriptRoot/consumers.ps1"
+            $receipt.build.role = 'built artifacts'
+            $receipt.expected = Get-ExpectedHash (Get-ConsumerList)
         }
         $receipt.inputs = Get-InputHashes $root $receipt.inputPaths
         Set-Content -LiteralPath $log -Value "$Command checks"
@@ -273,6 +281,8 @@ if ($scriptRuns.ContainsKey($Command)) {
         $executed = @(Select-String -LiteralPath $log -CaseSensitive -Pattern '^(?:PASS|FAIL) (\S+)$' |
             ForEach-Object { $_.Matches[0].Value.Split(' ')[1] })
         $passed = @(Select-String -LiteralPath $log -CaseSensitive -Pattern '^PASS (\S+)$')
+        # A named result of a closing check reads this list.
+        $receipt.checks = @($passed | ForEach-Object { $_.Matches[0].Groups[1].Value })
         $receipt.counts = @{ expected = $expected.Count; executed = $executed.Count; passed = $passed.Count
             failed = $executed.Count - $passed.Count; skipped = @($receipt.skipped).Count }
         $receipt.result = 'pass'
@@ -280,6 +290,11 @@ if ($scriptRuns.ContainsKey($Command)) {
         $problems = @(Compare-Cases $expected $executed)
         if ($passed.Count -ne $executed.Count) { $problems += 'results: a control failed' }
         Set-CaseResult $receipt $problems
+        if ($receipt.result -eq 'pass' -and $receipt.r0 -eq 'incomplete') {
+            $receipt.result = 'blocked'
+            $receipt.exitCode = 1
+            "R0 incomplete: $($receipt.skipped.what -join '; ')" | Tee-Object -FilePath $log -Append | Out-Host
+        }
     } catch {
         $receipt.result = 'fail'
         $receipt.exitCode = 1

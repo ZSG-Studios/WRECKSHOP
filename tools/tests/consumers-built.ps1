@@ -1,75 +1,127 @@
 #Requires -Version 7.2
-# R0 checks on built artifacts. They need the HEAVY slot: run 'check' and 'build' first.
-# NOT RUN. With -Reference <folder> the packer output is compared byte for byte.
-param([string] $Reference)
+# R0 checks on built artifacts, run by the consumers-built command in the HEAVY slot.
+# Build every package first with 'check'. NOT RUN.
 $ErrorActionPreference = 'Stop'
 
 $toolsDirectory = Split-Path -Parent $PSScriptRoot
 $root = Split-Path -Parent $toolsDirectory
 . "$toolsDirectory/consumers.ps1"
 . "$toolsDirectory/workspace.ps1"
+. "$toolsDirectory/addons/scripts.ps1"
 $list = Get-ConsumerList
 $inventory = Get-Inventory
-$targets = (Import-PowerShellDataFile "$toolsDirectory/addons/catalog.psd1").Targets
 $exports = "$data/exports"
+$scratch = "$data/tmp/r0-built-$([guid]::NewGuid().ToString('N'))"
+[void][IO.Directory]::CreateDirectory($scratch)
+
+# Cargo decides whether the two programs are current, so no old binary is trusted.
+Invoke-InWorkspace {
+    $cargo = @('build', '--locked', '--package', 'wreckshop', '--package', 'wreckshop-worker')
+    if ($Offline) { $cargo += '--offline' }
+    Invoke-Compiler "$rust/bin/cargo.exe" @cargo
+}
 $worker = "$data/build/debug/wreckshop-worker.exe"
 $program = "$data/build/debug/wreckshop.exe"
-foreach ($path in $worker, $program) {
-    if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "consumers: missing artifact $path" }
+
+function Write-Check([string] $Id, [object[]] $Findings) {
+    $found = @($Findings | Where-Object { $_ })
+    $found | Write-Output
+    Write-Output "$($found ? 'FAIL' : 'PASS') $Id"
 }
 
-$findings = @()
-$catalog = @(& $program --catalog)
-if ($LASTEXITCODE -or ($catalog -join "`n") -cne ($inventory.Catalog -join "`n")) { $findings += 'consumers: --catalog differs' }
-
-$runtimes = @{ quickjs = 'script'; luau = 'script'; dotnet = 'dotnet' }
-foreach ($package in $inventory.Packages | Where-Object State -eq 'current') {
-    $target = $targets | Where-Object Id -eq $package.Language
-    $direct = $target.Profile -eq 'direct'
-    $payload = "$exports/$($package.Path)/$($direct ? 'addon.wasm' : $target.File)"
-    $module = $direct ? $payload : "$exports/addons/runtimes/$($target.Profile).wasm"
-    if (!(Test-Path -LiteralPath $payload) -or !(Test-Path -LiteralPath $module)) {
-        $findings += "consumers: missing artifact for $($package.Id)"
-        continue
+# The frozen nine: each needs exports that its latest passing receipt still describes.
+$products = foreach ($row in $list.Products) {
+    $language, $profile, $file = $row.Split(' ')
+    $direct = $profile -ceq 'direct'
+    $payload = "$exports/addons/$language/movement/$($direct ? 'addon.wasm' : $file)"
+    [pscustomobject]@{
+        Language = $language; Profile = $profile; Direct = $direct; Payload = $payload
+        Module = $direct ? $payload : "$exports/addons/runtimes/$profile.wasm"
+        Kind = $direct ? 'direct' : ($profile -ceq 'dotnet' ? 'dotnet' : 'script')
     }
-    $profile = $direct ? 'direct' : $runtimes[$target.Profile]
-    $findings += @(Compare-BuiltExports $package.Id ([IO.File]::ReadAllBytes($module)) $profile $list)
-    $arguments = $direct ? @('--check-addon', $target.Profile, $payload) : @('--check-addon', $target.Profile, $module, $payload)
-    & $worker @arguments | Out-Host
-    if ($LASTEXITCODE) { $findings += "consumers: worker refused $($package.Id)" }
-
-    # Control: a damaged payload must be refused.
-    $bytes = [IO.File]::ReadAllBytes($payload)
-    $bytes[0] = $bytes[0] -bxor 0xFF
-    $damaged = "$data/tmp/r0-damaged-$([guid]::NewGuid().ToString('N'))"
-    [IO.File]::WriteAllBytes($damaged, $bytes)
-    try {
-        $arguments[-1] = $damaged
-        & $worker @arguments | Out-Host
-        if (!$LASTEXITCODE) { $findings += "consumers: worker accepted a damaged $($package.Id)" }
-    } finally { Remove-Item -LiteralPath $damaged }
 }
-
-# Control: a selector for an absent addon must fail and print no other package.
-$absent = @(& $program --catalog movement-absent 2>$null)
-if (!$LASTEXITCODE -or $absent) { $findings += 'consumers: an absent selector did not fail cleanly' }
-
-# Control: a guest that accepts the request but writes no reply must be refused.
-$script = $targets | Where-Object Id -eq 'javascript'
-$module = "$exports/addons/runtimes/$($script.Profile).wasm"
-if (Test-Path -LiteralPath $module) {
-    $wrong = "$data/tmp/r0-wrong-reply-$([guid]::NewGuid().ToString('N')).js"
-    Set-Content -LiteralPath $wrong -Value '(() => function bind(record) { return function exchange() { return true; }; })();' -NoNewline
-    try {
-        & $worker --check-addon $script.Profile $module $wrong | Out-Host
-        if (!$LASTEXITCODE) { $findings += 'consumers: worker accepted a guest with a wrong reply' }
-    } finally { Remove-Item -LiteralPath $wrong }
-} else { $findings += 'consumers: missing artifact for the wrong-reply control' }
-
-if ($Reference) {
-    $findings += @(Compare-Artifact "$Reference/dotnet.wasm" "$exports/addons/runtimes/dotnet.wasm")
-    $managed = ($targets | Where-Object Profile -eq 'dotnet').File
-    $findings += @(Compare-Artifact "$Reference/$managed" "$exports/addons/csharp/movement/$managed")
+$stale = foreach ($product in $products) {
+    $id = "movement-$($product.Language)"
+    $subject = "$data/validation/addons/$($product.Language)/movement"
+    $latest = Get-ChildItem -LiteralPath $subject -Directory -ErrorAction SilentlyContinue |
+        Sort-Object Name -Descending | Select-Object -First 1
+    if (!$latest -or !(Test-Path -LiteralPath "$latest/result.json")) { "consumers: $id has no build receipt"; continue }
+    $built = Get-Content -LiteralPath "$latest/result.json" -Raw | ConvertFrom-Json
+    if ($built.result -cne 'pass') { "consumers: the latest $id build did not pass" }
+    $state = Get-ReceiptState $root $inventory $built
+    if ($state -cne 'current') { "consumers: $id receipt is $state" }
+    foreach ($pair in @(@($product.Payload, $built.artifactSha256), @($product.Module, $built.moduleSha256))) {
+        if (!(Test-Path -LiteralPath $pair[0] -PathType Leaf)) { "consumers: missing artifact $($pair[0])" }
+        elseif ((Get-FileHash -LiteralPath $pair[0]).Hash -cne $pair[1]) { "consumers: $id export differs from its receipt" }
+    }
 }
-if ($findings) { throw "R0 built findings:`n$($findings -join "`n")" }
-Write-Output "R0 built checks passed$($Reference ? '' : ' (packer bytes not compared: no -Reference)')."
+Write-Check 'artifacts-current' $stale
+if ($stale) { throw 'consumers: the artifacts are not current, so nothing else can be checked' }
+
+Write-Check 'exports-built' $(foreach ($product in $products) {
+    Compare-BuiltExports "movement-$($product.Language)" ([IO.File]::ReadAllBytes($product.Module)) $product.Kind $list
+})
+
+Write-Check 'startup-catalog' $(
+    $catalog = @(& $program --catalog)
+    if ($LASTEXITCODE -or ($catalog -join "`n") -cne ($inventory.Catalog -join "`n")) { 'consumers: --catalog differs' }
+    Test-Refusal 'an absent selector' 'unknown builtin' $program @('--catalog', 'movement-absent')
+)
+
+Write-Check 'startup-worker' $(
+    foreach ($product in $products) {
+        $arguments = @('--check-addon', $product.Profile) + @($(if (!$product.Direct) { $product.Module }))
+        & $worker @arguments $product.Payload | Out-Null
+        if ($LASTEXITCODE) { "consumers: worker refused movement-$($product.Language)" }
+        # Control: a damaged first byte, refused while loading.
+        $bytes = [IO.File]::ReadAllBytes($product.Payload)
+        $bytes[0] = $bytes[0] -bxor 0xFF
+        $damaged = "$scratch/damaged-$($product.Language)"
+        [IO.File]::WriteAllBytes($damaged, $bytes)
+        $message = $product.Direct ? 'magic header not detected' : 'guest rejected payload'
+        Test-Refusal "a damaged movement-$($product.Language)" $message $worker ($arguments + $damaged)
+    }
+    # Control: the Luau guest with one reply field changed, compiled like the real one. The
+    # unchanged guest passes above.
+    $script = $products | Where-Object Language -ceq 'luau'
+    $source = Get-Content -LiteralPath "$root/addons/luau/movement/shared/src/addon.luau" -Raw
+    if ($source -cnotmatch 'steps \+ 1') { 'consumers: the wrong-reply control found no reply field to change' }
+    else {
+        $packageRoot = "$scratch/wrong"
+        [void][IO.Directory]::CreateDirectory("$packageRoot/shared/src")
+        Set-Content -LiteralPath "$packageRoot/shared/src/addon.luau" -Value ($source -creplace 'steps \+ 1', 'steps + 2') -NoNewline
+        $compilerLog = "$scratch/wrong.log"
+        Invoke-InWorkspace { Build-ScriptPayload 'luau' "$packageRoot/wrong.luac" } | Out-Host
+        Test-Refusal 'a guest with a wrong reply' 'unexpected reply' $worker @('--check-addon', $script.Profile, $script.Module, "$packageRoot/wrong.luac")
+    }
+)
+
+$dotnet = $products | Where-Object Language -ceq 'csharp'
+Write-Check 'adapter-bytes' @(
+    Compare-Artifact $dotnet.Module $list.Reference['dotnet.wasm']
+    Compare-Artifact $dotnet.Payload $list.Reference['addon.egpnet']
+)
+
+# The new validator must accept the built module and refuse each damaged copy for its reason.
+Write-Check 'validator-refuses' $(
+    $framework = "$($paths.monowasi)/runtimes/wasi-wasm/lib/net11.0"
+    $tool = "$data/build/debug/wreckshop-dotnet-pack.exe"
+    if (!(Test-Path -LiteralPath "$root/tools/addons/dotnet/pack/Cargo.toml")) { 'consumers: the new validator does not exist yet' }
+    else {
+        Invoke-InWorkspace {
+            $cargo = @('build', '--locked', '--package', 'wreckshop-dotnet-pack')
+            if ($Offline) { $cargo += '--offline' }
+            Invoke-Compiler "$rust/bin/cargo.exe" @cargo
+        }
+        & $tool check-image $dotnet.Module $framework | Out-Null
+        if ($LASTEXITCODE) { 'consumers: the validator refused the built module' }
+        $bytes = [IO.File]::ReadAllBytes($dotnet.Module)
+        foreach ($bad in $list.BadModules) {
+            $file = "$scratch/$($bad.Id).wasm"
+            [IO.File]::WriteAllBytes($file, (New-BadModule $bytes $bad))
+            Test-Refusal "bad module $($bad.Id)" $bad.Message $tool @('check-image', $file, $framework)
+        }
+    }
+)
+
+Remove-Item -LiteralPath $scratch -Recurse -Force

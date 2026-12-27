@@ -75,6 +75,8 @@ function Build-Addons {
     param([object[]] $Packages, [object[]] $Targets, [hashtable] $Inventory,
         [switch] $Verify, [switch] $Rebuild, [string] $BlockedBy)
     $worker = "$data/build/debug/wreckshop-worker.exe"
+    # Ten times the slowest package measured on 27 December 2026.
+    $workerSeconds = 600
     $runtimes = @{}
     foreach ($addonPackage in $Packages) {
         $id = $addonPackage.Language
@@ -156,7 +158,7 @@ function Build-Addons {
                     $fixtureArgs = if ($profile -eq 'direct') { @('--check-addon', $profile, $fixtureArtifact) }
                         else { @('--check-addon', $profile, $module, $fixtureArtifact) }
                     $receipt.counts.fixtures = 1
-                    Invoke-Compiler $worker @fixtureArgs
+                    Invoke-Bounded $workerSeconds $worker $fixtureArgs
                     $receipt.counts.passed = 1
                 }
 

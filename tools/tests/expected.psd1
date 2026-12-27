@@ -61,9 +61,11 @@
         # One case per package: the shared worker fixture. Client and server execution is later.
         @{ Id = 'movement-abi-v2'; State = 'current'; Runner = 'worker'; Abi = 2; Cases = @('shared-worker-fixture') }
         # Negative controls run by 'layout' (tools/tests/discovery.ps1).
-        @{ Id = 'discovery'; State = 'current'; Runner = 'script'; Cases = @('positive-control', 'extra-member-undeclared', 'extra-member-declared', 'missing-member', 'package-moved-declared', 'package-moved-undeclared', 'second-suite-declared', 'second-suite-undeclared', 'unknown-suite', 'missing-suite', 'missing-source', 'omitted-language', 'duplicate-package', 'duplicate-case', 'unreadable-manifest', 'changed-experience', 'pending-member-early', 'unknown-addon-cli', 'member-single-quoted', 'member-path-dependency', 'member-renamed', 'empty-source', 'validation-extra-key', 'extra-source', 'extra-tests-file', 'duplicate-record', 'commands-drift', 'checks-drift', 'test-expected-run', 'test-listed-should-panic', 'test-ignored-extra', 'test-should-panic-extra', 'test-doc-extra', 'test-shared-name', 'test-total-mismatch', 'catalog-step-failure', 'receipt-missing-tool', 'check-missing-target', 'stale-report', 'diff-unicode-name', 'diff-git-failure', 'result-duplicate', 'result-missing', 'result-unexpected', 'result-none', 'changed-package-input', 'changed-shared-input', 'unrelated-change', 'runtime-key-refresh', 'unknown-package-language', 'layout-inputs-stale', 'stale-failed-receipt', 'catalog-nonzero-exit', 'experience-no-suite', 'experience-both-suites') }
+        @{ Id = 'discovery'; State = 'current'; Runner = 'script'; Cases = @('positive-control', 'extra-member-undeclared', 'extra-member-declared', 'missing-member', 'package-moved-declared', 'package-moved-undeclared', 'second-suite-declared', 'second-suite-undeclared', 'unknown-suite', 'missing-suite', 'missing-source', 'omitted-language', 'duplicate-package', 'duplicate-case', 'unreadable-manifest', 'changed-experience', 'pending-member-early', 'unknown-addon-cli', 'member-single-quoted', 'member-path-dependency', 'member-renamed', 'empty-source', 'validation-extra-key', 'extra-source', 'extra-tests-file', 'duplicate-record', 'commands-drift', 'checks-drift', 'test-expected-run', 'test-listed-should-panic', 'test-ignored-extra', 'test-should-panic-extra', 'test-doc-extra', 'test-shared-name', 'test-total-mismatch', 'catalog-step-failure', 'receipt-missing-tool', 'check-missing-target', 'stale-report', 'diff-unicode-name', 'diff-git-failure', 'result-duplicate', 'result-missing', 'result-unexpected', 'result-none', 'changed-package-input', 'changed-shared-input', 'unrelated-change', 'runtime-key-refresh', 'unknown-package-language', 'layout-inputs-stale', 'stale-failed-receipt', 'guest-timeout', 'catalog-nonzero-exit', 'experience-no-suite', 'experience-both-suites') }
         # R0 light controls run by 'consumers' (tools/tests/consumers.ps1).
-        @{ Id = 'consumers'; State = 'current'; Runner = 'script'; Cases = @('positive-control', 'register-row-removed', 'register-row-duplicated', 'register-disposition-empty', 'register-anchor-broken', 'consumer-new-file', 'consumer-file-deleted', 'consumer-row-removed', 'consumer-note-empty', 'fixture-unowned-file', 'adapter-new-file', 'adapter-decision-empty', 'adapter-api-empty', 'adapter-removed-early', 'adapter-old-kept', 'scenario-unmapped', 'export-added', 'export-renamed', 'built-export-extra', 'built-bytes-differ') }
+        @{ Id = 'consumers'; State = 'current'; Runner = 'script'; Cases = @('positive-control', 'register-row-removed', 'register-row-removed-both', 'register-row-duplicated', 'register-disposition-empty', 'register-anchor-broken', 'consumer-new-file', 'consumer-file-deleted', 'consumer-row-removed', 'consumer-note-empty', 'fixture-unowned-file', 'adapter-new-file', 'adapter-decision-empty', 'adapter-api-empty', 'adapter-removed-early', 'adapter-old-kept', 'scenario-unmapped', 'export-added', 'export-renamed', 'built-export-extra', 'built-bytes-differ', 'anchor-removed', 'result-current', 'open-work', 'archive-exposed', 'product-dropped', 'refusal-reason', 'bad-modules', 'fault-01-bundle-tag', 'fault-02-managed-names', 'fault-03-abi-constant', 'fault-04-script-export', 'fault-05-worker-flag', 'fault-06-generic-consumer', 'fault-07-reader-in-addons', 'fault-08-register-source', 'fault-09-register-disposition', 'fault-10-rewrite-kept', 'fault-11-done-with-readme', 'fault-12-rewrite-owner', 'fault-13-heavy-passed', 'fault-14-shim-to-rewrite', 'fault-15-bridge-method', 'fault-16-wasi-import', 'fault-17-register-link', 'fault-18-unprefixed-export', 'fault-19-wreck-export', 'fault-20-no-memory') }
+        # R0 built checks run by 'consumers-built' in the HEAVY slot.
+        @{ Id = 'consumers-built'; State = 'current'; Runner = 'script'; Cases = @('artifacts-current', 'exports-built', 'startup-catalog', 'startup-worker', 'adapter-bytes', 'validator-refuses') }
         # CORE-00: 16 pass, 18 refused, 3 controls. S0-8 and S0-7-protections.
         @{ Id = 'startup'; State = 'pending'; Check = 'CORE-00'; Runner = 'startup'
            Pass = @('blank', 'catalog-list', 'catalog-movement', 'catalog-movement-rust', 'catalog-movement-c', 'catalog-movement-cpp', 'catalog-movement-zig', 'catalog-movement-odin', 'catalog-movement-c3', 'catalog-movement-assemblyscript', 'catalog-movement-csharp', 'catalog-movement-luau', 'catalog-movement-javascript', 'catalog-movement-typescript', 'catalog-elsewhere', 'manifest-at-limit')
@@ -81,9 +83,9 @@
     # xmake's command list and the launcher's ValidateSet, compared by 'layout'.
     Commands = @{
         Xmake = 'setup', 'doctor', 'list', 'build', 'test', 'run', 'catalog', 'addons', 'check', 'check-addon',
-            'website', 'layout', 'consumers', 'run-history', 'upstream', 'stale'
+            'website', 'layout', 'consumers', 'consumers-built', 'run-history', 'upstream', 'stale'
         Launcher = 'setup', 'doctor', 'list', 'build', 'test', 'addons', 'check', 'check-addon', 'website',
-            'layout', 'consumers', 'stale'
+            'layout', 'consumers', 'consumers-built', 'stale'
     }
 
     # Keyed by the test binary Cargo names; a repeated name must run that many times.
@@ -129,6 +131,7 @@
         @{ Id = 'workspace/discovery';             State = 'current'; Check = 'N0-REG' }
         @{ Id = 'workspace/baseline';              State = 'pending'; Check = 'N0' }
         @{ Id = 'workspace/consumers';             State = 'current'; Check = 'R0' }
+        @{ Id = 'workspace/consumers-built';       State = 'current'; Check = 'R0' }
         @{ Id = 'game/platform/world';             State = 'pending'; Check = '0A' }
         @{ Id = 'experiences/blank/startup';       State = 'pending'; Check = 'CORE-00' }
         @{ Id = 'game/runtime/addon-worker/abi';   State = 'pending'; Check = '0B-REF' }
@@ -150,7 +153,7 @@
         'sdk/languages/csharp/Egp.Managed.Sdk.csproj', 'sdk/runtimes/dotnet/reactor.c',
         'sdk/runtimes/luau/adapter.cpp', 'sdk/runtimes/quickjs/adapter.c',
         'tools/workspace.ps1', 'tools/cargo.ps1', 'tools/wreckshop.ps1',
-        'tools/consumers.ps1', 'tools/tests/consumers.ps1', 'tools/tests/consumers.psd1', 'tools/tests/consumers-built.ps1',
+        'tools/consumers.ps1', 'tools/consumers-artifacts.ps1', 'tools/tests/consumers.ps1', 'tools/tests/consumers.psd1', 'tools/tests/consumers-built.ps1',
         'tools/discovery.ps1', 'tools/runs.ps1', 'tools/retention.ps1', 'tools/tests/discovery.ps1'
     )
 

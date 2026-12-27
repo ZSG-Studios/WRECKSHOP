@@ -344,7 +344,7 @@ receipt.
 | --- | --- | --- | --- |
 | N0 | Tooling & Builds | `workspace/baseline` (planned) | Existing `doctor`, `upstream`, `layout`, `build`, `test` and `check` through `.\tools\xmake.ps1` |
 | N0-REG | Testing & Validation | `workspace/discovery` | `.\tools\xmake.ps1 layout` |
-| R0 | Testing & Validation | `workspace/consumers` | `.\tools\xmake.ps1 consumers` |
+| R0 | Testing & Validation | `workspace/consumers` | `.\tools\xmake.ps1 consumers`, `.\tools\xmake.ps1 consumers-built` |
 | 0A | Engine | `game/platform/world` (planned) | `.\tools\xmake.ps1 world` (planned), building with `-p wreckshop-world` alone |
 | CORE-00 | Addons & Experiences | `experiences/blank/startup` (planned) | `.\tools\xmake.ps1 startup blank` (planned) |
 | 0B-REF, Stage 0 Rust subset | Shared | `game/runtime/addon-worker/abi` (planned) | `.\tools\xmake.ps1 abi` (planned) |
@@ -352,3 +352,9 @@ receipt.
 N0 needs no new runner. Until its subject exists, record the existing runs'
 IDs in `markdowns/plan/results/N0.md`. A workspace build merges features, so
 it cannot stand in for the isolated 0A build.
+
+R0 keeps its material out of what ships. The inherited archive stays in the
+ignored root `old/`, read-only and optional. Comparisons live in
+`tools/tests/` and in the run folders of `workspace/consumers` and
+`workspace/consumers-built` under `.data/`, never under `addons/`,
+`experiences/`, `game/` or `sdk/`. The `consumers` command checks this.
