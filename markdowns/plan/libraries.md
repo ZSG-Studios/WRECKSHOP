@@ -28,18 +28,19 @@ Launch on Windows and Linux. Test Windows hardware graphics first and Linux CPU 
 
 ## Navigation, terrain and authoring
 
-**Character navigation must cover both 2D and 3D.** Compare route planning,
-local avoidance and physical movement separately. Use one public navigation
+**Confirmed in Voice.** Use Landmass and Rerecast through their existing
+Bevy integrations for [2D and multi-level 3D navigation](runtime.md#character-navigation).
+Check route planning, local avoidance and physical movement separately. Use one public navigation
 contract. Give 2D and 3D separate results. A flat route drawn in a 3D scene
 does not prove that an agent can choose between a bridge and the road below.
 Check the pinned [Rapier controller](../../engine/rapier/bindings/bevy_rapier/src/control/character_controller.rs)
-for collision-aware motion, steps and slopes. Qualify the navigation provider
-against the actual Bevy revision before adopting it.
+for collision-aware motion, steps and slopes. Verify the selected plugins
+against the actual Bevy revision before shipping.
 
-| Responsibility | First comparison | If that misses the requirement |
+| Responsibility | Selected approach or first comparison | Qualification and alternatives |
 | --- | --- | --- |
-| Routes and baking | Use Bevy transforms, asset changes, tasks and Rapier collider snapshots as inputs. Test [vleue_navigator](https://docs.rs/vleue_navigator/latest/vleue_navigator/) for planar routes and [oxidized_navigation](https://docs.rs/oxidized_navigation/latest/oxidized_navigation/) for tiled 3D geometry. Avoid pulling in another physics solver. | If floors overlap incorrectly, tile rebuilds stall or links across streamed cells fail, compare Recast baking, Detour queries and DetourTileCache updates behind one path service. Keep DebugUtils in tooling. Test stairs, lifts, closed doors, seams and path cancellation on a headless world. |
-| Avoidance and AI | Keep route planning, local steering and behavior decisions separate. Test [dodgy_2d](https://docs.rs/dodgy_2d/latest/dodgy_2d/) for agents on a shared plane. Use ECS state and bounded requests for behavior, with editor views for state machines and behavior trees. | Compare DetourCrowd or RVO2 if dense crossings deadlock, separating floors and validating step budgets. Keep one steering owner per agent. Preserve LimboAI scenarios without porting its editor or duplicating the route solver. |
+| Routes and baking | Use [Landmass](https://github.com/andriyDev/landmass) for 2D and 3D agents, [Rerecast](https://github.com/janhohenheim/rerecast) for 3D walkable surfaces and a separate 2D mesh input. | Check floor separation, tile updates and streaming. [Vleue Navigator](https://github.com/vleue/vleue_navigator) with [Polyanya](https://github.com/vleue/polyanya) and [Recast and Detour](https://github.com/recastnavigation/recastnavigation) remain comparisons for identified gaps. |
+| Avoidance and AI | Use Landmass for local avoidance. Use ECS state and bounded requests for behavior, with editor views for state machines and behavior trees. | Check opposing crowds, blocked doors, floor separation and step budgets. Keep one steering owner per agent. Preserve LimboAI scenarios. Compare dodgy_2d, DetourCrowd or RVO2 only for a demonstrated gap. |
 | Terrain and procedural textures | Use [FastNoise2 with FastSIMD](#terrain-and-procedural-textures) for seeded graph and grid sampling on Bevy tasks. | Compare point samples, complete grids, tiled seams and CPU dispatch. Preserve edited cells. Use the Rust noise crate and FastNoiseLite only as comparison inputs. |
 | Scene, grid and solid editing | Use Bevy scenes, mesh data, picking, transforms and editor commands. Model grid placement and tile layers as authoring tools. | Evaluate a mesh boolean library only for named CSG operations. Check manifold output, material boundaries, snapping, undo and export. Avoid a second scene graph. |
 | Source import | Use Bevy glTF first with Blender GLB, extras, animation and normalized metadata. Preserve a reproducible export recipe. | Consider fastgltf only for a measured glTF gap. Use ufbx in a separate cooker if direct FBX becomes required. Keep any Blender authoring RPC separate from download services. Check pivots, scale, skins, dependencies and overrides after reimport. |
@@ -47,6 +48,39 @@ against the actual Bevy revision before adopting it.
 | Images and texture streaming | Check [Bevy image features](../../engine/bevy/Cargo.toml) per target, including JPEG, WebP, EXR, Basis Universal and KTX2. Test embedded and external images. Separate mip residency from world streaming. | Convert in the cooker when runtime formats are unnecessary. Compare libktx, Basis encoders or TinyEXR only where feature coverage fails. Measure alpha, color space, HDR range, mip quality, memory and device formats. No default SDL_image dependency. |
 | Text, languages and vectors | Use [Bevy text with Parley and Swash](../../engine/bevy/crates/bevy_text/Cargo.toml), existing input and accessibility services, and GPUI's editor text path. Test complex script features and shared translation keys. | Trial targeted HarfBuzz, FreeType, ICU or msdfgen support only for reproduced shaping, fallback, locale or scaling gaps. Cook SVG icons first. Compare RTL, IME, mixed fonts, controller navigation, screen reader output and world panel clarity. |
 | Lighting and shaders | Bevy PBR, lightmaps, rendering tools, wgpu, WESL and Naga. Use Rapier queries for gameplay and Bevy picking for authoring. Evaluate Solari on qualifying hardware. | Check stock lighting first and add an offline baker only for uncovered lightmap production. Keep native resolution. No custom NRI, D3D12-only backend, CUDA requirement, FSR upscaler or shader graph. Slang, glslang, SPIRV-Tools, SPIRV-Headers and SPIRV-Reflect are historical toolchain inputs. Keep any offline comparison separate from shipping paths. Do not remove transitive wgpu tooling by name. |
+
+### Character navigation integrations
+
+Use the existing plugins together. Keep each responsibility in one place.
+
+| Integration | Responsibility |
+| --- | --- |
+| [bevy_landmass](https://docs.rs/crate/bevy_landmass/latest) | Maintain navigation regions, agents, route following and avoidance in Bevy. |
+| [bevy_rerecast](https://docs.rs/crate/bevy_rerecast/latest) | Generate walkable navigation geometry from approved 3D inputs. |
+| [landmass_rerecast](https://docs.rs/crate/landmass_rerecast/latest) | Feed generated Rerecast meshes to Landmass. Validate updates, removal and regeneration across cell boundaries. |
+
+[Rapier's controller](https://rapier.rs/docs/user_guides/bevy_plugin/character_controller/)
+resolves requested motion. Feed the resulting displacement back to navigation.
+The [Exofactory example](https://exofactory.net/blog/2026-07-05/) uses Avian.
+Verify a geometry adapter for our Rapier and Bevy mesh inputs without adding a
+second physics engine. Check the patched Bevy and math crate graph together.
+The [Oxidized Navigation maintainer](https://github.com/TheGrimsey/oxidized_navigation)
+has deprecated that plugin and recommends Rerecast.
+
+- In 2D, build a navigable mesh from level geometry. Check a maze, opposing
+  agents in a narrow corridor, moving blockers and unreachable goals.
+- In 3D, exercise stacked floors, stairs, slopes, a bridge, a one-way drop,
+  an elevator and a closing door. Walkable surfaces alone do not prove free
+  flight or underwater routing.
+- For both, separate short-term steering from invalidated routes and mesh
+  rebuilds. Check cancellation and streamed seams headlessly. Measure route
+  correctness, generation time, replanning latency, memory and crowd cost.
+
+If a required case fails, the original C++ comparison can use
+[recastnavigation-sys](https://docs.rs/crate/recastnavigation-sys/latest)
+for Recast, Detour, TileCache and Crowd. Check native build ownership,
+2D plane mapping and the interaction between [DetourCrowd](https://recastnav.com/classdtCrowd.html)
+and Rapier before considering a change. Keep the comparison outside the selected stack.
 
 ### Terrain and procedural textures
 
@@ -98,7 +132,7 @@ and detection are separate responsibilities. Preserve offline and modded play.
 | Playback, voice and capture | Use [Bevy audio and Rodio](../../engine/bevy/crates/bevy_audio/Cargo.toml) for playback. Check existing device support before adding [CPAL](https://docs.rs/cpal/latest/cpal/) for capture. Evaluate [Rust bindings to libopus](https://docs.rs/opus/latest/opus/) for one Opus implementation. | Check mixing, device changes, packet loss, delay, push-to-talk, spatial, team and radio channels separately. Compare the native Opus API if the binding misses required controls. Defer Amplitude Audio and Steam Audio until a specific workload fails. |
 | Offline English recognition and synthesis | [sherpa-onnx](#offline-speech) is the official engine for speech-to-text and text-to-speech. Use CPU ONNX Runtime. Evaluate Rust bindings first, then a small native adapter for missing operations. | Qualify recognition and synthesis independently. Preserve captions and screen readers. Require offline operation without implicit downloads, a cloud account or dedicated-server inference. |
 | Data and conversion | Use [Glaze](#glaze-and-world-data) for high-performance structured data, queries and conversion. Keep the existing Serde and TOML reader for current package definitions during qualification. | Compare identical records, exact large IDs, finite values, Unicode, ordering, errors, latency and memory. Keep archive import and platform schemas distinct. |
-| Persistence and reporting | Use [one database engine for every role](#one-database-engine) behind Rust services. Selection is open. Separate live records, local worlds, hosted workloads and rebuildable indexes. | Each candidate must cover the full workload, including offline play, concurrent transactions, analytical queries, service failure, backups and restore. Reject a partial fit. |
+| Persistence and reporting | [DuckDB](#one-database-engine) is the official database for every role. Use Rust services and separate stores for live records, local worlds, hosted workloads and rebuildable indexes. | Verify offline play, concurrent transactions, analytical queries, service failure, backups and restore on the same engine. |
 | Distribution and networking providers | Use local packages first. Evaluate [Steamworks Rust bindings](https://docs.rs/steamworks/latest/steamworks/) for Workshop after testing existing integration points. Keep Steam delivery separate from online sessions and any relay provider. | Verify free publication, subscriptions, collections, updates, unavailable pins, interruption and offline recovery. Use the native Steamworks SDK through an adapter if bindings lack required operations. Check platform redistribution and provider access separately. No Steam dependency for local play. |
 | HTTPS, updater and hosted APIs | Use one platform download client for launcher, editor and updater. Compare a maintained Rust HTTP client with libcurl for unmet proxy, resume or cancellation requirements. Prefer a Rust service for the directory, issues and compatibility reports. | Keep Drogon as a backend-only comparison. No second registry or obligatory package archive. Test status reporting, recovery and service cost. Keep TLS and release decisions with Daybreak. |
 | Content IDs and release metadata | Retain EGP's BLAKE3 content-ID candidate and existing SHA-256 source receipts as separate concerns. Record libsodium manifest signatures and TUF platform updates for Daybreak review. | Keep package publisher identity, platform updates, transport and grants independent. Manual verified platform releases remain the baseline until unattended updates qualify. No automatic provider substitution or custom cryptography. |
@@ -122,8 +156,9 @@ Keep text input available. Opus handles voice chat independently. See
 
 ### One database engine
 
-**Confirmed in Voice.** Select one engine across all roles, even if the
-distribution is heavier. A single engine can own multiple isolated stores.
+**Confirmed in Voice.** [DuckDB](https://duckdb.org/overview/) is the official
+database across all roles, even if the distribution is heavier.
+Use multiple isolated stores where needed.
 Keep local play independent of a network connection and scope hosted writes
 to the owning service. Preserve the [save contract](packages.md#saves-and-services).
 
@@ -134,10 +169,18 @@ to the owning service. Preserve the [save contract](packages.md#saves-and-servic
 | Hosted directory, issues, compatibility and dashboards | Compare concurrent updates, service ownership changes, outages, retries, backups and recovery. A single-writer queue alone does not establish acceptable throughput. |
 | Asset indexing, profiling, reporting and analytics | Rebuild indexes from source. Measure scans and aggregations on separate snapshots while live saves continue. Record memory, disk and tail latency. |
 
-Compare candidates against identical inputs and budgets. DuckDB, SQLite and
-PostgreSQL are historical comparison points. None is selected. A client crate
-or an optional protocol such as Quack does not establish engine capability.
-If no single engine passes, bring the specific tradeoff to Voice.
+Use embedded DuckDB for local data and behind a Rust service for hosted use. Run one
+owning process per writable file. Exercise [concurrent writers](https://duckdb.org/docs/current/connect/concurrency)
+on both separate and contested records. Commit the debit, credit and retry
+receipt in one transaction. Confirm that short writes remain responsive under
+load while analytical jobs read separate snapshots. Verify offline recovery
+on real Android and iOS devices as well as the desktop platforms.
+
+Qualify the Rust binding with a single native DuckDB build. Keep SQLite,
+PostgreSQL and SurrealDB as comparison references. A client crate or an
+optional protocol such as Quack does not establish engine capability.
+If a required workload fails, record its inputs and the measured shortfall.
+Bring the tradeoff to Voice before changing the backend or release scope.
 
 ### Glaze and world data
 
