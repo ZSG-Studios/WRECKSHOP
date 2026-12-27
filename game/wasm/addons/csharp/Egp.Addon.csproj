@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>enable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <ManagedSdkDirectory>../../runtimes/dotnet/sdk</ManagedSdkDirectory>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="addon.cs;FeatureChecks.cs" />
+    <Compile Include="$(ManagedSdkDirectory)/Bridge.cs" Link="Sdk/Bridge.cs" />
+    <ProjectReference Include="$(ManagedSdkDirectory)/Egp.Managed.Sdk.csproj" />
+    <ProjectReference Include="Gameplay/Egp.Gameplay.csproj" />
+  </ItemGroup>
+</Project>

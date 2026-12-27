@@ -18,9 +18,9 @@ WRECKSHOP is a multiplayer sandbox where creators build original games and commu
 
 ## EGP-Wasm execution model
 
-Use the [EGP-Wasm reference plan](../../EGP-Wasm/PLAN.md) and the [EGP technical specification](../../PLAN%20FOR%20RUST/source%20plan/EGP-Technical-Specification.md#2--public-abi-and-isolated-execution) as the baseline. Adapt the trusted host to Bevy while preserving the reference guest behavior.
+The [WRECKSHOP Wasm toolchain](wasm.md) adapts the EGP-Wasm movement example and ABI v2 to a Rust worker. All source required for the examples lives in this repository. The Bevy integration follows the same model.
 
 - Give each addon instance a private Wasmtime store, memory, and grants. Share verified compiled code where supported. Keep package identity, permissions, and resource budgets in the trusted broker.
-- Use one versioned C ABI for C, C++, C#, JavaScript, Luau, Rust, TypeScript, and Zig. Generate bindings that present the same behavior and errors in each language. Run interpreters and managed runtime code inside their Wasm guests.
+- Use one versioned C ABI for Rust, C, C++, Zig, Odin, C3, AssemblyScript, C#, Luau, JavaScript and TypeScript. Keep the language list in the [tooling catalog](../tools/addons/catalog.psd1). Run the interpreters and managed runtime inside their Wasm guests.
 - Read authorized Bevy ECS snapshots and submit bounded command batches through opaque handles. Validate a whole batch before the host applies it at the appropriate point in Bevy's schedule. The server owns shared state and connects committed changes to Rapier and Lightyear.
-- Start by running the unchanged EGP-Wasm movement fixture against the Bevy host. Compare successful moves, denied operations, stale handles, atomic rejection, worker recovery, and continued execution of another addon.
+- The worker checks movement replies, missing grants and invalid request fields. The next integration step is to route the same exchanges through the Bevy host, including stale handles, atomic batch rejection and recovery after a worker failure.

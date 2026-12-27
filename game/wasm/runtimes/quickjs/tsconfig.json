@@ -1,0 +1,15 @@
+{
+  "compilerOptions": {
+    "rootDir": "../../addons/typescript",
+    "target": "ES2020",
+    "lib": ["ES2020"],
+    "module": "ES2020",
+    "moduleDetection": "legacy",
+    "types": [],
+    "strict": true,
+    "noEmitOnError": true,
+    "removeComments": true,
+    "newLine": "lf"
+  },
+  "files": ["../../addons/typescript/addon.ts"]
+}

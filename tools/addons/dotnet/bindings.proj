@@ -1,0 +1,20 @@
+<Project>
+  <UsingTask TaskName="Microsoft.WebAssembly.Build.Tasks.Mono.ManagedToNativeGenerator"
+             AssemblyFile="$(SdkPack)/tasks/net/WasmAppBuilder.dll" />
+  <UsingTask TaskName="RuntimeConfigParserTask" AssemblyFile="$(SdkPack)/../Microsoft.NET.Runtime.MonoTargets.Sdk/tasks/net/MonoTargetsTasks.dll" />
+  <Target Name="Generate">
+    <WriteLinesToFile File="$(Out)/runtimeconfig.json" Overwrite="true"
+      Lines='{ "runtimeOptions": { "configProperties": { "System.Globalization.Invariant": true, "System.TimeZoneInfo.Invariant": true } } }' />
+    <RuntimeConfigParserTask RuntimeConfigFile="$(Out)/runtimeconfig.json" OutputFile="$(Out)/runtimeconfig.bin"
+      RuntimeConfigReservedProperties="RUNTIME_IDENTIFIER;APP_CONTEXT_BASE_DIRECTORY" />
+    <ItemGroup>
+      <Assembly Include="$(Runtime)/native/System.Private.CoreLib.dll;$(Runtime)/lib/net11.0/*.dll" />
+    </ItemGroup>
+    <ManagedToNativeGenerator Assemblies="@(Assembly)"
+      PInvokeModules="libSystem.Native;libSystem.IO.Compression.Native;libSystem.Globalization.Native"
+      PInvokeOutputPath="$(Out)/pinvoke-table.h"
+      InterpToNativeOutputPath="$(Out)/wasm_m2n_invoke.g.h"
+      CacheFilePath="$(Out)/m2n.cache"
+      TargetOS="wasi" IsLibraryMode="true" />
+  </Target>
+</Project>
