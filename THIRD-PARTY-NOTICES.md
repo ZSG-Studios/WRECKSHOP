@@ -45,7 +45,11 @@ WRECKSHOP has changed these upstream files.
   `replication/interpolation/src/archetypes.rs`,
   `replication/interpolation/src/timeline.rs`,
   `replication/prediction/src/archetypes.rs` and
-  `replication/prediction/src/correction.rs`.
+  `replication/prediction/src/correction.rs`. Also in `tests`: `Cargo.toml`,
+  `src/protocol.rs`, `src/stepper.rs`, `src/client_server/mod.rs`,
+  `src/client_server/input/mod.rs`,
+  `src/client_server/prediction/correction.rs` and
+  `src/host_server/input/mod.rs`.
 - `engine/bevy_replicon/src`: `server.rs`, `server/allow_disabling.rs`,
   `server/replication_query.rs` and `shared/message/server_event.rs`.
 - `engine/bevy_steamworks`: `Cargo.toml`.
