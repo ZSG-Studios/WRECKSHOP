@@ -61,8 +61,9 @@ function Invoke-InWorkspace([scriptblock] $Action, [switch] $TestAssets) {
             NUGET_PLUGINS_CACHE_PATH = "$data/cache/nuget/plugins"
             NUGET_SCRATCH = "$data/tmp"
         }
-        # Cargo and the cc crate read these before the pinned tools, flags and target.
-        $overrides = '^(RUSTC|RUSTFLAGS$|CARGO_ENCODED_RUSTFLAGS$|CARGO_BUILD_(RUST|TARGET)|CARGO_TARGET_X86|' +
+        # Build tools read these before the pinned tools, flags, headers, libraries and target.
+        $overrides = '^(RUSTC|RUSTFLAGS$|CPATH$|C(PLUS)?_INCLUDE_PATH$|STEAM_SDK_LOCATION$|' +
+            'CARGO_ENCODED_RUSTFLAGS$|CARGO_BUILD_(RUST|TARGET)|CARGO_TARGET_X86|' +
             '((HOST|TARGET)_)?(CC|CXX|AR|RANLIB|CFLAGS|CXXFLAGS|ARFLAGS|RANLIBFLAGS)(_|$))'
         foreach ($name in [Environment]::GetEnvironmentVariables().Keys -match $overrides) {
             if (!$environment.ContainsKey($name)) { $environment[$name] = $null }

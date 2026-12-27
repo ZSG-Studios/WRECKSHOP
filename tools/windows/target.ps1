@@ -64,6 +64,11 @@ function Get-ProgramFindings([string] $Path) {
         $file = [IO.Path]::GetFileName($Path)
         $imports = @(Get-ProgramImports $reader)
         foreach ($library in $imports) { if ($library -match $names.Libraries) { "program: $file imports $library" } }
+        # A dynamically linked build puts the engine in our own library beside the program.
+        foreach ($library in $imports -match '^bevy_dylib') {
+            $own = Join-Path (Split-Path -Parent $Path) $library
+            if (Test-Path -LiteralPath $own) { Get-ProgramFindings $own } else { "program: $file lacks $library beside it" }
+        }
         if (!($imports -match $names.Runtime)) { "program: $file does not import the Universal C Runtime" }
         # Address randomization, high-entropy addresses and no-execute.
         $flags = [int]$reader.PEHeaders.PEHeader.DllCharacteristics

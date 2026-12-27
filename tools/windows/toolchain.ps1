@@ -1,6 +1,5 @@
 # Import libraries, and installation and file records for every pinned tool.
 
-# Quoted flags stay out of Invoke-Compiler's own parameters.
 # Make lib<name>.a from the pinned Zig's own definition of that Windows library.
 function New-ImportLibrary([string] $Name, [string] $Destination) {
     $library = "$Destination/lib$Name.a"
@@ -9,6 +8,7 @@ function New-ImportLibrary([string] $Name, [string] $Destination) {
     $source = "$definitions/lib-common/$Name.def"
     if (!(Test-Path -LiteralPath $source)) {
         $source = "$data/tmp/$Name.def"
+        # Quoted flags stay out of Invoke-Compiler's own parameters.
         Invoke-Compiler "$($paths.zig)/zig.exe" cc --target=x86_64-windows-gnu '-E' '-P' -w -x c `
             -I "$definitions/def-include" "$definitions/lib-common/$Name.def.in" -o $source
     }

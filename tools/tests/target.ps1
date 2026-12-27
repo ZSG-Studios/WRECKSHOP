@@ -69,7 +69,8 @@ $runtime = 'KERNEL32.dll', 'api-ms-win-crt-runtime-l1-1-0.dll'
 $inherited = 'RUSTFLAGS', 'CARGO_ENCODED_RUSTFLAGS', 'RUSTC_WRAPPER', 'RUSTC_WORKSPACE_WRAPPER', 'CARGO_BUILD_TARGET',
     'CARGO_BUILD_RUSTFLAGS', 'CARGO_BUILD_RUSTC_WRAPPER', 'CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_RUSTFLAGS',
     'CC', 'CXX', 'AR', 'CFLAGS', 'CXXFLAGS', 'TARGET_CC', 'HOST_CC', 'CC_x86_64-pc-windows-gnullvm',
-    'CXX_x86_64-pc-windows-gnullvm', 'AR_x86_64-pc-windows-gnullvm'
+    'CXX_x86_64-pc-windows-gnullvm', 'AR_x86_64-pc-windows-gnullvm',
+    'CPATH', 'C_INCLUDE_PATH', 'CPLUS_INCLUDE_PATH', 'STEAM_SDK_LOCATION'
 $linker = 'CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER'
 
 $sourceCases = [ordered]@{
@@ -189,6 +190,15 @@ $sourceCases = [ordered]@{
         New-Program "$copy/a.exe" 0x8160 'KERNEL32.dll', 'msvcrt.dll'
         Assert-Findings (Get-ProgramFindings "$copy/a.exe") @(
             'program: a.exe imports msvcrt.dll', 'program: a.exe does not import the Universal C Runtime') }
+    'program-own-library' = { param($copy)
+        New-Program "$copy/a.exe" 0x8160 ($runtime + 'bevy_dylib.dll')
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") 'program: a.exe lacks bevy_dylib.dll beside it'
+        New-Program "$copy/bevy_dylib.dll" 0x8160 $runtime
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") @()
+        New-Program "$copy/bevy_dylib.dll" 0x8140 'KERNEL32.dll', 'msvcrt.dll'
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") @(
+            'program: bevy_dylib.dll imports msvcrt.dll', 'program: bevy_dylib.dll does not import the Universal C Runtime',
+            'program: bevy_dylib.dll has header flags 0x8140') }
     'program-microsoft-runtime' = { param($copy)
         New-Program "$copy/a.exe" 0x8160 ($runtime + 'MSVCR120.dll') 'VCRUNTIME140.dll'
         Assert-Findings (Get-ProgramFindings "$copy/a.exe") @(
