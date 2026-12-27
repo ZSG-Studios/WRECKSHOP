@@ -111,9 +111,16 @@
             'runtime::addon_host::tests::opened_catalog_answers_blank_from_itself'
             'runtime::addon_host::tests::unreadable_entries_are_refused_by_name'
         )
+        # game/runtime/addon-worker/tests/cli.rs
+        cli = @(
+            'a_failed_check_ends_the_worker_with_an_error'
+        )
         wreckshop_worker = @(
             'tests::accepts_an_empty_wasm_module'
             'tests::rejects_invalid_or_oversized_input'
+            'check::tests::the_command_runs_the_cases_for_a_direct_guest'
+            'check::tests::the_command_runs_the_cases_for_a_script_guest'
+            'check::tests::the_command_checks_the_managed_counters'
             'check::tests::direct_guests_cannot_import_host_functions'
             'check::tests::runtime_imports_are_limited_to_the_selected_profile'
             'check::tests::rejects_excess_memory_and_incomplete_exchange_buffers'

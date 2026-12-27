@@ -63,7 +63,8 @@ function Compare-AbiRun([hashtable] $Inventory, [object[]] $Guests, [string[]] $
     }
 
     # Exact names first, then every ID left in the suite needs a passing test.
-    $own = @{ IgnoredTests = $Inventory.IgnoredTests; UnitTests = @{ wreckshop_worker = $Inventory.UnitTests.wreckshop_worker } }
+    $own = @{ IgnoredTests = $Inventory.IgnoredTests; UnitTests = @{
+        wreckshop_worker = $Inventory.UnitTests.wreckshop_worker; cli = $Inventory.UnitTests.cli } }
     $tests = Compare-CargoTests $TestLines $own
     $Receipt.unitTests = $tests.Counts
     $Receipt.skipped = $tests.Skipped

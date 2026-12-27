@@ -41,7 +41,7 @@ function Invoke-Git([string] $Path) {
 # A copy whose launcher runs for real while Cargo and the version tools are stand-ins.
 function New-Launcher([string] $Copy) {
     $names = if ((Get-Inventory).UnitTests -is [hashtable]) { (Get-Inventory).UnitTests } else { @{} }
-    $lines = foreach ($binary in 'wreckshop', 'wreckshop_worker') {
+    $lines = foreach ($binary in 'wreckshop', 'wreckshop_worker', 'cli') {
         "     Running unittests main.rs (.data\build\debug\deps\$binary-0123456789abcdef.exe)"
         "running $($names[$binary].Count) tests"
         foreach ($name in $names[$binary]) { "test $name ... ok" }
@@ -99,7 +99,7 @@ function Assert-TestRun([string] $Copy, [string] $Old, [string[]] $New, [string]
 function Add-ToWorkerBlock([string] $Copy, [string] $Line) {
     $last = 'test check::tests::separate_stores_do_not_share_memory_or_fuel ... ok'
     Edit-WorkerBlock $Copy $last "$last`n$Line"
-    Edit-WorkerBlock $Copy 'running 63 tests' 'running 64 tests'
+    Edit-WorkerBlock $Copy 'running 66 tests' 'running 67 tests'
 }
 
 # Binaries can share a count line: "6 passed;" is also the end of "16 passed;".
@@ -121,7 +121,7 @@ function Format-Run($Run) {
 function New-AbiLauncher([string] $Copy) {
     New-Launcher $Copy
     $text = Get-Content -LiteralPath "$Copy/tools/stub-test.txt" -Raw
-    Set-Content -LiteralPath "$Copy/tools/stub-test.txt" -Value $text.Substring($text.LastIndexOf('     Running ')) -NoNewline
+    Set-Content -LiteralPath "$Copy/tools/stub-test.txt" -Value $text.Substring($text.IndexOf('     Running unittests main.rs (.data\build\debug\deps\wreckshop_worker-')) -NoNewline
     [void][IO.Directory]::CreateDirectory("$Copy/tools/stub-guests")
     $wire = @(1..16 | ForEach-Object { "V$_" }) + @(1..35 | ForEach-Object { "R$_" })
     foreach ($package in (Get-Inventory).Packages | Where-Object State -eq 'current') {
@@ -318,14 +318,14 @@ $cases = [ordered]@{
     'test-ignored-extra' = { param($copy)
         New-Launcher $copy
         Add-ToWorkerBlock $copy 'test tests::sneaky ... ignored'
-        Edit-WorkerBlock $copy '63 passed; 0 failed; 0 ignored' '63 passed; 0 failed; 1 ignored'
+        Edit-WorkerBlock $copy '66 passed; 0 failed; 0 ignored' '66 passed; 0 failed; 1 ignored'
         $run = Invoke-Launcher $copy 'workspace/test' 'test'
         if (!$run.Exit -or !"$($run.Receipt.error)".Contains('results: ignored case wreckshop_worker: tests::sneaky') -or
             $run.Receipt.skipped[0].reason -ne 'missing: Cargo printed no reason') { throw "passed or unexplained: $(Format-Run $run)" } }
     'test-should-panic-extra' = { param($copy)
         New-Launcher $copy
         Add-ToWorkerBlock $copy 'test tests::boom - should panic ... ok'
-        Edit-WorkerBlock $copy '63 passed;' '64 passed;'
+        Edit-WorkerBlock $copy '66 passed;' '67 passed;'
         $run = Invoke-Launcher $copy 'workspace/test' 'test'
         if (!$run.Exit -or !"$($run.Receipt.error)".Contains('results: unexpected case wreckshop_worker: tests::boom')) { throw $run.Output } }
     'test-doc-extra' = { param($copy)
@@ -341,11 +341,11 @@ $cases = [ordered]@{
         }
         New-Launcher $copy
         Add-ToWorkerBlock $copy 'test tests::same ... ok'
-        Edit-WorkerBlock $copy '63 passed;' '64 passed;'
+        Edit-WorkerBlock $copy '66 passed;' '67 passed;'
         $run = Invoke-Launcher $copy 'workspace/test' 'test'
         if (!$run.Exit -or !"$($run.Receipt.error)".Contains('results: missing case wreckshop: tests::same')) { throw $run.Output } }
     'test-total-mismatch' = { param($copy)
-        Assert-TestRun $copy '63 passed;' '64 passed;' 'results: wreckshop_worker lists 63 tests, Cargo announced 63 and totalled 64' }
+        Assert-TestRun $copy '66 passed;' '67 passed;' 'results: wreckshop_worker lists 66 tests, Cargo announced 66 and totalled 67' }
     'catalog-arguments' = { param($copy)
         New-Launcher $copy
         $run = Invoke-Launcher $copy 'workspace/test' 'test'
@@ -602,8 +602,8 @@ function Start-DiskSampler([string] $Path) {
         $gone = 'test check::faults::c6_a_looping_load_ends_on_its_own_budget ... ok'
         $stub = "$copy/tools/stub-test.txt"
         Set-Content -LiteralPath $stub -Value (@(Get-Content -LiteralPath $stub) -cne $gone)
-        Edit-File $stub 'running 63 tests' 'running 62 tests'
-        Edit-File $stub '63 passed;' '62 passed;'
+        Edit-File $stub 'running 66 tests' 'running 65 tests'
+        Edit-File $stub '66 passed;' '65 passed;'
         [void](Assert-AbiRun $copy 'results: missing case C6') }
     'abi-worker-case-extra' = { param($copy)
         Edit-File "$copy/tools/tests/expected.psd1" "'E4', 'K1')" "'E4')"
@@ -616,8 +616,8 @@ function Start-DiskSampler([string] $Path) {
         New-AbiLauncher $copy
         $stub = "$copy/tools/stub-test.txt"
         Set-Content -LiteralPath $stub -Value (@(Get-Content -LiteralPath $stub) -cne "test $gone ... ok")
-        Edit-File $stub 'running 63 tests' 'running 62 tests'
-        Edit-File $stub '63 passed;' '62 passed;'
+        Edit-File $stub 'running 66 tests' 'running 65 tests'
+        Edit-File $stub '66 passed;' '65 passed;'
         [void](Assert-AbiRun $copy 'results: missing case K1') }
 }
 
