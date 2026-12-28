@@ -11,16 +11,32 @@ name = "wreckshop"
 path = "main.rs"
 
 [features]
-dev-remote = ["bevy/bevy_remote"]
-dev-dynamic-linking = ["bevy/dynamic_linking"]
-steam = ["dep:bevy-steamworks"]
+default = ["client"]
+client = [
+    "bevy/default",
+    "bevy/free_camera",
+    "bevy/pan_camera",
+    "bevy/pan_orbit_camera",
+    "bevy/bevy_settings",
+    "bevy/bevy_solari",
+    "bevy_rapier2d/default",
+    "bevy_rapier3d/default",
+    "lightyear/client",
+]
+server = ["lightyear/server"]
+test-incompatible-client = ["client"]
+dev-remote = ["client", "bevy/bevy_remote"]
+dev-dynamic-linking = ["client", "bevy/dynamic_linking"]
+steam = ["client", "dep:bevy-steamworks"]
 
 [dependencies]
 bevy.workspace = true
 bevy_rapier2d.workspace = true
 bevy_rapier3d.workspace = true
+bevy_replicon = { version = "=0.45.11", default-features = false }
 lightyear.workspace = true
-serde = { version = "1", features = ["derive"] }
+serde.workspace = true
+sha2.workspace = true
 toml = "1.2.3"
 
 [target.'cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))'.dependencies]

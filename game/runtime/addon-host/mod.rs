@@ -35,9 +35,19 @@ pub struct Catalog {
 struct AddonPackage {
     folder: String,
     manifest: Addon,
+    requested: Vec<String>,
+}
+
+#[derive(serde::Deserialize)]
+struct ServerProfile {
+    #[serde(flatten)]
+    module: ModuleProfile,
+    #[serde(default)]
+    requests: Vec<String>,
 }
 
 struct ExperiencePackage {
+    folder: String,
     manifest: Experience,
     mode: GameMode,
     client: RealmProfile,
@@ -69,6 +79,7 @@ impl AddonPackage {
                 manifest.shared.escape_debug()
             ));
         }
+        let mut requested = Vec::new();
         for (realm, declared) in [("client", &manifest.client), ("server", &manifest.server)] {
             let file = format!("{realm}/profile.toml");
             if *declared != file {
@@ -77,7 +88,13 @@ impl AddonPackage {
                     declared.escape_debug()
                 ));
             }
-            let profile: ModuleProfile = sources.read(folder, &file)?;
+            let profile: ModuleProfile = if realm == "server" {
+                let server: ServerProfile = sources.read(folder, &file)?;
+                requested = server.requests;
+                server.module
+            } else {
+                sources.read(folder, &file)?
+            };
             check_realm(folder, realm, &profile.realm)?;
             if profile.module != SHARED_MODULE {
                 return Err(format!(
@@ -89,6 +106,7 @@ impl AddonPackage {
         Ok(Self {
             folder: folder.to_owned(),
             manifest,
+            requested,
         })
     }
 }
@@ -101,6 +119,7 @@ impl ExperiencePackage {
             Ok(profile)
         };
         Ok(Self {
+            folder: folder.to_owned(),
             manifest: sources.read(folder, "experience.toml")?,
             mode: sources.read(folder, "shared/profile.toml")?,
             client: profile("client")?,
@@ -175,6 +194,19 @@ impl Catalog {
             return Err(format!("duplicate package ID {id}"));
         }
         Ok(id.to_owned())
+    }
+
+    /// Return the same definition used by select, including its actual project folder.
+    pub(super) fn experience_definition(&self, id: &str) -> Option<(&str, &Experience)> {
+        self.experiences
+            .get(id)
+            .map(|p| (p.folder.as_str(), &p.manifest))
+    }
+
+    pub(super) fn addon_definition(&self, id: &str) -> Option<(&str, &Addon, &[String])> {
+        self.addons
+            .get(id)
+            .map(|p| (p.folder.as_str(), &p.manifest, p.requested.as_slice()))
     }
 
     /// Validates one experience. Nothing replaces a missing or unknown choice.
@@ -268,7 +300,9 @@ impl Catalog {
         if id == BLANK || self.experiences.contains_key(id) {
             return self.describe_experience(id);
         }
-        let AddonPackage { folder, manifest } = self
+        let AddonPackage {
+            folder, manifest, ..
+        } = self
             .addons
             .get(id)
             .ok_or_else(|| format!("unknown builtin: {id}"))?;

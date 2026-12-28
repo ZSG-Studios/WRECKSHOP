@@ -36,6 +36,7 @@ function Compare-Manifest([string] $Root, [string] $Path, [hashtable] $Expected)
     foreach ($key in (@($actual.Keys) + @($Expected.Keys) | Sort-Object -Unique)) {
         if (!$actual.ContainsKey($key) -or !$Expected.ContainsKey($key) -or
             (@($actual[$key]) -join "`n") -cne (@($Expected[$key]) -join "`n") -or
+            @($actual[$key]).Count -ne @($Expected[$key]).Count -or
             ($actual[$key] -is [array]) -ne ($Expected[$key] -is [array])) {
             "inventory: mismatch ${Path}: $key"
         }
@@ -55,7 +56,16 @@ function Test-Package([string] $Root, [hashtable] $Record, [hashtable] $Inventor
         client = 'client/profile.toml'; server = 'server/profile.toml'
     }
     foreach ($realm in 'client', 'server') {
-        Compare-Manifest $Root "$path/$realm/profile.toml" @{ realm = $realm; module = $Record.Shared }
+        $profile = @{ realm = $realm; module = $Record.Shared }
+        if ($realm -ceq 'server' -and $Record.ContainsKey('ServerRequests')) {
+            $requests = $Record.ServerRequests
+            if ($requests -isnot [array] -or @($requests | Where-Object { $_ -isnot [string] }).Count) {
+                "inventory: ServerRequests must be a string array for $path"
+            } else {
+                $profile.requests = $requests
+            }
+        }
+        Compare-Manifest $Root "$path/$realm/profile.toml" $profile
     }
     $suiteFile = "$path/tests/validation.toml"
     try {
@@ -90,8 +100,17 @@ function Test-Experience([string] $Root, [hashtable] $Record) {
         Compare-Manifest $Root "$path/tests/validation.toml" @{ suite = $Record.Suite }
         $declared += 'tests/validation.toml'
     }
+    $files = @(Get-FolderFiles $Root $path)
+    if ($Record.ContainsKey('Documentation')) {
+        if ($Record.Documentation -isnot [string] -or $Record.Documentation -cne 'README.md') {
+            "inventory: Documentation must be README.md for $path"
+        } else {
+            $declared += 'README.md'
+            if ('README.md' -cnotin $files) { "inventory: missing input $path/README.md" }
+        }
+    }
     # Fixtures and expected output live below tests/<folder>/; everything else is declared.
-    foreach ($file in Get-FolderFiles $Root $path) {
+    foreach ($file in $files) {
         if ($file -cnotin $declared -and !($Record.Suite -and $file -cmatch '^tests/[^/]+/')) {
             "inventory: unexpected file $path/$file"
         }

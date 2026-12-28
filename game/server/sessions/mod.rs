@@ -1,8 +1,12 @@
 use bevy::prelude::*;
+#[cfg(feature = "server")]
 use lightyear::prelude::server::ServerPlugins;
 
+#[cfg(feature = "server")]
 pub fn networking(app: &mut App) {
-    app.add_plugins(ServerPlugins::default());
+    app.add_plugins(ServerPlugins {
+        tick_duration: crate::shared::networking::TICK_DURATION,
+    });
 }
 
 #[derive(States, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -27,3 +31,6 @@ pub fn lifecycle(app: &mut App) {
 fn spawn_session(mut commands: Commands) {
     commands.spawn((Session, DespawnOnExit(SessionState::Open)));
 }
+
+#[cfg(feature = "server")]
+pub(super) mod stop;

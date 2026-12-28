@@ -10356,8 +10356,10 @@ dependencies = [
  "bevy-steamworks",
  "bevy_rapier2d",
  "bevy_rapier3d",
+ "bevy_replicon",
  "lightyear",
  "serde",
+ "sha2 0.10.9",
  "toml",
 ]
 
@@ -10372,6 +10374,8 @@ dependencies = [
 name = "wreckshop-worker"
 version = "0.1.0"
 dependencies = [
+ "serde",
+ "sha2 0.10.9",
  "wasmtime",
  "wat",
 ]

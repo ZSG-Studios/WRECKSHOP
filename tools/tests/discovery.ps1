@@ -252,6 +252,12 @@ function Get-Snapshot([string] $Copy) {
 }
 
 $rust = 'addons/rust/movement'
+# Read fixture case declarations without running their scripts.
+function Read-Stage1FixtureCases([string] $Root, [string] $File, [string] $Pattern) {
+    $text = Get-Content -LiteralPath "$Root/tools/tests/multiplayer/$File" -Raw
+    [regex]::Matches($text, $Pattern) | ForEach-Object { $_.Groups[1].Value }
+}
+
 $cases = [ordered]@{
     'positive-control' = { param($copy, $inventory)
         Assert-Findings (Compare-Inventory $copy $inventory) @() }
@@ -796,6 +802,70 @@ function Start-DiskSampler([string] $Path) {
         New-AbiLauncher $copy
         Set-Content -LiteralPath "$copy/tools/stub-test-exit" -Value ''
         [void](Assert-AbiRun $copy 'results: cargo test exited with code 101') }
+    'stage1-role-commands-drift' = { param($copy, $inventory)
+        Edit-File "$copy/xmake.lua" 'role-graph, live-session,' 'role-graph,'
+        Edit-File "$copy/tools/wreckshop.ps1" "'play-server','role-graph'," "'play-server',"
+        Assert-Findings (Compare-Inventory $copy $inventory) @(
+            'inventory: mismatch xmake.lua: commands'
+            'inventory: mismatch tools/wreckshop.ps1: commands') }
+    'stage1-fixture-case-drift' = { param($copy, $inventory)
+        $graph = ($inventory.Suites | Where-Object Id -ceq 'live-role-graph-fixture').Cases
+        $graphPattern = "(?m)^    '([^']+)' = \{"
+        $fixtureSources = @(
+            @{ Id = 'live-role-graph-fixture'; File = 'graph-cases.ps1'; Pattern = $graphPattern }
+            @{ Id = 'live-observation-fixture'; File = 'compare-cases.ps1'; Pattern = "(?m)^(?:'PASS |    @\{ Id=')([^']+)'" }
+            @{ Id = 'live-normalizer-positive'; File = 'observations.ps1'; Pattern = "(?m)(?:^    Positive = @\(|\G,[ \t]*)'([^']+)'" }
+            @{ Id = 'live-normalizer-negative'; File = 'observations.ps1'; Pattern = "(?m)^    @\{ Name='([^']+)'" }
+            @{ Id = 'live-performance-fixture'; File = 'performance-cases.ps1'; Pattern = '(?m)^    (\w+) = @\(' }
+            @{ Id = 'live-impairment-fixture'; File = 'impairment-cases.ps1'; Pattern = "(?m)^(?:'PASS |    @\{ Id = ')([^']+)'" }
+            @{ Id = 'live-trace-positive'; File = 'trace-cases.ps1'; Pattern = "(?m)(?:Positive\s*=\s*@\(|\G,[ \t]*)'([^']+)'" }
+            @{ Id = 'live-trace-negative'; File = 'trace-cases.ps1'; Pattern = "(?m)^    @\{id='([^']+)'" }
+            @{ Id = 'live-rejoin-fixture'; File = 'rejoin-cases.ps1'; Pattern = '(?m)(?:^foreach \(\$proof in |\G,)''([^'']+)''' }
+            @{ Id = 'live-offline-fixtures'; File = 'runner-cases.ps1'; Pattern = '(?m)^    (\w+) = @\{' }
+        )
+        foreach ($source in $fixtureSources) {
+            $expected = ($inventory.Suites | Where-Object Id -ceq $source.Id).Cases
+            $actual = @(Read-Stage1FixtureCases $copy $source.File $source.Pattern)
+            $problems = @(Compare-Cases $expected $actual)
+            if ($problems) { throw "$($source.Id): $($problems -join ', ')" }
+        }
+        $replacement = $inventory.Suites | Where-Object Id -ceq 'live-replacement-fixture'
+        $replacementPass = "(?m)(?:^\s*Positive\s*=\s*@\(|\G,[ \t]*)'([^']+)'"
+        $replacementRefused = "(?m)^    @\{id='([^']+)'"
+        Assert-Findings (Compare-Cases $replacement.Pass @(Read-Stage1FixtureCases $copy 'replacement-cases.ps1' $replacementPass)) @()
+        Assert-Findings (Compare-Cases $replacement.Refused @(Read-Stage1FixtureCases $copy 'replacement-cases.ps1' $replacementRefused)) @()
+
+        $variants = $inventory.Suites | Where-Object Id -ceq 'live-variants-fixture'
+        $variantSource = Get-Content -LiteralPath "$copy/tools/tests/multiplayer/variants-cases.ps1" -Raw
+        $variantCases = [regex]::Matches($variantSource, "(?m)^    '([^']+)'\s*=\s*@\{Proof=[^\r\n]+")
+        $expectedRefusals = @($variantCases | Where-Object Value -cmatch '\bError\s*=')
+        $expectedPasses = @($variantCases | Where-Object Value -cnotmatch '\bError\s*=')
+        Assert-Findings (Compare-Cases $variants.Pass @($expectedPasses | ForEach-Object { $_.Groups[1].Value })) @()
+        Assert-Findings (Compare-Cases $variants.Refused @($expectedRefusals | ForEach-Object { $_.Groups[1].Value })) @()
+
+        $runner = Get-Content -LiteralPath "$copy/tools/tests/multiplayer/runner-cases.ps1" -Raw
+        $runnerRows = [regex]::Matches($runner, "(?m)^    (\w+) = @\{\s*File = '([^']+)'")
+        foreach ($entry in $runnerRows) {
+            $suite = $entry.Groups[1].Value
+            $file = $entry.Groups[2].Value
+            $expectedFile = $suite -ceq 'observations' ? 'observations.ps1' : "$suite-cases.ps1"
+            if ($file -cne $expectedFile) { throw "Offline fixture target $suite expected $expectedFile, found $file." }
+        }
+        $pinFixture = $inventory.Suites | Where-Object Id -ceq 'live-pin-fixture'
+        $pinRefusals = "(?m)^[ \t]*Assert-PinFailure '([^']+)'"
+        $pinVectors = "(?m)^    '([^']+)' = '[0-9A-F]{64}'"
+        Assert-Findings (Compare-Cases $pinFixture.RefusalFragments @(Read-Stage1FixtureCases $copy 'pins-cases.ps1' $pinRefusals)) @()
+        Assert-Findings (Compare-Cases $pinFixture.MovementVectors @(Read-Stage1FixtureCases $copy 'pins-cases.ps1' $pinVectors)) @()
+        $rejoin = $inventory.Suites | Where-Object Id -ceq 'live-rejoin-fixture'
+        $disproofs = @(Read-Stage1FixtureCases $copy 'rejoin-cases.ps1' "(?m)^    @\{Proof='([^']+)'; Expected=")
+        if ($disproofs.Count -ne $rejoin.DisproofCount -or @($disproofs | Where-Object { $_ -cnotin $rejoin.Cases }).Count) {
+            throw "Rejoin disproof declarations differ from the frozen inventory."
+        }
+
+        Edit-File "$copy/tools/tests/multiplayer/graph-cases.ps1" "'protocol-missing' = {" "'protocol-unexpected' = {"
+        Assert-Findings (Compare-Cases $graph @(Read-Stage1FixtureCases $copy 'graph-cases.ps1' $graphPattern)) @(
+            'results: missing case protocol-missing'
+            'results: unexpected case protocol-unexpected') }
 }
 
 $executed = @()

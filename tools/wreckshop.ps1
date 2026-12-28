@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('setup','doctor','list','build','test','addons','check','check-addon','website','layout','consumers','consumers-built','target','abi','world','startup','stale')]
+    [ValidateSet('setup','doctor','list','build','build-client','build-server','build-incompatible-client','play-client','play-server','role-graph','live-normalize','test','addons','check','check-addon','website','layout','consumers','consumers-built','target','abi','world','startup','stale')]
     [string] $Command = 'list',
     [Parameter(Position = 1)]
     [string] $Addon,
@@ -14,10 +14,116 @@ param(
     [int] $KeepRuns = 5,
     [ValidateLength(1,40)]
     [ValidatePattern('(?-i:\A[a-z0-9]+(?:-[a-z0-9]+)*\z)')]
-    [string] $RunLabel
+    [string] $RunLabel,
+    [string] $ServerAddress,
+    [string] $ConnectionFile,
+    [string] $Bind,
+    [string] $SessionDir,
+    [ValidateNotNullOrWhiteSpace()][string] $ValidationDirectory,
+    [ValidateNotNullOrWhiteSpace()][string] $LogDirectory,
+    [ValidateNotNullOrWhiteSpace()][string] $InterruptionReceiptFile,
+    [ValidateNotNullOrWhiteSpace()][string] $PeerExpiryReceiptFile
 )
 
 $ErrorActionPreference = 'Stop'
+$roleOptionCount = 0
+foreach ($name in 'ServerAddress', 'ConnectionFile', 'Bind', 'SessionDir') {
+    if ($PSBoundParameters.ContainsKey($name)) { $roleOptionCount++ }
+}
+if ($Command -eq 'live-normalize') {
+    if ($null -ne [Environment]::GetEnvironmentVariable('WRECKSHOP_VALIDATION_SLOT', 'Process')) {
+        throw 'live-normalize requires the primary workspace.'
+    }
+    if (!$ValidationDirectory -or !$LogDirectory -or
+        @($PSBoundParameters.Keys | Where-Object {
+            $_ -notin 'Command','ValidationDirectory','LogDirectory','InterruptionReceiptFile','PeerExpiryReceiptFile'
+        }).Count) {
+        throw 'Use live-normalize -ValidationDirectory <directory> -LogDirectory <directory> with optional independent receipt files.'
+    }
+    $validationInputs = @{
+        Launcher = Join-Path $ValidationDirectory 'launcher.json'
+        Receipt = Join-Path $ValidationDirectory 'result.json'
+        Plan = Join-Path $ValidationDirectory 'materialized-plan.json'
+    }
+    $traceInputs = @{
+        Expected = Import-PowerShellDataFile -LiteralPath "$PSScriptRoot/tests/multiplayer/expected.psd1"
+        LogDirectory = $LogDirectory
+    }
+    foreach ($name in $validationInputs.Keys) {
+        $traceInputs[$name] = Get-Content -LiteralPath $validationInputs[$name] -Raw | ConvertFrom-Json -AsHashtable
+    }
+    if ($traceInputs.Receipt.launcherSha256 -cne (Get-FileHash -LiteralPath $validationInputs.Launcher).Hash -or
+        $traceInputs.Launcher.materializedPlanSha256 -cne (Get-FileHash -LiteralPath $validationInputs.Plan).Hash -or
+        $traceInputs.Receipt.materializedPlanSha256 -cne $traceInputs.Launcher.materializedPlanSha256) {
+        throw 'Launcher and materialized plan must match the completed collection receipt.'
+    }
+    if ($InterruptionReceiptFile) {
+        $traceInputs.InterruptionReceipt = Get-Content -LiteralPath $InterruptionReceiptFile -Raw | ConvertFrom-Json -AsHashtable
+    }
+    if ($PeerExpiryReceiptFile) {
+        $traceInputs.PeerExpiryReceipt = Get-Content -LiteralPath $PeerExpiryReceiptFile -Raw | ConvertFrom-Json -AsHashtable
+    }
+    . "$PSScriptRoot/live/trace.ps1"
+    ConvertFrom-LiveTrace @traceInputs | ConvertTo-Json -Depth 32 -WarningAction Stop
+    return
+}
+if ($ValidationDirectory -or $LogDirectory -or $InterruptionReceiptFile -or $PeerExpiryReceiptFile) {
+    throw 'Live trace inputs require live-normalize.'
+}
+if ($Command -in 'build-client','build-server','build-incompatible-client','play-client','play-server','role-graph') {
+    if ($null -ne [Environment]::GetEnvironmentVariable('WRECKSHOP_VALIDATION_SLOT', 'Process')) {
+        throw 'Live role commands require the primary workspace build.'
+    }
+    if ($Language -or $Rebuild -or $Steam -or $PSBoundParameters.ContainsKey('KeepRuns') -or
+        $PSBoundParameters.ContainsKey('RunLabel')) {
+        throw "Unsupported option for $Command."
+    }
+    $role = if ($Command -like '*-client') { 'client' } else { 'server' }
+    $buildingRole = $Command -like 'build-*'
+    if ($buildingRole -or $Command -eq 'role-graph') {
+        if ($PSBoundParameters.ContainsKey('Addon') -or $roleOptionCount) {
+            throw "$Command accepts only -Offline."
+        }
+    } elseif ($Offline -or [string]::IsNullOrWhiteSpace($Addon) -or $roleOptionCount -ne 2 -or
+        ($role -eq 'client' -and ([string]::IsNullOrWhiteSpace($ServerAddress) -or [string]::IsNullOrWhiteSpace($ConnectionFile))) -or
+        ($role -eq 'server' -and ([string]::IsNullOrWhiteSpace($Bind) -or [string]::IsNullOrWhiteSpace($SessionDir)))) {
+        throw 'Use play-client <experience> -ServerAddress <address> -ConnectionFile <file> or play-server <experience> -Bind <address> -SessionDir <directory>.'
+    }
+    . "$PSScriptRoot/workspace.ps1"
+    Assert-ValidationMain
+    . "$PSScriptRoot/windows/toolchain.ps1"
+    . "$PSScriptRoot/live/roles.ps1"
+    if ($Command -eq 'build-incompatible-client') {
+        Invoke-IncompatibleLiveClientBuild
+        return
+    }
+    if ($Command -eq 'role-graph') {
+        . "$PSScriptRoot/live/graph.ps1"
+        Invoke-InWorkspace { Assert-LiveRoleTarget }
+        $serverGraph = @(Get-LiveRoleCargoTree -Role server -Target $pin.Target -Offline:$Offline)
+        $clientGraph = @(Get-LiveRoleCargoTree -Role client -Target $pin.Target -Offline:$Offline)
+        $result = Assert-LiveRoleGraphs $root $serverGraph $clientGraph
+        $rolePaths = Get-LiveRolePaths
+        [ordered]@{
+            target = $pin.Target
+            expectedImages = [ordered]@{ client = $rolePaths.Client; server = $rolePaths.Server }
+            server = $serverGraph
+            client = $clientGraph
+            clientControl = $result.ClientControl
+            typeOnly = $result.TypeOnly
+        } | ConvertTo-Json -Depth 4
+        return
+    }
+    if ($buildingRole) {
+        Invoke-LiveRoleBuild $role -Offline:$Offline
+        return
+    }
+    if ($role -eq 'client') { Invoke-LiveRolePlay $role $Addon $ServerAddress $ConnectionFile }
+    else { Invoke-LiveRolePlay $role $Addon $Bind $SessionDir }
+    exit $LASTEXITCODE
+}
+if ($roleOptionCount) { throw 'Live play options require play-client or play-server.' }
+
 if ($Command -in 'setup','doctor','list' -and
     ($PSBoundParameters.ContainsKey('KeepRuns') -or $PSBoundParameters.ContainsKey('RunLabel'))) {
     throw '-KeepRuns and -RunLabel apply to build, test, addons, check, check-addon, website, layout, consumers, consumers-built, target, abi, world or startup.'

@@ -1,0 +1,404 @@
+function Assert-LiveTime($Context) {
+    if ($Context.clock.Elapsed.TotalSeconds -ge $Context.timeoutSeconds) { throw 'Session deadline expired' }
+    foreach ($role in $Context.active.Keys) {
+        $child = $Context.active[$role]
+        if ($child.process.HasExited) { throw "$role exited early with code $($child.process.ExitCode)" }
+        foreach ($pump in $child.pumps) {
+            if ($pump.IsFaulted -or $pump.IsCanceled) { throw "$role log capture failed" }
+        }
+    }
+}
+
+function Read-LiveTick([string] $Line, [bool] $Authority) {
+    if ($Authority) {
+        if ($Line -cnotmatch '"kind":"laneCommit"') { return }
+        $row = ConvertFrom-Json -InputObject $Line -AsHashtable
+        if (($row.tick -isnot [long] -and $row.tick -isnot [int]) -or $row.tick -lt 0) {
+            throw 'Invalid observed authority tick'
+        }
+        if ($row.kind -cne 'laneCommit' -or $row.snapshotStatus -cne 'observed' -or !$row.snapshot) {
+            throw 'Authority observation lacks its canonical snapshot'
+        }
+        return @{ tick=[long]$row.tick; baseline=$false }
+    }
+    if ($Line -cmatch '\Aclient_observation local_us=[0-9]+ epoch=([0-9]+) tick=([0-9]+) body_id=[0-9]+ .+ baseline=(true|false)\z') {
+        @{ tick=[long]$Matches[2]; epoch=[long]$Matches[1]; baseline=$Matches[3] -ceq 'true' }
+    }
+}
+
+function Get-LiveHostTick($Context) {
+    if (!$Context.active.ContainsKey('Host')) { throw 'Host is unavailable for a live tick observation' }
+    $path = Join-Path $Context.paths.logs $Context.active.Host.record.authority
+    if (!(Test-Path -LiteralPath $path -PathType Leaf)) { return }
+    $lines = @(Get-Content -LiteralPath $path -Tail 64)
+    for ($index = $lines.Count - 1; $index -ge 0; $index--) {
+        # A producer may be in the middle of writing the final line.
+        if (!$lines[$index].EndsWith('}')) { continue }
+        $observation = Read-LiveTick $lines[$index] $true
+        if ($observation) { return $observation.tick }
+    }
+}
+
+function Read-LiveLogLines($Cursor) {
+    $buffer = [char[]]::new(8192)
+    $count = $Cursor.reader.Read($buffer, 0, $buffer.Length)
+    if (!$count) { return $false }
+    $lines = ($Cursor.pending + [string]::new($buffer, 0, $count)).Split([char]10)
+    $Cursor.pending = $lines[-1]
+    for ($index = 0; $index -lt $lines.Count - 1; $index++) {
+        $Cursor.queued.Enqueue($lines[$index].TrimEnd([char]13))
+    }
+    if ($Cursor.pending.Length -gt 65536) { throw 'Observation has an oversized unterminated line' }
+    $true
+}
+
+function Assert-LiveAuthorityIdentity($Header, $Context, $Record) {
+    if ($Header.kind -cne 'authorityCapture' -or $Header.schemaVersion -ne 1 -or
+        $Header.runId -ne $Context.identity -or $Header.sessionId -ne $Context.identity -or $Header.process -ne $Record.identity) {
+        throw 'Authority capture header does not match the observed host process'
+    }
+}
+
+function Get-LiveObservedAdmission($Admissions, $Epoch) {
+    $matches = @($Admissions | Where-Object epoch -EQ $Epoch)
+    if ($matches.Count -ne 1) { throw 'Peer retirement requires an unambiguous host admission for the client epoch' }
+    $entry = $matches[0]
+    foreach ($key in 'peer','epoch','player') {
+        if (($entry[$key] -isnot [long] -and $entry[$key] -isnot [int]) -or $entry[$key] -le 0) {
+            throw 'Peer retirement admission has an invalid identity'
+        }
+    }
+    $entry
+}
+
+function Confirm-LivePeerExpiry($Row, $First, $Old, $CrashTick, $Expiry, $Admissions) {
+    $admitted = Get-LiveObservedAdmission $Admissions $Old.baselineEpoch
+    $firstAdmission = Get-LiveObservedAdmission $Admissions $First.baselineEpoch
+    if (!$First.baselineEpoch -or !$Old.baselineEpoch -or $admitted.sequence -ge $Row.sequence -or
+        $firstAdmission.sequence -ge $admitted.sequence -or $admitted.player -ne $firstAdmission.player -or
+        $admitted.peer -eq $firstAdmission.peer) {
+        throw 'Peer retirement does not identify the separately admitted B attempt'
+    }
+    foreach ($key in 'peer','epoch','player','tick','timeoutSeconds','idleMilliseconds') {
+        if (($Row[$key] -isnot [long] -and $Row[$key] -isnot [int]) -or $Row[$key] -le 0) {
+            throw "Peer retirement has an invalid $key"
+        }
+    }
+    if ($Row.peer -ne $admitted.peer -or $Row.player -ne $admitted.player -or $Row.epoch -ne $admitted.epoch -or
+        $Row.kind -cne 'retiredPeer' -or $Row.reason -cne 'timeout' -or $Row.timeoutSeconds -ne $Expiry.TimeoutSeconds -or
+        $Row.idleMilliseconds -lt (1000 * $Expiry.TimeoutSeconds) -or $Row.tick -le $CrashTick -or $Row.tick -ge $Expiry.BeforeTick) {
+        throw 'Peer retirement does not prove the matching timeout after crash and before A takes control'
+    }
+    [ordered]@{
+        role=$Old.role; attempt=$Old.attempt; process=$Old.identity; firstEpoch=$First.baselineEpoch
+        peer=$admitted.peer; player=$admitted.player; epoch=$admitted.epoch
+        admissionSequence=$admitted.sequence; firstAdmissionSequence=$firstAdmission.sequence
+        sequence=$Row.sequence; tick=$Row.tick; timeoutSeconds=$Row.timeoutSeconds
+        idleMilliseconds=$Row.idleMilliseconds; reason=$Row.reason; beforeTick=$Expiry.BeforeTick
+        crashObservedTick=$CrashTick
+    }
+}
+
+function Wait-LivePeerExpiry($Context, $HostRecord, $Signal, [Diagnostics.Stopwatch] $Timer, [int] $Seconds) {
+    $expiry = $Signal.RequiresPeerExpiry
+    if ($Signal.SourceRole -cne 'Host' -or $expiry.Player -cne 'B' -or $expiry.ProcessRole -cne 'BClean' -or
+        $expiry.Attempt -ne 2 -or $expiry.TimeoutSeconds -ne 10 -or
+        !$expiry.BeforeTick -or $expiry.BeforeTick -ge $Signal.Tick) { throw 'Peer retirement selector differs from the materialized plan' }
+    $clients = @($Context.children | ForEach-Object { $_.record })
+    $first = @($clients | Where-Object role -CEQ 'B')
+    $old = @($clients | Where-Object role -CEQ $expiry.ProcessRole)
+    if ($first.Count -ne 1 -or $first[0].attempt -ne 1 -or !$first[0].baselineEpoch -or
+        $old.Count -ne 1 -or $old[0].attempt -ne $expiry.Attempt -or !$old[0].baselineEpoch -or
+        !$old[0].crashObservedTick -or $old[0].stopDiagnostics.verdict -cne 'crash-exit' -or
+        $Context.active.ContainsKey($expiry.ProcessRole)) { throw 'Peer retirement lacks the matching observed B crash' }
+    $path = Join-Path $Context.paths.logs $HostRecord.authority
+    $stream = [IO.File]::Open($path, 'Open', 'Read', 'ReadWrite')
+    $cursor = @{reader=[IO.StreamReader]::new($stream); pending=''; queued=[Collections.Generic.Queue[string]]::new()}
+    try {
+        $lineNumber = 0L
+        $admissions = [Collections.Generic.List[object]]::new()
+        while ($Timer.Elapsed.TotalSeconds -lt $Seconds) {
+            Assert-LiveTime $Context
+            $read = Read-LiveLogLines $cursor
+            while ($cursor.queued.Count) {
+                $lineNumber++
+                $row = ConvertFrom-Json -InputObject $cursor.queued.Dequeue() -AsHashtable
+                if ($lineNumber -eq 1) {
+                    Assert-LiveAuthorityIdentity $row $Context $HostRecord
+                    continue
+                }
+                if ($row.sequence -ne $lineNumber - 1) { throw 'Peer retirement authority sequence has a gap' }
+                switch -CaseSensitive ($row.kind) {
+                    admittedPeer { $admissions.Add($row) }
+                    retiredPeer {
+                        if ($row.epoch -ne $old[0].baselineEpoch) { continue }
+                        $proof = Confirm-LivePeerExpiry $row $first[0] $old[0] $old[0].crashObservedTick $expiry $admissions
+                        $latest = Get-LiveHostTick $Context
+                        if ($null -eq $latest -or $latest -ge $expiry.BeforeTick) {
+                            throw 'Peer retirement evidence arrived after the A take deadline'
+                        }
+                        return $proof
+                    }
+                    laneCommit {
+                        if ($row.tick -ge $expiry.BeforeTick) { throw 'Peer retirement missing before the A take deadline' }
+                    }
+                }
+            }
+            if (!$read) { Start-Sleep -Milliseconds 25 }
+        }
+        throw 'Peer retirement producer evidence is missing or timed out'
+    } finally { $cursor.reader.Dispose() }
+}
+
+function Wait-LiveSignal($Context, [string] $Name, $Signal, [int] $Seconds = 30) {
+    $role = $Signal.SourceRole
+    $child = $Context.active[$role]
+    if (!$child) { throw "Observation role is missing: $role" }
+    $log = switch -CaseSensitive ($Signal.Kind) {
+        HostReady { $child.record.log }
+        BlankMenuCamera { 'blank-observation.json' }
+        ConfirmedTick { if ($role -ceq 'Host') { $child.record.authority } else { $child.record.log } }
+        ConfirmedTickAfterPeerExpiry { $child.record.authority }
+        FirstBaseline { $child.record.log }
+        default { throw "Unknown observation kind for $Name" }
+    }
+    $blank = $Signal.Kind -ceq 'BlankMenuCamera'
+    $location = if ($blank) { $Context.paths.validation } else { $Context.paths.logs }
+    $path = Join-Path $location $log
+    $nextWorker = [TimeSpan]::Zero
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    $retirement = if ($Signal.Kind -ceq 'ConfirmedTickAfterPeerExpiry') {
+        Wait-LivePeerExpiry $Context $child.record $Signal $timer $Seconds
+    }
+    while ($timer.Elapsed.TotalSeconds -lt $Seconds) {
+        Assert-LiveTime $Context
+        if ($timer.Elapsed -ge $nextWorker) {
+            Find-LiveWorker $Context
+            $nextWorker = $timer.Elapsed.Add([TimeSpan]::FromSeconds(1))
+        }
+        if ($blank) {
+            if ([IO.File]::Exists($path)) {
+                $witness = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json -AsHashtable
+                if ($witness.runId -cne $Context.runId -or $witness.process -ne $child.record.identity -or
+                    $witness.menuObserved -isnot [bool] -or !$witness.menuObserved -or
+                    $witness.cameraObserved -isnot [bool] -or !$witness.cameraObserved -or !$witness.observer) {
+                    throw 'Blank menu/camera witness does not match this run and process'
+                }
+                $visual = Get-LiveVisualEvidence $Context $child
+                $frame = @($visual.frames | Where-Object name -CEQ 'blank.png')
+                if (!$visual.blankExtraction -or $frame.Count -ne 1 -or
+                    $witness.frameSha256 -cne $frame[0].sha256) {
+                    throw 'Blank witness needs the matching extraction and rendered frame digest'
+                }
+                $Context.phases.Add(@{
+                    signal=$Name; role=$role; attempt=$child.record.attempt; process=$child.record.identity
+                    evidence=$log; frameSha256=$frame[0].sha256
+                })
+                return
+            }
+        } else {
+            $cursor = $Context.cursors[$log]
+            if (!$cursor -and [IO.File]::Exists($path)) {
+                $stream = [IO.File]::Open($path, 'Open', 'Read', 'ReadWrite')
+                $cursor = @{reader=[IO.StreamReader]::new($stream); pending=''; queued=[Collections.Generic.Queue[string]]::new(); line=0}
+                $Context.cursors[$log] = $cursor
+                $child.cursors += $cursor
+            }
+            if ($cursor) {
+                $read = Read-LiveLogLines $cursor
+                while ($cursor.queued.Count) {
+                    $line = $cursor.queued.Dequeue()
+                    $cursor.line++
+                    $observation = $null
+                    if ($Signal.Kind -ceq 'HostReady') {
+                        if ($line -cne 'wreckshop server online') { continue }
+                    } else {
+                        $observation = Read-LiveTick $line ($role -ceq 'Host')
+                        if (!$observation) { continue }
+                        $limit = if ($Signal.Kind -ceq 'FirstBaseline') { $Signal.ByTick } else { $Signal.Tick }
+                        if ($observation.tick -gt $limit) { throw "Observation passed the permitted tick for $Name" }
+                        if ($Signal.Kind -ceq 'FirstBaseline') {
+                            if (!$observation.baseline) { continue }
+                            if (!$observation.epoch -or $child.record.baselineEpoch) { throw 'Invalid first baseline epoch' }
+                            $child.record.baselineEpoch = $observation.epoch
+                        } elseif ($observation.tick -ne $limit) { continue }
+                        if ($role -cne 'Host' -and $observation.epoch -ne $child.record.baselineEpoch) {
+                            throw 'Recipient observation changed epoch within an attempt'
+                        }
+                    }
+                    $phase = @{
+                        signal=$Name; role=$role; attempt=$child.record.attempt; process=$child.record.identity
+                        log=$log; line=$cursor.line; tick=$observation.tick; epoch=$observation.epoch
+                    }
+                    if ($retirement) { $phase.peerRetirement = $retirement }
+                    $Context.phases.Add($phase)
+                    return
+                }
+                if ($read) { continue }
+            }
+        }
+        Start-Sleep -Milliseconds 100
+    }
+    throw "Missing observed phase '$Name' for $role"
+}
+
+function Confirm-LiveStopTrace([string] $Role, [string] $Mode, $Epoch, [int] $ExitCode, [string[]] $Stdout, [string[]] $Errors) {
+    if ($Mode -ceq 'Crash') {
+        if (!$ExitCode -or $Stdout.Count -or $Errors.Count) { throw "$Role did not produce a distinct crash exit" }
+        return @{ verdict='crash-exit'; epoch=$Epoch }
+    }
+    if ($ExitCode -or $Errors.Count) { throw "$Role did not finish its ordinary stop" }
+    if ($Role -ceq 'Host') {
+        if (($Stdout -join '|') -cne 'host_stop phase=requested|host_stop phase=complete') {
+            throw 'Host requested/complete diagnostics missing or out of order'
+        }
+        return @{ verdict='host-complete' }
+    }
+    if ($Role -cin @('Blank','Incompatible')) {
+        if ($Stdout.Count -ne 1 -or $Stdout[0] -cne 'client_leave phase=local_exit scope=no_session epoch=none') {
+            throw "$Role local exit diagnostic missing or ambiguous"
+        }
+        $verdict = if ($Role -ceq 'Blank') { 'blank-local-exit' } else { 'protocol-local-exit' }
+        return @{ verdict=$verdict }
+    }
+    if (!$Epoch -or $Stdout.Count -ne 2 -or
+        $Stdout[0] -cnotmatch "\Aclient_leave phase=requested scope=local epoch=$Epoch tick=([0-9]+)\z") {
+        throw "$Role leave request does not match the observed epoch"
+    }
+    $tick = [long]$Matches[1]
+    if ($Stdout[1] -cne "client_leave phase=disconnected scope=local epoch=$Epoch") {
+        throw "$Role disconnect did not follow the matching leave request"
+    }
+    @{ verdict='client-local-disconnect'; epoch=$Epoch; requestedTick=$tick; hostRetirement='pending independent observation' }
+}
+
+function Get-LiveVisualEvidence($Context, $Child) {
+    $record = $Child.record
+    $extraction = 0
+    $blank = 0
+    $movement = 0
+    $readbacks = [Collections.Generic.List[object]]::new()
+    $extractedFrames = @{}
+    $number = 0
+    $logStream = [IO.File]::Open((Join-Path $Context.paths.logs $record.log), 'Open', 'Read', 'ReadWrite')
+    $reader = [IO.StreamReader]::new($logStream)
+    try {
+        while ($null -ne ($line = $reader.ReadLine())) {
+            $number++
+            if ($line -cmatch '\Aclient_render_extraction bevy_frame=([0-9]+) screen=(Blank|Movement|Waiting) ') {
+                $extraction++
+                $extractedFrames[$Matches[1]] = @{ screen=$Matches[2]; line=$number }
+                if ($Matches[2] -ceq 'Blank') { $blank++ }
+                if ($Matches[2] -ceq 'Movement') { $movement++ }
+            } elseif ($line -cmatch '\Aclient_frame_readback kind=(blank|movement|contact) screen=(Blank|Movement) bevy_frame=([0-9]+) confirmed_tick=(None|Some\([0-9]+\)) cue_id=(None|Some\([0-9]+\)) width=([1-9][0-9]*) height=([1-9][0-9]*) path=') {
+                $readbacks.Add(@{line=$number; name=$Matches[1]+'.png'; screen=$Matches[2]; frame=$Matches[3];
+                    tick=$Matches[4]; cue=$Matches[5]; width=[int]$Matches[6]; height=[int]$Matches[7]; text=$line})
+            }
+        }
+    } finally { $reader.Dispose() }
+    $frames = @(foreach ($name in 'blank.png','movement.png','contact.png') {
+        $path = Join-Path (Join-Path $Context.paths.testing $record.frameDirectory) $name
+        if (!(Test-Path -LiteralPath $path -PathType Leaf)) { continue }
+        # UI4 prints the successful output filename. Keep the matching log coordinate,
+        # not the full readback text or absolute local path in public-facing evidence.
+        $matching = @($readbacks | Where-Object {
+            $_.name -ceq $name -and $_.text -cmatch ('[/\\]' + [regex]::Escape($name) + '"$') -and
+                $extractedFrames[$_.frame].screen -ceq $_.screen
+        })
+        if ($matching.Count -ne 1) { continue }
+        $row = $matching[0]
+        @{name=$name; sha256=(Get-FileHash -LiteralPath $path).Hash; logLine=$row.line
+          extractionLine=$extractedFrames[$row.frame].line; frame=$row.frame; screen=$row.screen
+          tick=$row.tick; cue=$row.cue; width=$row.width; height=$row.height}
+    })
+    @{extraction=$extraction; blankExtraction=$blank; movementExtraction=$movement; frames=$frames}
+}
+
+function Confirm-LiveAuthorityEvidence($Context, $Record) {
+    $path = Join-Path $Context.paths.logs $Record.authority
+    $stream = [IO.StreamReader]::new($path)
+    try {
+        $header = ConvertFrom-Json -InputObject $stream.ReadLine() -AsHashtable
+        Assert-LiveAuthorityIdentity $header $Context $Record
+        $sequence = 0L
+        $end = $null
+        $admissions = [Collections.Generic.List[object]]::new()
+        $retirements = [Collections.Generic.List[object]]::new()
+        $lifecycle = [Collections.Generic.List[object]]::new()
+        $workerExchanges = [Collections.Generic.List[object]]::new()
+        $workerCommits = [Collections.Generic.List[object]]::new()
+        $fullWorkerEvidence = $Context.mode -eq 'Full'
+        if ($fullWorkerEvidence) {
+            $workerControls = @($Context.controls | Where-Object name -CEQ 'worker-interrupted')
+            $workerEnd = @($Context.phases | Where-Object signal -CEQ 'fresh-worker-control')
+        }
+        $earlyTicks = @{}
+        $earlyCommits = @{}
+        $movementCount = 0
+        if ($Context.mode -in @('EarlyMovement','Protocol')) {
+            foreach ($phase in $Context.phases) {
+                if ($phase.signal -cin @('a-baseline','a-exit','b-first-join')) { $earlyTicks[$phase.signal] = $phase.tick }
+            }
+            if ($earlyTicks.Count -ne 3) { throw 'Early movement lacks three observed recipient ticks' }
+        }
+        while ($null -ne ($line = $stream.ReadLine())) {
+            if ($end) { throw 'Authority capture continued after its footer' }
+            $row = ConvertFrom-Json -InputObject $line -AsHashtable
+            if ($row.kind -ceq 'end') { $end = $row }
+            else {
+                $sequence++
+                if ($row.sequence -ne $sequence) { throw 'Authority capture sequence contains a gap' }
+                if ($row.kind -ceq 'admittedPeer') { $admissions.Add($row) }
+                if ($row.kind -ceq 'retiredPeer') { $retirements.Add($row) }
+                if ($row.kind -cin @('workerReady','workerLost','workerShutdown')) { $lifecycle.Add($row) }
+                if ($fullWorkerEvidence) {
+                    if ($row.kind -cin @('worker','workerQualification')) { $workerExchanges.Add($row) }
+                    if ($row.kind -ceq 'laneCommit' -and $workerControls.Count -eq 1 -and $workerEnd.Count -eq 1 -and
+                        $row.tick -ge $workerControls[0].tick -and $row.tick -le $workerEnd[0].tick) { $workerCommits.Add($row) }
+                }
+                if ($earlyTicks.Count -and $row.kind -ceq 'laneCommit' -and $row.snapshotStatus -ceq 'observed') {
+                    if ($row.tick -in $earlyTicks.Values) {
+                        $key = [string]$row.tick
+                        if ($earlyCommits.ContainsKey($key)) { throw 'Early movement has a duplicate authority checkpoint' }
+                        $earlyCommits[$key] = $row
+                    }
+                    if ($row.tick -gt $earlyTicks['a-baseline'] -and $row.tick -le $earlyTicks['a-exit'] -and
+                        $row.requestId -gt 0 -and $row.beforeXMm -ne $row.afterXMm) { $movementCount++ }
+                }
+            }
+        }
+        if (!$end -or $end.complete -isnot [bool] -or !$end.complete -or !$sequence -or
+            $end.written -ne $sequence -or $end.attempted -ne $sequence -or $end.droppedRecords -ne 0 -or
+            $end.incompleteTicks -ne 0 -or $end.workerTelemetryDrops -ne 0 -or !$end.lastTick) {
+            throw 'Authority capture footer is missing or incomplete'
+        }
+        $Context.workerLifecycle = $lifecycle.ToArray()
+        if ($fullWorkerEvidence) {
+            $Context.workerAuthority = @{
+                log=$Record.authority; process=$Record.identity; pid=$Record.pid
+                exchanges=$workerExchanges.ToArray(); commits=$workerCommits.ToArray()
+            }
+        }
+        switch ($Context.mode) {
+            { $_ -in @('EarlyMovement','Protocol') } {
+                Set-LiveSessionAdmissions $Context $admissions @('A','B')
+                $Context.earlyAuthority = @{log=$Record.authority; commits=$earlyCommits; movementCount=$movementCount}
+            }
+            RejoinVariant { Confirm-LiveVariantAdmissions $Context $admissions }
+            default { Set-LiveObservedAdmissions $Context $admissions $retirements }
+        }
+        @{ lastTick=$end.lastTick; written=$sequence; droppedRecords=$end.droppedRecords }
+    } finally { $stream.Dispose() }
+}
+
+function Wait-LiveAnchorSource($Context) {
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while ($timer.Elapsed.TotalSeconds -lt 30) {
+        Assert-LiveTime $Context
+        Find-LiveWorker $Context
+        $tick = Get-LiveHostTick $Context
+        if ($null -ne $tick -and $Context.workers.Count) { return $tick }
+        Start-Sleep -Milliseconds 250
+    }
+    throw 'Missing real host tick or observed supervised worker'
+}

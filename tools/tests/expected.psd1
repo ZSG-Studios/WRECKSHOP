@@ -1,4 +1,4 @@
-# Expected inventory for N0-REG. Written by hand from the plan, never from discovery.
+# Expected inventory for N0-REG and the Stage 1 prerequisites. Written by hand from the plan, never from discovery.
 # A 'current' entry must be found exactly once. A 'pending' entry must be absent: flip
 # its State in the change that adds it. Testing & Validation writes, Tooling & Builds reviews.
 @{
@@ -14,10 +14,10 @@
     Excluded = 'engine/bevy', 'engine/bevy_replicon', 'engine/bevy_steamworks', 'engine/lightyear',
         'engine/rapier', 'engine/rapier/bindings/bevy_rapier', 'engine/wasmtime'
 
-    # Reference only until the Engine manifest split; no script reads Roles.
+    # Declared build roles. Live behavior and artifact evidence are tracked separately.
     Roles = @(
-        @{ Id = 'client'; State = 'pending'; Subject = 'game/platform/client' }
-        @{ Id = 'server'; State = 'pending'; Subject = 'game/platform/server' }
+        @{ Id = 'client'; State = 'current'; Subject = 'game/platform/client' }
+        @{ Id = 'server'; State = 'current'; Subject = 'game/platform/server' }
     )
 
     Languages = 'rust', 'c', 'cpp', 'zig', 'odin', 'c3', 'assemblyscript', 'csharp', 'luau'
@@ -30,7 +30,7 @@
     }
 
     Packages = @(
-        @{ Id = 'movement-rust'; Language = 'rust'; Path = 'addons/rust/movement'; Version = '0.1.0'; Shared = 'shared/src'; Suite = 'movement-abi-v2'; State = 'current'
+        @{ Id = 'movement-rust'; Language = 'rust'; Path = 'addons/rust/movement'; Version = '0.1.0'; Shared = 'shared/src'; Suite = 'movement-abi-v2'; State = 'current'; ServerRequests = @('movement','read_x','contact')
            Sources = @('addon.rs', 'bridge.rs') }
         @{ Id = 'movement-c'; Language = 'c'; Path = 'addons/c/movement'; Version = '0.1.0'; Shared = 'shared/src'; Suite = 'movement-abi-v2'; State = 'current'
            Sources = @('addon.c', 'bridge.c') }
@@ -52,7 +52,7 @@
     )
 
     Experiences = @(
-        @{ Id = 'movement'; Path = 'experiences/movement'; Version = '0.1.0'; GameMode = 'movement'; State = 'current'; SuitePending = 'LIVE-01'
+        @{ Id = 'movement'; Path = 'experiences/movement'; Version = '0.1.0'; GameMode = 'movement'; State = 'current'; SuitePending = 'LIVE-01'; Documentation = 'README.md'
            Addons = @('movement-rust'); Client = @('movement-rust'); Server = @('movement-rust') }
         @{ Id = 'blank'; Path = 'experiences/blank'; Version = '0.1.0'; GameMode = 'none'; State = 'current'; Check = 'CORE-00'
            Suite = 'startup'; Addons = @(); Client = @(); Server = @() }
@@ -65,7 +65,66 @@
         # One case per package: the shared worker fixture. Client and server execution is later.
         @{ Id = 'movement-abi-v2'; State = 'current'; Runner = 'worker'; Abi = 2; Cases = @('shared-worker-fixture') }
         # Negative controls run by 'layout' (tools/tests/discovery.ps1).
-        @{ Id = 'discovery'; State = 'current'; Runner = 'script'; Cases = @('positive-control', 'extra-member-undeclared', 'extra-member-declared', 'missing-member', 'package-moved-declared', 'package-moved-undeclared', 'second-suite-declared', 'second-suite-undeclared', 'unknown-suite', 'missing-suite', 'missing-source', 'omitted-language', 'duplicate-package', 'duplicate-case', 'unreadable-manifest', 'changed-experience', 'pending-member-early', 'pin-unknown', 'pin-renamed', 'line-endings-fixed', 'large-disk-use', 'failed-receipt-exit-code', 'nested-checkout', 'unknown-addon-cli', 'removed-language', 'member-single-quoted', 'member-path-dependency', 'member-renamed', 'empty-source', 'validation-extra-key', 'extra-source', 'extra-tests-file', 'duplicate-record', 'commands-drift', 'checks-drift', 'test-expected-run', 'test-listed-should-panic', 'test-ignored-extra', 'test-should-panic-extra', 'test-doc-extra', 'test-shared-name', 'test-total-mismatch', 'catalog-arguments', 'catalog-step-failure', 'receipt-missing-tool', 'check-missing-target', 'stale-report', 'diff-unicode-name', 'diff-git-failure', 'result-duplicate', 'result-missing', 'result-unexpected', 'result-none', 'changed-package-input', 'changed-shared-input', 'unrelated-change', 'runtime-key-refresh', 'unknown-package-language', 'layout-inputs-stale', 'stale-failed-receipt', 'catalog-nonzero-exit', 'abi-expected-run', 'abi-case-missing', 'abi-case-extra', 'abi-case-repeated', 'abi-case-reordered', 'abi-list-missing', 'abi-totals-changed', 'abi-guest-not-run', 'abi-guest-failed', 'abi-worker-case-missing', 'abi-worker-case-extra', 'abi-worker-control-only', 'abi-cargo-failed', 'stale-broken-receipt', 'receipt-replaced-whole', 'guest-timeout', 'experience-no-suite', 'experience-both-suites', 'abi-foreign-tests', 'abi-worker-block-missing', 'abi-package-missing', 'receipt-refused-toolchain', 'receipt-refused-abi', 'receipt-refused-startup', 'receipt-refused-world') }
+        @{ Id = 'discovery'; State = 'current'; Runner = 'script'; Cases = @('positive-control', 'extra-member-undeclared', 'extra-member-declared', 'missing-member', 'package-moved-declared', 'package-moved-undeclared', 'second-suite-declared', 'second-suite-undeclared', 'unknown-suite', 'missing-suite', 'missing-source', 'omitted-language', 'duplicate-package', 'duplicate-case', 'unreadable-manifest', 'changed-experience', 'pending-member-early', 'pin-unknown', 'pin-renamed', 'line-endings-fixed', 'large-disk-use', 'failed-receipt-exit-code', 'nested-checkout', 'unknown-addon-cli', 'removed-language', 'member-single-quoted', 'member-path-dependency', 'member-renamed', 'empty-source', 'validation-extra-key', 'extra-source', 'extra-tests-file', 'duplicate-record', 'commands-drift', 'checks-drift', 'test-expected-run', 'test-listed-should-panic', 'test-ignored-extra', 'test-should-panic-extra', 'test-doc-extra', 'test-shared-name', 'test-total-mismatch', 'catalog-arguments', 'catalog-step-failure', 'receipt-missing-tool', 'check-missing-target', 'stale-report', 'diff-unicode-name', 'diff-git-failure', 'result-duplicate', 'result-missing', 'result-unexpected', 'result-none', 'changed-package-input', 'changed-shared-input', 'unrelated-change', 'runtime-key-refresh', 'unknown-package-language', 'layout-inputs-stale', 'stale-failed-receipt', 'catalog-nonzero-exit', 'abi-expected-run', 'abi-case-missing', 'abi-case-extra', 'abi-case-repeated', 'abi-case-reordered', 'abi-list-missing', 'abi-totals-changed', 'abi-guest-not-run', 'abi-guest-failed', 'abi-worker-case-missing', 'abi-worker-case-extra', 'abi-worker-control-only', 'abi-cargo-failed', 'stale-broken-receipt', 'receipt-replaced-whole', 'guest-timeout', 'experience-no-suite', 'experience-both-suites', 'abi-foreign-tests', 'abi-worker-block-missing', 'abi-package-missing', 'receipt-refused-toolchain', 'receipt-refused-abi', 'receipt-refused-startup', 'receipt-refused-world', 'stage1-role-commands-drift', 'stage1-fixture-case-drift') }
+        # Stage 1 data fixtures. These do not qualify the live Windows session or either role artifact.
+        @{ Id = 'live-role-graph-fixture'; State = 'current'; Check = 'LIVE-01'; Runner = 'script'
+           Cases = @('graphs-and-type-only-origins', 'proc-macro-rows-and-origins', 'proc-macro-malformed-row', 'proc-macro-vendored-origin-refused', 'empty-graph', 'truncated-depth', 'forbidden-closure', 'client-control-missing',
+               'registry-bevy-refused', 'opposite-role-refused', 'missing-protocol-feature', 'protocol-match', 'protocol-mismatch', 'protocol-missing') }
+        @{ Id = 'live-observation-fixture'; State = 'current'; Check = 'LIVE-01'; Runner = 'script'
+           Cases = @('positive', 'missing', 'duplicate', 'wrong-tick', 'cross-session', 'wrong-body', 'wrong-epoch', 'reused-clean-process',
+               'aliased-clean-process', 'reused-process',
+               'hidden-position-leak', 'hidden-contact-cue', 'wrong-owner', 'partial-effect', 'rejoin-cue', 'repeat-contact',
+               'bad-number', 'loss', 'missing-loss-accounting', 'wrong-platform') }
+        @{ Id = 'live-normalizer-positive'; State = 'current'; Check = 'LIVE-01'; Runner = 'script'
+           Cases = @('matched-process-attempts', 'preserve-recipient-disagreement') }
+        @{ Id = 'live-normalizer-negative'; State = 'current'; Check = 'LIVE-01'; Runner = 'script'
+           Cases = @('missing-recipient', 'duplicate-recipient', 'wrong-tick', 'missing-cues', 'dropped', 'different-run',
+               'wrong-worker-tick', 'missing-worker', 'wrong-crash-process', 'wrong-clean-process', 'wrong-clean-epoch',
+               'reused-clean-process', 'missing-clean-trace', 'different-host-row-session') }
+        @{ Id = 'live-performance-fixture'; State = 'current'; Check = 'LIVE-01'; Runner = 'script'
+           Cases = @('baseline', 'noFooter', 'writerGap', 'hiddenGap', 'wrongProcess', 'duplicateFrame',
+               'withheldPresentation', 'insufficientInput', 'latencyMiss', 'wrongExtent', 'debt', 'slowAuthority', 'headroomMiss',
+               'oneSecond', 'exactly99', 'below99', 'unreviewed', 'shortWindow') }
+        # Seeded gameplay fixture only. Full transport impairment remains under R4.
+        @{ Id = 'live-impairment-fixture'; State = 'current'; Check = 'LIVE-01'; Runner = 'script'
+           Cases = @('identity', 'delay', 'loss', 'jitter', 'duplicate', 'reorder', 'combined', 'all-lost',
+               'repeat-and-loss-ledger', 'consumer-delivery', 'empty', 'duplicate-input-id', 'invalid-input-id',
+               'invalid-seed', 'invalid-threshold', 'negative-delay') }
+        @{ Id = 'live-trace-positive'; State = 'current'; Check = 'LIVE-01'; Runner = 'script'
+           Cases = @('disconnect-and-sparse-worker-restart', 'independent-disagreement-preserved',
+               'baseline-replay-remains-visible', 'bounded-interruption-prefix-and-fresh-commit',
+               'launcher-and-sidecar-without-legacy-receipt', 'native-validator-copies-and-unchanged-state') }
+        @{ Id = 'live-trace-negative'; State = 'current'; Check = 'LIVE-01'; Runner = 'script'
+           Cases = @('incomplete-collection', 'wrong-client-attempt', 'missing-worker-footer', 'wrong-worker-pid',
+               'wrong-worker-tick', 'missing-launcher-interruption-receipt', 'wrong-interrupted-child-exit', 'uncommitted-prefix',
+               'unproven-prefix-gap', 'missing-fresh-commit', 'missing-complete-host-stop', 'missing-view-observation',
+               'missing-peer-expiry', 'missing-qualification-row', 'refused-already-exited', 'qualification-wrong-requested-incarnation',
+               'qualification-unrelated-tick', 'qualification-wrong-exit', 'unrelated-qualification-in-normal-run', 'launcher-recovery-cites-unrelated-row',
+               'native-validator-arming-only', 'native-control-receipt-scope', 'native-control-receipt-host', 'native-validator-unproven-result',
+               'native-validator-unrelated-request', 'native-validator-duplicate', 'native-validator-authority-change', 'native-validator-recipient-change') }
+        # Pin and rejoin scripts report aggregate results. These fields freeze their source declarations.
+        @{ Id = 'live-pin-fixture'; State = 'current'; Check = 'LIVE-01'; Runner = 'script'
+           RefusalFragments = @('Incomplete NUL-delimited', 'Missing, conflicted or unsupported', 'Cannot find path',
+               'differ from the reviewed source capture', 'differs from the reviewed protocol SHA-256', 'requires verified stage files', 'Schema',
+               'Staged input differs', 'changed after verification',
+               'Built client artifact differs', 'Staged input differs', 'Unexpected staged contents')
+           MovementVectors = @('experiences/movement/experience.toml', 'experiences/movement/shared/profile.toml',
+               'experiences/movement/client/profile.toml', 'experiences/movement/server/profile.toml',
+               'addons/rust/movement/addon.toml', 'addons/rust/movement/client/profile.toml',
+               'addons/rust/movement/server/profile.toml', '.data/exports/addons/rust/movement/addon.wasm') }
+        @{ Id = 'live-rejoin-fixture'; State = 'current'; Check = 'LIVE-01'; Runner = 'script'
+           Cases = @('crash-rejoin-inside-timeout', 'concurrent-same-player'); DisproofCount = 14 }
+        # Standalone fixtures outside the eight-suite aggregate.
+        @{ Id = 'live-replacement-fixture'; State = 'current'; Check = 'LIVE-01'; Runner = 'script'
+           Pass = @('concurrent-matched-observations', 'readback-before-complete-authority-row', 'immediate-replacement-after-append')
+           Refused = @('client-process-mismatch', 'host-session-mismatch', 'unrelated-readback-frame', 'replacement-epoch-mismatch',
+               'deadline-equality', 'before-retirement', 'wrong-player', 'timeout-is-not-replacement', 'dropped-authority-row',
+               'unqualified-authority-footer') }
+        @{ Id = 'live-variants-fixture'; State = 'current'; Check = 'LIVE-01'; Runner = 'script'
+           Pass = @('immediate-after-crash', 'concurrent-original-exits', 'concurrent-original-cleans')
+           Refused = @('late-presentation', 'expired-replacement', 'missing-producer', 'wrong-presentation-process', 'wrong-registry-pin') }
+        @{ Id = 'live-offline-fixtures'; State = 'current'; Check = 'LIVE-01'; Runner = 'script'
+           Cases = @('graph', 'compare', 'observations', 'trace', 'performance', 'impairment', 'pins', 'rejoin') }
         # S0-4, tools/tests/target.ps1. The first suite needs no toolchain, the second a finished build.
         @{ Id = 'target-source'; State = 'current'; Runner = 'script'; Cases = @('source-names', 'gnu-linker-table', 'linker-arguments', 'linker-no-stack', 'linker-other-stack', 'linker-reads-environment', 'linker-flags-commented', 'gnu-pin', 'gnu-variable', 'unused-exception', 'leftover-install', 'gnu-graph', 'record-intact', 'record-other-pins', 'record-missing-folder', 'record-changed-byte', 'record-deleted-file', 'record-extra-script', 'record-extra-metadata', 'record-hidden-file', 'record-link', 'install-replaces-unrecorded', 'install-keeps-old-on-failure', 'inherited-settings', 'cargo-config-worktree', 'cargo-config-edited', 'cargo-config-uncommitted', 'cargo-config-above', 'cargo-config-home', 'cargo-config-own', 'cargo-config-clone', 'cargo-config-stops-cargo', 'cargo-arguments-unchanged', 'notices-starts-cargo-guarded', 'module-replaced', 'archive-outside-settings', 'csharp-outside-files', 'program-intact', 'program-no-high-entropy', 'program-no-randomization', 'program-no-execute-lost', 'program-other-stack', 'program-gnu-runtime', 'program-stale-gnu-build', 'program-own-library', 'program-microsoft-runtime', 'compile-recorded', 'compile-unrecorded', 'compile-other-pins', 'compile-changed-compiler', 'compile-linked-toolchain', 'compile-changed-wrapper', 'compile-guest-unrecorded', 'result-names-gnu', 'plan-names-gnu', 'cargo-config-argument', 'compile-changed-linker', 'compile-linked-linker', 'result-code-names-gnu', 'cargo-rest-of-line', 'planted-git', 'planted-git-by-name', 'git-in-shared-folder', 'rust-starts-listed', 'rust-start-planted', 'version-refused-toolchain', 'git-missing', 'engine-names-no-commit', 'program-missing-steam', 'program-libraries-beside', 'program-unknown-library', 'program-windows-name-beside', 'program-unusable-library', 'program-imports-outside-file',
                 'program-imports-without-size', 'program-imports-high-address', 'program-library-replaced', 'program-library-overwritten',
@@ -91,13 +150,52 @@
 
     # xmake's command list and the launcher's ValidateSet, compared by 'layout'.
     Commands = @{
-        Xmake = 'setup', 'doctor', 'list', 'build', 'test', 'run', 'catalog', 'addons', 'check', 'check-addon', 'prepare-csharp', 'test-validation-lifecycle',
+        Xmake = 'setup', 'doctor', 'list', 'build', 'build-client', 'build-server', 'build-incompatible-client', 'play-client', 'play-server', 'role-graph', 'live-session',
+            'live-stage', 'live-pin-snapshot', 'live-pin-verify', 'live-project-identity', 'live-pin-capture',
+            'live-normalize', 'live-compare', 'live-performance', 'live-frames',
+            'test-live-graph', 'test-live-compare', 'test-live-observations', 'test-live-performance',
+            'test-live-impairment', 'test-live-pins', 'test-live-rejoin', 'test-live-replacement', 'test-live-variants', 'test-live-trace', 'test-live-fixtures',
+            'test', 'run', 'catalog', 'addons', 'check', 'check-addon', 'prepare-csharp', 'test-validation-lifecycle',
             'website', 'layout', 'consumers', 'consumers-built', 'abi', 'target', 'world', 'startup', 'run-history', 'upstream', 'stale'
-        Launcher = 'setup', 'doctor', 'list', 'build', 'test', 'addons', 'check', 'check-addon', 'website',
+        XmakeLinux = 'setup', 'doctor', 'role-graph', 'build-server', 'build-worker', 'test-server', 'test-worker', 'test-world',
+            'check-rust-worker', 'startup-blank'
+        Launcher = 'setup', 'doctor', 'list', 'build', 'build-client', 'build-server', 'build-incompatible-client', 'play-client', 'play-server', 'role-graph', 'live-normalize', 'test', 'addons', 'check', 'check-addon', 'website',
             'layout', 'consumers', 'consumers-built', 'abi', 'target', 'world', 'startup', 'stale'
     }
 
-    # Keyed by the test binary Cargo names; a repeated name must run that many times.
+    LiveSessionModes = @('Full', 'EarlyMovement', 'RejoinVariant', 'Protocol')
+
+    # EN3 cases under the server feature. The default Cargo inventory below omits this module.
+    ServerSessionUnitTests = @(
+        'server::sessions::stop::tests::cold_host_stays_idle_without_live_installation'
+        'server::sessions::stop::tests::headless_host_catches_up_without_losing_ticks_and_closes_once'
+        'server::sessions::stop::tests::operator_stop_requires_closed_session_transport_and_clean_worker'
+    )
+
+    # Server-only authority case names for inventory. Daybreak owns their execution and verdicts.
+    ServerAuthorityUnitTests = @(
+        'server::authority::tests::all_eight_grants_mask_inputs_and_validate_replies'
+        'server::authority::tests::mask_five_matches_independent_v9_wire_positions'
+        'server::authority::tests::every_bad_reply_word_is_atomic'
+        'server::authority::tests::duplicate_commit_and_second_prepare_do_not_repeat_movement'
+        'server::authority::tests::revocation_between_prepare_and_decide_discards_reply'
+        'server::authority::tests::late_reply_and_worker_restart_do_not_commit'
+        'server::authority::tests::grants_missing_denied_unknown_refused_addition_waits_for_collect'
+        'server::authority::tests::input_window_delivery_and_changed_duplicates_refuse'
+        'server::authority::tests::control_is_stable_order_and_missing_movement_is_neutral'
+        'server::authority::tests::bounded_queue_and_counter_overflow_fail_closed'
+        'server::authority::tests::disconnect_invalidates_pending_and_control'
+        'server::authority::tests::package_request_is_a_ceiling_on_policy_restoration'
+        'server::authority::tests::wrong_reply_envelope_cannot_cancel_valid_pending_work'
+        'server::authority::tests::rejoin_preserves_player_and_retires_old_input_epoch'
+        'server::authority::tests::protocol_approval_requires_matching_nonzero_identity_and_schema'
+        'server::authority::tests::installer_never_infers_package_requests_from_policy'
+        'server::authority::tests::duplicate_still_requires_the_declared_delivery_channel'
+        'server::authority::tests::worker_generation_renewal_preserves_network_epoch_and_rejects_old_reply'
+        'server::authority::tests::staged_motion_and_counter_plan_rejects_second_part_without_partial_commit'
+    )
+
+    # Keyed by the default test binary Cargo names; a repeated name must run that many times.
     # Names come from source, not from the plan. Compare them with the N0 report.
     UnitTests = @{
         wreckshop_dotnet_pack = @(
@@ -135,6 +233,22 @@
             'tests::refuses_an_argument_that_is_not_unicode'
         )
         wreckshop = @(
+            'runtime::bindings::live::tests::wire_vectors'
+            'runtime::bindings::live::tests::split_and_join'
+            'runtime::bindings::live::tests::invalid_frames'
+            'runtime::bindings::live::tests::session_order'
+            'runtime::bindings::live::tests::correlation_and_expiry'
+            'runtime::bindings::live::tests::movement_session_vectors'
+            'runtime::bindings::live::tests::movement_session_stream_boundaries'
+            'shared::diagnostics::tests::paired_stall_records_and_reconciles_tick_debt'
+            'shared::diagnostics::tests::stalled_writer_reports_lost_range_without_changing_outcomes'
+            'shared::physics::lane::tests::lane_and_rapier_use_the_expected_sixty_hertz_period'
+            'shared::physics::lane::tests::unregistered_rapier_buffers_retain_all_ten_thousand_crossings'
+            'shared::physics::lane::tests::registered_rapier_buffers_release_all_ten_thousand_crossings'
+            'shared::physics::lane::tests::disabling_the_kinematic_static_pair_prevents_both_edges'
+            'shared::physics::lane::tests::restoring_an_overlap_suppresses_entry_but_preserves_exit'
+            'shared::physics::lane::tests::accepted_directions_are_single_steps_clamped_at_both_ends'
+            'shared::physics::lane::tests::message_maintenance_clears_each_buffer_in_both_dimensions'
             'tests::physics_and_network_plugins_update_without_a_window_or_connection'
             'runtime::addon_host::tests::distinct_realms_cover_only_declared_and_available_addons'
             'runtime::addon_host::tests::movement_resolves_both_realms_and_all_language_variants'
@@ -147,6 +261,8 @@
             'runtime::addon_host::tests::inconsistent_packages_are_refused_by_name'
             'runtime::addon_host::tests::definition_files_stop_at_the_size_limit'
             'runtime::addon_host::tests::links_below_the_package_root_are_refused'
+            'runtime::addon_host::tests::live_project_selects_only_requested_export'
+            'runtime::addon_host::tests::live_project_requires_both_realms_and_exact_rust_dependency'
             'runtime::addon_host::tests::definition_reads_stop_one_byte_past_the_limit'
             'runtime::addon_host::tests::ids_and_values_cannot_forge_output_lines'
             'runtime::addon_host::tests::opened_catalog_answers_blank_from_itself'
@@ -167,6 +283,13 @@
             'a_failed_check_ends_the_worker_with_an_error'
         )
         wreckshop_worker = @(
+            'bindings::live::tests::wire_vectors'
+            'bindings::live::tests::split_and_join'
+            'bindings::live::tests::invalid_frames'
+            'bindings::live::tests::session_order'
+            'bindings::live::tests::correlation_and_expiry'
+            'bindings::live::tests::movement_session_vectors'
+            'bindings::live::tests::movement_session_stream_boundaries'
             'tests::accepts_an_empty_wasm_module'
             'tests::rejects_invalid_or_oversized_input'
             'check::tests::the_command_runs_the_cases_for_a_direct_guest'
@@ -287,6 +410,7 @@
         @{ Id = 'game/runtime/addon-worker/abi';   State = 'current'; Check = '0B-REF' }
         @{ Id = 'game/platform/client';            State = 'pending' }
         @{ Id = 'game/platform/server';            State = 'pending' }
+        @{ Id = 'experiences/movement/multiplayer'; State = 'current'; Check = 'LIVE-01' }
     )
 
     # Required files that must exist and hold content.
@@ -297,7 +421,7 @@
         'website/astro.config.mjs', 'website/src/content.config.ts', 'website/package-lock.json',
         'game/main.rs', 'game/client/mod.rs', 'game/shared/mod.rs', 'game/server/mod.rs',
         'game/runtime/mod.rs', 'game/runtime/addon-host/mod.rs', 'game/runtime/bindings/mod.rs',
-        'game/runtime/startup.rs', 'game/server/sessions/mod.rs', 'experiences/blank/tests/expected/startup.txt',
+        'game/runtime/launch/mod.rs', 'game/runtime/startup.rs', 'game/server/sessions/mod.rs', 'experiences/blank/tests/expected/startup.txt',
         'game/runtime/addon-worker/src/main.rs', 'game/runtime/addon-worker/src/check.rs',
         'sdk/abi/abi.h', 'sdk/languages/csharp/Bridge.cs', 'sdk/languages/csharp/Tick.cs',
         'sdk/languages/csharp/Wreck.Managed.Sdk.csproj', 'sdk/runtimes/dotnet/reactor.c',
@@ -307,7 +431,18 @@
         'tools/discovery.ps1', 'tools/runs.ps1', 'tools/retention.ps1', 'tools/tests/discovery.ps1', 'tools/tests/abi.ps1',
         'tools/tests/target.ps1', 'tools/windows/target.ps1', 'tools/windows/toolchain.ps1',
         'tools/tests/world.ps1', 'game/shared/world/tests/expected/world.txt',
-        'tools/tests/startup.ps1', 'tools/tests/ProcessTree.cs'
+        'tools/tests/startup.ps1', 'tools/tests/ProcessTree.cs',
+        'tools/live/roles.ps1', 'tools/live/graph.ps1', 'tools/live/session.ps1', 'tools/live/session/protocol-run.ps1', 'tools/live/session/protocol.ps1',
+        'tools/live/observations.ps1', 'tools/tests/multiplayer/graph-cases.ps1',
+        'tools/tests/multiplayer/expected.psd1', 'tools/tests/multiplayer/compare.ps1', 'tools/tests/multiplayer/compare-cases.ps1', 'tools/tests/multiplayer/observations.ps1',
+        'tools/live/stage.ps1', 'tools/live/performance.ps1', 'tools/tests/multiplayer/performance-cases.ps1',
+        'tools/tests/multiplayer/impairment.ps1', 'tools/tests/multiplayer/impairment-cases.ps1',
+        'tools/live/pins.ps1', 'tools/live/trace.ps1', 'tools/tests/multiplayer/frames.ps1',
+        'tools/live/scenarios/rejoin.ps1', 'tools/live/scenarios/rejoin-variants.psd1',
+        'tools/tests/multiplayer/pins-cases.ps1', 'tools/tests/multiplayer/rejoin-cases.ps1',
+        'tools/tests/multiplayer/trace-cases.ps1', 'tools/tests/multiplayer/runner-cases.ps1',
+        'tools/tests/multiplayer/replacement-cases.ps1', 'tools/tests/multiplayer/variants-cases.ps1',
+        'tools/linux/bootstrap.sh', 'tools/linux/setup.ps1', 'tools/linux/cpu.ps1'
     )
 
     # Compared with delivery.md "Qualification order". All open: listing a check claims no result.

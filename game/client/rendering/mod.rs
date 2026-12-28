@@ -6,6 +6,15 @@ use bevy::{
     },
 };
 
+mod hud;
+mod lane;
+mod observation;
+mod screenshot;
+
+use super::play::ClientPresentation;
+
+pub use lane::LaneCamera;
+
 pub fn presentation(app: &mut App) {
     app.add_plugins(
         DefaultPlugins
@@ -25,4 +34,18 @@ pub fn presentation(app: &mut App) {
                 ..default()
             }),
     );
+}
+
+/// Installs the first-playable view in the graphical client app.
+pub fn lane_presentation(app: &mut App) {
+    app.init_resource::<hud::ContactFlash>()
+        .add_systems(Startup, (lane::spawn, hud::spawn))
+        .add_systems(
+            Update,
+            (hud::update_contact_flash, (lane::update, hud::update))
+                .chain()
+                .after(ClientPresentation),
+        );
+    observation::install(app);
+    screenshot::install(app);
 }

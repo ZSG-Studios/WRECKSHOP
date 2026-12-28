@@ -4,7 +4,7 @@
 . "$PSScriptRoot/consumers-artifacts.ps1"
 
 # Rows the plan and Server's review require. The check holds them, so editing the list alone fails.
-$requiredConsumers = @(1..16 | ForEach-Object { 'C{0:D2}' -f $_ }) + @(1..45 | ForEach-Object { 'D{0:D2}' -f $_ })
+$requiredConsumers = @(1..16 | ForEach-Object { 'C{0:D2}' -f $_ }) + @(1..94 | ForEach-Object { 'D{0:D2}' -f $_ })
 $requiredScenarios = 'identity', 'impairment', 'rejoin'
 $requiredCases = @(1..5 | ForEach-Object { "R4-IDENTITY-0$_" }) + @(1..6 | ForEach-Object { "R4-IMPAIRMENT-0$_" }) +
     @(1..7 | ForEach-Object { "R4-REJOIN-0$_" })
@@ -35,12 +35,12 @@ $frozenBadModules = [ordered]@{
     'import-module' = 'wasi_snapshot_preview9'
 }
 # SHA-256 over what the search covers: its terms, exclusions, adapter folders and folder rows.
-$scopeHash = '2D265AAA78D8DC71760756749043A886084FFED8C54F14C3756885430850EADE'
+$scopeHash = '97B79C6DAD1B512DA05A976442FAABB53356939AC96145B5829F5A4A8048F04E'
 $requiredChecks = 'artifacts-current', 'exports-built', 'no-build-paths', 'startup-catalog', 'startup-worker', 'adapter-bytes', 'validator-refuses'
 # SHA-256 over the link numbers and every scenario case. Changing one changes it here too.
 $scenarioHash = 'CCF1FCA67B308649EE84C4821F9786C6B6A381C61B5BC2CAE74D7FB610B0E829'
 # SHA-256 over every anchor's What, File and Text. Changing an anchor changes it here too.
-$anchorHash = '00220C1CAAF4F1C5D9E78A35CF7C48B5C4ABA39A979C794CCA832B5DEF6DE090'
+$anchorHash = 'AA4EC498D176249C3D1C51E769B3C64D4AFD41B12E08269B2BEB8F5B1BE59770'
 # D-22 retired the JavaScript and TypeScript fixtures and the QuickJS runtime. They stay gone:
 # no file in their folders, and no source names them outside the loader's refusal cases.
 $retiredFolders = 'addons/javascript/', 'addons/typescript/', 'sdk/runtimes/quickjs/'

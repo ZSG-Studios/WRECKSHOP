@@ -39,7 +39,96 @@ if ($problems) { throw "Checkout differs from tools/tests/expected.psd1:`n$($pro
 Assert-Content 'Cargo.toml' '(?m)^wasmtime\s*=\s*\{\s*path\s*=\s*"engine/wasmtime/crates/wasmtime"'
 Assert-SourceFile 'engine/wasmtime/crates/wasmtime/Cargo.toml'
 Assert-Content 'game/Cargo.toml' '(?s)\[\[bin\]\]\s*name\s*=\s*"wreckshop"\s*path\s*=\s*"main\.rs"'
-Assert-Content 'game/main.rs' '"--catalog"'
+Assert-Content 'game/runtime/launch/mod.rs' '"--catalog"'
+Assert-Content 'game/runtime/launch/mod.rs' '"--startup"'
+Assert-Content 'game/runtime/launch/mod.rs' '"--host"'
+Assert-Content 'game/runtime/launch/mod.rs' '"--join"'
+Assert-Content 'tools/live/session.ps1' '\$subject\s*=\s*''experiences/movement/multiplayer'''
+foreach ($role in $inventory.Roles | Where-Object State -eq 'current') {
+    Assert-Content 'game/Cargo.toml' "(?m)^$([regex]::Escape($role.Id))\s*=\s*\["
+}
+Assert-Content 'game/Cargo.toml' '(?m)^default\s*=\s*\[\s*"client"\s*\]\s*$'
+Assert-Content 'game/server/sessions/mod.rs' '(?m)^#\[cfg\(feature = "server"\)\]\r?\n[^\r\n]*\bmod stop;'
+Assert-Content 'game/server/mod.rs' '(?m)^#\[cfg\(feature = "server"\)\]\r?\n[^\r\n]*\bmod authority;'
+$serverTestSources = @(
+    @{ File = 'game/server/sessions/stop.rs'; Module = 'server::sessions::stop::tests'; Cases = $inventory.ServerSessionUnitTests }
+    @{ File = 'game/server/authority/tests.rs'; Module = 'server::authority::tests'; Cases = $inventory.ServerAuthorityUnitTests }
+)
+foreach ($source in $serverTestSources) {
+    Assert-SourceFile $source.File
+    $cases = @([regex]::Matches((Get-Content -LiteralPath "$root/$($source.File)" -Raw),
+        '(?m)^[ \t]*#\[test\]\r?\n[ \t]*fn (\w+)\(') | ForEach-Object {
+        "$($source.Module)::$($_.Groups[1].Value)"
+    })
+    $problems = @(Compare-Cases $source.Cases $cases)
+    if ($problems) { throw "$($source.File) test inventory differs:`n$($problems -join "`n")" }
+}
+
+# Compare the actual dispatch targets as well as the public command lists.
+$liveTargets = @{
+    'live-stage' = 'live/stage.ps1'
+    'live-normalize' = 'wreckshop.ps1'
+    'live-compare' = 'tests/multiplayer/compare.ps1'
+    'live-performance' = 'live/performance.ps1'
+    'live-frames' = 'tests/multiplayer/frames.ps1'
+    'test-live-graph' = 'tests/multiplayer/graph-cases.ps1'
+    'test-live-compare' = 'tests/multiplayer/compare-cases.ps1'
+    'test-live-observations' = 'tests/multiplayer/observations.ps1'
+    'test-live-performance' = 'tests/multiplayer/performance-cases.ps1'
+    'test-live-impairment' = 'tests/multiplayer/impairment-cases.ps1'
+    'test-live-pins' = 'tests/multiplayer/pins-cases.ps1'
+    'test-live-rejoin' = 'tests/multiplayer/rejoin-cases.ps1'
+    'test-live-replacement' = 'tests/multiplayer/replacement-cases.ps1'
+    'test-live-variants' = 'tests/multiplayer/variants-cases.ps1'
+    'test-live-trace' = 'tests/multiplayer/trace-cases.ps1'
+    'test-live-fixtures' = 'tests/multiplayer/runner-cases.ps1'
+}
+$xmakeSource = Get-Content -LiteralPath "$root/xmake.lua" -Raw
+# The native Linux menu can appear before ws. Check each declaration within its task.
+$xmakeTasks = @(
+    @{ Name = 'ws'; Default = '"list"'; Commands = $inventory.Commands.Xmake }
+    @{ Name = 'linux'; Default = 'nil'; Commands = $inventory.Commands.XmakeLinux }
+)
+foreach ($task in $xmakeTasks) {
+    $body = [regex]::Match($xmakeSource, '(?ms)^task\("' + $task.Name + '"\)\s*(.*?)(?=^task\(|\z)').Groups[1].Value
+    $menus = [regex]::Matches($body, '\{nil, "command", "v", ' + $task.Default + ', "([^"]+)"\}')
+    if ($menus.Count -ne 1 -or $menus[0].Groups[1].Value -cne ($task.Commands -join ', ')) {
+        throw "Xmake $($task.Name) command inventory differs."
+    }
+}
+Assert-Content 'tools/xmake.ps1' '&\s+\$xmake\s+ws\s+-P\s+\$root\b'
+$routes = @([regex]::Matches($xmakeSource, '(?m)^\s*\["((?:test-)?live-[^"]+)"\]\s*=\s*\{path\.join\(tools,\s*([^)]+)\)'))
+$actualTargets = @($routes | ForEach-Object {
+    $path = ($_.Groups[2].Value -split ',\s*' | ForEach-Object { $_.Trim('"') }) -join '/'
+    "$($_.Groups[1].Value)=$path"
+})
+$expectedTargets = @($liveTargets.Keys | ForEach-Object { "$_=$($liveTargets[$_])" })
+$problems = @(Compare-Cases $expectedTargets $actualTargets)
+if ($problems) { throw "Xmake live script targets differ:`n$($problems -join "`n")" }
+
+Assert-Content 'xmake.lua' 'local pins_script = path\.join\(tools,\s*"live",\s*"pins\.ps1"\)'
+Assert-Content 'xmake.lua' '\["live-pin-snapshot"\]\s*=\s*\{pins_script,\s*mode\s*=\s*"-Snapshot"'
+Assert-Content 'xmake.lua' '\["live-pin-verify"\]\s*=\s*\{pins_script,\s*mode\s*=\s*"-VerifySource"'
+Assert-Content 'xmake.lua' '\["live-project-identity"\]\s*=\s*\{pins_script,\s*"-StageManifest",\s*mode\s*=\s*"-ProjectIdentity"'
+Assert-Content 'xmake.lua' '\["live-pin-capture"\]\s*=\s*\{pins_script,\s*"-StageManifest",\s*required'
+Assert-Content 'tools/wreckshop.ps1' '\$Command\s+-eq\s+''live-normalize'''
+$sessionModeGuard = ($inventory.LiveSessionModes | ForEach-Object { 'mode ~= "' + $_ + '"' }) -join ' and '
+Assert-Content 'xmake.lua' ('(?m)^\s*if mode and ' + [regex]::Escape($sessionModeGuard) + ' then\s*$')
+$sessionModeSet = ($inventory.LiveSessionModes | ForEach-Object { "'$_'" }) -join ','
+Assert-Content 'tools/live/session.ps1' ('(?m)^\s*\[ValidateSet\(' + [regex]::Escape($sessionModeSet) +
+    '\)\]\[string\] \$Mode = ''Full'',\s*$')
+Assert-Content 'xmake.lua' '\{nil, "incompatible-sha256", "kv", nil,'
+Assert-Content 'xmake.lua' 'if mode == "Protocol" then\s+if not incompatible_digest or #incompatible_digest ~= 64 or not incompatible_digest:match\("\^%x\+\$"\) then'
+Assert-Content 'xmake.lua' '(?m)^\s*elseif incompatible_digest then\r?\n\s*raise\("--incompatible-sha256 requires --mode=Protocol\."\)'
+Assert-Content 'xmake.lua' 'if incompatible_digest then raise\("--incompatible-sha256 applies only to live-session\."\) end'
+Assert-Content 'xmake.lua' 'if mode == "Protocol" then\s+table\.insert\(args, "-IncompatibleSha256"\)\s+table\.insert\(args, incompatible_digest:upper\(\)\)'
+Assert-Content 'tools/live/session.ps1' '\[ValidatePattern\(''\\A\[0-9A-Fa-f\]\{64\}\\z''\)\]\[string\] \$IncompatibleSha256,'
+Assert-Content 'tools/live/session.ps1' '\$modeIsProtocol -ne \[bool\]\$IncompatibleSha256'
+Assert-Content 'tools/tests/multiplayer/frames.ps1' '\[ValidateSet\(''Blank'', ''A'', ''B'', ''BClean'', ''BCrash'', IgnoreCase = \$false\)\]'
+Assert-Content 'xmake.lua' 'command\s*==\s*"build-incompatible-client"'
+Assert-Content 'tools/wreckshop.ps1' '\$Command\s+-eq\s+''build-incompatible-client'''
+Assert-Content 'tools/live/roles.ps1' 'client/wreckshop-client-incompatible\.exe'
+Assert-Content 'game/Cargo.toml' '(?m)^test-incompatible-client\s*=\s*\["client"\]'
 Assert-Content 'game/runtime/mod.rs' '#\[path\s*=\s*"addon-host/mod\.rs"\]'
 Assert-Content 'tools/wreckshop.ps1' '\$Command\s+-eq\s+''check-addon'''
 Assert-Content 'tools/wreckshop.ps1' '\$PSScriptRoot[/\\]cargo\.ps1'

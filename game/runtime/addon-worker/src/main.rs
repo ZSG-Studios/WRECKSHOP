@@ -2,6 +2,7 @@
 mod bindings;
 mod check;
 mod guest;
+mod live;
 #[cfg(test)]
 mod unwind;
 
@@ -37,9 +38,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Some((flag, rest)) if flag == "--check-addon" => {
             check::run(rest).map_err(|e| format!("{e:#}").into())
         }
-        _ => {
-            Err("usage: wreckshop-worker [--check-addon <profile> <module.wasm> [payload]]".into())
-        }
+        Some((flag, [])) if flag == "--live" => live::run().map_err(Into::into),
+        _ => Err(
+            "usage: wreckshop-worker [--live | --check-addon <profile> <module.wasm> [payload]]"
+                .into(),
+        ),
     }
 }
 

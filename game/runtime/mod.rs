@@ -1,3 +1,9 @@
 #[path = "addon-host/mod.rs"]
 pub mod addon_host;
+#[path = "bindings/mod.rs"]
+pub mod bindings;
+pub mod launch;
+pub mod selection;
 pub mod startup;
+#[cfg(feature = "server")]
+pub mod supervisor;

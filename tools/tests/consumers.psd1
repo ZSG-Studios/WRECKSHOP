@@ -41,9 +41,16 @@
     # Whitespace is ignored. {Symbol}, {Constant}, {Type}, {BundleTag}, {EntryAssembly} and
     # {ManagedNamespace} come from Names.
     Anchors = @(
-        @{ What = 'startup path S1, windowed wreckshop'; File = 'game/main.rs'; Text = '.add_plugins((client::platform_services, client::rendering::presentation, simulation,)); app_result(app.run(), "the game")' }
-        @{ What = 'startup path S2, --catalog'; File = 'game/main.rs'; Text = '(Some("--catalog"), []) => Ok(Self::Catalog(None)),' }
-        @{ What = 'startup path S4, --startup'; File = 'game/main.rs'; Text = '(Some("--startup"), [packages, experience]) => Ok(Self::Startup {' }
+        @{ What = 'startup path S1, windowed wreckshop'; File = 'game/main.rs'; Text = 'Launch::Local => { runtime::selection::resolve("blank")?; client::run_blank() }' }
+        @{ What = 'client presentation'; File = 'game/client/mod.rs'; Text = 'app.add_plugins((platform_services, rendering::presentation, networking::register,));' }
+        @{ What = 'client event loop'; File = 'game/client/mod.rs'; Text = 'crate::app_result(app.run(), "the game")' }
+        @{ What = 'startup path S2, --catalog'; File = 'game/runtime/launch/mod.rs'; Text = '(Some("--catalog"), []) => Ok(Self::Catalog(None)),' }
+        @{ What = 'startup path S4, --startup'; File = 'game/runtime/launch/mod.rs'; Text = '(Some("--startup"), [packages, experience]) => Ok(Self::Startup {' }
+        @{ What = 'live server arguments'; File = 'game/runtime/launch/mod.rs'; Text = '(Some("--host"), [experience, bind, session_dir]) => {' }
+        @{ What = 'live client arguments'; File = 'game/runtime/launch/mod.rs'; Text = '(Some("--join"), [experience, server, connection_file, tail @ ..]) => {' }
+        @{ What = 'live server dispatch'; File = 'game/main.rs'; Text = 'Launch::Host(config) => server::run(config),' }
+        @{ What = 'live client dispatch'; File = 'game/main.rs'; Text = 'Launch::Join(config) => { runtime::selection::resolve("blank")?; client::run(config) }' }
+        @{ What = 'live worker entry'; File = 'game/runtime/addon-worker/src/main.rs'; Text = 'Some((flag, [])) if flag == "--live" => live::run().map_err(Into::into),' }
         @{ What = 'startup path S3, --check-addon'; File = 'game/runtime/addon-worker/src/main.rs'; Text = 'if flag == "--check-addon" => {' }
         @{ What = 'worker profile names'; File = 'game/runtime/addon-worker/src/check.rs'; Text = 'Some("direct") => Profile::Direct, Some("luau") => Profile::Luau, Some("dotnet") => Profile::Dotnet,' }
         @{ What = 'program wreckshop'; File = 'game/Cargo.toml'; Text = 'name = "wreckshop"' }
@@ -166,10 +173,70 @@
         @{ Id = 'D41'; Path = 'game/runtime/addon-worker/tests/cli.rs'; Disposition = 'keep'; Note = 'Worker command tests, the --check-addon entry.' }
         @{ Id = 'D44'; Path = 'tools/tests/target.ps1'; Disposition = 'keep'; Note = 'Windows LLVM target checks name a movement guest.' }
         @{ Id = 'D45'; Path = 'tools/workspace.ps1'; Disposition = 'keep'; Note = 'Validation slots accept check-addon and its addon subject.'; Holds = 'check-addon' }
+        @{ Id = 'D46'; Path = 'game/runtime/launch/mod.rs'; Disposition = 'keep'; Note = 'Parses catalog, startup and live role arguments.' }
+        @{ Id = 'D47'; Path = 'game/runtime/selection.rs'; Disposition = 'keep'; Note = 'Resolves movement profiles and the direct Rust module.' }
+        @{ Id = 'D48'; Path = 'game/client/mod.rs'; Disposition = 'keep'; Note = 'Starts the blank client or joins the movement session.' }
+        @{ Id = 'D49'; Path = 'game/client/play/mod.rs'; Disposition = 'keep'; Note = 'Tracks the movement screen and its presentation state.' }
+        @{ Id = 'D50'; Path = 'game/client/play/input.rs'; Disposition = 'keep'; Note = 'Maps client input for the selected movement session.' }
+        @{ Id = 'D51'; Path = 'game/client/play/session.rs'; Disposition = 'keep'; Note = 'Shows the confirmed movement state.' }
+        @{ Id = 'D52'; Path = 'game/client/rendering/hud.rs'; Disposition = 'keep'; Note = 'Presents movement cues in the HUD.' }
+        @{ Id = 'D53'; Path = 'game/client/rendering/lane.rs'; Disposition = 'keep'; Note = 'Draws the movement lane.' }
+        @{ Id = 'D54'; Path = 'game/server/mod.rs'; Disposition = 'keep'; Note = 'Selects the movement project for hosting.' }
+        @{ Id = 'D55'; Path = 'game/server/authority/mod.rs'; Disposition = 'keep'; Note = 'Names the movement field in server policy.' }
+        @{ Id = 'D56'; Path = 'game/server/live/mod.rs'; Disposition = 'keep'; Note = 'Prepares the selected movement instance.' }
+        @{ Id = 'D57'; Path = 'game/server/live/worker.rs'; Disposition = 'keep'; Note = 'Submits movement requests to the worker.' }
+        @{ Id = 'D58'; Path = 'game/shared/networking/replication.rs'; Disposition = 'keep'; Note = 'Records confirmed movement updates.' }
+        @{ Id = 'D59'; Path = 'game/shared/networking/transport.rs'; Disposition = 'keep'; Note = 'Identifies the movement protocol.' }
+        @{ Id = 'D60'; Path = 'game/shared/physics/lane.rs'; Disposition = 'keep'; Note = 'Restores contact state before movement.' }
+        @{ Id = 'D61'; Path = 'tools/linux/README.md'; Disposition = 'keep'; Note = 'Documents the headless movement fixture.' }
+        @{ Id = 'D62'; Path = 'tools/live/roles.ps1'; Disposition = 'keep'; Note = 'Documents the role build relationship to check-addon.' }
+        @{ Id = 'D63'; Path = 'tools/live/scenarios/README.md'; Disposition = 'keep'; Note = 'Describes the movement multiplayer run.' }
+        @{ Id = 'D64'; Path = 'tools/live/scenarios/first-playable.psd1'; Disposition = 'keep'; Note = 'Declares the movement session scenario.' }
+        @{ Id = 'D65'; Path = 'tools/live/session.ps1'; Disposition = 'keep'; Note = 'Checks the requested movement scenario.' }
+        @{ Id = 'D66'; Path = 'tools/live/stage.ps1'; Disposition = 'keep'; Note = 'Stages the movement multiplayer inputs.' }
+        @{ Id = 'D67'; Path = 'tools/tests/multiplayer/compare-cases.ps1'; Disposition = 'keep'; Note = 'Exercises the denied movement observation.' }
+        @{ Id = 'D68'; Path = 'tools/tests/multiplayer/expected.psd1'; Disposition = 'keep'; Note = 'Freezes movement outcomes for both recipients.' }
+        @{ Id = 'D69'; Path = 'tools/tests/multiplayer/movement-vectors.psd1'; Disposition = 'keep'; Note = 'Defines independent movement and ownership observations.' }
+        @{ Id = 'D70'; Path = 'game/server/authority/tests.rs'; Disposition = 'keep'; Note = 'Server tests reference movement.' }
+        @{ Id = 'D71'; Path = 'game/client/rendering/observation.rs'; Disposition = 'keep'; Note = 'Reports movement screen state and cues.' }
+        @{ Id = 'D72'; Path = 'tools/live/scenarios/plan.ps1'; Disposition = 'keep'; Note = 'Validates the movement scenario and host sequence.' }
+        @{ Id = 'D73'; Path = 'tools/tests/multiplayer/session-gates.psd1'; Disposition = 'keep'; Note = 'Requires the blank and movement sessions on the same binaries.' }
+        @{ Id = 'D74'; Path = 'game/client/play/leave.rs'; Disposition = 'keep'; Note = 'Displays movement session exit status.' }
+        @{ Id = 'D75'; Path = 'game/runtime/bindings/live/tests.rs'; Disposition = 'keep'; Note = 'Checks movement exchange vectors and stream boundaries.' }
+        @{ Id = 'D76'; Path = 'game/client/rendering/screenshot.rs'; Disposition = 'keep'; Note = 'Tracks screenshots of the movement screen.' }
+        @{ Id = 'D77'; Path = 'game/server/authority/controls.rs'; Disposition = 'keep'; Note = 'Server controls reference movement.' }
+        @{ Id = 'D78'; Path = 'game/server/authority/edges.rs'; Disposition = 'keep'; Note = 'Server authority integration references movement.' }
+        @{ Id = 'D79'; Path = 'game/shared/networking/version.rs'; Disposition = 'keep'; Note = 'Identifies the selected movement project across installations.' }
+        @{ Id = 'D80'; Path = 'tools/linux/cpu.ps1'; Disposition = 'keep'; Note = 'Locates the Rust movement module for Linux CPU checks.' }
+        @{ Id = 'D81'; Path = 'tools/live/connection.ps1'; Disposition = 'keep'; Note = 'Prepares the movement session configuration.' }
+        @{ Id = 'D82'; Path = 'tools/live/pins.ps1'; Disposition = 'keep'; Note = 'Identifies movement package definitions for the live run.' }
+        @{ Id = 'D83'; Path = 'tools/live/scenarios/rejoin-variants.psd1'; Disposition = 'keep'; Note = 'Declares movement rejoin scenarios.' }
+        @{ Id = 'D84'; Path = 'tools/live/scenarios/rejoin.ps1'; Disposition = 'keep'; Note = 'Checks which movement request settled after rejoin.' }
+        @{ Id = 'D85'; Path = 'tools/live/session/early-movement.ps1'; Disposition = 'keep'; Note = 'Selects the early movement plan.' }
+        @{ Id = 'D86'; Path = 'tools/live/session/observations.ps1'; Disposition = 'keep'; Note = 'Collects movement observations during the session.' }
+        @{ Id = 'D87'; Path = 'tools/live/session/processes.ps1'; Disposition = 'keep'; Note = 'Names the expected blank and movement frames.' }
+        @{ Id = 'D88'; Path = 'tools/live/session/replacement.ps1'; Disposition = 'keep'; Note = 'Reads movement frame observations for a replacement client.' }
+        @{ Id = 'D89'; Path = 'tools/live/trace.ps1'; Disposition = 'keep'; Note = 'Reads the movement phase from client traces.' }
+        @{ Id = 'D90'; Path = 'tools/tests/multiplayer/frames.ps1'; Disposition = 'keep'; Note = 'Checks frames for the movement multiplayer subject.' }
+        @{ Id = 'D91'; Path = 'tools/tests/multiplayer/pins-cases.ps1'; Disposition = 'keep'; Note = 'Exercises input identity against movement run fixtures.' }
+        @{ Id = 'D92'; Path = 'tools/tests/multiplayer/rejoin-cases.ps1'; Disposition = 'keep'; Note = 'Exercises movement rejoin outcomes.' }
+        @{ Id = 'D93'; Path = 'tools/tests/multiplayer/replacement-cases.ps1'; Disposition = 'keep'; Note = 'Supplies replacement client movement frame fixtures.' }
+        @{ Id = 'D94'; Path = 'tools/tests/multiplayer/trace-cases.ps1'; Disposition = 'keep'; Note = 'Supplies movement phase trace fixtures.' }
+        @{ Id = 'D95'; Path = 'tools/live/session/evidence.ps1'; Disposition = 'keep'; Note = 'Links committed movement to the fresh worker reply after recovery.' }
+        @{ Id = 'D96'; Path = 'tools/live/session/protocol-run.ps1'; Disposition = 'keep'; Note = 'Requires an observed movement sample before the second client starts.' }
+        @{ Id = 'D97'; Path = 'tools/live/session/protocol.ps1'; Disposition = 'keep'; Note = 'Checks movement project and protocol startup records.' }
     )
 
     # Matches the search but consumes nothing.
     Excluded = @(
+        # Incidental three-letter matches in binary assets. Keep the search active for every other file.
+        @{ Path = 'assets/materials/foundry-material-starters.blend'; Reason = 'Binary material source.' }
+        @{ Path = 'assets/materials/foundry-material-swatches.glb'; Reason = 'Binary material previews.' }
+        @{ Path = 'assets/props/utility-drum.blend'; Reason = 'Binary prop source.' }
+        @{ Path = 'assets/props/utility-drum.glb'; Reason = 'Binary prop mesh.' }
+        @{ Path = 'assets/characters/garage-mechanic/garage-mechanic.blend'; Reason = 'Binary character source.' }
+        @{ Path = 'assets/packs/foundry_face_cc0.zip'; Reason = 'Compressed face asset pack.' }
+        @{ Path = 'assets/prototypes/clothing/workwear-study.blend'; Reason = 'Binary clothing study.' }
         @{ Path = 'website/package-lock.json'; Reason = 'Letters inside a package integrity hash.' }
         @{ Path = 'LICENSE.md'; Reason = 'Names the folders each licence covers.' }
     )

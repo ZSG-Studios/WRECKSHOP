@@ -1,0 +1,75 @@
+# Linux x64 CPU and headless toolchain
+
+Use this setup after the Windows Stage 1 gate, from the same local main checkout.
+The archive pins come from the [dated Rust distribution manifest](https://static.rust-lang.org/dist/2026-12-24/channel-rust-1.101.0.toml), the [PowerShell 7.6.0 release](https://github.com/PowerShell/PowerShell/releases/tag/v7.6.0), and the [Xmake 3.1.3 release](https://github.com/xmake-io/xmake/releases/tag/v3.1.3).
+
+Stage the six exact archive files from `toolchain.psd1` in
+`.data/linux/cache/downloads/`. Bootstrap from the Fedora console using
+`sh`, GNU tar with gzip and xz support, sha256sum, and chmod. The script
+verifies and starts the staged PowerShell archive. The host supplies the
+native runtime libraries for the pinned tools. Qualify the host image and its
+native C toolchain, linker and glibc development packages before building.
+Record their package versions and provenance with the build evidence.
+
+```sh
+/bin/sh tools/linux/bootstrap.sh
+root=$(pwd -P)
+linux_xmake() {
+  XMAKE_GLOBALDIR="$root/.data/linux/cache/xmake" \
+    XMAKE_CONFIGDIR="$root/.data/linux/target/xmake" \
+    "$root/.data/linux/tools/xmake" linux -P "$root" "$@"
+}
+linux_xmake doctor
+```
+
+Setup verifies the staged archives before extraction, publishes the install
+at `.data/linux/tools/`, and keeps a partial install for diagnosis on failure.
+Doctor verifies the selected executable hashes and probes the native tools,
+bundled LLD, and native and Wasm standard libraries. Bootstrap requires no
+network access or host package changes.
+
+The bootstrap is the first setup entry point because the required Xmake
+executable is part of its output. With the pinned Xmake already available
+before setup, the native task `xmake linux -P "$root" setup` also dispatches
+that bootstrap. An existing complete or partial install must be reconciled
+before setup can run again.
+
+Seed the reviewed locked Cargo cache at `.data/linux/cargo/` before collecting
+the graph or building. Pass the absolute path and SHA-256 of the qualified
+native C compiler driver. Leave `WRECKSHOP_VALIDATION_SLOT` unset. Set
+`CARGO_BUILD_JOBS` for the current process when the run reserves a job limit.
+
+```sh
+linux_cpu() {
+  linux_xmake --linker="$qualified_driver" --linker-sha256="$qualified_sha256" "$1"
+}
+linux_cpu role-graph
+linux_cpu build-server
+linux_cpu build-worker
+linux_cpu test-server
+linux_cpu test-worker
+linux_cpu test-world
+linux_cpu check-rust-worker
+linux_cpu startup-blank
+```
+
+Every CPU invocation runs doctor. The graph captures two locked offline Cargo
+trees for `x86_64-unknown-linux-gnu`. The server uses only the server feature.
+The default client is a dependency graph control and requires no client
+build or graphics. Keep the graph output and exit with the run logs.
+
+Cargo builds and tests use one package per invocation. The role executables
+are `wreckshop` and `wreckshop-worker` under
+`.data/linux/target/headless/x86_64-unknown-linux-gnu/debug/`. They are adjacent
+for later server launches. World tests use `.data/linux/target/world/`.
+`check-rust-worker` compiles the first-party Rust fixture to
+`.data/linux/target/guests/movement-rust.wasm`. It invokes the existing Linux
+worker with `--check-addon direct`, checks the frozen ABI v2 cases and prints
+the two artifact hashes. `startup-blank` uses the existing server-only binary
+and checks the frozen headless startup output.
+
+For the later separately approved cross-OS session, the server CLI uses
+`--host <experience> <bind> <session-dir>` and the Windows client uses
+`--join <experience> <server> <connection-file>`. Keep the approved connection
+workflow and recorder separate from these CPU checks. No session, Linux
+graphics or other native guest toolchain is qualified by this command list.

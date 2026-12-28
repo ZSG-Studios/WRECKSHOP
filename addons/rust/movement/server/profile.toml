@@ -1,2 +1,3 @@
 realm = "server"
 module = "shared/src"
+requests = ["movement", "read_x", "contact"]

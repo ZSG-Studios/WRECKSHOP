@@ -1,43 +1,17 @@
+#[cfg(any(
+    all(feature = "client", feature = "server"),
+    not(any(feature = "client", feature = "server"))
+))]
+compile_error!("build wreckshop with exactly one role feature: client or server");
+
+#[cfg(feature = "client")]
 mod client;
 mod runtime;
 mod server;
 mod shared;
 
 use bevy::prelude::*;
-use std::{ffi::OsString, path::PathBuf};
-
-const USAGE: &str = "usage: wreckshop [--catalog [experience-id | addon-id] | --startup <packages> <experience-id>]";
-
-/// What the command line asked for. Anything unrecognized is an error, so a
-/// mistyped flag never opens the game.
-enum Launch {
-    Window,
-    Catalog(Option<String>),
-    Startup {
-        packages: PathBuf,
-        experience: String,
-    },
-}
-
-impl Launch {
-    fn parse(args: &[OsString]) -> Result<Self, String> {
-        let Some((flag, rest)) = args.split_first() else {
-            return Ok(Self::Window);
-        };
-        match (flag.to_str(), rest) {
-            (Some("--catalog"), []) => Ok(Self::Catalog(None)),
-            (Some("--catalog"), [id]) => Ok(Self::Catalog(Some(id.to_string_lossy().into_owned()))),
-            (Some("--catalog"), _) => {
-                Err("usage: wreckshop --catalog [experience-id | addon-id]".into())
-            }
-            (Some("--startup"), [packages, experience]) => Ok(Self::Startup {
-                packages: packages.into(),
-                experience: experience.to_string_lossy().into_owned(),
-            }),
-            _ => Err(USAGE.into()),
-        }
-    }
-}
+use runtime::launch::Launch;
 
 fn simulation(app: &mut App) {
     app.add_plugins((shared::physics::register, shared::networking::register));
@@ -54,14 +28,23 @@ fn app_result(exit: AppExit, name: &str) -> Result<(), String> {
 fn main() -> Result<(), String> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     match Launch::parse(&args)? {
-        Launch::Window => {
-            let mut app = App::new();
-            app.add_plugins((
-                client::platform_services,
-                client::rendering::presentation,
-                simulation,
-            ));
-            app_result(app.run(), "the game")
+        #[cfg(feature = "client")]
+        Launch::Local => {
+            // Fail before opening a window if the selected project cannot supply Blank.
+            runtime::selection::resolve("blank")?;
+            client::run_blank()
+        }
+        #[cfg(feature = "client")]
+        Launch::Join(config) => {
+            // A joined client begins in the same Blank shell before selecting movement.
+            runtime::selection::resolve("blank")?;
+            client::run(config)
+        }
+        #[cfg(feature = "server")]
+        Launch::Host(config) => server::run(config),
+        #[cfg(feature = "server")]
+        Launch::Provision(request_file) => {
+            shared::networking::connection::run_provision(&request_file)
         }
         Launch::Catalog(id) => {
             let catalog = runtime::addon_host::Catalog::builtin()?;
