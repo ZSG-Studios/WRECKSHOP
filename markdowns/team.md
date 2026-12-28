@@ -136,8 +136,8 @@ live identities. Preserve existing records and reconcile them before resuming.
 
 1. MAIN gives each task a unique ID, objective, owner, input revision and local
    changes, prerequisites, allowed files and outputs, risk decision, command or
-   check, expected result, reviewer and stop condition. Reserve resources before
-   dispatch. Name the integration writer and the owner of the final test.
+   check, expected result, reviewer and stop condition. Reserve write paths
+   before dispatch. Name the integration writer and the owner of the final test.
 2. Start independent work together when authorized. Prepare tests, review and
    the next step during builds. Reserve only the resources each step uses.
    Hand off running work by process or job ID and exact inputs. Check the
@@ -152,6 +152,25 @@ live identities. Preserve existing records and reconcile them before resuming.
 5. MAIN reads each result as it arrives. Return failures with the observed
    error. Reconcile changed inputs, mark affected results SUPERSEDED and
    verify the integrated revision. Only MAIN marks ACCEPTED after review.
+
+### Keep a stage moving
+
+During an authorized swarm, MAIN assigns independent work as soon as its
+inputs are available. Reserve a place in the build queue during preparation.
+Claim exclusive capacity only when the job is ready to use it. Check resource
+limits and ownership again at admission. A live run freezes its declared
+inputs. Keep unrelated files, completed logs and independent checks available.
+
+For a repeatable failure, assign the diagnosis, a focused regression case and
+the next run's preparation in parallel. Name one writer for the fix. Include
+the permitted correction and targeted retest in the same assignment when
+possible. Reuse the standing authorization within its scope. A failed run
+does not authorize a blind retry or changes to the pass criteria.
+
+Release each resource as soon as its last user exits. Start the next eligible
+step on release, without waiting for a polling interval or a batch of reviews.
+If a required step cannot run, record its exact dependency and who can clear
+it. Keep approval and safety holds scoped to the affected work.
 
 ## Stage boundaries
 
