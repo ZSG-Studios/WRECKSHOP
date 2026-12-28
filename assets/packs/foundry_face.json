@@ -1,0 +1,93 @@
+{
+  "elvs_high_chubby_cheekbones_1": {
+    "author": "Elvaerwyn",
+    "category": "",
+    "changed": "2020-02-13",
+    "created": "2020-02-13",
+    "description": "A target to create really chubby cheekbones. Unisex.",
+    "license": "CC0",
+    "original_author": "",
+    "original_source": "",
+    "source": "http://www.makehumancommunity.org/node/2253",
+    "thumbnail": "elvs_high_chubby_cheekbones_1.png",
+    "type": "target"
+  },
+  "elvs_sunken_cheeks_1": {
+    "author": "Elvaerwyn",
+    "category": "",
+    "changed": "2020-02-13",
+    "created": "2020-02-13",
+    "description": "A target to create the sunken cheeks aging effect. Unisex.",
+    "license": "CC0",
+    "original_author": "",
+    "original_source": "",
+    "source": "http://www.makehumancommunity.org/node/2259",
+    "thumbnail": "elvs_sunken_cheeks_1.png",
+    "type": "target"
+  },
+  "mindfront_ear_details": {
+    "author": "Mindfront",
+    "category": "",
+    "changed": "2018-08-31",
+    "created": "2018-08-31",
+    "description": "A more detailed ear. This was a real challenge limited by the original geometry. As I had to move many vertices way off their original position some ear assets like earrings will certainly be twisted. Problems on the earlobe have been noticed on african male characters. Tested and look better with subsurf.",
+    "license": "CC0",
+    "original_author": "",
+    "original_source": "",
+    "source": "http://www.makehumancommunity.org/node/1588",
+    "thumbnail": "mindfront_ear_details.png",
+    "type": "target"
+  },
+  "rehmanpolanski_ear_flatten": {
+    "author": "RehmanPolanski",
+    "category": "",
+    "changed": "2020-07-12",
+    "created": "2020-07-12",
+    "description": "This target makes you flatten the ears more to the head.",
+    "license": "CC0",
+    "original_author": "",
+    "original_source": "",
+    "source": "http://www.makehumancommunity.org/node/2624",
+    "thumbnail": "rehmanpolanski_ear_flatten.png",
+    "type": "target"
+  },
+  "elvs_nose_widening_1": {
+    "author": "Elvaerwyn",
+    "category": "",
+    "changed": "2021-01-04",
+    "created": "2021-01-04",
+    "description": "A nose target to simply widen the nose area.",
+    "license": "CC0",
+    "original_author": "",
+    "original_source": "",
+    "source": "http://www.makehumancommunity.org/node/2783",
+    "thumbnail": "elvs_nose_widening_1.png",
+    "type": "target"
+  },
+  "habanero_nostril_alar_rounding": {
+    "author": "Habanero",
+    "category": "",
+    "changed": "2016-05-21",
+    "created": "2016-05-21",
+    "description": "Adds some rounding to the outside of the nostrils the skin bit not the hole bit.",
+    "license": "CC0",
+    "original_author": "",
+    "original_source": "",
+    "source": "http://www.makehumancommunity.org/node/315",
+    "thumbnail": "habanero_nostril_alar_rounding.png",
+    "type": "target"
+  },
+  "jujube_nostril_up": {
+    "author": "jujube",
+    "category": "",
+    "changed": "2017-01-01",
+    "created": "2017-01-01",
+    "description": "Moves the nostrils up.",
+    "license": "CC0",
+    "original_author": "",
+    "original_source": "",
+    "source": "http://www.makehumancommunity.org/node/546",
+    "thumbnail": "jujube_nostril_up.png",
+    "type": "target"
+  }
+}

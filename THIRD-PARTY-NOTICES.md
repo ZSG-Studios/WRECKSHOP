@@ -3,6 +3,12 @@
 WRECKSHOP uses the third-party software and assets below. Each keeps its own
 license and copyright. The [WRECKSHOP licenses](LICENSE.md) do not replace them.
 
+The Foundry face pack contains CC0 morphs and previews from the MakeHuman
+Community Cheek 01, Ears 01 and Nose 01 packs. The [pack manifest](assets/packs/foundry_face.json)
+credits each contributor. The prototype workwear and shoes use MakeHuman
+[system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html)
+under CC0.
+
 The Rust and website lists are generated from the lockfiles. After a dependency
 change, run `tools/notices.ps1`. `tools/notices.ps1 -Check` fails when the
 lists no longer match, or when an engine revision or tool version written here
