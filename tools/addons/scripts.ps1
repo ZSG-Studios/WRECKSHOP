@@ -39,7 +39,7 @@ function Build-ScriptPayload([string] $Id, [string] $OutputPath) {
                     $diagnostics = $stderr.GetAwaiter().GetResult()
                     if ($diagnostics) { $diagnostics.TrimEnd() | Tee-Object -FilePath $compilerLog -Append | Out-Host }
                     if ($proc.ExitCode) {
-                        $receipt.exitCode = $proc.ExitCode
+                        if ($receipt) { $receipt.exitCode = $proc.ExitCode }
                         throw "Luau compile failed with code $($proc.ExitCode)"
                     }
                 } finally { $proc.Dispose() }

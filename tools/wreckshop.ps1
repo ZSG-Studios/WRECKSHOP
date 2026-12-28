@@ -281,7 +281,7 @@ Write-Host "WRECKSHOP $Command run $runId"
 
 if ($scriptRuns.ContainsKey($Command)) {
     $run = $scriptRuns[$Command]
-    $paths = Get-RunPaths $run.Subject
+    $runPaths = Get-RunPaths $run.Subject
     $receipt = New-RunReceipt $run.Subject $launcherInvocation
     if ($Command -eq 'target') {
         $receipt.build.role = 'checks of the installed tools and the last build'
@@ -295,8 +295,8 @@ if ($scriptRuns.ContainsKey($Command)) {
     }
     $receipt.build.compiler = 'missing: this command compiles nothing'
     $receipt.build.linker = 'missing: this command links nothing'
-    [void][IO.Directory]::CreateDirectory($paths.logs)
-    $log = "$($paths.logs)/validation.log"
+    [void][IO.Directory]::CreateDirectory($runPaths.logs)
+    $log = "$($runPaths.logs)/validation.log"
     $expected = @($inventory.Suites | Where-Object Id -cin $run.Suite | ForEach-Object Cases)
     $executed = @()
     try {
@@ -340,7 +340,7 @@ if ($scriptRuns.ContainsKey($Command)) {
         $receipt.exitCode = 1
         $receipt.error = $_.Exception.Message
         $receipt.error | Tee-Object -FilePath $log -Append | Out-Host
-    } finally { Write-RunReceipt $paths $receipt }
+    } finally { Write-RunReceipt $runPaths $receipt }
     Invoke-LauncherRetention
     if ($receipt.result -ne 'pass') { throw "$Command $($receipt.result). See .data/logs/$($run.Subject)/$runId." }
     return
@@ -367,8 +367,8 @@ if ($Command -eq 'abi') {
         $children = @(Invoke-InWorkspace { Build-Addons -Packages $addonPackages -Targets $targets -Inventory $inventory -Verify })
         # Read what each guest left on disk instead of trusting the list just returned.
         $guests = foreach ($addonPackage in $addonPackages) {
-            $paths = Get-RunPaths $addonPackage.Path
-            $child = "$($paths.validation)/result.json"
+            $runPaths = Get-RunPaths $addonPackage.Path
+            $child = "$($runPaths.validation)/result.json"
             $guest = [ordered]@{ addon = $addonPackage.Id; result = 'not run' }
             if ($addonPackage.Id -cin $children.addon -and (Test-Path -LiteralPath $child -PathType Leaf)) {
                 $result = Get-Content -LiteralPath $child -Raw | ConvertFrom-Json
@@ -378,7 +378,7 @@ if ($Command -eq 'abi') {
                 $guest.receipt = Get-RunRelativePath $matrixPaths.validation $child
                 $guest.moduleSha256 = $result.moduleSha256
                 $guest.artifactSha256 = $result.artifactSha256
-                $guest.log = @(Get-Content -LiteralPath "$($paths.logs)/test.log" -ErrorAction SilentlyContinue)
+                $guest.log = @(Get-Content -LiteralPath "$($runPaths.logs)/test.log" -ErrorAction SilentlyContinue)
             }
             $guest
         }
