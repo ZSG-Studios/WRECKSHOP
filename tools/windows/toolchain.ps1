@@ -15,6 +15,9 @@ function New-ImportLibrary([string] $Name, [string] $Destination) {
     Invoke-Compiler "$($paths.zig)/zig.exe" dlltool -m i386:x86-64 -d $source -l $library
 }
 
+# .NET's own methods, so that its threads can call them without PowerShell.
+$readFile = [Delegate]::CreateDelegate([Func[string, byte[]]], [IO.File].GetMethod('ReadAllBytes', [type[]]@([string])))
+$hashBytes = [Delegate]::CreateDelegate([Func[byte[], byte[]]], [Security.Cryptography.SHA256].GetMethod('HashData', [type[]]@([byte[]])))
 # The hash of every file under a folder, or under some parts of it, hidden ones included.
 # A link maps to 'link' and is not entered.
 function Get-ToolFiles([string] $Folder, [string[]] $Parts) {
@@ -30,14 +33,18 @@ function Get-ToolFiles([string] $Folder, [string[]] $Parts) {
         }
         if (Test-Path -LiteralPath $path) { $items += @(Get-ChildItem -LiteralPath $path -Recurse -Force) }
     }
+    $read = [Collections.Generic.List[string]]::new()
     foreach ($item in $items) {
         $path = [IO.Path]::GetRelativePath($Folder, $item.FullName).Replace('\', '/')
         if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { $files[$path] = 'link' }
-        elseif (!$item.PSIsContainer -and $path -ne '.record') {
-            $stream = [IO.File]::OpenRead($item.FullName)
-            try { $files[$path] = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)) }
-            finally { $stream.Dispose() }
-        }
+        elseif (!$item.PSIsContainer -and $path -ne '.record') { $read.Add($item.FullName) }
+    }
+    # Windows can take milliseconds to open a file it has not opened lately, so four threads read them all.
+    $threads = [Linq.ParallelEnumerable]::AsParallel([Collections.Concurrent.Partitioner]::Create($read, $true))
+    $threads = [Linq.ParallelEnumerable]::WithDegreeOfParallelism([Linq.ParallelEnumerable]::AsOrdered($threads), 4)
+    $hashes = [Linq.ParallelEnumerable]::ToArray([Linq.ParallelEnumerable]::Select([Linq.ParallelEnumerable]::Select($threads, $readFile), $hashBytes))
+    for ($index = 0; $index -lt $read.Count; $index++) {
+        $files[[IO.Path]::GetRelativePath($Folder, $read[$index]).Replace('\', '/')] = [Convert]::ToHexString($hashes[$index])
     }
     return $files
 }
