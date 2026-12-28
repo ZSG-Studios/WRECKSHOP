@@ -13,7 +13,7 @@ task("ws")
             {nil, "label", "kv", nil, "Run label"},
             {nil, "keep", "kv", nil, "Completed runs to keep"},
             {nil, "fetch", "k", nil, "Refresh upstream refs for comparison without merging"},
-            {nil, "command", "v", "list", "setup, doctor, list, build, test, run, catalog, addons, check, check-addon, prepare-csharp, website, layout, consumers, consumers-built, abi, target, world, startup, run-history, upstream, stale"},
+            {nil, "command", "v", "list", "setup, doctor, list, build, test, run, catalog, addons, check, check-addon, prepare-csharp, test-validation-lifecycle, website, layout, consumers, consumers-built, abi, target, world, startup, run-history, upstream, stale"},
             {nil, "subject", "v", nil, "Addon or experience ID, catalog selection or upstream project name"}
         }
     }
@@ -38,6 +38,14 @@ task("ws")
         end
         if option.get("fetch") and command ~= "upstream" then
             raise("--fetch applies only to upstream")
+        end
+        if command == "test-validation-lifecycle" then
+            if subject or option.get("steam") or option.get("fetch") or option.get("rebuild") or
+               option.get("language") or option.get("label") or option.get("keep") then
+                raise("test-validation-lifecycle takes no subject or build options")
+            end
+            os.execv("pwsh", {"-NoProfile", "-NonInteractive", "-File", path.join(tools, "tests", "validation-lifecycle.ps1")})
+            return
         end
         if command == "prepare-csharp" then
             if subject or option.get("rebuild") or option.get("language") or option.get("label") or option.get("keep") then

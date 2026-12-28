@@ -21,12 +21,47 @@ function Get-ValidationAllocationRequest([string[]] $Arguments) {
     }
     return [pscustomobject]@{Label=$label.Groups[1].Value;Phase=$phase.Groups[1].Value}
 }
+if ($taskArgs | Where-Object { $_ -cmatch '\A--(?:recover-slot|scope-sha256)' }) {
+    if ($taskArgs.Count -ne 2 -or $taskArgs[0] -cnotmatch '\A--recover-slot=([a-z][a-z0-9-]{0,23})\z') {
+        throw 'Use --recover-slot=<label> --scope-sha256=<digest>'
+    }
+    $recoverSlot = $Matches[1]
+    if ($taskArgs[1] -cnotmatch '\A--scope-sha256=([A-F0-9]{64})\z' -or
+        $null -ne [Environment]::GetEnvironmentVariable('WRECKSHOP_VALIDATION_SLOT','Process')) {
+        throw 'Recovery requires the exact scope SHA and no selected slot in the caller'
+    }
+    $recoverSha = $Matches[1]
+    . "$PSScriptRoot/workspace.ps1"
+    Assert-ValidationMain
+    . "$PSScriptRoot/windows/validation-lifecycle.ps1"
+    Repair-SlotLifecycle $root $recoverSlot $recoverSha
+    return
+}
+$lastCount = @($taskArgs -ceq '--last-consumer').Count
+if ($lastCount) {
+    if ($lastCount -ne 1 -or !$env:WRECKSHOP_VALIDATION_SLOT) { throw 'Last consumer requires one selected validation slot' }
+    $taskArgs = @($taskArgs -cne '--last-consumer')
+}
 $allocation = Get-ValidationAllocationRequest $taskArgs
 if ($allocation) {
     $previousModules = [Environment]::GetEnvironmentVariable('PSModulePath','Process')
     try {
         . "$PSScriptRoot/workspace.ps1"
-        New-ValidationSlot $allocation.Label $allocation.Phase
+        Assert-ValidationMain
+        $slotParent = Join-Path $defaultData 'tmp'
+        Assert-ValidationDirectory $slotParent -AllowMissing
+        [void][IO.Directory]::CreateDirectory($slotParent)
+        Assert-ValidationDirectory $slotParent
+        if (Test-Path -LiteralPath (Join-Path $slotParent "validation-$($allocation.Label)")) { throw 'Validation slot already exists' }
+        if ($env:WRECKSHOP_VALIDATION_PEAK_BYTES -cnotmatch '\A[1-9][0-9]*\z' -or
+            $env:WRECKSHOP_VALIDATION_FLOOR_BYTES -cnotmatch '\A[0-9]+\z') { throw 'Set explicit slot peak and floor bytes' }
+        . "$PSScriptRoot/windows/validation-lifecycle.ps1"
+        $ledger = Get-SlotLifecycleRoot $root
+        $allocationLock = Open-SlotLock (Join-Path $ledger "$($allocation.Label).lock")
+        try {
+            Register-SlotLifecycle $root $allocation.Label $env:WRECKSHOP_VALIDATION_JOB ([long]$env:WRECKSHOP_VALIDATION_PEAK_BYTES) ([long]$env:WRECKSHOP_VALIDATION_FLOOR_BYTES) $allocation.Phase $env:WRECKSHOP_VALIDATION_SCOPE_SHA256
+            New-ValidationSlot $allocation.Label $allocation.Phase
+        } finally { $allocationLock.Dispose() }
     } finally {
         [Environment]::SetEnvironmentVariable('PSModulePath',($previousModules ?? [NullString]::Value),'Process')
     }
@@ -64,7 +99,10 @@ $runXmake = {
 }
 if ($null -ne $validationSlot) {
     # Includes archive bootstrap: tar/curl/Xmake/pwsh inherit selected process temp and paths.
-    Invoke-InWorkspace -ToolBootstrap $runXmake
+    . "$PSScriptRoot/windows/validation-lifecycle.ps1"
+    Invoke-SlotConsumer $root $validationSlot $env:WRECKSHOP_VALIDATION_JOB {
+        Invoke-InWorkspace -ToolBootstrap $runXmake
+    } -Last:([bool]$lastCount)
 } else {
     & $runXmake
 }

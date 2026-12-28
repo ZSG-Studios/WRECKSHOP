@@ -186,6 +186,19 @@ writer its own build outputs, cache, exports, logs, test state and ports.
 Serialize conflicting operations and honor process exclusions across all
 slots. After completion or failure, release the slot when its writers exit.
 
+Set the reviewed scope digest, stable job key, peak bytes and free floor
+before allocating an isolated Xmake slot. Early success retains its slot.
+An ordinary failure ends the chain and records the failure before teardown.
+Use --last-consumer on the final planned command. For an interruption,
+confirm all consumers have exited before using --recover-slot with the
+original scope digest. Preserve reported retained and unresolved boundaries
+and keep their reservation until independently reconciled.
+The admission ledger always reserves one shared primary position. Count an
+open slot and its populated build path once. Reconcile known legacy output
+locations before rollout and record any additional reviewed locations in
+validation-lifecycle/engine-output-roots.json. Unknown or linked boundaries
+hold admission. Recovery is available at capacity.
+
 For timing runs, record the measurement window, overlapping work, contention
 and its effect on comparability. Label observations under load separately.
 Keep benchmarks and required baselines isolated. If competing work invalidates
@@ -198,10 +211,20 @@ Use the [current paths](wasm.md#current-launcher-outputs) for existing tooling.
 Serialize writes to shared exports. Use [the launcher retention policy](organization.md#run-history).
 Record the essential acceptance result before its disposable receipt expires.
 
-The launcher handles completed run history. For other files, at teardown
-and after interruption, identify disposable job-owned intermediates.
-Only clean within explicit authority. Verify resolved paths, ownership and use.
-Protect links, uncertain files, source, caches, queued dependencies, live outputs,
+Keep at most four engine builds across main, active reservations and retained
+validation outputs combined. Count each independent build once. Reserve capacity
+atomically before starting a new build. At capacity reuse compatible outputs,
+retire a verified unused build or defer the new build. Never evict live work.
+Reuse one shared main engine build across compatible checks. Record the reason,
+owner and last consumer before creating isolated outputs for a clean build
+or cache-only check. The launcher handles completed run history separately.
+
+At the last consumer's exit, including failure or interruption, preserve
+required diagnostics and remove verified job-owned duplicate binaries,
+incremental files and private toolchain and cache copies within authorization.
+Resolve unfinished teardown before creating another duplicate for the same check.
+Verify resolved paths, ownership and use before removal and absence afterward.
+Protect links, uncertain files, source, shared caches, queued dependencies, live outputs,
 rollback artifacts, failure diagnostics and retained evidence. Record measured
 before and after space, exceptions and any shortfall. Never sweep a directory by age.
 

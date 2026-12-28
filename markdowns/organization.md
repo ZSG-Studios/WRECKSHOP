@@ -351,12 +351,33 @@ ignored root `old/`, read-only and optional. Comparisons live in
 `workspace/consumers-built` under `.data/`, never under `addons/`,
 `experiences/`, `game/` or `sdk/`. The `consumers` command checks this.
 
+### Validation scope and recovery
+
+Before initialization, save the reviewed scope to
+`.data/tmp/validation-lifecycle/<label>.scope.json`. Set `slot`, `job`,
+`phase`, `mode` (`preview` or `apply`), owned `roots` and any `retain` paths.
+Use the uppercase SHA-256 of that file for the scope digest.
+After all consumers exit, unset `WRECKSHOP_VALIDATION_SLOT` and run
+`.\tools\xmake.ps1 --recover-slot=<label> --scope-sha256=<original-digest>`.
+Recovery preserves unresolved reservations for reconciliation.
+
 ### Clean setup on main
 
 Run the [Windows baseline](plan/audit.md#build-readiness) in an isolated
 data directory on the same `main` checkout. Start with the slot variable
 unset. Use a new lowercase label each time. Initialization writes a
 registration under `.data/tmp/validation-<label>/` and refuses reuse.
+
+Follow [build admission](team.md#build-capacity-and-acceptance) before each
+allocation. Count main, outstanding reservations (even before first output)
+and retained builds once each toward four total. Reconcile pre-existing
+owners and outputs before enabling new allocations. At capacity, reuse,
+recover or wait. Never bypass admission with a direct build.
+
+In a dedicated shell set `WRECKSHOP_VALIDATION_JOB` to the stable job key,
+`WRECKSHOP_VALIDATION_SCOPE_SHA256` to the reviewed cleanup scope digest,
+`WRECKSHOP_VALIDATION_PEAK_BYTES` to the expected peak and
+`WRECKSHOP_VALIDATION_FLOOR_BYTES` to the minimum free space to preserve.
 
 ```powershell
 .\tools\xmake.ps1 --init-slot=clean01 --phase=empty
@@ -370,14 +391,22 @@ try {
     .\tools\xmake.ps1 catalog
     .\tools\xmake.ps1 check
     .\tools\xmake.ps1 startup blank
+    # Record cold evidence before the warm pass. Save required receipts before teardown.
+    .\tools\xmake.ps1 --offline build
+    .\tools\xmake.ps1 --offline test
+    .\tools\xmake.ps1 --offline --last-consumer check
 } finally {
     Remove-Item Env:WRECKSHOP_VALIDATION_SLOT -ErrorAction SilentlyContinue
 }
 ```
 
-Record the revision, phase, seed inventory and run IDs from the selected
-directory. Repeat build, test and check offline in the same slot for warm
-evidence. For `--phase=cache-only`, allocate a different label and seed
+Record the revision, phase, seed inventory and run IDs. Retain required
+evidence in the reviewed scope. Use `--last-consumer` only on each slot's
+final command. Clearing the environment alone does not release capacity.
+After interruption, verify all users have exited and follow the recovery
+procedure in [build admission](team.md#build-capacity-and-acceptance).
+
+For `--phase=cache-only`, allocate a different label and seed
 only the pinned tool downloads and the locked Cargo crate archives and
 registry index under its `cache/`. Preserve the paths below `cache/`.
 Pass `--offline` before each command, starting with setup and doctor.
