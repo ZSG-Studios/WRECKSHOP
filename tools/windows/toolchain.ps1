@@ -91,19 +91,19 @@ function Install-ToolFolder([string] $Folder, [string] $Pins, [scriptblock] $Ins
 }
 
 function Install-ToolPackage([string] $Name) {
-    $package = $packages[$Name]
+    $package = $toolPackages[$Name]
     Install-ToolFolder $paths[$Name] (Get-PackagePins $Name) {
         param($destination)
         Install-ToolArchive $Name $package.Url $package.Hash $destination $package.Probe $package.Strip -FileName $package.FileName
     }
 }
 
-function Get-PackagePins([string] $Name) { "$($packages[$Name].Hash) $($packages[$Name].Strip)" }
+function Get-PackagePins([string] $Name) { "$($toolPackages[$Name].Hash) $($toolPackages[$Name].Strip)" }
 
 function Get-RustPins([switch] $EngineTests) {
     $hashes = $pin.Components.Keys | Sort-Object | ForEach-Object { "$_=$($pin.Components[$_])" }
     if ($EngineTests) { $hashes += $pin.EngineTests.Keys | Sort-Object | ForEach-Object { "$_=$($pin.EngineTests[$_].Hash)" } }
-    "$($pin.Version)-$($pin.Target) $($hashes -join ' ') $($pin.ImportLibraries -join ' ') $($packages.zig.Hash)"
+    "$($pin.Version)-$($pin.Target) $($hashes -join ' ') $($pin.ImportLibraries -join ' ') $($toolPackages.zig.Hash)"
 }
 
 # The pins to check the Rust folder against. Only its own record tells whether it has the engine test libraries.
@@ -129,5 +129,5 @@ function Assert-RecordedCompiler {
 function Get-ToolchainFindings {
     Compare-ToolRecord $rust (Get-InstalledRustPins)
     Compare-ToolRecord "$data/tools/bin" (Get-ShimPins)
-    foreach ($name in $packages.Keys | Sort-Object) { Compare-ToolRecord $paths[$name] (Get-PackagePins $name) }
+    foreach ($name in $toolPackages.Keys | Sort-Object) { Compare-ToolRecord $paths[$name] (Get-PackagePins $name) }
 }

@@ -48,7 +48,7 @@ function Install-Rust([string] $Destination) {
 }
 
 Invoke-InWorkspace {
-    foreach ($name in $packages.Keys | Sort-Object) { Install-ToolPackage $name }
+    foreach ($name in $toolPackages.Keys | Sort-Object) { Install-ToolPackage $name }
     # Plain setup keeps an intact folder that also has the engine test libraries.
     if ($EngineTests -or (Compare-ToolRecord $rust (Get-RustPins -EngineTests))) {
         Install-ToolFolder $rust (Get-RustPins -EngineTests:$EngineTests) { param($folder) Install-Rust $folder }

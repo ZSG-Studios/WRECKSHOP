@@ -6,10 +6,11 @@ $gitProgram = (Get-Command git -CommandType Application -TotalCount 1 -ErrorActi
 $root = Split-Path -Parent $PSScriptRoot
 $data = Join-Path $root '.data'
 $pin = Import-PowerShellDataFile "$PSScriptRoot/windows/rust.psd1"
-$packages = Import-PowerShellDataFile "$PSScriptRoot/windows/packages.psd1"
+# Not $packages: PowerShell shows a caller's own variable of that name to every function here.
+$toolPackages = Import-PowerShellDataFile "$PSScriptRoot/windows/packages.psd1"
 $rust = "$data/tools/rust/$($pin.Version)-$($pin.Target)"
 $paths = @{}
-foreach ($key in $packages.Keys) { $paths[$key] = "$data/tools/$($packages[$key].Directory)" }
+foreach ($key in $toolPackages.Keys) { $paths[$key] = "$data/tools/$($toolPackages[$key].Directory)" }
 . "$PSScriptRoot/runs.ps1"
 
 function Invoke-Compiler([string] $Executable) {

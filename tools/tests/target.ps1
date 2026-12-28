@@ -254,13 +254,21 @@ function Get-CargoAnswers([string] $Copy, [string[]] $Commands) {
     pwsh -NoProfile -Command ($script -join "`n")
 }
 # What the Rust guest build says. It calls rustc without Cargo.
+# Build-Addons itself, since its own names must not hide the pins.
 function Get-GuestAnswer([string] $Copy) {
     $rust = "$Copy/tree/$([IO.Path]::GetRelativePath($root, $rust))"
     $data = "$Copy/tree/.data"
-    $packageRoot = "$Copy/tree"
+    $startedAt = [DateTime]::UtcNow
+    $runId = 'guest'
+    $matrixPaths = Get-RunPaths 'workspace/addons'
+    $package = @($inventory.Packages | Where-Object Id -ceq 'movement-rust')
+    $target = @((Import-PowerShellDataFile "$toolsDirectory/addons/catalog.psd1").Targets | Where-Object Id -ceq 'rust')
     . "$toolsDirectory/addons/build.ps1"
     function Invoke-Compiler { throw 'started' }
-    try { Build-DirectGuest rust "$Copy/guest.wasm" } catch { $_.Exception.Message }
+    $result = Build-Addons -Packages $package -Targets $target -Inventory $inventory 6> $null
+    $receipt = Get-Content -LiteralPath "$($matrixPaths.validation)/$($result.receipt)" -Raw | ConvertFrom-Json
+    if ($receipt.stage -cne 'build') { "stopped at $($receipt.stage)" }
+    $receipt.error
 }
 # Every line in tools/ where a command word or a string names rustc or cargo, or reads RUSTC.
 # PowerShell's parser finds them, so comments never count and a start in any position does.
@@ -964,6 +972,9 @@ $sourceCases = [ordered]@{
         $settings = 'RUSTFLAGS', 'CARGO_ENCODED_RUSTFLAGS', 'RUSTC_WRAPPER', 'CARGO_BUILD_TARGET', 'CARGO_REGISTRY_TOKEN', 'GITHUB_TOKEN'
         $seen = "@('$($settings -join "', '")') | Where-Object { [Environment]::GetEnvironmentVariable(`$_) }"
         Edit-CargoStart $copy "cargo started|`$env:CARGO_HOME|`$($seen)"
+        # The first start answers. The second must pass the same pins, whatever the script named its variables between them.
+        $answer = '{"packages":[],"workspace_members":[],"resolve":{"nodes":[]}}'
+        Edit-File "$copy/tree/tools/workspace.ps1" 'throw "cargo started' "if (`$Arguments -ccontains 'metadata') { `$global:LASTEXITCODE = 0; return '$answer' }; throw `"cargo started"
         $installed = Add-Toolchain $copy
         # An empty lockfile names no crate, so the cache check passes without any.
         Add-File "$copy/tree/Cargo.lock"
