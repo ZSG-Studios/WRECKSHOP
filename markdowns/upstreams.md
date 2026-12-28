@@ -106,8 +106,8 @@ digest of each full diff.
 ## Focused upstream suites
 
 The engines are excluded from the root workspace, so workspace tests never run
-their own suites. These runners are planned. Engine builds and runs them and
-Testing & Validation reviews the results.
+their own suites. Engine runs them with the command below and Testing &
+Validation reviews the results.
 
 | Subject | Cover at least |
 | --- | --- |
@@ -145,9 +145,9 @@ The dynamic linking start and the Steamworks build use the root workspace and it
 commands.
 
 - **Test the shipped graph.** A subtree run on its own manifest can resolve
-  registry Bevy. Apply the root redirects and compare the resolved packages
-  with the host graph first. Stop if they differ. Keep lockfiles and build
-  output under `.data/` and leave the vendored tree unchanged.
+  registry Bevy. The command redirects those crates and stops if one resolves
+  elsewhere, so start no suite any other way. Each engine has its own lock file, so
+  crates we do not redirect may differ in version from the game's.
 - **Count the cases.** Record expected, run, skipped and failed tests. Compare
   against the unpatched upstream only where it can build. Zero tests, a new
   unexplained failure or an unlisted skip fails the run.

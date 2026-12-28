@@ -302,8 +302,9 @@ with spaces, an empty output root and two concurrent launches in the same
 millisecond, which must end with two complete runs. Confirm that earlier
 evidence survives.
 
-The native Bevy core and focused subsystem runners are planned separately.
-Give them their own subjects when implemented. Apply the same helper to new
+The native Bevy core runner is planned separately. Give it its own subject when
+implemented. The [engine suites](upstreams.md#focused-upstream-suites) already have
+theirs under `engine/`. Apply the same helper to new
 producers, including future live experience checks. Keep the [launcher
 guide](wasm.md#current-launcher-outputs) aligned with verified behavior.
 
