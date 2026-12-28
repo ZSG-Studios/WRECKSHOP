@@ -67,7 +67,10 @@
         # Negative controls run by 'layout' (tools/tests/discovery.ps1).
         @{ Id = 'discovery'; State = 'current'; Runner = 'script'; Cases = @('positive-control', 'extra-member-undeclared', 'extra-member-declared', 'missing-member', 'package-moved-declared', 'package-moved-undeclared', 'second-suite-declared', 'second-suite-undeclared', 'unknown-suite', 'missing-suite', 'missing-source', 'omitted-language', 'duplicate-package', 'duplicate-case', 'unreadable-manifest', 'changed-experience', 'pending-member-early', 'pin-unknown', 'pin-renamed', 'line-endings-fixed', 'large-disk-use', 'failed-receipt-exit-code', 'nested-checkout', 'unknown-addon-cli', 'removed-language', 'member-single-quoted', 'member-path-dependency', 'member-renamed', 'empty-source', 'validation-extra-key', 'extra-source', 'extra-tests-file', 'duplicate-record', 'commands-drift', 'checks-drift', 'test-expected-run', 'test-listed-should-panic', 'test-ignored-extra', 'test-should-panic-extra', 'test-doc-extra', 'test-shared-name', 'test-total-mismatch', 'catalog-arguments', 'catalog-step-failure', 'receipt-missing-tool', 'receipt-refused-toolchain', 'check-missing-target', 'stale-report', 'diff-unicode-name', 'diff-git-failure', 'result-duplicate', 'result-missing', 'result-unexpected', 'result-none', 'changed-package-input', 'changed-shared-input', 'unrelated-change', 'runtime-key-refresh', 'unknown-package-language', 'layout-inputs-stale', 'stale-failed-receipt', 'catalog-nonzero-exit') }
         # S0-4, tools/tests/target.ps1. The first suite needs no toolchain, the second a finished build.
-        @{ Id = 'target-source'; State = 'current'; Runner = 'script'; Cases = @('source-names', 'result-names-gnu', 'result-code-names-gnu', 'plan-names-gnu', 'gnu-linker-table', 'linker-arguments', 'linker-no-stack', 'linker-other-stack', 'linker-reads-environment', 'linker-flags-commented', 'gnu-pin', 'gnu-variable', 'unused-exception', 'leftover-install', 'gnu-graph', 'record-intact', 'record-other-pins', 'record-missing-folder', 'record-changed-byte', 'record-deleted-file', 'record-extra-script', 'record-extra-metadata', 'record-hidden-file', 'record-link', 'install-replaces-unrecorded', 'install-keeps-old-on-failure', 'setup-engine-tests', 'setup-engine-tests-refused', 'inherited-settings', 'cargo-config-worktree', 'cargo-config-edited', 'cargo-config-uncommitted', 'cargo-config-above', 'cargo-config-home', 'cargo-config-own', 'cargo-config-clone', 'cargo-config-stops-cargo', 'notices-starts-cargo-guarded', 'cargo-config-argument', 'cargo-rest-of-line', 'planted-git', 'planted-git-by-name', 'git-in-shared-folder', 'git-missing', 'engine-names-no-commit', 'compile-recorded', 'compile-unrecorded', 'compile-other-pins', 'compile-changed-compiler', 'compile-linked-toolchain', 'compile-changed-wrapper', 'compile-guest-unrecorded', 'compile-changed-linker', 'compile-linked-linker', 'module-replaced', 'archive-outside-settings', 'csharp-outside-files', 'program-intact', 'program-no-high-entropy', 'program-no-randomization', 'program-no-execute-lost', 'program-other-stack', 'program-gnu-runtime', 'program-stale-gnu-build', 'program-own-library', 'program-missing-steam', 'program-libraries-beside', 'program-unknown-library', 'program-windows-name-beside', 'program-unusable-library', 'program-imports-outside-file', 'program-microsoft-runtime') }
+        @{ Id = 'target-source'; State = 'current'; Runner = 'script'; Cases = @('source-names', 'result-names-gnu', 'result-code-names-gnu', 'plan-names-gnu', 'gnu-linker-table', 'linker-arguments', 'linker-no-stack', 'linker-other-stack', 'linker-reads-environment', 'linker-flags-commented', 'gnu-pin', 'gnu-variable', 'unused-exception', 'leftover-install', 'gnu-graph', 'record-intact', 'record-other-pins', 'record-missing-folder', 'record-changed-byte', 'record-deleted-file', 'record-extra-script', 'record-extra-metadata', 'record-hidden-file', 'record-link', 'install-replaces-unrecorded', 'install-keeps-old-on-failure', 'engine-suite-commands', 'engine-suite-settings', 'engine-suite-unknown', 'engine-suite-typed-config',
+                'engine-table-entry', 'engine-patch-rows', 'engine-graph-registry-crate', 'engine-suite-run',
+                'engine-suite-no-tests', 'engine-suite-time-limit', 'engine-graph-threads', 'engine-locks-tracked', 'engine-lock-restored', 'engine-suite-wasi',
+                'setup-engine-tests', 'setup-engine-tests-refused', 'inherited-settings', 'cargo-config-worktree', 'cargo-config-edited', 'cargo-config-uncommitted', 'cargo-config-above', 'cargo-config-home', 'cargo-config-own', 'cargo-config-clone', 'cargo-config-stops-cargo', 'notices-starts-cargo-guarded', 'cargo-config-argument', 'cargo-rest-of-line', 'planted-git', 'planted-git-by-name', 'git-in-shared-folder', 'git-missing', 'engine-names-no-commit', 'compile-recorded', 'compile-unrecorded', 'compile-other-pins', 'compile-changed-compiler', 'compile-linked-toolchain', 'compile-changed-wrapper', 'compile-guest-unrecorded', 'compile-changed-linker', 'compile-linked-linker', 'module-replaced', 'archive-outside-settings', 'csharp-outside-files', 'program-intact', 'program-no-high-entropy', 'program-no-randomization', 'program-no-execute-lost', 'program-other-stack', 'program-gnu-runtime', 'program-stale-gnu-build', 'program-own-library', 'program-missing-steam', 'program-libraries-beside', 'program-unknown-library', 'program-windows-name-beside', 'program-unusable-library', 'program-imports-outside-file', 'program-microsoft-runtime') }
         @{ Id = 'target-installed'; State = 'current'; Runner = 'script'; Cases = @('installed-files', 'installed-names', 'compiler-host', 'graph', 'graph-steam', 'program-host', 'program-worker') }
         # CORE-00: 14 pass, 18 refused, 3 controls. S0-8 and S0-7-protections.
         @{ Id = 'startup'; State = 'pending'; Check = 'CORE-00'; Runner = 'startup'
@@ -92,9 +95,9 @@
     # xmake's command list and the launcher's ValidateSet, compared by 'layout'.
     Commands = @{
         Xmake = 'setup', 'doctor', 'list', 'build', 'test', 'run', 'catalog', 'addons', 'check', 'check-addon',
-            'website', 'layout', 'target', 'run-history', 'upstream', 'stale'
+            'website', 'layout', 'target', 'engine-suite', 'run-history', 'upstream', 'stale'
         Launcher = 'setup', 'doctor', 'list', 'build', 'test', 'addons', 'check', 'check-addon', 'website',
-            'layout', 'target', 'stale'
+            'layout', 'target', 'engine-suite', 'stale'
     }
 
     # Keyed by the test binary Cargo names; a repeated name must run that many times.
@@ -139,6 +142,16 @@
         @{ Id = 'website/build';                   State = 'current' }
         @{ Id = 'workspace/discovery';             State = 'current'; Check = 'N0-REG' }
         @{ Id = 'workspace/target';                State = 'current' }
+        @{ Id = 'engine/bevy/patched';             State = 'current' }
+        @{ Id = 'engine/bevy/render';              State = 'current' }
+        @{ Id = 'engine/rapier/3d';                State = 'current' }
+        @{ Id = 'engine/rapier/2d';                State = 'current' }
+        @{ Id = 'engine/bevy_replicon/core';       State = 'current' }
+        @{ Id = 'engine/lightyear/patched';        State = 'current' }
+        @{ Id = 'engine/lightyear/tests';          State = 'current' }
+        @{ Id = 'engine/wasmtime/library';         State = 'current' }
+        @{ Id = 'engine/wasmtime/runtime';         State = 'current' }
+        @{ Id = 'engine/wasmtime/no-trap-handlers'; State = 'current' }
         @{ Id = 'workspace/baseline';              State = 'pending'; Check = 'N0' }
         @{ Id = 'workspace/consumers';             State = 'pending'; Check = 'R0' }
         @{ Id = 'game/platform/world';             State = 'pending'; Check = '0A' }
@@ -163,7 +176,10 @@
         'sdk/runtimes/luau/adapter.cpp',
         'tools/workspace.ps1', 'tools/cargo.ps1', 'tools/wreckshop.ps1',
         'tools/discovery.ps1', 'tools/runs.ps1', 'tools/retention.ps1', 'tools/tests/discovery.ps1',
-        'tools/tests/target.ps1', 'tools/windows/target.ps1', 'tools/windows/toolchain.ps1'
+        'tools/tests/target.ps1', 'tools/windows/target.ps1', 'tools/windows/toolchain.ps1',
+        'tools/engine/suites.ps1', 'tools/engine/suites.psd1',
+        'tools/engine/locks/bevy/Cargo.lock', 'tools/engine/locks/bevy_replicon/Cargo.lock', 'tools/engine/locks/lightyear/Cargo.lock',
+        'tools/engine/locks/rapier/bindings/bevy_rapier/Cargo.lock', 'tools/engine/locks/wasmtime/Cargo.lock'
     )
 
     # Compared with delivery.md "Qualification order". All open: listing a check claims no result.

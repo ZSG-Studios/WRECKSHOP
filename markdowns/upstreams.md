@@ -109,12 +109,32 @@ Testing & Validation reviews the results.
 
 | Subject | Cover at least |
 | --- | --- |
-| `engine/bevy/patched` | Tests for `bevy_math`, `bevy_mesh`, `bevy_reflect`, `bevy_ecs` and `bevy_transform`, a `bevy_render` build, and a Windows start with `dev-dynamic-linking` |
+| `engine/bevy/patched`, `engine/bevy/render` | Tests for `bevy_math`, `bevy_mesh`, `bevy_reflect`, `bevy_ecs`, `bevy_transform` and `bevy_tasks`, a `bevy_render` build, and a Windows start with `dev-dynamic-linking` |
 | `engine/rapier/2d`, `engine/rapier/3d` | The tests of each Bevy binding, including transform sync, joints and the character controller |
 | `engine/bevy_replicon/core` | The full crate suite, including the added query conflict test |
-| `engine/lightyear/patched` | The five patched crates and the `lightyear_tests` integration crate |
+| `engine/lightyear/patched`, `engine/lightyear/tests` | The five patched crates with the others that build, and the `lightyear_tests` integration crate |
 | `engine/bevy_steamworks/build` | A build with the `steam` feature and local start with Steam absent. A live session is separate evidence. |
-| `engine/wasmtime/worker` | Runtime tests that need no omitted data, plus the worker's own checks. List the omitted conformance suites as not run. |
+| `engine/wasmtime/library`, `engine/wasmtime/runtime`, `engine/wasmtime/no-trap-handlers` | Runtime tests that need no omitted data. The worker's own checks run with `test` and `check`. List the omitted conformance suites as not run. |
+
+Run each by its name in [the suite table](../tools/engine/suites.psd1), once
+normally and once with `--list`:
+
+```powershell
+.\tools\xmake.ps1 --suite=rapier3d engine-suite
+.\tools\xmake.ps1 --suite=rapier3d --list engine-suite
+```
+
+The command takes no path or Cargo argument. It writes the redirects from the
+root manifest itself and never uses the network. It stops before any test if
+Cargo resolves a redirected crate to anything outside `engine/`, or if Bevy lacks
+`multi_threaded`. While a suite runs, its engine uses the lock file from
+[tools/engine/locks](../tools/engine/locks/). The one from before is put back
+afterwards, or at the next start if a run was killed. Update a lock file and its
+hash in the table together with the engine.
+
+A suite that passes its time limit fails, and every process it started is ended.
+The dynamic linking start and the Steamworks build use the root workspace and its
+commands.
 
 - **Test the shipped graph.** A subtree run on its own manifest can resolve
   registry Bevy. Apply the root redirects and compare the resolved packages

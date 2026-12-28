@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('setup','doctor','list','build','test','addons','check','check-addon','website','layout','target','stale')]
+    [ValidateSet('setup','doctor','list','build','test','addons','check','check-addon','website','layout','target','engine-suite','stale')]
     [string] $Command = 'list',
     [Parameter(Position = 1)]
     [string] $Addon,
@@ -11,6 +11,8 @@ param(
     [switch] $Rebuild,
     [switch] $Steam,
     [switch] $EngineTests,
+    [string] $Suite,
+    [switch] $List,
     [ValidateRange(1,2147483647)]
     [int] $KeepRuns = 5,
     [ValidateLength(1,40)]
@@ -21,10 +23,17 @@ param(
 $ErrorActionPreference = 'Stop'
 if ($Command -in 'setup','doctor','list' -and
     ($PSBoundParameters.ContainsKey('KeepRuns') -or $PSBoundParameters.ContainsKey('RunLabel'))) {
-    throw '-KeepRuns and -RunLabel apply to build, test, addons, check, check-addon, website, layout or target.'
+    throw '-KeepRuns and -RunLabel apply to build, test, addons, check, check-addon, website, layout, target or engine-suite.'
 }
 if ($EngineTests -and $Command -ne 'setup') { throw '-EngineTests applies to setup.' }
+if ($Command -ne 'engine-suite') {
+    if ($PSBoundParameters.ContainsKey('Suite') -or $List) { throw '-Suite and -List apply to engine-suite.' }
+} elseif ($Addon -or $Language -or $Offline -or $Rebuild -or $Steam) {
+    throw 'engine-suite takes only -Suite, -List, -RunLabel and -KeepRuns. It never uses the network.'
+}
 $launcherInvocation = @('tools/wreckshop.ps1', $Command)
+if ($Suite) { $launcherInvocation += @('-Suite', $Suite) }
+if ($List) { $launcherInvocation += '-List' }
 if ($Steam) {
     if ($Command -notin 'build','test') { throw '-Steam applies to build or test.' }
     $launcherInvocation += '-Steam'
@@ -54,6 +63,14 @@ if ($Command -eq 'setup') {
 }
 . "$PSScriptRoot/workspace.ps1"
 . "$PSScriptRoot/windows/toolchain.ps1"
+if ($Command -eq 'engine-suite') {
+    if (!$IsWindows) { throw 'Engine suites currently run on Windows x64.' }
+    . "$PSScriptRoot/engine/suites.ps1"
+    $engineSuite = Get-EngineSuite $root $Suite
+    if ($List -and $engineSuite.Cargo[0] -cne 'test') { throw "$Suite only builds, so it has no tests to list." }
+    $repaired = Repair-EngineLock $root "$data/tmp/engine-lock"
+    if ($repaired) { Write-Host $repaired }
+}
 $targets = (Import-PowerShellDataFile "$PSScriptRoot/addons/catalog.psd1").Targets
 if ($Language) {
     $selected = @{}
@@ -224,6 +241,7 @@ $subjects = if ($isAddonRun) {
     foreach ($addonPackage in $addonPackages) { $addonPackage.Path }
 } elseif ($Command -eq 'website') { 'website/build' }
 elseif ($Command -eq 'layout') { 'workspace/discovery' }
+elseif ($engineSuite) { $engineSuite.Subject }
 else { "workspace/$Command" }
 $runId = New-RunId $startedAt $subjects -Label $RunLabel
 $diskSampler = Start-DiskSampler $root
@@ -236,7 +254,7 @@ $sourceIdentity = [ordered]@{
     diffSha256 = Get-DiffIdentity $root
     hostOs = [Runtime.InteropServices.RuntimeInformation]::OSDescription
     target = $pin.Target
-    features = if ($Steam) { 'default,steam' } else { 'default' }
+    features = if ($engineSuite) { 'the arguments in command' } elseif ($Steam) { 'default,steam' } else { 'default' }
     freeBytesBefore = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($root)).AvailableFreeSpace
     rustPinSha256 = (Get-FileHash -LiteralPath "$PSScriptRoot/windows/rust.psd1").Hash
     toolPinsSha256 = (Get-FileHash -LiteralPath "$PSScriptRoot/windows/packages.psd1").Hash
@@ -290,6 +308,13 @@ if ($Command -in 'layout','target') {
     } finally { Write-RunReceipt $paths $receipt }
     Invoke-LauncherRetention
     if ($receipt.result -ne 'pass') { throw "$Command $($receipt.result). See .data/logs/$subjects/$runId." }
+    return
+}
+
+if ($engineSuite) {
+    $suiteResult = Invoke-EngineSuite $engineSuite -List:$List
+    Invoke-LauncherRetention
+    if ($suiteResult -ne 'pass') { throw "Engine suite $Suite $suiteResult. See .data/logs/$subjects/$runId." }
     return
 }
 
