@@ -265,6 +265,12 @@ this summary falls behind. Bring conflicts to Voice.
   deterministic logic and contracts. `server/src/` owns authoritative rules,
   physics decisions and persistence. Compile shared code into its consumers.
   Never share stores, memory, permissions or budgets across realms.
+- Author WRECKSHOP character animations in Blender with Rigify. Keep the
+  editable rig and controls in the source blend file. Export binary glTF
+  (`.glb`) for Bevy with Always Sample Animations and Export Deformation
+  Bones Only enabled. Verify the exported clips, bind pose and joint motion
+  in Bevy against Blender before accepting an asset. A separate MakeHuman
+  Game Engine skeleton is optional.
 - Keep assets, WESL shaders, test inputs, expected outputs and validation
   definitions with their package. Use `tests/validation.toml` for the suite.
   Put inputs in `tests/fixtures/` and expected results in `tests/expected/`.
