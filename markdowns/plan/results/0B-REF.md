@@ -1,6 +1,6 @@
 # 0B-REF · Stage 0 Rust scalar movement
 
-**Open on Windows x64 LLVM.** The release decision covers the Rust scalar exchange in the isolated worker. The nine-language checks also support D-15. The packaged-worker bridge diagnostic and final acceptance remain **OPEN**.
+**Stage 0 passed on Windows x64 LLVM.** This result covers the Rust scalar exchange in the isolated worker. The nine-language checks also support D-15. The later [0B-REF requirements](../acceptance.md#native-and-guest-foundation) remain separate.
 
 ## Earlier revisions
 
@@ -29,9 +29,31 @@ Clean revision `00d6965973e778cb08a6d18c05eb1a3ad56b3054`, default features, `x8
 
 The ABI count is nine guests × 51 cases plus 35 worker-only cases. The 35 recoveries per guest bring each guest to 86 exchanges without adding case IDs. A recording error after the warm run affected the report only. The launcher exited 0 once.
 
-**Bridge diagnostic — OPEN.** The earlier wrong-reply result at `426640b6` applies only to workspace worker `7D6B553D1DF034F264FEC3D015D678C17846BAF5186341D474D932FA5CAEF793`. There is no equivalent verdict for packaged worker `4CBFFE8C1D072A07324E6D0D9B010C4DBA8A7BF67494943638FBAD7100FC8BA6`. The successful Rust guest and compatibility controls do not supply that verdict.
-
 The earlier two-page control applies to the matching packaged image. The other 27 diagnostic outcomes apply only to the reviewed implementation, compiler and contract inputs. They were separate fixtures. K1 covers continuity from host counters only. Worker-owned checkpoint storage remains unverified.
+
+## Packaged worker bridge diagnostic
+
+**C5 passed on 28 December 2026 at 15:17 UTC.** The earlier workspace
+result at `426640b6` applies only to worker `7D6B553D…`. The first
+attempt to arrange the package check stopped before execution and supplied
+no verdict. A separate run on clean revision
+`9f517cfe1db3193097df858f1ea208931a45b128` used the package worker
+from the [verified pair](D-15.md) without replacing the workspace binary.
+
+| Input or result | SHA-256 |
+| --- | --- |
+| Packaged worker | `4CBFFE8C1D072A07324E6D0D9B010C4DBA8A7BF67494943638FBAD7100FC8BA6` |
+| Original Rust guest | `E021F151A74279092C013135199D3E117999BE477A75E6BE4EB80B36BF0F7ED5` |
+| Disposable control | `43F3ACDF6924C84F6D6155E3EFB860AE289DC190CB46BD7158C2BC85C0E9D5BB` |
+| Terminal result | `637A23BF4D03C0651E07E47626AD00666C261588BC72300FEEBE5E771AB69C0C` |
+
+The original guest passed V1–V16 and R1–R35 in order both before and
+after the control. Each run recorded 16 accepts, 35 refusals and 35
+recoveries. The control returned six steps instead of five. The worker
+exited 1 with the expected `V1: wrong reply` diagnostic. The enclosing
+run exited 0. Independent review matched all six inputs and nine output
+and harness digests, the recorded command, both ordered logs and the exact
+refusal. The two positive runs repeat the same 51 IDs.
 
 ## Reproduction and interpretation
 

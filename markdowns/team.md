@@ -53,6 +53,42 @@ decisions first. Voice asks the user only about what remains, one at a time.
 Daybreak takes precedence over domain ownership. MAIN resolves overlaps before
 work begins, including shared manifests, lockfiles and host registration.
 
+## Security holds and Daybreak
+
+Daybreak is the sole project decision owner for security holds. A consumer
+chat, MAIN or Warden may pause its own affected sensitive step and record a
+concern for Daybreak; it may not impose a lasting security hold on Daybreak,
+declare the whole project prohibited or prevent permitted diagnosis and repair.
+MAIN records Daybreak's decision and coordinates its actual dependents.
+Independent authorized work continues. A referral does not itself authorize
+cross-chat messaging, delegation or work outside the user's scope.
+
+Record the source of each stop: worker concern, Daybreak decision, user pause,
+approval denial, failed prerequisite or actual platform rejection. Include the
+affected action, redacted reason or exact error category, owner and concrete
+condition for resuming. Never label a worker's inference as platform policy.
+For a project security hold, name Daybreak's decision and its evidence.
+
+Daybreak independently assesses whether the requested defensive work is
+permitted and may perform authorized diagnosis, fixes and tests within its
+actual access and applicable restrictions. A previous request flag alone is
+not proof of an account-wide ban or a permanent requirement for platform
+clearance. For allowed work, follow the platform's documented recovery process;
+preserve the original rejection and accurately describe the purpose and scope.
+See [OpenAI's safety-check guidance](https://help.openai.com/en/articles/20001326-additional-safety-checks-for-biological-and-cybersecurity-requests-in-chatgpt-codex-and-the-api).
+
+Actual platform controls, required approvals and user stops remain binding.
+Do not bypass them, change access settings, conceal intent or relay a denied
+action to evade a restriction. Stop an actually rejected attempt, retain its
+response and assess the permitted next step; use support for repeated apparent
+false positives. Daybreak's role cannot override a platform restriction.
+
+Keep holds limited to their affected steps and real dependents. MAIN and Warden
+must not reproduce a consumer-created blanket ban in queues, handoffs or memory.
+When Daybreak permits recovery, update current records and supersede the stale
+hold wording explicitly. Preserve historical failures, artifact-specific
+evidence and acceptance gates; clearing a project hold is not a test pass.
+
 ## Git handoff
 
 Use the single public WRECKSHOP repository for the platform, engine subtrees,
@@ -133,7 +169,9 @@ current gate. Stage 0 ends before live movement.
   Record the exact blocked step, its affected checks, owner and next action.
   Release unused reservations. Continue all authorized independent work,
   including preparation and review. Raise a required decision as soon as
-  it becomes known. Never retry or reroute a denied action.
+  it becomes known. Do not retry or reroute to evade an actual restriction.
+  Apply the [Daybreak hold procedure](#security-holds-and-daybreak) before
+  treating a security concern or request flag as a continuing project hold.
 - Before reporting a stage blocked, verify that no authorized work remains
   ready. If all paths are blocked, preserve the revision, evidence, missing
   prerequisite and first command or check to resume. Keep the stage open.
@@ -181,7 +219,9 @@ current gate. Stage 0 ends before live movement.
   the other's latest turn, progress and check time. Keep this separate from
   minute checks. If both sessions stop, no live checks run. Do not schedule
   substitutes. On return reconcile turns, jobs, revisions and evidence first.
-  Never reset goals or override user pauses, budget limits or safety holds.
+  Never reset goals or override user pauses, budget limits, actual platform
+  restrictions or Daybreak's scoped security holds. A consumer referral does
+  not stop Daybreak's independent assessment or permitted work.
 - End at the agreed stop condition. Record remaining gaps and release owned
   reservations. Report the feature, verified result, remaining work and blocker.
 

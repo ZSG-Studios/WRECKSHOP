@@ -1,6 +1,6 @@
 # N0-REG — Layout checks and test discovery
 
-**Stage 0 · Historical evidence recorded. N0-REG remains open.** The result
+**N0-REG passed on Windows x64 LLVM.** The result
 tracks workspace, worker, addon and experience discovery against the frozen
 inventory. Missing fixtures, unexplained additions, duplicates and omissions
 must fail. Changes to consumed inputs invalidate dependent evidence. An
@@ -241,10 +241,32 @@ original. Production stamps and modules stayed unchanged.
 The sanitized N0 baseline was independently reviewed. Record durable
 document review and the local documentation commit separately from the tested SHA.
 
-The Z5 check follows this record. After independent review and the
-documentation commit, repeat layout and the result inventory check.
-A missing result file keeps that check open. Record the revision used
-for Z5 separately from the tested revisions and the documentation commit.
+## Post-record inventory
+
+The reviewed eleven-file result set landed in `1e710a14`. Removing
+each expected entry in turn made the inventory comparison fail. The
+review covered the sanitized N0, N0-REG, R0, 0A, CORE-00, 0B-REF,
+D-10, D-15, D-22, clean setup and the Stage 0 plans.
+
+After the guidance update at
+`9f517cfe1db3193097df858f1ea208931a45b128`, independent review matched
+the predeclared orders and actual logs for the following four suites.
+Each selected, executed and passed every expected case with zero skips.
+
+| Suite | Cases | Receipt SHA-256 |
+| --- | ---: | --- |
+| Layout | 86 | `F5E52AE6F608C6F6D08958D4D297803DEA3EFE95EB492A7AC686ED167D3DE159` |
+| Built consumers | 7 | `9895D1B723BE3A4710C80109EE25CCCBE4CB45B078336BD272FC0359805EBC7B` |
+| Light consumers | 71 | `42F1D4A8D22967F06F60D034792531A4EE68E8C4928B12ECE69DFAB3D2D38293` |
+| Workspace target | 90 | `8C4CD7706AB53113018E1E056D9A546018D60B1B10CCDEF561E9C79C1D4A7A85` |
+
+The light run referenced the exact built receipt once. All 19 individual
+receipts were current. The aggregate matrix has no independent input
+list. Review matched its digest, nine children and same-run worker.
+The [packaged worker check](0B-REF.md#packaged-worker-bridge-diagnostic)
+completed separately. For later documentation revisions, repeat layout,
+check the eleven entries and refresh affected suites on clean main.
+A missing record keeps its check open.
 
 Stable public operation IDs remain pending. The Windows link control above
 records the guard-removal test. Platform-specific linked-file coverage

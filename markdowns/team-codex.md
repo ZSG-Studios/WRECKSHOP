@@ -52,7 +52,10 @@ The directory divides ownership. A role grants no permission to start work.
 For an explicit swarm request, MAIN records the user's instruction, limits
 and stop condition. Match the assigned turn to that request. A worker can
 carry out its part without asking the user to repeat the request in each
-chat. If the scope is unclear or a hold applies, report it and stop.
+chat. If the scope is unclear, pause the affected part and record what is missing.
+For security concerns or holds, follow the [Daybreak procedure](team.md#security-holds-and-daybreak).
+Consumer chats cannot impose a lasting security hold on Daybreak. Actual
+platform restrictions, required approvals and user stops remain binding.
 Use Astra 6.3 selectively for complex roles and Sol 6.2 otherwise. Keep
 Daybreak's existing chat and model. Make requested changes in place. Never
 recreate or archive a chat to switch models.

@@ -70,9 +70,15 @@ untouched. Never stage them or depend on their presence for builds or tests.
   security and safety work for WRECKSHOP Daybreak, including access controls,
   secrets, untrusted inputs, sandboxing, network validation and capability
   enforcement. Separate independent routine work. If uncertain or inseparable,
-  hold that part for Daybreak. On a flag, stop the affected step, record a
-  redacted blocker and respect all approval and safety limits. A role grants
-  no extra permissions. Leave Daybreak's chat and model unchanged.
+  pause that part for Daybreak's assessment. Daybreak alone owns project
+  security-hold decisions; a consumer chat, MAIN or Warden cannot impose a
+  lasting security hold on Daybreak or turn a flagged request into a project-wide
+  ban. Follow the [hold procedure](markdowns/team.md#security-holds-and-daybreak).
+  Distinguish a worker concern from an actual platform rejection. Preserve the
+  exact rejection category and stop that attempt, while leaving Daybreak free
+  to assess and perform permitted, user-authorized diagnosis, fixes and tests.
+  Actual platform controls, required approvals and user stops still apply.
+  A role grants no extra permissions. Leave Daybreak's chat and model unchanged.
 
 ## Plan rules
 
