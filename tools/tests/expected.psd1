@@ -93,7 +93,7 @@
 
     # xmake's command list and the launcher's ValidateSet, compared by 'layout'.
     Commands = @{
-        Xmake = 'setup', 'doctor', 'list', 'build', 'test', 'run', 'catalog', 'addons', 'check', 'check-addon',
+        Xmake = 'setup', 'doctor', 'list', 'build', 'test', 'run', 'catalog', 'addons', 'check', 'check-addon', 'prepare-csharp',
             'website', 'layout', 'consumers', 'consumers-built', 'abi', 'target', 'engine-suite', 'world', 'startup', 'run-history', 'upstream', 'stale'
         Launcher = 'setup', 'doctor', 'list', 'build', 'test', 'addons', 'check', 'check-addon', 'website',
             'layout', 'consumers', 'consumers-built', 'abi', 'target', 'engine-suite', 'world', 'startup', 'stale'

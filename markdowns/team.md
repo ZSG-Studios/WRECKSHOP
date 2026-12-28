@@ -124,7 +124,7 @@ Use the [delivery order](plan/delivery.md) and [acceptance register](plan/accept
 Preserve narrower trials as partial results. Keep later-stage work outside the
 current gate. Stage 0 ends before live movement.
 
-- Start ready work together. One owner holds the heavy build slot. Other
+- Start ready work together. Reserve only the resources each job needs. Other
   owners prepare independent inputs and review completed evidence. Respect
   timing-sensitive runs. Reuse results only when the evidence rules permit
   it and the relevant inputs and expected cases still match.
@@ -176,8 +176,22 @@ current gate. Stage 0 ends before live movement.
 
 ## Build capacity and acceptance
 
-Check free bytes on the actual output volume against estimated peak and reserve
-before a heavy job. Keep benchmarks isolated. Follow the [organization plan](organization.md)
+Run independent functional checks in parallel, including during setup.
+Before admitting a job, check available memory, worker capacity and free bytes
+on each output volume against the combined peak and required reserve. Record
+each slot's owner, revision, target, writable paths, process and device needs,
+start time and release in the live queue. Share immutable inputs. Give each
+writer its own build outputs, cache, exports, logs, test state and ports.
+Serialize conflicting operations and honor process exclusions across all
+slots. After completion or failure, release the slot when its writers exit.
+
+For timing runs, record the measurement window, overlapping work, contention
+and its effect on comparability. Label observations under load separately.
+Keep benchmarks and required baselines isolated. If competing work invalidates
+a required measurement, retain the evidence and repeat that window in isolation.
+Keep valid functional verdicts on unchanged inputs.
+
+Follow the [organization plan](organization.md)
 for new runs. Record the exact subject, run ID and receipt path in handoffs.
 Use the [current paths](wasm.md#current-launcher-outputs) for existing tooling.
 Serialize writes to shared exports. Use [the launcher retention policy](organization.md#run-history).

@@ -16,7 +16,7 @@ task("ws")
             {nil, "label", "kv", nil, "Run label"},
             {nil, "keep", "kv", nil, "Completed runs to keep"},
             {nil, "fetch", "k", nil, "Refresh upstream refs for comparison without merging"},
-            {nil, "command", "v", "list", "setup, doctor, list, build, test, run, catalog, addons, check, check-addon, website, layout, consumers, consumers-built, abi, target, engine-suite, world, startup, run-history, upstream, stale"},
+            {nil, "command", "v", "list", "setup, doctor, list, build, test, run, catalog, addons, check, check-addon, prepare-csharp, website, layout, consumers, consumers-built, abi, target, engine-suite, world, startup, run-history, upstream, stale"},
             {nil, "subject", "v", nil, "Addon or experience ID, catalog selection or upstream project name"}
         }
     }
@@ -36,6 +36,18 @@ task("ws")
         end
         if option.get("fetch") and command ~= "upstream" then
             raise("--fetch applies only to upstream")
+        end
+        if command == "prepare-csharp" then
+            if subject or option.get("rebuild") or option.get("language") or option.get("label") or option.get("keep") then
+                raise("prepare-csharp accepts only --offline")
+            end
+            -- Match the separate package builds used by check-addon to keep Cargo features identical.
+            for _, package_name in ipairs({"wreckshop-worker", "wreckshop-dotnet-pack"}) do
+                local args = {"-NoProfile", "-File", path.join(tools, "cargo.ps1"), "build", "--locked", "-p", package_name}
+                if option.get("offline") then table.insert(args, "--offline") end
+                os.execv("pwsh", args)
+            end
+            return
         end
         if command == "run" or command == "catalog" then
             if option.get("rebuild") or option.get("language") or option.get("label") or option.get("keep") then

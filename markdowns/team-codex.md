@@ -63,10 +63,11 @@ recreate or archive a chat to switch models.
    reviewer and stopping point. Voice stays outside the rotation. Daybreak
    takes all permitted sensitive work. Warden has the only assigned Git
    writer slot during a team checkpoint.
-2. Give the expensive build to one owner. While it runs, split independent
-   source reviews, fixture preparation and completed receipt comparisons
-   by subject. Use one immutable result per matching input set. Stop light
-   checks during timing-sensitive rows. Keep owners with no useful job free.
+2. Assign one owner per [validation slot](team.md#build-capacity-and-acceptance).
+   Run independent functional checks and reviews together. Record shared
+   resource use and timing overlap. Honor process exclusions and reserve
+   quiet windows for required isolated measurements. Reuse matching evidence.
+   Keep owners with no useful job free.
 3. Confirm the assigned turn ID and actual work. Read the final reply and
    its evidence. A queued message alone proves delivery at most. Report
    a failed send once and keep independent work moving. No helper chains.

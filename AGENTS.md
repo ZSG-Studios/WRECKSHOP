@@ -44,8 +44,9 @@ untouched. Never stage them or depend on their presence for builds or tests.
 - Use the [32 Codex roles](markdowns/team-codex.md#role-directory) for an
   authorized swarm. Count MAIN, Voice, Warden and Daybreak within the 32.
   Give each independent check one owner and one reviewer. Share the same
-  verified build and receipts when inputs match. Keep one heavy job, reserve
-  quiet timings and run unrelated reviews in parallel. Leave spare roles free.
+  verified build and receipts when inputs match. Start independent functional
+  checks in parallel as capacity allows. Reserve quiet time for measurements
+  that require it. Leave spare roles free.
 - For a user-requested [stage loop](markdowns/team.md#stage-boundaries), keep
   one stage active. Verify pickup, run independent work alongside the build
   and reuse evidence with unchanged inputs. Pause at the accepted stage
@@ -332,9 +333,9 @@ this summary falls behind. Bring conflicts to Voice.
   Expose each new check, package or migration tool through
   [Xmake](markdowns/plan/audit.md#build-readiness) before calling it complete.
 - Keep generated data under ignored `.data/`. One writer per file, Git index,
-  artifact and environment, one heavy workload at a time. Preserve user edits,
-  running jobs, open editors, unsaved state and loaded binaries. Reuse the
-  matching session. Diagnose stale state before considering an authorized
+  artifact and environment. Use [parallel validation slots](markdowns/team.md#build-capacity-and-acceptance).
+  Preserve user edits, running jobs, open editors, unsaved state and loaded
+  binaries. Reuse the matching session. Diagnose stale state before an authorized
   restart and explain the reason first. Never duplicate a live run.
 - Use short diagnostics. Diagnose before retrying. Reuse matching evidence.
   Distinguish source inspection, compile, worker, host, GPU and multiplayer

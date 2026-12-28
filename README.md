@@ -86,6 +86,13 @@ Use the same launcher for the website, run-history tests and upstream comparison
 
 `build` and `test` use the locked Rust workspace. `check` builds the [addon examples](markdowns/wasm.md) and runs each in the worker. To check just C3, use `.\tools\xmake.ps1 --language=c3 check`. Add `--offline` once the required archives and Cargo dependencies are cached.
 
+After setup, run `.\tools\xmake.ps1 prepare-csharp` to build the
+`wreckshop-worker` executable and the Rust `wreckshop-dotnet-pack` packer
+in separate locked Cargo builds. Add `--offline` before `prepare-csharp`
+when the dependencies are cached. This command verifies host-tool build
+readiness only. To build and validate the C# movement guest,
+run `.\tools\xmake.ps1 check-addon movement-csharp`.
+
 ## Label runs and limit local history
 
 ```powershell
