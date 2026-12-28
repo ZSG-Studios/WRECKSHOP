@@ -67,6 +67,28 @@ function New-Program([string] $Path, [int] $Flags, [string[]] $Imports, [string[
 }
 $runtime = 'KERNEL32.dll', 'api-ms-win-crt-runtime-l1-1-0.dll'
 
+# A library beside the programs in $Copy, and the same file where it comes from. `. Use-Sources $copy` points the check there.
+function Use-Sources([string] $Copy) { $root, $data, $rust = "$Copy/tree", "$Copy/data", "$Copy/rust" }
+function New-Library([string] $Copy, [string] $Name, [int] $Flags, [string[]] $Imports) {
+    $source = switch -Wildcard ($Name) {
+        'std-*' { "$Copy/rust/lib/rustlib/$($pin.Target)/lib/$Name" }
+        'steam_api64.dll' { "$Copy/data/cache/cargo/registry/src/index/steamworks-sys-1.2.3/lib/steam/redistributable_bin/win64/$Name" }
+        'bevy_dylib.dll' { "$Copy/build/bevy_dylib/0123456789abcdef/out/$Name" }
+    }
+    New-Program $source $Flags $Imports
+    Copy-Item -LiteralPath $source -Destination "$Copy/$Name"
+    Add-File "$Copy/tree/Cargo.lock" "[[package]]`nname = `"steamworks-sys`"`nversion = `"1.2.3`"`n"
+    [void][IO.Directory]::CreateDirectory("$Copy/rust")
+    Write-ToolRecord "$Copy/rust" 'pins'
+}
+# The same file with other bytes at one place.
+function Edit-Bytes([string] $Path, [int] $At, [byte[]] $Bytes) {
+    $image = [IO.File]::ReadAllBytes($Path)
+    $Bytes.CopyTo($image, $At)
+    [IO.File]::WriteAllBytes($Path, $image)
+}
+$libraries = 'std-0123456789abcdef.dll', 'steam_api64.dll', 'bevy_dylib.dll'
+
 # Settings that could replace a tool, a flag, a library or the target, then one no tool knows.
 $inherited = 'RUSTFLAGS', 'CARGO_ENCODED_RUSTFLAGS', 'RUSTC_WRAPPER', 'RUSTC_WORKSPACE_WRAPPER', 'CARGO_BUILD_TARGET',
     'CARGO_BUILD_RUSTFLAGS', 'CARGO_BUILD_RUSTC_WRAPPER', 'CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_RUSTFLAGS',
@@ -1191,11 +1213,12 @@ $sourceCases = [ordered]@{
         Assert-Findings (Get-ProgramFindings "$copy/a.exe") @(
             'program: a.exe imports msvcrt.dll', 'program: a.exe does not import the Universal C Runtime') }
     'program-own-library' = { param($copy)
+        . Use-Sources $copy
         New-Program "$copy/a.exe" 0x8160 ($runtime + 'bevy_dylib.dll')
         Assert-Findings (Get-ProgramFindings "$copy/a.exe") 'program: a.exe lacks bevy_dylib.dll beside it'
-        New-Program "$copy/bevy_dylib.dll" 0x8160 $runtime
+        New-Library $copy bevy_dylib.dll 0x8160 $runtime
         Assert-Findings (Get-ProgramFindings "$copy/a.exe") @()
-        New-Program "$copy/bevy_dylib.dll" 0x8140 'KERNEL32.dll', 'msvcrt.dll'
+        New-Library $copy bevy_dylib.dll 0x8140 'KERNEL32.dll', 'msvcrt.dll'
         Assert-Findings (Get-ProgramFindings "$copy/a.exe") @(
             'program: bevy_dylib.dll imports msvcrt.dll', 'program: bevy_dylib.dll does not import the Universal C Runtime',
             'program: bevy_dylib.dll has header flags 0x8140') }
@@ -1203,11 +1226,12 @@ $sourceCases = [ordered]@{
         New-Program "$copy/a.exe" 0x8160 ($runtime + 'steam_api64.dll')
         Assert-Findings (Get-ProgramFindings "$copy/a.exe") 'program: a.exe lacks steam_api64.dll beside it' }
     'program-libraries-beside' = { param($copy)
+        . Use-Sources $copy
         New-Program "$copy/a.exe" 0x8160 ($runtime + 'steam_api64.dll' + 'bevy_dylib.dll')
-        New-Program "$copy/bevy_dylib.dll" 0x8160 ($runtime + 'std-0123456789abcdef.dll')
+        New-Library $copy bevy_dylib.dll 0x8160 ($runtime + 'std-0123456789abcdef.dll')
         # Another maker's library and Rust's own need not follow our header rules, only bring what they import.
-        New-Program "$copy/std-0123456789abcdef.dll" 0x8120 'KERNEL32.dll'
-        New-Program "$copy/steam_api64.dll" 0x8120 'KERNEL32.dll', 'steam_api64.dll'
+        New-Library $copy std-0123456789abcdef.dll 0x8120 'KERNEL32.dll'
+        New-Library $copy steam_api64.dll 0x8120 'KERNEL32.dll', 'steam_api64.dll'
         Assert-Findings (Get-ProgramFindings "$copy/a.exe") @()
         Remove-Item -LiteralPath "$copy/std-0123456789abcdef.dll"
         Assert-Findings (Get-ProgramFindings "$copy/a.exe") 'program: bevy_dylib.dll lacks std-0123456789abcdef.dll beside it' }
@@ -1216,29 +1240,35 @@ $sourceCases = [ordered]@{
         New-Program "$copy/helper.dll" 0x8160 'wreck-nested.dll'
         New-Program "$copy/b.exe" 0x8160 ($runtime + 'helper.dll')
         Assert-Findings (Get-ProgramFindings "$copy/a.exe") @(
-            'program: a.exe lacks wreck-unknown.dll beside it', 'program: a.exe lacks wreck-delayed.dll beside it')
-        Assert-Findings (Get-ProgramFindings "$copy/b.exe") 'program: helper.dll lacks wreck-nested.dll beside it' }
+            'program: a.exe lacks wreck-unknown.dll beside it', 'program: a.exe lacks wreck-delayed.dll beside it',
+            'program: helper.dll is none of our libraries')
+        Assert-Findings (Get-ProgramFindings "$copy/b.exe") @(
+            'program: helper.dll lacks wreck-nested.dll beside it', 'program: helper.dll is none of our libraries') }
     'program-windows-name-beside' = { param($copy)
         New-Program "$copy/a.exe" 0x8160 ($runtime + 'version.dll')
         Assert-Findings (Get-ProgramFindings "$copy/a.exe") @()
         New-Program "$copy/version.dll" 0x8160 'libgcc_s_seh-1.dll', 'wreck-absent.dll'
         Assert-Findings (Get-ProgramFindings "$copy/a.exe") @(
-            'program: version.dll imports libgcc_s_seh-1.dll', 'program: version.dll lacks wreck-absent.dll beside it') }
+            'program: version.dll imports libgcc_s_seh-1.dll', 'program: version.dll lacks wreck-absent.dll beside it',
+            'program: version.dll is none of our libraries') }
     'program-unusable-library' = { param($copy)
         $library = "$copy/steam_api64.dll"
         New-Program "$copy/a.exe" 0x8160 ($runtime + 'steam_api64.dll')
-        $damaged = 'program: steam_api64.dll is damaged or no Windows program'
+        . Use-Sources $copy
+        New-Library $copy steam_api64.dll 0x8160
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") @()
+        $other = 'program: steam_api64.dll differs from its source'
+        $damaged = 'program: steam_api64.dll is damaged or no Windows program', $other
         foreach ($text in '', 'MZ', 'This is a text file and no library.') {
             [IO.File]::WriteAllText($library, $text)
             Assert-Findings (Get-ProgramFindings "$copy/a.exe") $damaged
         }
         # The whole header, but not the section it describes.
         New-Program $library 0x8160
-        Assert-Findings (Get-ProgramFindings "$copy/a.exe") @()
         [IO.File]::WriteAllBytes($library, [IO.File]::ReadAllBytes($library)[0..0x1ff])
         Assert-Findings (Get-ProgramFindings "$copy/a.exe") $damaged
         New-Program $library 0x8160 -Machine 0x14c
-        Assert-Findings (Get-ProgramFindings "$copy/a.exe") 'program: steam_api64.dll is built for I386, a.exe for Amd64' }
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") 'program: steam_api64.dll is built for I386, a.exe for Amd64', $other }
     'program-imports-outside-file' = { param($copy)
         # The import table, the delayed one, then a library name, each at an address past the end.
         foreach ($at in 0xd0, 0x130, 0x20c) {
@@ -1247,9 +1277,75 @@ $sourceCases = [ordered]@{
             [BitConverter]::GetBytes(0x9000).CopyTo($image, $at)
             [IO.File]::WriteAllBytes("$copy/b.dll", $image)
             New-Program "$copy/a.exe" 0x8160 ($runtime + 'b.dll')
-            Assert-Findings (Get-ProgramFindings "$copy/a.exe") 'program: b.dll is damaged or no Windows program'
+            Assert-Findings (Get-ProgramFindings "$copy/a.exe") 'program: b.dll is damaged or no Windows program', 'program: b.dll is none of our libraries'
             Assert-Findings (Get-ProgramFindings "$copy/b.dll") 'program: b.dll is damaged or no Windows program'
         } }
+    'program-imports-without-size' = { param($copy)
+        # The table and the delayed one, each with an address and size 0.
+        foreach ($at in 0xd4, 0x134) {
+            New-Program "$copy/a.exe" 0x8160 ($runtime + 'libgcc_s_seh-1.dll') 'msvcrt.dll'
+            Edit-Bytes "$copy/a.exe" $at ([byte[]]::new(4))
+            Assert-Findings (Get-ProgramFindings "$copy/a.exe") @(
+                'program: a.exe imports libgcc_s_seh-1.dll', 'program: a.exe imports msvcrt.dll')
+        } }
+    'program-imports-high-address' = { param($copy)
+        foreach ($at in 0xd0, 0x130, 0x20c) {
+            New-Program "$copy/a.exe" 0x8160 $runtime 'user32.dll'
+            Edit-Bytes "$copy/a.exe" $at (0, 0, 0, 0x80)
+            Assert-Findings (Get-ProgramFindings "$copy/a.exe") 'program: a.exe is damaged or no Windows program'
+        } }
+    'program-library-replaced' = { param($copy)
+        . Use-Sources $copy
+        foreach ($name in $libraries) { New-Library $copy $name 0x8160 $runtime }
+        New-Program "$copy/a.exe" 0x8160 ($runtime + $libraries)
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") @()
+        # Well-formed, but other files.
+        foreach ($name in $libraries) { New-Program "$copy/$name" 0x8160 ($runtime + 'user32.dll') }
+        $other = $libraries | ForEach-Object { "program: $_ differs from its source" }
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") $other
+        # Without a source there is nothing to equal.
+        foreach ($name in $libraries) { New-Library $copy $name 0x8160 $runtime }
+        foreach ($folder in 'rust', 'data', 'build') { Remove-Item -LiteralPath "$copy/$folder" -Recurse }
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") $other }
+    'program-library-overwritten' = { param($copy)
+        . Use-Sources $copy
+        New-Program "$copy/a.exe" 0x8160 ($runtime + $libraries)
+        foreach ($name in $libraries) {
+            New-Library $copy $name 0x8160 $runtime
+            # Inside the section, after the names. Headers and sizes stay.
+            Edit-Bytes "$copy/$name" 0xf00 (1, 2, 3, 4)
+        }
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") ($libraries | ForEach-Object { "program: $_ differs from its source" }) }
+    'program-library-not-marked' = { param($copy)
+        . Use-Sources $copy
+        New-Program "$copy/a.exe" 0x8160 ($runtime + $libraries)
+        foreach ($name in $libraries) {
+            New-Library $copy $name 0x8160 $runtime
+            # Turn over the bit that marks a DLL.
+            Edit-Bytes "$copy/$name" 0x57 (0x20)
+        }
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") ($libraries | ForEach-Object { "program: $_ differs from its source" }) }
+    'program-library-planted' = { param($copy)
+        New-Program "$copy/a.exe" 0x8160 ($runtime + 'version.dll')
+        New-Program "$copy/version.dll" 0x8160 $runtime
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") 'program: version.dll is none of our libraries' }
+    'program-library-api-set' = { param($copy)
+        New-Program "$copy/a.exe" 0x8160 ($runtime + 'api-ms-win-wreck-l1-1-0.dll')
+        New-Program "$copy/api-ms-win-wreck-l1-1-0.dll" 0x8160 $runtime
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") 'program: api-ms-win-wreck-l1-1-0.dll is none of our libraries' }
+    'program-library-unimported' = { param($copy)
+        . Use-Sources $copy
+        New-Program "$copy/a.exe" 0x8160 $runtime
+        New-Library $copy steam_api64.dll 0x8160 $runtime
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") @()
+        New-Program "$copy/steam_api64.dll" 0x8160 'user32.dll'
+        New-Program "$copy/vulkan-1.dll" 0x8160 $runtime
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") @(
+            'program: steam_api64.dll differs from its source', 'program: vulkan-1.dll is none of our libraries') }
+    'program-local-folder' = { param($copy)
+        New-Program "$copy/a.exe" 0x8160 $runtime
+        New-Program "$copy/a.exe.local/version.dll" 0x8160 $runtime
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") "program: a.exe.local can replace a program's libraries" }
     'program-microsoft-runtime' = { param($copy)
         New-Program "$copy/a.exe" 0x8160 ($runtime + 'MSVCR120.dll') 'VCRUNTIME140.dll'
         Assert-Findings (Get-ProgramFindings "$copy/a.exe") @(
