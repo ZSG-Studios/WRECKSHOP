@@ -54,8 +54,12 @@ untouched. Never stage them or depend on their presence for builds or tests.
   that require it. Leave spare roles free.
 - For a user-requested [stage loop](markdowns/team.md#stage-boundaries), keep
   one stage active. Verify pickup, run independent work alongside the build
-  and reuse evidence with unchanged inputs. Pause at the accepted stage
-  boundary. Resume the next stage only on the user's signal.
+  and reuse evidence with unchanged inputs. Continue until acceptance while
+  authorized work remains. Isolate blocked steps and their actual dependents.
+  Correct routine failures, verify recovery and resume the interrupted check.
+  Surface required decisions immediately. A quiet queue, handoff or partial
+  pass never closes a stage. Pause at the accepted stage boundary. Resume
+  the next stage only on the user's signal.
 - During delegated work MAIN coordinates architecture, scope, routing,
   integration decisions and final acceptance. MAIN maintains rules and records,
   checks focused diffs and evidence, and stays available to the user. Assign

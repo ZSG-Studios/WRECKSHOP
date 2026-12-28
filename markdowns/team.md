@@ -129,6 +129,16 @@ current gate. Stage 0 ends before live movement.
   owners prepare independent inputs and review completed evidence. Respect
   timing-sensitive runs. Reuse results only when the evidence rules permit
   it and the relevant inputs and expected cases still match.
+- At each failure or handoff, MAIN checks the remaining acceptance criteria.
+  Record the exact blocked step, its affected checks, owner and next action.
+  Release unused reservations. Continue all authorized independent work,
+  including preparation and review. Raise a required decision as soon as
+  it becomes known. Never retry or reroute a denied action.
+- Before reporting a stage blocked, verify that no authorized work remains
+  ready. If all paths are blocked, preserve the revision, evidence, missing
+  prerequisite and first command or check to resume. Keep the stage open.
+  When the prerequisite clears within the authorized loop, recheck ownership
+  and inputs, then resume immediately. Honor pauses and budget limits.
 - Group checks by revision, inputs, feature set, target, role and artifact
   hashes. Record the exact case IDs each receipt covers. Reuse a matching
   result across requirements without counting a test twice. A changed input
