@@ -1,6 +1,8 @@
 #Requires -Version 7.2
 # Prove that Windows uses only the pinned LLVM tools. -Source skips what needs a finished build.
-param([switch] $Source)
+# -Work and -Last are for this script alone: the folder where its own helpers take cases and leave results,
+# and the helper that runs the last case.
+param([switch] $Source, [string] $Work, [switch] $Last)
 $ErrorActionPreference = 'Stop'
 $toolsDirectory = Split-Path -Parent $PSScriptRoot
 . "$toolsDirectory/discovery.ps1"
@@ -15,7 +17,7 @@ $files = @(git -C $root ls-files --cached --others --exclude-standard)
 if ($LASTEXITCODE -or !$files) { throw 'Cannot list the source files.' }
 $subset = @($files | Where-Object { $_ -like 'tools/*' -or $_ -like '.cargo/*' })
 $fixtureParent = [IO.Directory]::CreateDirectory("$data/tmp").FullName
-$fixture = Join-Path $fixtureParent "target-$([guid]::NewGuid().ToString('N'))"
+$fixture = if ($Work) { $Work } else { Join-Path $fixtureParent "target-$([guid]::NewGuid().ToString('N'))" }
 
 function Assert-Findings([string[]] $Actual, [string[]] $Expected) {
     $difference = Compare-Object @($Expected | Where-Object { $_ }) @($Actual | Where-Object { $_ }) -CaseSensitive
@@ -1381,15 +1383,48 @@ $installedCases = [ordered]@{
 }
 
 $suites = if ($Source) { 'target-source' } else { 'target-source', 'target-installed' }
+$cases = [ordered]@{}
+foreach ($table in @($sourceCases) + @(if (!$Source) { $installedCases })) { foreach ($name in $table.Keys) { $cases.Add($name, $table[$name]) } }
+# Its limit is 10 seconds of real time, so it gets the PC to itself.
+$alone = 'engine-suite-time-limit'
+
+# Runs one case and leaves its text in a file, complete or not at all. Only the file's ending is the verdict.
+function Invoke-Case([string] $Name) {
+    $verdict = 'fail'
+    $lines = try { & $cases[$Name] "$fixture/$Name"; $verdict = 'pass' } catch { $_.Exception.Message }
+    [IO.File]::WriteAllLines("$fixture/results/$Name.partial", [string[]]@($lines))
+    [IO.File]::Move("$fixture/results/$Name.partial", "$fixture/results/$Name.$verdict")
+}
+
+# A helper takes the next case that nobody has. Only one can create its file. The long cases go first.
+if ($Work) {
+    foreach ($name in $cases.Keys | Where-Object { ($_ -ceq $alone) -eq $Last } | Sort-Object { $_ -notmatch '^(installed|engine|setup)-' } -Stable) {
+        try { [IO.File]::Open("$fixture/taken/$name", 'CreateNew').Dispose() } catch [IO.IOException] { continue }
+        Invoke-Case $name
+    }
+    return
+}
+
 $executed = @()
 $failed = @()
 try {
-    foreach ($cases in @($sourceCases) + @(if (!$Source) { $installedCases })) {
-        foreach ($name in $cases.Keys) {
-            try { & $cases[$name] "$fixture/$name"; Write-Output "PASS $name" }
-            catch { $failed += $name; Write-Output "FAIL $name"; Write-Output $_.Exception.Message }
-            $executed += $name
-        }
+    foreach ($folder in 'taken', 'results') { [void][IO.Directory]::CreateDirectory("$fixture/$folder") }
+    $options = @('-NoProfile', '-File', $PSCommandPath, '-Work', $fixture) + @(if ($Source) { '-Source' })
+    # Each helper is its own process, since cases change its environment and folder.
+    $failed += 1..8 | ForEach-Object -ThrottleLimit 8 -Parallel {
+        $output = @(pwsh @using:options 2>&1)
+        if ($LASTEXITCODE) { "helper $_ ended with $LASTEXITCODE $output" }
+    }
+    # A helper too, since a case that ends its process would end this one without an error.
+    $output = @(pwsh @options -Last 2>&1)
+    if ($LASTEXITCODE) { $failed += "last helper ended with $LASTEXITCODE $output" }
+    foreach ($name in $cases.Keys) {
+        $verdict = @('pass', 'fail' | Where-Object { Test-Path -LiteralPath "$fixture/results/$name.$_" })
+        if ($verdict.Count -ne 1) { $failed += "$name left $($verdict.Count) results"; continue }
+        Write-Output "$($verdict[0].ToUpper()) $name"
+        [IO.File]::ReadAllLines("$fixture/results/$name.$verdict") | Write-Output
+        if ($verdict[0] -cne 'pass') { $failed += $name }
+        $executed += $name
     }
 } finally {
     if (Test-Path -LiteralPath $fixture) { Remove-Item -LiteralPath $fixture -Recurse -Force }
