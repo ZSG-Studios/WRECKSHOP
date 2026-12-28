@@ -349,6 +349,14 @@ this summary falls behind. Bring conflicts to Voice.
   Preserve user edits, running jobs, open editors, unsaved state and loaded
   binaries. Reuse the matching session. Diagnose stale state before an authorized
   restart and explain the reason first. Never duplicate a live run.
+- An explicit user instruction to erase or delete authorizes deletion of
+  the named scope. Act on it in the same task. A plan, inventory or handoff
+  is not completion. For a retired system include its obsolete outputs,
+  caches, logs and validation data when requested. Check paths, ownership,
+  linked files and live use first. Preserve unrelated work and active inputs.
+  Delete verified independent items now, verify absence, measure free space
+  and report concrete exceptions. Never require a second confirmation for
+  the same scope or bypass an active lock.
 - Resolve routine blockers within the approved scope without waiting for
   another prompt. Check the live cause, apply the smallest safe fix, verify
   the prerequisite and resume the affected check. Keep independent work
