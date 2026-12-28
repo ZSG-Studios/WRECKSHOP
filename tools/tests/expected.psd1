@@ -156,6 +156,9 @@
             'runtime::startup::tests::a_task_in_each_global_pool_is_found'
             'runtime::startup::tests::an_unfinished_worker_task_is_found'
             'runtime::startup::tests::an_unfinished_main_thread_task_is_found'
+            'runtime::startup::tests::an_unfinished_task_tied_to_a_worker_is_found'
+            'runtime::startup::tests::an_unfinished_thread_executor_task_is_found'
+            'runtime::startup::tests::a_task_cancelled_before_it_ran_counts_until_its_values_drop'
             'runtime::startup::tests::a_task_that_ends_within_the_limit_passes'
         )
         # game/runtime/addon-worker/tests/cli.rs

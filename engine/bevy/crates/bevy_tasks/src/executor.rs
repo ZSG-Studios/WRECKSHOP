@@ -1,3 +1,4 @@
+// Modified by WRECKSHOP. See markdowns/upstreams.md for the local changes.
 //! Provides a fundamental executor primitive appropriate for the target platform
 //! and feature set selected.
 //! By default, the `async_executor` feature will be enabled, which will rely on
@@ -8,8 +9,11 @@
 //! [`async-executor`]: https://crates.io/crates/async-executor
 //! [`edge-executor`]: https://crates.io/crates/edge-executor
 
+use async_task::Task;
+use bevy_platform::sync::atomic::{AtomicUsize, Ordering};
 use core::{
     fmt,
+    mem::DropGuard,
     panic::{RefUnwindSafe, UnwindSafe},
 };
 use derive_more::{Deref, DerefMut};
@@ -62,6 +66,29 @@ impl LocalExecutor<'_> {
     #[allow(dead_code, reason = "not all feature flags require this function")]
     pub const fn new() -> Self {
         Self(LocalExecutorInner::new())
+    }
+}
+
+impl<'a> LocalExecutor<'a> {
+    /// Spawns a task that only this thread can run, and counts it until it ends.
+    pub fn spawn<T: 'a>(&self, future: impl Future<Output = T> + 'a) -> Task<T> {
+        self.0.spawn(count_thread_task(future))
+    }
+}
+
+/// Unfinished tasks that only one thread can run, over all threads.
+pub(crate) static THREAD_TASKS: AtomicUsize = AtomicUsize::new(0);
+
+/// Counts `future` in [`THREAD_TASKS`] from now until it completes or is dropped.
+pub(crate) fn count_thread_task<T>(future: impl Future<Output = T>) -> impl Future<Output = T> {
+    THREAD_TASKS.fetch_add(1, Ordering::Relaxed);
+    let guard = DropGuard::new((), |()| {
+        THREAD_TASKS.fetch_sub(1, Ordering::Release);
+    });
+    async move {
+        // Take the future first, so an unstarted task is also dropped before it leaves the count.
+        let (future, _guard) = (future, guard);
+        future.await
     }
 }
 

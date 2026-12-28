@@ -37,16 +37,17 @@ pub fn run(packages: &Path, experience: &str) -> Result<(), String> {
         &format!("experience {experience}: the session"),
     )?;
     println!("{}", check_tasks(TASK_LIMIT)?);
-    println!("tasks local to workers unknown");
     Ok(())
 }
 
-/// Checks Bevy's three pools and returns the line to report, so the program cannot
-/// report the result without the check.
+/// What `check_tasks` found when nothing is left.
+const NO_TASKS: &str = "tasks unfinished 0\ntasks tied to one thread 0";
+
+/// Checks the tasks in Bevy's executors: its three pools and those tied to one thread.
+/// Returns the lines to report, so the program cannot report the result without the check.
 ///
-/// A task that a worker started on its own thread is not seen, and the report says
-/// so. LIVE-01 must look at this again, because guests bring new code.
-fn check_tasks(limit: Duration) -> Result<String, String> {
+/// Threads that Bevy does not own, such as those of `blocking`, are not seen.
+fn check_tasks(limit: Duration) -> Result<&'static str, String> {
     require_idle(
         &[
             ("compute", ComputeTaskPool::get()),
@@ -55,12 +56,14 @@ fn check_tasks(limit: Duration) -> Result<String, String> {
         ],
         limit,
     )?;
-    Ok("tasks unfinished 0".into())
+    Ok(NO_TASKS)
 }
 
-/// Waits until no pool has an unfinished task, or names the pools that still do.
-/// A task of the current thread counts for every pool. One that ends within the
-/// limit passes silently.
+/// Names the tasks that only one thread can run, such as those from `spawn_local`.
+const ONE_THREAD: &str = "one thread";
+
+/// Waits until neither a pool nor any thread has an unfinished task, or names those
+/// that still do. One that ends within the limit passes silently.
 ///
 /// Two clean passes in a row catch one task that hands work to a pool already
 /// checked. They do not prove that there was no longer chain of such handoffs.
@@ -70,11 +73,14 @@ fn require_idle(pools: &[(&str, &TaskPool)], limit: Duration) -> Result<(), Stri
     loop {
         let expired = Instant::now() >= deadline;
         run_local_tasks(pools);
-        let busy: Vec<_> = pools
+        let mut busy: Vec<_> = pools
             .iter()
             .filter(|(_, pool)| !pool.is_idle())
             .map(|(name, _)| *name)
             .collect();
+        if TaskPool::thread_tasks() > 0 {
+            busy.push(ONE_THREAD);
+        }
         if busy.is_empty() {
             clean += 1;
             if clean == 2 {
@@ -198,8 +204,11 @@ fn finish(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use bevy::tasks::TaskPoolBuilder;
-    use std::{future::pending, sync::mpsc};
+    use bevy::tasks::{TaskPoolBuilder, block_on};
+    use std::{
+        future::pending,
+        sync::{Mutex, MutexGuard, PoisonError, mpsc},
+    };
 
     fn blank_app() -> App {
         session_app(Selection {
@@ -286,6 +295,21 @@ mod tests {
         TaskPoolBuilder::new().num_threads(2).build()
     }
 
+    /// The places that still have a task after a short wait. Tests share the count of
+    /// tasks tied to one thread, so `ONE_THREAD` may come from another test.
+    fn busy(result: Result<impl std::fmt::Debug, String>) -> Vec<String> {
+        let error = result.unwrap_err();
+        let names = error.strip_prefix("tasks unfinished after 100ms in: ");
+        names.unwrap().split(", ").map(str::to_owned).collect()
+    }
+
+    /// For tests that leave a task tied to one thread. Without it one could pass on the
+    /// other's task.
+    fn only_thread_task() -> MutexGuard<'static, ()> {
+        static TURN: Mutex<()> = Mutex::new(());
+        TURN.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     /// Other tests use the same pools, so their work may be named as well.
     #[test]
     fn a_task_in_each_global_pool_is_found() {
@@ -297,17 +321,14 @@ mod tests {
         ];
         for (name, pool) in pools {
             let task = pool.spawn(pending::<()>());
-            let error = check_tasks(SHORT).unwrap_err();
-            let named = error
-                .strip_prefix("tasks unfinished after 100ms in: ")
-                .unwrap();
-            assert!(
-                named.split(", ").any(|pool| pool == name),
-                "{name}: {error}"
-            );
+            let named = busy(check_tasks(SHORT));
+            assert!(named.iter().any(|pool| pool == name), "{name}: {named:?}");
 
             drop(task);
-            assert_eq!(check_tasks(TASK_LIMIT).as_deref(), Ok("tasks unfinished 0"));
+            assert_eq!(
+                check_tasks(TASK_LIMIT),
+                Ok("tasks unfinished 0\ntasks tied to one thread 0")
+            );
         }
     }
 
@@ -316,10 +337,9 @@ mod tests {
         let (left, clean) = (small_pool(), small_pool());
         let pools = [("left", &left), ("clean", &clean)];
         let task = left.spawn(pending::<()>());
-        assert_eq!(
-            require_idle(&pools, SHORT).unwrap_err(),
-            "tasks unfinished after 100ms in: left"
-        );
+        let named = busy(require_idle(&pools, SHORT));
+        assert!(named.iter().any(|name| name == "left"), "{named:?}");
+        assert!(!named.iter().any(|name| name == "clean"), "{named:?}");
 
         drop(task);
         assert_eq!(require_idle(&pools, TASK_LIMIT), Ok(()));
@@ -327,15 +347,73 @@ mod tests {
 
     #[test]
     fn an_unfinished_main_thread_task_is_found() {
+        let _turn = only_thread_task();
         let (first, second) = (small_pool(), small_pool());
         let pools = [("first", &first), ("second", &second)];
         let task = first.spawn_local(pending::<()>());
-        assert_eq!(
-            require_idle(&pools, SHORT).unwrap_err(),
-            "tasks unfinished after 100ms in: first, second"
-        );
+        assert_eq!(busy(require_idle(&pools, SHORT)), [ONE_THREAD]);
 
         drop(task);
+        assert_eq!(require_idle(&pools, TASK_LIMIT), Ok(()));
+    }
+
+    /// The pool itself looks idle here. Only the worker that started the task can run it.
+    #[test]
+    fn an_unfinished_task_tied_to_a_worker_is_found() {
+        let _turn = only_thread_task();
+        App::new().add_plugins(MinimalPlugins);
+        let (first, second) = (small_pool(), small_pool());
+        block_on(first.spawn(async {
+            IoTaskPool::get().spawn_local(pending::<()>()).detach();
+        }));
+        let pools = [("first", &first), ("second", &second)];
+        assert_eq!(busy(require_idle(&pools, SHORT)), [ONE_THREAD]);
+
+        // Ends the workers, and with them their own tasks.
+        drop(first);
+        assert_eq!(require_idle(&[("second", &second)], TASK_LIMIT), Ok(()));
+    }
+
+    /// Systems tied to the main thread take this path.
+    #[test]
+    fn an_unfinished_thread_executor_task_is_found() {
+        let _turn = only_thread_task();
+        let pool = small_pool();
+        let executor = TaskPool::get_thread_executor();
+        let task = executor.spawn(pending::<()>());
+        assert_eq!(busy(require_idle(&[("test", &pool)], SHORT)), [ONE_THREAD]);
+
+        drop(task);
+        // Nothing else runs this executor, so finish the cancellation here.
+        assert!(executor.ticker().unwrap().try_tick());
+        assert_eq!(require_idle(&[("test", &pool)], TASK_LIMIT), Ok(()));
+    }
+
+    /// Dropping a task's values can still do work, so the task must count until then.
+    #[test]
+    fn a_task_cancelled_before_it_ran_counts_until_its_values_drop() {
+        struct CountOnDrop(mpsc::Sender<usize>);
+        impl Drop for CountOnDrop {
+            fn drop(&mut self) {
+                self.0.send(TaskPool::thread_tasks()).unwrap();
+            }
+        }
+
+        let _turn = only_thread_task();
+        let pool = small_pool();
+        let pools = [("test", &pool)];
+        let (sender, counts) = mpsc::channel();
+        // A system of another test may hide one early drop, but not all of these.
+        for _ in 0..100 {
+            let value = CountOnDrop(sender.clone());
+            // A task that did run would send an extra 0.
+            drop(pool.spawn_local(async move { value.0.send(0).unwrap() }));
+            run_local_tasks(&pools);
+        }
+        drop(sender);
+        let counts: Vec<_> = counts.iter().collect();
+        assert_eq!(counts.len(), 100);
+        assert!(counts.iter().all(|count| *count > 0), "{counts:?}");
         assert_eq!(require_idle(&pools, TASK_LIMIT), Ok(()));
     }
 
