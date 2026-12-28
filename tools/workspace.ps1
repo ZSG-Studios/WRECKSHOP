@@ -83,7 +83,7 @@ function Get-GitFolder {
     return $folder
 }
 
-function Invoke-InWorkspace([scriptblock] $Action, [switch] $TestAssets, [switch] $NoNetwork) {
+function Invoke-InWorkspace([scriptblock] $Action, [switch] $TestAssets, [switch] $EngineSuite) {
     foreach ($dir in 'build','cache/cargo','tmp') {
         [void][IO.Directory]::CreateDirectory((Join-Path $data $dir))
     }
@@ -137,7 +137,9 @@ function Invoke-InWorkspace([scriptblock] $Action, [switch] $TestAssets, [switch
             if (!$environment.ContainsKey($name)) { $environment[$name] = $null }
         }
     }
-    if ($NoNetwork) {
+    if ($EngineSuite) {
+        # Lightyear's tests would log more or less than in the reviewed runs.
+        $environment.RUST_LOG = $null
         # For a Cargo that a test program starts, too. Nothing listens at the address, so any other download fails.
         $environment.CARGO_NET_OFFLINE = 'true'
         $environment.HTTPS_PROXY = 'http://127.0.0.1:9'

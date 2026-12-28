@@ -135,7 +135,8 @@ hash in the table together with the engine.
 Every test must appear once in its program with the result from
 [tools/engine/names](../tools/engine/names/). A missing, extra, repeated or
 changed one is reported by name. Make a new list from the source or from an
-accepted run when an engine changes, never from the run under test.
+accepted run when an engine changes, never from the run under test. A good `--list`
+call has the result `listed` in its receipt, never `pass`.
 
 A suite that passes its time limit fails, and every process it started is ended.
 The dynamic linking start and the Steamworks build use the root workspace and its

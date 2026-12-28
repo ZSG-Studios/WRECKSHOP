@@ -153,9 +153,9 @@ function Read-SuiteNames([string] $Path) {
 # Every test in the output of a run or of --list, with its program, name, result and reason. Then what the programs counted.
 function Read-SuiteTests([string[]] $Lines, [switch] $List) {
     $tests = [Collections.Generic.List[object]]::new()
-    $counts = [ordered]@{ passed = 0; failed = 0; ignored = 0; filtered = 0; announced = 0 }
+    $counts = if ($List) { [ordered]@{ announced = 0 } } else { [ordered]@{ passed = 0; failed = 0; ignored = 0; filtered = 0 } }
     $program = 'no program'
-    # A test that runs alone prints its name first, then whatever it writes, then its result.
+    # A test that runs alone prints its name first, then whatever it writes, then its result, usually on a line of its own.
     $open = $null
     $last = ''
     $close = { if ($open) { $open.Result = if ($last -cmatch '(ok|FAILED)\z') { $Matches[1] } else { 'unfinished' } } }
@@ -188,6 +188,9 @@ function Read-SuiteTests([string[]] $Lines, [switch] $List) {
             elseif ($rest -cnotin 'ok', 'FAILED') { $open = $test }
             $tests.Add($test)
             $last = $rest
+        } elseif ($open -and $line -cin 'ok', 'FAILED') {
+            $open.Result = $line
+            $open = $null
         } elseif ($line) { $last = $line }
     }
     . $close
@@ -323,7 +326,7 @@ function Invoke-EngineSuite([hashtable] $Suite, [switch] $List) {
         # Another start may have been killed since the repair at the start of this one.
         $notice = Get-LockNotice (Set-EngineLock $root $lockFolder $Suite)
         if ($notice) { Write-Host $notice; $receipt.repaired = $notice }
-        Invoke-InWorkspace -TestAssets:$isTest -NoNetwork {
+        Invoke-InWorkspace -TestAssets:$isTest -EngineSuite {
             Assert-RecordedCompiler
             if ($Suite.Wasi -and (Get-InstalledRustPins) -cne (Get-RustPins -EngineTests)) {
                 throw 'This suite needs the WASI libraries. Run setup --engine-tests.'
@@ -338,14 +341,15 @@ function Invoke-EngineSuite([hashtable] $Suite, [switch] $List) {
             $stage = $runStage
             $receipt.exitCode = Invoke-Cargo Invoke-LimitedCargo $arguments -Settings $settings
         }
-        $receipt.result = if ($receipt.exitCode -eq 0) { 'pass' } else { 'fail' }
+        # A list proves no test, so it never counts as a pass.
+        $receipt.result = if ($receipt.exitCode) { 'fail' } elseif ($List) { 'listed' } else { 'pass' }
         if ($isTest) {
             $lines = [IO.File]::ReadAllLines("$($runPaths.logs)/$runStage.log")
             $names = Read-SuiteNames (Get-NamesPath $Suite.Name)
             $run = Read-SuiteTests $lines -List:$List
             $receipt.counts = [ordered]@{ expected = $names.Count; named = $run.Tests.Count } + $run.Counts
-            $receipt.skipped = @($run.Tests | Where-Object Result -ceq 'ignored' | ForEach-Object {
-                    @{ what = "$($_.Program) $($_.Name)"; reason = $_.Reason ?? 'missing: Cargo printed no reason' } })
+            $receipt.skipped = if ($List) { , @(@{ what = 'tests'; reason = '--list only names them' }) } else { @($run.Tests | Where-Object Result -ceq 'ignored' | ForEach-Object {
+                    @{ what = "$($_.Program) $($_.Name)"; reason = $_.Reason ?? 'missing: Cargo printed no reason' } }) }
             $receipt.build.artifacts = Get-TestArtifacts $lines
             Set-CaseResult $receipt @(Compare-SuiteTests $names $run -List:$List)
             Write-Host "$($Suite.Subject): $(@($receipt.counts.Keys | ForEach-Object { "$($receipt.counts[$_]) $_" }) -join ', ')"

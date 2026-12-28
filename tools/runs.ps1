@@ -137,12 +137,12 @@ function Write-RunReceipt($RunPaths, $Receipt) {
             $missing += "build.$field"
         }
     }
-    if ($Receipt.result -eq 'pass' -and ($missing -or $null -eq $Receipt.exitCode)) {
+    if ($Receipt.result -in 'pass', 'listed' -and ($missing -or $null -eq $Receipt.exitCode)) {
         $Receipt.result = 'fail'
         $Receipt.error = "Receipt lacks a required field: $($missing -join ', ')"
     }
     # A step can succeed before a later check fails the run or a cancel stops it.
-    if ($Receipt.result -ne 'pass' -and $Receipt.exitCode -eq 0) { $Receipt.exitCode = 1 }
+    if ($Receipt.result -notin 'pass', 'listed' -and $Receipt.exitCode -eq 0) { $Receipt.exitCode = 1 }
     if (Test-Path -LiteralPath $RunPaths.logs -PathType Container) {
         $Receipt.logs = @(Get-ChildItem -LiteralPath $RunPaths.logs -Filter '*.log' -File |
             ForEach-Object { Get-RunRelativePath $RunPaths.validation $_.FullName })
