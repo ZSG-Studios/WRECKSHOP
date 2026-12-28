@@ -199,7 +199,7 @@ function New-EngineCheckout([string] $Copy, [string] $Tree, [string] $Run) {
     Add-File "$Copy/tree/.gitignore" ".data/`n"
     # The compilers are text files here. Never start one.
     Add-Content -LiteralPath "$Copy/tree/tools/runs.ps1" -Value "function Get-ToolVersion { 'stand-in' }"
-    Add-File "$Copy/tree/cargo.ps1" ("`$started = `"`$(`$args -join ' ')`n`$env:HTTPS_PROXY|`$env:HTTP_PROXY|`$env:ALL_PROXY|`$env:NO_PROXY|`$env:CARGO_NET_OFFLINE`n`"`n" +
+    Add-File "$Copy/tree/cargo.ps1" ("`$started = `"`$(`$args -join ' ')`n`$env:HTTPS_PROXY|`$env:HTTP_PROXY|`$env:ALL_PROXY|`$env:NO_PROXY|`$env:CARGO_NET_OFFLINE|`$env:RUST_LOG`n`"`n" +
         "[IO.File]::AppendAllText('$Copy/started.txt', `$started)`nif (`$args -ccontains 'tree') { @'`n$Tree`n'@; exit }`n$Run`n")
     Invoke-Git "$Copy/tree" init -q
     Invoke-Git "$Copy/tree" add -A
@@ -208,7 +208,7 @@ function New-EngineCheckout([string] $Copy, [string] $Tree, [string] $Run) {
 
 # The launcher's last message, or nothing when it passed.
 function Invoke-EngineCopy([string] $Copy, [string] $Options) {
-    pwsh -NoProfile -Command "`$env:HTTP_PROXY = 'http://outside'; `$env:ALL_PROXY = 'http://outside'; `$env:NO_PROXY = '*'
+    pwsh -NoProfile -Command "`$env:HTTP_PROXY = 'http://outside'; `$env:ALL_PROXY = 'http://outside'; `$env:NO_PROXY = '*'; `$env:RUST_LOG = 'trace'
         try { & '$Copy/tree/tools/wreckshop.ps1' engine-suite $Options *> '$Copy/console.txt' } catch { [Console]::WriteLine('ANSWER ' + `$_.Exception.Message) }" |
         Where-Object { $_ -clike 'ANSWER *' } | ForEach-Object { $_.Substring(7) }
 }
@@ -620,13 +620,19 @@ $sourceCases = [ordered]@{
         Assert-Findings @($receipt.logs | ForEach-Object { Split-Path -Leaf $_ }) 'graph.log', 'graph-errors.log', 'test.log'
         # Both starts get the same settings, no network and no way around the proxy.
         $started = [IO.File]::ReadAllLines("$copy/started.txt")
-        Assert-Findings $started[1], $started[3] 'http://127.0.0.1:9||||true', 'http://127.0.0.1:9||||true'
+        Assert-Findings $started[1], $started[3] 'http://127.0.0.1:9||||true|', 'http://127.0.0.1:9||||true|'
         $settings = @(Get-SuiteSettings ([IO.Path]::GetFullPath("$copy/tree")) @{ Patch = $true; Debug = $true }) -join ' '
         foreach ($line in $started[0], $started[2]) { if (!$line.StartsWith("$settings t")) { throw "Other settings: $line" } }
         if ($started[0] -cnotmatch ' --target x86_64-pc-windows-gnullvm .* -p bevy_rapier3d --features bevy/multi_threaded$') { throw $started[0] }
         Assert-Findings (Invoke-EngineCopy $copy '-Suite rapier3d -List -RunLabel z-list') @()
         $receipt = Get-EngineReceipt $copy 'engine/rapier/3d'
-        Assert-Findings "$($receipt.result) $($receipt.counts.named)" 'pass 2'
+        Assert-Findings "$($receipt.result) $($receipt.exitCode) $($receipt.counts | ConvertTo-Json -Compress) $($receipt.skipped[0].reason)" 'listed 0 {"expected":2,"named":2,"announced":2} --list only names them'
+        # A list needs the same evidence as a run.
+        [IO.File]::Delete("$copy/tree/$program")
+        [void](Invoke-EngineCopy $copy '-Suite rapier3d -List -RunLabel zy')
+        $receipt = Get-EngineReceipt $copy 'engine/rapier/3d'
+        Assert-Findings "$($receipt.result) $($receipt.error)" 'fail Receipt lacks a required field: build.artifacts'
+        Add-File "$copy/tree/$program"
         # One test gone and another in its place, at the same total. The run and the list both say so.
         Set-EngineNames $copy 'rapier3d' "bevy_rapier3d lib`ta`tok", "bevy_rapier3d lib`tc`tignored"
         foreach ($option in '', '-List') {
@@ -668,6 +674,9 @@ $sourceCases = [ordered]@{
         Assert-Findings (& $after @{ 2 = 'test m::a ... FAILED'; 8 = $total -f 1, 1, 1, 0 }) 'changed: one lib m::a is FAILED, expected ok'
         Assert-Findings (& $after @{ 7 = 'FAILED'; 8 = $total -f 1, 1, 1, 0 }) 'changed: one lib noisy is FAILED, expected ok'
         Assert-Findings (& $after @{ 7 = @(); 8 = @() }) 'changed: one lib noisy is unfinished, expected ok', 'results: 2 tests passed but 3 named', 'results: 0 tests ignored but 1 named'
+        # A log line after the result, and a test that prints ok itself and then fails.
+        Assert-Findings (& $after @{ 7 = 'ok', 'a late log line' }) @()
+        Assert-Findings (& $after @{ 7 = 'ok', 'FAILED'; 8 = $total -f 1, 1, 1, 0 }) 'results: 3 tests passed but 4 named', 'results: 1 tests failed but 0 named'
         # The same name in two programs. The other one does not stand in for it.
         Assert-Findings (& $after @{ 11 = @(); 12 = $total -f 0, 0, 0, 0 }) 'missing: one tests/two.rs m::a'
         Assert-Findings (& $after @{ 9 = @() }) 'repeated: one lib m::a appears 2 times', 'missing: one tests/two.rs m::a'

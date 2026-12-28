@@ -473,7 +473,7 @@ if ($Command -eq 'startup') {
 if ($engineSuite) {
     $suiteResult = Invoke-EngineSuite $engineSuite -List:$List
     Invoke-LauncherRetention
-    if ($suiteResult -ne 'pass') { throw "Engine suite $Suite $suiteResult. See .data/logs/$subjects/$runId." }
+    if ($suiteResult -cne ($List ? 'listed' : 'pass')) { throw "Engine suite $Suite $suiteResult. See .data/logs/$subjects/$runId." }
     return
 }
 

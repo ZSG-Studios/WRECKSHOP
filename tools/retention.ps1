@@ -63,7 +63,7 @@ function Invoke-RunRetention {
             $finished = [DateTimeOffset]::MinValue
             if ($receipt.GetProperty('subject').GetString() -cne $Subject -or
                 $receipt.GetProperty('run').GetString() -cne $Run -or
-                $receipt.GetProperty('result').GetString() -cnotin @('pass', 'fail', 'blocked') -or
+                $receipt.GetProperty('result').GetString() -cnotin @('pass', 'listed', 'fail', 'blocked') -or
                 $finishedText -cnotmatch '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,7})?(?:Z|[+-]\d{2}:\d{2})$' -or
                 ![DateTimeOffset]::TryParse($finishedText, [Globalization.CultureInfo]::InvariantCulture,
                     [Globalization.DateTimeStyles]::None, [ref] $finished) -or

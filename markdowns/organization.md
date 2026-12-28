@@ -196,8 +196,8 @@ Labels do not rename source packages or compiled modules.
 
 The launcher applies the same retention policy to `build`, `test`, `addons`,
 `check`, `check-addon` and `website`. By default keep the newest **five completed runs
-per subject**, counting labeled and unlabeled runs together. Passing, failed
-and blocked runs count. Use a positive `--keep=N` for a different limit
+per subject**, counting labeled and unlabeled runs together. Passing, listed,
+failed and blocked runs count. Use a positive `--keep=N` for a different limit
 on that invocation. A later invocation uses the default again. This limits
 the number of runs, not their size in bytes.
 
@@ -309,6 +309,7 @@ guide](wasm.md#current-launcher-outputs) aligned with verified behavior.
 Each result records subject, run ID, UTC start and finish, source and input
 identity, command, exit status, counts, skipped cases, relevant hashes and
 relative log paths. Distinguish passed, failed, blocked and interrupted runs.
+`listed` marks a run that only named its tests, which proves none of them.
 Missing or incomplete evidence stays unverified.
 
 ### Receipt fields and counts

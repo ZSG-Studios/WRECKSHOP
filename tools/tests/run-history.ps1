@@ -75,7 +75,7 @@ try {
     # Create receipts out of order so pruning has to use the run timestamp.
     foreach ($index in 6, 0, 5, 1, 4, 2, 3) {
         $finished = $baseTime.AddMinutes($index).AddSeconds(15).ToString('o')
-        $result = @('pass', 'fail', 'blocked')[$index % 3]
+        $result = @('pass', 'fail', 'blocked', 'listed')[$index % 4]
         New-HistoryFixture $testSubject $fixtureRuns[$index] $result $finished
         New-HistoryFixture $defaultSubject $fixtureRuns[$index] $result $finished
         New-HistoryFixture $unrelatedSubject $fixtureRuns[$index] $result $finished
