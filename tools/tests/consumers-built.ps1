@@ -126,7 +126,7 @@ Write-Check 'validator-refuses' $(
         foreach ($bad in $list.BadModules) {
             $file = "$scratch/$($bad.Id).wasm"
             [IO.File]::WriteAllBytes($file, (New-BadModule $bytes $bad))
-            Test-Refusal "bad module $($bad.Id)" $bad.Message $tool @('check-image', $file, $framework)
+            Test-Refusal "bad module $($bad.Id)" ($bad.Message.Replace('{Symbol}', $list.Names.Symbol)) $tool @('check-image', $file, $framework)
         }
     }
 )
