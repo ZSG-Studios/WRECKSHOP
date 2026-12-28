@@ -13,16 +13,17 @@ function Get-EngineFolderProblem([string] $Root, [string] $Folder) {
     }
 }
 
-# The tracked lock file for a suite, the lock file Cargo reads, and the hash of either.
+# The tracked lock file for a suite, the lock file Cargo reads, the list of its tests, and the hash of any of them.
 function Get-LockSource([hashtable] $Suite) { "$PSScriptRoot/locks/$($Suite.Manifest -creplace '\Aengine/' -creplace 'toml\z', 'lock')" }
 function Get-LockTarget([hashtable] $Suite) { $Suite.Manifest -creplace 'toml\z', 'lock' }
-function Get-LockHash([string] $Path) {
+function Get-NamesPath([string] $Name) { "$PSScriptRoot/names/$Name.tsv" }
+function Get-FileState([string] $Path) {
     if (Test-Path -LiteralPath $Path -PathType Leaf) { (Get-FileHash -LiteralPath $Path).Hash } else { 'none' }
 }
 
 # Everything wrong with the table. Each line names its entry.
 function Get-SuiteFindings([string] $Root, [hashtable] $Suites) {
-    $keys = 'Subject', 'Manifest', 'Lock', 'Cargo', 'Test', 'Patch', 'Debug', 'Wasi', 'Minutes', 'Listed', 'Ignored'
+    $keys = 'Subject', 'Manifest', 'Lock', 'Cargo', 'Test', 'Patch', 'Debug', 'Wasi', 'Minutes', 'Names'
     foreach ($name in $Suites.Keys | Sort-Object) {
         $suite = $Suites[$name]
         foreach ($key in $suite.Keys) { if ($key -cnotin $keys) { "suite ${name}: unknown key $key" } }
@@ -30,13 +31,14 @@ function Get-SuiteFindings([string] $Root, [hashtable] $Suites) {
         if ($suite.Subject -cnotmatch '\Aengine/[a-z0-9_]+/[a-z0-9-]+\z') { "suite ${name}: subject $($suite.Subject)" }
         foreach ($key in 'Patch', 'Debug', 'Wasi') { if ($suite[$key] -isnot [bool]) { "suite ${name}: $key must be true or false" } }
         if ($suite.Minutes -isnot [int] -or $suite.Minutes -lt 1) { "suite ${name}: Minutes must be a positive number" }
-        foreach ($key in 'Listed', 'Ignored') { if ($suite[$key] -isnot [int] -or $suite[$key] -lt 0) { "suite ${name}: $key must be a number" } }
         $folder = "$($suite.Manifest)" -creplace '/Cargo\.toml\z', ''
         $problem = if ($folder -ceq $suite.Manifest) { 'does not name a Cargo.toml' } else { Get-EngineFolderProblem $Root $folder }
         if ($problem) { "suite ${name}: manifest $($suite.Manifest) $problem" }
-        elseif ((Get-LockHash (Get-LockSource $suite)) -cne $suite.Lock) { "suite ${name}: its file in tools/engine/locks is not the one with this hash" }
+        elseif ((Get-FileState (Get-LockSource $suite)) -cne $suite.Lock) { "suite ${name}: its file in tools/engine/locks is not the one with this hash" }
         $command, $rest = @($suite.Cargo)
         if ($command -cnotin 'test', 'build') { "suite ${name}: command $command" }
+        $names = Get-FileState (Get-NamesPath $name)
+        if ($suite.Names -cne $names -or ($command -ceq 'test') -ne ($names -cne 'none')) { "suite ${name}: its file in tools/engine/names is not the one with this hash" }
         # The graph check must see the same packages and features, so it has to know every argument.
         for ($index = 0; $index -lt $rest.Count; $index++) {
             if ($rest[$index] -cin '-p', '--features', '--test') { $index++ }
@@ -53,6 +55,7 @@ function Get-EngineSuite([string] $Root, [string] $Name) {
     foreach ($suite in $suites.Values) { Assert-CargoArguments (@($suite.Cargo) + @($suite.Test)) }
     $findings = @(Get-SuiteFindings $Root $suites)
     if ($findings) { throw "tools/engine/suites.psd1: $($findings -join '; ')" }
+    $suites[$Name].Name = $Name
     return $suites[$Name]
 }
 
@@ -128,39 +131,89 @@ function Get-SuiteGraphFindings([string] $Root, [string[]] $Tree, [hashtable] $S
     foreach ($name in $required) { if (!$seen[$name]) { "graph: $name is missing" } }
 }
 
-# Counts, skipped cases and problems from the output of a test run or of --list.
-function Read-SuiteTests([hashtable] $Suite, [string[]] $Lines, [switch] $List) {
-    $counts = [ordered]@{ listed = 0; passed = 0; failed = 0; ignored = 0; filtered = 0 }
-    $skipped = @()
-    $announced = 0
-    foreach ($line in $Lines) {
-        if ($List) {
-            if ($line -cmatch ': test$') { $counts.listed++ }
-            elseif ($line -cmatch '^(\d+) tests?, \d+ benchmarks?$') { $announced += [int]$Matches[1] }
-        } elseif ($line -cmatch '^test result: \S+ (\d+) passed; (\d+) failed; (\d+) ignored; \d+ measured; (\d+) filtered out') {
-            $counts.passed += [int]$Matches[1]; $counts.failed += [int]$Matches[2]
-            $counts.ignored += [int]$Matches[3]; $counts.filtered += [int]$Matches[4]
-        } elseif ($line -cmatch '^test (.+?) \.\.\. ignored(?:, (.*))?$') {
-            $skipped += @{ what = $Matches[1]; reason = $Matches[2] ?? 'missing: Cargo printed no reason' }
-        }
+# Expected result of each test, by "program<tab>name". Every line stands alone and in order, so a review shows each change.
+function Read-SuiteNames([string] $Path) {
+    $names = [Collections.Generic.Dictionary[string, string]]::new([StringComparer]::Ordinal)
+    $before = ''
+    foreach ($line in [IO.File]::ReadAllLines($Path)) {
+        if ($line -cnotmatch '\A([^\t\\]+\t[^\t\\]*[^\t\\ ])\t(ok|ignored)\z') { throw "$Path has an unreadable line: $line" }
+        $test, $result = $Matches[1], $Matches[2]
+        if ([string]::CompareOrdinal($before, $line) -ge 0 -or !$names.TryAdd($test, $result)) { throw "$Path has a line twice or out of order: $line" }
+        $before = $line
     }
-    $problems = @(
-        if ($List) {
-            # Wasmtime's host_segfault lists its tests without a total, so there can be more names than announced.
-            if ($announced -gt $counts.listed) { "results: $($counts.listed) tests listed but $announced announced" }
-        } else {
-            $counts.listed = $counts.passed + $counts.failed + $counts.ignored
-            if ($counts.failed) { "results: $($counts.failed) tests failed" }
-            if ($counts.filtered) { "results: $($counts.filtered) tests filtered out" }
-            if ($skipped.Count -ne $counts.ignored) { "results: $($counts.ignored) tests ignored but $($skipped.Count) named" }
-            if ($counts.ignored -ne $Suite.Ignored) { "results: $($counts.ignored) tests ignored, expected $($Suite.Ignored)" }
-        }
-        if (!$counts.listed) { 'results: Cargo reported no test' }
-        elseif ($counts.listed -ne $Suite.Listed) { "results: $($counts.listed) tests, expected $($Suite.Listed)" }
-    )
-    return [pscustomobject]@{ Counts = $counts; Skipped = $skipped; Problems = $problems }
+    if (!$names.Count) { throw "$Path names no test." }
+    return , $names
 }
 
+# Every test in the output of a run or of --list, with its program, name, result and reason. Then what the programs counted.
+function Read-SuiteTests([string[]] $Lines, [switch] $List) {
+    $tests = [Collections.Generic.List[object]]::new()
+    $counts = [ordered]@{ passed = 0; failed = 0; ignored = 0; filtered = 0; announced = 0 }
+    $program = 'no program'
+    # A test that runs alone prints its name first, then whatever it writes, then its result.
+    $open = $null
+    $last = ''
+    $close = { if ($open) { $open.Result = if ($last -cmatch '(ok|FAILED)\z') { $Matches[1] } else { 'unfinished' } } }
+    foreach ($line in $Lines) {
+        if ($line -cmatch '^\s+(Running|Doc-tests) (.+?)\s*$') {
+            $kind, $rest = $Matches[1], $Matches[2]
+            . $close
+            $open = $null
+            # The package only shows in the program's path: <build>/<package>/<hash>/out/<program>-<hash>.exe.
+            $program = if ($kind -ceq 'Doc-tests') { "$rest doc" }
+            elseif ($rest -cmatch '^(unittests )?(\S+) \(.*[\\/]([^\\/]+)[\\/][0-9a-f]{16}[\\/]out[\\/][^\\/]+\)$') {
+                $file = $Matches[2].Replace('\', '/')
+                "$($Matches[3]) $(if ($Matches[1] -and $file -cmatch '(^|/)src/lib\.rs$') { 'lib' } else { $file })"
+            } else { "unknown program $rest" }
+        } elseif ($List) {
+            if ($line -cmatch '^(.+): test$') { $tests.Add([pscustomobject]@{ Program = $program; Name = $Matches[1]; Result = 'listed'; Reason = $null }) }
+            elseif ($line -cmatch '^(\d+) tests?, \d+ benchmarks?$') { $counts.announced += [int]$Matches[1] }
+        } elseif ($line -cmatch '^test result: \S+ (\d+) passed; (\d+) failed; (\d+) ignored; \d+ measured; (\d+) filtered out') {
+            $found = $Matches
+            . $close
+            $open = $null
+            $counts.passed += [int]$found[1]; $counts.failed += [int]$found[2]
+            $counts.ignored += [int]$found[3]; $counts.filtered += [int]$found[4]
+        } elseif ($line -cmatch '^test (.+?) \.\.\. (.*)$') {
+            $name, $rest = $Matches[1], $Matches[2]
+            . $close
+            $open = $null
+            $test = [pscustomobject]@{ Program = $program; Name = $name; Result = $rest; Reason = $null }
+            if ($rest -cmatch '^ignored(?:, (.*))?$') { $test.Result = 'ignored'; $test.Reason = $Matches[1] }
+            elseif ($rest -cnotin 'ok', 'FAILED') { $open = $test }
+            $tests.Add($test)
+            $last = $rest
+        } elseif ($line) { $last = $line }
+    }
+    . $close
+    foreach ($test in $tests) { $test.Name = ($test.Name -creplace ' - (should panic|compile fail|compile)\s*$').Replace('\', '/').TrimEnd() }
+    return [pscustomobject]@{ Tests = $tests; Counts = $counts }
+}
+
+# Every difference from the expected list, by name. A test must appear exactly once in its program.
+function Compare-SuiteTests([Collections.Generic.Dictionary[string, string]] $Names, $Run, [switch] $List) {
+    $seen = [Collections.Generic.Dictionary[string, int]]::new([StringComparer]::Ordinal)
+    foreach ($test in $Run.Tests) {
+        $key = "$($test.Program)`t$($test.Name)"
+        $shown = "$($test.Program) $($test.Name)"
+        if (!$seen.TryAdd($key, 1)) { $seen[$key]++; continue }
+        if (!$Names.ContainsKey($key)) { "extra: $shown" }
+        elseif (!$List -and $test.Result -cne $Names[$key]) { "changed: $shown is $($test.Result), expected $($Names[$key])" }
+    }
+    foreach ($key in $seen.Keys) { if ($seen[$key] -gt 1) { "repeated: $($key.Replace("`t", ' ')) appears $($seen[$key]) times" } }
+    foreach ($key in $Names.Keys) { if (!$seen.ContainsKey($key)) { "missing: $($key.Replace("`t", ' '))" } }
+    # What the programs counted themselves must fit the names.
+    if ($List) {
+        # Wasmtime's host_segfault lists its tests without a total, so there can be more names than announced.
+        if ($Run.Counts.announced -gt $Run.Tests.Count) { "results: $($Run.Tests.Count) tests listed but $($Run.Counts.announced) announced" }
+        return
+    }
+    foreach ($pair in @('passed', 'ok'), @('failed', 'FAILED'), @('ignored', 'ignored')) {
+        $named = @($Run.Tests | Where-Object Result -ceq $pair[1]).Count
+        if ($Run.Counts[$pair[0]] -ne $named) { "results: $($Run.Counts[$pair[0]]) tests $($pair[0]) but $named named" }
+    }
+    if ($Run.Counts.filtered) { "results: $($Run.Counts.filtered) tests filtered out" }
+}
 # While a suite runs, its engine uses our tracked lock file. The one from before waits in $data/tmp/engine-lock,
 # with a record that is complete before the engine's file changes. A killed run leaves the record behind.
 function Enter-EngineLock([string] $Folder) {
@@ -171,13 +224,13 @@ function Enter-EngineLock([string] $Folder) {
 
 function Set-EngineLock([string] $Root, [string] $Folder, [hashtable] $Suite) {
     $target = Get-LockTarget $Suite
-    $before = Get-LockHash "$Root/$target"
+    $before = Get-FileState "$Root/$target"
     if ($before -cne 'none') { [IO.File]::Copy("$Root/$target", "$Folder/previous.lock", $true) }
     [IO.File]::Copy((Get-LockSource $Suite), "$Folder/next.lock", $true)
     [IO.File]::WriteAllLines("$Folder/record.txt", [string[]]($target, $Suite.Lock, $before, 'complete'))
     # A move replaces the file in one step, so a kill never leaves half of it.
     [IO.File]::Move("$Folder/next.lock", "$Root/$target", $true)
-    if ((Get-LockHash "$Root/$target") -cne $Suite.Lock) { throw "$target is not the lock file for this suite." }
+    if ((Get-FileState "$Root/$target") -cne $Suite.Lock) { throw "$target is not the lock file for this suite." }
 }
 
 # Puts the file from before back, or removes ours if there was none. Returns its path if there was a record.
@@ -187,14 +240,14 @@ function Restore-EngineLock([string] $Root, [string] $Folder) {
     $target, $ours, $before, $end = [IO.File]::ReadAllLines($record)
     if ($end -ceq 'complete') {
         if ($target -cnotmatch '\Aengine(/[A-Za-z0-9_-]+)+/Cargo\.lock\z') { throw "$record names $target, which is no engine lock file." }
-        $now = Get-LockHash "$Root/$target"
+        $now = Get-FileState "$Root/$target"
         if ($now -cne $before) {
             $help = "The file from before the suite is $Folder/previous.lock. Put the right one in place, then delete $record."
             if ($now -cnotin $ours, 'none') { throw "Something else changed $target while a suite used it. $help" }
             if ($before -ceq 'none') { [IO.File]::Delete("$Root/$target") }
             else {
                 [IO.File]::Copy("$Folder/previous.lock", "$Folder/next.lock", $true)
-                if ((Get-LockHash "$Folder/next.lock") -cne $before) { throw "$target cannot be put back. $help" }
+                if ((Get-FileState "$Folder/next.lock") -cne $before) { throw "$target cannot be put back. $help" }
                 [IO.File]::Move("$Folder/next.lock", "$Root/$target", $true)
             }
         }
@@ -215,7 +268,9 @@ function Repair-EngineLock([string] $Root, [string] $Folder) {
 # Uses the caller's $stage, $runPaths, $deadline and $Suite.
 function Invoke-LimitedCargo {
     $log = "$($runPaths.logs)/$stage"
-    $tree = [ProcessTree]::new([string[]](@("$rust/bin/cargo.exe") + $args), $root, "$log.log", "$log-errors.log")
+    # Cargo names each test program among its messages, so a run needs both streams in order. The graph needs Cargo's answer alone.
+    $errors = if ($stage -ceq 'graph') { "$log-errors.log" } else { "$log.log" }
+    $tree = [ProcessTree]::new([string[]](@("$rust/bin/cargo.exe") + $args), $root, "$log.log", $errors)
     try {
         while (!$tree.Wait(200)) {
             if ([DateTime]::UtcNow -lt $deadline) { continue }
@@ -240,6 +295,7 @@ function Invoke-EngineSuite([hashtable] $Suite, [switch] $List) {
     $receipt.launcherCommand = $launcherInvocation
     $receipt.limitMinutes = $Suite.Minutes
     $receipt.engineLockSha256 = $Suite.Lock
+    $receipt.namesSha256 = $Suite.Names
     if ($repaired) { $receipt.repaired = $repaired }
     $receipt.build.role = 'engine suite, separate from the host and worker'
     $receipt.required = @('compiler', 'linker') + @(if ($isTest) { 'artifacts' })
@@ -269,12 +325,15 @@ function Invoke-EngineSuite([hashtable] $Suite, [switch] $List) {
         }
         $receipt.result = if ($receipt.exitCode -eq 0) { 'pass' } else { 'fail' }
         if ($isTest) {
-            $tests = Read-SuiteTests $Suite ([IO.File]::ReadAllLines("$($runPaths.logs)/$runStage.log")) -List:$List
-            $receipt.counts = $tests.Counts
-            $receipt.skipped = $tests.Skipped
-            $receipt.build.artifacts = Get-TestArtifacts ([IO.File]::ReadAllLines("$($runPaths.logs)/$runStage-errors.log"))
-            Set-CaseResult $receipt $tests.Problems
-            Write-Host "$($Suite.Subject): $(@($tests.Counts.Keys | ForEach-Object { "$($tests.Counts[$_]) $_" }) -join ', ')"
+            $lines = [IO.File]::ReadAllLines("$($runPaths.logs)/$runStage.log")
+            $names = Read-SuiteNames (Get-NamesPath $Suite.Name)
+            $run = Read-SuiteTests $lines -List:$List
+            $receipt.counts = [ordered]@{ expected = $names.Count; named = $run.Tests.Count } + $run.Counts
+            $receipt.skipped = @($run.Tests | Where-Object Result -ceq 'ignored' | ForEach-Object {
+                    @{ what = "$($_.Program) $($_.Name)"; reason = $_.Reason ?? 'missing: Cargo printed no reason' } })
+            $receipt.build.artifacts = Get-TestArtifacts $lines
+            Set-CaseResult $receipt @(Compare-SuiteTests $names $run -List:$List)
+            Write-Host "$($Suite.Subject): $(@($receipt.counts.Keys | ForEach-Object { "$($receipt.counts[$_]) $_" }) -join ', ')"
         } else {
             $receipt.skipped = @(@{ what = 'tests'; reason = 'this suite only builds' })
             $receipt.build.artifacts = 'missing: this suite builds a library, no program'

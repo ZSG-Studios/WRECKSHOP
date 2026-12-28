@@ -212,6 +212,14 @@ function Invoke-EngineCopy([string] $Copy, [string] $Options) {
         try { & '$Copy/tree/tools/wreckshop.ps1' engine-suite $Options *> '$Copy/console.txt' } catch { [Console]::WriteLine('ANSWER ' + `$_.Exception.Message) }" |
         Where-Object { $_ -clike 'ANSWER *' } | ForEach-Object { $_.Substring(7) }
 }
+# Gives a suite in the copy this list of tests.
+function Set-EngineNames([string] $Copy, [string] $Suite, [string[]] $Lines) {
+    $folder = "$Copy/tree/tools/engine"
+    $file = "$folder/names/$Suite.tsv"
+    $before = (Get-FileHash -LiteralPath $file).Hash
+    [IO.File]::WriteAllText($file, ($Lines -join "`n") + "`n")
+    Edit-File "$folder/suites.psd1" "Names = '$before'" "Names = '$((Get-FileHash -LiteralPath $file).Hash)'"
+}
 function Get-EngineReceipt([string] $Copy, [string] $Subject) {
     $file = Get-ChildItem -LiteralPath "$Copy/tree/.data/validation/$Subject" -Filter result.json -Recurse | Sort-Object FullName | Select-Object -Last 1
     Get-Content -LiteralPath $file.FullName -Raw | ConvertFrom-Json
@@ -406,15 +414,15 @@ $sourceCases = [ordered]@{
             'wasmtime-no-traps' = 'test --offline --locked --manifest-path R/engine/wasmtime/Cargo.toml --no-fail-fast -p wasmtime-cli --test disable_host_trap_handlers'
         }
         $suites = Import-PowerShellDataFile "$toolsDirectory/engine/suites.psd1"
-        $counts = @{
-            'bevy' = '2237 8 60'; 'bevy-render' = '0 0 15'; 'rapier3d' = '108 1 40'; 'rapier2d' = '102 1 40'; 'replicon' = '432 0 30'; 'lightyear' = '712 47 30'
-            'lightyear-tests' = '209 5 30'; 'wasmtime' = '356 15 60'; 'wasmtime-all' = '1649 25 60'; 'wasmtime-no-traps' = '1 0 20'
+        $minutes = @{
+            'bevy' = 60; 'bevy-render' = 15; 'rapier3d' = 40; 'rapier2d' = 40; 'replicon' = 30; 'lightyear' = 30
+            'lightyear-tests' = 30; 'wasmtime' = 60; 'wasmtime-all' = 60; 'wasmtime-no-traps' = 20
         }
         Assert-Findings @($suites.Keys) @($commands.Keys)
         Assert-Findings (Get-SuiteFindings $root $suites) @()
         foreach ($name in $commands.Keys) {
             Assert-Findings ((Get-SuiteArguments 'R' $suites[$name]) -join ' ') $commands[$name]
-            Assert-Findings "$($suites[$name].Listed) $($suites[$name].Ignored) $($suites[$name].Minutes)" $counts[$name]
+            Assert-Findings $suites[$name].Minutes $minutes[$name]
             $subject = $suites[$name].Subject
             if (!($inventory.Subjects | Where-Object { $_.Id -ceq $subject -and $_.State -eq 'current' })) { throw "expected.psd1 lacks $subject" }
         }
@@ -464,7 +472,7 @@ $sourceCases = [ordered]@{
         Add-File "$copy/game/Cargo.toml"
         $base = @{
             Subject = 'engine/x/y'; Manifest = 'engine/bevy/Cargo.toml'; Lock = 'A34B7F68DB400F746F746DB33220E4DE20B5C6D331D7871DB8E3D8BBE54E2C41'
-            Cargo = 'test', '-p', 'bevy'; Test = @(); Patch = $true; Debug = $false; Wasi = $false; Minutes = 5; Listed = 1; Ignored = 0
+            Cargo = 'build', '-p', 'bevy'; Test = @(); Patch = $true; Debug = $false; Wasi = $false; Minutes = 5; Names = 'none'
         }
         $change = { param($key, $value) $entry = $base.Clone(); $entry[$key] = $value; @(Get-SuiteFindings $copy @{ planted = $entry }) }
         Assert-Findings (& $change 'Minutes' 6) @()
@@ -476,9 +484,11 @@ $sourceCases = [ordered]@{
         Assert-Findings (& $change 'Manifest' 'engine/linked/Cargo.toml') 'suite planted: manifest engine/linked/Cargo.toml goes through the link linked'
         Assert-Findings (& $change 'Manifest' 'engine/none/Cargo.toml') 'suite planted: manifest engine/none/Cargo.toml lacks none'
         Assert-Findings (& $change 'Cargo' @('run', '-p', 'bevy')) 'suite planted: command run'
-        Assert-Findings (& $change 'Cargo' @('test', '--manifest-path', 'x')) 'suite planted: argument --manifest-path', 'suite planted: argument x'
+        Assert-Findings (& $change 'Cargo' @('build', '--manifest-path', 'x')) 'suite planted: argument --manifest-path', 'suite planted: argument x'
         Assert-Findings (& $change 'Test' @('--ignored')) 'suite planted: test argument --ignored'
-        Assert-Findings (& $change 'Listed' '1') 'suite planted: Listed must be a number'
+        $list = 'suite planted: its file in tools/engine/names is not the one with this hash'
+        Assert-Findings (& $change 'Names' 'A34B') $list
+        Assert-Findings (& $change 'Cargo' @('test', '-p', 'bevy')) $list
         $other = 'suite planted: its file in tools/engine/locks is not the one with this hash'
         Assert-Findings (& $change 'Lock' 'none') $other
         Assert-Findings (& $change 'Manifest' 'engine/lightyear/Cargo.toml') $other
@@ -528,17 +538,17 @@ $sourceCases = [ordered]@{
         Assert-Findings (Get-SuiteGraphFindings "$copy/tree" @() @{ Patch = $false; Cargo = 'test', '-p', 'wasmtime' }) 'graph: wasmtime is missing' }
     'engine-suite-run' = { param($copy)
         $engine = [IO.Path]::GetFullPath("$copy/tree/engine")
-        $program = '.data\build\debug\deps\bevy_rapier3d-0123456789abcdef.exe'
+        $program = '.data\build\debug\build\bevy_rapier3d\0123456789abcdef\out\bevy_rapier3d-0123456789abcdef.exe'
         New-EngineCheckout $copy "bevy_rapier3d v1.0.0 ($engine\rapier\bindings\bevy_rapier\bevy_rapier3d) features=dim3`nbevy v0.20.1 ($engine\bevy) features=`nbevy_ecs v0.20.1 ($engine\bevy\crates\bevy_ecs) features=multi_threaded,std" (
             "[Console]::Error.WriteLine('     Running unittests src\lib.rs ($program)')`nif (`$args -ccontains '--list') { 'a: test'; 'b: test'; ''; '2 tests, 0 benchmarks'; exit }`n" +
             "'test a ... ok'; 'test b ... ignored, slow'; 'test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s'")
         Add-File "$copy/tree/$program"
-        Edit-File "$copy/tree/tools/engine/suites.psd1" 'Listed = 108' 'Listed = 2'
+        Set-EngineNames $copy 'rapier3d' "bevy_rapier3d lib`ta`tok", "bevy_rapier3d lib`tb`tignored"
         $answer = Invoke-EngineCopy $copy '-Suite rapier3d -RunLabel run'
         $receipt = Get-EngineReceipt $copy 'engine/rapier/3d'
         if ($answer) { throw "$answer $($receipt.error)" }
-        Assert-Findings "$($receipt.result) $($receipt.exitCode) $($receipt.counts.passed) $($receipt.counts.ignored) $($receipt.skipped[0].what) $($receipt.skipped[0].reason) $($receipt.limitMinutes)" 'pass 0 1 1 b slow 40'
-        Assert-Findings @($receipt.logs | ForEach-Object { Split-Path -Leaf $_ }) 'graph.log', 'graph-errors.log', 'test.log', 'test-errors.log'
+        Assert-Findings "$($receipt.result) $($receipt.exitCode) $($receipt.counts.passed) $($receipt.counts.ignored) $($receipt.skipped[0].what) $($receipt.skipped[0].reason) $($receipt.limitMinutes)" 'pass 0 1 1 bevy_rapier3d lib b slow 40'
+        Assert-Findings @($receipt.logs | ForEach-Object { Split-Path -Leaf $_ }) 'graph.log', 'graph-errors.log', 'test.log'
         # Both starts get the same settings, no network and no way around the proxy.
         $started = [IO.File]::ReadAllLines("$copy/started.txt")
         Assert-Findings $started[1], $started[3] 'http://127.0.0.1:9|||', 'http://127.0.0.1:9|||'
@@ -547,20 +557,85 @@ $sourceCases = [ordered]@{
         if ($started[0] -cnotmatch ' --target x86_64-pc-windows-gnullvm .* -p bevy_rapier3d --features bevy/multi_threaded$') { throw $started[0] }
         Assert-Findings (Invoke-EngineCopy $copy '-Suite rapier3d -List -RunLabel z-list') @()
         $receipt = Get-EngineReceipt $copy 'engine/rapier/3d'
-        Assert-Findings "$($receipt.result) $($receipt.counts.listed)" 'pass 2' }
-    'engine-suite-no-tests' = {
-        $line = { param($passed, $failed, $ignored, $filtered) "test result: ok. $passed passed; $failed failed; $ignored ignored; 0 measured; $filtered filtered out; finished in 0.00s" }
-        $suite = { param($listed, $ignored) @{ Listed = $listed; Ignored = $ignored } }
-        Assert-Findings (Read-SuiteTests (& $suite 5 0) @((& $line 3 0 0 0), (& $line 2 0 0 0))).Problems @()
-        Assert-Findings (Read-SuiteTests (& $suite 6 0) @((& $line 3 0 0 0), (& $line 2 0 0 0))).Problems 'results: 5 tests, expected 6'
-        Assert-Findings (Read-SuiteTests (& $suite 2 0) @((& $line 1 0 1 0), 'test a ... ignored')).Problems 'results: 1 tests ignored, expected 0'
-        Assert-Findings (Read-SuiteTests (& $suite 0 0) (& $line 0 0 0 0)).Problems 'results: Cargo reported no test'
-        Assert-Findings (Read-SuiteTests (& $suite 5 0) @()).Problems 'results: Cargo reported no test'
-        Assert-Findings (Read-SuiteTests (& $suite 6 2) (& $line 3 1 2 4)).Problems 'results: 1 tests failed', 'results: 4 tests filtered out', 'results: 2 tests ignored but 0 named'
-        Assert-Findings (Read-SuiteTests (& $suite 5 0) @() -List).Problems 'results: Cargo reported no test'
-        Assert-Findings (Read-SuiteTests (& $suite 1 0) 'a: test', '2 tests, 0 benchmarks' -List).Problems 'results: 1 tests listed but 2 announced'
-        Assert-Findings (Read-SuiteTests (& $suite 3 0) 'a: test', '1 test, 0 benchmarks', 'no total: test' -List).Problems 'results: 2 tests, expected 3'
-        Assert-Findings (Read-SuiteTests (& $suite 2 0) 'a: test', '1 test, 0 benchmarks', 'no total: test' -List).Problems @() }
+        Assert-Findings "$($receipt.result) $($receipt.counts.named)" 'pass 2'
+        # One test gone and another in its place, at the same total. The run and the list both say so.
+        Set-EngineNames $copy 'rapier3d' "bevy_rapier3d lib`ta`tok", "bevy_rapier3d lib`tc`tignored"
+        foreach ($option in '', '-List') {
+            if ("$(Invoke-EngineCopy $copy "-Suite rapier3d $option -RunLabel $('zz' + $option.ToLower())")" -cnotmatch '^Engine suite rapier3d fail') { throw "passed $option" }
+            $receipt = Get-EngineReceipt $copy 'engine/rapier/3d'
+            Assert-Findings "$($receipt.result) $($receipt.exitCode) $($receipt.error)" "fail 1 extra: bevy_rapier3d lib b`nmissing: bevy_rapier3d lib c"
+        } }
+    'engine-names-compared' = {
+        $expected = [Collections.Generic.Dictionary[string, string]]::new([StringComparer]::Ordinal)
+        foreach ($line in "one lib`tm::a`tok", "one lib`tm::b`tignored", "one lib`tnoisy`tok", "one tests/two.rs`tm::a`tok", "one doc`tsrc/lib.rs - f (line 3)`tok") {
+            $program, $name, $result = $line.Split("`t")
+            $expected.Add("$program`t$name", $result)
+        }
+        $good = @(
+            '     Running unittests src\lib.rs (.data\build\debug\build\one/0123456789abcdef\out\one-0123456789abcdef.exe)', 'running 3 tests'
+            'test m::a - should panic ... ok', 'test m::b ... ignored, slow', 'test noisy ... first words', 'a log line, all ok', 'more', 'ok'
+            'test result: ok. 2 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s'
+            '     Running tests\two.rs (.data\build\debug\build\one/0123456789abcdef\out\two-0123456789abcdef.exe)', 'running 1 test'
+            'test m::a     ... ok', 'test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s'
+            '   Doc-tests one', 'test src\lib.rs - f (line 3) - compile fail ... ok'
+            'test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s')
+        # The findings after one line, or one line and its program's total, was changed.
+        $after = { param([hashtable] $change)
+            $lines = @(for ($index = 0; $index -lt $good.Count; $index++) { if ($change.ContainsKey($index)) { $change[$index] } else { $good[$index] } })
+            @(Compare-SuiteTests $expected (Read-SuiteTests $lines))
+        }
+        Assert-Findings (& $after @{}) @()
+        $total = 'test result: ok. {0} passed; {1} failed; {2} ignored; 0 measured; {3} filtered out; finished in 0.00s'
+        # One name for another, a letter's case, and one test more.
+        Assert-Findings (& $after @{ 2 = 'test m::c ... ok' }) 'extra: one lib m::c', 'missing: one lib m::a'
+        Assert-Findings (& $after @{ 2 = 'test m::A ... ok' }) 'extra: one lib m::A', 'missing: one lib m::a'
+        Assert-Findings (& $after @{ 2 = 'test m::a ... ok', 'test new ... ok'; 8 = $total -f 3, 0, 1, 0 }) 'extra: one lib new'
+        # One twice, with and without another that vanished.
+        Assert-Findings (& $after @{ 2 = 'test m::a ... ok', 'test m::a ... ok'; 8 = $total -f 3, 0, 1, 0 }) 'repeated: one lib m::a appears 2 times'
+        Assert-Findings (& $after @{ 3 = 'test m::a ... ok'; 8 = $total -f 3, 0, 0, 0 }) 'repeated: one lib m::a appears 2 times', 'missing: one lib m::b'
+        # Ignored but should run, run but should be ignored, failed, and cut off before its result.
+        Assert-Findings (& $after @{ 2 = 'test m::a ... ignored'; 8 = $total -f 1, 0, 2, 0 }) 'changed: one lib m::a is ignored, expected ok'
+        Assert-Findings (& $after @{ 3 = 'test m::b ... ok'; 8 = $total -f 3, 0, 0, 0 }) 'changed: one lib m::b is ok, expected ignored'
+        Assert-Findings (& $after @{ 2 = 'test m::a ... FAILED'; 8 = $total -f 1, 1, 1, 0 }) 'changed: one lib m::a is FAILED, expected ok'
+        Assert-Findings (& $after @{ 7 = 'FAILED'; 8 = $total -f 1, 1, 1, 0 }) 'changed: one lib noisy is FAILED, expected ok'
+        Assert-Findings (& $after @{ 7 = @(); 8 = @() }) 'changed: one lib noisy is unfinished, expected ok', 'results: 2 tests passed but 3 named', 'results: 0 tests ignored but 1 named'
+        # The same name in two programs. The other one does not stand in for it.
+        Assert-Findings (& $after @{ 11 = @(); 12 = $total -f 0, 0, 0, 0 }) 'missing: one tests/two.rs m::a'
+        Assert-Findings (& $after @{ 9 = @() }) 'repeated: one lib m::a appears 2 times', 'missing: one tests/two.rs m::a'
+        # A name without its count, a count without its name, and a filter.
+        Assert-Findings (& $after @{ 12 = $total -f 0, 0, 0, 0 }) 'results: 3 tests passed but 4 named'
+        Assert-Findings (& $after @{ 12 = $total -f 1, 0, 0, 4 }) 'results: 4 tests filtered out'
+        Assert-Findings @(Compare-SuiteTests $expected (Read-SuiteTests @())) @($expected.Keys | ForEach-Object { "missing: $($_.Replace("`t", ' '))" })
+        # The bin of the package, and a program in a folder without its package.
+        $run = Read-SuiteTests '     Running unittests src\bin\three.rs (D:\x\build\debug\build\one\0123456789abcdef\out\three-0123456789abcdef.exe)', 'test a ... ok', '     Running unittests src\lib.rs (x\deps\one-0123456789abcdef.exe)', 'test b ... ok'
+        Assert-Findings @($run.Tests.Program) 'one src/bin/three.rs', 'unknown program unittests src\lib.rs (x\deps\one-0123456789abcdef.exe)'
+        # --list knows no results. host_segfault lists its tests without a total.
+        $list = $good[0], 'm::a: test', 'm::b: test', 'noisy: test', '3 tests, 0 benchmarks', $good[9], 'm::a: test', $good[13], 'src\lib.rs - f (line 3): test', '1 test, 0 benchmarks'
+        Assert-Findings @(Compare-SuiteTests $expected (Read-SuiteTests $list -List) -List) @()
+        Assert-Findings @(Compare-SuiteTests $expected (Read-SuiteTests ($list -creplace '^noisy', 'other') -List) -List) 'extra: one lib other', 'missing: one lib noisy'
+        Assert-Findings @(Compare-SuiteTests $expected (Read-SuiteTests ($list -creplace '^1 test,', '9 tests,') -List) -List) 'results: 5 tests listed but 12 announced' }
+    'engine-names-tracked' = { param($copy)
+        # Counted by Engine: all tests, then the ignored ones.
+        $counts = [ordered]@{
+            'bevy' = '2237 8'; 'lightyear' = '712 47'; 'lightyear-tests' = '209 5'; 'rapier2d' = '102 1'; 'rapier3d' = '108 1'; 'replicon' = '432 0'
+            'wasmtime' = '356 15'; 'wasmtime-all' = '1649 25'; 'wasmtime-no-traps' = '1 0'
+        }
+        Assert-Findings @(Get-ChildItem -LiteralPath "$toolsDirectory/engine/names" -File -Recurse | ForEach-Object Name | Sort-Object) @($counts.Keys | ForEach-Object { "$_.tsv" } | Sort-Object)
+        foreach ($name in $counts.Keys) {
+            $names = Read-SuiteNames (Get-NamesPath $name)
+            Assert-Findings "$name $($names.Count) $(@($names.Values -ceq 'ignored').Count)" "$name $($counts[$name])"
+        }
+        $file = "$copy/names.tsv"
+        foreach ($lines in @("a`tb`tok", "a`tb`tok"), @("a`tb`tignored", "a`tb`tok"), @("b`tb`tok", "a`tb`tok")) {
+            Add-File $file ($lines -join "`n")
+            Assert-Findings (Get-Refusal { Read-SuiteNames $file }) "$file has a line twice or out of order: $($lines[1])"
+        }
+        foreach ($line in "a`tb", "a`tb`tfailed", "a`tb `tok", "a`tsrc\b`tok", '') {
+            Add-File $file "$line`n"
+            Assert-Findings (Get-Refusal { Read-SuiteNames $file }) "$file has an unreadable line: $line"
+        }
+        Add-File $file
+        Assert-Findings (Get-Refusal { Read-SuiteNames $file }) "$file names no test." }
     'engine-graph-threads' = {
         # The bevy suite without bevy_transform/multi_threaded. A package without the feature, or one that is absent, is fine.
         $suite = @{ Patch = $false; Cargo = 'test', '-p', 'bevy_ecs' }
@@ -590,10 +665,10 @@ $sourceCases = [ordered]@{
             "[IO.File]::AppendAllText('$copy/seen.txt', (Get-FileHash '$lock').Hash + `"``n`")`n" +
             "if (Test-Path '$copy/fail') { [IO.File]::Delete('$copy/fail'); exit 3 }`n" +
             "if (Test-Path '$copy/kill') { [IO.File]::Delete('$copy/kill'); Stop-Process -Id (Get-Process -Id `$PID).Parent.Id -Force; Start-Sleep 60 }`n" +
-            "[Console]::Error.WriteLine('     Running unittests src\lib.rs (.data\build\debug\deps\wasmtime-0123456789abcdef.exe)')`n" +
-            "'test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s'")
-        Add-File "$copy/tree/.data/build/debug/deps/wasmtime-0123456789abcdef.exe"
-        Edit-File "$copy/tree/tools/engine/suites.psd1" 'Listed = 356; Ignored = 15' 'Listed = 1; Ignored = 0'
+            "[Console]::Error.WriteLine('     Running unittests src\lib.rs (.data\build\debug\build\wasmtime\0123456789abcdef\out\wasmtime-0123456789abcdef.exe)')`n" +
+            "'test a ... ok'; 'test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s'")
+        Add-File "$copy/tree/.data/build/debug/build/wasmtime/0123456789abcdef/out/wasmtime-0123456789abcdef.exe"
+        Set-EngineNames $copy 'wasmtime' "wasmtime lib`ta`tok"
         $notice = 'An earlier engine suite was killed before it could put engine/wasmtime/Cargo.lock back. It is back as it was.'
         $run = { param($expected, $told)
             $answer = "$(Invoke-EngineCopy $copy '-Suite wasmtime')"

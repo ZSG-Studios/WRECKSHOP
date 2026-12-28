@@ -52,6 +52,7 @@ public sealed class ProcessTree : IDisposable
     public int Id { get; private set; }
 
     /// Output goes to files, so a process that outlives the program cannot block the reader.
+    /// The same path twice keeps both streams in one file, in the order they were written.
     public ProcessTree(string[] command, string directory, string outputPath, string errorPath)
     {
         job = Check(CreateJobObjectW(IntPtr.Zero, IntPtr.Zero));
@@ -62,7 +63,7 @@ public sealed class ProcessTree : IDisposable
             BitConverter.GetBytes(KillOnJobClose).CopyTo(limits, 16);
             Check(SetInformationJobObject(job, ExtendedLimits, limits, limits.Length));
             using var output = Inheritable(outputPath);
-            using var error = Inheritable(errorPath);
+            using var error = errorPath == outputPath ? output : Inheritable(errorPath);
             var startup = new StartupInfo
             {
                 Size = Marshal.SizeOf<StartupInfo>(),

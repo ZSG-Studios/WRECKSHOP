@@ -132,6 +132,11 @@ Cargo resolves a redirected crate to anything outside `engine/`, or if Bevy lack
 afterwards, or at the next start if a run was killed. Update a lock file and its
 hash in the table together with the engine.
 
+Every test must appear once in its program with the result from
+[tools/engine/names](../tools/engine/names/). A missing, extra, repeated or
+changed one is reported by name. Make a new list from the source or from an
+accepted run when an engine changes, never from the run under test.
+
 A suite that passes its time limit fails, and every process it started is ended.
 The dynamic linking start and the Steamworks build use the root workspace and its
 commands.
