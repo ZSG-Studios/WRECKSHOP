@@ -104,6 +104,30 @@ live identities. Preserve existing records and reconcile them before resuming.
    error. Reconcile changed inputs, mark affected results SUPERSEDED and
    verify the integrated revision. Only MAIN marks ACCEPTED after review.
 
+## Stage boundaries
+
+For a user-authorized stage loop, MAIN records one active stage, its required
+checks, independent reviewers, allowed actions and stop condition in the queue.
+Use the [delivery order](plan/delivery.md) and [acceptance register](plan/acceptance.md).
+Preserve narrower trials as partial results. Keep later-stage work outside the
+current gate. Stage 0 ends before live movement.
+
+- Start ready work together. One owner holds the heavy build slot. Other
+  owners prepare independent inputs and review completed evidence. Respect
+  timing-sensitive runs. Reuse results only when the evidence rules permit
+  it and the relevant inputs and expected cases still match.
+- MAIN checks each required outcome and negative control, records independent
+  review and resolves failures. Missing evidence keeps the stage open.
+  Preserve lasting results without machine details or private paths in
+  [the results directory](plan/results/). Check the full outgoing history
+  before any authorized public push.
+- Once all required checks and the authorized Git handoff are verified, MAIN
+  records the accepted revision, releases reservations and reports the result.
+  Stop new assignments and pause the requested goals. On explicit resume,
+  reconcile the repository and evidence first. Continue an interrupted stage
+  or start the next one after the recorded acceptance. A local queue alone
+  cannot start work or grant permission.
+
 ## Continuous loop when requested
 
 - **Each live minute** MAIN checks actual helper turns against assignments.

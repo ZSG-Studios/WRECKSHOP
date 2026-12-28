@@ -26,7 +26,7 @@ No question is open.
 | D-12 | 27 December 2026 | Local builds and checks come first. Hosted GitHub builds may run as an extra check. | [Build readiness](audit.md#build-readiness) |
 | D-13 | 27 December 2026 | Keep unreleased builds in draft GitHub releases, visible only to maintainers, with a copy on a second drive. | [Build readiness](audit.md#build-readiness) |
 | D-14 | 27 December 2026 | C# has no 2 MiB requirement or target. Measure and report its real memory use. | [Performance](acceptance.md#performance-method) |
-| D-15 | 27 December 2026 | Use `wreck_` everywhere and drop `egp_`, including in the existing movement code and all eleven examples. The version 2 record layout and behavior stay the same. | [ABI](abi.md) |
+| D-15 | 27 December 2026 | Use `wreck_` everywhere and drop `egp_`, including in the movement code and all nine examples retained by D-22. The version 2 record layout and behavior stay the same. | [ABI](abi.md) |
 | D-16 | 27 December 2026 | Launch in English with every string ready for translation. | [Localization](packages.md#localization) |
 | D-17 | 27 December 2026 | No split-screen. One local player per client. | [World services](runtime.md#world-services) |
 | D-18 | 27 December 2026 | GPUI Community Edition is the editor UI, with no fallback. Fix whatever EDIT-01 finds until it passes. | [First viewport](editor.md#first-viewport) |

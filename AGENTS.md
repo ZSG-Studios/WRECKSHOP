@@ -33,6 +33,10 @@ untouched. Never stage them or depend on their presence for builds or tests.
   present. Monitoring, nudges, continued refill and persistent goals each need
   explicit scope. No automatic schedules. Stop on user pause, cancellation,
   budget limit or completion. Preserve progress on interruption.
+- For a user-requested [stage loop](markdowns/team.md#stage-boundaries), keep
+  one stage active. Verify pickup, run independent work alongside the build
+  and reuse evidence with unchanged inputs. Pause at the accepted stage
+  boundary. Resume the next stage only on the user's signal.
 - During delegated work MAIN coordinates architecture, scope, routing,
   integration decisions and final acceptance. MAIN maintains rules and records,
   checks focused diffs and evidence, and stays available to the user. Assign
@@ -322,6 +326,8 @@ this summary falls behind. Bring conflicts to Voice.
 - Use short diagnostics. Diagnose before retrying. Reuse matching evidence.
   Distinguish source inspection, compile, worker, host, GPU and multiplayer
   results. A vendored crate or enabled feature alone proves no runtime behavior.
+  Run unattended tools in hidden processes. Tell the user before opening a
+  visible window and keep existing editors and unsaved work intact.
   Do not publish, push, contact outsiders, delete user work or change accounts
   without user authorization. Keep private records and credentials out of Git.
 - The repository is public. Never commit a secret, personal data, a machine path
