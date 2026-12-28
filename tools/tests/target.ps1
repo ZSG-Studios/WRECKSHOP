@@ -40,12 +40,12 @@ function New-Tool([string] $Folder) {
 }
 
 # The smallest 64-bit program with the given imports. The compiler plays no part in it.
-function New-Program([string] $Path, [int] $Flags, [string[]] $Imports, [string[]] $Delayed, [long] $Stack = 0x800000) {
+function New-Program([string] $Path, [int] $Flags, [string[]] $Imports, [string[]] $Delayed, [long] $Stack = 0x800000, [int] $Machine = 0x8664) {
     [void][IO.Directory]::CreateDirectory((Split-Path -Parent $Path))
     $image = [byte[]]::new(0x1000)
     $put = { param($at, $value) [BitConverter]::GetBytes($value).CopyTo($image, $at) }
     & $put 0 ([uint16]0x5a4d); & $put 0x3c 0x40; & $put 0x40 0x4550
-    & $put 0x44 ([uint16]0x8664); & $put 0x46 ([uint16]1); & $put 0x54 ([uint16]240); & $put 0x56 ([uint16]0x22)
+    & $put 0x44 ([uint16]$Machine); & $put 0x46 ([uint16]1); & $put 0x54 ([uint16]240); & $put 0x56 ([uint16]0x22)
     & $put 0x58 ([uint16]0x20b); & $put 0x78 0x1000; & $put 0x7c 0x200; & $put 0x90 0x2000; & $put 0x94 0x200
     & $put 0x9c ([uint16]3); & $put 0x9e ([uint16]$Flags); & $put 0xa0 ([long]$Stack); & $put 0xc4 16
     # One section at address 0x1000: import table, delay-import table, then names.
@@ -747,6 +747,38 @@ $sourceCases = [ordered]@{
         Assert-Findings (Get-ProgramFindings "$copy/a.exe") @(
             'program: a.exe lacks wreck-unknown.dll beside it', 'program: a.exe lacks wreck-delayed.dll beside it')
         Assert-Findings (Get-ProgramFindings "$copy/b.exe") 'program: helper.dll lacks wreck-nested.dll beside it' }
+    'program-windows-name-beside' = { param($copy)
+        New-Program "$copy/a.exe" 0x8160 ($runtime + 'version.dll')
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") @()
+        New-Program "$copy/version.dll" 0x8160 'libgcc_s_seh-1.dll', 'wreck-absent.dll'
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") @(
+            'program: version.dll imports libgcc_s_seh-1.dll', 'program: version.dll lacks wreck-absent.dll beside it') }
+    'program-unusable-library' = { param($copy)
+        $library = "$copy/steam_api64.dll"
+        New-Program "$copy/a.exe" 0x8160 ($runtime + 'steam_api64.dll')
+        $damaged = 'program: steam_api64.dll is damaged or no Windows program'
+        foreach ($text in '', 'MZ', 'This is a text file and no library.') {
+            [IO.File]::WriteAllText($library, $text)
+            Assert-Findings (Get-ProgramFindings "$copy/a.exe") $damaged
+        }
+        # The whole header, but not the section it describes.
+        New-Program $library 0x8160
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") @()
+        [IO.File]::WriteAllBytes($library, [IO.File]::ReadAllBytes($library)[0..0x1ff])
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") $damaged
+        New-Program $library 0x8160 -Machine 0x14c
+        Assert-Findings (Get-ProgramFindings "$copy/a.exe") 'program: steam_api64.dll is built for I386, a.exe for Amd64' }
+    'program-imports-outside-file' = { param($copy)
+        # The import table, the delayed one, then a library name, each at an address past the end.
+        foreach ($at in 0xd0, 0x130, 0x20c) {
+            New-Program "$copy/b.dll" 0x8160 'KERNEL32.dll' 'user32.dll'
+            $image = [IO.File]::ReadAllBytes("$copy/b.dll")
+            [BitConverter]::GetBytes(0x9000).CopyTo($image, $at)
+            [IO.File]::WriteAllBytes("$copy/b.dll", $image)
+            New-Program "$copy/a.exe" 0x8160 ($runtime + 'b.dll')
+            Assert-Findings (Get-ProgramFindings "$copy/a.exe") 'program: b.dll is damaged or no Windows program'
+            Assert-Findings (Get-ProgramFindings "$copy/b.dll") 'program: b.dll is damaged or no Windows program'
+        } }
     'program-microsoft-runtime' = { param($copy)
         New-Program "$copy/a.exe" 0x8160 ($runtime + 'MSVCR120.dll') 'VCRUNTIME140.dll'
         Assert-Findings (Get-ProgramFindings "$copy/a.exe") @(

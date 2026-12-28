@@ -32,7 +32,5 @@
            Reason = 'Rust''s name for its Windows runtime component on every target.' }
         @{ Path = 'tools/windows/target.ps1'; Line = '$name = $item.Name -replace ''^rust-mingw-'''
            Reason = 'Rust''s name for its Windows runtime component on every target.' }
-        @{ Path = 'tools/tests/expected.psd1'; Line = '''tools/windows/rust.psd1'' = ''cargo'', ''rustc'', ''rustfmt'', ''rust-std'', ''rust-mingw'', ''wasm-std'''
-           Reason = 'Rust''s name for its Windows runtime component on every target.' }
     )
 }
