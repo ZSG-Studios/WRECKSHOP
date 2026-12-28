@@ -19,4 +19,25 @@ tools are open source. This summary helps readers. The license texts decide.
 
 The licenses do not cover the WRECKSHOP or ZSG-Studios names and logos.
 
+## Why we use PolyForm Shield
+
+We want developers to learn from WRECKSHOP and see how the game and editor
+work. Limiting the use of that code in competing products helps protect the
+income the creator relies on to earn a living and fund continued development.
+
+## Request permission
+
+We welcome requests to copy or reuse specific portions of WRECKSHOP’s game
+or editor beyond what the license already permits. We review each request
+individually and generally expect to approve constructive uses, including
+educational projects and original work that builds on a particular feature.
+
+To request permission, [email the copyright holder](mailto:zacharydavidrose1998@gmail.com?subject=WRECKSHOP%20permission%20request).
+Describe your project, identify the code you wish to reuse, and explain how
+you plan to use or distribute it.
+
+Any additional permission must be granted in writing and applies only to
+the uses and conditions specified in that approval. A request or the absence
+of a response grants no additional rights.
+
 Required Notice: Copyright (c) 2026 Zachary David Rose <zacharydavidrose1998@gmail.com> (https://github.com/ZSG-Studios/WRECKSHOP)
