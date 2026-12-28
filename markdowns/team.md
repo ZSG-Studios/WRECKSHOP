@@ -53,6 +53,11 @@ editor, addons, experiences, SDK, tooling, guides and website. The ignored
 `old/` archive and `.data/` stay local. The six upstream remotes are for
 source review. Keep local engine patches in separate WRECKSHOP commits.
 
+Use the main checkout on local `main` for all development. Give each writer
+explicit paths. Keep builds that need a clean snapshot or an isolated cache
+on the exact recorded commit. Record any temporary test change and restore
+it before continuing. Commit fixes on `main` and rerun affected checks.
+
 During an authorized team session, MAIN can assign Warden the Git index at
 an accepted milestone or final handoff. No timer or background job is needed.
 
@@ -62,7 +67,7 @@ an accepted milestone or final handoff. No timer or background job is needed.
    Preserve other writers' edits and commits. Stop on overlapping ownership.
 3. Commit one coherent change at a time. For an authorized sync, verify the
    WRECKSHOP origin, fetch its main branch and check for divergence. Push only
-   the agreed branch by fast-forward. Stop on divergence or a rejected push.
+   `main` by fast-forward after acceptance. Stop on divergence or a rejected push.
 4. Compare the GitHub branch head with the local commit and record both in
    the local handoff. Release the index. Report any unpushed work separately.
 

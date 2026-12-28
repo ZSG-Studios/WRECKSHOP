@@ -6,7 +6,11 @@ and the relevant [design](markdowns/design.md),
 subtree instructions, especially [Wasmtime's rules](engine/wasmtime/AGENTS.md).
 Verify the selected project and worktree with `git rev-parse --show-toplevel`,
 `git status -sb` and `git rev-parse HEAD`. Use an explicit working directory
-if a chat remembers an old path. Never recreate a former checkout. Keep EGP,
+if a chat remembers an old path. Develop and commit directly on local `main`.
+Use isolated checkouts only for validation of a recorded revision. Apply any
+fix in the main checkout and refresh the affected checks. Keep pushes subject
+to the [Git handoff](markdowns/team.md#git-handoff).
+Never recreate a former checkout. Keep EGP,
 EGP-Wasm, their chats, approvals and generated data separate.
 The ignored root `old/` holds local reference projects. Leave those projects
 untouched. Never stage them or depend on their presence for builds or tests.
