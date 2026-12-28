@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="WRECKSHOP">
+  <rect width="64" height="64" rx="12" fill="#102B38"/>
+  <path fill="#FFF0CF" d="M9 12h11l-1 22 9-22h10l-1 22 9-22h12L40 48H28l1-17-8 17H9z"/>
+  <path fill="#FF7816" d="M9 51h31l-3 6H6z"/>
+</svg>

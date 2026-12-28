@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="addon">
+  <rect width="64" height="64" rx="12" fill="#102B38"/>
+  <g fill="none" stroke="#FFF0CF" stroke-linejoin="round" stroke-width="5">
+    <path d="M18 23h28v6a14 14 0 0 1-28 0zM32 43v5a8 8 0 0 1-8 8H13"/><path stroke="#FF7816" d="M25 22V8m14 14V8"/>
+  </g>
+</svg>
