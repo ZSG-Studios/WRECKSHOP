@@ -88,11 +88,19 @@ hardware at a native 2560 × 1440 viewport.
 | Build | GPUI and Bevy build and link on the [Windows target](libraries.md#native-integration) chosen by [D-10](decisions.md), with reviewed notices and lock changes. |
 | Image | Format, color, orientation and size match the same scene in a plain Bevy window within a declared tolerance. No upscaling. |
 | Latency | At p95 the viewport adds at most one display refresh over the plain window. |
-| Pacing | On a 60 Hz display at least 99% of frame intervals are within 1000/60 ms. Warm use has no stall over 100 ms. |
+| Pacing | In a fixed 60 Hz mode with variable refresh off, at least 99% of changes of the displayed Bevy frame are on time, and the distinct frames shown are at least 99% of the refreshes elapsed. Warm use has no stall over 100 ms. |
 | Copies | Steady presentation makes no full-frame CPU readback and at most one extra GPU copy. |
 | Recovery | 100 cycles of resize, dock, minimize, monitor scale change and viewport recreation show no crash, validation error, leak growth or stale frame. Forced device loss recovers or closes with the document intact. |
 | Input | The scripted focus, capture, modal and text entry sequence has no double action, stuck input or camera motion while typing. |
 | Accessibility | Windows Narrator reads name, role, value and focus for a button, text field, tree item and panel in the GPUI tree. |
+
+A change of the displayed Bevy frame is **on time** when it follows the
+previous one by at most the measured refresh period of the declared mode plus
+1 ms. A repeated frame therefore counts as late. The time from the start of
+the run to the first change, and from the last change to the end, count as
+intervals too. Time the frame that is on the
+screen, observed from outside the editor, never its present calls. Record the
+mode, the measured period and the variable refresh setting.
 
 Every row must pass. A missing measurement leaves the trial open. After a
 failure keep the limits as declared, record each bridge tried and the rows it
