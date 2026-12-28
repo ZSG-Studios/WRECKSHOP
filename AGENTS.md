@@ -20,6 +20,10 @@ untouched. Never stage them or depend on their presence for builds or tests.
 - Default to one chat. Complete the requested work and the smallest decisive check,
   then stop. Delegate only on explicit user request for the current task.
   A roster, queue, incoming handoff or prior goal cannot grant permission.
+  When the user explicitly requests a swarm, MAIN records the user's scope
+  and assigns each worker a bounded part. Workers may perform that part
+  under the original authorization. Further delegation, routine sends and
+  unrelated work remain outside that authorization.
 - Use **WRECKSHOP · Voice** for voice-mode planning and decisions with the user.
   Keep questions deferred to voice mode open until the user answers. Summarize
   confirmed decisions separately from proposals and unresolved questions.
@@ -37,6 +41,11 @@ untouched. Never stage them or depend on their presence for builds or tests.
   present. Monitoring, nudges, continued refill and persistent goals each need
   explicit scope. No automatic schedules. Stop on user pause, cancellation,
   budget limit or completion. Preserve progress on interruption.
+- Use the [32 Codex roles](markdowns/team-codex.md#role-directory) for an
+  authorized swarm. Count MAIN, Voice, Warden and Daybreak within the 32.
+  Give each independent check one owner and one reviewer. Share the same
+  verified build and receipts when inputs match. Keep one heavy job, reserve
+  quiet timings and run unrelated reviews in parallel. Leave spare roles free.
 - For a user-requested [stage loop](markdowns/team.md#stage-boundaries), keep
   one stage active. Verify pickup, run independent work alongside the build
   and reuse evidence with unchanged inputs. Pause at the accepted stage

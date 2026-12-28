@@ -18,6 +18,13 @@ Follow the guide for the app in use. Each covers its own chats and models.
 Both apps share one checkout. Reserve files before writing and never run a role
 in both apps on the same files.
 
+These are the shared lead roles. In Codex, use the
+[32-chat directory](team-codex.md#role-directory) for the specific owner.
+Specialists take the assigned part of a lead's area, with a single writer
+for shared files. Give the reviewer the owner's evidence and the independent
+expected cases. Start another build only when the inputs or required
+verification differ.
+
 | Owner | Responsibility |
 | --- | --- |
 | MAIN | Architecture, scope, integration decisions, queue and acceptance |
@@ -121,6 +128,11 @@ current gate. Stage 0 ends before live movement.
   owners prepare independent inputs and review completed evidence. Respect
   timing-sensitive runs. Reuse results only when the evidence rules permit
   it and the relevant inputs and expected cases still match.
+- Group checks by revision, inputs, feature set, target, role and artifact
+  hashes. Record the exact case IDs each receipt covers. Reuse a matching
+  result across requirements without counting a test twice. A changed input
+  reopens dependent checks. Preserve separate proof for negative controls,
+  clean installs, warm repeats and final release artifacts.
 - MAIN checks each required outcome and negative control, records independent
   review and resolves failures. Missing evidence keeps the stage open.
   Preserve lasting results without machine details or private paths in
