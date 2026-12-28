@@ -20,7 +20,7 @@ if (Test-Path -LiteralPath $data) { throw "Fixture already exists: $data" }
 
 $trees = 'logs', 'testing', 'validation'
 
-function New-HistoryFixture([string] $Subject, [string] $Run, [string] $Result, [string] $FinishedAt) {
+function New-HistoryFixture([string] $Subject, [string] $Run, [string] $Result, [string] $FinishedAt, [switch] $ListOnly) {
     foreach ($tree in $trees) {
         $directory = Join-Path $data "$tree/$Subject/$Run"
         [void][IO.Directory]::CreateDirectory($directory)
@@ -33,6 +33,7 @@ function New-HistoryFixture([string] $Subject, [string] $Run, [string] $Result, 
                 } else {
                     $receipt = @{ subject = $Subject; run = $Run; result = $Result }
                     if ($FinishedAt) { $receipt.finishedAt = $FinishedAt }
+                    if ($ListOnly) { $receipt.listOnly = $true }
                     $receipt | ConvertTo-Json | Set-Content -LiteralPath "$directory/result.json"
                 }
             }
@@ -119,6 +120,20 @@ try {
     Assert-HistoryMirrors $newSubject $fixtureRuns[2..6] $true
     Assert-HistoryMirrors $unlistedSubject $fixtureRuns[0..6] $true
 
+    # Six newer lists, good and failed, do not push out one real run. Six newer runs do not push out one list.
+    foreach ($oldIsList in $false, $true) {
+        $suiteSubject = if ($oldIsList) { 'engine/rapier/2d' } else { 'engine/rapier/3d' }
+        foreach ($index in 0..6) {
+            $isList = ($index -gt 0) -ne $oldIsList
+            $result = if ($index % 2) { 'fail' } elseif ($isList) { 'listed' } else { 'pass' }
+            New-HistoryFixture $suiteSubject $fixtureRuns[$index] $result $baseTime.AddMinutes($index).AddSeconds(15).ToString('o') -ListOnly:$isList
+        }
+        $apart = Invoke-RunRetention -DataRoot $data -Subjects $suiteSubject -CurrentRun $fixtureRuns[6]
+        if ($apart.RemovedRuns -ne 1 -or $apart.Skipped -ne 0) { throw "Unexpected list totals: $($apart | ConvertTo-Json -Compress)" }
+        Assert-HistoryMirrors $suiteSubject $fixtureRuns[1] $false
+        Assert-HistoryMirrors $suiteSubject ($fixtureRuns[0], $fixtureRuns[2..6] | ForEach-Object { $_ }) $true
+    }
+
     # A claim left behind by a dead launch moves the next one on without an error.
     $staleTime = $baseTime.AddHours(1)
     if (!(Request-RunName '2025-12-27_13-00-00')) { throw 'Could not place the stale claim.' }
@@ -169,7 +184,7 @@ foreach ($index in 1..100) { New-RunId $time @('workspace/test') }
     if ($claimed.Count -ne 200 -or @($claimed | Sort-Object -Unique).Count -ne 200) {
         throw "Concurrent launches shared a run name: $($claimed.Count) claimed, $(@($claimed | Sort-Object -Unique).Count) unique"
     }
-    Write-Output 'PASS run IDs, Keep 2, default Keep 5, new and unlisted subjects, stale and concurrent claims, and preservation of incomplete, malformed and unrelated runs.'
+    Write-Output 'PASS run IDs, Keep 2, default Keep 5, new and unlisted subjects, lists apart from runs, stale and concurrent claims, and preservation of incomplete, malformed and unrelated runs.'
 } finally {
     $fixture = Get-Item -LiteralPath $data
     if ($fixture.Parent.FullName -ne $fixtureParent -or

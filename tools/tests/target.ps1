@@ -616,7 +616,7 @@ $sourceCases = [ordered]@{
         $answer = Invoke-EngineCopy $copy '-Suite rapier3d -RunLabel run'
         $receipt = Get-EngineReceipt $copy 'engine/rapier/3d'
         if ($answer) { throw "$answer $($receipt.error)" }
-        Assert-Findings "$($receipt.result) $($receipt.exitCode) $($receipt.counts.passed) $($receipt.counts.ignored) $($receipt.skipped[0].what) $($receipt.skipped[0].reason) $($receipt.limitMinutes)" 'pass 0 1 1 bevy_rapier3d lib b slow 40'
+        Assert-Findings "$($receipt.result) $($receipt.exitCode) $($receipt.counts.passed) $($receipt.counts.ignored) $($receipt.skipped[0].what) $($receipt.skipped[0].reason) $($receipt.limitMinutes) $($receipt.listOnly)" 'pass 0 1 1 bevy_rapier3d lib b slow 40 False'
         Assert-Findings @($receipt.logs | ForEach-Object { Split-Path -Leaf $_ }) 'graph.log', 'graph-errors.log', 'test.log'
         # Both starts get the same settings, no network and no way around the proxy.
         $started = [IO.File]::ReadAllLines("$copy/started.txt")
@@ -626,7 +626,7 @@ $sourceCases = [ordered]@{
         if ($started[0] -cnotmatch ' --target x86_64-pc-windows-gnullvm .* -p bevy_rapier3d --features bevy/multi_threaded$') { throw $started[0] }
         Assert-Findings (Invoke-EngineCopy $copy '-Suite rapier3d -List -RunLabel z-list') @()
         $receipt = Get-EngineReceipt $copy 'engine/rapier/3d'
-        Assert-Findings "$($receipt.result) $($receipt.exitCode) $($receipt.counts | ConvertTo-Json -Compress) $($receipt.skipped[0].reason)" 'listed 0 {"expected":2,"named":2,"announced":2} --list only names them'
+        Assert-Findings "$($receipt.result) $($receipt.exitCode) $($receipt.counts | ConvertTo-Json -Compress) $($receipt.skipped[0].reason) $($receipt.listOnly)" 'listed 0 {"expected":2,"named":2,"announced":2} --list only names them True'
         # A list needs the same evidence as a run.
         [IO.File]::Delete("$copy/tree/$program")
         [void](Invoke-EngineCopy $copy '-Suite rapier3d -List -RunLabel zy')
@@ -692,6 +692,26 @@ $sourceCases = [ordered]@{
         Assert-Findings @(Compare-SuiteTests $expected (Read-SuiteTests $list -List) -List) @()
         Assert-Findings @(Compare-SuiteTests $expected (Read-SuiteTests ($list -creplace '^noisy', 'other') -List) -List) 'extra: one lib other', 'missing: one lib noisy'
         Assert-Findings @(Compare-SuiteTests $expected (Read-SuiteTests ($list -creplace '^1 test,', '9 tests,') -List) -List) 'results: 5 tests listed but 12 announced' }
+    'engine-program-size' = { param($copy)
+        $engine = [IO.Path]::GetFullPath("$copy/tree/engine")
+        $program = '.data\build\debug\build\bevy_rapier3d\0123456789abcdef\out\bevy_rapier3d-0123456789abcdef.exe'
+        New-EngineCheckout $copy "bevy_rapier3d v1.0.0 ($engine\rapier\bindings\bevy_rapier\bevy_rapier3d) features=dim3`nbevy v0.20.1 ($engine\bevy) features=`nbevy_ecs v0.20.1 ($engine\bevy\crates\bevy_ecs) features=multi_threaded,std" (
+            "[Console]::Error.WriteLine('     Running unittests src\lib.rs ($program)')`n" +
+            "'test a ... ok'; 'test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s'")
+        Set-EngineNames $copy 'rapier3d' "bevy_rapier3d lib`ta`tok"
+        Add-File "$copy/tree/$program"
+        # A sparse file has the size without the disk space.
+        fsutil sparse setflag "$copy/tree/$program" | Out-Null
+        if ($LASTEXITCODE) { throw 'Cannot make a sparse file.' }
+        foreach ($size in 2147483647, 2147483648) {
+            $stream = [IO.File]::OpenWrite("$copy/tree/$program")
+            try { $stream.SetLength($size) } finally { $stream.Dispose() }
+            [void](Invoke-EngineCopy $copy "-Suite rapier3d -RunLabel n$size")
+            $receipt = Get-EngineReceipt $copy 'engine/rapier/3d'
+            $expected = if ($size -eq 2147483647) { 'pass ' } else { 'fail program: bevy_rapier3d-0123456789abcdef.exe has 2147483648 bytes, the limit is 2147483647' }
+            Assert-Findings "$($receipt.result) $($receipt.error)" $expected
+            Assert-Findings $receipt.programBytes.'bevy_rapier3d-0123456789abcdef.exe' $size
+        } }
     'engine-names-tracked' = { param($copy)
         # Counted by Engine: all tests, then the ignored ones.
         $counts = [ordered]@{

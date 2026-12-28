@@ -222,6 +222,22 @@ function Compare-SuiteTests([Collections.Generic.Dictionary[string, string]] $Na
     }
     if ($Run.Counts.filtered) { "results: $($Run.Counts.filtered) tests filtered out" }
 }
+# Size in bytes of each test program that Cargo named. Windows starts none of 2 GiB or more, which Rapier's can reach.
+function Get-ProgramSizes([string] $Root, [string[]] $Lines) {
+    $sizes = [ordered]@{}
+    foreach ($line in $Lines) {
+        if ($line -cnotmatch '^\s+Running .*\((.+-[0-9a-f]{16}(?:\.exe)?)\)\s*$') { continue }
+        $file = [IO.FileInfo]::new([IO.Path]::Combine($Root, $Matches[1]))
+        $sizes[$file.Name] = if ($file.Exists) { $file.Length } else { 'missing: not built' }
+    }
+    return $sizes
+}
+function Get-SizeFindings([Collections.IDictionary] $Sizes) {
+    foreach ($name in $Sizes.Keys) {
+        if ($Sizes[$name] -is [long] -and $Sizes[$name] -ge 2147483648) { "program: $name has $($Sizes[$name]) bytes, the limit is 2147483647" }
+    }
+}
+
 # While a suite runs, its engine uses our tracked lock file. The one from before waits in $data/tmp/engine-lock,
 # with a record that is complete before the engine's file changes. A killed run leaves the record behind.
 function Enter-EngineLock([string] $Folder) {
@@ -312,6 +328,7 @@ function Invoke-EngineSuite([hashtable] $Suite, [switch] $List) {
     $receipt.limitMinutes = $Suite.Minutes
     $receipt.engineLockSha256 = $Suite.Lock
     $receipt.namesSha256 = $Suite.Names
+    $receipt.listOnly = [bool]$List
     if ($repaired) { $receipt.repaired = $repaired }
     $receipt.build.role = 'engine suite, separate from the host and worker'
     $receipt.required = @('compiler', 'linker') + @(if ($isTest) { 'artifacts' })
@@ -351,7 +368,8 @@ function Invoke-EngineSuite([hashtable] $Suite, [switch] $List) {
             $receipt.skipped = if ($List) { , @(@{ what = 'tests'; reason = '--list only names them' }) } else { @($run.Tests | Where-Object Result -ceq 'ignored' | ForEach-Object {
                     @{ what = "$($_.Program) $($_.Name)"; reason = $_.Reason ?? 'missing: Cargo printed no reason' } }) }
             $receipt.build.artifacts = Get-TestArtifacts $lines
-            Set-CaseResult $receipt @(Compare-SuiteTests $names $run -List:$List)
+            $receipt.programBytes = Get-ProgramSizes $root $lines
+            Set-CaseResult $receipt @(Get-SizeFindings $receipt.programBytes; Compare-SuiteTests $names $run -List:$List)
             Write-Host "$($Suite.Subject): $(@($receipt.counts.Keys | ForEach-Object { "$($receipt.counts[$_]) $_" }) -join ', ')"
         } else {
             $receipt.skipped = @(@{ what = 'tests'; reason = 'this suite only builds' })
