@@ -1,7 +1,8 @@
 #Requires -Version 7.2
 # Prove that Windows uses only the pinned LLVM tools. -Source skips what needs a finished build.
-# -Work is for this script alone: the folder where its own helpers take cases and leave results.
-param([switch] $Source, [string] $Work)
+# -Work and -Last are for this script alone: the folder where its own helpers take cases and leave results,
+# and the helper that runs the last case.
+param([switch] $Source, [string] $Work, [switch] $Last)
 $ErrorActionPreference = 'Stop'
 $toolsDirectory = Split-Path -Parent $PSScriptRoot
 . "$toolsDirectory/discovery.ps1"
@@ -1387,16 +1388,17 @@ foreach ($table in @($sourceCases) + @(if (!$Source) { $installedCases })) { for
 # Its limit is 10 seconds of real time, so it gets the PC to itself.
 $alone = 'engine-suite-time-limit'
 
-# Runs one case and leaves its lines in a file, complete or not at all.
+# Runs one case and leaves its text in a file, complete or not at all. Only the file's ending is the verdict.
 function Invoke-Case([string] $Name) {
-    $lines = try { & $cases[$Name] "$fixture/$Name"; "PASS $Name" } catch { "FAIL $Name"; $_.Exception.Message }
+    $verdict = 'fail'
+    $lines = try { & $cases[$Name] "$fixture/$Name"; $verdict = 'pass' } catch { $_.Exception.Message }
     [IO.File]::WriteAllLines("$fixture/results/$Name.partial", [string[]]@($lines))
-    [IO.File]::Move("$fixture/results/$Name.partial", "$fixture/results/$Name.txt")
+    [IO.File]::Move("$fixture/results/$Name.partial", "$fixture/results/$Name.$verdict")
 }
 
 # A helper takes the next case that nobody has. Only one can create its file. The long cases go first.
 if ($Work) {
-    foreach ($name in $cases.Keys | Where-Object { $_ -cne $alone } | Sort-Object { $_ -notmatch '^(installed|engine|setup)-' } -Stable) {
+    foreach ($name in $cases.Keys | Where-Object { ($_ -ceq $alone) -eq $Last } | Sort-Object { $_ -notmatch '^(installed|engine|setup)-' } -Stable) {
         try { [IO.File]::Open("$fixture/taken/$name", 'CreateNew').Dispose() } catch [IO.IOException] { continue }
         Invoke-Case $name
     }
@@ -1413,13 +1415,15 @@ try {
         $output = @(pwsh @using:options 2>&1)
         if ($LASTEXITCODE) { "helper $_ ended with $LASTEXITCODE $output" }
     }
-    Invoke-Case $alone
-    # A case without a result counts as missing below.
+    # A helper too, since a case that ends its process would end this one without an error.
+    $output = @(pwsh @options -Last 2>&1)
+    if ($LASTEXITCODE) { $failed += "last helper ended with $LASTEXITCODE $output" }
     foreach ($name in $cases.Keys) {
-        if (!(Test-Path -LiteralPath "$fixture/results/$name.txt")) { continue }
-        $lines = [IO.File]::ReadAllLines("$fixture/results/$name.txt")
-        $lines | Write-Output
-        if ($lines[-1] -cne "PASS $name") { $failed += $name }
+        $verdict = @('pass', 'fail' | Where-Object { Test-Path -LiteralPath "$fixture/results/$name.$_" })
+        if ($verdict.Count -ne 1) { $failed += "$name left $($verdict.Count) results"; continue }
+        Write-Output "$($verdict[0].ToUpper()) $name"
+        [IO.File]::ReadAllLines("$fixture/results/$name.$verdict") | Write-Output
+        if ($verdict[0] -cne 'pass') { $failed += $name }
         $executed += $name
     }
 } finally {
