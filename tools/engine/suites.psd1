@@ -9,6 +9,8 @@
 #   Minutes   The whole process tree is ended after this time.
 #   Names     SHA-256 of the list of tests, tools/engine/names/<suite>.tsv: program, name, ok or ignored. It was made
 #             from the source and from runs before the LLVM toolchain. Never change it to fit a run.
+#             The names hold line numbers, so they fit only the engine trees they were made for. The bevy list needs
+#             the WRECKSHOP patch to bevy_tasks/src/thread_executor.rs: without it that example is on line 12, not 13.
 @{
     'bevy' = @{
         Subject = 'engine/bevy/patched'

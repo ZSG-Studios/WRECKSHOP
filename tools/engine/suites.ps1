@@ -35,13 +35,18 @@ function Get-SuiteFindings([string] $Root, [hashtable] $Suites) {
         $problem = if ($folder -ceq $suite.Manifest) { 'does not name a Cargo.toml' } else { Get-EngineFolderProblem $Root $folder }
         if ($problem) { "suite ${name}: manifest $($suite.Manifest) $problem" }
         elseif ((Get-FileState (Get-LockSource $suite)) -cne $suite.Lock) { "suite ${name}: its file in tools/engine/locks is not the one with this hash" }
-        $command, $rest = @($suite.Cargo)
+        $command = @($suite.Cargo)[0]
+        $rest = @($suite.Cargo | Select-Object -Skip 1)
         if ($command -cnotin 'test', 'build') { "suite ${name}: command $command" }
         $names = Get-FileState (Get-NamesPath $name)
         if ($suite.Names -cne $names -or ($command -ceq 'test') -ne ($names -cne 'none')) { "suite ${name}: its file in tools/engine/names is not the one with this hash" }
         # The graph check must see the same packages and features, so it has to know every argument.
         for ($index = 0; $index -lt $rest.Count; $index++) {
-            if ($rest[$index] -cin '-p', '--features', '--test') { $index++ }
+            if ($rest[$index] -cin '-p', '--features', '--test') {
+                # Cargo would read a value such as --invert as an option.
+                $option, $value = $rest[$index], $rest[++$index]
+                if ($value -cnotmatch '\A[^-]') { "suite ${name}: value $value after $option" }
+            }
             elseif ($rest[$index] -cnotin '--no-fail-fast', '--all-features', '--no-default-features') { "suite ${name}: argument $($rest[$index])" }
         }
         foreach ($argument in $suite.Test) { if ($argument -cne '--test-threads=1') { "suite ${name}: test argument $argument" } }
@@ -222,7 +227,9 @@ function Enter-EngineLock([string] $Folder) {
     catch [IO.IOException] { throw 'Another engine suite is running in this checkout. Run one at a time.' }
 }
 
+# Returns what Restore-EngineLock does. A second record would replace the original, so an open one is settled first.
 function Set-EngineLock([string] $Root, [string] $Folder, [hashtable] $Suite) {
+    Restore-EngineLock $Root $Folder
     $target = Get-LockTarget $Suite
     $before = Get-FileState "$Root/$target"
     if ($before -cne 'none') { [IO.File]::Copy("$Root/$target", "$Folder/previous.lock", $true) }
@@ -240,6 +247,8 @@ function Restore-EngineLock([string] $Root, [string] $Folder) {
     $target, $ours, $before, $end = [IO.File]::ReadAllLines($record)
     if ($end -ceq 'complete') {
         if ($target -cnotmatch '\Aengine(/[A-Za-z0-9_-]+)+/Cargo\.lock\z') { throw "$record names $target, which is no engine lock file." }
+        $problem = Get-EngineFolderProblem $Root ($target -creplace '/Cargo\.lock\z')
+        if ($problem) { throw "$record names $target, whose folder $problem." }
         $now = Get-FileState "$Root/$target"
         if ($now -cne $before) {
             $help = "The file from before the suite is $Folder/previous.lock. Put the right one in place, then delete $record."
@@ -257,11 +266,15 @@ function Restore-EngineLock([string] $Root, [string] $Folder) {
     return $target
 }
 
+function Get-LockNotice([string] $Target) {
+    if ($Target) { "An earlier engine suite was killed before it could put $Target back. It is back as it was." }
+}
+
 # At the start, before the launcher notes the state of the checkout.
 function Repair-EngineLock([string] $Root, [string] $Folder) {
     $guard = Enter-EngineLock $Folder
     try { $target = Restore-EngineLock $Root $Folder } finally { $guard.Dispose() }
-    if ($target) { "An earlier engine suite was killed before it could put $target back. It is back as it was." }
+    Get-LockNotice $target
 }
 
 # Cargo inside a Windows job, so the time limit ends every process it started. Returns the exit code.
@@ -307,7 +320,9 @@ function Invoke-EngineSuite([hashtable] $Suite, [switch] $List) {
         $engines = @($Suite.Manifest) + @(if ($Suite.Patch) { (Get-PatchRows $root).Values }) | ForEach-Object { $_.Split('/')[0..1] -join '/' }
         $receipt.inputPaths = @(Get-BuildInputs; 'tools/engine', 'tools/tests/ProcessTree.cs'; $engines | Select-Object -Unique)
         $receipt.inputs = Get-InputHashes $root $receipt.inputPaths
-        Set-EngineLock $root $lockFolder $Suite
+        # Another start may have been killed since the repair at the start of this one.
+        $notice = Get-LockNotice (Set-EngineLock $root $lockFolder $Suite)
+        if ($notice) { Write-Host $notice; $receipt.repaired = $notice }
         Invoke-InWorkspace -TestAssets:$isTest -NoNetwork {
             Assert-RecordedCompiler
             if ($Suite.Wasi -and (Get-InstalledRustPins) -cne (Get-RustPins -EngineTests)) {
@@ -350,7 +365,7 @@ function Invoke-EngineSuite([hashtable] $Suite, [switch] $List) {
         catch {
             $receipt.exitCode = 1
             $receipt.result = 'fail'
-            $receipt.error = @($receipt.error, $_.Exception.Message | Where-Object { $_ }) -join "`n"
+            $receipt.error = @($receipt.error, $_.Exception.Message | Where-Object { $_ } | Select-Object -Unique) -join "`n"
             Write-Host $_.Exception.Message
         } finally { $guard.Dispose() }
         Write-RunReceipt $runPaths $receipt

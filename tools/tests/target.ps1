@@ -199,7 +199,7 @@ function New-EngineCheckout([string] $Copy, [string] $Tree, [string] $Run) {
     Add-File "$Copy/tree/.gitignore" ".data/`n"
     # The compilers are text files here. Never start one.
     Add-Content -LiteralPath "$Copy/tree/tools/runs.ps1" -Value "function Get-ToolVersion { 'stand-in' }"
-    Add-File "$Copy/tree/cargo.ps1" ("`$started = `"`$(`$args -join ' ')`n`$env:HTTPS_PROXY|`$env:HTTP_PROXY|`$env:ALL_PROXY|`$env:NO_PROXY`n`"`n" +
+    Add-File "$Copy/tree/cargo.ps1" ("`$started = `"`$(`$args -join ' ')`n`$env:HTTPS_PROXY|`$env:HTTP_PROXY|`$env:ALL_PROXY|`$env:NO_PROXY|`$env:CARGO_NET_OFFLINE`n`"`n" +
         "[IO.File]::AppendAllText('$Copy/started.txt', `$started)`nif (`$args -ccontains 'tree') { @'`n$Tree`n'@; exit }`n$Run`n")
     Invoke-Git "$Copy/tree" init -q
     Invoke-Git "$Copy/tree" add -A
@@ -485,6 +485,9 @@ $sourceCases = [ordered]@{
         Assert-Findings (& $change 'Manifest' 'engine/none/Cargo.toml') 'suite planted: manifest engine/none/Cargo.toml lacks none'
         Assert-Findings (& $change 'Cargo' @('run', '-p', 'bevy')) 'suite planted: command run'
         Assert-Findings (& $change 'Cargo' @('build', '--manifest-path', 'x')) 'suite planted: argument --manifest-path', 'suite planted: argument x'
+        Assert-Findings (& $change 'Cargo' @('build', '-p', '--invert')) 'suite planted: value --invert after -p'
+        Assert-Findings (& $change 'Cargo' @('build', '-p', 'bevy', '--features', '-x', '--test', '--all')) 'suite planted: value -x after --features', 'suite planted: value --all after --test'
+        Assert-Findings (& $change 'Cargo' @('build', '-p')) 'suite planted: value  after -p'
         Assert-Findings (& $change 'Test' @('--ignored')) 'suite planted: test argument --ignored'
         $list = 'suite planted: its file in tools/engine/names is not the one with this hash'
         Assert-Findings (& $change 'Names' 'A34B') $list
@@ -551,7 +554,7 @@ $sourceCases = [ordered]@{
         Assert-Findings @($receipt.logs | ForEach-Object { Split-Path -Leaf $_ }) 'graph.log', 'graph-errors.log', 'test.log'
         # Both starts get the same settings, no network and no way around the proxy.
         $started = [IO.File]::ReadAllLines("$copy/started.txt")
-        Assert-Findings $started[1], $started[3] 'http://127.0.0.1:9|||', 'http://127.0.0.1:9|||'
+        Assert-Findings $started[1], $started[3] 'http://127.0.0.1:9||||true', 'http://127.0.0.1:9||||true'
         $settings = @(Get-SuiteSettings ([IO.Path]::GetFullPath("$copy/tree")) @{ Patch = $true; Debug = $true }) -join ' '
         foreach ($line in $started[0], $started[2]) { if (!$line.StartsWith("$settings t")) { throw "Other settings: $line" } }
         if ($started[0] -cnotmatch ' --target x86_64-pc-windows-gnullvm .* -p bevy_rapier3d --features bevy/multi_threaded$') { throw $started[0] }
@@ -703,6 +706,36 @@ $sourceCases = [ordered]@{
         $open = Enter-EngineLock $folder
         try { & $run '^Another engine suite is running in this checkout\.' $false } finally { $open.Dispose() }
         Assert-Findings ([IO.File]::ReadAllLines("$copy/seen.txt")) @($hash, $hash, $hash, $hash, $hash) }
+    'engine-lock-records' = { param($copy)
+        New-EngineTree $copy
+        $folder = "$copy/lock"
+        [void][IO.Directory]::CreateDirectory($folder)
+        # Two starts without a restore between them. The second must not take our file for the original.
+        $lock = "$copy/engine/bevy/Cargo.lock"
+        [IO.File]::WriteAllText($lock, 'mine')
+        $suites = Import-PowerShellDataFile "$toolsDirectory/engine/suites.psd1"
+        Assert-Findings @(Set-EngineLock $copy $folder $suites['bevy']) @()
+        Assert-Findings (Set-EngineLock $copy $folder $suites['bevy']) 'engine/bevy/Cargo.lock'
+        Assert-Findings (Get-FileState $lock) $suites['bevy'].Lock
+        # The same with another engine in between.
+        Assert-Findings (Set-EngineLock $copy $folder $suites['replicon']) 'engine/bevy/Cargo.lock'
+        Assert-Findings ([IO.File]::ReadAllText($lock)) 'mine'
+        Assert-Findings (Restore-EngineLock $copy $folder) 'engine/bevy_replicon/Cargo.lock'
+        if (Test-Path -LiteralPath "$copy/engine/bevy_replicon/Cargo.lock") { throw 'Our lock file stayed.' }
+        # A planted record that leads outside through a link, once to delete the file there and once to replace it.
+        foreach ($file in 'Cargo.toml', 'Cargo.lock') { Add-File "$copy/outside/$file" 'theirs' }
+        [void](New-Item -ItemType Junction -Path "$copy/engine/linked" -Target "$copy/outside")
+        $theirs = Get-FileState "$copy/outside/Cargo.lock"
+        [IO.File]::WriteAllText("$folder/previous.lock", 'mine')
+        foreach ($before in 'none', (Get-FileState "$folder/previous.lock")) {
+            [IO.File]::WriteAllLines("$folder/record.txt", [string[]]('engine/linked/Cargo.lock', $theirs, $before, 'complete'))
+            foreach ($action in { Restore-EngineLock $copy $folder }, { Set-EngineLock $copy $folder $suites['bevy'] }) {
+                Assert-Findings (Get-Refusal $action) "$folder/record.txt names engine/linked/Cargo.lock, whose folder goes through the link linked."
+                Assert-Findings ([IO.File]::ReadAllText("$copy/outside/Cargo.lock")) 'theirs'
+            }
+        }
+        [IO.File]::WriteAllLines("$folder/record.txt", [string[]]('engine/../outside/Cargo.lock', $theirs, 'none', 'complete'))
+        Assert-Findings (Get-Refusal { Restore-EngineLock $copy $folder }) "$folder/record.txt names engine/../outside/Cargo.lock, which is no engine lock file." }
     'engine-suite-wasi' = { param($copy)
         New-EngineCheckout $copy '' 'throw "a test ran"'
         [void](Invoke-EngineCopy $copy '-Suite wasmtime-no-traps')

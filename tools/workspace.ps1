@@ -138,7 +138,8 @@ function Invoke-InWorkspace([scriptblock] $Action, [switch] $TestAssets, [switch
         }
     }
     if ($NoNetwork) {
-        # Nothing listens there, so a download that Cargo tries in spite of --offline fails.
+        # For a Cargo that a test program starts, too. Nothing listens at the address, so any other download fails.
+        $environment.CARGO_NET_OFFLINE = 'true'
         $environment.HTTPS_PROXY = 'http://127.0.0.1:9'
         foreach ($name in 'HTTP_PROXY', 'ALL_PROXY', 'NO_PROXY') { $environment[$name] = $null }
     }
