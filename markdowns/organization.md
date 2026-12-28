@@ -351,6 +351,42 @@ ignored root `old/`, read-only and optional. Comparisons live in
 `workspace/consumers-built` under `.data/`, never under `addons/`,
 `experiences/`, `game/` or `sdk/`. The `consumers` command checks this.
 
+### Clean setup on main
+
+Run the [Windows baseline](plan/audit.md#build-readiness) in an isolated
+data directory on the same `main` checkout. Start with the slot variable
+unset. Use a new lowercase label each time. Initialization writes a
+registration under `.data/tmp/validation-<label>/` and refuses reuse.
+
+```powershell
+.\tools\xmake.ps1 --init-slot=clean01 --phase=empty
+try {
+    $env:WRECKSHOP_VALIDATION_SLOT = 'clean01'
+    .\tools\xmake.ps1 setup
+    .\tools\xmake.ps1 doctor
+    .\tools\xmake.ps1 layout
+    .\tools\xmake.ps1 build
+    .\tools\xmake.ps1 test
+    .\tools\xmake.ps1 catalog
+    .\tools\xmake.ps1 check
+    .\tools\xmake.ps1 startup blank
+} finally {
+    Remove-Item Env:WRECKSHOP_VALIDATION_SLOT -ErrorAction SilentlyContinue
+}
+```
+
+Record the revision, phase, seed inventory and run IDs from the selected
+directory. Repeat build, test and check offline in the same slot for warm
+evidence. For `--phase=cache-only`, allocate a different label and seed
+only the pinned tool downloads and the locked Cargo crate archives and
+registry index under its `cache/`. Preserve the paths below `cache/`.
+Pass `--offline` before each command, starting with setup and doctor.
+Run `layout` without options after offline setup installs Xmake. For `--phase=missing-archive`,
+seed a third slot without one required tool archive, keeping Xmake present.
+Offline setup must fail and name the missing archive. Never borrow an
+installation, compiled output or receipt from another run. Use the ordinary
+launcher outside the slot for target and consumer checks.
+
 ### Reproduce R0 after clearing local data
 
 From the checkout root, run the [Windows setup and doctor](../README.md#windows-x64).

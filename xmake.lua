@@ -20,6 +20,17 @@ task("ws")
     on_run(function ()
         import("core.base.option")
         local command, subject = option.get("command"), option.get("subject")
+        -- Also refuse unsupported paths when ws is reached directly, before any child command.
+        local validation_slot = os.getenv("WRECKSHOP_VALIDATION_SLOT")
+        if validation_slot ~= nil then
+            local allowed = {setup=true, doctor=true, layout=true, build=true, test=true,
+                             catalog=true, check=true, ["check-addon"]=true, startup=true}
+            if #validation_slot > 24 or not validation_slot:match("^[a-z][a-z0-9-]*$") or
+               validation_slot:find("--", 1, true) or validation_slot:sub(-1) == "-" or
+               not allowed[command] or option.get("steam") or option.get("fetch") then
+                raise("Unsupported validation-slot command, label or option")
+            end
+        end
         local tools = path.join(os.projectdir(), "tools")
         local argv = {"-NoProfile", "-File"}
         if option.get("steam") and command ~= "build" and command ~= "test" and command ~= "run" and command ~= "catalog" then

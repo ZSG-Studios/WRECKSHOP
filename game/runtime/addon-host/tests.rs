@@ -25,10 +25,7 @@ struct Packages(PathBuf);
 
 impl Packages {
     fn new(name: &str) -> Self {
-        let root = repository()
-            .join(".data")
-            .join("tmp")
-            .join(format!("addon-host-{}-{name}", process::id()));
+        let root = std::env::temp_dir().join(format!("addon-host-{}-{name}", process::id()));
         fs::create_dir_all(&root).unwrap();
         let packages = Self(root);
         for (path, text) in [

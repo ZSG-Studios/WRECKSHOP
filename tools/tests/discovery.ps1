@@ -5,10 +5,11 @@ $ErrorActionPreference = 'Stop'
 
 $toolsDirectory = Split-Path -Parent $PSScriptRoot
 $root = Split-Path -Parent $toolsDirectory
+. "$toolsDirectory/workspace.ps1"
 . "$toolsDirectory/discovery.ps1"
 . "$toolsDirectory/addons/build.ps1"
 
-$fixtureParent = Join-Path $root '.data/tmp'
+$fixtureParent = Join-Path $data 'tmp'
 if ([IO.Directory]::CreateDirectory($fixtureParent).Attributes -band [IO.FileAttributes]::ReparsePoint) {
     throw "Refusing a linked fixture parent: $fixtureParent"
 }
@@ -595,8 +596,10 @@ function Start-DiskSampler([string] $Path) {
             throw "a failed receipt recorded success: $(Format-Run $run)"
         } }
     'nested-checkout' = { param($copy)
-        $xmake = (Import-PowerShellDataFile -LiteralPath "$toolsDirectory/windows/packages.psd1").xmake.Directory
-        if (!(Test-Path -LiteralPath "$root/.data/tools/$xmake")) { throw 'Missing Xmake. Run tools/xmake.ps1 once.' }
+        $xmake = $toolPackages.xmake.Directory
+        if (!(Test-Path -LiteralPath (Join-Path $paths.xmake $toolPackages.xmake.Probe) -PathType Leaf)) {
+            throw 'Missing Xmake in the selected data root. Run tools/xmake.ps1 once.'
+        }
         $inner = "$copy/inner"
         [void][IO.Directory]::CreateDirectory($inner)
         Copy-Item -LiteralPath "$copy/tools", "$copy/xmake.lua" -Destination $inner -Recurse
@@ -606,7 +609,7 @@ function Start-DiskSampler([string] $Path) {
             # A layout run only has to write its receipt here.
             foreach ($stub in 'layout', 'discovery') { Set-Content -LiteralPath "$tree/tools/tests/$stub.ps1" -Value '' }
             [void][IO.Directory]::CreateDirectory("$tree/.data/tools/$xmake")
-            Copy-Item -Path "$root/.data/tools/$xmake/*" -Destination "$tree/.data/tools/$xmake" -Recurse -Force
+            Copy-Item -Path "$($paths.xmake)/*" -Destination "$tree/.data/tools/$xmake" -Recurse -Force
             Set-Content -LiteralPath "$tree/.gitignore" -Value '/.data/', '/inner/'
             git -C $tree init --quiet
             git -C $tree add --all 2>$null
@@ -650,7 +653,7 @@ function Start-DiskSampler([string] $Path) {
             $record.Path = $path
             $inventory.Packages = @($inventory.Packages) + $record
             foreach ($command in @('check-addon', "movement-$id"), @('list', '-Language', $id)) {
-                $output = & pwsh -NoProfile -File "$toolsDirectory/wreckshop.ps1" @command 2>&1 | Out-String
+                $output = & pwsh -NoProfile -File "$copy/tools/wreckshop.ps1" @command 2>&1 | Out-String
                 $message = if ($command[0] -eq 'list') { "Unknown language '$id'" } else { "unknown addon movement-$id" }
                 if (!$LASTEXITCODE -or !$output.Contains($message)) { throw "not refused: $output" }
             }
@@ -797,7 +800,10 @@ function Start-DiskSampler([string] $Path) {
 
 $executed = @()
 $failed = @()
+$fixtureSlot = [Environment]::GetEnvironmentVariable('WRECKSHOP_VALIDATION_SLOT', 'Process')
 try {
+    # Synthetic launchers own their local .data and cannot inherit a main validation slot.
+    [Environment]::SetEnvironmentVariable('WRECKSHOP_VALIDATION_SLOT', [NullString]::Value, 'Process')
     foreach ($name in $cases.Keys) {
         try {
             & $cases[$name] (New-Copy $name) (Get-Inventory)
@@ -810,6 +816,7 @@ try {
         $executed += $name
     }
 } finally {
+    [Environment]::SetEnvironmentVariable('WRECKSHOP_VALIDATION_SLOT', ($fixtureSlot ?? [NullString]::Value), 'Process')
     $env:GIT_CONFIG_GLOBAL, $env:GIT_CONFIG_NOSYSTEM = $gitEnvironment
     $item = Get-Item -LiteralPath $fixture
     if ($item.Parent.FullName -ne [IO.Path]::GetFullPath($fixtureParent) -or
