@@ -640,6 +640,22 @@ $sourceCases = [ordered]@{
             $receipt = Get-EngineReceipt $copy 'engine/rapier/3d'
             Assert-Findings "$($receipt.result) $($receipt.exitCode) $($receipt.error)" "fail 1 extra: bevy_rapier3d lib b`nmissing: bevy_rapier3d lib c"
         } }
+    'engine-suite-skipped' = { param($copy)
+        # The receipt's skipped entries are a list for no ignored test and for one, not null or a bare entry.
+        $engine = [IO.Path]::GetFullPath("$copy/tree/engine")
+        $program = '.data\build\debug\build\bevy_rapier3d\0123456789abcdef\out\bevy_rapier3d-0123456789abcdef.exe'
+        New-EngineCheckout $copy "bevy_rapier3d v1.0.0 ($engine\rapier\bindings\bevy_rapier\bevy_rapier3d) features=dim3`nbevy v0.20.1 ($engine\bevy) features=`nbevy_ecs v0.20.1 ($engine\bevy\crates\bevy_ecs) features=multi_threaded,std" (
+            "[Console]::Error.WriteLine('     Running unittests src\lib.rs ($program)')`nGet-Content -LiteralPath '$copy/output.txt'")
+        Add-File "$copy/tree/$program"
+        foreach ($ignored in 0, 1, 2) {
+            $results = foreach ($index in 1, 2) { if ($index -le $ignored) { 'ignored' } else { 'ok' } }
+            [IO.File]::WriteAllLines("$copy/output.txt", [string[]]@("test a ... $($results[0])", "test b ... $($results[1])",
+                    "test result: ok. $(2 - $ignored) passed; 0 failed; $ignored ignored; 0 measured; 0 filtered out; finished in 0.00s"))
+            Set-EngineNames $copy 'rapier3d' "bevy_rapier3d lib`ta`t$($results[0])", "bevy_rapier3d lib`tb`t$($results[1])"
+            Assert-Findings (Invoke-EngineCopy $copy "-Suite rapier3d -RunLabel s$ignored") @()
+            $skipped = (Get-EngineReceipt $copy 'engine/rapier/3d').skipped
+            Assert-Findings "$($skipped -is [array]) $(@($skipped | Where-Object { $_ }).Count)" "True $ignored"
+        } }
     'engine-names-compared' = {
         $expected = [Collections.Generic.Dictionary[string, string]]::new([StringComparer]::Ordinal)
         foreach ($line in "one lib`tm::a`tok", "one lib`tm::b`tignored", "one lib`tnoisy`tok", "one tests/two.rs`tm::a`tok", "one doc`tsrc/lib.rs - f (line 3)`tok") {

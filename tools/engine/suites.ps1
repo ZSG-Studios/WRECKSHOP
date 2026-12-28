@@ -365,8 +365,8 @@ function Invoke-EngineSuite([hashtable] $Suite, [switch] $List) {
             $names = Read-SuiteNames (Get-NamesPath $Suite.Name)
             $run = Read-SuiteTests $lines -List:$List
             $receipt.counts = [ordered]@{ expected = $names.Count; named = $run.Tests.Count } + $run.Counts
-            $receipt.skipped = if ($List) { , @(@{ what = 'tests'; reason = '--list only names them' }) } else { @($run.Tests | Where-Object Result -ceq 'ignored' | ForEach-Object {
-                    @{ what = "$($_.Program) $($_.Name)"; reason = $_.Reason ?? 'missing: Cargo printed no reason' } }) }
+            $receipt.skipped = @(if ($List) { @{ what = 'tests'; reason = '--list only names them' } } else { $run.Tests | Where-Object Result -ceq 'ignored' | ForEach-Object {
+                    @{ what = "$($_.Program) $($_.Name)"; reason = $_.Reason ?? 'missing: Cargo printed no reason' } } })
             $receipt.build.artifacts = Get-TestArtifacts $lines
             $receipt.programBytes = Get-ProgramSizes $root $lines
             Set-CaseResult $receipt @(Get-SizeFindings $receipt.programBytes; Compare-SuiteTests $names $run -List:$List)
