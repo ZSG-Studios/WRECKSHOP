@@ -2,7 +2,7 @@
 
 Use the same folder order for every build, test and validation run. Choose the
 subject first, then the run. For addons, choose the language before the addon
-type. For native Bevy as a whole, go to `engine/bevy/core`.
+type. Record dependency checks under the WRECKSHOP feature that uses them.
 
 ## Engine source layout
 
@@ -148,15 +148,12 @@ logs directly. A second run creates a sibling folder.
           build.log
           test.log
           validation.log
-  engine/
-    bevy/
-      core/
-        2026-12-27_14-20-00/
-          build.log
-          test.log
-          validation.log
-      rendering/                         focused subsystem checks
-      ecs/
+  game/
+    runtime/
+      addon-worker/
+        build/
+          2026-12-27_14-20-00/
+            build.log
 ```
 
 These are illustrative paths. Write only files for stages that actually run.
@@ -197,8 +194,7 @@ Labels do not rename source packages or compiled modules.
 The launcher applies the same retention policy to `build`, `test`, `addons`,
 `check`, `check-addon` and `website`. By default keep the newest **five completed runs
 per subject**, counting labeled and unlabeled runs together. Passing, failed
-and blocked runs count. Runs of `engine-suite --list` are kept and counted
-separately, so a list never retires a run that tested something. Use a positive `--keep=N` for a different limit
+and blocked runs count. Use a positive `--keep=N` for a different limit
 on that invocation. A later invocation uses the default again. This limits
 the number of runs, not their size in bytes.
 
@@ -243,10 +239,6 @@ readable after its `.data/` run is gone.
 | --- | --- | --- |
 | Addon | `addons/<language>/<addon-type>` | One independent package, e.g. `addons/cpp/movement` |
 | Experience | `experiences/<experience-id>/<suite>` | Composition, startup or multiplayer |
-| Native Bevy | `engine/bevy/core` | Whole vendored Bevy engine, independent of WRECKSHOP |
-| Bevy subsystem | `engine/bevy/<subsystem>` | Focused checks such as ECS, rendering or UI |
-| Other engines and integrations | `engine/<component>/<suite>` | Rapier 2D or 3D, Lightyear or Bevy Replicon |
-| Wasmtime | `engine/wasmtime/<suite>` | Whole runtime under `core`, focused suites separately |
 | Game host | `game/platform/<suite>` | Client, shared, server or combined host behavior |
 | Game worker | `game/runtime/addon-worker/<suite>` | Worker process and ABI checks |
 | Editor | `editor/<module>` | Planned interface, viewport, input, scene, assets and play checks |
@@ -270,15 +262,12 @@ children. Keep a shared prerequisite's log with its owner, such as
 and mark affected children blocked. Never copy a shared result into each
 language as a pass.
 
-## Native Bevy core
+## Dependency checks
 
-Give the whole engine a dedicated runner targeting `engine/bevy/Cargo.toml`.
-Record the vendored revision, local changes, selected workspace members,
-features, target, toolchain and exclusions. Keep build and test output together
-under `logs/engine/bevy/core/<run>/`. Record actual coverage and skipped or
-unsupported checks under `validation/engine/bevy/core/<run>/result.json`.
-Report partial coverage explicitly. A single crate, a headless host test, the
-root Cargo workspace or an addon run cannot satisfy whole-engine verification.
+Use the [WRECKSHOP consumer checks](upstreams.md#wreckshop-consumer-checks).
+For example, keep the headless Bevy world check under `game/platform/world`
+and viewport results under `editor/viewport`. Record the dependency revision,
+local patches, enabled features, target and role with the observed behavior.
 Report GPU and windowed behavior only when exercised.
 
 ## Source and generated state
@@ -302,16 +291,14 @@ with spaces, an empty output root and two concurrent launches in the same
 millisecond, which must end with two complete runs. Confirm that earlier
 evidence survives.
 
-The native Bevy core runner is planned separately. Give it its own subject when
-implemented. The [engine suites](upstreams.md#focused-upstream-suites) already have
-theirs under `engine/`. Apply the same helper to new
+Apply the same helper to new
 producers, including future live experience checks. Keep the [launcher
 guide](wasm.md#current-launcher-outputs) aligned with verified behavior.
 
 Each result records subject, run ID, UTC start and finish, source and input
 identity, command, exit status, counts, skipped cases, relevant hashes and
 relative log paths. Distinguish passed, failed, blocked and interrupted runs.
-`listed` marks a run that only named its tests, which proves none of them.
+Historical `listed` receipts name tests without proving they ran.
 Missing or incomplete evidence stays unverified.
 
 ### Receipt fields and counts

@@ -1,8 +1,7 @@
 #Requires -Version 7.2
 # Prove that Windows uses only the pinned LLVM tools. -Source skips what needs a finished build.
-# -Work and -Last are for this script alone: the folder where its own helpers take cases and leave results,
-# and the helper that runs the last case.
-param([switch] $Source, [string] $Work, [switch] $Last)
+# -Work points each helper at the folder where it takes cases and leaves results.
+param([switch] $Source, [string] $Work)
 $ErrorActionPreference = 'Stop'
 $toolsDirectory = Split-Path -Parent $PSScriptRoot
 . "$toolsDirectory/discovery.ps1"
@@ -10,11 +9,15 @@ $toolsDirectory = Split-Path -Parent $PSScriptRoot
 . "$toolsDirectory/windows/toolchain.ps1"
 . "$toolsDirectory/windows/target.ps1"
 . "$toolsDirectory/windows/archives.ps1"
-. "$toolsDirectory/engine/suites.ps1"
 $inventory = Get-Inventory
 
 $files = @(git -C $root ls-files --cached --others --exclude-standard)
 if ($LASTEXITCODE -or !$files) { throw 'Cannot list the source files.' }
+# A removed tool remains in the index until the owner stages its deletion.
+# Inspect the working tree, just as we do for new and edited tools.
+$deleted = @(git -C $root ls-files --deleted -- tools)
+if ($LASTEXITCODE) { throw 'Cannot list removed tools.' }
+if ($deleted) { $files = @($files | Where-Object { $_ -cnotin $deleted }) }
 $subset = @($files | Where-Object { $_ -like 'tools/*' -or $_ -like '.cargo/*' })
 $fixtureParent = [IO.Directory]::CreateDirectory("$data/tmp").FullName
 $fixture = if ($Work) { $Work } else { Join-Path $fixtureParent "target-$([guid]::NewGuid().ToString('N'))" }
@@ -176,80 +179,6 @@ function New-Toolchain([string] $Copy) {
     Add-Toolchain $Copy
 }
 
-# A copy whose setup runs for real, except that an archive only prints what was asked for and leaves its probe.
-function New-Setup([string] $Copy) {
-    Edit-Tooling "$Copy/tree" 'tools/cargo.ps1' 'throw' 'throw'
-    Add-Content -LiteralPath "$Copy/tree/tools/windows/toolchain.ps1" -Value @'
-
-$realArchive = ${function:Install-ToolArchive}
-function Install-ToolArchive($Name, $Url, $Hash, $Destination, $Probe, $Strip, $Member, $FileName, $Size) {
-    if ($env:WRECK_REAL_ARCHIVE -and $Name -like "*$env:WRECK_REAL_ARCHIVE") { & $realArchive @PSBoundParameters; return }
-    [Console]::WriteLine("$Name $Url $Size $Hash")
-    $file = "$Destination/$($Probe.Replace('*', '0'))"
-    [void][IO.Directory]::CreateDirectory((Split-Path -Parent $file))
-    [IO.File]::WriteAllText($file, $Name)
-}
-function Install-ToolPackage { }
-function New-ImportLibrary { }
-function Invoke-Compiler { [IO.File]::WriteAllText($args[-1], '') }
-'@
-    # The workspace clears settings it does not know, so let this one through in the copy.
-    Edit-File "$Copy/tree/tools/workspace.ps1" 'CARGO_BUILD_JOBS|' 'WRECK_REAL_ARCHIVE|CARGO_BUILD_JOBS|'
-}
-
-# The archives that setup asked for, then the message if it stopped. -Real reads one archive for real.
-function Invoke-Setup([string] $Copy, [string] $Options, [string] $Real) {
-    pwsh -NoProfile -Command "`$env:WRECK_REAL_ARCHIVE = '$Real'
-        try { & '$Copy/tree/tools/wreckshop.ps1' setup -Offline $Options *>&1 | Where-Object { `$_ -like 'refused*' } } catch { `$_.Exception.Message }" |
-        # Setup's reason for replacing a folder is not an archive.
-        Where-Object { $_ -notlike 'missing folder *' -and $_ -notlike '* was installed from other pins' }
-}
-
-# A root manifest and engine folders for every patch row and suite, with no source in them.
-function New-EngineTree([string] $Tree, [string] $Rows) {
-    Add-File "$Tree/Cargo.toml" ($Rows ? "[patch.crates-io]`n$Rows`n" : [IO.File]::ReadAllText("$root/Cargo.toml"))
-    $folders = [regex]::Matches([IO.File]::ReadAllText("$root/Cargo.toml"), '"(engine/[^"]+)"') | ForEach-Object { $_.Groups[1].Value }
-    foreach ($folder in $folders) { Add-File "$Tree/$folder/Cargo.toml" }
-}
-
-# A checkout whose engine-suite runs for real, except that a script stands in for cargo.exe. The script notes
-# its arguments and proxies, then prints $Tree for `cargo tree` and runs $Run for anything else.
-function New-EngineCheckout([string] $Copy, [string] $Tree, [string] $Run) {
-    Edit-Tooling "$Copy/tree" 'tools/engine/suites.ps1' '@("$rust/bin/cargo.exe")' '@((Get-Process -Id $PID).Path, "-NoProfile", "-File", "$root/cargo.ps1")'
-    Limit-OutsideConfigs $Copy
-    [void](Add-Toolchain $Copy)
-    New-EngineTree "$Copy/tree"
-    foreach ($file in 'Cargo.lock', 'xmake.lua') { Add-File "$Copy/tree/$file" }
-    Add-File "$Copy/tree/.gitignore" ".data/`n"
-    # The compilers are text files here. Never start one.
-    Add-Content -LiteralPath "$Copy/tree/tools/runs.ps1" -Value "function Get-ToolVersion { 'stand-in' }"
-    Add-File "$Copy/tree/cargo.ps1" ("`$started = `"`$(`$args -join ' ')`n`$env:HTTPS_PROXY|`$env:HTTP_PROXY|`$env:ALL_PROXY|`$env:NO_PROXY|`$env:CARGO_NET_OFFLINE|`$env:RUST_LOG`n`"`n" +
-        "[IO.File]::AppendAllText('$Copy/started.txt', `$started)`nif (`$args -ccontains 'tree') { @'`n$Tree`n'@; exit }`n$Run`n")
-    Invoke-Git "$Copy/tree" init -q
-    Invoke-Git "$Copy/tree" add -A
-    Invoke-Git "$Copy/tree" commit -q -m control
-}
-
-# The launcher's last message, or nothing when it passed.
-function Invoke-EngineCopy([string] $Copy, [string] $Options) {
-    pwsh -NoProfile -Command "`$env:HTTP_PROXY = 'http://outside'; `$env:ALL_PROXY = 'http://outside'; `$env:NO_PROXY = '*'; `$env:RUST_LOG = 'trace'
-        try { & '$Copy/tree/tools/wreckshop.ps1' engine-suite $Options *> '$Copy/console.txt' } catch { [Console]::WriteLine('ANSWER ' + `$_.Exception.Message) }" |
-        Where-Object { $_ -clike 'ANSWER *' } | ForEach-Object { $_.Substring(7) }
-}
-# Gives a suite in the copy this list of tests.
-function Set-EngineNames([string] $Copy, [string] $Suite, [string[]] $Lines) {
-    $folder = "$Copy/tree/tools/engine"
-    $file = "$folder/names/$Suite.tsv"
-    $before = (Get-FileHash -LiteralPath $file).Hash
-    [IO.File]::WriteAllText($file, ($Lines -join "`n") + "`n")
-    Edit-File "$folder/suites.psd1" "Names = '$before'" "Names = '$((Get-FileHash -LiteralPath $file).Hash)'"
-}
-function Get-EngineReceipt([string] $Copy, [string] $Subject) {
-    $file = Get-ChildItem -LiteralPath "$Copy/tree/.data/validation/$Subject" -Filter result.json -Recurse | Sort-Object FullName | Select-Object -Last 1
-    Get-Content -LiteralPath $file.FullName -Raw | ConvertFrom-Json
-}
-function Get-Refusal([scriptblock] $Action) { try { [void]@(& $Action); 'accepted' } catch { $_.Exception.Message } }
-
 # What tools/cargo.ps1 in the copy says to each command line.
 function Get-CargoAnswers([string] $Copy, [string[]] $Commands) {
     $script = $Commands | ForEach-Object { "try { & '$Copy/tree/tools/cargo.ps1' $_ } catch { [Console]::WriteLine(`$_.Exception.Message) }" }
@@ -302,10 +231,6 @@ $rustStarts = @(
     'tools/addons/direct.ps1: Invoke-Compiler "$rust/bin/rustc.exe" @flags "$src/bridge.rs" -o $OutputPath'
     'tools/cargo.ps1: $cargo = ''cargo'''
     'tools/cargo.ps1: $cargo = "$rust/bin/cargo.exe"'
-    'tools/engine/suites.ps1: $keys = ''Subject'', ''Manifest'', ''Lock'', ''Cargo'', ''Test'', ''Patch'', ''Debug'', ''Wasi'', ''Minutes'', ''Names'''
-    'tools/engine/suites.ps1: $tree = [ProcessTree]::new([string[]](@("$rust/bin/cargo.exe") + $args), $root, "$log.log", $errors)'
-    'tools/engine/suites.ps1: $receipt = New-RunReceipt $Suite.Subject (@(''cargo'') + $settings + $arguments)'
-    'tools/engine/suites.ps1: $receipt.build.compiler = Get-ToolVersion "$rust/bin/rustc.exe" ''--version'''
     'tools/notices.ps1: if (!$CargoHome) { $CargoHome = Join-Path $data ''cache/cargo'' }'
     'tools/notices.ps1: $output = Invoke-Cargo "$rust/bin/cargo.exe" ($Arguments + ''--locked'', ''--offline'')'
     'tools/tests/world.ps1: $receipt.build.compiler = Get-ToolVersion "$rust/bin/rustc.exe" ''--version'''
@@ -453,455 +378,6 @@ $sourceCases = [ordered]@{
         $failure = try { Install-ToolFolder $copy 'other' { throw 'stopped' } 6>$null } catch { $_.Exception.Message }
         Assert-Findings $failure 'stopped'
         Assert-Findings (Compare-ToolRecord $copy 'pins') @() }
-
-    'setup-engine-tests' = { param($copy)
-        New-Setup $copy
-        $rustNames = 'cargo', 'rustc', 'rustfmt', 'rust-std', 'rust-mingw', 'wasm-std'
-        # Copied by hand from the reviewed download list.
-        $source = 'https://static.rust-lang.org/dist/2026-12-24/rust-std-1.101.0'
-        $engine = @(
-            "wasm32-wasip1 $source-wasm32-wasip1.tar.xz 24772452 1c3f2ed2d67298a7eb30cda94c782005558855d56c8ef64990301a656f4bce62"
-            "wasm32-wasip2 $source-wasm32-wasip2.tar.xz 25608180 770077f904cdcb0b10b07d5906c892547c220b540695f5a5563263e24de94c50"
-            "wasm32-wasip3 $source-wasm32-wasip3.tar.xz 25760224 360b82c4ca8b01a3b9f54173fbb87a9ea004eca0ac9ad0ba65b19f877b6704bf")
-        $plain = @(Invoke-Setup $copy)
-        Assert-Findings @($plain | ForEach-Object { $_.Split(' ')[0] }) $rustNames
-        if ("$plain" -match 'wasip') { throw 'Plain setup names the engine test libraries.' }
-        Assert-Findings (Invoke-Setup $copy) @()
-        $both = @(Invoke-Setup $copy '-EngineTests')
-        Assert-Findings @($both | Where-Object { $_ -match 'wasip' }) $engine
-        Assert-Findings @($both | Where-Object { $_ -notmatch 'wasip' } | ForEach-Object { $_.Split(' ')[0] }) $rustNames
-        # Neither form installs an intact folder again, and plain setup keeps the extra libraries.
-        Assert-Findings (Invoke-Setup $copy '-EngineTests') @()
-        Assert-Findings (Invoke-Setup $copy) @()
-        $doctor = { @(pwsh -NoProfile -Command "try { & '$copy/tree/tools/wreckshop.ps1' doctor } catch { `$_.Exception.Message }") -join "`n" -split "`r?`n" |
-            Where-Object { $_ -notlike 'missing folder *' } | ForEach-Object { $_ -replace '(?<= file ).*/tools/rust/[^/]+/' } }
-        Assert-Findings (& $doctor) 'Run setup --engine-tests.'
-        $library = (Get-Item -Path "$copy/tree/.data/tools/rust/*/lib/rustlib/wasm32-wasip2/lib/libcore-*.rlib").FullName
-        [IO.File]::WriteAllText($library, 'changed')
-        Assert-Findings (& $doctor) 'changed file lib/rustlib/wasm32-wasip2/lib/libcore-0.rlib', 'Run setup --engine-tests.' }
-    'setup-engine-tests-refused' = { param($copy)
-        New-Setup $copy
-        [void]@(Invoke-Setup $copy)
-        $archive = "$copy/tree/.data/cache/downloads/rust-std-1.101.0-wasm32-wasip1.tar.xz"
-        [void][IO.Directory]::CreateDirectory((Split-Path -Parent $archive))
-        # The real installer reads this one archive. It has the right size, then a wrong one with the right hash.
-        $file = [IO.File]::Create($archive); $file.SetLength(24772452); $file.Dispose()
-        $answer = @(Invoke-Setup $copy '-EngineTests' wasip1)[-1]
-        if ($answer -cnotlike 'Checksum mismatch for cached file *rust-std-1.101.0-wasm32-wasip1.tar.xz') { throw "$answer" }
-        [IO.File]::WriteAllText($archive, 'short')
-        Edit-File "$copy/tree/tools/windows/rust.psd1" '1c3f2ed2d67298a7eb30cda94c782005558855d56c8ef64990301a656f4bce62' (Get-FileHash -LiteralPath $archive).Hash.ToLower()
-        $answer = @(Invoke-Setup $copy '-EngineTests' wasip1)[-1]
-        if ($answer -cnotlike 'Wrong size for cached file *rust-std-1.101.0-wasm32-wasip1.tar.xz') { throw "$answer" }
-        # Both refusals left the plain installation as it was.
-        Assert-Findings (Invoke-Setup $copy) @() }
-
-    'engine-suite-commands' = {
-        # Copied by hand from Engine's reviewed table. R3, R12 and R13 run in our own workspace.
-        $bevy = '-p bevy_math -p bevy_mesh -p bevy_reflect -p bevy_ecs -p bevy_transform -p bevy_tasks --features bevy_tasks/multi_threaded,bevy_ecs/multi_threaded,bevy_transform/multi_threaded,bevy_asset/multi_threaded,bevy_ecs/serialize,bevy_mesh/serialize'
-        $lightyear = '-p lightyear -p lightyear_crossbeam -p lightyear_link -p lightyear_udp -p lightyear_websocket -p lightyear_webtransport -p lightyear_connection -p lightyear_p2p -p lightyear_raw_connection -p lightyear_netcode -p lightyear_core -p lightyear_sync -p lightyear_utils -p lightyear_frame_interpolation -p lightyear_inputs -p lightyear_inputs_native -p lightyear_inputs_bei -p lightyear_deterministic_replication -p lightyear_replication -p lightyear_prediction -p lightyear_interpolation -p lightyear_serde -p lightyear_transport -p lightyear_messages -p lightyear_tools --features lightyear/udp,lightyear/netcode,lightyear_udp/server,lightyear_udp/p2p,lightyear_udp/lobby,lightyear_transport/compression_lz4,lightyear_deterministic_replication/p2p,lightyear_inputs_bei/client,lightyear_websocket/server,lightyear_webtransport/server,lightyear_webtransport/client,lightyear_tools/cli,lightyear_inputs/prediction'
-        $commands = [ordered]@{
-            'bevy' = "test --offline --locked --manifest-path R/engine/bevy/Cargo.toml --no-fail-fast $bevy"
-            'bevy-render' = 'build --offline --locked --manifest-path R/engine/bevy/Cargo.toml -p bevy_render --features bevy_render/multi_threaded,bevy_ecs/multi_threaded,bevy_asset/multi_threaded'
-            'rapier3d' = 'test --offline --locked --manifest-path R/engine/rapier/bindings/bevy_rapier/Cargo.toml --no-fail-fast -p bevy_rapier3d --features bevy/multi_threaded'
-            'rapier2d' = 'test --offline --locked --manifest-path R/engine/rapier/bindings/bevy_rapier/Cargo.toml --no-fail-fast -p bevy_rapier2d --features bevy/multi_threaded'
-            'replicon' = 'test --offline --locked --manifest-path R/engine/bevy_replicon/Cargo.toml --no-fail-fast -p bevy_replicon --all-features --features bevy/multi_threaded'
-            'lightyear' = "test --offline --locked --manifest-path R/engine/lightyear/Cargo.toml --no-fail-fast $lightyear -- --test-threads=1"
-            'lightyear-tests' = 'test --offline --locked --manifest-path R/engine/lightyear/Cargo.toml --no-fail-fast -p lightyear_tests --no-default-features --features std,test_utils,p2p,p2p_websocket,p2p_webtransport,webtransport -- --test-threads=1'
-            'wasmtime' = 'test --offline --locked --manifest-path R/engine/wasmtime/Cargo.toml --no-fail-fast -p wasmtime'
-            'wasmtime-all' = 'test --offline --locked --manifest-path R/engine/wasmtime/Cargo.toml --no-fail-fast -p wasmtime-cli --test all'
-            'wasmtime-no-traps' = 'test --offline --locked --manifest-path R/engine/wasmtime/Cargo.toml --no-fail-fast -p wasmtime-cli --test disable_host_trap_handlers'
-        }
-        $suites = Import-PowerShellDataFile "$toolsDirectory/engine/suites.psd1"
-        $minutes = @{
-            'bevy' = 60; 'bevy-render' = 15; 'rapier3d' = 40; 'rapier2d' = 40; 'replicon' = 30; 'lightyear' = 30
-            'lightyear-tests' = 30; 'wasmtime' = 60; 'wasmtime-all' = 60; 'wasmtime-no-traps' = 20
-        }
-        Assert-Findings @($suites.Keys) @($commands.Keys)
-        Assert-Findings (Get-SuiteFindings $root $suites) @()
-        foreach ($name in $commands.Keys) {
-            Assert-Findings ((Get-SuiteArguments 'R' $suites[$name]) -join ' ') $commands[$name]
-            Assert-Findings $suites[$name].Minutes $minutes[$name]
-            $subject = $suites[$name].Subject
-            if (!($inventory.Subjects | Where-Object { $_.Id -ceq $subject -and $_.State -eq 'current' })) { throw "expected.psd1 lacks $subject" }
-        }
-        Assert-Findings ((Get-SuiteArguments 'R' $suites['wasmtime'] -List) -join ' ') "$($commands['wasmtime']) -- --list"
-        Assert-Findings ((Get-SuiteArguments 'R' $suites['lightyear-tests'] -List) -join ' ') "$($commands['lightyear-tests']) --list" }
-    'engine-suite-settings' = {
-        $settings = @("patch.crates-io.bevy_replicon.path='R/engine/bevy_replicon'", "patch.crates-io.bevy.path='R/engine/bevy'") +
-            @('app', 'color', 'curve', 'derive', 'diagnostic', 'ecs', 'input', 'log', 'math', 'platform', 'ptr', 'reflect', 'shape', 'state',
-                'text', 'time', 'transform', 'ui', 'ui_widgets', 'utils', 'winit' | ForEach-Object { "patch.crates-io.bevy_$_.path='R/engine/bevy/crates/bevy_$_'" })
-        if ($settings.Count -ne 23) { throw 'The expected list has 23 rows.' }
-        $suites = Import-PowerShellDataFile "$toolsDirectory/engine/suites.psd1"
-        foreach ($name in $suites.Keys) {
-            $expected = @(if ($name -match '^(rapier|replicon|lightyear)') { $settings }) + @(if ($name -match '^rapier') { 'profile.dev.debug=1' })
-            $actual = @(Get-SuiteSettings $root $suites[$name])
-            for ($index = 0; $index -lt $actual.Count; $index += 2) { if ($actual[$index] -cne '--config') { throw "$name passes $($actual[$index])" } }
-            $values = @($actual | Where-Object { $_ -cne '--config' } | ForEach-Object { $_.Replace($root.Replace('\', '/'), 'R') })
-            if (($values -join "`n") -cne ($expected -join "`n") -or $actual.Count -ne 2 * $expected.Count) { throw "$name has other settings: $($values -join ' ')" }
-        } }
-    'engine-suite-unknown' = { param($copy)
-        New-EngineCheckout $copy
-        foreach ($name in 'engine/rapier', '../rapier3d', 'Rapier3d', '') {
-            $answer = "$(Invoke-EngineCopy $copy "-Suite '$name'")"
-            if (!$answer.StartsWith("Unknown engine suite '$name'. Choose one of: bevy, ")) { throw $answer }
-        }
-        foreach ($option in 'extra', '-Offline', '-Steam', '-Rebuild') {
-            if ("$(Invoke-EngineCopy $copy "-Suite rapier3d $option")" -cnotmatch '^(engine-suite takes only |-Steam applies )') { throw "accepted $option" }
-        }
-        if (Test-Path -LiteralPath "$copy/started.txt") { throw 'Cargo was started.' } }
-    'engine-suite-typed-config' = { param($copy)
-        New-EngineCheckout $copy
-        $table = "$copy/tree/tools/engine/suites.psd1"
-        $text = [IO.File]::ReadAllText($table)
-        $planted = @("'-p', 'bevy_rapier3d'", "'--config', 'build.rustc-wrapper=x', '-p', 'bevy_rapier3d'"),
-            @("'-p', 'bevy_rapier3d'", "'--config=build.rustc-wrapper=x', '-p', 'bevy_rapier3d'"),
-            @("Test = @('--test-threads=1')", "Test = @('--config', 'x')")
-        foreach ($pair in $planted) {
-            [IO.File]::WriteAllText($table, $text)
-            Edit-File $table $pair[0] $pair[1]
-            Assert-Findings (Invoke-EngineCopy $copy '-Suite rapier3d') 'Drop --config. It can replace the compiler or the linker.'
-        }
-        if (Test-Path -LiteralPath "$copy/started.txt") { throw 'Cargo was started.' }
-        # A person's arguments never become settings.
-        Assert-Findings (Get-CargoAnswers $copy "build -Settings --config") 'Drop --config. It can replace the compiler or the linker.' }
-    'engine-table-entry' = { param($copy)
-        New-EngineTree $copy
-        [void](New-Item -ItemType Junction -Path "$copy/engine/linked" -Target "$copy/engine/bevy")
-        Add-File "$copy/game/Cargo.toml"
-        $base = @{
-            Subject = 'engine/x/y'; Manifest = 'engine/bevy/Cargo.toml'; Lock = 'A34B7F68DB400F746F746DB33220E4DE20B5C6D331D7871DB8E3D8BBE54E2C41'
-            Cargo = 'build', '-p', 'bevy'; Test = @(); Patch = $true; Debug = $false; Wasi = $false; Minutes = 5; Names = 'none'
-        }
-        $change = { param($key, $value) $entry = $base.Clone(); $entry[$key] = $value; @(Get-SuiteFindings $copy @{ planted = $entry }) }
-        Assert-Findings (& $change 'Minutes' 6) @()
-        Assert-Findings (& $change 'Env' 'x') 'suite planted: unknown key Env'
-        foreach ($manifest in 'Cargo.toml', 'game/Cargo.toml', 'engine/../game/Cargo.toml', 'engine/bevy/../../game/Cargo.toml', '../Cargo.toml', "$copy/engine/bevy/Cargo.toml") {
-            $reason = if ($manifest -ceq 'Cargo.toml') { 'does not name a Cargo.toml' } else { 'is not a plain path under engine/' }
-            Assert-Findings (& $change 'Manifest' $manifest) "suite planted: manifest $manifest $reason"
-        }
-        Assert-Findings (& $change 'Manifest' 'engine/linked/Cargo.toml') 'suite planted: manifest engine/linked/Cargo.toml goes through the link linked'
-        Assert-Findings (& $change 'Manifest' 'engine/none/Cargo.toml') 'suite planted: manifest engine/none/Cargo.toml lacks none'
-        Assert-Findings (& $change 'Cargo' @('run', '-p', 'bevy')) 'suite planted: command run'
-        Assert-Findings (& $change 'Cargo' @('build', '--manifest-path', 'x')) 'suite planted: argument --manifest-path', 'suite planted: argument x'
-        Assert-Findings (& $change 'Cargo' @('build', '-p', '--invert')) 'suite planted: value --invert after -p'
-        Assert-Findings (& $change 'Cargo' @('build', '-p', 'bevy', '--features', '-x', '--test', '--all')) 'suite planted: value -x after --features', 'suite planted: value --all after --test'
-        Assert-Findings (& $change 'Cargo' @('build', '-p')) 'suite planted: value  after -p'
-        Assert-Findings (& $change 'Test' @('--ignored')) 'suite planted: test argument --ignored'
-        $list = 'suite planted: its file in tools/engine/names is not the one with this hash'
-        Assert-Findings (& $change 'Names' 'A34B') $list
-        Assert-Findings (& $change 'Cargo' @('test', '-p', 'bevy')) $list
-        $other = 'suite planted: its file in tools/engine/locks is not the one with this hash'
-        Assert-Findings (& $change 'Lock' 'none') $other
-        Assert-Findings (& $change 'Manifest' 'engine/lightyear/Cargo.toml') $other
-        Assert-Findings (& $change 'Minutes' 0) 'suite planted: Minutes must be a positive number' }
-    'engine-patch-rows' = { param($copy)
-        $good = 'bevy = { path = "engine/bevy" }'
-        New-EngineTree $copy $good
-        Assert-Findings @((Get-PatchRows $copy).Keys) 'bevy'
-        [void](New-Item -ItemType Junction -Path "$copy/engine/linked" -Target "$copy/engine/bevy/crates")
-        Add-File "$copy/x/Cargo.toml"
-        $rows = [ordered]@{
-            'x = { path = "../x" }' = '../x is not a plain path under engine/'
-            'x = { path = "engine/../x" }' = 'engine/../x is not a plain path under engine/'
-            'x = { path = "engine/./bevy" }' = 'engine/./bevy is not a plain path under engine/'
-            "x = { path = `"$($copy.Replace('\', '/'))/engine/bevy`" }" = "$($copy.Replace('\', '/'))/engine/bevy is not a plain path under engine/"
-            'x = { path = "engine/linked/bevy_ecs" }' = 'engine/linked/bevy_ecs goes through the link linked'
-            'x = { path = "engine/none" }' = 'engine/none lacks none'
-            'x = { path = "engine/bevy", version = "1" }' = ''
-            'x = { git = "https://example.invalid" }' = ''
-            'x = "1"' = ''
-            '# a comment' = ''
-        }
-        foreach ($row in $rows.Keys) {
-            [IO.File]::WriteAllText("$copy/Cargo.toml", "[patch.crates-io]`n$good`n$row`n`n[profile.dev]`ndebug = 1`n")
-            $reason = if ($rows[$row]) { " ($($rows[$row]))" }
-            Assert-Findings (Get-Refusal { Get-PatchRows $copy }) "Cargo.toml: refused patch row: $row$reason"
-        }
-        foreach ($table in '[patch."crates-io"]', '[patch.crates-io.x]', '["\u0070atch".crates-io]') {
-            [IO.File]::WriteAllText("$copy/Cargo.toml", "[patch.crates-io]`n$good`n$table`n")
-            Assert-Findings (Get-Refusal { Get-PatchRows $copy }) "Cargo.toml: refused table $table"
-        } }
-    'engine-graph-registry-crate' = { param($copy)
-        # What Cargo prints when a row's version does not fit: the registry's crate, and exit code 0.
-        $engine = [IO.Path]::GetFullPath("$copy/tree/engine")
-        New-EngineCheckout $copy "bevy_rapier3d v1.0.0 ($engine\rapier\bindings\bevy_rapier\bevy_rapier3d) features=dim3`nbevy v0.20.1 ($engine\bevy) features=`nbevy_ecs v0.20.0 features=multi_threaded,std`nbevy_derive v0.20.1 (proc-macro) ($engine\bevy\crates\bevy_derive) features= (*)`nserde v1.0.0 features=std" 'throw "a test ran"'
-        $answer = "$(Invoke-EngineCopy $copy '-Suite rapier3d')"
-        if ($answer -cnotmatch '^Engine suite rapier3d fail\. ') { throw $answer }
-        $receipt = Get-EngineReceipt $copy 'engine/rapier/3d'
-        Assert-Findings "$($receipt.result) $($receipt.error)" "fail graph: bevy_ecs v0.20.0 is not the one under engine/`nNo test ran."
-        $started = [IO.File]::ReadAllLines("$copy/started.txt")
-        if ($started.Count -ne 2 -or $started[0] -cnotmatch ' tree --offline ') { throw "Started: $started" }
-        # Other ways to miss our engine, without a run.
-        $suite = @{ Patch = $true; Cargo = 'test', '-p', 'bevy' }
-        $other = [IO.Path]::GetFullPath("$copy/elsewhere/bevy")
-        Assert-Findings (Get-SuiteGraphFindings "$copy/tree" @("bevy v1.0.0 ($other) features=", 'odd line here') $suite) @(
-            'graph: bevy v1.0.0 is not the one under engine/', 'graph: unreadable line odd line here', 'graph: bevy_ecs is missing')
-        Assert-Findings (Get-SuiteGraphFindings "$copy/tree" @() @{ Patch = $false; Cargo = 'test', '-p', 'wasmtime' }) 'graph: wasmtime is missing' }
-    'engine-suite-run' = { param($copy)
-        $engine = [IO.Path]::GetFullPath("$copy/tree/engine")
-        $program = '.data\build\debug\build\bevy_rapier3d\0123456789abcdef\out\bevy_rapier3d-0123456789abcdef.exe'
-        New-EngineCheckout $copy "bevy_rapier3d v1.0.0 ($engine\rapier\bindings\bevy_rapier\bevy_rapier3d) features=dim3`nbevy v0.20.1 ($engine\bevy) features=`nbevy_ecs v0.20.1 ($engine\bevy\crates\bevy_ecs) features=multi_threaded,std" (
-            "[Console]::Error.WriteLine('     Running unittests src\lib.rs ($program)')`nif (`$args -ccontains '--list') { 'a: test'; 'b: test'; ''; '2 tests, 0 benchmarks'; exit }`n" +
-            "'test a ... ok'; 'test b ... ignored, slow'; 'test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s'")
-        Add-File "$copy/tree/$program"
-        Set-EngineNames $copy 'rapier3d' "bevy_rapier3d lib`ta`tok", "bevy_rapier3d lib`tb`tignored"
-        $answer = Invoke-EngineCopy $copy '-Suite rapier3d -RunLabel run'
-        $receipt = Get-EngineReceipt $copy 'engine/rapier/3d'
-        if ($answer) { throw "$answer $($receipt.error)" }
-        Assert-Findings "$($receipt.result) $($receipt.exitCode) $($receipt.counts.passed) $($receipt.counts.ignored) $($receipt.skipped[0].what) $($receipt.skipped[0].reason) $($receipt.limitMinutes) $($receipt.listOnly)" 'pass 0 1 1 bevy_rapier3d lib b slow 40 False'
-        Assert-Findings @($receipt.logs | ForEach-Object { Split-Path -Leaf $_ }) 'graph.log', 'graph-errors.log', 'test.log'
-        # Both starts get the same settings, no network and no way around the proxy.
-        $started = [IO.File]::ReadAllLines("$copy/started.txt")
-        Assert-Findings $started[1], $started[3] 'http://127.0.0.1:9||||true|', 'http://127.0.0.1:9||||true|'
-        $settings = @(Get-SuiteSettings ([IO.Path]::GetFullPath("$copy/tree")) @{ Patch = $true; Debug = $true }) -join ' '
-        foreach ($line in $started[0], $started[2]) { if (!$line.StartsWith("$settings t")) { throw "Other settings: $line" } }
-        if ($started[0] -cnotmatch ' --target x86_64-pc-windows-gnullvm .* -p bevy_rapier3d --features bevy/multi_threaded$') { throw $started[0] }
-        Assert-Findings (Invoke-EngineCopy $copy '-Suite rapier3d -List -RunLabel z-list') @()
-        $receipt = Get-EngineReceipt $copy 'engine/rapier/3d'
-        Assert-Findings "$($receipt.result) $($receipt.exitCode) $($receipt.counts | ConvertTo-Json -Compress) $($receipt.skipped[0].reason) $($receipt.listOnly)" 'listed 0 {"expected":2,"named":2,"announced":2} --list only names them True'
-        # A list needs the same evidence as a run.
-        [IO.File]::Delete("$copy/tree/$program")
-        [void](Invoke-EngineCopy $copy '-Suite rapier3d -List -RunLabel zy')
-        $receipt = Get-EngineReceipt $copy 'engine/rapier/3d'
-        Assert-Findings "$($receipt.result) $($receipt.error)" 'fail Receipt lacks a required field: build.artifacts'
-        Add-File "$copy/tree/$program"
-        # One test gone and another in its place, at the same total. The run and the list both say so.
-        Set-EngineNames $copy 'rapier3d' "bevy_rapier3d lib`ta`tok", "bevy_rapier3d lib`tc`tignored"
-        foreach ($option in '', '-List') {
-            if ("$(Invoke-EngineCopy $copy "-Suite rapier3d $option -RunLabel $('zz' + $option.ToLower())")" -cnotmatch '^Engine suite rapier3d fail') { throw "passed $option" }
-            $receipt = Get-EngineReceipt $copy 'engine/rapier/3d'
-            Assert-Findings "$($receipt.result) $($receipt.exitCode) $($receipt.error)" "fail 1 extra: bevy_rapier3d lib b`nmissing: bevy_rapier3d lib c"
-        } }
-    'engine-suite-skipped' = { param($copy)
-        # The receipt's skipped entries are a list for no ignored test and for one, not null or a bare entry.
-        $engine = [IO.Path]::GetFullPath("$copy/tree/engine")
-        $program = '.data\build\debug\build\bevy_rapier3d\0123456789abcdef\out\bevy_rapier3d-0123456789abcdef.exe'
-        New-EngineCheckout $copy "bevy_rapier3d v1.0.0 ($engine\rapier\bindings\bevy_rapier\bevy_rapier3d) features=dim3`nbevy v0.20.1 ($engine\bevy) features=`nbevy_ecs v0.20.1 ($engine\bevy\crates\bevy_ecs) features=multi_threaded,std" (
-            "[Console]::Error.WriteLine('     Running unittests src\lib.rs ($program)')`nGet-Content -LiteralPath '$copy/output.txt'")
-        Add-File "$copy/tree/$program"
-        foreach ($ignored in 0, 1, 2) {
-            $results = foreach ($index in 1, 2) { if ($index -le $ignored) { 'ignored' } else { 'ok' } }
-            [IO.File]::WriteAllLines("$copy/output.txt", [string[]]@("test a ... $($results[0])", "test b ... $($results[1])",
-                    "test result: ok. $(2 - $ignored) passed; 0 failed; $ignored ignored; 0 measured; 0 filtered out; finished in 0.00s"))
-            Set-EngineNames $copy 'rapier3d' "bevy_rapier3d lib`ta`t$($results[0])", "bevy_rapier3d lib`tb`t$($results[1])"
-            Assert-Findings (Invoke-EngineCopy $copy "-Suite rapier3d -RunLabel s$ignored") @()
-            $skipped = (Get-EngineReceipt $copy 'engine/rapier/3d').skipped
-            Assert-Findings "$($skipped -is [array]) $(@($skipped | Where-Object { $_ }).Count)" "True $ignored"
-        } }
-    'engine-names-compared' = {
-        $expected = [Collections.Generic.Dictionary[string, string]]::new([StringComparer]::Ordinal)
-        foreach ($line in "one lib`tm::a`tok", "one lib`tm::b`tignored", "one lib`tnoisy`tok", "one tests/two.rs`tm::a`tok", "one doc`tsrc/lib.rs - f (line 3)`tok") {
-            $program, $name, $result = $line.Split("`t")
-            $expected.Add("$program`t$name", $result)
-        }
-        $good = @(
-            '     Running unittests src\lib.rs (.data\build\debug\build\one/0123456789abcdef\out\one-0123456789abcdef.exe)', 'running 3 tests'
-            'test m::a - should panic ... ok', 'test m::b ... ignored, slow', 'test noisy ... first words', 'a log line, all ok', 'more', 'ok'
-            'test result: ok. 2 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s'
-            '     Running tests\two.rs (.data\build\debug\build\one/0123456789abcdef\out\two-0123456789abcdef.exe)', 'running 1 test'
-            'test m::a     ... ok', 'test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s'
-            '   Doc-tests one', 'test src\lib.rs - f (line 3) - compile fail ... ok'
-            'test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s')
-        # The findings after one line, or one line and its program's total, was changed.
-        $after = { param([hashtable] $change)
-            $lines = @(for ($index = 0; $index -lt $good.Count; $index++) { if ($change.ContainsKey($index)) { $change[$index] } else { $good[$index] } })
-            @(Compare-SuiteTests $expected (Read-SuiteTests $lines))
-        }
-        Assert-Findings (& $after @{}) @()
-        $total = 'test result: ok. {0} passed; {1} failed; {2} ignored; 0 measured; {3} filtered out; finished in 0.00s'
-        # One name for another, a letter's case, and one test more.
-        Assert-Findings (& $after @{ 2 = 'test m::c ... ok' }) 'extra: one lib m::c', 'missing: one lib m::a'
-        Assert-Findings (& $after @{ 2 = 'test m::A ... ok' }) 'extra: one lib m::A', 'missing: one lib m::a'
-        Assert-Findings (& $after @{ 2 = 'test m::a ... ok', 'test new ... ok'; 8 = $total -f 3, 0, 1, 0 }) 'extra: one lib new'
-        # One twice, with and without another that vanished.
-        Assert-Findings (& $after @{ 2 = 'test m::a ... ok', 'test m::a ... ok'; 8 = $total -f 3, 0, 1, 0 }) 'repeated: one lib m::a appears 2 times'
-        Assert-Findings (& $after @{ 3 = 'test m::a ... ok'; 8 = $total -f 3, 0, 0, 0 }) 'repeated: one lib m::a appears 2 times', 'missing: one lib m::b'
-        # Ignored but should run, run but should be ignored, failed, and cut off before its result.
-        Assert-Findings (& $after @{ 2 = 'test m::a ... ignored'; 8 = $total -f 1, 0, 2, 0 }) 'changed: one lib m::a is ignored, expected ok'
-        Assert-Findings (& $after @{ 3 = 'test m::b ... ok'; 8 = $total -f 3, 0, 0, 0 }) 'changed: one lib m::b is ok, expected ignored'
-        Assert-Findings (& $after @{ 2 = 'test m::a ... FAILED'; 8 = $total -f 1, 1, 1, 0 }) 'changed: one lib m::a is FAILED, expected ok'
-        Assert-Findings (& $after @{ 7 = 'FAILED'; 8 = $total -f 1, 1, 1, 0 }) 'changed: one lib noisy is FAILED, expected ok'
-        Assert-Findings (& $after @{ 7 = @(); 8 = @() }) 'changed: one lib noisy is unfinished, expected ok', 'results: 2 tests passed but 3 named', 'results: 0 tests ignored but 1 named'
-        # A log line after the result, and a test that prints ok itself and then fails.
-        Assert-Findings (& $after @{ 7 = 'ok', 'a late log line' }) @()
-        Assert-Findings (& $after @{ 7 = 'ok', 'FAILED'; 8 = $total -f 1, 1, 1, 0 }) 'results: 3 tests passed but 4 named', 'results: 1 tests failed but 0 named'
-        # The same name in two programs. The other one does not stand in for it.
-        Assert-Findings (& $after @{ 11 = @(); 12 = $total -f 0, 0, 0, 0 }) 'missing: one tests/two.rs m::a'
-        Assert-Findings (& $after @{ 9 = @() }) 'repeated: one lib m::a appears 2 times', 'missing: one tests/two.rs m::a'
-        # A name without its count, a count without its name, and a filter.
-        Assert-Findings (& $after @{ 12 = $total -f 0, 0, 0, 0 }) 'results: 3 tests passed but 4 named'
-        Assert-Findings (& $after @{ 12 = $total -f 1, 0, 0, 4 }) 'results: 4 tests filtered out'
-        Assert-Findings @(Compare-SuiteTests $expected (Read-SuiteTests @())) @($expected.Keys | ForEach-Object { "missing: $($_.Replace("`t", ' '))" })
-        # The bin of the package, and a program in a folder without its package.
-        $run = Read-SuiteTests '     Running unittests src\bin\three.rs (D:\x\build\debug\build\one\0123456789abcdef\out\three-0123456789abcdef.exe)', 'test a ... ok', '     Running unittests src\lib.rs (x\deps\one-0123456789abcdef.exe)', 'test b ... ok'
-        Assert-Findings @($run.Tests.Program) 'one src/bin/three.rs', 'unknown program unittests src\lib.rs (x\deps\one-0123456789abcdef.exe)'
-        # --list knows no results. host_segfault lists its tests without a total.
-        $list = $good[0], 'm::a: test', 'm::b: test', 'noisy: test', '3 tests, 0 benchmarks', $good[9], 'm::a: test', $good[13], 'src\lib.rs - f (line 3): test', '1 test, 0 benchmarks'
-        Assert-Findings @(Compare-SuiteTests $expected (Read-SuiteTests $list -List) -List) @()
-        Assert-Findings @(Compare-SuiteTests $expected (Read-SuiteTests ($list -creplace '^noisy', 'other') -List) -List) 'extra: one lib other', 'missing: one lib noisy'
-        Assert-Findings @(Compare-SuiteTests $expected (Read-SuiteTests ($list -creplace '^1 test,', '9 tests,') -List) -List) 'results: 5 tests listed but 12 announced' }
-    'engine-program-size' = { param($copy)
-        $engine = [IO.Path]::GetFullPath("$copy/tree/engine")
-        $program = '.data\build\debug\build\bevy_rapier3d\0123456789abcdef\out\bevy_rapier3d-0123456789abcdef.exe'
-        New-EngineCheckout $copy "bevy_rapier3d v1.0.0 ($engine\rapier\bindings\bevy_rapier\bevy_rapier3d) features=dim3`nbevy v0.20.1 ($engine\bevy) features=`nbevy_ecs v0.20.1 ($engine\bevy\crates\bevy_ecs) features=multi_threaded,std" (
-            "[Console]::Error.WriteLine('     Running unittests src\lib.rs ($program)')`n" +
-            "'test a ... ok'; 'test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s'")
-        Set-EngineNames $copy 'rapier3d' "bevy_rapier3d lib`ta`tok"
-        Add-File "$copy/tree/$program"
-        # A sparse file has the size without the disk space.
-        fsutil sparse setflag "$copy/tree/$program" | Out-Null
-        if ($LASTEXITCODE) { throw 'Cannot make a sparse file.' }
-        foreach ($size in 2147483647, 2147483648) {
-            $stream = [IO.File]::OpenWrite("$copy/tree/$program")
-            try { $stream.SetLength($size) } finally { $stream.Dispose() }
-            [void](Invoke-EngineCopy $copy "-Suite rapier3d -RunLabel n$size")
-            $receipt = Get-EngineReceipt $copy 'engine/rapier/3d'
-            $expected = if ($size -eq 2147483647) { 'pass ' } else { 'fail program: bevy_rapier3d-0123456789abcdef.exe has 2147483648 bytes, the limit is 2147483647' }
-            Assert-Findings "$($receipt.result) $($receipt.error)" $expected
-            Assert-Findings $receipt.programBytes.'bevy_rapier3d-0123456789abcdef.exe' $size
-        } }
-    'engine-names-tracked' = { param($copy)
-        # Counted by Engine: all tests, then the ignored ones.
-        $counts = [ordered]@{
-            'bevy' = '2237 8'; 'lightyear' = '712 47'; 'lightyear-tests' = '209 5'; 'rapier2d' = '102 1'; 'rapier3d' = '108 1'; 'replicon' = '432 0'
-            'wasmtime' = '356 15'; 'wasmtime-all' = '1649 25'; 'wasmtime-no-traps' = '1 0'
-        }
-        Assert-Findings @(Get-ChildItem -LiteralPath "$toolsDirectory/engine/names" -File -Recurse | ForEach-Object Name | Sort-Object) @($counts.Keys | ForEach-Object { "$_.tsv" } | Sort-Object)
-        foreach ($name in $counts.Keys) {
-            $names = Read-SuiteNames (Get-NamesPath $name)
-            Assert-Findings "$name $($names.Count) $(@($names.Values -ceq 'ignored').Count)" "$name $($counts[$name])"
-        }
-        $file = "$copy/names.tsv"
-        foreach ($lines in @("a`tb`tok", "a`tb`tok"), @("a`tb`tignored", "a`tb`tok"), @("b`tb`tok", "a`tb`tok")) {
-            Add-File $file ($lines -join "`n")
-            Assert-Findings (Get-Refusal { Read-SuiteNames $file }) "$file has a line twice or out of order: $($lines[1])"
-        }
-        foreach ($line in "a`tb", "a`tb`tfailed", "a`tb `tok", "a`tsrc\b`tok", '') {
-            Add-File $file "$line`n"
-            Assert-Findings (Get-Refusal { Read-SuiteNames $file }) "$file has an unreadable line: $line"
-        }
-        Add-File $file
-        Assert-Findings (Get-Refusal { Read-SuiteNames $file }) "$file names no test." }
-    'engine-graph-threads' = {
-        # The bevy suite without bevy_transform/multi_threaded. A package without the feature, or one that is absent, is fine.
-        $suite = @{ Patch = $false; Cargo = 'test', '-p', 'bevy_ecs' }
-        $tree = 'bevy_ecs v0.20.1 (E) features=multi_threaded,std', 'bevy_math v0.20.1 (M) features=std', 'bevy_transform v0.20.1 (T) features=std,not_multi_threaded'
-        $rows = @($tree -creplace '\((.)\)', "($([IO.Path]::GetFullPath("$root/engine"))\`$1)")
-        Assert-Findings (Get-SuiteGraphFindings $root $rows $suite) 'graph: bevy_transform is without multi_threaded'
-        Assert-Findings (Get-SuiteGraphFindings $root $rows[0, 1] $suite) @()
-        foreach ($name in 'asset', 'ecs', 'render', 'tasks', 'transform') {
-            Assert-Findings (Get-SuiteGraphFindings $root "bevy_$name v1.0.0 features=" @{ Patch = $false; Cargo = 'test', '-p', "bevy_$name" } | Where-Object { $_ -clike '*multi*' }) "graph: bevy_$name is without multi_threaded"
-        } }
-    'engine-locks-tracked' = {
-        $suites = Import-PowerShellDataFile "$toolsDirectory/engine/suites.psd1"
-        $named = @($suites.Values | ForEach-Object { [IO.Path]::GetFullPath((Get-LockSource $_)) } | Sort-Object -Unique)
-        Assert-Findings @(Get-ChildItem -LiteralPath "$toolsDirectory/engine/locks" -File -Recurse | ForEach-Object FullName | Sort-Object) $named
-        if ($named.Count -ne 5) { throw "$($named.Count) lock files" }
-        foreach ($file in $named) {
-            $text = [IO.File]::ReadAllText($file)
-            if ($text -match '\\|file:|(?<![a-z])[a-z]:/|/home/|/Users/') { throw "$file holds a machine path: $($Matches[0])" }
-            Assert-Findings @([regex]::Matches($text, '(?m)^source = .*$').Value | Select-Object -Unique) 'source = "registry+https://github.com/rust-lang/crates.io-index"'
-        } }
-    'engine-lock-restored' = { param($copy)
-        $engine = [IO.Path]::GetFullPath("$copy/tree/engine")
-        $lock = "$copy/tree/engine/wasmtime/Cargo.lock"
-        $folder = "$copy/tree/.data/tmp/engine-lock"
-        # The stand-in notes the lock file it sees. It fails or kills the launcher when a file asks for it.
-        New-EngineCheckout $copy "wasmtime v1.0.0 ($engine\wasmtime\crates\wasmtime) features=std" (
-            "[IO.File]::AppendAllText('$copy/seen.txt', (Get-FileHash '$lock').Hash + `"``n`")`n" +
-            "if (Test-Path '$copy/fail') { [IO.File]::Delete('$copy/fail'); exit 3 }`n" +
-            "if (Test-Path '$copy/kill') { [IO.File]::Delete('$copy/kill'); Stop-Process -Id (Get-Process -Id `$PID).Parent.Id -Force; Start-Sleep 60 }`n" +
-            "[Console]::Error.WriteLine('     Running unittests src\lib.rs (.data\build\debug\build\wasmtime\0123456789abcdef\out\wasmtime-0123456789abcdef.exe)')`n" +
-            "'test a ... ok'; 'test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s'")
-        Add-File "$copy/tree/.data/build/debug/build/wasmtime/0123456789abcdef/out/wasmtime-0123456789abcdef.exe"
-        Set-EngineNames $copy 'wasmtime' "wasmtime lib`ta`tok"
-        $notice = 'An earlier engine suite was killed before it could put engine/wasmtime/Cargo.lock back. It is back as it was.'
-        $run = { param($expected, $told)
-            $answer = "$(Invoke-EngineCopy $copy '-Suite wasmtime')"
-            if ($answer -cnotmatch $expected) { throw "Expected $expected, got: $answer $([IO.File]::ReadAllText("$copy/console.txt"))" }
-            if ([IO.File]::ReadAllText("$copy/console.txt").Contains($notice) -ne $told) { throw "Notice wrong, expected $told" }
-        }
-        $clean = { if (@(Get-ChildItem -LiteralPath $folder | Where-Object Name -cne 'in-use')) { throw 'A record or copy is left.' } }
-        & $run '^$' $false
-        if (Test-Path -LiteralPath $lock) { throw 'Our lock file stayed.' }
-        & $clean
-        [IO.File]::WriteAllText($lock, 'mine')
-        Add-File "$copy/fail"
-        & $run '^Engine suite wasmtime fail' $false
-        Assert-Findings ([IO.File]::ReadAllText($lock)) 'mine'
-        & $clean
-        # A killed run leaves our file. The next start says so, puts the old one back and runs as usual.
-        Add-File "$copy/kill"
-        & $run '^$' $false
-        $hash = 'A14AF05EC4DCB5285F7ADC968D232A08614A664DE8FE49583E82A86F4C5A7E99'
-        Assert-Findings (Get-FileHash $lock).Hash $hash
-        & $run '^$' $true
-        Assert-Findings (Get-EngineReceipt $copy 'engine/wasmtime/library').repaired $notice
-        Assert-Findings ([IO.File]::ReadAllText($lock)) 'mine'
-        & $clean
-        # Somebody's own change after a kill is never overwritten.
-        Add-File "$copy/kill"
-        & $run '^$' $false
-        [IO.File]::WriteAllText($lock, 'other')
-        & $run '^Something else changed engine/wasmtime/Cargo\.lock while a suite used it\. ' $false
-        Assert-Findings ([IO.File]::ReadAllText($lock)), ([IO.File]::ReadAllText("$folder/previous.lock")) 'other', 'mine'
-        [IO.File]::Delete("$folder/record.txt")
-        $open = Enter-EngineLock $folder
-        try { & $run '^Another engine suite is running in this checkout\.' $false } finally { $open.Dispose() }
-        Assert-Findings ([IO.File]::ReadAllLines("$copy/seen.txt")) @($hash, $hash, $hash, $hash, $hash) }
-    'engine-lock-records' = { param($copy)
-        New-EngineTree $copy
-        $folder = "$copy/lock"
-        [void][IO.Directory]::CreateDirectory($folder)
-        # Two starts without a restore between them. The second must not take our file for the original.
-        $lock = "$copy/engine/bevy/Cargo.lock"
-        [IO.File]::WriteAllText($lock, 'mine')
-        $suites = Import-PowerShellDataFile "$toolsDirectory/engine/suites.psd1"
-        Assert-Findings @(Set-EngineLock $copy $folder $suites['bevy']) @()
-        Assert-Findings (Set-EngineLock $copy $folder $suites['bevy']) 'engine/bevy/Cargo.lock'
-        Assert-Findings (Get-FileState $lock) $suites['bevy'].Lock
-        # The same with another engine in between.
-        Assert-Findings (Set-EngineLock $copy $folder $suites['replicon']) 'engine/bevy/Cargo.lock'
-        Assert-Findings ([IO.File]::ReadAllText($lock)) 'mine'
-        Assert-Findings (Restore-EngineLock $copy $folder) 'engine/bevy_replicon/Cargo.lock'
-        if (Test-Path -LiteralPath "$copy/engine/bevy_replicon/Cargo.lock") { throw 'Our lock file stayed.' }
-        # A planted record that leads outside through a link, once to delete the file there and once to replace it.
-        foreach ($file in 'Cargo.toml', 'Cargo.lock') { Add-File "$copy/outside/$file" 'theirs' }
-        [void](New-Item -ItemType Junction -Path "$copy/engine/linked" -Target "$copy/outside")
-        $theirs = Get-FileState "$copy/outside/Cargo.lock"
-        [IO.File]::WriteAllText("$folder/previous.lock", 'mine')
-        foreach ($before in 'none', (Get-FileState "$folder/previous.lock")) {
-            [IO.File]::WriteAllLines("$folder/record.txt", [string[]]('engine/linked/Cargo.lock', $theirs, $before, 'complete'))
-            foreach ($action in { Restore-EngineLock $copy $folder }, { Set-EngineLock $copy $folder $suites['bevy'] }) {
-                Assert-Findings (Get-Refusal $action) "$folder/record.txt names engine/linked/Cargo.lock, whose folder goes through the link linked."
-                Assert-Findings ([IO.File]::ReadAllText("$copy/outside/Cargo.lock")) 'theirs'
-            }
-        }
-        [IO.File]::WriteAllLines("$folder/record.txt", [string[]]('engine/../outside/Cargo.lock', $theirs, 'none', 'complete'))
-        Assert-Findings (Get-Refusal { Restore-EngineLock $copy $folder }) "$folder/record.txt names engine/../outside/Cargo.lock, which is no engine lock file." }
-    'engine-suite-wasi' = { param($copy)
-        New-EngineCheckout $copy '' 'throw "a test ran"'
-        [void](Invoke-EngineCopy $copy '-Suite wasmtime-no-traps')
-        $receipt = Get-EngineReceipt $copy 'engine/wasmtime/no-trap-handlers'
-        Assert-Findings "$($receipt.result) $($receipt.error)" 'fail This suite needs the WASI libraries. Run setup --engine-tests.'
-        if (Test-Path -LiteralPath "$copy/started.txt") { throw 'Cargo was started.' } }
-    'engine-suite-time-limit' = { param($copy)
-        $engine = [IO.Path]::GetFullPath("$copy/tree/engine")
-        # Cargo starts a program that leaves another one behind and ends, then hangs itself.
-        $sleeper = "[IO.File]::WriteAllText('$copy/left.txt', `$PID); Start-Sleep 120"
-        $middle = "Start-Process (Get-Process -Id `$PID).Path -NoNewWindow -ArgumentList '-NoProfile', '-File', '$copy/sleeper.ps1'"
-        New-EngineCheckout $copy "wasmtime v1.0.0 ($engine\wasmtime\crates\wasmtime) features=std" "pwsh -NoProfile -File '$copy/middle.ps1'`nwhile (!(Test-Path '$copy/left.txt')) { Start-Sleep -Milliseconds 50 }`n[IO.File]::WriteAllText('$copy/hung.txt', `$PID); Start-Sleep 120"
-        Add-File "$copy/sleeper.ps1" $sleeper
-        Add-File "$copy/middle.ps1" $middle
-        Edit-File "$copy/tree/tools/engine/suites.ps1" 'AddMinutes($Suite.Minutes)' 'AddSeconds(10)'
-        $clock = [Diagnostics.Stopwatch]::StartNew()
-        [void](Invoke-EngineCopy $copy '-Suite wasmtime')
-        if ($clock.Elapsed.TotalSeconds -gt 60) { throw "It took $($clock.Elapsed.TotalSeconds) seconds." }
-        $receipt = Get-EngineReceipt $copy 'engine/wasmtime/library'
-        Assert-Findings "$($receipt.result) $($receipt.error)" 'fail The limit of 60 minutes passed during test. Every process it started was ended.'
-        foreach ($file in 'left', 'hung') {
-            if (Get-Process -Id ([IO.File]::ReadAllText("$copy/$file.txt")) -ErrorAction Ignore) { throw "The $file process still runs." }
-        } }
 
     'inherited-settings' = {
         $before = @{}
@@ -1385,8 +861,6 @@ $installedCases = [ordered]@{
 $suites = if ($Source) { 'target-source' } else { 'target-source', 'target-installed' }
 $cases = [ordered]@{}
 foreach ($table in @($sourceCases) + @(if (!$Source) { $installedCases })) { foreach ($name in $table.Keys) { $cases.Add($name, $table[$name]) } }
-# Its limit is 10 seconds of real time, so it gets the PC to itself.
-$alone = 'engine-suite-time-limit'
 
 # Runs one case and leaves its text in a file, complete or not at all. Only the file's ending is the verdict.
 function Invoke-Case([string] $Name) {
@@ -1398,7 +872,7 @@ function Invoke-Case([string] $Name) {
 
 # A helper takes the next case that nobody has. Only one can create its file. The long cases go first.
 if ($Work) {
-    foreach ($name in $cases.Keys | Where-Object { ($_ -ceq $alone) -eq $Last } | Sort-Object { $_ -notmatch '^(installed|engine|setup)-' } -Stable) {
+    foreach ($name in $cases.Keys | Sort-Object { $_ -notmatch '^(installed|engine)-' } -Stable) {
         try { [IO.File]::Open("$fixture/taken/$name", 'CreateNew').Dispose() } catch [IO.IOException] { continue }
         Invoke-Case $name
     }
@@ -1415,9 +889,6 @@ try {
         $output = @(pwsh @using:options 2>&1)
         if ($LASTEXITCODE) { "helper $_ ended with $LASTEXITCODE $output" }
     }
-    # A helper too, since a case that ends its process would end this one without an error.
-    $output = @(pwsh @options -Last 2>&1)
-    if ($LASTEXITCODE) { $failed += "last helper ended with $LASTEXITCODE $output" }
     foreach ($name in $cases.Keys) {
         $verdict = @('pass', 'fail' | Where-Object { Test-Path -LiteralPath "$fixture/results/$name.$_" })
         if ($verdict.Count -ne 1) { $failed += "$name left $($verdict.Count) results"; continue }

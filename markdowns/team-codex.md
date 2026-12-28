@@ -42,7 +42,7 @@ checkout, swap projects or create substitute chats for a paused role.
 | Build | Packaging | Cook, exports, installed layout and clean installation |
 | Build | Reproducibility | Repeat builds, byte comparisons and path independence |
 | QA | Testing & Validation | Test strategy, frozen expectations and independent case checks |
-| QA | Engine Suites | Upstream suites, preparations and suite-specific controls |
+| QA | Engine Suites | [WRECKSHOP integration checks](plan/delivery.md#dependency-validation) and targeted diagnostics for unresolved failures |
 | QA | Test Infrastructure | Runner behavior, failure reporting and test discovery |
 | QA | Performance | Timing isolation, load measurements and scheduling estimates |
 | QA | Evidence | Coverage accounting, result records and missing receipts |

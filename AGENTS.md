@@ -7,8 +7,10 @@ subtree instructions, especially [Wasmtime's rules](engine/wasmtime/AGENTS.md).
 Verify the selected project and worktree with `git rev-parse --show-toplevel`,
 `git status -sb` and `git rev-parse HEAD`. Use an explicit working directory
 if a chat remembers an old path. Develop and commit directly on local `main`.
-Use isolated checkouts only for validation of a recorded revision. Apply any
-fix in the main checkout and refresh the affected checks. Keep pushes subject
+Use that same checkout for validation. Never create or use a separate
+WRECKSHOP branch, clone or detached worktree for development or tests.
+Isolate test data and build outputs under `.data/`. Record the revision and
+input changes. Refresh affected checks after fixes. Keep pushes subject
 to the [Git handoff](markdowns/team.md#git-handoff).
 Never recreate a former checkout. Keep EGP,
 EGP-Wasm, their chats, approvals and generated data separate.
@@ -17,8 +19,11 @@ untouched. Never stage them or depend on their presence for builds or tests.
 
 ## Chats and authority
 
-- Default to one chat. Complete the requested work and the smallest decisive check,
-  then stop. Delegate only on explicit user request for the current task.
+- Prefer a swarm for every WRECKSHOP task. When delegation is authorized,
+  split independent work immediately and prepare the next
+  eligible checks alongside it. Keep dependent steps ordered. Complete the
+  requested work and the smallest decisive check, then stop. Respect the
+  current session's requirements for explicit delegation.
   A roster, queue, incoming handoff or prior goal cannot grant permission.
   When the user explicitly requests a swarm, MAIN records the user's scope
   and assigns each worker a bounded part. Workers may perform that part
@@ -157,6 +162,13 @@ this summary falls behind. Bring conflicts to Voice.
 
 **Testing and evidence**
 
+- [Scope validation to WRECKSHOP](markdowns/plan/delivery.md#dependency-validation).
+  Test the integration we own. Exercise each exposed capability through
+  its WRECKSHOP entry point and independently verify the resulting behavior.
+  Investigate a library or plugin only after reproducing a failure and
+  exhausting relevant checks and fixes on our side. Retest the original
+  product path. Keep compatible checks in one warm checkout and let Cargo
+  decide artifact freshness.
 - Follow the [evidence rules](markdowns/plan/acceptance.md#evidence-rules).
   Blocked, skipped, mismatched or missing checks stay open. Include a negative
   control that fails for the expected reason.
@@ -264,7 +276,7 @@ this summary falls behind. Bring conflicts to Voice.
   `.data/logs/`, `.data/testing/` and `.data/validation/`. Keep loose logs
   directly in the run folder, scratch state in testing and JSON in validation.
   Use `addons/<language>/<addon-type>/` for each language independently.
-  Reserve `engine/bevy/core/` for whole native Bevy runs. Keep subsystem,
+  Record integration checks under the WRECKSHOP feature. Keep subsystem,
   host, worker and workspace checks separate. Use the common launcher for
   [run labels and retention](markdowns/organization.md#run-history). Keep the
   newest five completed runs per subject by default. Only the verified
@@ -337,6 +349,19 @@ this summary falls behind. Bring conflicts to Voice.
   Preserve user edits, running jobs, open editors, unsaved state and loaded
   binaries. Reuse the matching session. Diagnose stale state before an authorized
   restart and explain the reason first. Never duplicate a live run.
+- Resolve routine blockers within the approved scope without waiting for
+  another prompt. Check the live cause, apply the smallest safe fix, verify
+  the prerequisite and resume the affected check. Keep independent work
+  moving in parallel. Preserve failed evidence and rerun checks invalidated
+  by the fix. Never bypass a gate, approval, ownership lock or user pause.
+  If no safe fix is available, report the specific remaining blocker.
+- Record the original state before temporary changes. Restore and verify it
+  after the affected checks, including on failure or interruption, unless
+  the user has since changed it. For a check that requires Steam closed,
+  verify no game or active Steam operation would be interrupted. If idle,
+  exit Steam normally, confirm it closed and proceed without asking again.
+  Never force-close it. Reopen Steam after the last dependent check only
+  if the team closed it. Leave an already closed client closed.
 - Use short diagnostics. Diagnose before retrying. Reuse matching evidence.
   Distinguish source inspection, compile, worker, host, GPU and multiplayer
   results. A vendored crate or enabled feature alone proves no runtime behavior.

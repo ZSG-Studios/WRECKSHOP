@@ -107,17 +107,9 @@ function Install-ToolPackage([string] $Name) {
 
 function Get-PackagePins([string] $Name) { "$($toolPackages[$Name].Hash) $($toolPackages[$Name].Strip)" }
 
-function Get-RustPins([switch] $EngineTests) {
+function Get-RustPins {
     $hashes = $pin.Components.Keys | Sort-Object | ForEach-Object { "$_=$($pin.Components[$_])" }
-    if ($EngineTests) { $hashes += $pin.EngineTests.Keys | Sort-Object | ForEach-Object { "$_=$($pin.EngineTests[$_].Hash)" } }
     "$($pin.Version)-$($pin.Target) $($hashes -join ' ') $($pin.ImportLibraries -join ' ') $($toolPackages.zig.Hash)"
-}
-
-# The pins to check the Rust folder against. Only its own record tells whether it has the engine test libraries.
-function Get-InstalledRustPins {
-    $pins = Get-RustPins -EngineTests
-    if ((Test-Path -LiteralPath "$rust/.record") -and [IO.File]::ReadAllLines("$rust/.record")[0] -ceq $pins) { return $pins }
-    Get-RustPins
 }
 
 function Get-ShimPins {
@@ -127,14 +119,14 @@ function Get-ShimPins {
 # Before any of these programs starts: a copy or link under the right name is not the recorded one.
 # This reads the compiler, the linker and the C wrappers. doctor and target read every file.
 function Assert-RecordedCompiler {
-    $findings = @(Compare-ToolRecord $rust (Get-InstalledRustPins) 'bin', "lib/rustlib/$($pin.Target)/bin") +
+    $findings = @(Compare-ToolRecord $rust (Get-RustPins) 'bin', "lib/rustlib/$($pin.Target)/bin") +
         @(Compare-ToolRecord "$data/tools/bin" (Get-ShimPins))
     if ($findings) { throw "Nothing was started. The Rust toolchain differs from what setup recorded: $($findings -join '; ')" }
 }
 
 # Every difference between the installed tools and what setup recorded.
 function Get-ToolchainFindings {
-    Compare-ToolRecord $rust (Get-InstalledRustPins)
+    Compare-ToolRecord $rust (Get-RustPins)
     Compare-ToolRecord "$data/tools/bin" (Get-ShimPins)
     foreach ($name in $toolPackages.Keys | Sort-Object) { Compare-ToolRecord $paths[$name] (Get-PackagePins $name) }
 }

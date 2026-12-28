@@ -129,7 +129,7 @@ The current [portable Xmake entry point](../../tools/xmake.ps1) and tool catalog
 **N0 records the available baseline.** Inventory the current checkout,
 tools, pins and actual artifacts for each target. Record missing products,
 entry points and expected differences. Reproduce current paths where
-available. The following clean-clone and target checks expand as each
+available. The following clean-setup and target checks expand as each
 runner and product lands. Future templates and installs remain open.
 
 Write the baseline to the [durable result](../organization.md#durable-results)
@@ -182,11 +182,11 @@ in the same migration.
    selected and executed case IDs through Xmake. Repeat discovery on the
    installed SDK under R5 and verify at N4 and REL-01 that validation-only
    files stay out of player and server packages.
-4. Track the [whole Bevy engine](../organization.md#native-bevy-core)
-   independently under `engine/bevy/core`. Root workspace tests cannot
-   qualify the vendored engine.
+4. Check each affected dependency through the [WRECKSHOP feature that uses it](../upstreams.md#wreckshop-consumer-checks).
+   Record results [under that feature](../organization.md#dependency-checks)
+   with its actual configuration, an independent observation and a negative control.
 
-- **Clean-clone proof.** On each launch OS, use a full clone with empty `.data/` and no `old/`. Use the [documented Windows launcher](../wasm.md), with the [planned Linux setup](#linux-setup) on Linux. Run layout, locked host build and tests, catalog, worker and headless lifecycle checks. Record a warm offline rerun with existing tools separately from a cache-only bootstrap. For cache-only proof, seed only tool archives and reusable dependency caches into another clean clone. Run setup and the baseline offline without installed tools or build outputs, then remove a required archive in a separate fixture and check that setup names it. Windows hardware checks precede Linux CPU and headless checks. Fedora on WSL can exercise Linux CPU jobs. Qualify native Linux packaging and graphics on target hardware before launch.
+- **Clean setup on main.** On each launch OS, use main with a fresh isolated data root. Exclude existing tools, outputs and local archives from lookup. If isolation is unavailable, keep the proof pending. Use the [documented Windows launcher](../wasm.md), with the [planned Linux setup](#linux-setup) on Linux. Run layout, locked host build and tests, catalog, worker and headless lifecycle checks. Record a warm offline rerun with existing tools separately from a cache-only bootstrap. For cache-only proof, seed only tool archives and reusable dependency caches into another empty data root on main. Run setup and the baseline offline without installed tools or build outputs, then remove a required archive in a separate fixture and check that setup names it. Windows hardware checks precede Linux CPU and headless checks. Fedora on WSL can exercise Linux CPU jobs. Qualify native Linux packaging and graphics on target hardware before launch.
 - **Target evidence.** At N0 for available artifacts and at N4 for installed candidates, record the actual compiler, linker and Cargo target, OS, product role, feature set, pinned inputs and artifact identities. Inspect installed client, editor and dedicated packages independently. A windowless workspace test covers the shared harness. The dedicated package needs its own startup and dependency check without display or GPU.
 - **Stage 3 candidates.** Follow the [producer handoffs](delivery.md#development-candidates). Compare the same saved gate, SDK, templates, guest digests and effective content lock across editor Play, dedicated sessions and development exports through both launcher and standalone. Record missing paths as partial. R5 and N4 still qualify the installed release candidates.
 - **Public documentation evidence.** The current `website` task checks a disposable preview. For release, retain the exact reviewed site output, packaged help and SDK examples with a manifest identifying their source revision, tool and dependency pins, and matching product artifacts. Verify guide routes, redirects, search and SDK examples from the retained copy after routine cleanup. Publication requires a separate decision.
@@ -280,8 +280,7 @@ Tooling & Builds delivers this planned step before the Linux CPU and headless
 checks that follow Stage 1. Provision pinned Xmake and PowerShell, then add
 Linux dispatch for the Rust, linker, system package and guest tool manifests.
 The entry is `xmake ws setup` followed by `xmake ws doctor`. Build the server
-and worker with receipts under `tools/setup/linux`. The step passes on a clean
-clone with an empty `.data/`. An unpinned `cargo` from `PATH` or a missing
+and worker with receipts under `tools/setup/linux`. The step passes on main with an empty isolated data root. An unpinned `cargo` from `PATH` or a missing
 manifest entry fails it. Fedora on WSL can serve these CPU checks. Native
 graphics remain unverified.
 

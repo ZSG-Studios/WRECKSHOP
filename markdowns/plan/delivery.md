@@ -17,6 +17,55 @@ Nobody reviews their own result. MAIN names a reviewer who did not do the
 work, including for checks that Testing & Validation leads. Durable records
 follow the [evidence rules](acceptance.md#evidence-rules).
 
+## Dependency validation
+
+For each capability, name the WRECKSHOP entry point, the integration we
+own and the observable result. Use the real product configuration. A test
+calling a vendor API or its Bevy plugin directly cannot establish that our
+wiring works. Verify each applicable surface separately as it becomes available.
+
+- **Gameplay addons.** Run a real Wasm guest through the public SDK, binding,
+  C ABI and host adapter. Compare the guest's result with an independent
+  observation of the actual Bevy world or service. A rejected request must
+  report the expected error and leave state unchanged. Follow the
+  [two independent verdicts](sdk-tests.md#two-independent-verdicts).
+- **Editor.** Exercise the actual editor action or [Wasm authoring extension](sdk-tests.md#wasm-authoring-tools).
+  Check the resulting document or preview independently. For persisted edits,
+  reopen the project. For exported changes, verify the effect in the stock
+  game without the authoring extension. Failed edits preserve prior content.
+- **Platform.** Exercise WRECKSHOP's own registration, systems, adapters,
+  workers and tools. Keep required role, platform, packaging and isolation
+  checks. Record unavailable surfaces as pending. A native check cannot
+  grant an SDK or editor pass.
+
+For example, use WRECKSHOP's networking registration to exercise Lightyear's
+client and server plugins and the Replicon path. The headless startup check
+only proves initialization and updates. Require the connected session at
+LIVE-01 for replication, prediction and correction. An upstream suite cannot
+substitute for either result.
+
+Exclude upstream suites from routine dispatch. First reproduce the failure
+through WRECKSHOP. Check our configuration, feature selection, scheduling,
+bindings and adapter logic as applicable. Try and verify relevant local fixes.
+Only if the problem remains unresolved, record what ruled out our side or
+left the cause uncertain and isolate the suspected library behavior with
+the smallest targeted test. Verify any fix through the original product path.
+An upstream result alone neither passes nor blocks a product gate.
+
+For existing queues, reconcile old suite entries against the consumer map
+before dispatch. Retain prior failures and mark excluded cases out of scope,
+never passed. Preserve the original inventory and identify replacement
+evidence for each applicable requirement before accepting a revised list.
+
+Group compatible jobs under Xmake in the same checkout and Cargo target
+directory. Reuse the workspace build across consumers. Keep a single writer
+per output and let Cargo rebuild changed inputs. Do not force feature or
+profile changes for cache hits. Run from the main checkout only. Separate
+output directories for clean builds and concurrent writers. Apply mutation
+controls to disposable fixtures. When a test needs distinct source paths,
+vary the relevant fixture paths and verify that the intended input varies.
+If that cannot reproduce the condition, keep the test open.
+
 ## First run and parallel work
 
 1. **Stage 0, inventory.** N0 freezes [available inputs and products](audit.md#build-readiness).

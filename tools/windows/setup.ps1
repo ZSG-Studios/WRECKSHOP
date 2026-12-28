@@ -1,7 +1,7 @@
 #Requires -Version 7.2
 # Provision the project-local compilers without changing system PATH or installing workloads.
 [CmdletBinding()]
-param([switch] $Offline, [switch] $EngineTests)
+param([switch] $Offline)
 
 $ErrorActionPreference = 'Stop'
 if (!$IsWindows -or [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64') {
@@ -36,23 +36,12 @@ function Install-Rust([string] $Destination) {
         $url = "https://static.rust-lang.org/dist/$($pin.Date)/$base.tar.xz"
         Install-ToolArchive $name $url $pin.Components[$name] $Destination $probes[$name] 2 "$base/$component"
     }
-    if ($EngineTests) {
-        foreach ($target in $pin.EngineTests.Keys | Sort-Object) {
-            $base = "rust-std-$($pin.Version)-$target"
-            $url = "https://static.rust-lang.org/dist/$($pin.Date)/$base.tar.xz"
-            $library = $pin.EngineTests[$target]
-            Install-ToolArchive $target $url $library.Hash $Destination "lib/rustlib/$target/lib/libcore-*.rlib" 2 "$base/rust-std-$target" -Size $library.Size
-        }
-    }
     foreach ($name in $pin.ImportLibraries) { New-ImportLibrary $name "$Destination/$libraries/self-contained" }
 }
 
 Invoke-InWorkspace {
     foreach ($name in $toolPackages.Keys | Sort-Object) { Install-ToolPackage $name }
-    # Plain setup keeps an intact folder that also has the engine test libraries.
-    if ($EngineTests -or (Compare-ToolRecord $rust (Get-RustPins -EngineTests))) {
-        Install-ToolFolder $rust (Get-RustPins -EngineTests:$EngineTests) { param($folder) Install-Rust $folder }
-    }
+    Install-ToolFolder $rust (Get-RustPins) { param($folder) Install-Rust $folder }
     Install-ToolFolder $bin (Get-ShimPins) {
         param($folder)
         # Cargo's settings do not reach a direct rustc call, so name the linker here too.

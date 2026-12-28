@@ -33,7 +33,7 @@ boundaries. The [team roster](../team.md) defines the roles.
 | Editor tool host | Editor-only Wasm operations, local tool lifecycle and typed access to document and diagnostic services | Enable a selected tool, use its inspector, then disable it during an import and verify cleanup. | Rendering & UI, with Shared on tool contracts |
 | `editor/play/` | Disposable project snapshot, standard platform session, local server, test clients, diagnostic links and play/stop | Run a guest through the standard loader, stop and reopen. Authored state remains unchanged except for edits explicitly applied through a transaction. | Rendering & UI |
 
-Keep runtime schemas and reusable asset rules in the shared platform or SDK. Editor controls call those same interfaces. Test actual experience compositions under their own subject. Keep `editor/viewport/` validation distinct from `engine/bevy/core/`. A sample editor trace is `.data/logs/editor/viewport/2026-12-27_15-10-00-focus/` with matching testing and validation folders. Follow the [common retention policy](../organization.md#run-history).
+Keep runtime schemas and reusable asset rules in the shared platform or SDK. Editor controls call those same interfaces. Test actual experience compositions under their own subject. Keep `editor/viewport/` validation distinct from game client rendering checks. A sample editor trace is `.data/logs/editor/viewport/2026-12-27_15-10-00-focus/` with matching testing and validation folders. Follow the [common retention policy](../organization.md#run-history).
 
 ## Core and optional tools
 

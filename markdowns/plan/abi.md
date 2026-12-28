@@ -149,7 +149,7 @@ from stage 1. Call it exchange 1.0. Its version is separate from movement v2.
   records, nine bindings, editor hints and reference pages. Keep the output
   order stable. Add the crate to the [expected inventory](audit.md#build-readiness) first.
 - Have the consuming Cargo crates call the generator library from `build.rs`
-  and write host records to `OUT_DIR`. A fresh clone then builds offline from
+  and write host records to `OUT_DIR`. A clean build on main then runs offline from
   tracked definitions and the usual dependency cache. Expose SDK generation
   as an Xmake task that writes to `.data/build/sdk/`. Commit no generated file.
 
@@ -214,7 +214,7 @@ then C++, C# and Luau, through the live worker. Require all of the following.
   effect. The next valid exchange succeeds.
 - A bad final record in a transaction group changes nothing. An unrelated
   request in the same reply still gets its own outcome.
-- Two fresh roots generate identical bytes. A fresh clone builds the host
+- Two fresh output roots on main generate identical bytes. Build the host
   offline with dependencies cached and no earlier SDK output.
 - All nine movement v2 fixtures keep their record bytes and results.
 

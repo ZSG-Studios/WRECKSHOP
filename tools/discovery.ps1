@@ -200,7 +200,7 @@ function Test-Checks([string] $Root, [hashtable] $Inventory) {
 function Compare-Pins([string] $Root, [hashtable] $Inventory) {
     $found = @{
         'tools/windows/packages.psd1' = @((Import-PowerShellDataFile -LiteralPath "$Root/tools/windows/packages.psd1").Keys)
-        'tools/windows/rust.psd1' = @(Import-PowerShellDataFile -LiteralPath "$Root/tools/windows/rust.psd1" | ForEach-Object { $_.Components.Keys; $_.EngineTests.Keys })
+        'tools/windows/rust.psd1' = @((Import-PowerShellDataFile -LiteralPath "$Root/tools/windows/rust.psd1").Components.Keys)
     }
     foreach ($file in $found.Keys) {
         $expected = @($Inventory.Pins[$file])

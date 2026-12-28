@@ -122,7 +122,7 @@ try {
 
     # Six newer lists, good and failed, do not push out one real run. Six newer runs do not push out one list.
     foreach ($oldIsList in $false, $true) {
-        $suiteSubject = if ($oldIsList) { 'engine/rapier/2d' } else { 'engine/rapier/3d' }
+        $suiteSubject = if ($oldIsList) { 'workspace/target' } else { 'workspace/consumers' }
         foreach ($index in 0..6) {
             $isList = ($index -gt 0) -ne $oldIsList
             $result = if ($index % 2) { 'fail' } elseif ($isList) { 'listed' } else { 'pass' }

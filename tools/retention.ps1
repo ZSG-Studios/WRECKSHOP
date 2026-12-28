@@ -70,7 +70,7 @@ function Invoke-RunRetention {
                 $finished -gt [DateTimeOffset]::UtcNow) {
                 throw 'Missing or mismatched terminal receipt.'
             }
-            # Set by engine-suite --list, whatever its result.
+            # Keep historical list-only receipts separate from completed product runs.
             $list = [Text.Json.JsonElement]::new()
             $isList = $receipt.TryGetProperty('listOnly', [ref] $list) -and $list.ValueKind -eq 'True'
             return [pscustomobject]@{ Finished = $finished; ListOnly = $isList }

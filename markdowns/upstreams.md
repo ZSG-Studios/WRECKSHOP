@@ -42,8 +42,9 @@ the pin an upstream release.
    scope. Update one upstream at a time. Move Bevy and the adaptations its
    plugins need as one reviewed set.
 2. **Verify.** Follow the [merge steps](#merge-a-reviewed-commit) and run the
-   [focused suites](#focused-upstream-suites). A failed suite or an unexplained
-   patch conflict stops the update. Return to the recovery revision.
+   affected [WRECKSHOP consumer checks](#wreckshop-consumer-checks). A failed
+   required check or unresolved patch conflict blocks the update. Use the
+   recorded recovery revision if the update is withdrawn.
 3. **Freeze.** Fix all six pins and `Cargo.lock` for each release candidate
    before N4 and launch. A later change creates a new candidate and invalidates every
    affected result.
@@ -73,11 +74,11 @@ Each row is a local change on top of an import, checked against Git on
 | `engine/bevy/crates/bevy_dylib` | `786f69c5` | Link only the application layer through the Windows development DLL, since the full engine exceeds the PE export limit. | The full DLL links on Windows or `dev-dynamic-linking` is dropped. |
 | `engine/bevy/crates/bevy_tasks/src`: `task_pool.rs`, `executor.rs`, `thread_executor.rs` | `ba872a9c`, `cf10db72`, `11172687` | Add `TaskPool::is_idle` and `TaskPool::thread_tasks`, so a finished session can prove that it left no task in Bevy's executors, neither in a pool nor tied to one thread. The executors are private, and only its own thread can read a local one. At each Bevy upgrade, search `bevy_tasks/src` for `.spawn(`, `spawn_many` and new executors, since a new way to start a task would not be counted. | Upstream reports whether a pool or a thread has unfinished tasks. |
 | `engine/rapier/bindings/bevy_rapier/src/plugin/plugin.rs` | `f4968d20` | Order physics around Bevy's current transform propagation system. | The Rapier pin targets the pinned Bevy API. |
-| `engine/bevy_replicon/src`: `server.rs`, `server/allow_disabling.rs`, `server/replication_query.rs`, `shared/message/server_event.rs` | `11c39280` | Adapt query access and event triggers to the pinned Bevy. Adds a conflict regression test. | The Replicon pin targets the pinned Bevy API and still passes that test. |
+| `engine/bevy_replicon/src`: `server.rs`, `server/allow_disabling.rs`, `server/replication_query.rs`, `shared/message/server_event.rs` | `11c39280` | Adapt query access and event triggers to the pinned Bevy. Adds a conflict regression test for diagnosis. | The Replicon pin targets the pinned Bevy API and WRECKSHOP's replication path passes its conflict regression. |
 | `engine/lightyear/crates`: seven files in frame interpolation, sync, deterministic replication, interpolation and prediction | `2ffe6b54` | Register system parameter access through the current Bevy API. | The Lightyear pin targets the pinned Bevy API. |
 | `engine/lightyear/crates/tests`: the manifest and six source files | `f08d2b23` | Make Avian and Leafwing optional so the integration tests build without them. `avian2d` 0.8.0 and `leafwing-input-manager` 0.22.0 do not compile against the pinned Bevy. `lightyear_benches` and `lightyear_benches_divan` turn the default features off, so they now build without physics and their numbers cannot be compared with upstream's. This corrects the commit message's "upstream behaviour is unchanged". | Releases of both compile against the pinned Bevy. |
 | `engine/bevy_steamworks/Cargo.toml` | `66932cb2` | Use the local Bevy 0.20 crates instead of 0.19. | An upstream release supports the pinned Bevy. The path redirect may still be needed. |
-| `engine/wasmtime`: two `.gitmodules` files and three conformance suite references under `tests/` | `2eed6686` | Omit external test data the worker does not build. | The suites are vendored or fetched for the focused runner. |
+| `engine/wasmtime`: two `.gitmodules` files and three conformance suite references under `tests/` | `2eed6686` | Omit external test data the worker does not build. | A scoped diagnostic needs the omitted data and its approved inputs are available. |
 | `engine/bevy/.gitattributes`: the `* text=auto` line | `8f9cb0e8` | It overrides the root `* -text`, so `core.autocrlf=true` changed Bevy bytes on checkout. | The root rule outranks nested attribute files, which Git does not offer. Until then, drop the line again after every Bevy update. |
 | `engine/bevy/examples/mobile/android/.gitattributes`: the `*.bat text eol=crlf` line | `8f9cb0e8` | It checked out `gradlew.bat` with other bytes than its blob. | As above. Drop it again after every Bevy update. |
 
@@ -86,6 +87,8 @@ Each row is a local change on top of an import, checked against Git on
 **Add or change a patch.** Commit it separately from other work and update its
 row in the same commit. Name the upstream issue or fix when one exists. A
 difference with no row fails N0. A row with no difference is removed.
+Verify the patch through the affected WRECKSHOP consumer and record the
+regression it covers. Keep any targeted upstream diagnostic evidence separate.
 
 **List the actual changes.** Compare each subtree with its imported tree. Use a
 full clone. These commits are the current imports.
@@ -103,108 +106,38 @@ After an update, replace that line's commit with the new squash commit, whose
 message carries the new `git-subtree-split`. N0 records this output with a
 digest of each full diff.
 
-## Focused upstream suites
+## WRECKSHOP consumer checks
 
-The engines are excluded from the root workspace, so workspace tests never run
-their own suites. Engine runs them with the command below and Testing &
-Validation reviews the results.
+Follow [dependency validation](plan/delivery.md#dependency-validation) for each
+affected capability. Use WRECKSHOP's real feature set, configuration and entry
+point. Verify the observable result independently and retain a control that
+fails for the expected reason. Record the revision, role, target and evidence
+layer. Keep unavailable SDK, editor and live paths pending.
 
-| Subject | Cover at least |
+| Pin | WRECKSHOP path and observation |
 | --- | --- |
-| `engine/bevy/patched`, `engine/bevy/render` | Tests for `bevy_math`, `bevy_mesh`, `bevy_reflect`, `bevy_ecs`, `bevy_transform` and `bevy_tasks`, a `bevy_render` build, and a Windows start with `dev-dynamic-linking` |
-| `engine/rapier/2d`, `engine/rapier/3d` | The tests of each Bevy binding, including transform sync, joints and the character controller |
-| `engine/bevy_replicon/core` | The full crate suite, including the added query conflict test |
-| `engine/lightyear/patched`, `engine/lightyear/tests` | The five patched crates with the others that build, and the `lightyear_tests` integration crate. See [Lightyear suites](#lightyear-suites) |
-| `engine/bevy_steamworks/build` | A build with the `steam` feature and local start with Steam absent. A live session is separate evidence. |
-| `engine/wasmtime/library`, `engine/wasmtime/runtime`, `engine/wasmtime/no-trap-handlers` | Runtime tests that need no omitted data. The worker's own checks run with `test` and `check`. List the omitted conformance suites as not run. |
+| Bevy | Use WRECKSHOP client and headless server startup and update paths. Observe the affected systems, transforms or task shutdown. Exercise rendering in the graphical client or editor viewport when affected, and verify the Windows development DLL through the actual dynamic client when that feature changes. |
+| Rapier | Step WRECKSHOP's 2D and 3D physics contexts as applicable. Observe the affected transform sync, contacts, joints or character movement in the authoritative world. For SDK operations, issue them through a guest and independently sample that world. |
+| Lightyear | Use WRECKSHOP's client and server registrations and headless updates for initialization. Use connected clients in LIVE-01 for transport, prediction, interpolation and correction. |
+| Bevy Replicon | Exercise WRECKSHOP's replication registration and connected client and server path. Verify server-selected entities and fields at the client and cover affected query or event conflicts. |
+| Bevy Steamworks | Use the optional WRECKSHOP client and check local startup with Steam absent. Verify Steam initialization and callbacks in the configured client, and the redistributable in exported artifacts. Check the default build remains Steam-free. |
+| Wasmtime | Use the WRECKSHOP worker and its wire and ABI checks. Run a real guest through the public SDK and host when available. Verify the result, rejection and recovery through the affected worker, gameplay or authoring path. |
 
-Run each by its name in [the suite table](../tools/engine/suites.psd1), once
-normally and once with `--list`:
+For an editor change, exercise the actual editor action or Wasm authoring
+extension. Check the document or preview, then reopen persisted changes or
+verify exported effects in the stock game as applicable. For a gameplay addon,
+compare the guest verdict with an independent observation of the actual world
+or service. A rejected operation must leave prior state intact.
 
-```powershell
-.\tools\xmake.ps1 --suite=rapier3d engine-suite
-.\tools\xmake.ps1 --suite=rapier3d --list engine-suite
-```
+## Diagnosing integration failures
 
-The command takes no path or Cargo argument. It writes the redirects from the
-root manifest itself and never uses the network. It stops before any test if
-Cargo resolves a redirected crate to anything outside `engine/`, or if Bevy lacks
-`multi_threaded`. While a suite runs, its engine uses the lock file from
-[tools/engine/locks](../tools/engine/locks/). The one from before is put back
-afterwards, or at the next start if a run was killed. Update a lock file and its
-hash in the table together with the engine.
-
-Every test must appear once in its program with the result from
-[tools/engine/names](../tools/engine/names/). A missing, extra, repeated or
-changed one is reported by name. Make a new list from the source or from an
-accepted run when an engine changes, never from the run under test. A good `--list`
-call has the result `listed` in its receipt, never `pass`.
-
-A suite that passes its time limit fails, and every process it started is ended.
-The dynamic linking start and the Steamworks build use the root workspace and its
-commands.
-
-- **Test the shipped graph.** A subtree run on its own manifest can resolve
-  registry Bevy. The command redirects those crates and stops if one resolves
-  elsewhere, so start no suite any other way. Each engine has its own lock file, so
-  crates we do not redirect may differ in version from the game's. A suite's results
-  hold for the versions in its own lock file. Check the game's set through the
-  game's own build and tests.
-- **Count the cases.** Record expected, run, skipped and failed tests. Compare
-  against the unpatched upstream only where it can build. Zero tests, a new
-  unexplained failure or an unlisted skip fails the run.
-- **When.** Record the first baseline for N0. Repeat the affected
-  suites after every pin, patch, redirect or feature change and on the final
-  pins. The [whole Bevy run](organization.md#native-bevy-core) stays separate.
-
-### Lightyear suites
-
-```powershell
-.\tools\xmake.ps1 --suite=lightyear engine-suite
-.\tools\xmake.ps1 --suite=lightyear-tests engine-suite
-```
-
-Avian and Leafwing do not compile against the pinned Bevy, so both suites leave
-their tests out. **A pass here is not a full Lightyear pass.**
-
-- **`lightyear`** tests 25 of the engine's crates, among them the five we
-  patched. **It does not test the game's own feature set.** The game takes
-  `lightyear` with its defaults, `netcode` and `udp`, and pulls in no input
-  crate. The suite selects all 25 at once and resolves a larger, unified set.
-  Check the game's set through the game's own build and tests.
-- **`lightyear-tests`** runs the integration crate. It needs the
-  [test crate patch](#local-patches).
-
-Keep these settings in the suite table:
-
-- **`--test-threads=1`** in both. The tests share a mock clock, and Cargo does not
-  read [Lightyear's own setting](../engine/lightyear/.cargo/config.toml) from the
-  root.
-- **`lightyear_inputs/prediction`.** A test in `lightyear_inputs` uses code behind
-  it, and only `lightyear`'s input features would turn it on. Without it the
-  crate does not compile and no test runs. Naming it also adds `lightyear_inputs`
-  to `lightyear`, which turns on its `interpolation` feature. Both are what an
-  input feature of `lightyear` gives.
-- **`lightyear_deterministic_replication/p2p`.** Three tests of that patched crate
-  exist only with it.
-
-These tests stay out:
-
-| Left out | Tests | Reason |
-| --- | --- | --- |
-| `lightyear_tests`: [`client_server::avian`](../engine/lightyear/crates/tests/src/client_server/avian) (8) and [`client_server::deterministic`](../engine/lightyear/crates/tests/src/client_server/deterministic) (7) | 15 | Built on Avian |
-| `lightyear_tests`: `client_server::input::leafwing` (12) and `host_server::input::leafwing` (2) | 14 | Test Leafwing |
-| `client_server::prediction::correction::post_rollback_correction_smooths_velocities` | 1 | Uses Avian types |
-| `multi_server::steam::test_steam_server_with_netcode_server` | 1 | Steam transport is disabled. Also ignored upstream |
-| `lightyear_avian2d` (40), `lightyear_avian3d` (38), `lightyear_inputs_leafwing` (15 and 1 doctest) | 93 | The adapters themselves |
-| Examples `projectiles` (1) and `spaceships` (9) | 10 | Built on Avian and Leafwing |
-| `test_client_owned_entity_rebroadcasts_updates_to_other_clients` | 1 ignored | Ignored upstream |
-| `dhat_warmed_idle_network_frame`, `dhat_warmed_bidirectional_messages`, `dhat_warmed_replication_update`, `dhat_warmed_prediction_update` | 4 ignored | Manual heap profiles |
-| `test_since_last_ack`, `test_acks_multi_packet`, `test_replicate_new_connection` | 3 | Their module, `replication_advanced`, is commented out upstream |
-
-The Leafwing tests include the only end-to-end cases showing that a server
-refuses input for an entity the sender does not control. WRECKSHOP needs its own
-check for that.
+Follow [dependency validation](plan/delivery.md#dependency-validation).
+Reproduce the failing WRECKSHOP behavior first. If our configuration and
+adapter checks cannot explain it, isolate only the relevant library operation.
+Record the exact pins, resolved features, local patches and toolchain.
+A standalone manifest may select a different Bevy version. Compare the
+resolved graph with the product before drawing conclusions. Preserve the
+failure and rerun the original WRECKSHOP path after the fix.
 
 ## Steamworks compatibility
 
@@ -236,7 +169,7 @@ session, overlay and Workshop operations separately from compile checks.
 
 **First Wasmtime update.** Before merging, use `git log --format=full --grep='^git-subtree-dir: engine/wasmtime/*$'` to check the current prefix. If its history is missing, establish and review a subtree record for `engine/wasmtime` tied to the original import before applying any upstream changes. Verify the original split against `libraries/wasmtime` history and compare the vendored tree before and after recording the new prefix to confirm it retains all local patches. Record the pre-update revision as the recovery point, then review the target revision and resulting lockfile.
 
-Start from a clean working tree on a branch of your choice. The command uses the exact commit just reviewed. Git performs a three-way merge with the local patches. Resolve any conflicts in that subtree before updating the lockfile.
+Start from clean local `main` at the recorded recovery revision. The command uses the exact commit just reviewed. Git performs a three-way merge with the local patches. Resolve any conflicts in that subtree before updating the lockfile.
 
 ```powershell
 git subtree merge --squash --prefix=$($source.Path) $source.Tip
@@ -246,10 +179,11 @@ git subtree merge --squash --prefix=$($source.Path) $source.Tip
 git diff -- Cargo.lock
 ```
 
-These commands cover WRECKSHOP's workspace only. A combined build also merges
-the client and server features. Run the [focused suites](#focused-upstream-suites)
-for the upstream and its dependents, then the separate
-[role builds](plan/runtime.md#before-the-first-session) and server graph check.
+Use these workspace commands for affected resolution, tests and feature checks.
+A combined build merges client and server features. Run the affected
+[WRECKSHOP consumer checks](#wreckshop-consumer-checks), the separate
+[role builds](plan/runtime.md#before-the-first-session) and the server graph
+check where applicable. Preserve the required artifact and release checks.
 
 Before accepting the update, review the incoming changes against each local
 patch, registration, template, caller and pin. Reject any return of retired

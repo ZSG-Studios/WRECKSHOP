@@ -60,10 +60,11 @@ editor, addons, experiences, SDK, tooling, guides and website. The ignored
 `old/` archive and `.data/` stay local. The six upstream remotes are for
 source review. Keep local engine patches in separate WRECKSHOP commits.
 
-Use the main checkout on local `main` for all development. Give each writer
-explicit paths. Keep builds that need a clean snapshot or an isolated cache
-on the exact recorded commit. Record any temporary test change and restore
-it before continuing. Commit fixes on `main` and rerun affected checks.
+Use the main checkout on local `main` for all development and validation.
+Give each writer explicit paths. Do not create branches, clones or detached
+worktrees for WRECKSHOP jobs. Use disposable test fixtures and output folders
+for isolation. Schedule a clean-source check when main is clean. Never move
+user edits aside to manufacture a clean result. Rerun affected checks on main.
 
 During an authorized team session, MAIN can assign Warden the Git index at
 an accepted milestone or final handoff. No timer or background job is needed.

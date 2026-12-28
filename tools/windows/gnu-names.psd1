@@ -4,7 +4,7 @@
     Rejected = 'windows[-_]gnu(?!llvm)|windows[-_]msvc|mingw|dlltool|\bgcc\b|lib(gcc|stdc\+\+|winpthread)'
     # Never read: upstream trees, lockfiles that name every platform, generated crate lists, this check,
     # and finished results, which name the toolchain they ran on. Only their text is exempt, never code.
-    Unread = 'engine/*','markdowns/plan/results/*.md','Cargo.lock','tools/engine/locks/*/Cargo.lock','website/package-lock.json','LICENSES/*','THIRD-PARTY-NOTICES.md','tools/windows/gnu-names.psd1','tools/tests/target.ps1'
+    Unread = 'engine/*','markdowns/plan/results/*.md','Cargo.lock','website/package-lock.json','LICENSES/*','THIRD-PARTY-NOTICES.md','tools/windows/gnu-names.psd1','tools/tests/target.ps1'
     Packages = 'windows_x86_64_gnu','winapi-x86_64-pc-windows-gnu','windows_x86_64_msvc'
     Libraries = '^(libgcc|libstdc\+\+|libwinpthread|libunwind|libc\+\+|vcruntime|msvcp|msvcr|concrt)'
     Runtime = '^(api-ms-win-crt-|ucrtbase\.dll$)'
@@ -26,7 +26,7 @@
            Reason = 'Rust''s name for its Windows runtime component on every target.' }
         @{ Path = 'tools/windows/rust.psd1'; Line = '# Windows libraries that locked crates link by name and rust-mingw does not carry.'
            Reason = 'Rust''s name for its Windows runtime component on every target.' }
-        @{ Path = 'tools/tests/expected.psd1'; Line = '''tools/windows/rust.psd1'' = ''cargo'', ''rustc'', ''rustfmt'', ''rust-std'', ''rust-mingw'', ''wasm-std'','
+        @{ Path = 'tools/tests/expected.psd1'; Line = '''tools/windows/rust.psd1'' = ''cargo'', ''rustc'', ''rustfmt'', ''rust-std'', ''rust-mingw'', ''wasm-std'''
            Reason = 'Rust''s name for its Windows runtime component on every target.' }
         @{ Path = 'tools/windows/setup.ps1'; Line = '''rust-mingw'' = "$libraries/self-contained/libunwind.a"'
            Reason = 'Rust''s name for its Windows runtime component on every target.' }

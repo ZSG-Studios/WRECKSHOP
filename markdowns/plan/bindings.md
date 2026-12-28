@@ -291,9 +291,10 @@ before the navigation part of R2.
    [Local patches](../upstreams.md#local-patches) in the same change.
 3. Resolve again and repeat until no such duplicate remains. Unrelated registry
    plugins may stay. Fail the check on any duplicate or unused redirect.
-4. Compile an app that passes one `Handle<Mesh>`, transform and gizmo type
-   between our code and each plugin. Then run the
-   [affected upstream suites](../upstreams.md#focused-upstream-suites).
+4. Compile the WRECKSHOP integration that passes one `Handle<Mesh>`, transform
+   and gizmo type between our code and each plugin. Verify the
+   [affected WRECKSHOP behavior](delivery.md#dependency-validation) through
+   the available platform, SDK or editor entry point.
 
 Landmass 0.9.4 uses `glam` 0.30 internally. That second copy is acceptable
 only if its vectors are converted inside the plugin and never reach our types.
