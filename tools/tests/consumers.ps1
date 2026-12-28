@@ -36,6 +36,8 @@ function Edit-File([string] $Path, [string] $Old, [string] $New) {
     Set-Content -LiteralPath $Path -Value $text.Replace($Old, $New) -NoNewline
 }
 
+$changedScenarios = 'consumers: the scenario cases differ from the ones the check holds'
+
 function Assert-Findings([object[]] $Actual, [string[]] $Expected) {
     $got = @($Actual | Where-Object { $_ } | Sort-Object -Unique) -join "`n"
     $want = @($Expected | Sort-Object -Unique) -join "`n"
@@ -139,24 +141,41 @@ $cases = [ordered]@{
         Assert-Findings (Get-Findings $copy $list) 'consumers: old adapter still beside its replacement: tools/addons/dotnet/pack.mjs' }
     'scenario-unmapped' = { param($copy, $list)
         $list.Scenarios = @($list.Scenarios | Where-Object Name -cne 'rejoin')
-        Assert-Findings (Get-Findings $copy $list) @(@('consumers: scenario rejoin is not mapped') +
-            @(1..4 | ForEach-Object { "consumers: scenario case R4-REJOIN-0$_ is not listed exactly once" })) }
+        Assert-Findings (Get-Findings $copy $list) @(@('consumers: scenario rejoin is not mapped', $changedScenarios) +
+            @(1..7 | ForEach-Object { "consumers: scenario case R4-REJOIN-0$_ is not listed exactly once" })) }
     'scenario-case-missing' = { param($copy, $list)
         $list.Scenarios = @($list.Scenarios | Where-Object Id -cne 'R4-REJOIN-02')
-        Assert-Findings (Get-Findings $copy $list) 'consumers: scenario case R4-REJOIN-02 is not listed exactly once' }
+        Assert-Findings (Get-Findings $copy $list) 'consumers: scenario case R4-REJOIN-02 is not listed exactly once', $changedScenarios }
     'scenario-case-repeated' = { param($copy, $list)
         $list.Scenarios = @($list.Scenarios) + @($list.Scenarios | Where-Object Id -ceq 'R4-IDENTITY-01')
-        Assert-Findings (Get-Findings $copy $list) 'consumers: scenario case R4-IDENTITY-01 is not listed exactly once' }
+        Assert-Findings (Get-Findings $copy $list) 'consumers: scenario case R4-IDENTITY-01 is not listed exactly once', $changedScenarios }
     'scenario-case-incomplete' = { param($copy, $list)
         $case = $list.Scenarios | Where-Object Id -ceq 'R4-IMPAIRMENT-02'
         foreach ($field in 'Setup', 'Action', 'Expect', 'MustFail', 'Owner') {
             $keep = $case[$field]
             $case[$field] = ' '
-            Assert-Findings (Get-Findings $copy $list) "consumers: scenario case R4-IMPAIRMENT-02 has no $field"
+            Assert-Findings (Get-Findings $copy $list) "consumers: scenario case R4-IMPAIRMENT-02 has no $field", $changedScenarios
             $case[$field] = $keep
         }
         $case.Stage = 2
-        Assert-Findings (Get-Findings $copy $list) 'consumers: scenario case R4-IMPAIRMENT-02 has no stage that runs R4' }
+        Assert-Findings (Get-Findings $copy $list) 'consumers: scenario case R4-IMPAIRMENT-02 has no stage that runs R4', $changedScenarios }
+    'scenario-texts-replaced' = { param($copy, $list)
+        foreach ($case in $list.Scenarios) { foreach ($field in 'Setup', 'Action', 'Expect', 'MustFail', 'Owner') { $case[$field] = 'x' } }
+        Assert-Findings (Get-Findings $copy $list) $changedScenarios }
+    'scenario-texts-swapped' = { param($copy, $list)
+        $from = $list.Scenarios | Where-Object Id -ceq 'R4-IDENTITY-01'
+        $to = $list.Scenarios | Where-Object Id -ceq 'R4-REJOIN-01'
+        foreach ($field in 'Setup', 'Action', 'Expect', 'MustFail') { $to[$field] = $from[$field] }
+        Assert-Findings (Get-Findings $copy $list) $changedScenarios }
+    'scenario-stages-changed' = { param($copy, $list)
+        foreach ($case in $list.Scenarios) { $case.Stage = 1 }
+        Assert-Findings (Get-Findings $copy $list) $changedScenarios }
+    'scenario-group-changed' = { param($copy, $list)
+        ($list.Scenarios | Where-Object Id -ceq 'R4-IMPAIRMENT-04').Name = 'rejoin'
+        Assert-Findings (Get-Findings $copy $list) $changedScenarios }
+    'scenario-number-changed' = { param($copy, $list)
+        $list.Network.Impaired.LossPercent = 0
+        Assert-Findings (Get-Findings $copy $list) $changedScenarios }
     'export-added' = { param($copy, $list)
         Add-Content -LiteralPath "$copy/sdk/abi/abi.h" -Value 'int wreck_extra(void);'
         Assert-Findings (Get-Findings $copy $list) 'consumers: unlisted export wreck_extra' }

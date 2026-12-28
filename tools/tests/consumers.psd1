@@ -193,6 +193,15 @@
     )
 
 
+    # The link the impairment proxy makes. Testing & Validation runs the proxy with these.
+    Network = @{
+        Origin = 'Inherited EGP values, not WRECKSHOP measurements or limits.'
+        Seed = 1729
+        Average = @{ OneWayMs = 23; JitterMs = 4; LossPercent = 0.5 }
+        Impaired = @{ OneWayMs = 95; JitterMs = 22; LossPercent = 4 }
+        DeclaredBeforeRun = 'Networking declares the connection timeout, session capacity, input queue limit, reorder rate, dropped run length and run length in the run record before the run.'
+    }
+
     # The old identity, impairment and rejoin scenarios as a case list, taken from coverage/fixtures.md,
     # acceptance.md R4 and runtime.md. None is implemented. Stage is the delivery stage that runs the
     # case and Owner the role that runs it. Testing & Validation supplies the proxy and observations.
@@ -219,8 +228,14 @@
            Source = 'egp-validation/signal-recovery/swarm/SignalRecoverySwarm.csproj'
            Setup = 'Two clients, where one replicated field has the audience of player A only.'
            Action = 'A changes the field while both clients are connected, and B then reconnects.'
-           Expect = 'A packet capture and the state of B never hold the value. A receives it. The audience is filtered before serialization.'
-           MustFail = 'A server that sends every field to every client puts the value in the capture of B.' }
+           Expect = 'An observer that is not the sending code reads what B receives after decryption and the state of B, and never finds the value. A receives it. The audience is filtered before serialization.'
+           MustFail = 'A server that sends every field to every client puts the value in a decoded message at B.' }
+        @{ Id = 'R4-IDENTITY-05'; Name = 'identity'; Check = 'R4'; Stage = 3; Owner = 'Networking'
+           Source = 'egp-validation/signal-recovery/swarm/SignalRecoverySwarm.csproj'
+           Setup = 'A server whose declared session capacity is filled by admitted clients that are all moving.'
+           Action = 'One more client with a valid credential joins.'
+           Expect = 'It is refused with a reason and takes no seat or session state. Every admitted client keeps its control and sees every accepted input applied.'
+           MustFail = 'A server that admits it lists one player more than the capacity, or one that makes room for it drops an admitted client.' }
         @{ Id = 'R4-IMPAIRMENT-01'; Name = 'impairment'; Check = 'R4'; Stage = 3; Owner = 'Networking'
            Source = 'egp-validation/project-overlay/tests/network-impairment/network_impairment.tscn'
            Setup = 'A real link through the seeded UDP impairment proxy with declared delay, jitter and loss. The proxy keeps its trace and seed.'
@@ -229,10 +244,10 @@
            MustFail = 'A run whose trace shows no dropped or delayed packet fails, as does a client that keeps a predicted position past its correction.' }
         @{ Id = 'R4-IMPAIRMENT-02'; Name = 'impairment'; Check = 'R4'; Stage = 3; Owner = 'Networking'
            Source = 'egp-validation/project-overlay/tests/network-impairment/network_impairment.tscn'
-           Setup = 'The same link, with the proxy duplicating and reordering packets.'
-           Action = 'A sends a counted sequence of inputs.'
-           Expect = 'The server applies each accepted input once, in sequence order. The movement count equals the accepted input count, and no cue repeats.'
-           MustFail = 'A server without duplicate rejection applies more movements than inputs accepted.' }
+           Setup = 'The same link, with the proxy dropping acknowledgments to A and reordering packets. A datagram repeated by the proxy proves nothing, because the transport refuses it before decryption.'
+           Action = 'A sends a counted sequence of inputs, so it resends unacknowledged entries in new packets.'
+           Expect = 'The server trace shows one entry received in more than one packet. Each accepted input is applied once, in sequence order. The movement count equals the accepted input count, and no cue repeats.'
+           MustFail = 'A server without duplicate rejection at input admission applies more movements than inputs accepted.' }
         @{ Id = 'R4-IMPAIRMENT-03'; Name = 'impairment'; Check = 'R4'; Stage = 3; Owner = 'Networking'
            Source = 'egp-validation/project-overlay/tests/network-impairment/network_impairment.tscn'
            Setup = 'Two connected clients, then loss on one link long enough to pass the acknowledged baseline.'
@@ -245,6 +260,18 @@
            Action = 'One client sends input faster than the server admits it while another plays normally.'
            Expect = 'Excess input is refused with a reason and counted. The tick rate holds and the other player sees every accepted input applied.'
            MustFail = 'An unbounded queue reports no refusal.' }
+        @{ Id = 'R4-IMPAIRMENT-05'; Name = 'impairment'; Check = 'R4'; Stage = 3; Owner = 'Networking'
+           Source = 'egp-validation/project-overlay/tests/network-impairment/network_impairment.tscn'
+           Setup = 'The proxy drops chosen packets from A on demand and records each drop.'
+           Action = 'Drop the packet that carries a one-shot control request, then drop a run of held input longer than one packet repeats.'
+           Expect = 'The one-shot request takes effect once, in order, and is acknowledged. Each tick of the lost run uses neutral intent and the gap is reported.'
+           MustFail = 'A request sent unreliably never takes effect, or a server that repeats the last direction moves the object during the gap.' }
+        @{ Id = 'R4-IMPAIRMENT-06'; Name = 'impairment'; Check = 'R4'; Stage = 3; Owner = 'Networking'
+           Source = 'egp-validation/project-overlay/tests/network-impairment/network_impairment.tscn'
+           Setup = 'The impaired profile with its jitter and no loss.'
+           Action = 'A sends held movement while B watches.'
+           Expect = 'The proxy trace shows delays that differ from packet to packet. Each input is applied once at its target tick or reported late, late held movement is discarded, and B matches the authority at confirmed ticks.'
+           MustFail = 'A run whose trace shows one constant delay fails, as does a server that applies a late held input or two held inputs in one tick.' }
         @{ Id = 'R4-REJOIN-01'; Name = 'rejoin'; Check = 'R4'; Stage = 1; Owner = 'Networking'
            Source = 'egp-validation/project-overlay/tests/networking/network_scenarios.tscn'
            Setup = 'A and B are connected. B controls an object.'
@@ -269,6 +296,24 @@
            Action = 'A third client C joins late.'
            Expect = 'C receives only the current objects. The deleted one is absent and a handle to it is refused as stale.'
            MustFail = 'A baseline that holds the deleted object, or a stale handle that reaches the reused slot.' }
+        @{ Id = 'R4-REJOIN-05'; Name = 'rejoin'; Check = 'R4'; Stage = 1; Owner = 'Networking'
+           Source = 'egp-validation/project-overlay/tests/networking/network_scenarios.tscn'
+           Setup = 'A is connected, controls an object and has moved it from its start position. B has never joined.'
+           Action = 'B joins for the first time.'
+           Expect = 'B receives the position, owner, revision and contact count that the authority trace holds, and plays no earlier cue.'
+           MustFail = 'A baseline built from the spawn state shows the start position, or B plays the contacts made before it joined.' }
+        @{ Id = 'R4-REJOIN-06'; Name = 'rejoin'; Check = 'R4'; Stage = 1; Owner = 'Networking'
+           Source = 'egp-validation/project-overlay/tests/networking/network_scenarios.tscn'
+           Setup = 'B is connected and controls an object.'
+           Action = 'B rejoins while its old connection is still open, takes control, and the disconnect notice of the old connection is handled afterwards.'
+           Expect = 'The notice affects only the retired generation. The new one keeps its roster entry and control.'
+           MustFail = 'A server that handles the notice by player ID removes the returned player or releases its new control.' }
+        @{ Id = 'R4-REJOIN-07'; Name = 'rejoin'; Check = 'R4'; Stage = 3; Owner = 'Networking'
+           Source = 'egp-validation/project-overlay/tests/networking/network_scenarios.tscn'
+           Setup = 'A and B are connected and B may receive directed messages.'
+           Action = 'Queue one message for B and reconnect B before delivery. Queue another and let its expiry tick pass before delivery.'
+           Expect = 'Neither message arrives, observed in what B receives after decryption.'
+           MustFail = 'A queue keyed by player ID delivers the first to the new connection, and one without expiry delivers the second.' }
     )
 
     # Need built artifacts and the HEAVY slot: the consumers-built command. State is 'not run'

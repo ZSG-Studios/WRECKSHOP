@@ -6,7 +6,8 @@
 # Rows the plan and Server's review require. The check holds them, so editing the list alone fails.
 $requiredConsumers = @(1..16 | ForEach-Object { 'C{0:D2}' -f $_ }) + @(1..44 | ForEach-Object { 'D{0:D2}' -f $_ })
 $requiredScenarios = 'identity', 'impairment', 'rejoin'
-$requiredCases = @(1..4 | ForEach-Object { "R4-IDENTITY-0$_"; "R4-IMPAIRMENT-0$_"; "R4-REJOIN-0$_" })
+$requiredCases = @(1..5 | ForEach-Object { "R4-IDENTITY-0$_" }) + @(1..6 | ForEach-Object { "R4-IMPAIRMENT-0$_" }) +
+    @(1..7 | ForEach-Object { "R4-REJOIN-0$_" })
 $caseFields = 'Setup', 'Action', 'Expect', 'MustFail', 'Owner'
 # Decision, then owner, closing check, replacement and state of a rewrite.
 $rewriteByTooling = 'rewrite|Tooling & Builds|{0}|tools/addons/dotnet/pack|replaced'
@@ -36,6 +37,8 @@ $frozenBadModules = [ordered]@{
 # SHA-256 over what the search covers: its terms, exclusions, adapter folders and folder rows.
 $scopeHash = '2D265AAA78D8DC71760756749043A886084FFED8C54F14C3756885430850EADE'
 $requiredChecks = 'artifacts-current', 'exports-built', 'no-build-paths', 'startup-catalog', 'startup-worker', 'adapter-bytes', 'validator-refuses'
+# SHA-256 over the link numbers and every scenario case. Changing one changes it here too.
+$scenarioHash = 'CCF1FCA67B308649EE84C4821F9786C6B6A381C61B5BC2CAE74D7FB610B0E829'
 # SHA-256 over every anchor's What, File and Text. Changing an anchor changes it here too.
 $anchorHash = '00220C1CAAF4F1C5D9E78A35CF7C48B5C4ABA39A979C794CCA832B5DEF6DE090'
 # D-22 retired the JavaScript and TypeScript fixtures and the QuickJS runtime. They stay gone:
@@ -212,6 +215,19 @@ function Get-AnchorHash([hashtable] $List) {
 function Compare-Names([string[]] $Found, [string[]] $Listed, [string] $What, [string] $Where) {
     foreach ($name in $Found) { if ($name -cnotin $Listed) { "consumers: unlisted $What $name" } }
     foreach ($name in $Listed) { if ($name -cnotin $Found) { "consumers: listed $What is not in ${Where}: $name" } }
+}
+
+# Every number and every field of every case, in listed order.
+function Get-ScenarioHash([hashtable] $List) {
+    $link = $List.Network
+    $text = @(
+        $link.Origin, $link.Seed, $link.DeclaredBeforeRun
+        foreach ($name in 'Average', 'Impaired') { "$name $($link[$name].OneWayMs) $($link[$name].JitterMs) $($link[$name].LossPercent)" }
+        foreach ($case in $List.Scenarios) {
+            ('Id', 'Name', 'Check', 'Stage', 'Owner', 'Source', 'Setup', 'Action', 'Expect', 'MustFail' | ForEach-Object { "$($case[$_])" }) -join "`t"
+        }
+    ) -join "`n"
+    return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($text)))
 }
 
 function Get-ScopeHash([hashtable] $List) {
@@ -418,6 +434,7 @@ function Test-Register([string] $Root, [hashtable] $List, [string[]] $Frozen) {
         $count = @($rows.Values | Where-Object { $_[0] -ceq $key }).Count
         if ($count -ne $registerRows[$key]) { "consumers: register $key has $count rows, expected $($registerRows[$key])" }
     }
+    if ((Get-ScenarioHash $List) -cne $scenarioHash) { 'consumers: the scenario cases differ from the ones the check holds' }
     foreach ($name in $requiredScenarios) {
         if ($name -cnotin $List.Scenarios.Name) { "consumers: scenario $name is not mapped" }
     }
