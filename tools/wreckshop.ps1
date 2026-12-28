@@ -420,8 +420,8 @@ if ($Command -eq 'world') {
 if ($Command -eq 'startup') {
     $startupPaths = Get-RunPaths $subjects
     $receipt = New-RunReceipt $subjects $launcherInvocation
-    $suite = $inventory.Suites | Where-Object Id -ceq 'startup'
-    $expected = @($suite.Pass) + @($suite.Refused) + @($suite.Control)
+    $startupSuite = $inventory.Suites | Where-Object Id -ceq 'startup'
+    $expected = @($startupSuite.Pass) + @($startupSuite.Refused) + @($startupSuite.Control)
     [void][IO.Directory]::CreateDirectory($startupPaths.logs)
     $buildLog = "$($startupPaths.logs)/build.log"
     $testLog = "$($startupPaths.logs)/test.log"
