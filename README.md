@@ -6,7 +6,7 @@
 games from reusable WebAssembly addons. Sandbox, the first planned construction
 game, will use the same public SDK as community projects.
 
-[Supported languages](#supported-addon-languages) · [Project board](#project-board) · [Windows setup](#windows-x64) · [Creator guide](documents/guides/check-an-addon.md) · [Contribute](CONTRIBUTING.md)
+[Supported languages](#supported-addon-languages) · [Project board](#project-board) · [Editor](#the-wreckshop-editor) · [Platform](#building-games-on-wreckshop) · [Windows setup](#windows-x64) · [Creator guide](documents/guides/check-an-addon.md) · [Contribute](CONTRIBUTING.md)
 
 ## Supported addon languages
 
@@ -49,9 +49,38 @@ alarm. Removing the alarm should leave the gate and sensor working.
 | <img src="markdowns/brand/sdk.svg" width="32" alt=""> | [SDK](sdk/README.md) | Gives addons a shared way to read state and request changes through language bindings. |
 | <img src="markdowns/brand/w.svg" width="32" alt=""> | [Platform](game) | Loads the selected packages. Native Rust connects to Bevy, Rapier physics and Lightyear networking. A separate [Wasmtime worker](game/runtime/addon-worker) runs WebAssembly code. |
 
-The [planned editor](editor/README.md) will let creators build scenes and play
-them through the same loader as the game. Experience, addon and editor extension
-code [runs behind the public Wasm interface](markdowns/plan/core.md#wasm-gameplay-boundary).
+## The WRECKSHOP editor
+
+**Planned · Stage 2 starts with the viewport.** The [standalone editor](editor/README.md)
+will pair a native Rust desktop interface built with GPUI Community Edition
+with a live Bevy view of the game world.
+
+| Workflow | What creators will be able to do |
+| :--- | :--- |
+| [Build a scene](markdowns/plan/editor.md#authoring-and-tools) | Arrange objects in 2D or 3D, edit properties, save reusable prefabs and undo changes. |
+| [Bring in Blender assets](markdowns/plan/editor.md#first-import) | Preview a model, assign materials and colliders, then reimport a revised mesh without losing local overrides. |
+| [Test multiplayer](markdowns/plan/editor.md#editor-modules) | Launch a local server and test clients through the game loader. Stop the session and return to the original scene. |
+| [Profile a session](markdowns/plan/diagnostics.md#find-the-cause) | Trace a slow frame or server tick to the system or addon responsible. Compare captures before and after a fix. |
+| [Extend the editor](markdowns/plan/editor.md#core-and-optional-tools) | Add panels, inspectors, gizmos and importers through Wasm. Players can use the finished content without installing the tools that made it. |
+
+## Building games on WRECKSHOP
+
+The platform is designed for complete games as well as individual addons.
+These capabilities are on the [roadmap](markdowns/plan/README.md#delivery-order).
+
+- **Create a game from scratch.** Start with a blank experience and define
+  [controls, cameras, game rules and HUDs](markdowns/plan/creator-api.md#proving-a-complete-game).
+  Sandbox uses the same public interface and stays optional.
+- **Share features across languages.** Games and addons can publish
+  [versioned APIs](markdowns/plan/contracts.md#share-a-contract). A Rust game
+  could call a C# crafting addon while a Luau HUD displays inventory changes.
+- **Build together.** The [server](markdowns/plan/runtime.md#first-playable-session)
+  decides who controls a shared object. Players joining late or reconnecting
+  should see its current position and owner.
+- **Run and share worlds.** Choose [offline, LAN or hosted play](markdowns/plan/packages.md#hosting-and-community),
+  with persistent saves, moderation and recovery after interrupted updates.
+  [Local packages and Steam Workshop](markdowns/plan/packages.md#distribution)
+  give creators separate ways to distribute work. Local play stays independent of Steam.
 
 ## Windows x64
 
