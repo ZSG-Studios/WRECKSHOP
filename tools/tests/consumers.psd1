@@ -165,6 +165,7 @@
         @{ Id = 'D40'; Path = 'game/runtime/addon-worker/src/check/checkpoint.rs'; Disposition = 'keep'; Note = 'Checkpoint case K1 runs the movement guests.' }
         @{ Id = 'D41'; Path = 'game/runtime/addon-worker/tests/cli.rs'; Disposition = 'keep'; Note = 'Worker command tests, the --check-addon entry.' }
         @{ Id = 'D44'; Path = 'tools/tests/target.ps1'; Disposition = 'keep'; Note = 'Windows LLVM target checks name a movement guest.' }
+        @{ Id = 'D45'; Path = 'tools/workspace.ps1'; Disposition = 'keep'; Note = 'Validation slots accept check-addon and its addon subject.'; Holds = 'check-addon' }
     )
 
     # Matches the search but consumes nothing.
