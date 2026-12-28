@@ -56,13 +56,19 @@ function Get-OutsideCargoConfigs([string] $Tree, [string] $CargoHome) {
     }
 }
 
-# Every Cargo start. Run it inside Invoke-InWorkspace, with windows/toolchain.ps1 loaded.
-function Invoke-Cargo([string] $Cargo, [string[]] $Arguments) {
+function Assert-CargoArguments([string[]] $Arguments) {
     if ($Arguments -cmatch '^--config(=|$)') { throw 'Drop --config. It can replace the compiler or the linker.' }
     if ($Arguments -ccontains '--%') { throw 'Drop --%. PowerShell would pass on the rest of the line unread.' }
+}
+
+# Every Cargo start. Run it inside Invoke-InWorkspace, with windows/toolchain.ps1 loaded.
+# Only tools/engine/suites.ps1 passes -Settings, which it writes itself. Cargo wants them first.
+function Invoke-Cargo([string] $Cargo, [string[]] $Arguments, [string[]] $Settings) {
+    Assert-CargoArguments $Arguments
     if ($IsWindows) { Assert-RecordedCompiler }
     $outside = @(Get-OutsideCargoConfigs $root $env:CARGO_HOME)
     if ($outside) { throw "Cargo would read settings from outside this checkout: $($outside -join ', ')" }
+    if ($Settings) { $Arguments = $Settings + $Arguments }
     & $Cargo @Arguments
 }
 
@@ -110,7 +116,7 @@ function Get-GitFolder {
     return $folder
 }
 
-function Invoke-InWorkspace([scriptblock] $Action, [switch] $TestAssets) {
+function Invoke-InWorkspace([scriptblock] $Action, [switch] $TestAssets, [switch] $NoNetwork) {
     foreach ($dir in 'build','cache/cargo','tmp') {
         [void][IO.Directory]::CreateDirectory((Join-Path $data $dir))
     }
@@ -163,6 +169,12 @@ function Invoke-InWorkspace([scriptblock] $Action, [switch] $TestAssets) {
         foreach ($name in [Environment]::GetEnvironmentVariables().Keys -notmatch $passedOn) {
             if (!$environment.ContainsKey($name)) { $environment[$name] = $null }
         }
+    }
+    if ($NoNetwork) {
+        # For a Cargo that a test program starts, too. Nothing listens at the address, so any other download fails.
+        $environment.CARGO_NET_OFFLINE = 'true'
+        $environment.HTTPS_PROXY = 'http://127.0.0.1:9'
+        foreach ($name in 'HTTP_PROXY', 'ALL_PROXY', 'NO_PROXY') { $environment[$name] = $null }
     }
     if ($TestAssets) {
         if (!$testAssetsPath) {

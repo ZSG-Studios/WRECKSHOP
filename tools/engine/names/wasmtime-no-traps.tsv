@@ -1,0 +1,1 @@
+wasmtime-cli tests/disable_host_trap_handlers.rs	no_host_trap_handlers	ok

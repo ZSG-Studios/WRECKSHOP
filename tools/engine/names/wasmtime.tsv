@@ -1,0 +1,356 @@
+wasmtime doc	crates/environ/src/vmtypes.rs - runtime::vm::vmcontext::VMGcHeader (line 1094)	ignored
+wasmtime doc	crates/environ/src/vmtypes.rs - runtime::vm::vmcontext::VMLazyThread (line 582)	ignored
+wasmtime doc	crates/wasmtime/src/compile/code_builder.rs - compile::code_builder::CodeBuilder<'a>::expose_unsafe_intrinsics (line 271)	ok
+wasmtime doc	crates/wasmtime/src/compile/code_builder.rs - compile::code_builder::CodeBuilder<'a>::expose_unsafe_intrinsics (line 414)	ok
+wasmtime doc	crates/wasmtime/src/engine.rs - engine::Engine::release_idle_pool_memory (line 848)	ok
+wasmtime doc	crates/wasmtime/src/lib.rs - (line 43)	ok
+wasmtime doc	crates/wasmtime/src/lib.rs - map_maybe_uninit (line 444)	ignored
+wasmtime doc	crates/wasmtime/src/lib.rs - map_maybe_uninit (line 455)	ignored
+wasmtime doc	crates/wasmtime/src/profiling_agent/vtune.rs - profiling_agent::vtune (line 7)	ignored
+wasmtime doc	crates/wasmtime/src/runtime/component/bindgen_examples/mod.rs - runtime::component::bindgen_examples::_0_hello_world (line 85)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/bindgen_examples/mod.rs - runtime::component::bindgen_examples::_1_world_imports (line 152)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/bindgen_examples/mod.rs - runtime::component::bindgen_examples::_2_world_exports (line 212)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/bindgen_examples/mod.rs - runtime::component::bindgen_examples::_3_interface_imports (line 279)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/bindgen_examples/mod.rs - runtime::component::bindgen_examples::_4_imported_resources (line 316)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/bindgen_examples/mod.rs - runtime::component::bindgen_examples::_5_all_world_export_kinds (line 399)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/bindgen_examples/mod.rs - runtime::component::bindgen_examples::_6_exported_resources (line 466)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/bindgen_examples/mod.rs - runtime::component::bindgen_examples::_7_async (line 535)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/bindgen_examples/mod.rs - runtime::component::bindgen_examples::_8_store_in_imports (line 656)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/component.rs - runtime::component::component::Component::component_type (line 307)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/component.rs - runtime::component::component::Component::component_type (line 342)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/component.rs - runtime::component::component::Component::component_type (line 391)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/component.rs - runtime::component::component::Component::get_export (line 817)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/component.rs - runtime::component::component::Component::new (line 166)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/component.rs - runtime::component::component::Component::new (line 180)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/component.rs - runtime::component::component::Component::resources_required (line 675)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/concurrent.rs - runtime::component::concurrent::StoreContextMut<'_,T>::run_concurrent (line 1341)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/concurrent/func.rs - runtime::component::concurrent::func::Func::call_concurrent (line 87)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/concurrent/func.rs - runtime::component::concurrent::func::TypedFunc<Params,Return>::call_concurrent (line 324)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/func.rs - runtime::component::func::Func::typed (line 131)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/func.rs - runtime::component::func::Func::typed (line 144)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/func.rs - runtime::component::func::Func::typed (line 157)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/has_data.rs - runtime::component::has_data::HasData (line 104)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/has_data.rs - runtime::component::has_data::HasData (line 161)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/has_data.rs - runtime::component::has_data::HasData (line 214)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/has_data.rs - runtime::component::has_data::HasData (line 24)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/has_data.rs - runtime::component::has_data::HasData (line 65)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/instance.rs - runtime::component::instance::Instance::get_func (line 114)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/instance.rs - runtime::component::instance::Instance::get_func (line 80)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/linker.rs - runtime::component::linker::LinkerInstance<'_,T>::func_new (line 876)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/linker.rs - runtime::component::linker::LinkerInstance<'_,T>::func_wrap_async (line 743)	ignored
+wasmtime doc	crates/wasmtime/src/runtime/component/linker.rs - runtime::component::linker::LinkerInstance<'_,T>::func_wrap_concurrent (line 798)	ignored
+wasmtime doc	crates/wasmtime/src/runtime/component/mod.rs - runtime::component (line 58)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/mod.rs - runtime::component::ComponentType (line 608)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/mod.rs - runtime::component::ComponentType (line 635)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/mod.rs - runtime::component::ComponentType (line 660)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/mod.rs - runtime::component::ComponentType (line 700)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/mod.rs - runtime::component::Lift (line 747)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/mod.rs - runtime::component::Lower (line 775)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/mod.rs - runtime::component::bindgen (line 230)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/mod.rs - runtime::component::bindgen (line 262)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/mod.rs - runtime::component::flags (line 796)	ok
+wasmtime doc	crates/wasmtime/src/runtime/component/resources/host_static.rs - runtime::component::resources::host_static::Resource (line 124)	ignored
+wasmtime doc	crates/wasmtime/src/runtime/component/resources/host_static.rs - runtime::component::resources::host_static::Resource (line 98)	ignored
+wasmtime doc	crates/wasmtime/src/runtime/component/resources/ty.rs - runtime::component::resources::ty::ResourceType::host (line 34)	ok
+wasmtime doc	crates/wasmtime/src/runtime/externals/global.rs - runtime::externals::global::Global::new (line 83)	ok
+wasmtime doc	crates/wasmtime/src/runtime/externals/table.rs - runtime::externals::table::Table::new (line 78)	ok
+wasmtime doc	crates/wasmtime/src/runtime/func.rs - runtime::func::Caller<'_,T>::get_module_export (line 2428)	ok
+wasmtime doc	crates/wasmtime/src/runtime/func.rs - runtime::func::Func (line 163)	ok
+wasmtime doc	crates/wasmtime/src/runtime/func.rs - runtime::func::Func (line 194)	ok
+wasmtime doc	crates/wasmtime/src/runtime/func.rs - runtime::func::Func (line 229)	ok
+wasmtime doc	crates/wasmtime/src/runtime/func.rs - runtime::func::Func::new_async (line 481)	ok
+wasmtime doc	crates/wasmtime/src/runtime/func.rs - runtime::func::Func::typed (line 1510)	ok
+wasmtime doc	crates/wasmtime/src/runtime/func.rs - runtime::func::Func::typed (line 1532)	ok
+wasmtime doc	crates/wasmtime/src/runtime/func.rs - runtime::func::Func::typed (line 1543)	ok
+wasmtime doc	crates/wasmtime/src/runtime/func.rs - runtime::func::Func::wrap (line 669)	ok
+wasmtime doc	crates/wasmtime/src/runtime/func.rs - runtime::func::Func::wrap (line 695)	ok
+wasmtime doc	crates/wasmtime/src/runtime/func.rs - runtime::func::Func::wrap (line 726)	ok
+wasmtime doc	crates/wasmtime/src/runtime/func.rs - runtime::func::Func::wrap (line 764)	ok
+wasmtime doc	crates/wasmtime/src/runtime/func.rs - runtime::func::Func::wrap_with_type (line 881)	ok
+wasmtime doc	crates/wasmtime/src/runtime/func.rs - runtime::func::NoFunc (line 37)	ok
+wasmtime doc	crates/wasmtime/src/runtime/gc/enabled/anyref.rs - runtime::gc::enabled::anyref::AnyRef (line 33)	ok
+wasmtime doc	crates/wasmtime/src/runtime/gc/enabled/anyref.rs - runtime::gc::enabled::anyref::AnyRef::convert_extern (line 205)	ok
+wasmtime doc	crates/wasmtime/src/runtime/gc/enabled/anyref.rs - runtime::gc::enabled::anyref::AnyRef::from_i31 (line 168)	ok
+wasmtime doc	crates/wasmtime/src/runtime/gc/enabled/arrayref.rs - runtime::gc::enabled::arrayref::ArrayRef (line 130)	ok
+wasmtime doc	crates/wasmtime/src/runtime/gc/enabled/arrayref.rs - runtime::gc::enabled::arrayref::ArrayRefPre (line 29)	ok
+wasmtime doc	crates/wasmtime/src/runtime/gc/enabled/eqref.rs - runtime::gc::enabled::eqref::EqRef (line 34)	ok
+wasmtime doc	crates/wasmtime/src/runtime/gc/enabled/eqref.rs - runtime::gc::enabled::eqref::EqRef::from_i31 (line 268)	ok
+wasmtime doc	crates/wasmtime/src/runtime/gc/enabled/exnref.rs - runtime::gc::enabled::exnref::ExnRefPre (line 31)	ok
+wasmtime doc	crates/wasmtime/src/runtime/gc/enabled/externref.rs - runtime::gc::enabled::externref::ExternRef (line 43)	ok
+wasmtime doc	crates/wasmtime/src/runtime/gc/enabled/externref.rs - runtime::gc::enabled::externref::ExternRef::convert_any (line 372)	ok
+wasmtime doc	crates/wasmtime/src/runtime/gc/enabled/externref.rs - runtime::gc::enabled::externref::ExternRef::data (line 446)	ok
+wasmtime doc	crates/wasmtime/src/runtime/gc/enabled/externref.rs - runtime::gc::enabled::externref::ExternRef::data_mut (line 495)	ok
+wasmtime doc	crates/wasmtime/src/runtime/gc/enabled/externref.rs - runtime::gc::enabled::externref::ExternRef::new (line 178)	ok
+wasmtime doc	crates/wasmtime/src/runtime/gc/enabled/externref.rs - runtime::gc::enabled::externref::ExternRef::new_async (line 262)	ok
+wasmtime doc	crates/wasmtime/src/runtime/gc/enabled/i31.rs - runtime::gc::enabled::i31::I31 (line 30)	ok
+wasmtime doc	crates/wasmtime/src/runtime/gc/enabled/i31.rs - runtime::gc::enabled::i31::I31::get_i32 (line 214)	ok
+wasmtime doc	crates/wasmtime/src/runtime/gc/enabled/i31.rs - runtime::gc::enabled::i31::I31::get_u32 (line 200)	ok
+wasmtime doc	crates/wasmtime/src/runtime/gc/enabled/i31.rs - runtime::gc::enabled::i31::I31::new_i32 (line 138)	ok
+wasmtime doc	crates/wasmtime/src/runtime/gc/enabled/i31.rs - runtime::gc::enabled::i31::I31::new_u32 (line 118)	ok
+wasmtime doc	crates/wasmtime/src/runtime/gc/enabled/i31.rs - runtime::gc::enabled::i31::I31::wrapping_i32 (line 181)	ok
+wasmtime doc	crates/wasmtime/src/runtime/gc/enabled/i31.rs - runtime::gc::enabled::i31::I31::wrapping_u32 (line 159)	ok
+wasmtime doc	crates/wasmtime/src/runtime/gc/enabled/rooting.rs - runtime::gc::enabled::rooting::OwnedRooted (line 1689)	ok
+wasmtime doc	crates/wasmtime/src/runtime/gc/enabled/rooting.rs - runtime::gc::enabled::rooting::OwnedRooted<T>::ref_eq (line 1977)	ok
+wasmtime doc	crates/wasmtime/src/runtime/gc/enabled/rooting.rs - runtime::gc::enabled::rooting::OwnedRooted<T>::to_rooted (line 1854)	ok
+wasmtime doc	crates/wasmtime/src/runtime/gc/enabled/rooting.rs - runtime::gc::enabled::rooting::PackedIndex (line 353)	ignored
+wasmtime doc	crates/wasmtime/src/runtime/gc/enabled/rooting.rs - runtime::gc::enabled::rooting::RootScope (line 1439)	ok
+wasmtime doc	crates/wasmtime/src/runtime/gc/enabled/rooting.rs - runtime::gc::enabled::rooting::RootScope<C>::new (line 1536)	ok
+wasmtime doc	crates/wasmtime/src/runtime/gc/enabled/rooting.rs - runtime::gc::enabled::rooting::RootScope<C>::reserve (line 1563)	ok
+wasmtime doc	crates/wasmtime/src/runtime/gc/enabled/rooting.rs - runtime::gc::enabled::rooting::Rooted (line 780)	ok
+wasmtime doc	crates/wasmtime/src/runtime/gc/enabled/rooting.rs - runtime::gc::enabled::rooting::Rooted<T>::ref_eq (line 1249)	ok
+wasmtime doc	crates/wasmtime/src/runtime/gc/enabled/rooting.rs - runtime::gc::enabled::rooting::Rooted<T>::rooted_eq (line 1198)	ok
+wasmtime doc	crates/wasmtime/src/runtime/gc/enabled/rooting.rs - runtime::gc::enabled::rooting::Rooted<T>::to_owned_rooted (line 1083)	ok
+wasmtime doc	crates/wasmtime/src/runtime/gc/enabled/structref.rs - runtime::gc::enabled::structref::StructRef (line 126)	ok
+wasmtime doc	crates/wasmtime/src/runtime/gc/enabled/structref.rs - runtime::gc::enabled::structref::StructRefPre (line 31)	ok
+wasmtime doc	crates/wasmtime/src/runtime/gc/noextern.rs - runtime::gc::noextern::NoExtern (line 24)	ok
+wasmtime doc	crates/wasmtime/src/runtime/gc/none_ref.rs - runtime::gc::none_ref::NoneRef (line 25)	ok
+wasmtime doc	crates/wasmtime/src/runtime/instance.rs - runtime::instance::Instance::new_async (line 165)	ok
+wasmtime doc	crates/wasmtime/src/runtime/instance.rs - runtime::instance::Instance::new_async (line 188)	ok
+wasmtime doc	crates/wasmtime/src/runtime/linker.rs - runtime::linker::Linker<T>::allow_shadowing (line 197)	ok
+wasmtime doc	crates/wasmtime/src/runtime/linker.rs - runtime::linker::Linker<T>::allow_unknown_exports (line 228)	ok
+wasmtime doc	crates/wasmtime/src/runtime/linker.rs - runtime::linker::Linker<T>::define (line 348)	ok
+wasmtime doc	crates/wasmtime/src/runtime/linker.rs - runtime::linker::Linker<T>::define_unknown_imports_as_default_values (line 291)	ok
+wasmtime doc	crates/wasmtime/src/runtime/linker.rs - runtime::linker::Linker<T>::define_unknown_imports_as_traps (line 254)	ok
+wasmtime doc	crates/wasmtime/src/runtime/linker.rs - runtime::linker::Linker<T>::func_wrap (line 513)	ok
+wasmtime doc	crates/wasmtime/src/runtime/linker.rs - runtime::linker::Linker<T>::instance (line 661)	ok
+wasmtime doc	crates/wasmtime/src/runtime/linker.rs - runtime::linker::Linker<T>::instantiate (line 1137)	ok
+wasmtime doc	crates/wasmtime/src/runtime/linker.rs - runtime::linker::Linker<T>::instantiate_pre (line 1210)	ok
+wasmtime doc	crates/wasmtime/src/runtime/linker.rs - runtime::linker::Linker<T>::module (line 751)	ok
+wasmtime doc	crates/wasmtime/src/runtime/linker.rs - runtime::linker::Linker<T>::module (line 781)	ok
+wasmtime doc	crates/wasmtime/src/runtime/memory.rs - runtime::memory::Memory (line 113)	ok
+wasmtime doc	crates/wasmtime/src/runtime/memory.rs - runtime::memory::Memory (line 88)	ok
+wasmtime doc	crates/wasmtime/src/runtime/memory.rs - runtime::memory::Memory::grow (line 823)	ok
+wasmtime doc	crates/wasmtime/src/runtime/memory.rs - runtime::memory::Memory::new (line 256)	ok
+wasmtime doc	crates/wasmtime/src/runtime/memory.rs - runtime::memory::Memory::ty (line 331)	ok
+wasmtime doc	crates/wasmtime/src/runtime/memory.rs - runtime::memory::SharedMemory (line 1382)	ok
+wasmtime doc	crates/wasmtime/src/runtime/module.rs - runtime::module::Module (line 109)	ok
+wasmtime doc	crates/wasmtime/src/runtime/module.rs - runtime::module::Module (line 70)	ok
+wasmtime doc	crates/wasmtime/src/runtime/module.rs - runtime::module::Module (line 81)	ok
+wasmtime doc	crates/wasmtime/src/runtime/module.rs - runtime::module::Module (line 94)	ok
+wasmtime doc	crates/wasmtime/src/runtime/module.rs - runtime::module::Module::address_map (line 1050)	ignored
+wasmtime doc	crates/wasmtime/src/runtime/module.rs - runtime::module::Module::address_map (line 1064)	ignored
+wasmtime doc	crates/wasmtime/src/runtime/module.rs - runtime::module::Module::exports (line 795)	ok
+wasmtime doc	crates/wasmtime/src/runtime/module.rs - runtime::module::Module::exports (line 807)	ok
+wasmtime doc	crates/wasmtime/src/runtime/module.rs - runtime::module::Module::from_binary (line 312)	ok
+wasmtime doc	crates/wasmtime/src/runtime/module.rs - runtime::module::Module::from_binary (line 324)	ok
+wasmtime doc	crates/wasmtime/src/runtime/module.rs - runtime::module::Module::from_file (line 275)	ok
+wasmtime doc	crates/wasmtime/src/runtime/module.rs - runtime::module::Module::from_file (line 286)	ok
+wasmtime doc	crates/wasmtime/src/runtime/module.rs - runtime::module::Module::get_export (line 861)	ok
+wasmtime doc	crates/wasmtime/src/runtime/module.rs - runtime::module::Module::get_export (line 873)	ok
+wasmtime doc	crates/wasmtime/src/runtime/module.rs - runtime::module::Module::imports (line 738)	ok
+wasmtime doc	crates/wasmtime/src/runtime/module.rs - runtime::module::Module::imports (line 750)	ok
+wasmtime doc	crates/wasmtime/src/runtime/module.rs - runtime::module::Module::name (line 691)	ok
+wasmtime doc	crates/wasmtime/src/runtime/module.rs - runtime::module::Module::new (line 238)	ok
+wasmtime doc	crates/wasmtime/src/runtime/module.rs - runtime::module::Module::new (line 251)	ok
+wasmtime doc	crates/wasmtime/src/runtime/module.rs - runtime::module::Module::resources_required (line 952)	ok
+wasmtime doc	crates/wasmtime/src/runtime/profiling.rs - runtime::profiling::GuestProfilerModules (line 111)	ok
+wasmtime doc	crates/wasmtime/src/runtime/store.rs - runtime::store::Store<T>::limiter (line 991)	ok
+wasmtime doc	crates/wasmtime/src/runtime/store/context.rs - runtime::store::context::AsContextMut (line 67)	ok
+wasmtime doc	crates/wasmtime/src/runtime/store/context.rs - runtime::store::context::AsContextMut (line 85)	ok
+wasmtime doc	crates/wasmtime/src/runtime/trap.rs - runtime::trap::Trap (line 48)	ok
+wasmtime doc	crates/wasmtime/src/runtime/trap.rs - runtime::trap::WasmBacktrace (line 181)	ok
+wasmtime doc	crates/wasmtime/src/runtime/trap.rs - runtime::trap::WasmBacktrace::capture (line 239)	ok
+wasmtime doc	crates/wasmtime/src/runtime/types.rs - runtime::types::MemoryTypeBuilder (line 3267)	ok
+wasmtime doc	crates/wasmtime/src/runtime/vm/gc/enabled/free_list.rs - runtime::vm::gc::enabled::free_list::FreeList::capacity (line 13)	ignored
+wasmtime doc	crates/wasmtime/src/runtime/vm/libcalls.rs - runtime::vm::libcalls (line 40)	ignored
+wasmtime lib	compile::stratify::tests::test_chain_of_cycles	ok
+wasmtime lib	compile::stratify::tests::test_chained_functions	ok
+wasmtime lib	compile::stratify::tests::test_cycle	ok
+wasmtime lib	compile::stratify::tests::test_disconnected_functions	ok
+wasmtime lib	compile::stratify::tests::test_multiple_edges_to_same_component	ok
+wasmtime lib	compile::stratify::tests::test_tree	ok
+wasmtime lib	engine::serialization::test::cache_accounts_for_opt_level	ok
+wasmtime lib	engine::serialization::test::components_are_cached	ok
+wasmtime lib	engine::serialization::test::engine_weak_upgrades	ok
+wasmtime lib	engine::serialization::test::precompile_compatibility_key_accounts_for_module_version_strategy	ok
+wasmtime lib	engine::serialization::test::precompile_compatibility_key_accounts_for_opt_level	ok
+wasmtime lib	engine::serialization::test::test_architecture_mismatch	ok
+wasmtime lib	engine::serialization::test::test_cranelift_flags_mismatch	ok
+wasmtime lib	engine::serialization::test::test_feature_mismatch	ok
+wasmtime lib	engine::serialization::test::test_isa_flags_mismatch	ok
+wasmtime lib	engine::serialization::test::test_os_mismatch	ok
+wasmtime lib	engine::serialization::test::test_tunables_bool_mismatch	ok
+wasmtime lib	engine::serialization::test::test_tunables_int_mismatch	ok
+wasmtime lib	runtime::component::component::tests::component_export_lookup_item_name	ok
+wasmtime lib	runtime::component::component::tests::cow_on_by_default	ok
+wasmtime lib	runtime::component::component::tests::image_range_is_whole_image	ok
+wasmtime lib	runtime::component::concurrent::abort::tests::abort_complete	ok
+wasmtime lib	runtime::component::concurrent::abort::tests::abort_dropped	ok
+wasmtime lib	runtime::component::concurrent::abort::tests::abort_in_progress	ok
+wasmtime lib	runtime::component::concurrent::abort::tests::await_abort	ok
+wasmtime lib	runtime::component::concurrent::abort::tests::await_completion	ok
+wasmtime lib	runtime::component::concurrent::futures_and_streams::buffers::tests::test_slice_buffer_take	ok
+wasmtime lib	runtime::component::concurrent::futures_and_streams::buffers::tests::test_vec_buffer_take	ok
+wasmtime lib	runtime::component::concurrent::futures_and_streams::tests::direct_destination_successive_writes	ok
+wasmtime lib	runtime::component::concurrent::futures_and_streams::tests::future_producer	ok
+wasmtime lib	runtime::component::concurrent::tests::host_subtask_cancel_after_completion	ok
+wasmtime lib	runtime::component::concurrent::tests::host_subtask_drop_during_cancellation	ok
+wasmtime lib	runtime::component::concurrent::tests::host_subtask_drop_requires_terminal_event_delivery	ok
+wasmtime lib	runtime::component::concurrent::tls::tests::test_get_panic	ok
+wasmtime lib	runtime::component::concurrent::tls::tests::test_simple	ok
+wasmtime lib	runtime::component::concurrent::tls::tests::test_try_get	ok
+wasmtime lib	runtime::component::resource_table::test_add_child_missing_parent	ok
+wasmtime lib	runtime::component::resource_table::test_batch_capacity	ok
+wasmtime lib	runtime::component::resource_table::test_free_list	ok
+wasmtime lib	runtime::component::resource_table::test_iter_entries	ok
+wasmtime lib	runtime::component::resource_table::test_iter_mut_and_children	ok
+wasmtime lib	runtime::component::resource_table::test_iter_type_names	ok
+wasmtime lib	runtime::component::resource_table::test_len_and_delete_errors	ok
+wasmtime lib	runtime::component::resource_table::test_len_and_tombstones	ok
+wasmtime lib	runtime::component::resource_table::test_max_capacity	ok
+wasmtime lib	runtime::externals::global::tests::hash_key_is_stable_across_duplicate_store_data_entries	ok
+wasmtime lib	runtime::externals::table::tests::grow_is_send	ok
+wasmtime lib	runtime::externals::table::tests::grow_with_unrooted_ref_returns_err	ok
+wasmtime lib	runtime::externals::table::tests::hash_key_is_stable_across_duplicate_store_data_entries	ok
+wasmtime lib	runtime::func::tests::hash_key_is_stable_across_duplicate_store_data_entries	ok
+wasmtime lib	runtime::gc::enabled::rooting::tests::sizes	ok
+wasmtime lib	runtime::memory::tests::hash_key_is_stable_across_duplicate_store_data_entries	ok
+wasmtime lib	runtime::memory::tests::respect_tunables	ok
+wasmtime lib	runtime::module::registry::test_frame_info	ok
+wasmtime lib	runtime::module::tests::cow_on_by_default	ok
+wasmtime lib	runtime::module::tests::image_range_is_whole_image	ok
+wasmtime lib	runtime::store::gc::tests::gc_heap_initial_size	ok
+wasmtime lib	runtime::store::gc::tests::test_should_collect_first	ok
+wasmtime lib	runtime::store::tests::does_not_lose_precision	ok
+wasmtime lib	runtime::store::tests::refueling	ok
+wasmtime lib	runtime::store::tests::smoke	ok
+wasmtime lib	runtime::store::tests::store_data_provenance	ok
+wasmtime lib	runtime::store::tests::yielding_does_not_lose_precision	ok
+wasmtime lib	runtime::try_mutex::tests::test_try_mutex	ok
+wasmtime lib	runtime::values::tests::ref_matches_ty_wrong_engine	ok
+wasmtime lib	runtime::values::tests::size_of_ref	ok
+wasmtime lib	runtime::values::tests::size_of_val	ok
+wasmtime lib	runtime::values::tests::val_matches_ty_wrong_engine	ok
+wasmtime lib	runtime::vm::byte_count::tests::byte_count_display	ok
+wasmtime lib	runtime::vm::byte_count::tests::byte_count_ops	ok
+wasmtime lib	runtime::vm::component::handle_table::test_vm_handle_table_slot::lend_count_offset_is_variant_agnostic	ok
+wasmtime lib	runtime::vm::gc::enabled::copying::tests::semi_space_split_stays_aligned	ok
+wasmtime lib	runtime::vm::gc::enabled::copying::tests::vm_copying_array_header_length_offset	ok
+wasmtime lib	runtime::vm::gc::enabled::copying::tests::vm_copying_forwarding_ref_offset	ok
+wasmtime lib	runtime::vm::gc::enabled::copying::tests::vm_copying_header_and_forwarding_ref_size	ok
+wasmtime lib	runtime::vm::gc::enabled::copying::tests::vm_copying_header_object_size_offset	ok
+wasmtime lib	runtime::vm::gc::enabled::copying::tests::vm_copying_header_size_align	ok
+wasmtime lib	runtime::vm::gc::enabled::drc::tests::vm_drc_array_header_length_offset	ok
+wasmtime lib	runtime::vm::gc::enabled::free_list::tests::add_capacity	ok
+wasmtime lib	runtime::vm::gc::enabled::free_list::tests::add_capacity_not_enough_for_first_alloc	ok
+wasmtime lib	runtime::vm::gc::enabled::free_list::tests::all_pairwise_alloc_dealloc_orderings	ok
+wasmtime lib	runtime::vm::gc::enabled::free_list::tests::alloc_align_too_large	ok
+wasmtime lib	runtime::vm::gc::enabled::free_list::tests::alloc_size_too_large	ok
+wasmtime lib	runtime::vm::gc::enabled::free_list::tests::allocate_and_split	ok
+wasmtime lib	runtime::vm::gc::enabled::free_list::tests::allocate_no_split	ok
+wasmtime lib	runtime::vm::gc::enabled::free_list::tests::bump_ptr_overflow	ok
+wasmtime lib	runtime::vm::gc::enabled::free_list::tests::check_no_fragmentation	ok
+wasmtime lib	runtime::vm::gc::enabled::free_list::tests::dealloc_merge_prev_and_next	ok
+wasmtime lib	runtime::vm::gc::enabled::free_list::tests::dealloc_merge_with_next_and_not_prev	ok
+wasmtime lib	runtime::vm::gc::enabled::free_list::tests::dealloc_merge_with_prev_and_not_next	ok
+wasmtime lib	runtime::vm::gc::enabled::free_list::tests::dealloc_no_merge	ok
+wasmtime lib	runtime::vm::gc::enabled::null::tests::vm_gc_null_header_size_align	ok
+wasmtime lib	runtime::vm::gc::enabled::null::tests::vm_null_array_header_length_offset	ok
+wasmtime lib	runtime::vm::gc::gc_ref::tests::reserved_bits	ok
+wasmtime lib	runtime::vm::gc::gc_runtime::collect_async_tests::is_send_and_sync	ok
+wasmtime lib	runtime::vm::gc::host_data::tests::correct_dyn_object	ok
+wasmtime lib	runtime::vm::instance::allocator::pooling::index_allocator::test::clear_affine	ok
+wasmtime lib	runtime::vm::instance::allocator::pooling::index_allocator::test::shard_layout_is_exhaustive_and_exact	ok
+wasmtime lib	runtime::vm::instance::allocator::pooling::index_allocator::test::sharded_alloc_is_exhaustive_and_unique	ok
+wasmtime lib	runtime::vm::instance::allocator::pooling::index_allocator::test::take_resident_warm_slots_keeps_affinity	ok
+wasmtime lib	runtime::vm::instance::allocator::pooling::index_allocator::test::test_affinity_allocation_strategy	ok
+wasmtime lib	runtime::vm::instance::allocator::pooling::index_allocator::test::test_affinity_allocation_strategy_random	ok
+wasmtime lib	runtime::vm::instance::allocator::pooling::index_allocator::test::test_affinity_threshold	ok
+wasmtime lib	runtime::vm::instance::allocator::pooling::index_allocator::test::test_freelist	ok
+wasmtime lib	runtime::vm::instance::allocator::pooling::index_allocator::test::test_next_available_allocation_strategy	ok
+wasmtime lib	runtime::vm::instance::allocator::pooling::memory_pool::tests::check_known_layout_calculations	ok
+wasmtime lib	runtime::vm::instance::allocator::pooling::memory_pool::tests::check_random_layout_calculations	ok
+wasmtime lib	runtime::vm::instance::allocator::pooling::memory_pool::tests::test_memory_pool	ok
+wasmtime lib	runtime::vm::instance::allocator::pooling::memory_pool::tests::test_pooling_allocator_striping	ok
+wasmtime lib	runtime::vm::instance::allocator::pooling::metrics::tests::gc_heaps	ok
+wasmtime lib	runtime::vm::instance::allocator::pooling::metrics::tests::release_idle_pool_memory_frees_unused_slots	ok
+wasmtime lib	runtime::vm::instance::allocator::pooling::metrics::tests::smoke_test	ok
+wasmtime lib	runtime::vm::instance::allocator::pooling::metrics::tests::stacks	ok
+wasmtime lib	runtime::vm::instance::allocator::pooling::metrics::tests::test_non_pooling_allocator	ok
+wasmtime lib	runtime::vm::instance::allocator::pooling::metrics::tests::unused_memories_tables_and_more	ignored
+wasmtime lib	runtime::vm::instance::allocator::pooling::table_pool::tests::test_table_pool	ok
+wasmtime lib	runtime::vm::instance::allocator::pooling::table_pool::tests::test_table_pool_continuations_capacity	ok
+wasmtime lib	runtime::vm::instance::allocator::pooling::test::test_pooling_allocator_with_memory_pages_exceeded	ok
+wasmtime lib	runtime::vm::instance::allocator::tests::allocator_traits_are_object_safe	ok
+wasmtime lib	runtime::vm::memory::malloc::tests::reservation_not_initialized	ok
+wasmtime lib	runtime::vm::memory::malloc::tests::simple	ok
+wasmtime lib	runtime::vm::mmap::tests::mprotect_zero_length	ok
+wasmtime lib	runtime::vm::mmap_vec::tests::alignment	ok
+wasmtime lib	runtime::vm::mmap_vec::tests::smoke	ok
+wasmtime lib	runtime::vm::parking_spot::tests::atomic_wait_notify	ok
+wasmtime lib	runtime::vm::parking_spot::tests::parking_lot::hundred_unpark_all_one	ok
+wasmtime lib	runtime::vm::parking_spot::tests::parking_lot::hundred_unpark_all_one_fast	ok
+wasmtime lib	runtime::vm::parking_spot::tests::parking_lot::unpark_all_hundred	ok
+wasmtime lib	runtime::vm::parking_spot::tests::parking_lot::unpark_all_hundred_fast	ok
+wasmtime lib	runtime::vm::parking_spot::tests::parking_lot::unpark_all_one	ok
+wasmtime lib	runtime::vm::parking_spot::tests::parking_lot::unpark_all_one_fast	ok
+wasmtime lib	runtime::vm::parking_spot::tests::parking_lot::unpark_one_fifty	ok
+wasmtime lib	runtime::vm::parking_spot::tests::parking_lot::unpark_one_fifty_then_fifty_all	ok
+wasmtime lib	runtime::vm::parking_spot::tests::parking_lot::unpark_one_fifty_then_fifty_all_fast	ok
+wasmtime lib	runtime::vm::parking_spot::tests::parking_lot::unpark_one_hundred_fast	ok
+wasmtime lib	runtime::vm::parking_spot::tests::parking_lot::unpark_one_one	ok
+wasmtime lib	runtime::vm::parking_spot::tests::parking_lot::unpark_one_one_fast	ok
+wasmtime lib	runtime::vm::parking_spot::tests::wait_with_timeout	ok
+wasmtime lib	runtime::vm::stack_switching::tests::check_vm_contobj_offsets	ok
+wasmtime lib	runtime::vm::stack_switching::tests::null_pointer_optimization	ok
+wasmtime lib	runtime::vm::vmcontext::test_vm_cont_ref::revision_is_eight_aligned	ok
+wasmtime lib	runtime::vm::vmcontext::test_vm_type_layouts::vm_asan_stack_support	ok
+wasmtime lib	runtime::vm::vmcontext::test_vm_type_layouts::vm_common_stack_information	ok
+wasmtime lib	runtime::vm::vmcontext::test_vm_type_layouts::vm_cont_ref	ok
+wasmtime lib	runtime::vm::vmcontext::test_vm_type_layouts::vm_copying_header	ok
+wasmtime lib	runtime::vm::vmcontext::test_vm_type_layouts::vm_copying_heap_data	ok
+wasmtime lib	runtime::vm::vmcontext::test_vm_type_layouts::vm_deferred_thread	ok
+wasmtime lib	runtime::vm::vmcontext::test_vm_type_layouts::vm_drc_header	ok
+wasmtime lib	runtime::vm::vmcontext::test_vm_type_layouts::vm_drc_heap_data	ok
+wasmtime lib	runtime::vm::vmcontext::test_vm_type_layouts::vm_func_ref	ok
+wasmtime lib	runtime::vm::vmcontext::test_vm_type_layouts::vm_function_import	ok
+wasmtime lib	runtime::vm::vmcontext::test_vm_type_layouts::vm_gc_header	ok
+wasmtime lib	runtime::vm::vmcontext::test_vm_type_layouts::vm_global_import	ok
+wasmtime lib	runtime::vm::vmcontext::test_vm_type_layouts::vm_handle_table	ok
+wasmtime lib	runtime::vm::vmcontext::test_vm_type_layouts::vm_handle_table_slot	ok
+wasmtime lib	runtime::vm::vmcontext::test_vm_type_layouts::vm_host_array	ok
+wasmtime lib	runtime::vm::vmcontext::test_vm_type_layouts::vm_lazy_thread	ok
+wasmtime lib	runtime::vm::vmcontext::test_vm_type_layouts::vm_memory_definition	ok
+wasmtime lib	runtime::vm::vmcontext::test_vm_type_layouts::vm_memory_import	ok
+wasmtime lib	runtime::vm::vmcontext::test_vm_type_layouts::vm_null_heap_data	ok
+wasmtime lib	runtime::vm::vmcontext::test_vm_type_layouts::vm_payloads	ok
+wasmtime lib	runtime::vm::vmcontext::test_vm_type_layouts::vm_raw_cont_obj	ok
+wasmtime lib	runtime::vm::vmcontext::test_vm_type_layouts::vm_replay_control	ok
+wasmtime lib	runtime::vm::vmcontext::test_vm_type_layouts::vm_resource_index	ok
+wasmtime lib	runtime::vm::vmcontext::test_vm_type_layouts::vm_scope	ok
+wasmtime lib	runtime::vm::vmcontext::test_vm_type_layouts::vm_stack_limits	ok
+wasmtime lib	runtime::vm::vmcontext::test_vm_type_layouts::vm_store_context	ok
+wasmtime lib	runtime::vm::vmcontext::test_vm_type_layouts::vm_table_definition	ok
+wasmtime lib	runtime::vm::vmcontext::test_vm_type_layouts::vm_table_import	ok
+wasmtime lib	runtime::vm::vmcontext::test_vm_type_layouts::vm_tag_definition	ok
+wasmtime lib	runtime::vm::vmcontext::test_vm_type_layouts::vm_tag_import	ok
+wasmtime lib	runtime::vm::vmcontext::test_vm_type_layouts::vm_transmit_local_state	ok
+wasmtime lib	runtime::vm::vmcontext::test_vm_type_layouts::vm_typed_resource	ok
+wasmtime lib	runtime::vm::vmcontext::test_vmfunction_body::check_vmfunction_body_offsets	ok
+wasmtime lib	runtime::vm::vmcontext::test_vmfunction_import::vmfunction_import_and_vmfunc_ref_have_same_layout	ok
+wasmtime lib	runtime::vm::vmcontext::test_vmglobal_definition::check_vmglobal_begins_aligned	ok
+wasmtime lib	runtime::vm::vmcontext::test_vmglobal_definition::check_vmglobal_can_contain_gc_ref	ok
+wasmtime lib	runtime::vm::vmcontext::test_vmglobal_definition::check_vmglobal_definition_alignment	ok
+wasmtime lib	runtime::vm::vmcontext::test_vmglobal_definition::check_vmglobal_definition_size	ok
+wasmtime lib	runtime::vm::vmcontext::test_vmlazy_thread::vmlazy_thread_forced	ok
+wasmtime lib	runtime::vm::vmcontext::test_vmshared_type_index::check_vmshared_type_index	ok
+wasmtime lib	runtime::vm::vmcontext::test_vmstore_context::derived_field_offsets	ok
+wasmtime lib	runtime::vm::vmcontext::test_vmtable::ensure_sizes_match	ok
+wasmtime lib	runtime::vm::vmcontext::test_vmtag_definition::check_vmtag_begins_aligned	ok
+wasmtime lib	runtime::vm::vmcontext::vm_host_func_context::vmarray_call_host_func_context_offsets	ok
+wasmtime lib	sync_nostd::tests::rwlock_panic_read_then_write	ok
+wasmtime lib	sync_nostd::tests::rwlock_panic_write_then_read	ok
+wasmtime lib	sync_nostd::tests::rwlock_panic_write_then_write	ok
+wasmtime lib	sync_nostd::tests::smoke_mutex	ok
+wasmtime lib	sync_nostd::tests::smoke_once_lock	ok
+wasmtime lib	sync_nostd::tests::smoke_rwlock	ok
+wasmtime tests/host_segfault.rs	hit async stack guard page	ok
+wasmtime tests/host_segfault.rs	hit async stack guard page with pooling allocator	ok
+wasmtime tests/host_segfault.rs	make instance then overrun the stack	ok
+wasmtime tests/host_segfault.rs	make instance then segfault	ok
+wasmtime tests/host_segfault.rs	normal segfault	ok
+wasmtime tests/host_segfault.rs	overrun 32k with misconfigured host	ok
+wasmtime tests/host_segfault.rs	overrun 8k with misconfigured host	ok
+wasmtime tests/host_segfault.rs	segfault in a host function	ok
+wasmtime tests/mixed_signals_based_traps.rs	signals_based_traps_after_no_signals_engine	ok
+wasmtime tests/unload-engine.rs	test_unload_engine	ok

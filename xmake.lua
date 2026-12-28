@@ -9,12 +9,14 @@ task("ws")
             {nil, "offline", "k", nil, "Use cached dependencies"},
             {nil, "steam", "k", nil, "Enable Steamworks in desktop builds, tests, runs or catalog checks"},
             {nil, "engine-tests", "k", nil, "With setup, also install the libraries for Wasmtime's full test suite"},
+            {nil, "suite", "kv", nil, "Engine suite from tools/engine/suites.psd1"},
+            {nil, "list", "k", nil, "With engine-suite, list the tests instead of running them"},
             {nil, "rebuild", "k", nil, "Rebuild addon artifacts"},
             {nil, "language", "kv", nil, "Comma-separated language IDs"},
             {nil, "label", "kv", nil, "Run label"},
             {nil, "keep", "kv", nil, "Completed runs to keep"},
             {nil, "fetch", "k", nil, "Refresh upstream refs for comparison without merging"},
-            {nil, "command", "v", "list", "setup, doctor, list, build, test, run, catalog, addons, check, check-addon, website, layout, consumers, consumers-built, abi, target, world, startup, run-history, upstream, stale"},
+            {nil, "command", "v", "list", "setup, doctor, list, build, test, run, catalog, addons, check, check-addon, website, layout, consumers, consumers-built, abi, target, engine-suite, world, startup, run-history, upstream, stale"},
             {nil, "subject", "v", nil, "Addon or experience ID, catalog selection or upstream project name"}
         }
     }
@@ -28,6 +30,9 @@ task("ws")
         end
         if option.get("engine-tests") and command ~= "setup" then
             raise("--engine-tests applies only to setup")
+        end
+        if (option.get("suite") or option.get("list")) and command ~= "engine-suite" then
+            raise("--suite and --list apply only to engine-suite")
         end
         if option.get("fetch") and command ~= "upstream" then
             raise("--fetch applies only to upstream")
@@ -78,7 +83,8 @@ task("ws")
             raise(command .. " takes only --label and --keep")
         end
         if option.get("rebuild") then table.insert(argv, "-Rebuild") end
-        for key, flag in pairs({language = "-Language", label = "-RunLabel", keep = "-KeepRuns"}) do
+        if option.get("list") then table.insert(argv, "-List") end
+        for key, flag in pairs({suite = "-Suite", language = "-Language", label = "-RunLabel", keep = "-KeepRuns"}) do
             if option.get(key) then
                 table.insert(argv, flag)
                 table.insert(argv, option.get(key))

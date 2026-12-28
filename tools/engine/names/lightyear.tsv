@@ -1,0 +1,712 @@
+lightyear doc	crates/core/lightyear/src/lib.rs - (line 116)	ok
+lightyear doc	crates/core/lightyear/src/lib.rs - (line 157)	ok
+lightyear doc	crates/core/lightyear/src/lib.rs - (line 177)	ok
+lightyear doc	crates/core/lightyear/src/lib.rs - (line 20)	ignored
+lightyear doc	crates/core/lightyear/src/lib.rs - (line 206)	ok
+lightyear doc	crates/core/lightyear/src/lib.rs - (line 235)	ignored
+lightyear doc	crates/core/lightyear/src/lib.rs - (line 257)	ignored
+lightyear lib	protocol::tests::protocol_check_initializes_empty_component_registry	ok
+lightyear_connection lib	client::tests::client_state_query_reads_lifecycle_markers	ok
+lightyear_connection lib	client::tests::link_failure_preserves_structured_reason	ok
+lightyear_connection lib	client::tests::stale_disconnect_preserves_replacement_peer_lookup	ok
+lightyear_connection lib	host::tests::connect_is_retried_when_server_starts	ok
+lightyear_connection lib	host::tests::connected_client_becomes_host_when_server_starts	ok
+lightyear_connection lib	host::tests::disconnect_cancels_pending_connection	ok
+lightyear_connection lib	network_target::tests::builders_use_compact_variants	ok
+lightyear_connection lib	network_target::tests::inverse_matches_membership	ok
+lightyear_connection lib	network_target::tests::operations_reuse_left_hand_list_capacity	ok
+lightyear_connection lib	network_target::tests::resolver_reuses_storage_and_filters_to_connected_clients	ok
+lightyear_connection lib	network_target::tests::set_operations_match_membership	ok
+lightyear_connection lib	network_target::tests::target_list_stores_four_clients_inline	ok
+lightyear_connection lib	network_target::tests::test_serde	ok
+lightyear_connection lib	network_topology::tests::connected_host_without_link_relationship_is_invalid	ok
+lightyear_connection lib	network_topology::tests::host_client_requires_a_connected_client_and_its_started_server	ok
+lightyear_connection lib	network_topology::tests::inactive_p2p_links_do_not_activate_or_conflict_with_conventional_topology	ok
+lightyear_connection lib	network_topology::tests::only_ready_client_and_server_entities_are_cached	ok
+lightyear_connection lib	network_topology::tests::p2p_mode_contains_only_connected_links_after_the_barrier	ok
+lightyear_connection lib	network_topology::tests::ready_p2p_and_conventional_roles_are_invalid	ok
+lightyear_connection lib	network_topology::tests::unchanged_invalidation_does_not_mark_networking_metadata_changed	ok
+lightyear_connection lib	network_topology::tests::unready_conventional_roles_do_not_conflict_with_p2p	ok
+lightyear_connection lib	network_topology::tests::unsupported_ready_role_combinations_are_invalid	ok
+lightyear_connection lib	server::tests::despawned_server_clears_peer_map	ok
+lightyear_connection lib	server::tests::server_mapping_is_cleared_when_stopped	ok
+lightyear_core doc	crates/core/core/src/frame_interpolation.rs - frame_interpolation::FrameInterpolate (line 13)	ignored
+lightyear_core doc	crates/core/core/src/frame_interpolation.rs - frame_interpolation::FrameInterpolationHistory (line 32)	ignored
+lightyear_core lib	buffer_pool::tests::changing_capacity_drops_retained_buffers	ok
+lightyear_core lib	buffer_pool::tests::oversized_complete_buffer_is_not_retained	ok
+lightyear_core lib	buffer_pool::tests::preallocation_and_retention_are_bounded	ok
+lightyear_core lib	buffer_pool::tests::split_tail_becomes_ready_after_frozen_payload_drop	ok
+lightyear_core lib	buffer_pool::tests::split_tail_becomes_ready_after_mutable_payload_drop	ok
+lightyear_core lib	confirmed_history::tests::add_unchanged_preserves_future_samples	ok
+lightyear_core lib	confirmed_history::tests::clear_until_tick_keeps_effective_state_when_all_entries_are_older	ok
+lightyear_core lib	confirmed_history::tests::clear_until_tick_materializes_unchanged_front	ok
+lightyear_core lib	confirmed_history::tests::explicit_different_value_after_unchanged_is_stored_explicitly	ok
+lightyear_core lib	confirmed_history::tests::explicit_insert_at_unchanged_tick_replaces_raw_marker	ok
+lightyear_core lib	confirmed_history::tests::explicit_same_value_after_unchanged_is_stored_as_unchanged	ok
+lightyear_core lib	confirmed_history::tests::get_state_before_excludes_the_requested_tick	ok
+lightyear_core lib	confirmed_history::tests::insert_supports_out_of_order_exact_samples	ok
+lightyear_core lib	confirmed_history::tests::out_of_order_insert_before_unchanged_anchor_preserves_effective_value	ok
+lightyear_core lib	confirmed_history::tests::out_of_order_insert_before_unchanged_tick_updates_effective_value	ok
+lightyear_core lib	confirmed_history::tests::out_of_order_same_value_is_stored_as_unchanged	ok
+lightyear_core lib	confirmed_history::tests::pop_materializes_unchanged_front	ok
+lightyear_core lib	confirmed_history::tests::push_unchanged_appends_newest_anchor	ok
+lightyear_core lib	confirmed_history::tests::unchanged_in_middle_tracks_late_preceding_insert	ok
+lightyear_core lib	history_buffer::tests::clear_until_tick_keeps_effective_state_anchor	ok
+lightyear_core lib	history_buffer::tests::test_add_remove_history	ok
+lightyear_core lib	history_buffer::tests::test_get	ok
+lightyear_core lib	history_buffer::tests::test_second_most_recent	ok
+lightyear_core lib	tick::tests::test_new_max_allows_any_tick_to_win	ok
+lightyear_core lib	tick::tests::test_shared_atomic_tick_minimum	ok
+lightyear_core lib	tick::tests::tick_uses_numeric_ordering_and_saturating_arithmetic	ok
+lightyear_core lib	time::tests::test_overstep_quantization_error	ok
+lightyear_core lib	time::tests::test_tick_conversion_roundtrip	ok
+lightyear_core lib	time::tests::test_tickdelta_accessors	ok
+lightyear_core lib	time::tests::test_tickdelta_conversion_roundtrip	ok
+lightyear_core lib	time::tests::test_tickdelta_multiplication	ok
+lightyear_core lib	time::tests::test_tickdelta_negation	ok
+lightyear_core lib	time::tests::test_tickdelta_signed_addition	ok
+lightyear_core lib	time::tests::test_tickdelta_subtraction	ok
+lightyear_core lib	time::tests::test_tickdelta_to_i32_rounds_to_nearest_tick	ok
+lightyear_core lib	time::tests::test_tickinstant_add_negative_tickdelta	ok
+lightyear_core lib	time::tests::test_tickinstant_add_positive_tickdelta	ok
+lightyear_core lib	time::tests::test_tickinstant_add_with_overstep_overflow	ok
+lightyear_core lib	time::tests::test_tickinstant_ordering	ok
+lightyear_core lib	time::tests::test_tickinstant_sub_negative_tickdelta	ok
+lightyear_core lib	time::tests::test_tickinstant_sub_positive_tickdelta	ok
+lightyear_core lib	time::tests::test_tickinstant_sub_tickinstant	ok
+lightyear_core lib	time::tests::test_tickinstant_sub_tickinstant_with_overstep_underflow	ok
+lightyear_core lib	time::tests::test_tickinstant_sub_with_overstep_underflow	ok
+lightyear_crossbeam doc	crates/io/crossbeam/src/lib.rs - (line 27)	ignored
+lightyear_crossbeam lib	tests::peer_disconnect_disconnects_raw_client	ok
+lightyear_crossbeam lib	tests::receive_after_peer_disconnect_unlinks_transport	ok
+lightyear_crossbeam lib	tests::round_trip_send_receive	ok
+lightyear_crossbeam lib	tests::send_after_peer_disconnect_unlinks_transport	ok
+lightyear_crossbeam lib	tests::send_with_bounded_channel_requeues_on_full	ok
+lightyear_crossbeam lib	tests::server_mirror_via_link_start_reaches_connected	ok
+lightyear_deterministic_replication lib	archetypes::tests::history_checksum_rejects_conflicting_query_on_disabled_partial_entity	ok
+lightyear_deterministic_replication lib	checksum::tests::local_checksum_waits_for_each_remote_peer	ok
+lightyear_deterministic_replication lib	checksum::tests::remote_checksum_waits_for_the_local_checksum	ok
+lightyear_deterministic_replication lib	prediction_window::tests::deterministic_session_without_remote_input_streams_does_not_wait	ok
+lightyear_deterministic_replication lib	prediction_window::tests::wait_uses_effective_rollback_depth_for_client_and_p2p	ok
+lightyear_frame_interpolation doc	crates/core/frame_interpolation/src/lib.rs - (line 25)	ignored
+lightyear_frame_interpolation doc	crates/core/frame_interpolation/src/lib.rs - FrameInterpolationPlugin (line 116)	ignored
+lightyear_frame_interpolation lib	archetypes::tests::frame_interpolation_rejects_conflicting_query_without_history_or_skip_marker	ok
+lightyear_frame_interpolation lib	archetypes::tests::frame_policies_use_only_resolution_relevant_component_presence	ok
+lightyear_frame_interpolation lib	unit_tests::disabled_winner_does_not_insert_lower_rule_frame_history	ok
+lightyear_frame_interpolation lib	unit_tests::frame_bundle_interpolation_leaves_members_at_rest_unmarked	ok
+lightyear_frame_interpolation lib	unit_tests::frame_bundle_interpolation_receives_fixed_timestep	ok
+lightyear_frame_interpolation lib	unit_tests::frame_bundle_interpolation_uses_tuple_rule	ok
+lightyear_frame_interpolation lib	unit_tests::frame_bundle_maintains_history_while_component_rule_applies_to_live_member	ok
+lightyear_frame_interpolation lib	unit_tests::frame_interpolation_reuses_history_only_interpolation_rule	ok
+lightyear_frame_interpolation lib	unit_tests::frame_interpolation_reuses_no_history_interpolation_rule	ok
+lightyear_frame_interpolation lib	unit_tests::frame_interpolation_supports_sparse_set_live_component	ok
+lightyear_frame_interpolation lib	unit_tests::frame_interpolation_updates_change_detection_for_table_and_sparse_set_components	ok
+lightyear_frame_interpolation lib	unit_tests::frame_interpolation_uses_filtered_rule_for_frame_interpolate_marker	ok
+lightyear_frame_interpolation lib	unit_tests::frame_plugin_rejects_late_rule_registration	ok
+lightyear_frame_interpolation lib	unit_tests::frame_update_initializes_all_histories_for_the_winning_rules	ok
+lightyear_frame_interpolation lib	unit_tests::frame_update_inserts_history_when_both_are_spawned	ok
+lightyear_frame_interpolation lib	unit_tests::frame_update_inserts_history_when_component_is_added	ok
+lightyear_frame_interpolation lib	unit_tests::frame_update_inserts_history_when_frame_interpolate_is_added	ok
+lightyear_inputs doc	crates/inputs/inputs/src/client.rs - client (line 17)	ok
+lightyear_inputs doc	crates/inputs/inputs/src/server.rs - server::authorize_controlled_targets (line 160)	ignored
+lightyear_inputs doc	crates/inputs/inputs/src/server.rs - server::authorize_controlled_targets (line 168)	ignored
+lightyear_inputs lib	client::tests::client_server_input_targets_still_allow_entities	ok
+lightyear_inputs lib	client::tests::input_history_depth_covers_prediction_rollback_window	ok
+lightyear_inputs lib	client::tests::input_route_uses_link_ownership_only_for_client_server	ok
+lightyear_inputs lib	client::tests::p2p_input_targets_are_scoped_to_the_sending_link	ok
+lightyear_inputs lib	client::tests::p2p_input_targets_use_prespawned_hashes	ok
+lightyear_inputs lib	client::tests::p2p_input_targets_without_hashes_are_skipped	ok
+lightyear_inputs lib	input_buffer::tests::test_clip_after	ok
+lightyear_inputs lib	input_buffer::tests::test_clip_after_edges	ok
+lightyear_inputs lib	input_buffer::tests::test_end_tick	ok
+lightyear_inputs lib	input_buffer::tests::test_get_last_and_get_last_with_tick	ok
+lightyear_inputs lib	input_buffer::tests::test_get_set_pop	ok
+lightyear_inputs lib	input_buffer::tests::test_get_vs_predict_past_buffer_end	ok
+lightyear_inputs lib	input_buffer::tests::test_len	ok
+lightyear_inputs lib	input_buffer::tests::test_long_hold_chain	ok
+lightyear_inputs lib	input_buffer::tests::test_pop_keeping_last_below_end	ok
+lightyear_inputs lib	input_buffer::tests::test_pop_out_of_range	ok
+lightyear_inputs lib	input_buffer::tests::test_pop_same_absent_in_gap	ok
+lightyear_inputs lib	input_buffer::tests::test_pop_with_absent	ok
+lightyear_inputs lib	input_buffer::tests::test_predict_applies_decay_per_tick	ok
+lightyear_inputs lib	input_buffer::tests::test_ring_eviction_drops_oldest	ok
+lightyear_inputs lib	input_buffer::tests::test_server_pop_pattern_preserves_predict_fallback	ok
+lightyear_inputs lib	input_buffer::tests::test_set_empty_and_get	ok
+lightyear_inputs lib	input_buffer::tests::test_set_raw_and_get	ok
+lightyear_inputs lib	input_buffer::tests::test_set_raw_gap_fill_and_below_start	ok
+lightyear_inputs lib	server::lookahead_tests::accepts_within_forward_bound	ok
+lightyear_inputs lib	server::lookahead_tests::accepts_within_past_bound	ok
+lightyear_inputs lib	server::lookahead_tests::rejects_beyond_forward_bound	ok
+lightyear_inputs lib	server::lookahead_tests::rejects_beyond_past_bound	ok
+lightyear_inputs lib	server::lookahead_tests::rejects_far_future_end_tick	ok
+lightyear_inputs lib	server::lookahead_tests::rejects_max_tick_as_far_future	ok
+lightyear_inputs_bei doc	crates/inputs/input_bei/src/plugin.rs - plugin::InputPlugin (line 43)	ignored
+lightyear_inputs_bei lib	input_message::tests::test_build_from_input_buffer_empty	ok
+lightyear_inputs_bei lib	input_message::tests::test_build_from_input_buffer_partial_overlap	ok
+lightyear_inputs_bei lib	input_message::tests::test_build_update_roundtrip	ok
+lightyear_inputs_bei lib	input_message::tests::test_create_message	ok
+lightyear_inputs_bei lib	input_message::tests::test_update_buffer_action_mismatch	ok
+lightyear_inputs_bei lib	input_message::tests::test_update_buffer_empty_buffer	ok
+lightyear_inputs_bei lib	input_message::tests::test_update_buffer_extends_left_and_right	ok
+lightyear_inputs_bei lib	input_message::tests::test_update_buffer_keeps_matching_overlap_before_previous_end	ok
+lightyear_inputs_bei lib	input_message::tests::test_update_buffer_keeps_received_overlap_before_last_remote_tick	ok
+lightyear_inputs_bei lib	input_message::tests::test_update_buffer_last_action_absent_new_action_present	ok
+lightyear_inputs_bei lib	input_message::tests::test_update_buffer_last_remote_tick_before_end_tick	ok
+lightyear_inputs_bei lib	input_message::tests::test_update_buffer_no_mismatch_same_action	ok
+lightyear_inputs_bei lib	setup::tests::controlled_context_added_later_unmocks_remote_action	ok
+lightyear_inputs_bei lib	setup::tests::controlled_remote_action_is_not_left_externally_mocked	ok
+lightyear_inputs_bei lib	setup::tests::remote_action_waits_for_context_before_mocking	ok
+lightyear_inputs_bei lib	setup::tests::uncontrolled_remote_action_is_externally_mocked	ok
+lightyear_inputs_native doc	crates/inputs/inputs_native/src/lib.rs - (line 16)	ok
+lightyear_inputs_native lib	input_message::tests::test_build_sequence_from_buffer	ok
+lightyear_inputs_native lib	input_message::tests::test_build_update_roundtrip	ok
+lightyear_inputs_native lib	input_message::tests::test_update_buffer_from_sequence	ok
+lightyear_inputs_native lib	input_message::tests::test_update_buffer_from_sequence_absent	ok
+lightyear_inputs_native lib	input_message::tests::test_update_buffer_from_sequence_clip_after	ok
+lightyear_inputs_native lib	input_message::tests::test_update_buffer_from_sequence_lower_start_tick	ok
+lightyear_inputs_native lib	input_message::tests::test_update_buffer_from_sequence_present	ok
+lightyear_inputs_native lib	input_message::tests::test_update_buffer_resolves_wire_runs	ok
+lightyear_inputs_native lib	input_message::tests::test_update_buffer_stale_message_keeps_frontier	ok
+lightyear_interpolation doc	crates/replication/interpolation/src/lib.rs - (line 110)	ignored
+lightyear_interpolation doc	crates/replication/interpolation/src/lib.rs - (line 213)	ignored
+lightyear_interpolation doc	crates/replication/interpolation/src/lib.rs - (line 25)	ignored
+lightyear_interpolation doc	crates/replication/interpolation/src/lib.rs - (line 250)	ignored
+lightyear_interpolation doc	crates/replication/interpolation/src/lib.rs - (line 48)	ignored
+lightyear_interpolation doc	crates/replication/interpolation/src/registry.rs - registry::AppInterpolationExt (line 600)	ignored
+lightyear_interpolation doc	crates/replication/interpolation/src/registry.rs - registry::AppInterpolationExt::interpolate_bundle_filtered_with (line 813)	ignored
+lightyear_interpolation doc	crates/replication/interpolation/src/registry.rs - registry::AppInterpolationExt::interpolate_bundle_with (line 760)	ignored
+lightyear_interpolation doc	crates/replication/interpolation/src/registry.rs - registry::AppInterpolationExt::interpolate_diff_with (line 869)	ignored
+lightyear_interpolation doc	crates/replication/interpolation/src/registry.rs - registry::AppInterpolationExt::interpolate_filtered_with (line 714)	ignored
+lightyear_interpolation doc	crates/replication/interpolation/src/registry.rs - registry::AppInterpolationExt::interpolate_with (line 671)	ignored
+lightyear_interpolation doc	crates/replication/interpolation/src/registry.rs - registry::InterpolationRegistry (line 135)	ignored
+lightyear_interpolation doc	crates/replication/interpolation/src/rules.rs - rules::InterpolationFns (line 225)	ignored
+lightyear_interpolation doc	crates/replication/interpolation/src/rules.rs - rules::InterpolationFns (line 241)	ignored
+lightyear_interpolation doc	crates/replication/interpolation/src/rules.rs - rules::InterpolationFns<C>::disabled (line 388)	ignored
+lightyear_interpolation doc	crates/replication/interpolation/src/rules.rs - rules::InterpolationFns<C>::history_only (line 318)	ignored
+lightyear_interpolation doc	crates/replication/interpolation/src/rules.rs - rules::InterpolationFns<C>::interpolate (line 277)	ignored
+lightyear_interpolation doc	crates/replication/interpolation/src/rules.rs - rules::InterpolationFns<C>::no_history (line 345)	ignored
+lightyear_interpolation doc	crates/replication/interpolation/src/rules.rs - rules::InterpolationFnsExt (line 453)	ignored
+lightyear_interpolation doc	crates/replication/interpolation/src/rules.rs - rules::InterpolationRuleConfig (line 165)	ignored
+lightyear_interpolation doc	crates/replication/interpolation/src/rules.rs - rules::InterpolationSampleContext (line 47)	ignored
+lightyear_interpolation doc	crates/replication/interpolation/src/rules/bundle.rs - rules::bundle::InterpolationBundle (line 45)	ignored
+lightyear_interpolation lib	archetypes::tests::interpolation_rejects_conflicting_history_query_without_live_value	ok
+lightyear_interpolation lib	archetypes::tests::policies_use_only_resolution_relevant_component_presence	ok
+lightyear_interpolation lib	despawn::tests::interpolated_despawn_waits_until_interpolation_tick_reaches_server_tick	ok
+lightyear_interpolation lib	despawn::tests::non_interpolated_despawn_is_immediate	ok
+lightyear_interpolation lib	interpolate::tests::app_linear_interpolate_registers_ease_rule	ok
+lightyear_interpolation lib	interpolate::tests::bundle_contextual_interpolation_receives_sample_delta	ok
+lightyear_interpolation lib	interpolate::tests::bundle_interpolation_inserts_tuple_interpolated_components	ok
+lightyear_interpolation lib	interpolate::tests::bundle_interpolation_supports_eight_component_tuple_api	ok
+lightyear_interpolation lib	interpolate::tests::bundle_interpolation_uses_tuple_interpolation_fn	ok
+lightyear_interpolation lib	interpolate::tests::bundle_maintains_history_while_component_rule_applies_after_member_removal	ok
+lightyear_interpolation lib	interpolate::tests::bundle_maintains_history_while_component_rule_applies_before_delayed_insert	ok
+lightyear_interpolation lib	interpolate::tests::bundle_rule_does_not_fall_back_when_one_owned_history_is_missing	ok
+lightyear_interpolation lib	interpolate::tests::component_reinsert_after_removal_waits_until_insert_tick	ok
+lightyear_interpolation lib	interpolate::tests::component_removal_waits_until_interpolation_tick_reaches_remove_tick	ok
+lightyear_interpolation lib	interpolate::tests::contextual_interpolation_receives_sample_delta	ok
+lightyear_interpolation lib	interpolate::tests::diff_history_waits_when_completed_tick_diff_is_pending	ok
+lightyear_interpolation lib	interpolate::tests::diff_history_without_receiver_does_not_remove_live_component	ok
+lightyear_interpolation lib	interpolate::tests::disabled_bundle_blocks_overlapping_component_rules	ok
+lightyear_interpolation lib	interpolate::tests::disabled_filtered_rule_blocks_broader_default_rule	ok
+lightyear_interpolation lib	interpolate::tests::earlier_non_apply_member_rule_suppresses_same_priority_bundle_apply	ok
+lightyear_interpolation lib	interpolate::tests::filtered_interpolation_rule_overrides_default_for_matching_archetype	ok
+lightyear_interpolation lib	interpolate::tests::larger_default_bundle_priority_suppresses_smaller_overlapping_bundle	ok
+lightyear_interpolation lib	interpolate::tests::missing_bundle_member_falls_back_to_standalone_component_rule	ok
+lightyear_interpolation lib	interpolate::tests::no_history_rule_can_win_when_only_confirmed_history_is_present	ok
+lightyear_interpolation lib	interpolate::tests::selected_history_only_rule_suppresses_default_apply	ok
+lightyear_interpolation lib	interpolate::tests::selected_no_history_rule_suppresses_default_history_and_apply	ok
+lightyear_interpolation lib	interpolate::tests::update_confirmed_history_advances_to_latest_empty_mutate_tick_when_idle	ok
+lightyear_interpolation lib	interpolate::tests::update_confirmed_history_diff_waits_for_older_pending_diff	ok
+lightyear_interpolation lib	interpolate::tests::update_confirmed_history_does_not_move_history_backwards	ok
+lightyear_interpolation lib	interpolate::tests::update_confirmed_history_inserts_and_interpolates_when_start_tick_is_reached	ok
+lightyear_interpolation lib	interpolate::tests::update_confirmed_history_keeps_bracketing_pair_during_loss_gap	ok
+lightyear_interpolation lib	interpolate::tests::update_confirmed_history_removes_component_until_start_tick	ok
+lightyear_interpolation lib	interpolate::tests::update_confirmed_history_waits_to_insert_component_until_start_tick	ok
+lightyear_interpolation lib	plugin::tests::test_interpolation_delay	ok
+lightyear_interpolation lib	registry::tests::add_interpolation_diff_with_applies_registered_sampler	ok
+lightyear_interpolation lib	registry::tests::bundle_rule_rejects_duplicate_component_types	ok
+lightyear_interpolation lib	registry::tests::chained_interpolate_diff_with_registers_frame_only_rule	ok
+lightyear_interpolation lib	registry::tests::chained_interpolate_with_context_registers_frame_only_rule	ok
+lightyear_interpolation lib	registry::tests::chained_interpolate_with_registers_frame_only_rule	ok
+lightyear_interpolation lib	registry::tests::diff_interpolation_buffers_newer_diff_until_older_base_arrives	ok
+lightyear_interpolation lib	registry::tests::finalized_registry_rejects_rule_registration	ok
+lightyear_interpolation lib	registry::tests::inserts_history_when_interpolated_added_after_component_is_already_replicated	ok
+lightyear_interpolation lib	registry::tests::marker_functions_can_precede_replication_component_registration	ok
+lightyear_interpolation lib	registry::tests::no_history_winner_does_not_initialize_lower_rule_history	ok
+lightyear_interpolation lib	registry::tests::resolved_rule_ownership_covers_live_and_history_presence_matrix	ok
+lightyear_interpolation lib	registry::tests::sample_clamps_to_newest_value_when_tick_is_past_end	ok
+lightyear_interpolation lib	registry::tests::sample_returns_start_value_with_single_keyframe	ok
+lightyear_interpolation lib	rules::bundle::tests::shared_present_history_bracket_cases	ok
+lightyear_interpolation lib	timeline::tests::paused_virtual_time_does_not_advance_interpolation_timeline	ok
+lightyear_interpolation lib	timeline::tests::synced_interpolation_timeline_checks_presentation_readiness	ok
+lightyear_link doc	crates/io/link/src/conditioner.rs - conditioner::LinkConditionerConfig (line 33)	ok
+lightyear_link lib	conditioner::tests::constructor_ladder_reduces_downward	ok
+lightyear_link lib	conditioner::tests::default_is_lossless	ok
+lightyear_link lib	conditioner::tests::fixed_loss_probability_is_state_independent	ok
+lightyear_link lib	conditioner::tests::gilbert_elliott_hits_target_mean_loss	ok
+lightyear_link lib	conditioner::tests::gilbert_hits_target_mean_loss	ok
+lightyear_link lib	conditioner::tests::simple_gilbert_hits_target_mean_loss	ok
+lightyear_link lib	endpoint::tests::endpoint_unlinked_triggers_unlink_for_child_links	ok
+lightyear_link lib	endpoint::tests::link_of_inherits_endpoint_conditioner	ok
+lightyear_link lib	mtu::tests::link_mtu_tracks_stable_minimum_and_current_value	ok
+lightyear_link lib	server::tests::server_is_an_endpoint	ok
+lightyear_link lib	tests::current_mtu_can_change_but_minimum_mtu_cannot	ok
+lightyear_link lib	tests::explicit_link_mtu_does_not_change_link_owned_latency_stats	ok
+lightyear_link lib	tests::immutable_receive_payload_copies_shared_allocation	ok
+lightyear_link lib	tests::immutable_receive_payload_reuses_unique_allocation	ok
+lightyear_link lib	tests::link_builder_configures_conditioner_and_mtu	ok
+lightyear_messages doc	crates/transport/messages/src/registry.rs - registry::MessageRegistry (line 202)	ok
+lightyear_messages doc	crates/transport/messages/src/registry.rs - registry::MessageRegistry (line 226)	ok
+lightyear_messages doc	crates/transport/messages/src/send.rs - send::MessageSender (line 38)	ok
+lightyear_messages lib	plugin::tests::direction_adds_senders_but_not_receivers	ok
+lightyear_messages lib	plugin::tests::disconnect_removes_message_and_event_receivers	ok
+lightyear_messages lib	plugin::tests::each_connection_uses_its_own_timeline	ok
+lightyear_messages lib	plugin::tests::host_client_drops_queued_messages_after_a_timeline_error	ok
+lightyear_messages lib	plugin::tests::host_client_lazily_adds_the_timeline_receiver	ok
+lightyear_messages lib	plugin::tests::host_client_message_uses_its_local_timeline	ok
+lightyear_messages lib	plugin::tests::host_client_timeline_event_waits_and_then_triggers	ok
+lightyear_messages lib	plugin::tests::lazy_timeline_receiver_releases_in_the_same_receive_phase	ok
+lightyear_messages lib	plugin::tests::ordinary_message_is_immediate_even_with_a_timeline_present	ok
+lightyear_messages lib	plugin::tests::remote_event_error_does_not_requeue_events	ok
+lightyear_messages lib	plugin::tests::test_clear	ok
+lightyear_messages lib	plugin::tests::test_send_receive	ok
+lightyear_messages lib	plugin::tests::timeline_channel_message_is_rejected_when_receiver_lacks_timeline	ok
+lightyear_messages lib	plugin::tests::timeline_event_waits_and_then_triggers	ok
+lightyear_messages lib	plugin::tests::timeline_message_waits_for_the_same_entity_timeline	ok
+lightyear_messages lib	receive::tests::each_timeline_has_its_own_pending_buffer	ok
+lightyear_messages lib	receive::tests::local_timeline_messages_are_immediately_ready	ok
+lightyear_messages lib	receive::tests::pending_timeline_messages_are_bounded_per_receiver	ok
+lightyear_messages lib	receive::tests::releases_messages_when_interpolation_tick_reaches_target	ok
+lightyear_messages lib	receive::tests::releases_same_tick_messages_in_receive_order	ok
+lightyear_messages lib	receive_event::tests::pending_timeline_events_are_bounded_per_timeline	ok
+lightyear_messages lib	registry::tests::message_and_trigger_registration_are_mutually_exclusive	ok
+lightyear_messages lib	registry::tests::test_custom_serde	ok
+lightyear_messages lib	registry::tests::test_entity_map	ok
+lightyear_messages lib	registry::tests::test_serde	ok
+lightyear_netcode doc	crates/connection/netcode/src/client.rs - client::Client (line 157)	ok
+lightyear_netcode doc	crates/connection/netcode/src/client.rs - client::Client::new (line 238)	ok
+lightyear_netcode doc	crates/connection/netcode/src/client.rs - client::Client<Ctx>::with_config (line 263)	ignored
+lightyear_netcode doc	crates/connection/netcode/src/client.rs - client::ClientConfig (line 27)	ok
+lightyear_netcode doc	crates/connection/netcode/src/crypto.rs - crypto::generate_key (line 33)	ok
+lightyear_netcode doc	crates/connection/netcode/src/crypto.rs - crypto::try_generate_key (line 50)	ok
+lightyear_netcode doc	crates/connection/netcode/src/server.rs - server::Server<Ctx>::token (line 1060)	ok
+lightyear_netcode doc	crates/connection/netcode/src/server.rs - server::Server<Ctx>::with_config (line 464)	ok
+lightyear_netcode doc	crates/connection/netcode/src/server.rs - server::ServerConfig (line 265)	ok
+lightyear_netcode doc	crates/connection/netcode/src/token.rs - token::ConnectToken (line 279)	ok
+lightyear_netcode lib	crypto::tests::buf_too_small	ok
+lightyear_netcode lib	crypto::tests::encrypt_decrypt_zero_sized_buf	ok
+lightyear_netcode lib	packet::tests::challenge_packet	ok
+lightyear_netcode lib	packet::tests::denied_packet	ok
+lightyear_netcode lib	packet::tests::denied_packet_custom_reason	ok
+lightyear_netcode lib	packet::tests::disconnect_packet	ok
+lightyear_netcode lib	packet::tests::keep_alive_packet	ok
+lightyear_netcode lib	packet::tests::packet_type_not_allowed_is_rejected	ok
+lightyear_netcode lib	packet::tests::packet_type_past_seven_is_rejected	ok
+lightyear_netcode lib	packet::tests::payload_packet	ok
+lightyear_netcode lib	packet::tests::request_packet	ok
+lightyear_netcode lib	packet::tests::sequence_length_outside_one_to_eight_bytes_is_rejected	ok
+lightyear_netcode lib	packet::tests::sequence_number_bytes_required	ok
+lightyear_netcode lib	replay::tests::replay_protection	ok
+lightyear_netcode lib	replay::tests::sequence_near_u64_max_does_not_overflow	ok
+lightyear_netcode lib	server::tests::connection_request_accepts_additional_expected_address	ok
+lightyear_netcode lib	server::tests::connection_request_accepts_ipv4_wildcard_and_loopback_for_each_other	ok
+lightyear_netcode lib	server::tests::connection_request_accepts_ipv6_wildcard_and_loopback_for_each_other	ok
+lightyear_netcode lib	server::tests::connection_request_accepts_match_later_in_token_address_list	ok
+lightyear_netcode lib	server::tests::connection_request_accepts_token_for_server_addr	ok
+lightyear_netcode lib	server::tests::connection_request_rejects_wildcard_and_loopback_with_different_ports	ok
+lightyear_netcode lib	server::tests::connection_request_rejects_wildcard_and_non_loopback	ok
+lightyear_netcode lib	server::tests::connection_request_requires_server_addr_in_token	ok
+lightyear_netcode lib	server::tests::connection_request_skips_address_check_without_server_addr	ok
+lightyear_netcode lib	server::tests::connection_request_validates_private_internal_addresses	ok
+lightyear_netcode lib	server::tests::connection_stores_user_data	ok
+lightyear_netcode lib	server::tests::on_connect_callback_receives_user_data	ok
+lightyear_netcode lib	server::tests::stopped_resets_netcode_runtime_state	ok
+lightyear_netcode lib	server_plugin::tests::max_clients_is_forwarded_to_the_server	ok
+lightyear_netcode lib	token::tests::connect_token_builder	ok
+lightyear_netcode lib	token::tests::connect_token_read_write	ok
+lightyear_netcode lib	token::tests::encrypt_decrypt_challenge_token	ok
+lightyear_netcode lib	token::tests::encrypt_decrypt_private_token	ok
+lightyear_p2p lib	lobby::tests::a_bootstrap_peer_is_dialed_before_anything_is_connected	ok
+lightyear_p2p lib	lobby::tests::a_connected_peer_is_never_forgotten	ok
+lightyear_p2p lib	lobby::tests::a_dial_context_travels_with_the_peer_that_announced_it	ok
+lightyear_p2p lib	lobby::tests::a_disconnected_inbound_member_waits_for_explicit_recovery	ok
+lightyear_p2p lib	lobby::tests::a_disconnected_member_can_reclaim_its_identity	ok
+lightyear_p2p lib	lobby::tests::a_failed_dial_is_not_retried_until_asked	ok
+lightyear_p2p lib	lobby::tests::a_foreign_peer_is_dialed_before_it_turns_out_to_be_foreign	ok
+lightyear_p2p lib	lobby::tests::a_joiner_adopts_the_first_lobby_it_hears	ok
+lightyear_p2p lib	lobby::tests::a_joiner_that_has_not_settled_is_accepted_by_a_pinned_lobby	ok
+lightyear_p2p lib	lobby::tests::a_linked_but_unconfirmed_peer_can_be_retried	ok
+lightyear_p2p lib	lobby::tests::a_lobby_without_an_id_accepts_every_peer	ok
+lightyear_p2p lib	lobby::tests::a_peer_in_another_lobby_is_excluded_and_not_advertised	ok
+lightyear_p2p lib	lobby::tests::a_peer_in_another_lobby_is_never_dialed_again	ok
+lightyear_p2p lib	lobby::tests::a_peer_learned_from_an_announce_is_dialed_once	ok
+lightyear_p2p lib	lobby::tests::a_peer_never_learns_or_dials_itself	ok
+lightyear_p2p lib	lobby::tests::a_peer_the_application_asked_for_is_dialed_whatever_the_ids_say	ok
+lightyear_p2p lib	lobby::tests::a_pinned_lobby_keeps_its_id_when_a_peer_disagrees	ok
+lightyear_p2p lib	lobby::tests::a_rename_keeps_a_context_the_named_peer_already_had	ok
+lightyear_p2p lib	lobby::tests::a_rename_moves_membership_and_dial_state_to_the_named_id	ok
+lightyear_p2p lib	lobby::tests::accepted_identity_rekeys_lookup_once_and_preserves_wanted_context	ok
+lightyear_p2p lib	lobby::tests::an_adopting_lobby_settles_once	ok
+lightyear_p2p lib	lobby::tests::an_announce_does_not_clear_connectivity	ok
+lightyear_p2p lib	lobby::tests::an_announce_hop_passes_along_how_to_reach_the_peer_it_introduces	ok
+lightyear_p2p lib	lobby::tests::an_announce_never_replaces_a_known_peer_with_a_worse_state	ok
+lightyear_p2p lib	lobby::tests::an_empty_context_never_replaces_one_we_already_have	ok
+lightyear_p2p lib	lobby::tests::an_obsolete_link_disconnect_does_not_disconnect_its_replacement	ok
+lightyear_p2p lib	lobby::tests::an_oversized_context_is_discarded_rather_than_truncated	ok
+lightyear_p2p lib	lobby::tests::colliding_announces_in_one_frame_reserve_one_identity	ok
+lightyear_p2p lib	lobby::tests::competing_link_cannot_poison_member_foreign_or_pending_identity	ok
+lightyear_p2p lib	lobby::tests::connectivity_is_reported_separately_from_membership	ok
+lightyear_p2p lib	lobby::tests::forgetting_a_peer_also_forgets_its_dial	ok
+lightyear_p2p lib	lobby::tests::forgetting_drops_peers_that_are_gone	ok
+lightyear_p2p lib	lobby::tests::forgetting_is_effective_for_the_other_peers	ok
+lightyear_p2p lib	lobby::tests::losing_a_link_does_not_warrant_an_announce	ok
+lightyear_p2p lib	lobby::tests::only_real_changes_make_the_lobby_dirty	ok
+lightyear_p2p lib	lobby::tests::retry_bypasses_the_tie_break_even_after_an_automatic_dial	ok
+lightyear_p2p lib	lobby::tests::retry_ignores_a_peer_we_are_already_connected_to	ok
+lightyear_p2p lib	lobby::tests::stable_transport_identities_cannot_be_rewritten_by_an_announce	ok
+lightyear_p2p lib	lobby::tests::the_announce_lists_members_and_pending_peers_only	ok
+lightyear_p2p lib	lobby::tests::the_local_peer_is_never_learned_or_dialed	ok
+lightyear_p2p lib	lobby::tests::the_lower_id_dials_a_peer_learned_second_hand	ok
+lightyear_p2p lib	lobby::tests::the_roster_is_sorted_so_slots_agree_without_coordination	ok
+lightyear_p2p lib	lobby::tests::the_tie_break_leaves_a_skipped_peer_retryable	ok
+lightyear_p2p lib	session::tests::a_different_roster_fails_the_barrier	ok
+lightyear_p2p lib	session::tests::a_start_attempt_times_out	ok
+lightyear_p2p lib	session::tests::ready_peers_agree_on_the_latest_tick	ok
+lightyear_p2p lib	session::tests::roster_hash_is_independent_of_link_order	ok
+lightyear_p2p lib	session::tests::start_freezes_inactive_links_and_ignores_links_declared_later	ok
+lightyear_p2p lib	session::tests::stop_can_unlink_every_declared_p2p_link	ok
+lightyear_p2p lib	session::tests::stop_keeps_links_and_emits_stopped	ok
+lightyear_prediction doc	crates/replication/prediction/src/registry.rs - registry::PredictedComponentRegistration (line 869)	ignored
+lightyear_prediction doc	crates/replication/prediction/src/switch.rs - switch (line 12)	ignored
+lightyear_prediction doc	crates/replication/prediction/src/switch.rs - switch::TimelineSwitch (line 128)	ignored
+lightyear_prediction lib	archetypes::tests::rollback_rejects_components_registered_after_system_initialization	ok
+lightyear_prediction lib	archetypes::tests::rollback_rejects_conflicting_history_query_without_prediction_marker_or_confirmed_history	ok
+lightyear_prediction lib	correction::tests::a_blend_first_frame_gives_up_part_of_the_gap	ok
+lightyear_prediction lib	correction::tests::correction_cache_picks_up_archetypes_created_later	ok
+lightyear_prediction lib	correction::tests::correction_policy_can_run_a_bounded_curve	ok
+lightyear_prediction lib	correction::tests::correction_registration_adds_frame_interpolation_setup	ok
+lightyear_prediction lib	correction::tests::correction_rejects_access_registered_after_system_initialization	ok
+lightyear_prediction lib	correction::tests::correction_rejects_conflicting_query_without_existing_correction_or_blend	ok
+lightyear_prediction lib	correction::tests::correction_rejects_prior_conflicting_query	ok
+lightyear_prediction lib	correction::tests::creation_discards_a_saved_value_nobody_is_waiting_for	ok
+lightyear_prediction lib	correction::tests::entity_correction_policy_overrides_global	ok
+lightyear_prediction lib	correction::tests::post_rollback_correction_skips_capture_without_live_value	ok
+lightyear_prediction lib	correction::tests::repairs_frame_history_without_visual_correction	ok
+lightyear_prediction lib	correction::tests::repairs_sparse_set_frame_history	ok
+lightyear_prediction lib	correction::tests::visual_correction_marks_component_changed	ok
+lightyear_prediction lib	manager::tests::confirmed_tick_advancement_uses_last_processed_confirmed_tick	ok
+lightyear_prediction lib	manager::tests::effective_max_rollback_ticks_respects_prediction_limit	ok
+lightyear_prediction lib	manager::tests::last_confirmed_input_default_starts_unset	ok
+lightyear_prediction lib	manager::tests::server_mutate_last_tick_can_be_newer_than_latest_complete_tick	ok
+lightyear_prediction lib	plugin::tests::prediction_manager_inserted_after_plugin_preserves_global_input_frontier	ok
+lightyear_prediction lib	plugin::tests::prediction_manager_inserted_before_plugin_initializes_global_input_frontier	ok
+lightyear_prediction lib	plugin::tests::prediction_pipeline_excludes_authoritative_topologies	ok
+lightyear_prediction lib	plugin::tests::prespawn_state_is_application_global	ok
+lightyear_prediction lib	plugin::tests::snap_to_confirmed_set_only_runs_during_rollback	ok
+lightyear_prediction lib	predicted_history::tests::confirmed_history_is_not_pruned_past_the_latest_completed_checkpoint	ok
+lightyear_prediction lib	predicted_history::tests::diff_receiver_pruning_keeps_margin_before_last_processed_confirmed_tick	ok
+lightyear_prediction lib	predicted_history::tests::histories_clear_when_a_client_connects	ok
+lightyear_prediction lib	predicted_history::tests::prediction_history_is_not_recorded_until_timeline_sync	ok
+lightyear_prediction lib	predicted_history::tests::prediction_history_is_pruned_to_effective_rollback_horizon	ok
+lightyear_prediction lib	predicted_history::tests::snap_to_confirmed_matches_typed_query_behavior	ok
+lightyear_prediction lib	predicted_history::tests::test_clear_after_tick_removes_newer_predictions	ok
+lightyear_prediction lib	registry::tests::component_builder_confirmed_write_registers_prediction_metadata	ok
+lightyear_prediction lib	registry::tests::component_builder_local_rollback_supports_non_sync_component	ok
+lightyear_prediction lib	registry::tests::deterministic_hash_does_not_prune_prediction_history	ok
+lightyear_prediction lib	registry::tests::deterministic_hash_reports_missing_prediction_history_value	ok
+lightyear_prediction lib	registry::tests::diff_prediction_buffers_newer_diff_until_older_base_arrives	ok
+lightyear_prediction lib	registry::tests::interpolated_builder_can_add_prediction	ok
+lightyear_prediction lib	registry::tests::local_rollback_builder_registers_non_networked_rollback	ok
+lightyear_prediction lib	registry::tests::marker_plugin_does_not_enable_prediction	ok
+lightyear_prediction lib	registry::tests::predict_builder_enables_prediction_before_rollback_condition	ok
+lightyear_prediction lib	registry::tests::predicted_builder_can_add_custom_interpolation	ok
+lightyear_prediction lib	registry::tests::resource_builder_local_rollback_adds_history_to_late_resource	ok
+lightyear_prediction lib	registry::tests::resource_builder_local_rollback_backfills_existing_resource_history	ok
+lightyear_prediction lib	rollback::tests::p2p_session_lifecycle_updates_input_rollback_floor	ok
+lightyear_prediction lib	rollback::tests::test_predicted_component_initial_rollback	ok
+lightyear_prediction lib	rollback::tests::test_rollback_preserves_pre_target_history_for_deeper_rollback	ok
+lightyear_prediction lib	rollback::tests::test_rollback_restore_skips_an_equal_value	ok
+lightyear_prediction lib	rollback::tests::test_rollback_seeds_from_oldest_confirmed_when_target_predates_history	ok
+lightyear_prediction lib	switch::tests::blend_error_decays_on_the_window_curve	ok
+lightyear_prediction lib	switch::tests::blend_records_one_jump_and_decays_it	ok
+lightyear_prediction lib	switch::tests::blend_waits_for_a_component_the_destination_has_not_presented	ok
+lightyear_prediction lib	switch::tests::consumed_request_does_not_replay	ok
+lightyear_prediction lib	switch::tests::contradictory_requests_in_one_frame_keep_the_last_insert	ok
+lightyear_prediction lib	switch::tests::default_flips_the_entity_to_the_other_timeline	ok
+lightyear_prediction lib	switch::tests::ease_remaining_bookends_and_monotonic	ok
+lightyear_prediction lib	switch::tests::expired_switch_window_clears_state_of_missing_component	ok
+lightyear_prediction lib	switch::tests::exponential_ease_matches_the_correction_policy	ok
+lightyear_prediction lib	switch::tests::forced_rollback_captures_the_value_a_switch_blends_from	ok
+lightyear_prediction lib	switch::tests::forced_rollback_is_requested_only_for_to_predicted_with_a_scanned_tick	ok
+lightyear_prediction lib	switch::tests::forced_rollback_that_finds_no_state_can_still_blend	ok
+lightyear_prediction lib	switch::tests::invalid_requests_are_dropped	ok
+lightyear_prediction lib	switch::tests::prepare_skips_visual_capture_on_interpolated	ok
+lightyear_prediction lib	switch::tests::requests_arriving_while_a_switch_is_committed_are_dropped	ok
+lightyear_prediction lib	switch::tests::rollback_during_a_to_predicted_blend_updates_the_correction	ok
+lightyear_prediction lib	switch::tests::settings_resolve_default_and_override	ok
+lightyear_prediction lib	switch::tests::snap_duration_flips_without_blend_state	ok
+lightyear_prediction lib	switch::tests::switch_drops_the_frame_history_in_both_directions	ok
+lightyear_prediction lib	switch::tests::switch_takes_over_an_in_flight_correction	ok
+lightyear_prediction lib	switch::tests::switch_to_interpolated_saves_one_value_per_corrected_type	ok
+lightyear_prediction lib	switch::tests::switch_to_interpolated_swaps_markers_and_saves_visual	ok
+lightyear_prediction lib	switch::tests::switch_to_interpolated_while_a_correction_is_in_progress	ok
+lightyear_prediction lib	switch::tests::switch_to_predicted_swaps_markers_and_saves_visual	ok
+lightyear_prediction lib	switch::tests::to_predicted_without_a_rollback_has_nothing_to_blend_from	ok
+lightyear_prediction lib	switch::tests::window_curve_never_outpaces_the_correction_policy	ok
+lightyear_raw_connection lib	client::tests::raw_client_connects_when_local_addr_is_added_after_linked	ok
+lightyear_raw_connection lib	client::tests::raw_client_preserves_preconfigured_peer_ids	ok
+lightyear_raw_connection lib	server::tests::raw_server_link_connects_when_peer_addr_is_added_after_linked	ok
+lightyear_raw_connection lib	server::tests::raw_server_link_preserves_preconfigured_remote_id	ok
+lightyear_raw_connection lib	server::tests::stopping_raw_server_tolerates_already_despawned_client	ok
+lightyear_replication doc	crates/replication/replication/src/deferred_entity.rs - deferred_entity::DeferredEntityCommands (line 21)	ok
+lightyear_replication doc	crates/replication/replication/src/lib.rs - (line 14)	ignored
+lightyear_replication doc	crates/replication/replication/src/prespawn.rs - prespawn::PreSpawned (line 189)	ok
+lightyear_replication doc	crates/replication/replication/src/registry/mod.rs - registry::ComponentRegistry (line 141)	ignored
+lightyear_replication doc	crates/replication/replication/src/registry/mod.rs - registry::ComponentRegistry (line 63)	ignored
+lightyear_replication doc	crates/replication/replication/src/registry/mod.rs - registry::ComponentRegistry (line 90)	ok
+lightyear_replication doc	crates/replication/replication/src/registry/replication.rs - registry::replication::AppComponentExt::component (line 20)	ignored
+lightyear_replication doc	crates/replication/replication/src/send.rs - send::Replicate (line 142)	ok
+lightyear_replication doc	crates/replication/replication/src/send.rs - send::ReplicationSender (line 121)	ignored
+lightyear_replication doc	crates/replication/replication/src/send.rs - send::prediction::PredictionTarget (line 329)	ignored
+lightyear_replication doc	crates/replication/replication/src/visibility/immediate.rs - visibility::immediate (line 43)	ok
+lightyear_replication doc	crates/replication/replication/src/visibility/immediate.rs - visibility::immediate::VisibilityExt (line 140)	ignored
+lightyear_replication doc	crates/replication/replication/src/visibility/mod.rs - visibility (line 10)	ignored
+lightyear_replication doc	crates/replication/replication/src/visibility/room.rs - visibility::room (line 21)	ok
+lightyear_replication lib	checkpoint::tests::authoritative_tick_userdata_roundtrips	ok
+lightyear_replication lib	checkpoint::tests::checkpoint_map_clear_resets_confirmed_checkpoint_cache	ok
+lightyear_replication lib	checkpoint::tests::checkpoint_map_finds_latest_completed_tick_before_limit	ok
+lightyear_replication lib	checkpoint::tests::checkpoint_map_ignores_mapped_but_incomplete_ticks	ok
+lightyear_replication lib	checkpoint::tests::checkpoint_map_missing_confirmed_tick_does_not_update_cache	ok
+lightyear_replication lib	checkpoint::tests::checkpoint_map_prefers_newest_replicon_tick_for_same_lightyear_tick	ok
+lightyear_replication lib	checkpoint::tests::checkpoint_map_prunes_old_entries	ok
+lightyear_replication lib	checkpoint::tests::checkpoint_map_records_latest_confirmed_checkpoint	ok
+lightyear_replication lib	checkpoint::tests::invalid_authoritative_tick_userdata_is_rejected	ok
+lightyear_replication lib	diff_history::tests::buffers_diff_range_until_base_state_is_available	ok
+lightyear_replication lib	diff_history::tests::ignores_diff_range_at_or_before_retained_base_cursor	ok
+lightyear_replication lib	diff_history::tests::newer_overlapping_range_supersedes_older_pending_range	ok
+lightyear_replication lib	diff_history::tests::older_diff_range_materializes_buffered_newer_range	ok
+lightyear_replication lib	diff_history::tests::older_pending_diff_blocks_later_unchanged_anchor_until_materialized	ok
+lightyear_replication lib	diff_history::tests::overlapping_diff_range_is_trimmed_to_retained_base	ok
+lightyear_replication lib	diff_history::tests::pending_diff_range_blocks_receiver_cleanup_until_materialized	ok
+lightyear_replication lib	diff_history::tests::pruning_older_than_retained_base_is_noop	ok
+lightyear_replication lib	diff_history::tests::pruning_promotes_processed_tick_to_retained_base	ok
+lightyear_replication lib	diff_history::tests::queue_diff_handles_wrapped_diff_indexes	ok
+lightyear_replication lib	hierarchy::tests::late_added_root_target_reaches_existing_members	ok
+lightyear_replication lib	hierarchy::tests::manual_overwrite_of_clone_unmarks_and_survives_switch	ok
+lightyear_replication lib	hierarchy::tests::propagate_replicate_like_replication_marker_added	ok
+lightyear_replication lib	hierarchy::tests::propagate_replicate_like_to_all_children	ok
+lightyear_replication lib	hierarchy::tests::removed_clone_reinherits_on_root_switch	ok
+lightyear_replication lib	hierarchy::tests::reparent_refreshes_cloned_replicate_but_keeps_override	ok
+lightyear_replication lib	hierarchy::tests::reparent_refreshes_marked_prediction_targets	ok
+lightyear_replication lib	hierarchy::tests::replication_configs_are_immutable	ok
+lightyear_replication lib	hierarchy::tests::root_interpolation_target_lifecycle_propagates	ok
+lightyear_replication lib	hierarchy::tests::root_prediction_target_lifecycle_propagates	ok
+lightyear_replication lib	hierarchy::tests::root_replicate_switch_propagates_to_cloned_members	ok
+lightyear_replication lib	prespawn::tests::conventional_client_prespawns_are_lifecycle_tracked	ok
+lightyear_replication lib	prespawn::tests::p2p_stable_input_targets_are_not_lifecycle_tracked	ok
+lightyear_replication lib	registry::replication::tests::component_can_be_used_after_custom_direct_replicon_registration	ok
+lightyear_replication lib	registry::replication::tests::component_can_be_used_after_direct_replicon_registration	ok
+lightyear_replication lib	registry::replication::tests::component_registers_lightyear_metadata_without_replicon_rule	ok
+lightyear_replication lib	send::tests::elapsed_interval_on_no_fixed_frame_sends_on_next_fixed_frame	ok
+lightyear_replication lib	send::tests::multiple_fixed_ticks_trigger_single_replication_tick_after_fixed_loop	ok
+lightyear_replication lib	send::tests::unchanged_timeline_does_not_trigger_send	ok
+lightyear_replication lib	server::tests::connected_client_max_size_uses_link_minimum_mtu	ok
+lightyear_replication lib	server::tests::despawned_started_entity_transitions_server_state_to_stopped	ok
+lightyear_replication lib	server::tests::started_and_despawned_in_same_flush_remains_stopped	ok
+lightyear_replication lib	server::tests::started_lifecycle_transitions_server_state	ok
+lightyear_replication lib	visibility::immediate::tests::direct_member_write_overrides_and_sticks	ok
+lightyear_replication lib	visibility::immediate::tests::direct_root_write_does_not_mark	ok
+lightyear_replication lib	visibility::immediate::tests::late_joiners_inherit_unless_marked	ok
+lightyear_replication lib	visibility::immediate::tests::overridden_child_replicates_while_root_hidden	ok
+lightyear_replication lib	visibility::immediate::tests::reparent_adopts_new_root_state	ok
+lightyear_replication lib	visibility::immediate::tests::visibility_propagates_to_members	ok
+lightyear_replication lib	visibility::room::tests::member_removal_while_root_has_rooms_is_an_override	ok
+lightyear_replication lib	visibility::room::tests::members_mirror_root_rooms_on_attach	ok
+lightyear_replication lib	visibility::room::tests::members_with_explicit_rooms_keep_override	ok
+lightyear_replication lib	visibility::room::tests::new_client_backfill_evaluates_preexisting_room_entities	ok
+lightyear_replication lib	visibility::room::tests::removing_override_reinherits_root_rooms	ok
+lightyear_replication lib	visibility::room::tests::reparent_reconciles_stale_mirrors_but_keeps_overrides	ok
+lightyear_replication lib	visibility::room::tests::room_allocator_returns_distinct_monotonic_ids	ok
+lightyear_replication lib	visibility::room::tests::room_plugin_registers_allocator_resource	ok
+lightyear_replication lib	visibility::room::tests::rooms_add_remove_and_iterate_memberships	ok
+lightyear_replication lib	visibility::room::tests::rooms_visibility_filter_requires_shared_room	ok
+lightyear_replication lib	visibility::room::tests::rooms_visibility_is_lost_when_last_shared_room_is_removed	ok
+lightyear_replication lib	visibility::room::tests::rooms_visibility_survives_client_move_when_entity_is_in_both_rooms	ok
+lightyear_replication lib	visibility::room::tests::rooms_visibility_survives_entity_move_when_client_is_in_both_rooms	ok
+lightyear_replication lib	visibility::room::tests::rooms_visibility_tracks_client_and_entity_room_moves	ok
+lightyear_replication lib	visibility::room::tests::root_changes_reach_plain_members_but_not_overrides	ok
+lightyear_replication lib	visibility::room::tests::root_removal_drops_mirrors_but_keeps_overrides	ok
+lightyear_replication tests/checkpoint.rs	authoritative_tick_userdata_roundtrips	ok
+lightyear_replication tests/checkpoint.rs	checkpoint_map_prunes_old_entries	ok
+lightyear_replication tests/checkpoint.rs	invalid_authoritative_tick_userdata_is_rejected	ok
+lightyear_serde lib	entity_map::tests::test_entity_serde_first_generation	ok
+lightyear_serde lib	entity_map::tests::test_entity_serde_mapped_first_generation	ok
+lightyear_serde lib	entity_map::tests::test_entity_serde_mapped_non_first_generation	ok
+lightyear_serde lib	entity_map::tests::test_entity_serde_non_first_generation	ok
+lightyear_serde lib	entity_map::tests::test_receive_view_prefers_shared_over_local	ok
+lightyear_serde lib	entity_map::tests::test_receive_view_unmarks_premapped_and_placeholders_misses	ok
+lightyear_serde lib	entity_map::tests::test_send_view_marks_hits_and_passes_through_misses	ok
+lightyear_serde lib	entity_map::tests::test_send_view_prefers_shared_over_local	ok
+lightyear_serde lib	entity_map::tests::test_send_view_shared_miss_falls_back_to_local	ok
+lightyear_serde lib	postcard_utils::tests::reuses_writer_and_advances_reader	ok
+lightyear_serde lib	reader::tests::test_read_integer	ok
+lightyear_serde lib	reader::tests::test_read_varint_without_seek	ok
+lightyear_serde lib	tests::smallvec_uses_vec_wire_format	ok
+lightyear_serde lib	tests::test_deserialize_truncated_bytes_returns_error	ok
+lightyear_serde lib	tests::test_serialize_bytes	ok
+lightyear_serde lib	tests::test_serialize_entity	ok
+lightyear_serde lib	tests::test_serialize_map	ok
+lightyear_serde lib	tests::test_serialize_vec	ok
+lightyear_serde lib	varint::tests::test_varint_len_1	ok
+lightyear_serde lib	varint::tests::test_varint_len_2	ok
+lightyear_serde lib	varint::tests::test_varint_len_4	ok
+lightyear_serde lib	varint::tests::test_varint_len_8	ok
+lightyear_sync doc	crates/core/sync/src/timeline/remote.rs - timeline::remote::RemoteTimeline::last_received_tick (line 83)	ok
+lightyear_sync lib	client::tests::test_advance_remote	ok
+lightyear_sync lib	ping::estimator::tests::test_ewma_first_sample	ok
+lightyear_sync lib	ping::estimator::tests::test_ewma_multiple_samples_stable	ok
+lightyear_sync lib	ping::estimator::tests::test_ewma_rtt_estimator_initialization	ok
+lightyear_sync lib	ping::plugin::tests::connecting_restores_ping_receivers	ok
+lightyear_sync lib	ping::plugin::tests::ping_rtt_follows_manual_real_time	ok
+lightyear_sync lib	ping::plugin::tests::traffic_packet_ack_bursts_do_not_update_ping_rtt	ok
+lightyear_sync lib	timeline::input::tests::input_delay_still_offsets_local_timeline_objective	ok
+lightyear_sync lib	timeline::input::tests::local_timeline_objective_preserves_margin_after_sync_deadband	ok
+lightyear_sync lib	timeline::input::tests::p2p_candidate_input_delay_uses_maximum_across_links	ok
+lightyear_sync lib	timeline::input::tests::prediction_window_wait_uses_hysteresis	ok
+lightyear_sync lib	timeline::input::tests::sync_objective_keeps_sent_input_tick_ahead_under_worst_case_drift	ok
+lightyear_sync lib	timeline::input::tests::synced_local_timeline_checks_local_sync_readiness	ok
+lightyear_sync lib	timeline::input::tests::test_input_delay_config	ok
+lightyear_sync lib	timeline::input::tests::zero_prediction_window_can_bootstrap_then_wait_for_future_input	ok
+lightyear_sync lib	timeline::sync::tests::prediction_window_wait_also_pauses_during_p2p_candidate_sync	ok
+lightyear_sync lib	timeline::sync::tests::prediction_window_wait_stops_bevy_fixed_schedules	ok
+lightyear_sync lib	timeline::sync::tests::resource_pipeline_initializes_then_paces_from_the_worst_p2p_lead	ok
+lightyear_tools lib	debug::tracing_layer::tests::lightyear_layer_writes_promoted_fields_and_filters_other_targets	ok
+lightyear_tools src/bin/lightyear-debug.rs	tests::component_join_sql_pivots_requested_sources	ok
+lightyear_tools src/bin/lightyear-debug.rs	tests::ingest_sql_tags_each_file_with_source_log	ok
+lightyear_tools src/bin/lightyear-debug.rs	tests::input_join_sql_pivots_sources_and_classifies_flows	ok
+lightyear_tools src/bin/lightyear-debug.rs	tests::merged_events_sql_uses_source_qualified_frame_and_tick_filters	ok
+lightyear_tools src/bin/lightyear-debug.rs	tests::tick_state_sql_extracts_input_and_component_state	ok
+lightyear_tools src/bin/lightyear-debug.rs	tests::tick_view_sql_groups_per_source_with_category_filters	ok
+lightyear_transport doc	crates/transport/transport/src/channel/registry.rs - channel::registry::ChannelRegistry (line 74)	ok
+lightyear_transport lib	channel::builder::protocol_tests::delivery_timeline_changes_channel_protocol_hash	ok
+lightyear_transport lib	channel::builder::tests::bandwidth_limiter_uses_compressed_packet_size_after_packing	ok
+lightyear_transport lib	channel::builder::tests::compressed_fragmented_message_round_trips_through_sender_packet_builder_and_receiver	ok
+lightyear_transport lib	channel::builder::transport_tests::fragment_size_is_initialized_once_from_link_minimum_mtu	ok
+lightyear_transport lib	channel::builder::transport_tests::message_limits_reach_the_receiving_channels	ok
+lightyear_transport lib	channel::builder::transport_tests::message_limits_that_conflict_are_refused	ok
+lightyear_transport lib	channel::builder::transport_tests::packet_nack_settings_are_configurable_and_survive_reset	ok
+lightyear_transport lib	channel::fragments::ack::tests::reused_message_id_starts_with_a_fresh_tracker	ok
+lightyear_transport lib	channel::fragments::ack::tests::test_cleanup	ok
+lightyear_transport lib	channel::fragments::ack::tests::test_receive_fragments	ok
+lightyear_transport lib	channel::fragments::receive::tests::a_completed_message_releases_its_room	ok
+lightyear_transport lib	channel::fragments::receive::tests::a_discarded_message_releases_its_room	ok
+lightyear_transport lib	channel::fragments::receive::tests::compressed_fragments_are_decompressed_after_reassembly	ok
+lightyear_transport lib	channel::fragments::receive::tests::fragmented_message_limit_is_configurable	ok
+lightyear_transport lib	channel::fragments::receive::tests::huge_declared_fragment_count_is_rejected_before_allocating	ok
+lightyear_transport lib	channel::fragments::receive::tests::reassembles_out_of_order_fragments_with_non_default_size	ok
+lightyear_transport lib	channel::fragments::receive::tests::test_receiver	ok
+lightyear_transport lib	channel::fragments::receive::tests::unfinished_fragmented_messages_are_capped_per_receiver	ok
+lightyear_transport lib	channel::fragments::send::tests::test_build_fragments	ok
+lightyear_transport lib	channel::receive::tests::every_channel_mode_constructs_one_channel_receive	ok
+lightyear_transport lib	channel::receive::tests::ordered_reliable_buffers_across_message_id_rollover	ok
+lightyear_transport lib	channel::receive::tests::ordered_reliable_caps_the_bytes_it_holds_ahead	ok
+lightyear_transport lib	channel::receive::tests::ordered_reliable_waits_for_the_missing_sequence	ok
+lightyear_transport lib	channel::receive::tests::sequenced_channels_release_the_room_of_messages_overtaken_by_a_newer_one	ok
+lightyear_transport lib	channel::receive::tests::sequenced_reliable_accepts_the_newest_message_across_message_id_rollover	ok
+lightyear_transport lib	channel::receive::tests::sequenced_reliable_does_not_redeliver_after_drain	ok
+lightyear_transport lib	channel::receive::tests::sequenced_reliable_exposes_only_the_newest_buffered_message	ok
+lightyear_transport lib	channel::receive::tests::sequenced_unreliable_rejects_messages_older_than_the_latest_seen	ok
+lightyear_transport lib	channel::receive::tests::sequenced_unreliable_replaces_buffered_messages_and_rejects_duplicates	ok
+lightyear_transport lib	channel::receive::tests::unordered_reliable_advances_across_messages_received_out_of_order	ok
+lightyear_transport lib	channel::receive::tests::unordered_reliable_advances_and_deduplicates_across_message_id_rollover	ok
+lightyear_transport lib	channel::receive::tests::unordered_unreliable_modes_do_not_expose_message_ids	ok
+lightyear_transport lib	channel::send::tests::bandwidth_limit_does_not_discard_before_send_frequency	ok
+lightyear_transport lib	channel::send::tests::discard_policy_finishes_started_fragmented_messages	ok
+lightyear_transport lib	channel::send::tests::discard_policy_only_applies_after_bandwidth_limiting	ok
+lightyear_transport lib	channel::send::tests::discarding_wholly_unsent_fragments_clears_ack_tracking	ok
+lightyear_transport lib	channel::send::tests::every_channel_mode_constructs_one_channel_send	ok
+lightyear_transport lib	channel::send::tests::every_reliable_mode_retries_after_the_rtt_delay_and_stops_after_ack	ok
+lightyear_transport lib	channel::send::tests::message_id_policy_is_derived_from_delivery_mode	ok
+lightyear_transport lib	channel::send::tests::reliable_channel_retains_locally_unadmitted_messages	ok
+lightyear_transport lib	channel::send::tests::reliable_fragment_ack_reports_completion_once_and_clears_retries	ok
+lightyear_transport lib	channel::send::tests::unreliable_candidates_remain_pending_until_commit	ok
+lightyear_transport lib	channel::send::tests::unreliable_channel_can_discard_locally_unadmitted_messages	ok
+lightyear_transport lib	channel::send::tests::unreliable_fragment_ack_completion_is_channel_owned_and_idempotent	ok
+lightyear_transport lib	channel::send::tests::unreliable_fragment_nack_clears_tracker_before_message_id_reuse	ok
+lightyear_transport lib	channel::send::tests::unreliable_fragment_nack_discards_completion_state	ok
+lightyear_transport lib	channel::send_reliable::tests::pending_send_order_and_lookup_survive_message_id_rollover	ok
+lightyear_transport lib	packet::compression::tests::disabled_compression_leaves_packet_unchanged	ok
+lightyear_transport lib	packet::compression::tests::lz4_compression_changes_packet_type_and_preserves_payload_body	ok
+lightyear_transport lib	packet::compression::tests::lz4_compression_falls_back_when_not_smaller	ok
+lightyear_transport lib	packet::compression::tests::lz4_decompression_rejects_malformed_payload	ok
+lightyear_transport lib	packet::compression::tests::lz4_decompression_respects_configured_size_cap	ok
+lightyear_transport lib	packet::header::tests::ack_only_commit_advances_sequence_without_entering_loss_tracking	ok
+lightyear_transport lib	packet::header::tests::packet_ack_bitfield_produces_rtt_samples_for_older_packets	ok
+lightyear_transport lib	packet::header::tests::packet_ack_produces_rtt_sample_from_latest_ack	ok
+lightyear_transport lib	packet::header::tests::preview_does_not_advance_packet_state_until_commit	ok
+lightyear_transport lib	packet::header::tests::test_recv_buffer	ok
+lightyear_transport lib	packet::header::tests::test_serde_header	ok
+lightyear_transport lib	packet::message::tests::message_id_arithmetic_and_order_wrap_at_u16_max	ok
+lightyear_transport lib	packet::message::tests::test_to_bytes_fragment_data	ok
+lightyear_transport lib	packet::message::tests::test_to_bytes_single_data	ok
+lightyear_transport lib	packet::nack::tests::default_preserves_existing_timeout_policy	ok
+lightyear_transport lib	packet::nack::tests::timeout_includes_rtt_jitter_and_bounds	ok
+lightyear_transport lib	packet::packet::tests::fragment_size_uses_its_own_encoded_length_and_is_maximal	ok
+lightyear_transport lib	packet::packet::tests::header_bytes_constant_matches_packet_header_encoding	ok
+lightyear_transport lib	packet::packet_builder::tests::buffer_pool_does_not_retain_payloads_that_grew_past_the_mtu	ok
+lightyear_transport lib	packet::packet_builder::tests::buffer_pool_drops_oversized_message_metadata	ok
+lightyear_transport lib	packet::packet_builder::tests::buffer_pool_reuses_message_metadata_up_to_retained_capacity	ok
+lightyear_transport lib	packet::packet_builder::tests::final_fragment_tail_uses_actual_single_channel_width_and_rolls_back	ok
+lightyear_transport lib	packet::packet_builder::tests::send_handoff_rejects_an_oversized_allocation_before_splitting	ok
+lightyear_transport lib	packet::packet_builder::tests::staged_builder_fills_each_final_fragment_with_singles	ok
+lightyear_transport lib	packet::packet_builder::tests::staged_builder_packs_singles_across_channels	ok
+lightyear_transport lib	packet::packet_builder::tests::staged_builder_splits_channel_batches_at_u8_limit	ok
+lightyear_transport lib	packet::packet_builder::tests::staged_builder_splits_singles_at_mtu	ok
+lightyear_transport lib	packet::packet_builder::tests::staged_compression_can_pack_beyond_uncompressed_mtu	ok
+lightyear_transport lib	packet::packet_builder::tests::staged_compression_preserves_mtu_for_incompressible_data	ok
+lightyear_transport lib	packet::packet_builder::tests::staged_fragment_packets_respect_worst_case_mtu_overhead	ok
+lightyear_transport lib	packet::packet_type::tests::packet_type_compressed_helpers_map_to_original_variants	ok
+lightyear_transport lib	packet::packet_type::tests::packet_type_roundtrip_includes_compressed_variants	ok
+lightyear_transport lib	packet::priority_manager::tests::bandwidth_burst_is_independent_of_mtu	ok
+lightyear_transport lib	packet::priority_manager::tests::bandwidth_refill_obeys_elapsed_time_boundaries	ok
+lightyear_transport lib	packet::priority_manager::tests::disabled_priority_uses_fragment_first_size_ascending_packing_order	ok
+lightyear_transport lib	packet::priority_manager::tests::equal_priority_uses_fragment_first_size_ascending_packing_order	ok
+lightyear_transport lib	packet::priority_manager::tests::fragment_order_uses_channel_queue_and_fragment_order	ok
+lightyear_transport lib	packet::priority_manager::tests::higher_priority_single_precedes_lower_priority_fragment	ok
+lightyear_transport lib	packet::priority_manager::tests::infinite_priority_messages_are_ordered_before_traffic_bursts	ok
+lightyear_transport lib	packet::priority_manager::tests::reliable_fragment_order_survives_message_id_rollover	ok
+lightyear_transport lib	packet::stats_manager::packet::tests::ack_only_packets_do_not_dilute_packet_loss	ok
+lightyear_transport lib	packet::stats_manager::packet::tests::test_packet_stats	ok
+lightyear_transport lib	plugin::tests::bandwidth_limited_flush_applies_each_channels_retry_policy	ok
+lightyear_transport lib	plugin::tests::bandwidth_limited_flush_refills_from_real_time	ok
+lightyear_transport lib	plugin::tests::idle_receiver_sends_one_prompt_ack_only_packet	ok
+lightyear_transport lib	plugin::tests::packet_builder_uses_link_mtu_for_fragmentation_and_packet_size	ok
+lightyear_transport lib	plugin::tests::queued_ack_is_processed_before_packet_loss_timeout	ok
+lightyear_udp doc	crates/io/udp/src/lib.rs - lobby (line 70)	ok
+lightyear_udp lib	endpoint::tests::link_updates_local_addr_with_os_assigned_port	ok
+lightyear_udp lib	endpoint::tests::standalone_endpoint_conditions_initial_and_subsequent_child_packets	ok
+lightyear_udp lib	endpoint::tests::standalone_endpoint_unlinks_and_despawns_children	ok
+lightyear_udp lib	server::tests::server_udp_io_is_an_endpoint_with_the_server_role	ok
+lightyear_udp lib	tests::receive_buffer_pool_reclaims_a_published_datagram_after_drop	ok
+lightyear_utils doc	crates/core/utils/src/ecs.rs - ecs::adaptive_for_each_mut (line 16)	ignored
+lightyear_utils doc	crates/core/utils/src/ecs.rs - ecs::adaptive_for_each_mut (line 23)	ignored
+lightyear_utils doc	crates/core/utils/src/wrapping_id.rs - wrapping_id::wrapping_diff (line 133)	ok
+lightyear_utils lib	ecs::tests::adaptive_iteration_supports_default_and_custom_thresholds	ok
+lightyear_utils lib	ready_buffer::tests::test_drain_after	ok
+lightyear_utils lib	ready_buffer::tests::test_drain_until	ok
+lightyear_utils lib	ready_buffer::tests::test_peek_max_item	ok
+lightyear_utils lib	ready_buffer::tests::test_pop_until	ok
+lightyear_utils lib	sequence_buffer::tests::test_sequence_buffer	ok
+lightyear_utils lib	wrapping_id::wrapping_diff_tests::max_wrap	ok
+lightyear_utils lib	wrapping_id::wrapping_diff_tests::max_wrap_backwards	ok
+lightyear_utils lib	wrapping_id::wrapping_diff_tests::medium_max_wrap	ok
+lightyear_utils lib	wrapping_id::wrapping_diff_tests::medium_min_wrap	ok
+lightyear_utils lib	wrapping_id::wrapping_diff_tests::min_wrap	ok
+lightyear_utils lib	wrapping_id::wrapping_diff_tests::min_wrap_backwards	ok
+lightyear_utils lib	wrapping_id::wrapping_diff_tests::simple	ok
+lightyear_utils lib	wrapping_id::wrapping_diff_tests::simple_backwards	ok
+lightyear_websocket lib	endpoint::tests::unlink_releases_server_socket_for_reuse	ok
+lightyear_webtransport lib	client::tests::full_length_hex_digest_builds_config	ok
+lightyear_webtransport lib	client::tests::malformed_hex_digest_is_an_error	ok
+lightyear_webtransport lib	client::tests::short_hex_digest_is_an_error_not_a_panic	ok
+lightyear_webtransport lib	endpoint::tests::unlink_releases_server_socket_for_reuse	ok

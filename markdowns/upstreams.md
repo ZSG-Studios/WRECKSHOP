@@ -111,12 +111,37 @@ Testing & Validation reviews the results.
 
 | Subject | Cover at least |
 | --- | --- |
-| `engine/bevy/patched` | Tests for `bevy_math`, `bevy_mesh`, `bevy_reflect`, `bevy_ecs`, `bevy_tasks` and `bevy_transform`, a `bevy_render` build, and a Windows start with `dev-dynamic-linking`. Turn on `multi_threaded` for `bevy_ecs`, `bevy_tasks` and `bevy_transform`, as the game does. Without it they compile Bevy's single-threaded task pool instead of the patched `task_pool.rs`. |
+| `engine/bevy/patched`, `engine/bevy/render` | Tests for `bevy_math`, `bevy_mesh`, `bevy_reflect`, `bevy_ecs`, `bevy_transform` and `bevy_tasks`, a `bevy_render` build, and a Windows start with `dev-dynamic-linking` |
 | `engine/rapier/2d`, `engine/rapier/3d` | The tests of each Bevy binding, including transform sync, joints and the character controller |
 | `engine/bevy_replicon/core` | The full crate suite, including the added query conflict test |
-| `engine/lightyear/patched` | [Commands A and B](#lightyear-commands), which include the five patched crates and `lightyear_tests` |
+| `engine/lightyear/patched`, `engine/lightyear/tests` | The five patched crates with the others that build, and the `lightyear_tests` integration crate. See [Lightyear suites](#lightyear-suites) |
 | `engine/bevy_steamworks/build` | A build with the `steam` feature and local start with Steam absent. A live session is separate evidence. |
-| `engine/wasmtime/worker` | Runtime tests that need no omitted data, plus the worker's own checks. List the omitted conformance suites as not run. |
+| `engine/wasmtime/library`, `engine/wasmtime/runtime`, `engine/wasmtime/no-trap-handlers` | Runtime tests that need no omitted data. The worker's own checks run with `test` and `check`. List the omitted conformance suites as not run. |
+
+Run each by its name in [the suite table](../tools/engine/suites.psd1), once
+normally and once with `--list`:
+
+```powershell
+.\tools\xmake.ps1 --suite=rapier3d engine-suite
+.\tools\xmake.ps1 --suite=rapier3d --list engine-suite
+```
+
+The command takes no path or Cargo argument. It writes the redirects from the
+root manifest itself and never uses the network. It stops before any test if
+Cargo resolves a redirected crate to anything outside `engine/`, or if Bevy lacks
+`multi_threaded`. While a suite runs, its engine uses the lock file from
+[tools/engine/locks](../tools/engine/locks/). The one from before is put back
+afterwards, or at the next start if a run was killed. Update a lock file and its
+hash in the table together with the engine.
+
+Every test must appear once in its program with the result from
+[tools/engine/names](../tools/engine/names/). A missing, extra, repeated or
+changed one is reported by name. Make a new list from the source or from an
+accepted run when an engine changes, never from the run under test.
+
+A suite that passes its time limit fails, and every process it started is ended.
+The dynamic linking start and the Steamworks build use the root workspace and its
+commands.
 
 - **Test the shipped graph.** A subtree run on its own manifest can resolve
   registry Bevy. Apply the root redirects and compare the resolved packages
@@ -129,67 +154,36 @@ Testing & Validation reviews the results.
   suites after every pin, patch, redirect or feature change and on the final
   pins. The [whole Bevy run](organization.md#native-bevy-core) stays separate.
 
-### Lightyear commands
-
-Avian and Leafwing do not compile against the pinned Bevy, so these commands
-leave their tests out. **A pass here is not a full Lightyear pass.**
-
-`$redirects` is a Cargo config that points the root `[patch.crates-io]` entries
-at the worktree's `engine/`. Keep `--test-threads=1`: the tests share a mock
-clock, and Cargo does not read
-[Lightyear's own setting](../engine/lightyear/.cargo/config.toml) from the root.
-
-Command A needs no patch. Compile it first, with the same packages and
-features. `--keep-going` shows every crate that fails to compile, not only the
-first. Run A only if this step passes. It does not compile doctests.
+### Lightyear suites
 
 ```powershell
-cargo build --tests --keep-going --offline --config $redirects --manifest-path engine\lightyear\Cargo.toml `
-  -p lightyear -p lightyear_crossbeam -p lightyear_link -p lightyear_udp -p lightyear_websocket `
-  -p lightyear_webtransport -p lightyear_connection -p lightyear_p2p -p lightyear_raw_connection -p lightyear_netcode `
-  -p lightyear_core -p lightyear_sync -p lightyear_utils -p lightyear_frame_interpolation -p lightyear_inputs `
-  -p lightyear_inputs_native -p lightyear_inputs_bei -p lightyear_deterministic_replication -p lightyear_replication -p lightyear_prediction `
-  -p lightyear_interpolation -p lightyear_serde -p lightyear_transport -p lightyear_messages -p lightyear_tools `
-  --features "lightyear/udp,lightyear/netcode,lightyear_udp/server,lightyear_udp/p2p,lightyear_udp/lobby,lightyear_transport/compression_lz4,lightyear_deterministic_replication/p2p,lightyear_inputs_bei/client,lightyear_websocket/server,lightyear_webtransport/server,lightyear_webtransport/client,lightyear_tools/cli,lightyear_inputs/prediction"
+.\tools\xmake.ps1 --suite=lightyear engine-suite
+.\tools\xmake.ps1 --suite=lightyear-tests engine-suite
 ```
 
-Then run A. Expect 636 tests, 29 doctests run and 47 ignored.
+Avian and Leafwing do not compile against the pinned Bevy, so both suites leave
+their tests out. **A pass here is not a full Lightyear pass.**
 
-```powershell
-cargo test --offline --no-fail-fast --config $redirects --manifest-path engine\lightyear\Cargo.toml `
-  -p lightyear -p lightyear_crossbeam -p lightyear_link -p lightyear_udp -p lightyear_websocket `
-  -p lightyear_webtransport -p lightyear_connection -p lightyear_p2p -p lightyear_raw_connection -p lightyear_netcode `
-  -p lightyear_core -p lightyear_sync -p lightyear_utils -p lightyear_frame_interpolation -p lightyear_inputs `
-  -p lightyear_inputs_native -p lightyear_inputs_bei -p lightyear_deterministic_replication -p lightyear_replication -p lightyear_prediction `
-  -p lightyear_interpolation -p lightyear_serde -p lightyear_transport -p lightyear_messages -p lightyear_tools `
-  --features "lightyear/udp,lightyear/netcode,lightyear_udp/server,lightyear_udp/p2p,lightyear_udp/lobby,lightyear_transport/compression_lz4,lightyear_deterministic_replication/p2p,lightyear_inputs_bei/client,lightyear_websocket/server,lightyear_webtransport/server,lightyear_webtransport/client,lightyear_tools/cli,lightyear_inputs/prediction" `
-  -- --test-threads=1
-```
+- **`lightyear`** tests 25 of the engine's crates, among them the five we
+  patched. **It does not test the game's own feature set.** The game takes
+  `lightyear` with its defaults, `netcode` and `udp`, and pulls in no input
+  crate. The suite selects all 25 at once and resolves a larger, unified set.
+  Check the game's set through the game's own build and tests.
+- **`lightyear-tests`** runs the integration crate. It needs the
+  [test crate patch](#local-patches).
 
-`lightyear_inputs/prediction` is needed because a test in `lightyear_inputs`
-uses code behind it, and only `lightyear`'s input features would turn it on.
-Naming it also adds `lightyear_inputs` to `lightyear`, which turns on its
-`interpolation` feature. Both are what an input feature of `lightyear` gives.
-The first run of A lacked the feature: `lightyear_inputs` did not compile and
-none of the tests ran. The command was at fault, not the source.
+Keep these settings in the suite table:
 
-**A does not test the game's own feature set.** The game takes `lightyear` with
-its defaults, `netcode` and `udp`, and pulls in no input crate. A selects 25
-packages at once and resolves a larger, unified set. Check the game's set through
-the game's own build and tests.
-
-Command B needs the [test crate patch](#local-patches). Expect 204 tests run and
-5 ignored.
-
-```powershell
-cargo test --offline --no-fail-fast --config $redirects --manifest-path engine\lightyear\Cargo.toml -p lightyear_tests --no-default-features --features std,test_utils,p2p,p2p_websocket,p2p_webtransport,webtransport -- --test-threads=1
-```
-
-The five patched crates alone, without `--features`, run 161 tests. Add
-`--features lightyear_deterministic_replication/p2p` to run all 164: it turns on
-`remote_checksum_waits_for_the_local_checksum`,
-`local_checksum_waits_for_each_remote_peer` and
-`p2p_session_lifecycle_updates_input_rollback_floor`. Command A includes it.
+- **`--test-threads=1`** in both. The tests share a mock clock, and Cargo does not
+  read [Lightyear's own setting](../engine/lightyear/.cargo/config.toml) from the
+  root.
+- **`lightyear_inputs/prediction`.** A test in `lightyear_inputs` uses code behind
+  it, and only `lightyear`'s input features would turn it on. Without it the
+  crate does not compile and no test runs. Naming it also adds `lightyear_inputs`
+  to `lightyear`, which turns on its `interpolation` feature. Both are what an
+  input feature of `lightyear` gives.
+- **`lightyear_deterministic_replication/p2p`.** Three tests of that patched crate
+  exist only with it.
 
 These tests stay out:
 
@@ -208,10 +202,6 @@ These tests stay out:
 The Leafwing tests include the only end-to-end cases showing that a server
 refuses input for an entity the sender does not control. WRECKSHOP needs its own
 check for that.
-
-For the graph comparison above, use `cargo tree` with the same packages and
-features. Metadata for the whole workspace also lists crates these commands
-never build.
 
 ## Steamworks compatibility
 
