@@ -106,6 +106,105 @@ function Test-Consumers([string] $Root, [hashtable] $List, [hashtable] $Inventor
     }
 }
 
+# Only the live consumers entry calls this. Keep the recorded selector in Git
+# and resolve it once in a private list before the ordinary per-row checks.
+function Resolve-ConsumerResult([string] $Root, [hashtable] $List, [hashtable] $Inventory) {
+    if (Get-OpenWork $List) { return }
+    $subject = 'workspace/consumers-built'
+    $rewrites = @($List.Adapters | Where-Object Decision -ceq 'rewrite')
+    $rows = @($List.Heavy) + $rewrites
+    $frozen = @($Inventory.Suites | Where-Object Id -ceq 'consumers-built' | ForEach-Object Cases)
+    if ($rewrites.Count -ne 3 -or (Compare-Cases $requiredChecks $List.Heavy.Id) -or
+        (Compare-Cases $requiredChecks $frozen) -or
+        @($rows | Where-Object { $_.Result -isnot [string] -or $_.Result -cne $subject }).Count) {
+        throw 'consumers: all seven checks and three rewrites must name workspace/consumers-built'
+    }
+
+    # Look for starts, not just completed receipts. New-RunId adds the numeric
+    # collision suffix before the optional label. Retain the earlier UTC format.
+    $attempts = foreach ($tree in 'logs', 'testing', 'validation') {
+        $folder = "$Root/.data/$tree/$subject"
+        if (!(Test-Path -LiteralPath $folder)) { continue }
+        Get-ChildItem -LiteralPath $folder -Directory -Force -ErrorAction Stop | ForEach-Object Name
+    }
+    $runs = foreach ($name in @($attempts | Sort-Object -Unique -CaseSensitive)) {
+        $format = 'yyyy-MM-dd_HH-mm-ss'
+        $sequence = 1
+        if ($name -cmatch '^(\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d)(?:_(\d{2,}))?(?:-(?=[a-z0-9-]{1,40}$)[a-z0-9]+(?:-[a-z0-9]+)*)?$') {
+            $stamp = $Matches[1]
+            if ($Matches[2]) { $sequence = [long]$Matches[2] }
+        } elseif ($name -cmatch '^(\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d\.\d{3}Z)-[0-9a-f]{8}(?:-(?=[a-z0-9-]{1,40}$)[a-z0-9]+(?:-[a-z0-9]+)*)?$') {
+            $format = 'yyyy-MM-ddTHH-mm-ss.fffZ'
+            $stamp = $Matches[1]
+        } else { throw 'consumers: unrecognized consumers-built run directory' }
+        $start = [datetime]::ParseExact($stamp, $format, [cultureinfo]::InvariantCulture, 'AssumeUniversal, AdjustToUniversal')
+        [pscustomobject]@{ Name = $name; Start = $start; Sequence = $sequence; Format = $format; Stamp = $stamp }
+    }
+    $latest = @($runs | Sort-Object Start, Sequence -Descending | Select-Object -First 2)
+    if (!$latest.Count) { throw 'consumers: run consumers-built first' }
+    $run = $latest[0]
+    if ($latest.Count -gt 1 -and $run.Start -eq $latest[1].Start -and $run.Sequence -eq $latest[1].Sequence) {
+        throw 'consumers: ambiguous newest consumers-built attempt'
+    }
+
+    $path = ".data/validation/$subject/$($run.Name)/result.json"
+    try {
+        $bytes = [IO.File]::ReadAllBytes("$Root/$path")
+        $receipt = [Text.Encoding]::UTF8.GetString($bytes) | ConvertFrom-Json -ErrorAction Stop
+        $start = [datetimeoffset]$receipt.startedAt
+        $end = [datetimeoffset]$receipt.finishedAt
+    } catch { throw 'consumers: newest consumers-built receipt missing or unreadable' }
+    $sha = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes))
+    $target = (Import-PowerShellDataFile -LiteralPath "$Root/tools/windows/rust.psd1").Target
+    if ($receipt.run -isnot [string] -or $receipt.subject -isnot [string] -or
+        $receipt.source.commit -isnot [string] -or $receipt.command -isnot [array] -or
+        $receipt.source.target -isnot [string] -or $receipt.build.target -isnot [string] -or
+        $receipt.run -cne $run.Name -or $receipt.subject -cne $subject -or
+        $start.UtcDateTime.ToString($run.Format, [cultureinfo]::InvariantCulture) -cne $run.Stamp -or
+        $end -lt $start -or $end -gt [datetimeoffset]::UtcNow -or
+        $receipt.source.commit -cnotmatch '^[0-9a-f]{40}$' -or !$target -or
+        $receipt.source.target -cne $target -or $receipt.build.target -cne $target -or
+        $receipt.command[0] -cne 'tools/wreckshop.ps1' -or $receipt.command[1] -cne 'consumers-built') {
+        throw 'consumers: mismatched consumers-built run, source or target'
+    }
+    $count = $requiredChecks.Count
+    $numbers = @($receipt.exitCode, $receipt.counts.expected, $receipt.counts.executed,
+        $receipt.counts.passed, $receipt.counts.failed, $receipt.counts.skipped)
+    if ($numbers.Where({ $_ -isnot [long] -and $_ -isnot [int] }).Count -or
+        $receipt.result -isnot [string] -or $receipt.checks -isnot [array] -or
+        $receipt.result -cne 'pass' -or $receipt.exitCode -ne 0 -or
+        $receipt.counts.expected -ne $count -or $receipt.counts.executed -ne $count -or
+        $receipt.counts.passed -ne $count -or $receipt.counts.failed -ne 0 -or
+        $receipt.counts.skipped -ne 0 -or @($receipt.skipped).Count -or
+        (Compare-Cases $requiredChecks $receipt.checks)) {
+        throw 'consumers: newest consumers-built run did not pass all seven checks'
+    }
+    if ($receipt.inputPaths -isnot [array] -or $receipt.expected -isnot [string] -or
+        (Compare-Cases @(Get-LayoutInputs $Inventory) $receipt.inputPaths)) {
+        throw 'consumers: consumers-built input coverage differs from the launcher'
+    }
+    # Get-InputHashes emits a JSON object of scalar SHA-256 strings, including engine identity.
+    $inputEntries = @($receipt.inputs.PSObject.Properties)
+    if ($receipt.inputs -isnot [pscustomobject] -or !$inputEntries.Count -or
+        @($inputEntries | Where-Object {
+            $_.Value -isnot [string] -or $_.Value -cnotmatch '\A[0-9A-Fa-f]{64}\z'
+        }).Count) {
+        throw 'consumers: consumers-built input digests must be a nonempty object of scalar SHA-256 strings'
+    }
+    # Both recording files are hashed by the launcher even though their bytes may change at closure.
+    if ($recordFiles.Where({ $_ -cnotin $inputEntries.Name }).Count) {
+        throw 'consumers: consumers-built receipt omits required recording-file hashes'
+    }
+    # Reuse the expected-value and checkout comparisons before binding any row.
+    $problem = Test-Result $Root $List $requiredChecks[0] $path $subject
+    if ($problem) { throw $problem }
+    if ((Get-FileHash -LiteralPath "$Root/$path").Hash -cne $sha) {
+        throw 'consumers: consumers-built receipt changed during validation'
+    }
+    foreach ($row in $rows) { $row.Result = $path }
+    Write-Host "consumers: $subject run $($run.Name) commit $($receipt.source.commit) target $target SHA256 $sha"
+}
+
 # A result is a launcher receipt that passed this check on inputs that still match.
 function Test-Result([string] $Root, [hashtable] $List, [string] $Check, [string] $Path, [string] $Name) {
     if (!$Path) { return "consumers: $Name names no result" }

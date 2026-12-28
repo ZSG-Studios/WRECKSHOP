@@ -7,7 +7,10 @@ $root = Split-Path -Parent $toolsDirectory
 . "$toolsDirectory/consumers.ps1"
 . "$toolsDirectory/workspace.ps1"
 
-$problems = @(Compare-Consumers $root (Get-ConsumerList) (Get-Inventory))
+$liveList = Get-ConsumerList
+$liveInventory = Get-Inventory
+Resolve-ConsumerResult $root $liveList $liveInventory
+$problems = @(Compare-Consumers $root $liveList $liveInventory)
 if ($problems) { throw "R0 findings:`n$($problems -join "`n")" }
 
 $fixtureParent = Join-Path $root '.data/tmp'
@@ -44,7 +47,26 @@ function Assert-Findings([object[]] $Actual, [string[]] $Expected) {
     if ($got -cne $want) { throw "expected:`n$want`nfound:`n$got" }
 }
 
-function Get-Findings([string] $Copy, [hashtable] $List) { Compare-Consumers $Copy $List (Get-Inventory) }
+# Inherited closure rows use only a local synthetic receipt. Refresh it for
+# each scratch comparison so an unrelated mutation tests its own finding.
+# A receipt under test uses a separate path and keeps its original inputs.
+$controlResult = '.data/consumers-control/result.json'
+
+function New-ControlList {
+    $list = Get-ConsumerList
+    foreach ($row in $list.Heavy | Where-Object State -ceq 'passed') { $row.Result = $controlResult }
+    foreach ($row in $list.Adapters | Where-Object State -ceq 'done') { $row.Result = $controlResult }
+    return $list
+}
+
+function Get-Findings([string] $Copy, [hashtable] $List) {
+    $checks = @($List.Heavy | Where-Object Result -ceq $controlResult | ForEach-Object Id)
+    $checks += @($List.Adapters | Where-Object Result -ceq $controlResult | ForEach-Object ClosedBy)
+    if ($checks.Count) {
+        New-Result $Copy $checks $List $controlResult | Out-Null
+    }
+    Compare-Consumers $Copy $List (Get-Inventory)
+}
 function Get-Row([object[]] $Rows, [string] $Path) { $Rows | Where-Object Path -ceq $Path }
 
 # A module that exports each name as function 0. Only the export section matters here.
@@ -61,13 +83,112 @@ function New-Module([string[]] $Names) {
 }
 
 # A receipt as consumers-built writes it, over the copy's own inputs.
-function New-Result([string] $Copy, [string] $Check) {
+function New-Result([string] $Copy, [string[]] $Checks, [hashtable] $List,
+    [string] $Name = "markdowns/result-$($Checks[0])/result.json") {
     $paths = 'Cargo.lock', 'addons', 'game', 'sdk', 'tools'
-    $name = "markdowns/result-$Check/result.json"
     [void][IO.Directory]::CreateDirectory((Split-Path -Parent "$Copy/$name"))
-    @{ subject = 'workspace/consumers-built'; result = 'pass'; checks = @($Check); inputPaths = $paths
-        inputs = Get-InputHashes $Copy $paths; expected = Get-ExpectedHash (Get-ConsumerList) } | ConvertTo-Json | Set-Content -LiteralPath "$Copy/$name"
+    @{ subject = 'workspace/consumers-built'; result = 'pass'; checks = $Checks; inputPaths = $paths
+        inputs = Get-InputHashes $Copy $paths; expected = Get-ExpectedHash $List } | ConvertTo-Json | Set-Content -LiteralPath "$Copy/$name"
     return $name
+}
+
+# Exercise the live selector on dummy receipts independently of literal result controls.
+function Test-ConsumerResultResolution([string] $Copy) {
+    $inventory = Get-Inventory
+    $list = Get-ConsumerList
+    $subject = 'workspace/consumers-built'
+    $rows = @($list.Heavy) + @($list.Adapters | Where-Object Decision -ceq 'rewrite')
+    foreach ($row in $list.Heavy) { $row.State = 'passed' }
+    foreach ($row in $list.Adapters | Where-Object Decision -ceq 'rewrite') { $row.State = 'done' }
+    foreach ($row in $rows) { $row.Result = $subject }
+
+    function Assert-Resolution([string] $Case, [string] $Result, [string] $Refusal = '') {
+        $trial = $list | ConvertTo-Json -Depth 20 | ConvertFrom-Json -AsHashtable
+        if ($Case -ceq 'open') { $trial.Heavy[0].State = 'not run' }
+        $finding = ''
+        try { Resolve-ConsumerResult $Copy $trial $inventory 6>$null }
+        catch { $finding = $_.Exception.Message }
+        if ($finding -cne $Refusal) {
+            throw "receipt control ${Case}: expected '$Refusal', found '$finding'"
+        }
+        $trialRows = @($trial.Heavy) + @($trial.Adapters | Where-Object Decision -ceq 'rewrite')
+        if ($trialRows.Count -ne 10 -or @($trialRows | Where-Object Result -cne $Result).Count) {
+            throw "receipt control ${Case}: unexpected or partial result binding"
+        }
+    }
+
+    Assert-Resolution 'open' $subject
+    Assert-Resolution 'absent' $subject 'consumers: run consumers-built first'
+
+    # Get-CheckoutFiles omits engine. Give tree identity an empty local input.
+    [void][IO.Directory]::CreateDirectory("$Copy/engine")
+    $paths = @(Get-LayoutInputs $inventory)
+    $checks = @(($inventory.Suites | Where-Object Id -ceq 'consumers-built').Cases)
+    $target = (Import-PowerShellDataFile -LiteralPath "$Copy/tools/windows/rust.psd1").Target
+    $older = '2026-01-01_00-00-00-z'
+    $newer = '2026-01-01_00-00-00_02-a'
+    $validation = ".data/validation/$subject"
+    $oldResult = "$validation/$older/result.json"
+    $newResult = "$validation/$newer/result.json"
+    $receipt = @{
+        subject = $subject
+        run = $older
+        startedAt = '2026-01-01T00:00:00.0000000Z'
+        finishedAt = '2026-01-01T00:00:01.0000000Z'
+        source = @{ commit = 'a' * 40; target = $target }
+        build = @{ target = $target }
+        command = @('tools/wreckshop.ps1', 'consumers-built')
+        result = 'pass'
+        exitCode = 0
+        checks = $checks
+        counts = @{ expected = 7; executed = 7; passed = 7; failed = 0; skipped = 0 }
+        skipped = @()
+        inputPaths = $paths
+        inputs = Get-InputHashes $Copy $paths
+        expected = Get-ExpectedHash $list
+    }
+    [void][IO.Directory]::CreateDirectory("$Copy/$validation/$older")
+    $receipt | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath "$Copy/$oldResult"
+    Assert-Resolution 'older pass' $oldResult
+
+    [void][IO.Directory]::CreateDirectory("$Copy/.data/logs/$subject/$newer")
+    Assert-Resolution 'newer incomplete' $subject 'consumers: newest consumers-built receipt missing or unreadable'
+    [void][IO.Directory]::CreateDirectory("$Copy/$validation/$newer")
+    $receipt.run = $newer
+    $valid = $receipt | ConvertTo-Json -Depth 10
+
+    $wrongIdentity = 'consumers: mismatched consumers-built run, source or target'
+    $wrongResults = 'consumers: newest consumers-built run did not pass all seven checks'
+    $mutations = [ordered]@{
+        'newer failed' = { $bad.result = 'fail'; $bad.exitCode = 1 }
+        'wrong run' = { $bad.run = $older }
+        'wrong subject' = { $bad.subject = 'workspace/consumers' }
+        'wrong target' = { $bad.build.target = 'other-target' }
+        'wrong scope' = { $bad.inputPaths = @($bad.inputPaths | Where-Object { $_ -cne 'engine' }) }
+        'wrong count' = { $bad.counts.executed = 6 }
+        'duplicate check' = { $bad.checks[0] = $bad.checks[1] }
+        'wrong expected digest' = { $bad.expected = '0' * 64 }
+        'stale input' = { $bad.inputs['game/main.rs'] = '0' * 64 }
+    }
+    $refusals = @{
+        'newer failed' = $wrongResults
+        'wrong run' = $wrongIdentity
+        'wrong subject' = $wrongIdentity
+        'wrong target' = $wrongIdentity
+        'wrong scope' = 'consumers: consumers-built input coverage differs from the launcher'
+        'wrong count' = $wrongResults
+        'duplicate check' = $wrongResults
+        'wrong expected digest' = 'consumers: workspace/consumers-built names a result for other expected values'
+        'stale input' = 'consumers: workspace/consumers-built names a result that is stale: game/main.rs'
+    }
+    foreach ($case in $mutations.Keys) {
+        $bad = $valid | ConvertFrom-Json -AsHashtable
+        & $mutations[$case]
+        $bad | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath "$Copy/$newResult"
+        Assert-Resolution $case $subject $refusals[$case]
+    }
+    Set-Content -LiteralPath "$Copy/$newResult" -Value $valid
+    Assert-Resolution 'newer pass' $newResult
 }
 
 $register = 'markdowns/plan/coverage/fixtures.md'
@@ -210,23 +331,33 @@ $cases = [ordered]@{
     'result-current' = { param($copy, $list)
         $row = $list.Heavy | Where-Object Id -ceq 'exports-built'
         $row.State = 'passed'
-        $row.Result = New-Result $copy 'exports-built'
+        $row.Result = New-Result $copy 'exports-built' $list
         # Recording the result edits the list, which must not stale it.
         Add-Content -LiteralPath "$copy/tools/tests/consumers.psd1" -Value '# recorded'
         Assert-Findings (Get-Findings $copy $list) @()
+        $reference = $list.Reference['dotnet.wasm']
         $list.Reference['dotnet.wasm'] = 'changed'
         Assert-Findings (Get-Findings $copy $list) 'consumers: exports-built names a result for other expected values'
-        $list.Reference['dotnet.wasm'] = ''
+        $list.Reference['dotnet.wasm'] = $reference
         Add-Content -LiteralPath "$copy/game/main.rs" -Value '// changed'
         Assert-Findings (Get-Findings $copy $list) `
             'consumers: exports-built names a result that is stale: game/main.rs'
-        $row.Result = New-Result $copy 'startup-catalog'
+        $row.Result = New-Result $copy 'startup-catalog' $list
         Assert-Findings (Get-Findings $copy $list) 'consumers: exports-built names a result that did not pass exports-built' }
     'open-work' = { param($copy, $list)
         $unrun = 'not run: artifacts-current', 'not run: exports-built', 'not run: startup-catalog',
             'not run: startup-worker', 'not run: adapter-bytes', 'not run: validator-refuses', 'not run: no-build-paths'
         $rewrites = 'tools/addons/dotnet/pack.mjs', 'tools/addons/dotnet/validate.mjs',
             'tools/addons/dotnet/build.ps1 Build-ManagedPayload'
+        # Exercise open rows even after the real register has closed.
+        foreach ($check in $list.Heavy) {
+            $check.State = 'not run'
+            $check.Remove('Result')
+        }
+        foreach ($row in $list.Adapters | Where-Object Decision -ceq 'rewrite') {
+            $row.State = 'replaced'
+            $row.Remove('Result')
+        }
         # A replaced adapter stays open until its closing check has a result.
         Assert-Findings (Get-OpenWork $list) @($rewrites.ForEach({ "rewrite replaced: $_" }) + $unrun)
         (Get-Row $list.Adapters 'tools/addons/dotnet/validate.mjs').State = 'pending'
@@ -287,7 +418,7 @@ $cases = [ordered]@{
     'result-name' = { param($copy, $list)
         $row = $list.Heavy | Where-Object Id -ceq 'exports-built'
         $row.State = 'passed'
-        $row.Result = (New-Result $copy 'exports-built') + '.tmp'
+        $row.Result = (New-Result $copy 'exports-built' $list) + '.tmp'
         Copy-Item -LiteralPath "$copy/$($row.Result -replace '\.tmp$')" -Destination "$copy/$($row.Result)"
         Assert-Findings (Get-Findings $copy $list) "consumers: exports-built names no result.json: $($row.Result)" }
     'retired-consumer-back' = { param($copy, $list)
@@ -419,6 +550,7 @@ $cases = [ordered]@{
             $row = Get-Row $list.Adapters $path
             $row.State = 'done'
             $row.Replacement = 'README.md'
+            $row.Remove('Result')
             "consumers: adapter decision, owner or state changed: $path"
             "consumers: $path names no result"
         }
@@ -427,7 +559,10 @@ $cases = [ordered]@{
         (Get-Row $list.Adapters 'tools/addons/dotnet/pack.mjs').Owner = 'Nobody'
         Assert-Findings (Get-Findings $copy $list) 'consumers: adapter decision, owner or state changed: tools/addons/dotnet/pack.mjs' }
     'fault-13-heavy-passed' = { param($copy, $list)
-        foreach ($check in $list.Heavy) { $check.State = 'passed' }
+        foreach ($check in $list.Heavy) {
+            $check.State = 'passed'
+            $check.Remove('Result')
+        }
         Assert-Findings (Get-Findings $copy $list) @($list.Heavy | ForEach-Object { "consumers: $($_.Id) names no result" }) }
     'fault-14-shim-to-rewrite' = { param($copy, $list)
         $row = Get-Row $list.Adapters 'sdk/runtimes/luau/adapter.cpp'
@@ -481,7 +616,7 @@ $cases = [ordered]@{
             { param($l) $l.Consumers += @{ Id = 'D99'; Path = 'tools/'; Disposition = 'keep'; Note = 'x' } }
             { param($l) $l.AdapterFolders = @() })
         foreach ($edit in $edits) {
-            $narrowed = Get-ConsumerList
+            $narrowed = New-ControlList
             & $edit $narrowed
             if ($changed -cnotin @(Get-Findings $copy $narrowed)) { throw "scope edit passed: $edit" }
         } }
@@ -494,11 +629,12 @@ $cases = [ordered]@{
     'failed-receipt' = { param($copy, $list)
         $row = $list.Heavy | Where-Object Id -ceq 'exports-built'
         $row.State = 'passed'
-        $row.Result = New-Result $copy 'exports-built'
+        $row.Result = New-Result $copy 'exports-built' $list
         Edit-File "$copy/$($row.Result)" '"result": "pass"' '"result": "fail"'
         Assert-Findings (Get-Findings $copy $list) "consumers: exports-built names a result that did not pass: $($row.Result)"
         Set-Content -LiteralPath "$copy/$($row.Result)" -Value '{ "subject": "work'
-        Assert-Findings (Get-Findings $copy $list) "consumers: exports-built names an unreadable result: $($row.Result)" }
+        Assert-Findings (Get-Findings $copy $list) "consumers: exports-built names an unreadable result: $($row.Result)"
+        Test-ConsumerResultResolution $copy }
     'hung-program' = { param($copy, $list)
         $shell = (Get-Process -Id $PID).Path
         $found = @(Test-Refusal 'x' 'bad tag' $shell @('-NoProfile', '-c', 'Start-Sleep 60') 3)
@@ -521,7 +657,7 @@ $failed = @()
 try {
     foreach ($name in $cases.Keys) {
         try {
-            & $cases[$name] (New-Copy $name) (Get-ConsumerList)
+            & $cases[$name] (New-Copy $name) (New-ControlList)
             Write-Output "PASS $name"
         } catch {
             $failed += $name

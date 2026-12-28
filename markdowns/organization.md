@@ -364,6 +364,31 @@ ignored root `old/`, read-only and optional. Comparisons live in
 `workspace/consumers-built` under `.data/`, never under `addons/`,
 `experiences/`, `game/` or `sdk/`. The `consumers` command checks this.
 
+### Reproduce R0 after clearing local data
+
+From the checkout root, run the [Windows setup and doctor](../README.md#windows-x64).
+After the reference hashes have been recorded, rebuild the current products
+and check them in the same checkout. Use the default features.
+
+```powershell
+.\tools\xmake.ps1 build
+.\tools\xmake.ps1 target
+.\tools\xmake.ps1 --rebuild check
+.\tools\xmake.ps1 consumers-built
+.\tools\xmake.ps1 consumers
+```
+
+Stop on a failed prerequisite. Open R0 work keeps the last command blocked.
+Once the seven checks and three rewrites close, their shared result names
+`workspace/consumers-built`. The check resolves the newest local attempt
+and verifies its run, inputs, expected cases and outcome. A missing, stale,
+ambiguous, incomplete or failed attempt requires a fresh successful run.
+Never copy a receipt into a different run folder to make it pass.
+
+Keep the reviewed run ID, tested revision and receipt digest in the
+[durable results](plan/results/). A new checkout produces its own evidence.
+Deleting local history never changes what the original review established.
+
 R0 finds its entry points and vectors as text in the sources, without their
 comments. Code inside a plain string, or switched off by `#if 0` or `cfg`, still
 counts. Only the built checks show that such code runs.
