@@ -121,7 +121,7 @@ if ($Command -eq 'doctor') {
         Invoke-Compiler "$($paths.node)/node.exe" --version
         Write-Host 'AssemblyScript ' -NoNewline
         Invoke-Compiler "$($paths.node)/node.exe" "$($paths.asc)/bin/asc.js" --version
-        Write-Host "Luau $($packages.luau.Directory.Split('/')[1]) compiler and VM sources"
+        Write-Host "Luau $($toolPackages.luau.Directory.Split('/')[1]) compiler and VM sources"
     }
     return
 }
