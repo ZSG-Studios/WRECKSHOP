@@ -185,9 +185,9 @@
         @{ Path = 'sdk/runtimes/dotnet/noncrypto.h'; Decision = 'shim'; Serves = 'Generated pinvoke table entry SystemNative_GetNonCryptographicallySecureRandomBytes' }
         # State: pending (old file present), replaced (old gone, closing check open) or
         # done (needs Result, a current passing receipt).
-        @{ Path = 'tools/addons/dotnet/pack.mjs'; Decision = 'rewrite'; Owner = 'Tooling & Builds'; ClosedBy = 'adapter-bytes'; Replacement = 'tools/addons/dotnet/pack'; State = 'replaced' }
-        @{ Path = 'tools/addons/dotnet/validate.mjs'; Decision = 'rewrite'; Owner = 'Tooling & Builds'; ClosedBy = 'validator-refuses'; Replacement = 'tools/addons/dotnet/pack'; State = 'replaced' }
-        @{ Path = 'tools/addons/dotnet/build.ps1'; Part = 'Build-ManagedPayload'; Decision = 'rewrite'; Owner = 'Tooling & Builds'; ClosedBy = 'adapter-bytes'; Replacement = 'tools/addons/dotnet/pack'; State = 'replaced' }
+        @{ Path = 'tools/addons/dotnet/pack.mjs'; Decision = 'rewrite'; Owner = 'Tooling & Builds'; ClosedBy = 'adapter-bytes'; Replacement = 'tools/addons/dotnet/pack'; State = 'done'; Result = 'workspace/consumers-built' }
+        @{ Path = 'tools/addons/dotnet/validate.mjs'; Decision = 'rewrite'; Owner = 'Tooling & Builds'; ClosedBy = 'validator-refuses'; Replacement = 'tools/addons/dotnet/pack'; State = 'done'; Result = 'workspace/consumers-built' }
+        @{ Path = 'tools/addons/dotnet/build.ps1'; Part = 'Build-ManagedPayload'; Decision = 'rewrite'; Owner = 'Tooling & Builds'; ClosedBy = 'adapter-bytes'; Replacement = 'tools/addons/dotnet/pack'; State = 'done'; Result = 'workspace/consumers-built' }
         @{ Path = 'tools/addons/dotnet/bindings.ps1'; Decision = 'keep'; Reason = 'Filters the table from the MSBuild generator.' }
         @{ Path = 'tools/addons/dotnet/bindings.proj'; Decision = 'keep'; Reason = 'Drives the MSBuild generator.' }
     )
@@ -319,13 +319,13 @@
     # Need built artifacts and the HEAVY slot: the consumers-built command. State is 'not run'
     # or 'passed', and 'passed' needs Result, a current passing receipt.
     Heavy = @(
-        @{ Id = 'artifacts-current'; State = 'not run' }
-        @{ Id = 'exports-built'; State = 'not run' }
-        @{ Id = 'no-build-paths'; State = 'not run' }
-        @{ Id = 'startup-catalog'; State = 'not run' }
-        @{ Id = 'startup-worker'; State = 'not run' }
-        @{ Id = 'adapter-bytes'; State = 'not run' }
-        @{ Id = 'validator-refuses'; State = 'not run' }
+        @{ Id = 'artifacts-current'; State = 'passed'; Result = 'workspace/consumers-built' }
+        @{ Id = 'exports-built'; State = 'passed'; Result = 'workspace/consumers-built' }
+        @{ Id = 'no-build-paths'; State = 'passed'; Result = 'workspace/consumers-built' }
+        @{ Id = 'startup-catalog'; State = 'passed'; Result = 'workspace/consumers-built' }
+        @{ Id = 'startup-worker'; State = 'passed'; Result = 'workspace/consumers-built' }
+        @{ Id = 'adapter-bytes'; State = 'passed'; Result = 'workspace/consumers-built' }
+        @{ Id = 'validator-refuses'; State = 'passed'; Result = 'workspace/consumers-built' }
     )
     # R0 keeps the inherited archive apart and its comparisons out of what ships. Git must ignore
     # each Ignored folder and track nothing in it. Deliverables never hold a comparison.

@@ -10,7 +10,7 @@ $requiredCases = @(1..5 | ForEach-Object { "R4-IDENTITY-0$_" }) + @(1..6 | ForEa
     @(1..7 | ForEach-Object { "R4-REJOIN-0$_" })
 $caseFields = 'Setup', 'Action', 'Expect', 'MustFail', 'Owner'
 # Decision, then owner, closing check, replacement and state of a rewrite.
-$rewriteByTooling = 'rewrite|Tooling & Builds|{0}|tools/addons/dotnet/pack|replaced'
+$rewriteByTooling = 'rewrite|Tooling & Builds|{0}|tools/addons/dotnet/pack|done'
 $frozenAdapters = @{
     'sdk/runtimes/luau/adapter.cpp' = 'shim'
     'sdk/runtimes/dotnet/reactor.c' = 'shim'
