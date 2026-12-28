@@ -70,7 +70,10 @@ function Invoke-RunRetention {
                 $finished -gt [DateTimeOffset]::UtcNow) {
                 throw 'Missing or mismatched terminal receipt.'
             }
-            return $finished
+            # Set by engine-suite --list, whatever its result.
+            $list = [Text.Json.JsonElement]::new()
+            $isList = $receipt.TryGetProperty('listOnly', [ref] $list) -and $list.ValueKind -eq 'True'
+            return [pscustomobject]@{ Finished = $finished; ListOnly = $isList }
         } finally { $document.Dispose() }
     }
 
@@ -126,15 +129,19 @@ function Invoke-RunRetention {
                                 [Globalization.DateTimeStyles]::AssumeUniversal -bor [Globalization.DateTimeStyles]::AdjustToUniversal,
                                 [ref] $stamp)) { continue }
                         try {
-                            $finished = Read-RetentionReceipt $entry.FullName $subject $entry.Name
-                            [pscustomobject]@{ Run = $entry.Name; Start = $stamp; Finished = $finished }
+                            $receipt = Read-RetentionReceipt $entry.FullName $subject $entry.Name
+                            [pscustomobject]@{ Run = $entry.Name; Start = $stamp; Finished = $receipt.Finished; ListOnly = $receipt.ListOnly }
                         } catch {
                             Write-Warning "Retention skipped $subject/$($entry.Name): $_"
                             $skipped++
                         }
                     }
                 )
-                foreach ($candidate in ($completed | Sort-Object Start,Finished -Descending | Select-Object -Skip $Keep)) {
+                # Each kind keeps its own newest runs, so a list never pushes out a run that tested something.
+                $old = @(foreach ($isList in $false, $true) {
+                        $completed | Where-Object ListOnly -eq $isList | Sort-Object Start,Finished -Descending | Select-Object -Skip $Keep
+                    })
+                foreach ($candidate in $old) {
                     if ($candidate.Run -ceq $CurrentRun) { continue }
                     try {
                         $paths = @()

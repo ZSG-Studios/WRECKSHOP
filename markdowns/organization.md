@@ -196,8 +196,9 @@ Labels do not rename source packages or compiled modules.
 
 The launcher applies the same retention policy to `build`, `test`, `addons`,
 `check`, `check-addon` and `website`. By default keep the newest **five completed runs
-per subject**, counting labeled and unlabeled runs together. Passing, listed,
-failed and blocked runs count. Use a positive `--keep=N` for a different limit
+per subject**, counting labeled and unlabeled runs together. Passing, failed
+and blocked runs count. Runs of `engine-suite --list` are kept and counted
+separately, so a list never retires a run that tested something. Use a positive `--keep=N` for a different limit
 on that invocation. A later invocation uses the default again. This limits
 the number of runs, not their size in bytes.
 
