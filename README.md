@@ -6,21 +6,7 @@
 games from reusable WebAssembly addons. Sandbox, the first planned construction
 game, will use the same public SDK as community projects.
 
-[Project board](#project-board) · [Supported languages](#supported-addon-languages) · [Windows setup](#windows-x64) · [Creator guide](documents/guides/check-an-addon.md) · [Contribute](CONTRIBUTING.md)
-
-## Project board
-
-| Stage | Status | Milestone |
-| :--- | :--- | :--- |
-| **0 · Foundation** | Done | [Start a blank experience](markdowns/plan/results/CORE-00.md) without Sandbox and [run movement](markdowns/plan/results/0B-REF.md) in an isolated worker on Windows. |
-| **1 · First playable** | **In progress** | [Connect two players](markdowns/plan/acceptance.md#first-playable-decision) to one server. Verify shared control, collisions, late joins and recovery after disconnects. |
-| **2 · Build together** | Next | Build, wire and save a working gate with another player. Test undo, Blender import and the [editor viewport](markdowns/plan/editor.md#viewport-trial). |
-| **3 · Open the platform** | Planned | Run live addons in all nine languages. Reuse tools across games, switch experiences and share a map. |
-| **4 · Operate worlds** | Planned | Test persistent saves, server discovery, moderation and voice. Recover from interrupted updates and host transfers. |
-| **5 · Qualify launch** | Planned | Verify the packaged game, editor, server and SDK on Windows and Linux. Publish measured performance limits. |
-| **6 · Designate 1.0** | Post-launch | Check older addons, projects and saved worlds against new releases. Publish compatibility and migration guides. |
-
-[Full roadmap](markdowns/plan/README.md#delivery-order) · [Acceptance criteria](markdowns/plan/acceptance.md) · [Test results](markdowns/plan/results)
+[Supported languages](#supported-addon-languages) · [Project board](#project-board) · [Windows setup](#windows-x64) · [Creator guide](documents/guides/check-an-addon.md) · [Contribute](CONTRIBUTING.md)
 
 ## Supported addon languages
 
@@ -35,6 +21,20 @@ Live multiplayer support across all nine is a Stage 3 milestone.
 | Bytecode with the Luau VM in WebAssembly | [Luau](addons/luau/movement) |
 
 [Language IDs and bindings](sdk/languages/README.md) · [Compilers and runtimes](markdowns/wasm.md)
+
+## Project board
+
+| Stage | Status | Milestone |
+| :--- | :--- | :--- |
+| **0 · Foundation** | Done | [Start a blank experience](markdowns/plan/results/CORE-00.md) without Sandbox and [run movement](markdowns/plan/results/0B-REF.md) in an isolated worker on Windows. |
+| **1 · First playable** | **In progress** | [Connect two players](markdowns/plan/acceptance.md#first-playable-decision) to one server. Verify shared control, collisions, late joins and recovery after disconnects. |
+| **2 · Build together** | Next | Build, wire and save a working gate with another player. Test undo, Blender import and the [editor viewport](markdowns/plan/editor.md#viewport-trial). |
+| **3 · Open the platform** | Planned | Run live addons in all nine languages. Reuse tools across games, switch experiences and share a map. |
+| **4 · Operate worlds** | Planned | Test persistent saves, server discovery, moderation and voice. Recover from interrupted updates and host transfers. |
+| **5 · Qualify launch** | Planned | Verify the packaged game, editor, server and SDK on Windows and Linux. Publish measured performance limits. |
+| **6 · Designate 1.0** | Post-launch | Check older addons, projects and saved worlds against new releases. Publish compatibility and migration guides. |
+
+[Full roadmap](markdowns/plan/README.md#delivery-order) · [Acceptance criteria](markdowns/plan/acceptance.md) · [Test results](markdowns/plan/results)
 
 ## How the pieces fit
 
