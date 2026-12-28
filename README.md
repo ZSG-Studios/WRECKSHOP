@@ -2,32 +2,50 @@
 
 # WRECKSHOP
 
-WRECKSHOP is a multiplayer game platform built with Rust and Bevy. Creators combine
-small, reusable addons into games. **Sandbox** is the first planned construction
-game. It will use the same public tools as community projects.
+**A multiplayer game platform built with Rust and Bevy.** Creators assemble
+games from reusable WebAssembly addons. Sandbox, the first planned construction
+game, will use the same public SDK as community projects.
 
-Imagine building a gate with a friend. One addon places the hinge, another
-detects a vehicle, and a third sounds an alarm. Remove the alarm and the gate
-should still open. That's the design goal for [building together](markdowns/design.md).
-
-[Try the movement addon](documents/guides/check-an-addon.md) · [Project board](#project-board) · [Build on Windows](#windows-x64) · [Contribute](CONTRIBUTING.md)
+[Project board](#project-board) · [Supported languages](#supported-addon-languages) · [Windows setup](#windows-x64) · [Creator guide](documents/guides/check-an-addon.md) · [Contribute](CONTRIBUTING.md)
 
 ## Project board
 
-| Status | Milestone | What it covers |
-| --- | --- | --- |
-| **Done** | Stage 0 · Foundation | [Start and exit a blank experience](markdowns/plan/results/CORE-00.md) without Sandbox. [Run movement in an isolated worker](markdowns/plan/results/0B-REF.md) on Windows. |
-| **In progress** | Stage 1 · First playable | [Two players, one server](markdowns/plan/acceptance.md#first-playable-decision). Verify who controls the same object, what each player sees after reconnecting, and how movement recovers if the worker stops. |
-| **Next** | Stage 2 · Build together | [Test a construction tool, sensor and alarm](markdowns/plan/delivery.md#first-run-and-parallel-work) across three languages. Check save, reopen and undo. [Test the Bevy viewport](markdowns/plan/editor.md#viewport-trial) inside the editor. |
+| Stage | Status | Milestone |
+| :--- | :--- | :--- |
+| **0 · Foundation** | Done | [Start a blank experience](markdowns/plan/results/CORE-00.md) without Sandbox and [run movement](markdowns/plan/results/0B-REF.md) in an isolated worker on Windows. |
+| **1 · First playable** | **In progress** | [Connect two players](markdowns/plan/acceptance.md#first-playable-decision) to one server. Verify shared control, collisions, late joins and recovery after disconnects. |
+| **2 · Build together** | Next | Build, wire and save a working gate with another player. Test undo, Blender import and the [editor viewport](markdowns/plan/editor.md#viewport-trial). |
+| **3 · Open the platform** | Planned | Run live addons in all nine languages. Reuse tools across games, switch experiences and share a map. |
+| **4 · Operate worlds** | Planned | Test persistent saves, server discovery, moderation and voice. Recover from interrupted updates and host transfers. |
+| **5 · Qualify launch** | Planned | Verify the packaged game, editor, server and SDK on Windows and Linux. Publish measured performance limits. |
+| **6 · Designate 1.0** | Post-launch | Check older addons, projects and saved worlds against new releases. Publish compatibility and migration guides. |
 
 [Full roadmap](markdowns/plan/README.md#delivery-order) · [Acceptance criteria](markdowns/plan/acceptance.md) · [Test results](markdowns/plan/results)
 
+## Supported addon languages
+
+All nine languages have a runnable movement example for the isolated worker.
+The [first multiplayer session](experiences/movement/README.md) uses Rust.
+Live multiplayer support across all nine is a Stage 3 milestone.
+
+| Execution in the worker | Movement examples |
+| :--- | :--- |
+| Compiled directly to WebAssembly | [Rust](addons/rust/movement) · [C](addons/c/movement) · [C++](addons/cpp/movement) · [Zig](addons/zig/movement) · [Odin](addons/odin/movement) · [C3](addons/c3/movement) · [AssemblyScript](addons/assemblyscript/movement) |
+| Managed code with Mono in WebAssembly | [C#](addons/csharp/movement) |
+| Bytecode with the Luau VM in WebAssembly | [Luau](addons/luau/movement) |
+
+[Language IDs and bindings](sdk/languages/README.md) · [Compilers and runtimes](markdowns/wasm.md)
+
 ## How the pieces fit
+
+A gate is a simple example of the planned [construction system](markdowns/design.md).
+One addon places the hinge, another detects a vehicle, and a third sounds an
+alarm. Removing the alarm should leave the gate and sensor working.
 
 | | Component | What it does |
 | --- | --- | --- |
 | <img src="markdowns/brand/experience.svg" width="32" alt=""> | [Experience](experiences/README.md) | Selects a game mode and the addons each client and server needs. Compare [blank](experiences/blank/experience.toml) with [movement](experiences/movement/experience.toml). |
-| <img src="markdowns/brand/addon.svg" width="32" alt=""> | [Addon](addons/rust/movement) | Implements a behavior such as movement. The examples cover [nine languages](sdk/languages/README.md). |
+| <img src="markdowns/brand/addon.svg" width="32" alt=""> | [Addon](addons/rust/movement) | Implements a behavior such as movement. |
 | <img src="markdowns/brand/sdk.svg" width="32" alt=""> | [SDK](sdk/README.md) | Gives addons a shared way to read state and request changes through language bindings. |
 | <img src="markdowns/brand/w.svg" width="32" alt=""> | [Platform](game) | Loads the selected packages. Native Rust connects to Bevy, Rapier physics and Lightyear networking. A separate [Wasmtime worker](game/runtime/addon-worker) runs WebAssembly code. |
 
@@ -61,7 +79,7 @@ are cached, add `--offline` before the task name.
 
 The first command shows which packages the experience selects. The second
 runs the Rust addon in isolation. See the [walkthrough](documents/guides/check-an-addon.md)
-for expected output. The [live session](experiences/movement/README.md)
+for expected output. The live session
 also needs a server and two clients.
 
 <details>
