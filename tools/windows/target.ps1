@@ -55,7 +55,8 @@ function Get-ProgramImports([Reflection.PortableExecutable.PEReader] $Reader) {
     $header = $Reader.PEHeaders.PEHeader
     foreach ($table in @($header.ImportTableDirectory, 5, 3), @($header.DelayImportTableDirectory, 8, 1)) {
         $directory, $fields, $nameField = $table
-        if (!$directory.Size) { continue }
+        # Windows goes by the address, whatever the size says.
+        if (!$directory.RelativeVirtualAddress) { continue }
         $entries = $Reader.GetSectionData($directory.RelativeVirtualAddress).GetReader()
         while ($true) {
             $entry = 1..$fields | ForEach-Object { $entries.ReadInt32() }
@@ -84,7 +85,7 @@ function Read-Program([string] $Path) {
             Stack = $headers.PEHeader.SizeOfStackReserve
             Imports = @(Get-ProgramImports $reader)
         }
-    } catch [BadImageFormatException] { return } finally { $reader.Dispose() }
+    } catch [BadImageFormatException], [ArgumentOutOfRangeException] { return } finally { $reader.Dispose() }
 }
 
 # A library Windows brings itself: an API set, or a system file signed as part of Windows. Installers
@@ -93,6 +94,24 @@ function Test-WindowsLibrary([string] $Name) {
     if ($Name -match '^(api|ext)-ms-win-') { return $true }
     $path = "$([Environment]::SystemDirectory)/$Name"
     return (Test-Path -LiteralPath $path -PathType Leaf) -and (Get-AuthenticodeSignature -LiteralPath $path).IsOSBinary
+}
+
+# Why a library may not be beside a program, or nothing. We know three, and each must equal the file it came from.
+function Get-SourceFinding([string] $Path) {
+    $name = Split-Path -Leaf $Path
+    $hashes = if ($name -match '^std-[0-9a-f]+\.dll$') {
+        # Rust's own, by the toolchain's record. The installed file could have changed since.
+        Get-Content -LiteralPath "$rust/.record" -ErrorAction Ignore |
+            Where-Object { $_ -like "*  lib/rustlib/$($pin.Target)/lib/$name" } | ForEach-Object { $_.Substring(0, 64) }
+    } elseif ($name -eq 'steam_api64.dll') {
+        $version = [regex]::Match([IO.File]::ReadAllText("$root/Cargo.lock"), 'name = "steamworks-sys"\r?\nversion = "([^"]+)"').Groups[1].Value
+        Get-ChildItem -Path "$data/cache/cargo/registry/src/*/steamworks-sys-$version/lib/steam/redistributable_bin/win64/$name" -ErrorAction Ignore |
+            Get-FileHash | ForEach-Object Hash
+    } elseif ($name -eq 'bevy_dylib.dll') {
+        # The engine, which Cargo copies from its output below the program's folder.
+        Get-ChildItem -Path "$(Split-Path -Parent $Path)/build/bevy_dylib/*/out/$name" -ErrorAction Ignore | Get-FileHash | ForEach-Object Hash
+    } else { return "program: $name is none of our libraries" }
+    if ((Get-FileHash -LiteralPath $Path).Hash -cnotin $hashes) { "program: $name differs from its source" }
 }
 
 # Rejected libraries, any other that is neither beside the program nor part of Windows, and files beside it that
@@ -109,6 +128,7 @@ function Get-LibraryFindings([string] $Path, [hashtable] $Program, [hashtable] $
         }
         if ($Seen[$library]) { continue }
         $Seen[$library] = $true
+        Get-SourceFinding $beside
         $own = Read-Program $beside
         if (!$own) { "program: $library is damaged or no Windows program"; continue }
         if ($own.Machine -ne $Program.Machine) { "program: $library is built for $($own.Machine), $file for $($Program.Machine)"; continue }
@@ -117,9 +137,12 @@ function Get-LibraryFindings([string] $Path, [hashtable] $Program, [hashtable] $
     }
 }
 
-# GNU or Microsoft runtimes, unshipped LLVM runtimes, missing or unusable libraries, another C runtime, lost memory protections and another stack size.
-function Get-ProgramFindings([string] $Path, [hashtable] $Seen = @{}) {
+# GNU or Microsoft runtimes, unshipped LLVM runtimes, missing, unusable or unknown libraries, another C runtime,
+# lost memory protections and another stack size.
+function Get-ProgramFindings([string] $Path, [hashtable] $Seen) {
     $file = [IO.Path]::GetFileName($Path)
+    $first = !$Seen
+    if ($first) { $Seen = @{} }
     $program = Read-Program $Path
     if (!$program) { return "program: $file is damaged or no Windows program" }
     Get-LibraryFindings $Path $program $Seen
@@ -128,4 +151,10 @@ function Get-ProgramFindings([string] $Path, [hashtable] $Seen = @{}) {
     if (($program.Flags -band 0x160) -ne 0x160) { "program: $file has header flags 0x$($program.Flags.ToString('x'))" }
     # The 8 MiB from .cargo/config.toml. The linker's own default is 1 MiB.
     if ($program.Stack -ne 0x800000) { "program: $file reserves a 0x$($program.Stack.ToString('x')) byte stack" }
+    if (!$first) { return }
+    # The program can also load a library by name while it runs, and <program>.local makes Windows look there first.
+    foreach ($item in Get-ChildItem -LiteralPath (Split-Path -Parent $Path) -Force) {
+        if ($item.Name -like '*.local') { "program: $($item.Name) can replace a program's libraries" }
+        elseif ($item.Name -like '*.dll' -and !$item.PSIsContainer -and !$Seen[$item.Name]) { Get-SourceFinding $item.FullName }
+    }
 }
