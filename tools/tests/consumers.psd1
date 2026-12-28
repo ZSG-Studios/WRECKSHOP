@@ -347,5 +347,5 @@
         @{ Id = 'import-module'; Old = 'wasi_snapshot_preview1'; New = 'wasi_snapshot_preview9'; Message = 'wasi_snapshot_preview9' }
     )
     # SHA-256 of the old packer's output, recorded before it is removed. Empty until then.
-    Reference = @{ 'dotnet.wasm' = ''; 'addon.wrkd' = '' }
+    Reference = @{ 'dotnet.wasm' = 'D929946D5F81F1E2D7513508F98F95A2C8927E1AE8CAD16DF452B4D96252A518'; 'addon.wrkd' = 'E1C52BDA89A5EBA4AB6B82673E6AB0E5DCF4D101251FCBC3F28349FAC6BAD5AF' }
 }
