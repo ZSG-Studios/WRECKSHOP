@@ -522,9 +522,25 @@ fn run_render_schedule(world: &mut World) {
     });
 }
 
-fn send_time(time_sender: Res<TimeSender>) {
+/// Optional render-world observation of the most recent successful clock send.
+/// Insert before the first render update. The ordinal is one-based since insertion.
+#[derive(Resource, Default)]
+pub struct RenderTimeObservation {
+    ordinal: u64,
+    sent: Option<Instant>,
+}
+
+impl RenderTimeObservation {
+    /// Returns the successful send ordinal and the exact instant sent, if available.
+    pub fn last_send(&self) -> Option<(u64, Instant)> {
+        self.sent.map(|sent| (self.ordinal, sent))
+    }
+}
+
+fn send_time(time_sender: Res<TimeSender>, observation: Option<ResMut<RenderTimeObservation>>) {
     // update the time and send it to the app world regardless of whether we render
-    if let Err(error) = time_sender.0.try_send(Instant::now()) {
+    let instant = Instant::now();
+    if let Err(error) = time_sender.0.try_send(instant) {
         match error {
             bevy_time::TrySendError::Full(_) => {
                 panic!(
@@ -536,6 +552,9 @@ fn send_time(time_sender: Res<TimeSender>) {
                 // ignore disconnected errors, the main world probably just got dropped during shutdown
             }
         }
+    } else if let Some(mut observation) = observation {
+        observation.ordinal += 1;
+        observation.sent = Some(instant);
     }
 }
 
