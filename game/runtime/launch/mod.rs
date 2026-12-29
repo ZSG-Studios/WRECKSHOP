@@ -1,3 +1,5 @@
+#[cfg(all(windows, feature = "server"))]
+pub(crate) mod requested_profiles;
 #[cfg(all(windows, debug_assertions))]
 pub(crate) mod h11_startup;
 #[cfg(all(windows, debug_assertions))]
@@ -32,6 +34,8 @@ const CATALOG_USAGE: &str = "usage: wreckshop --catalog [experience-id | addon-i
 const STARTUP_USAGE: &str = "usage: wreckshop --startup <packages> <experience-id>";
 #[cfg(feature = "server")]
 const HOST_USAGE: &str = "usage: wreckshop --host <experience> <bind> <session-dir>";
+#[cfg(all(windows, feature = "server"))]
+const HOST_PROFILES_USAGE: &str = "usage: wreckshop --host <experience> <bind> <session-dir> --requested-profiles <path>";
 #[cfg(feature = "server")]
 const PROVISION_USAGE: &str = "usage: wreckshop --provision <request-file>";
 #[cfg(feature = "client")]
@@ -64,6 +68,8 @@ pub(crate) enum Launch {
     },
     #[cfg(feature = "server")]
     Host(ServerConfig),
+    #[cfg(all(windows, feature = "server"))]
+    HostWithProfiles { config: ServerConfig, profiles_file: PathBuf },
     #[cfg(feature = "server")]
     Provision(PathBuf),
     #[cfg(feature = "client")]
@@ -87,6 +93,16 @@ impl Launch {
                 experience: operand_id(experience, STARTUP_USAGE)?,
             }),
             (Some("--startup"), _) => Err(STARTUP_USAGE.into()),
+            #[cfg(all(windows, feature = "server"))]
+            (Some("--host"), [experience, bind, session_dir, option, profiles_file])
+                if option == "--requested-profiles" => {
+                let (experience, bind, session_dir) =
+                    role_operands(experience, bind, session_dir, HOST_PROFILES_USAGE)?;
+                Ok(Self::HostWithProfiles {
+                    config: ServerConfig { experience, bind, session_dir },
+                    profiles_file: operand_path(profiles_file, HOST_PROFILES_USAGE)?,
+                })
+            }
             #[cfg(feature = "server")]
             (Some("--host"), [experience, bind, session_dir]) => {
                 let (experience, bind, session_dir) =

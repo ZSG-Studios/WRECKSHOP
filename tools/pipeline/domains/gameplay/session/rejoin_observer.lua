@@ -3,7 +3,7 @@
 local json = import("core.base.json",{anonymous=true})
 
 function begin(proof)
-    assert(proof=="crash-rejoin-inside-timeout" or proof=="concurrent-same-player")
+    assert(proof=="crash-rejoin-inside-timeout" or proof=="crash-rejoin-moving-owner" or proof=="concurrent-same-player")
     return {ProofId=proof, Clock="launcher-stopwatch", TicksPerSecond=1000,
         Events=json.mark_as_array({}), Rows=json.mark_as_array({})}
 end
@@ -78,7 +78,7 @@ function acquisition(state,child,timing,terminal)
     end
     assert(launcher.started,"missing replacement start callback")
     launcher.events=events
-    if state.ProofId=="crash-rejoin-inside-timeout" then
+    if state.ProofId=="crash-rejoin-inside-timeout" or state.ProofId=="crash-rejoin-moving-owner" then
         assert(state.Rows[1].At<=launcher.requestEntered and state.Rows[2].At>=launcher.requestReturned and
             state.Rows[2].At<=launcher.startEntered,"crash observations disagree with replacement acquisition")
     end
@@ -111,7 +111,7 @@ function acquisition(state,child,timing,terminal)
 end
 
 function project(state,proof,run,session,records,frame,frameSha256)
-    local crash=proof=="crash-rejoin-inside-timeout"
+    local crash=proof=="crash-rejoin-inside-timeout" or proof=="crash-rejoin-moving-owner"
     assert((crash or proof=="concurrent-same-player") and state.ProofId==proof and
         state.Clock=="launcher-stopwatch" and state.TicksPerSecond==1000,"Wrong rejoin observer")
     local old,new=records.B,records.BClean
@@ -149,6 +149,9 @@ function project(state,proof,run,session,records,frame,frameSha256)
                 if crash then
                     assert(type(source.Sha256)=="string" and source.Sha256==old.exitSha256,
                         "Original supervisor exit differs")
+                    if proof=="crash-rejoin-moving-owner" then
+                        row.Role,row.Attempt,row.Pid,row.EvidenceId=source.Role,source.Attempt,source.Pid,source.Sha256
+                    end
                 end
                 row.HasExited=source.HasExited
             end

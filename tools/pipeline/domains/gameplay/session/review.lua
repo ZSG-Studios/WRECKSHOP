@@ -1,5 +1,17 @@
 -- Read an independently pinned, closed collection only. Never contact a running role.
 local json = import("core.base.json",{anonymous=true})
+local moving="crash-rejoin-moving-owner"
+local function crash(proof)
+    return proof=="crash-rejoin-inside-timeout" or proof==moving
+end
+
+function require_a_pins(reviewed)
+    for _,key in ipairs({"ACapture","ALog"}) do
+        local pin=assert(reviewed[key.."Sha256"],"missing independent pin "..key)
+        assert(type(pin)=="string" and #pin==64 and pin:match("^[A-F0-9]+$"),"invalid independent pin "..key)
+    end
+    return true
+end
 
 local function one(rows, matches, label)
     local result
@@ -22,8 +34,24 @@ local function copied(ctx,proof,request,src,data,dir)
         src.read(file,sha)
         hashes[relative]=sha
     end
-    for _,name in ipairs({"Result","Launcher","Collection","MaterializedPlan","Registry","Journal","Host","BOriginalCapture",
-                          "BReplacementCapture","BOriginalLog","BReplacementLog","BOriginalScript","BReplacementScript","Observer"}) do
+    local names={"Result","Launcher","Collection","MaterializedPlan","Registry","Journal","Host","BOriginalCapture",
+                 "BReplacementCapture","BOriginalLog","BReplacementLog","BReplacementScript","Observer"}
+    table.insert(names,proof==moving and "AScript" or "BOriginalScript")
+    if proof==moving then
+        table.insert(names,"BOriginalExit")
+        table.insert(names,"Worker")
+        assert(path.filename(request.Paths.BOriginalExit)=="exit.json" and
+            path.filename(path.directory(request.Paths.BOriginalExit))=="B" and
+            path.filename(request.Paths.Worker)=="worker.log","wrong moving-owner source")
+    end
+    if crash(proof) then
+        require_a_pins(p)
+        local passive=proof==moving and "BOriginalScript" or "AScript"
+        assert(not request.Paths[passive] and not p[passive.."Sha256"],"unexpected passive script")
+        table.insert(names,"ACapture")
+        table.insert(names,"ALog")
+    end
+    for _,name in ipairs(names) do
         assert(not ctx.cancelled(),"cancelled rejoin review")
         local pin = assert(p[name .. "Sha256"],"missing independent pin " .. name)
         local receipt=(name=="Launcher" or name=="Result" or name=="Collection" or name=="MaterializedPlan"
@@ -39,8 +67,8 @@ local function copied(ctx,proof,request,src,data,dir)
     local portable=path.join(dir,"session/rejoin-plans.json")
     local current=hash.sha256(portable):upper()
     local registry=data.read(portable)
-    assert(current==p.RegistrySha256 or
-        (registry.LegacySources[p.RegistrySha256]==true and p.Comparers["session/rejoin-plans.json"]==current),
+    assert(current==p.RegistrySha256 or (proof~=moving and
+        registry.LegacySources[p.RegistrySha256]==true and p.Comparers["session/rejoin-plans.json"]==current),
         "unreviewed variant registry")
     hashes["session/rejoin-plans.json"]=current
     assert(registry.SchemaVersion==1 and registry.Scope=="windows-live-rejoin-variants" and registry.Experience=="movement"
@@ -52,6 +80,7 @@ end
 local function plan_inputs(proof,anchor,plan,declared,materializer,raw,src)
     assert(plan.ProofId==proof and plan.AnchorTick==anchor and plan.TimeoutSeconds==10 and #plan.Steps==#declared.steps)
     local kinds = {["host-ready"]="HostReady",["replacement-first-baseline"]="FirstBaseline",
+                   ["variant-a-first-baseline"]="FirstBaseline",
                    ["replacement-retired-old-peer-before-timeout"]="ReplacementInsideTimeout",
                    ["overlap-retired-old-generation"]="ConcurrentReplacement"}
     local scripts = {}
@@ -64,7 +93,11 @@ local function plan_inputs(proof,anchor,plan,declared,materializer,raw,src)
             assert(got[field]==(want[key] and (anchor+want[key]) or nil),"variant bound differs at " .. i)
         end
         if want.Action=="Wait" then assert(got.Kind==(kinds[want.Signal] or "ConfirmedTick")) end
-        if want.Action=="Start" and want.Role~="Host" then
+        if want.Action=="Start" and want.Role==(proof==moving and "BOriginal" or "A") then
+            assert(crash(proof) and got.Attempt==1 and got.Player==(proof==moving and "B" or "A")
+                and declared.scripts[want.Role]==nil and got.ScriptSha256==nil and got.Script==nil,
+                "Unexpected passive script or attempt")
+        elseif want.Action=="Start" and want.Role~="Host" then
             local role=want.Role
             local text=materializer.script(declared.scripts[role],anchor)
             assert(raw[role .. "Script"]==text and src.digest(text)==got.ScriptSha256,"reviewed script differs for " .. role)
@@ -78,13 +111,16 @@ local function closed(proof,raw,p,data,src)
     local result = data.decode(raw.Result,"result")
     local l = data.decode(raw.Launcher,"launcher")
     local c = data.decode(raw.Collection,"collection")
+    if proof==moving then assert(l.command=="live-session","missing moving-owner launcher") end
     if l.command~=nil then
         assert(l.command=="live-session" and l.schema==1 and l.released==true and l.result=="pass"
             and l.evidenceLayer=="rejoin-variant-collection" and l.collectionScope=="windows-live-rejoin-variants"
             and l.host=="windows" and l.target=="windows" and data.is_object(l.logSha256),
             "incomplete portable rejoin release")
-        assert(data.is_object(l.variantScriptSha256) and
-            l.variantScriptSha256.BOriginal==p.BOriginalScriptSha256 and
+        local actor=proof==moving and "A" or "BOriginal"
+        local passive=proof==moving and "BOriginal" or "A"
+        assert(data.is_object(l.variantScriptSha256) and l.variantScriptSha256[passive]==nil and
+            l.variantScriptSha256[actor]==p[actor.."ScriptSha256"] and
             l.variantScriptSha256.BReplacement==p.BReplacementScriptSha256,
             "launched rejoin scripts differ from independently pinned originals")
     end
@@ -92,7 +128,8 @@ local function closed(proof,raw,p,data,src)
         and result.evidenceLayer=="rejoin-variant-collection" and data.is_array(result.skipped) and #result.skipped==0
         and result.launcher=="launcher.json" and result.variantCollection=="rejoin-collection.json"
         and result.materializedPlan=="materialized-plan.json" and l.schemaVersion==1 and l.variant==proof
-        and result.subject=="experiences/movement/multiplayer" and data.is_array(l.processes) and #l.processes==3
+        and result.subject=="experiences/movement/multiplayer" and data.is_array(l.processes)
+        and #l.processes==(crash(proof) and 4 or 3)
         and l.scope=="windows-live-rejoin-variant" and l.mode==result.mode and l.subject==result.subject
         and result.run==p.RunId and l.runId==p.RunId and result.sessionId==p.SessionId and l.sessionId==p.SessionId
         and result.launcherSha256==p.LauncherSha256 and l.materializedPlan==result.materializedPlan
@@ -123,11 +160,74 @@ local function closed(proof,raw,p,data,src)
         assert(r.identity==identity and r.attempt==(role=="BClean" and 2 or 1) and type(r.exit)=="number")
         records[role]=r
     end
+    if crash(proof) then
+        local a=one(l.processes,function(row) return row.role=="A" end,"original A")
+        assert(src.positive(a.identity) and not seen[a.identity] and a.identity==p.Roles.A
+            and a.identity==l.roleIdentities.A and a.attempt==1,"Unbound original A")
+        records.A=a
+    end
     return l,c,records
 end
 
+-- Launcher stopwatch ordering is independent of the two Windows QPC samples.
+local function moving_originals(raw,p,l,records,observer,data,src,lifetime,j)
+    local old,new=records.B,records.BClean
+    local exit=data.decode(raw.BOriginalExit,"original B exit")
+    local row=observer.Rows[1]
+    assert(row.EvidenceId==p.BOriginalExitSha256,"different original B exit digest")
+    lifetime.moving_exit(row,exit,old,j.commits[l.anchorTick+150],l.anchorTick)
+    local acquisition=observer.Acquisition
+    local clock=acquisition.Launcher
+    local previous=row.At
+    for _,name in ipairs({"requestEntered","requestReturned","startEntered","confirmEntered","confirmReturned",
+                         "startReturned","runningObserved","startConfirmed","started"}) do
+        local at=clock[name]
+        assert(type(at)=="number" and src.positive(at) and previous<=at and at<=observer.Rows[3].At,
+            "unordered moving-owner acquisition at "..name)
+        previous=at
+    end
+    assert(acquisition.Pid==new.pid and acquisition.Process==new.identity and acquisition.Capture==new.capture
+        and src.pin(acquisition.RunningSha256) and acquisition.RunningSha256==new.runningSha256
+        and src.pin(acquisition.TerminalSha256) and acquisition.TerminalSha256==new.terminal_sha256:upper()
+        and acquisition.Attempt==2 and clock.clock==observer.Clock and clock.ticksPerSecond==observer.TicksPerSecond
+        and row.At<=clock.requestEntered and clock.requestEntered<=clock.requestReturned
+        and clock.requestReturned<=observer.Rows[2].At and observer.Rows[2].At<=clock.startEntered,
+        "moving-owner replacement request has no ordered exit witness")
+    local stop=one(clock.events,function(e) return e.Role=="B" and e.Kind=="stop" end,"original B stop")
+    local held=clock.events[stop.Order-1]
+    assert(held and held.Order==stop.Order-1 and held.Kind=="barrier" and held.Signal=="original-holds-after-entry"
+        and held.Role=="B" and held.Attempt==1 and held.Pid==old.pid and held.Capture==old.capture
+        and held.Sha256==old.barriers[held.Signal] and src.pin(held.Sha256) and held.At<=row.At,
+        "original B hold not observed before crash")
+    local start=clock.events[stop.Order+1]
+    assert(clock.events[stop.Order]==stop and stop.Mode=="Crash" and stop.Attempt==1 and stop.Pid==old.pid
+        and stop.Capture==old.capture and row.At<=stop.At and stop.At<=clock.requestEntered
+        and start and start.Order==stop.Order+1 and start.Kind=="start" and start.Role=="BClean"
+        and start.Pid==new.pid and start.Capture==new.capture and start.Attempt==2
+        and start.At==clock.started and start.At>=clock.startEntered,"intervening or unrelated replacement operation")
+
+    local worker=l.workers[1]
+    assert(#l.workers==1 and worker.role=="Worker" and worker.hostPid==records.Host.pid and worker.stop=="Clean"
+        and worker.exit==0 and worker.log=="worker.log" and l.logSha256[worker.log]==p.WorkerSha256
+        and raw.Worker:sub(-1)=="\n","unbound moving-owner worker")
+    local rows=src.rows(raw.Worker,data)
+    local footer=table.remove(rows)
+    assert(footer.kind=="worker_footer" and footer.schemaVersion==1 and footer.complete==true
+        and footer.pid==worker.pid and footer.incarnation==worker.incarnation and footer.droppedRecords==0
+        and footer.attemptedRecords==#rows and footer.writtenRecords==#rows,"incomplete moving-owner worker")
+    local seen={}
+    for i,r in ipairs(rows) do
+        assert(r.kind=="worker_completion" and r.schemaVersion==1 and r.sequence==i and r.pid==worker.pid
+            and r.incarnation==worker.incarnation and src.positive(r.requestTick) and type(r.requestId)=="string"
+            and r.requestId:match("^[1-9]%d*$") and not seen[r.requestId],"invalid original worker completion")
+        seen[r.requestId]=true
+    end
+    local completion=one(rows,function(r) return r.requestTick==l.anchorTick+150 end,"moving-owner completion")
+    return {OriginalExit=row,WorkerCompletion=completion,WorkerSha256=p.WorkerSha256}
+end
+
 function verify(ctx,proof,request,src,data,dir)
-    assert(ctx.offline==true and (proof=="crash-rejoin-inside-timeout" or proof=="concurrent-same-player"))
+    assert(ctx.offline==true and (crash(proof) or proof=="concurrent-same-player"))
     local raw,hashes=copied(ctx,proof,request,src,data,dir)
     local p = request.Reviewed
     local launcher,c,records=closed(proof,raw,p,data,src)
@@ -136,21 +236,25 @@ function verify(ctx,proof,request,src,data,dir)
     local opt={rootdir=dir,anonymous=true}
     local scripts=plan_inputs(proof,launcher.anchorTick,data.decode(raw.MaterializedPlan,"materialized plan"),
         declared,import("plan.materialize",opt),raw,src)
-    for name,pair in pairs({Host={"Host","trace"},Journal={"Host","authority"},BOriginalCapture={"B","trace"},
-        BReplacementCapture={"BClean","trace"},BOriginalLog={"B","log"},BReplacementLog={"BClean","log"}}) do
+    local files={Host={"Host","trace"},Journal={"Host","authority"},BOriginalCapture={"B","trace"},
+        BReplacementCapture={"BClean","trace"},BOriginalLog={"B","log"},BReplacementLog={"BClean","log"}}
+    if records.A then files.ACapture={"A","trace"}; files.ALog={"A","log"} end
+    for name,pair in pairs(files) do
         local leaf=records[pair[1]][pair[2]]
         assert(path.filename(request.Paths[name])==leaf,"producer basename differs for " .. name)
         if launcher.command then
             assert(launcher.logSha256[leaf]==p[name.."Sha256"],"portable source differs for "..name)
         end
-    end
-    for _,name in ipairs({"Host","BOriginalCapture","BReplacementCapture","BOriginalLog","BReplacementLog"}) do
-        assert(raw[name]:sub(-1)=="\n" and #raw[name]<=67108864,"incomplete or oversized original source "..name)
-        for _,line in ipairs(src.lines(raw[name])) do assert(#line<=65536,"oversized source row") end
+        if name~="Journal" then
+            assert(raw[name]:sub(-1)=="\n" and #raw[name]<=67108864,"incomplete or oversized original source "..name)
+            for _,line in ipairs(src.lines(raw[name])) do assert(#line<=65536,"oversized source row") end
+        end
     end
     local captures={Host=src.rows(raw.Host,data),B=src.rows(raw.BOriginalCapture,data),BClean=src.rows(raw.BReplacementCapture,data)}
+    if records.A then captures.A=src.rows(raw.ACapture,data) end
     for role,capture in pairs(captures) do src.header(capture[1],p.SessionId,records[role].identity,role=="Host" and "authority" or "client") end
     local logs={B=src.lines(raw.BOriginalLog),BClean=src.lines(raw.BReplacementLog)}
+    if records.A then logs.A=src.lines(raw.ALog) end
     local observer=data.decode(raw.Observer,"observer")
     assert(observer.SchemaVersion==1 and observer.ProofId==proof and observer.RunId==p.RunId and
         observer.SessionId==p.SessionId and observer.HostProcess==p.Roles.Host and observer.Clock=="launcher-stopwatch")
@@ -167,11 +271,20 @@ function verify(ctx,proof,request,src,data,dir)
     local j=src.journal(raw.Journal,data,p.SessionId,p.Roles.Host,true)
     assert(j.footer.lastTick>=c.AnchorTick+254,"journal closes before the final rejoin tick")
     local motion=import("session.review_motion",opt)
-    local obs=motion.verify(proof,c,j,src.client(logs.B,data),src.client(logs.BClean,data),scripts,frame,src)
+    local originals
+    if proof==moving then originals=moving_originals(raw,p,launcher,records,observer,data,src,lifetime,j) end
+    local obs=motion.verify(proof,c,j,src.client(logs.B,data),src.client(logs.BClean,data),scripts,frame,src,
+        logs.A and src.client(logs.A,data),originals)
     -- The process witness is on the launcher clock, never the Host timer.
     local witness={Clock=observer.Clock,TicksPerSecond=observer.TicksPerSecond}
     for _,row in ipairs(observer.Rows) do witness[row.Kind]=row.At end
     obs.SourceRefs.ProcessClock=witness
+    if originals then
+        local exit=originals.OriginalExit
+        local commit=j.commits[c.AnchorTick+150]
+        obs.SourceRefs.WindowsQpc={Exit=exit.exitObservedQpc,Frequency=exit.exitQpcHz,
+            ExitSha256=exit.EvidenceId,BeforeApply=commit.preApplyQpc,Commit=commit.sequence}
+    end
     obs.Lifecycle=life
     obs.ProofId,obs.RunId,obs.SessionId,obs.HostProcess=proof,p.RunId,p.SessionId,p.Roles.Host
     obs.AuthorityJournalSha256,obs.AnchorTick,obs.DroppedRecords=p.JournalSha256,launcher.anchorTick,j.footer.droppedRecords
@@ -181,7 +294,21 @@ function verify(ctx,proof,request,src,data,dir)
     data.write(output,obs)
     assert(os.filesize(output)<=8388608,"oversized independent observation")
     local verified=data.read(output)
-    for _,name in ipairs({"NativeTimer","ProcessClock"}) do
+    if records.A then
+        local a=verified.SourceRefs.OriginalA
+        assert(a.Process==records.A.identity and a.Epoch==records.A.baselineEpoch
+            and verified.Lifecycle.AProcess==a.Process and a.Peer==obs.SourceRefs.OriginalA.Peer
+            and a.Player==obs.SourceRefs.OriginalA.Player and a.Admission==obs.SourceRefs.OriginalA.Admission,
+            "Original A identity differs on reread")
+        for _,sample in ipairs({"Baseline","Hold","Final"}) do
+            for key,value in pairs(obs.SourceRefs.OriginalA[sample]) do
+                assert(a[sample][key]==value,"Original A source differs on reread")
+            end
+        end
+    end
+    local clocks={"NativeTimer","ProcessClock"}
+    if originals then table.insert(clocks,"WindowsQpc") end
+    for _,name in ipairs(clocks) do
         for key,value in pairs(obs.SourceRefs[name]) do
             assert(verified.SourceRefs[name][key]==value,"changed "..name.." observation at "..key)
         end

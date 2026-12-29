@@ -96,6 +96,8 @@ pub struct TickRecord {
     pub request_id: Option<u64>,
     pub committed_direction: Option<i32>,
     pub(super) motion_source: Option<super::live::CollectedInput>,
+    #[cfg(all(windows, debug_assertions))]
+    pub(super) pre_apply_qpc: Option<(i64, i64)>,
     pub motion: MotionOutcome,
     pub before_x_mm: i32,
     pub after_x_mm: i32,
@@ -171,8 +173,15 @@ impl SoloClock {
     }
 }
 
+// Installed with the Windows debug authority capture.
+#[cfg(all(windows, debug_assertions))]
+#[derive(Resource)]
+pub(super) struct PreApplyClock(pub(super) i64);
+
 #[derive(Resource, Default)]
 struct Effect {
+    #[cfg(all(windows, debug_assertions))]
+    pre_apply_qpc: Option<(i64, i64)>,
     started: Option<Instant>,
     motion: Option<MotionOutcome>,
     before_x_mm: i32,
@@ -328,8 +337,19 @@ fn restore_frame_time(
     }
 }
 
-fn begin_tick(mut tick: ResMut<Tick>, lane: Res<Lane>, mut effect: ResMut<Effect>) {
+fn begin_tick(
+    mut tick: ResMut<Tick>,
+    lane: Res<Lane>,
+    mut effect: ResMut<Effect>,
+    #[cfg(all(windows, debug_assertions))] clock: Option<Res<PreApplyClock>>,
+) {
     effect.started = Some(Instant::now());
+    #[cfg(all(windows, debug_assertions))]
+    {
+        effect.pre_apply_qpc = clock.and_then(|clock| {
+            crate::shared::diagnostics::h11_qpc().map(|sample| (sample, clock.0))
+        });
+    }
     tick.current = tick.committed + 1;
     effect.before_x_mm = lane.x_mm();
     effect.request_id = None;
@@ -407,6 +427,8 @@ fn record_tick(
         request_id: effect.request_id,
         committed_direction: effect.accepted_direction.map(Direction::lane_direction),
         motion_source: effect.motion_source,
+        #[cfg(all(windows, debug_assertions))]
+        pre_apply_qpc: effect.pre_apply_qpc,
         motion: effect
             .motion
             .expect("Simulate must settle the effect handoff"),

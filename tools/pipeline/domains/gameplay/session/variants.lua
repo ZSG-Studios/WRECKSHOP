@@ -74,7 +74,8 @@ local function materialize(plan, proof, anchor)
         for _,b in ipairs(blocks) do
             local count = b.Count or 1
             assert(positive(b.Tick) and b.Tick >= 6 and positive(count) and count <= 20
-                and (b.Action == "right" or b.Action == "left" or (b.Action == "take" and count == 1)))
+                and (b.Action == "right" or b.Action == "left" or (b.Action == "take" and count == 1)
+                    or (proof == "crash-rejoin-moving-owner" and role == "A" and b.Action == "release" and count == 1)))
             for n = 0,count-1 do
                 local target = anchor+b.Tick+n
                 assert(target > previous, "Rejoin input targets out of order")
@@ -198,15 +199,24 @@ local function clock_controls(null,held,cutoff)
 end
 
 local function check_inputs(plan, crash)
-    local original, replacement = plan.Inputs.BOriginal, plan.Inputs.BReplacement
-    assert(#original == (crash and 21 or 22) and #replacement == 2 and #plan.Steps == 11)
+    local moving = plan.ProofId == "crash-rejoin-moving-owner"
+    local owner = moving and "A" or "BOriginal"
+    local original, replacement = plan.Inputs[owner], plan.Inputs.BReplacement
+    for role in pairs(plan.Inputs) do
+        assert(role == owner or role == "BReplacement", "Unexpected rejoin input sender")
+    end
+    assert(#original == (moving and 23 or crash and 21 or 22) and #replacement == 2
+        and #plan.Steps == (crash and 14 or 11))
     local function action(row, tick, name)
         assert(row.target == plan.AnchorTick+tick and row.send == row.target-6 and row.action == name,
             "Rejoin action or target tick differs")
     end
     action(original[1],30,"take")
     for i=2,21 do action(original[i],58+i,"right") end
-    if not crash then action(original[22],240,"left") end
+    if moving then
+        action(original[22],150,"right")
+        action(original[23],214,"release")
+    elseif not crash then action(original[22],240,"left") end
     action(replacement[1],220,"take")
     action(replacement[2],240,"right")
 end
@@ -264,7 +274,12 @@ local function replay(s, plan, expected, crash, change, null)
             if role == "Host" then
                 assert(#s.Events == 0)
                 start(role,22,"Host",1)
+            elseif role == "A" then
+                assert(crash and step.Player == "A" and step.Attempt == 1 and #s.Events == 2
+                    and s.Events[2].Signal == "host-ready")
+                start(role,30,"A",1)
             elseif role == "BOriginal" then
+                assert(not crash or (active.A and active.A.epoch == 700))
                 assert(active.Host and host_tick < plan.AnchorTick and step.Player == "B" and step.Attempt == 1)
                 order.OriginalStartOrder = start(role,31,"B",1)
                 old = active[role]
@@ -289,6 +304,12 @@ local function replay(s, plan, expected, crash, change, null)
         elseif step.Action == "Wait" then
             if signal == "host-ready" then
                 assert(role == "Host")
+                phase(role,signal,host_tick)
+            elseif signal == "variant-a-first-baseline" then
+                assert(crash and role == "A" and active.A and not active.A.epoch
+                    and step.ByTick == plan.AnchorTick+93)
+                active.A.epoch, host_tick = 700, host_tick+1
+                assert(host_tick <= step.ByTick)
                 phase(role,signal,host_tick)
             elseif signal == "original-holds-after-entry" then
                 assert(role == "BOriginal" and step.Tick == 694)
@@ -364,12 +385,13 @@ local function replay(s, plan, expected, crash, change, null)
                 stop(role,old.exited and "ObservedExit" or "Clean")
             else
                 assert(step.Mode == "Clean" and (role == "BReplacement" or
-                    (role == "Host" and not active.BOriginal and not active.BReplacement)))
+                    (role == "A" and crash and new and new.exited and new.exit == 0 and observed[#observed] == final) or
+                    (role == "Host" and not active.A and not active.BOriginal and not active.BReplacement)))
                 stop(role,"Clean")
             end
         else raise("Unexpected rejoin step") end
     end
-    assert(same(observed,expected) and #s.Processes == 3 and s.Events[#s.Events].Role == "Host"
+    assert(same(observed,expected) and #s.Processes == (crash and 4 or 3) and s.Events[#s.Events].Role == "Host"
         and s.Events[#s.Events].Kind == "Exited" and s.NativeStatus == "provisional")
     for _,p in ipairs(s.Processes) do assert(p.exited and p.exit ~= nil) end
     assert(order.OriginalStartOrder < order.ReplacementStartOrder and order.ReplacementStartOrder < order.ReplacementAttemptOrder)
@@ -424,14 +446,15 @@ local function lifecycle(data, spec, plan, registry, work, crash, null)
         data.write(terminal,journal(null,change.atExpiry,true))
         local closed = data.read(terminal)
         local verdict, claim = authority(closed,null,held,cutoff,frame(),true)
-        assert(verdict == "pass" and same(s.Claim,claim) and closed[2].epoch == s.Processes[2].epoch
-            and closed[4].epoch == s.Processes[3].epoch and s.NativeStatus == "provisional")
+        local original, replacement = s.Processes[crash and 3 or 2], s.Processes[crash and 4 or 3]
+        assert(verdict == "pass" and same(s.Claim,claim) and closed[2].epoch == original.epoch
+            and closed[4].epoch == replacement.epoch and s.NativeStatus == "provisional")
         for n,row in ipairs(s.HostReplacement) do assert(same(row,closed[n]), "Changed completed authority") end
         s.NativeExpiry, s.NativeStatus = {Claim=claim, JournalSha256=hash.sha256(terminal),
             Binding={OldPeer=501,NewPeer=502,OldEpoch=701,NewEpoch=702,Player=40,
                 ClockInstance=4,ClockEpoch=5}}, "before"
         data.write(observer,{kind="offline-fixture", SchemaVersion=1, ProofId=s.ProofId, RunId=s.RunId, SessionId=122,
-            HostProcess=22, Original=s.Processes[2], Replacement=s.Processes[3], Rows=s.Rows})
+            HostProcess=22, Original=original, Replacement=replacement, Rows=s.Rows})
         s.ObserverSha256 = hash.sha256(observer)
         assert(observer_result(data.read(observer).Rows,frame(),crash) == "pass", "Invalid lifecycle observer")
     end
@@ -458,7 +481,7 @@ function check(ctx, row, spec, work)
     local registry = path.join(ctx.root,"tools/pipeline/domains/gameplay/session/rejoin-plans.json")
     assert(hash.sha256(registry):lower() == spec.registry, "Rejoin registry changed")
     local plan = data.read(registry).Variants[spec.proof]
-    local crash = spec.proof == "crash-rejoin-inside-timeout"
+    local crash = spec.proof == "crash-rejoin-inside-timeout" or spec.proof == "crash-rejoin-moving-owner"
     assert(plan and (crash or spec.proof == "concurrent-same-player") and data.is_array(spec.change)
         and (#spec.change == 0 or #spec.change == 2), "Invalid rejoin fixture")
     local result, rows

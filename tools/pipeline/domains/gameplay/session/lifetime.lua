@@ -14,6 +14,34 @@ local function text(value)
     return type(value) == "string" and #value > 0
 end
 
+-- A counter one quantum away cannot establish cross-thread order. Keep
+-- integer precision across decimal carries even on double-only Lua hosts.
+local function separated(first,last)
+    local digits=identity.decimal(first)
+    local stem,nines=digits:match("^(.-)(9*)$")
+    local nextValue=(stem=="" and "1" or stem:sub(1,-2)..tostring(tonumber(stem:sub(-1))+1))
+        ..string.rep("0",#nines)
+    local bound=identity.decimal(last)
+    return #nextValue<#bound or (#nextValue==#bound and nextValue<bound)
+end
+
+function moving_exit(row,exit,old,commit,anchor)
+    assert(row.Kind=="OriginalExited" and row.HasExited==true and row.Process==old.identity
+        and row.Role=="B" and row.Attempt==1 and row.Pid==old.pid and old.exitSha256==row.EvidenceId
+        and exit.schema==1 and exit.capture==old.capture and exit.pid==old.pid
+        and exit.code==old.exit and exit.code~=0 and text(exit.birthId) and text(exit.exitTime)
+        and exit.birthId==old.birthId and exit.exitTime==old.exitTime
+        and exit.startedAt==old.startedAt and exit.exitedAt==old.exitedAt,
+        "moving-owner exit differs from original supervisor")
+    assert(commit and commit.kind=="laneCommit" and commit.tick==anchor+150
+        and positive(exit.exitObservedQpc) and positive(exit.exitQpcHz)
+        and positive(commit.preApplyQpc) and positive(commit.preApplyQpcHz)
+        and old.exitObservedQpc==exit.exitObservedQpc and old.exitQpcHz==exit.exitQpcHz
+        and row.exitObservedQpc==exit.exitObservedQpc and row.exitQpcHz==exit.exitQpcHz
+        and exit.exitQpcHz==commit.preApplyQpcHz and separated(exit.exitObservedQpc,commit.preApplyQpc),
+        "original B exit not independently ordered before moving-owner application")
+end
+
 local function utc(value)
     assert(text(value), "Missing process timestamp")
     local y,m,d,h,minute,second = value:match("^(%d%d%d%d)%-(%d%d)%-(%d%d)T(%d%d):(%d%d):(%d%d)%.%d%d%d%d%d%d%dZ$")
@@ -156,7 +184,7 @@ end
 local function events(collection, records, logs, original, frame, crash)
     local history, order = collection.Events, collection.Lifecycle
     local old, new = records.B, records.BClean
-    local roles = {Host=records.Host, BOriginal=old, BReplacement=new}
+    local roles = {Host=records.Host, A=records.A, BOriginal=old, BReplacement=new}
     local index = 0
     local function consume(role, kind, signal)
         index = index+1
@@ -188,6 +216,17 @@ local function events(collection, records, logs, original, frame, crash)
     local host = consume("Host","Started")
     assert(host.EvidenceId == "host-process" and host.Pid == records.Host.pid)
     consume("Host","Barrier","host-ready")
+    if crash then
+        started("A","A")
+        local a=records.A
+        local firstA=baseline(logs.A,a)
+        local signal="variant-a-first-baseline"
+        local ready=consume("A","Barrier",signal)
+        local observed=phase(collection,signal,a,firstA.tick,logs.A)
+        assert(observed.line==firstA.line and firstA.tick<=collection.AnchorTick+93
+            and ready.Tick==firstA.tick and ready.Epoch==firstA.epoch
+            and ready.EvidenceId==a.log..":"..firstA.line,"Original A baseline differs")
+    end
     started("BOriginal","Original")
     local hold = consume("BOriginal","Barrier","original-holds-after-entry")
     local first = phase(collection,"variant-original-first-baseline",old,original.tick,logs.B)
@@ -237,12 +276,13 @@ local function events(collection, records, logs, original, frame, crash)
         end
     end
     exited("BReplacement","Clean")
+    if crash then exited("A","Clean") end
     exited("Host","Clean")
     assert(index == #history, "Unexpected events after Host exit")
 end
 
 function verify(proof, observer, records, logs, captures, collection)
-    local crash = proof == "crash-rejoin-inside-timeout"
+    local crash = proof == "crash-rejoin-inside-timeout" or proof == "crash-rejoin-moving-owner"
     local host, old, new = records.Host, records.B, records.BClean
     assert((crash or proof == "concurrent-same-player") and collection.SchemaVersion == 1
         and collection.CollectionComplete == true and collection.ProofId == proof and text(collection.RunId)
@@ -251,7 +291,8 @@ function verify(proof, observer, records, logs, captures, collection)
         and positive(observer.SessionId) and observer.HostProcess == host.identity and observer.Clock == "launcher-stopwatch"
         and positive(observer.TicksPerSecond) and text(collection.ObserverSha256) and #collection.ObserverSha256 == 64
         and collection.ObserverSha256:match("^[A-F0-9]+$"), "Missing pinned launcher observer")
-    for _,name in ipairs({"Host","B","BClean"}) do
+    assert((records.A~=nil)==crash,"Wrong original A setup")
+    for _,name in ipairs(crash and {"Host","A","B","BClean"} or {"Host","B","BClean"}) do
         local p = records[name]
         assert(p.role == name and p.attempt == (name == "BClean" and 2 or 1) and positive(p.identity)
             and positive(p.pid) and integer(p.exit) and utc(p.startedAt) <= utc(p.exitedAt), "Invalid process " .. name)
@@ -266,6 +307,16 @@ function verify(proof, observer, records, logs, captures, collection)
         end
     end
     assert(matched.Host and matched.B and matched.BClean, "Missing closed process records")
+    if crash then
+        local a=records.A
+        assert(matched.A and a.exit==0 and a.stop=="Clean" and positive(a.baselineEpoch)
+            and text(a.log) and text(a.trace),"Missing original A closure")
+        for _,other in ipairs({host,old,new}) do
+            assert(a.identity~=other.identity and a.pid~=other.pid and a.log~=other.log and a.trace~=other.trace,
+                "Original A shares a process or source")
+        end
+        capture(captures.A,observer.SessionId,a.identity,false)
+    end
     assert(host.identity ~= old.identity and host.identity ~= new.identity and old.identity ~= new.identity
         and text(old.log) and text(new.log) and old.log ~= new.log and text(old.trace) and text(new.trace)
         and old.trace ~= new.trace and positive(old.baselineEpoch) and positive(new.baselineEpoch),

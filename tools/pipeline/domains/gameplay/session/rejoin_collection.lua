@@ -5,7 +5,7 @@ local observer=import("rejoin_observer",opt)
 local sources=import("sources",opt)
 local motion=import("review_motion",opt)
 local lifetime=import("lifetime",opt)
-local aliases={Host="Host",B="BOriginal",BClean="BReplacement"}
+local aliases={Host="Host",A="A",B="BOriginal",BClean="BReplacement"}
 
 local function history(state,roles,frame,native,proof,phases,data)
     local rows,order=data.array(),{}
@@ -30,7 +30,7 @@ local function history(state,roles,frame,native,proof,phases,data)
             local row=add(role,"Started",role=="Host" and "host-process" or "process-start")
             row.Pid,row.StartedAt=p.pid,p.startedAt
             if role~="Host" then
-                local prefix=role=="B" and "Original" or "Replacement"
+                local prefix=role=="A" and "A" or role=="B" and "Original" or "Replacement"
                 order[prefix.."StartOrder"],order[prefix.."Process"]=row.Order,p.identity
             end
         elseif event.Kind=="stop" then
@@ -72,7 +72,8 @@ function compose(ctx,input,l,roles,retained,plan,data)
     local state=assert(ctx.rejoinObserved,"missing independent launcher observations")
     local proof=input.variant
     local host,old,new=roles.Host,roles.B,roles.BClean
-    assert(l.mode=="RejoinVariant" and #l.processes==3 and host and old and new and
+    local crash=proof=="crash-rejoin-inside-timeout" or proof=="crash-rejoin-moving-owner"
+    assert(l.mode=="RejoinVariant" and #l.processes==(crash and 4 or 3) and (roles.A~=nil)==crash and host and old and new and
         plan.Variant==proof and plan.ProofId==proof and plan.TimeoutSeconds==10 and
         input.registry.TimeoutSeconds==10 and sources.pin(input.variantRegistrySha256))
     local function read(name)
@@ -118,6 +119,13 @@ function compose(ctx,input,l,roles,retained,plan,data)
         Frame=tonumber(drawn.frame),BaselineTick=base.tick,BaselineLine=base.line,ExtractionLine=drawn.extractionLine,
         ReadbackLine=drawn.readbackLine,EvidenceId="replacement-frame-"..drawn.frame.."-line-"..drawn.readbackLine}
     local observed=observer.project(state,proof,l.runId,l.sessionId,roles,frame,new.barriers["replacement-attempt"])
+    if proof=="crash-rejoin-moving-owner" then
+        local bytes=sources.read(path.join(ctx.work_dir,"B","exit.json"),assert(old.exitSha256))
+        local exit=data.decode(bytes,"original B supervisor exit")
+        local row=observed.Rows[1]
+        row.exitObservedQpc,row.exitQpcHz=exit.exitObservedQpc,exit.exitQpcHz
+        lifetime.moving_exit(row,exit,old,journal.commits[l.anchorTick+150],l.anchorTick)
+    end
     local timing=assert(ctx.launch_record.replacementTiming.BClean,"missing replacement acquisition")
     local terminal=sources.read(path.join(ctx.work_dir,"BClean","terminal.json"),new.terminal_sha256:upper())
     observed.Acquisition=observer.acquisition(state,new,timing,data.decode(terminal,"replacement terminal"))
@@ -138,7 +146,7 @@ function compose(ctx,input,l,roles,retained,plan,data)
             ActivationSequence=b.sequence,ActivationTick=b.tick,ActivatedAtNs=b.elapsedNs,
             EvidenceId=host.barriers[signal],Claim=claim},CollectionComplete=true}
     local logs,captures={},{}
-    for _,role in ipairs({"B","BClean"}) do
+    for _,role in ipairs(crash and {"A","B","BClean"} or {"B","BClean"}) do
         logs[role]=sources.lines(read(roles[role].log))
         captures[role]=sources.rows(read(roles[role].trace),data)
     end

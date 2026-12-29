@@ -188,17 +188,64 @@ local function boundaries(ctx)
         take("stop","Host","Clean",clean)
         assert(done(),"Incomplete clean role order")
     end
-    for _,variant in ipairs({"crash-rejoin-inside-timeout","concurrent-same-player"}) do
-        local act,done = begin("RejoinVariant",variant)
-        local crash = variant == "crash-rejoin-inside-timeout"
-        assert(act("start","B",1) == (crash and "live-crash-original" or "live-overlap"))
+    local function inside_timeout(variant)
+        local act,done = begin("RejoinVariant",variant or "crash-rejoin-inside-timeout")
+        assert(act("start","A",1) == nil,"Original A needs ordinary launch")
+        return act,done
+    end
+    local missing_a,missing_a_done = begin("RejoinVariant","crash-rejoin-inside-timeout")
+    assert(not pcall(missing_a,"start","B",1) and not missing_a_done(),"Crash variant skipped original A")
+    local missing_baseline,missing_baseline_done = inside_timeout()
+    assert(not pcall(missing_baseline,"start","B",1) and not missing_baseline_done(),"Original A baseline skipped")
+    local function replacement(variant)
+        local act,done = inside_timeout(variant)
+        act("barrier","A","variant-a-first-baseline")
+        assert(act("start","B",1) == "live-crash-original")
         act("barrier","B","variant-original-first-baseline")
         act("barrier","B","original-holds-after-entry")
-        if crash then act("stop","B","Crash") end
+        act("stop","B","Crash")
         assert(act("start","BClean",2) == "live-replacement")
-        local authority = crash and "replacement-retired-old-peer-before-timeout" or "overlap-retired-old-generation"
-        assert(not pcall(act,"barrier","Host",authority) and not done(),"Replacement skipped presentation")
+        return act,done
     end
+    local early,early_done = replacement()
+    assert(not pcall(early,"stop","A","Clean") and not early_done(),"Original A left before replacement")
+    local no_frame,no_frame_done = replacement()
+    assert(not pcall(no_frame,"barrier","Host","replacement-retired-old-peer-before-timeout")
+        and not no_frame_done(),"Replacement skipped presentation")
+    local function through_replacement(variant)
+        local act,done = replacement(variant)
+        act("barrier","BClean","replacement-attempt")
+        act("barrier","Host","replacement-retired-old-peer-before-timeout")
+        act("barrier","BClean","replacement-first-baseline")
+        act("barrier","BClean","replacement-moves-once")
+        act("stop","BClean","Clean")
+        return act,done
+    end
+    local no_exit,no_exit_done = through_replacement()
+    assert(not pcall(no_exit,"stop","Host","Clean") and not no_exit_done(),"Original A exit skipped")
+    local crash,crash_done = through_replacement()
+    crash("stop","A","Clean")
+    crash("stop","Host","Clean")
+    assert(crash_done(),"Inside-timeout replacement order incomplete")
+    local moving_variant = "crash-rejoin-moving-owner"
+    local moving,moving_done = through_replacement(moving_variant)
+    moving("stop","A","Clean")
+    moving("stop","Host","Clean")
+    assert(moving_done(),"Moving-owner replacement order incomplete")
+    local inputs = import("tools.pipeline.domains.launch.rejoin",{rootdir=ctx.root,anonymous=true})
+    local moving_inputs = {ProofId=moving_variant}
+    inputs.script(moving_inputs,"B",1)
+    assert(not pcall(inputs.script,{ProofId=moving_variant},"B",1,"unexpected"),
+        "Moving-owner accepted scripted original B")
+    assert(not pcall(inputs.script,moving_inputs,"A",1),"Moving-owner accepted unscripted original A")
+
+    local overlap,overlap_done = begin("RejoinVariant","concurrent-same-player")
+    assert(overlap("start","B",1) == "live-overlap")
+    overlap("barrier","B","variant-original-first-baseline")
+    overlap("barrier","B","original-holds-after-entry")
+    assert(overlap("start","BClean",2) == "live-replacement")
+    assert(not pcall(overlap,"barrier","Host","overlap-retired-old-generation") and not overlap_done(),
+        "Replacement skipped presentation")
     local protocol,done = begin("Protocol")
     protocol("start","A",1)
     protocol("barrier","A","a-exit")

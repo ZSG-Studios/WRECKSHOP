@@ -23,6 +23,18 @@
         },
         {
           "Action": "Start",
+          "Role": "A",
+          "Player": "A",
+          "Attempt": 1
+        },
+        {
+          "Action": "Wait",
+          "Role": "A",
+          "Signal": "variant-a-first-baseline",
+          "By": 93
+        },
+        {
+          "Action": "Start",
           "Role": "BOriginal",
           "Player": "B",
           "Attempt": 1
@@ -71,6 +83,11 @@
         },
         {
           "Action": "Stop",
+          "Role": "A",
+          "Mode": "Clean"
+        },
+        {
+          "Action": "Stop",
           "Role": "Host",
           "Mode": "Clean"
         }
@@ -104,6 +121,137 @@
         "BaselineXmm": 100,
         "BaselineHits": 1,
         "MoveXmm": 110,
+        "NewCueCount": 0
+      },
+      "order": [
+        "original-holds-after-entry",
+        "observed-crash-exit",
+        "replacement-attempt",
+        "old-peer-retired-by-replacement",
+        "replacement-active",
+        "replacement-first-baseline",
+        "replacement-moves-once"
+      ]
+    },
+    "crash-rejoin-moving-owner": {
+      "steps": [
+        {
+          "Action": "Start",
+          "Role": "Host"
+        },
+        {
+          "Action": "Wait",
+          "Role": "Host",
+          "Signal": "host-ready"
+        },
+        {
+          "Action": "Start",
+          "Role": "A",
+          "Player": "A",
+          "Attempt": 1
+        },
+        {
+          "Action": "Wait",
+          "Role": "A",
+          "Signal": "variant-a-first-baseline",
+          "By": 93
+        },
+        {
+          "Action": "Start",
+          "Role": "BOriginal",
+          "Player": "B",
+          "Attempt": 1
+        },
+        {
+          "Action": "Wait",
+          "Role": "BOriginal",
+          "Signal": "original-holds-after-entry",
+          "Tick": 94
+        },
+        {
+          "Action": "Stop",
+          "Role": "BOriginal",
+          "Mode": "Crash",
+          "Before": 150
+        },
+        {
+          "Action": "Start",
+          "Role": "BReplacement",
+          "Player": "B",
+          "Attempt": 2,
+          "After": "observed-crash-exit"
+        },
+        {
+          "Action": "Wait",
+          "Role": "Host",
+          "Signal": "replacement-retired-old-peer-before-timeout",
+          "By": 210
+        },
+        {
+          "Action": "Wait",
+          "Role": "BReplacement",
+          "Signal": "replacement-first-baseline",
+          "By": 210
+        },
+        {
+          "Action": "Wait",
+          "Role": "BReplacement",
+          "Signal": "replacement-moves-once",
+          "Tick": 254
+        },
+        {
+          "Action": "Stop",
+          "Role": "BReplacement",
+          "Mode": "Clean"
+        },
+        {
+          "Action": "Stop",
+          "Role": "A",
+          "Mode": "Clean"
+        },
+        {
+          "Action": "Stop",
+          "Role": "Host",
+          "Mode": "Clean"
+        }
+      ],
+      "scripts": {
+        "A": [
+          {
+            "Tick": 30,
+            "Action": "take"
+          },
+          {
+            "Tick": 60,
+            "Action": "right",
+            "Count": 20
+          },
+          {
+            "Tick": 150,
+            "Action": "right"
+          },
+          {
+            "Tick": 214,
+            "Action": "release"
+          }
+        ],
+        "BReplacement": [
+          {
+            "Tick": 220,
+            "Action": "take"
+          },
+          {
+            "Tick": 240,
+            "Action": "right"
+          }
+        ]
+      },
+      "expected": {
+        "OriginalXmm": 100,
+        "OriginalHits": 1,
+        "BaselineXmm": 110,
+        "BaselineHits": 1,
+        "MoveXmm": 120,
         "NewCueCount": 0
       },
       "order": [

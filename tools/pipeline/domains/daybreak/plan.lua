@@ -166,14 +166,16 @@ function make(ctx,input,stock,anchor,source_tick)
             p.Signals["protocol-refusal"]={Kind="ProtocolRefusal",SourceRole="Incompatible",ByTick=p.Signals["b-first-join"].ByTick}
         end
     elseif input.mode=="RejoinVariant" then
-        assert(input.variant=="crash-rejoin-inside-timeout" or input.variant=="concurrent-same-player","original variant selection differs")
+        assert(input.variant=="crash-rejoin-inside-timeout" or input.variant=="crash-rejoin-moving-owner" or input.variant=="concurrent-same-player","original variant selection differs")
         assert(input.registry and input.registry.SchemaVersion==1 and input.registry.TimeoutSeconds==10 and
             input.registry.TickRateHz==60 and input.registry.InputLeadTicks==6,"original variant registry differs")
         local selected=assert(input.registry.Variants[input.variant])
-        assert(#selected.steps==11 and selected.scripts.BOriginal and selected.scripts.BReplacement,"original variant inventory differs")
+        local moving=input.variant=="crash-rejoin-moving-owner"
+        local crash=input.variant=="crash-rejoin-inside-timeout" or moving
+        assert(#selected.steps==(crash and 14 or 11) and (moving and selected.scripts.A and not selected.scripts.BOriginal or not moving and selected.scripts.BOriginal) and selected.scripts.BReplacement,"original variant inventory differs")
         p.Variant=input.variant;p.ProofId=input.variant;p.TimeoutSeconds=input.registry.TimeoutSeconds
         p.Expected=copy(selected.expected);p.BeforeB="original-holds-after-entry"
-        for _,name in ipairs({"BOriginal","BReplacement"}) do
+        for _,name in ipairs(moving and {"A","BReplacement"} or {"BOriginal","BReplacement"}) do
             p.Scripts[name]=publish(path.join(directory,name..".txt"),m.script(selected.scripts[name],anchor))
         end
         p.Steps={}
@@ -183,18 +185,28 @@ function make(ctx,input,stock,anchor,source_tick)
             if row.By then row.ByTick=anchor+row.By;row.By=nil end
             if row.Before then row.BeforeTick=anchor+row.Before;row.Before=nil end
             if row.Action=="Start" and row.Role~="Host" then
-                local authored=p.Scripts[row.Role];row.Script=authored.Path;row.ScriptSha256=authored.Sha256
+                if (row.Role=="A" and not moving) or (row.Role=="BOriginal" and moving) then
+                    assert(crash and not row.Script and not row.ScriptSha256 and not p.Scripts[row.Role],
+                        "original rejoin observer must remain passive")
+                    row.Script=nil;row.ScriptSha256=nil
+                else
+                    local authored=assert(p.Scripts[row.Role],"original rejoin script absent")
+                    row.Script=authored.Path;row.ScriptSha256=authored.Sha256
+                end
             end
             table.insert(p.Steps,row)
             if row.Action=="Wait" then
                 local role=({BOriginal="B",BReplacement="BClean"})[row.Role] or row.Role
                 local kind=row.Signal=="host-ready" and "HostReady" or row.ByTick and
                     (role=="Host" and "NativeBeforeExpiry" or "FirstBaseline") or "ConfirmedTick"
-                local public_kinds={["host-ready"]="HostReady",["replacement-first-baseline"]="FirstBaseline",
+                local public_kinds={["host-ready"]="HostReady",["variant-a-first-baseline"]="FirstBaseline",["replacement-first-baseline"]="FirstBaseline",
                     ["replacement-retired-old-peer-before-timeout"]="ReplacementInsideTimeout",["overlap-retired-old-generation"]="ConcurrentReplacement"}
                 row.Kind=public_kinds[row.Signal] or "ConfirmedTick"
                 p.Signals[row.Signal]={Kind=kind,SourceRole=role,Tick=row.Tick,ByTick=row.ByTick}
             end
+        end
+        if crash then
+            p.Signals["variant-a-first-baseline"]={Kind="FirstBaseline",SourceRole="A",ByTick=anchor+93}
         end
         p.Signals["variant-original-first-baseline"]={Kind="FirstBaseline",SourceRole="B",ByTick=anchor+93}
         p.Signals["replacement-attempt"]={Kind="ReplacementFrame",SourceRole="BClean",ByTick=anchor+210}

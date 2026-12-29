@@ -10,6 +10,18 @@ pub(crate) fn h11_qpc() -> Option<i64> {
     (ok != 0 && value > 0).then_some(value)
 }
 
+#[cfg(all(windows, debug_assertions))]
+pub(crate) fn windows_qpc_frequency() -> Option<i64> {
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn QueryPerformanceFrequency(value: *mut i64) -> i32;
+    }
+    let mut value = 0;
+    // SAFETY: the output pointer addresses a live, writable LARGE_INTEGER.
+    let ok = unsafe { QueryPerformanceFrequency(&mut value) };
+    (ok != 0 && value > 0).then_some(value)
+}
+
 mod wire;
 
 #[cfg(test)]

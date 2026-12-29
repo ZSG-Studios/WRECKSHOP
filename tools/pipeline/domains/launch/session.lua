@@ -105,6 +105,11 @@ local function reviewed(ctx,flags,subject,mode,opts)
            data.is_array(pins.SourceInputs),"Missing reviewed product revision or source rows")
     local variant = flags.variant
     local registry_sha = flags["variant-registry-sha256"]
+    local rejoin_steps = {
+        ["crash-rejoin-inside-timeout"] = 14,
+        ["crash-rejoin-moving-owner"] = 14,
+        ["concurrent-same-player"] = 11
+    }
     local incompatible = flags["incompatible-sha256"] and flags["incompatible-sha256"]:upper()
     local function verify()
         assert(hash.sha256(file) == digest and hash.sha256(scenario):upper() == pins.ScenarioSha256 and
@@ -161,7 +166,7 @@ local function reviewed(ctx,flags,subject,mode,opts)
                    registry.Scope == "windows-live-rejoin-variants" and registry.Experience == "movement" and
                    registry.TickRateHz == 60 and registry.InputLeadTicks == 6 and registry.TimeoutSeconds == 10 and
                    data.is_object(registry.Variants[variant]) and data.is_array(registry.Variants[variant].steps) and
-                   #registry.Variants[variant].steps == 11 and data.is_object(registry.Variants[variant].scripts),
+                   #registry.Variants[variant].steps == rejoin_steps[variant] and data.is_object(registry.Variants[variant].scripts),
                    "Unknown or changed reviewed variant")
             return registry
         end

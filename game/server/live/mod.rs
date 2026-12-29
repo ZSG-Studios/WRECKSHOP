@@ -795,6 +795,9 @@ pub(super) fn install(
             ),
         )
         .set_runner(run_and_finish_capture);
+    if app.world().contains_resource::<super::sessions::profiles::RequestedProfiles>() {
+        super::sessions::profiles::install(app);
+    }
     #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
     app.add_systems(
         FixedPostUpdate,
@@ -850,6 +853,10 @@ fn install_recorder(app: &mut App) -> Result<(), String> {
     let sink = Sink::open(&PathBuf::from(sidecar), identity, timing_path.as_deref())
         .map_err(|error| format!("could not open authority gameplay capture: {error}"))?;
     app.insert_resource(recorder).insert_resource(sink);
+    #[cfg(all(windows, debug_assertions))]
+    if let Some(hz) = crate::shared::diagnostics::windows_qpc_frequency() {
+        app.insert_resource(super::simulation::PreApplyClock(hz));
+    }
     if timing_enabled {
         timing::install(app);
     }
@@ -1737,6 +1744,10 @@ fn capture_tick(
         tick: record.tick,
         request_id: record.request_id,
         committed_direction: record.committed_direction,
+        #[cfg(all(windows, debug_assertions))]
+        pre_apply_qpc: record.pre_apply_qpc.filter(|_| {
+            record.request_id.is_some() && record.before_x_mm != record.after_x_mm
+        }),
         before_x_mm: record.before_x_mm,
         after_x_mm: record.after_x_mm,
         contacts,

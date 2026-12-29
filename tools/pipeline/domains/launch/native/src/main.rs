@@ -129,10 +129,17 @@ fn observe(tree: &mut platform::Tree, dir: &Path, deadline: Instant, parent: u32
             let expired = Instant::now() >= deadline;
             #[cfg(target_os = "windows")]
             let times = if live {
-                tree.observed_utc_times()
+                // Bind the first supervisor observation of the real child exit
+                // to the existing marker, before inspecting its UTC metadata.
+                let qpc = contact_clock::sample().ok();
+                let mut times = tree.observed_utc_times()
                     .map(|(started, exited, birth, end)| format!(
                         r#","startedAt":"{started}","exitedAt":"{exited}","birthId":"{birth}","exitTime":"{end}""#))
-                    .unwrap_or_default()
+                    .unwrap_or_default();
+                if let Some((hz, observed)) = qpc {
+                    times.push_str(&format!(r#","exitObservedQpc":{observed},"exitQpcHz":{hz}"#));
+                }
+                times
             } else {
                 String::new()
             };

@@ -63,12 +63,26 @@ function verify_native(expiry,old,ret,new,src)
         OriginalBits=original.bits,RetirementBits=retired,AdmissionBits=admitted,DeadlineBits=deadline}
 end
 
+local function sequence(value)
+    return type(value)=="number" and value>0 and value<=9007199254740991 and value%1==0
+end
+
+function verify_publication_order(previousCommit,publication,currentCommit)
+    assert(sequence(publication) and sequence(currentCommit) and publication<currentCommit and
+        (previousCommit==nil or (sequence(previousCommit) and previousCommit<publication)),
+        "state publication outside its adjacent lane commits")
+    return true
+end
+
 local function matched(j,role,client,tick,src)
     local m=j.commits[tick]
     local p=j.published[identity.publication(role.peer,role.epoch,tick)]
     local r=client.snapshots[tick]
     assert(m and p and r and r.epoch==role.epoch and r.tick==tick and p.sequence>role.sequence,
         "missing rejoin source at "..tick)
+    local previous=j.commits[tick-1]
+    assert(tick==1 or previous,"missing previous lane commit at "..tick)
+    verify_publication_order(previous and previous.sequence,p.sequence,m.sequence)
     local state=m.snapshot
     assert(src.positive(state.bodyId) and (state.owner==null or src.positive(state.owner)))
     for _,v in ipairs({state.revision,state.contacts}) do assert(v==0 or src.positive(v)) end
@@ -127,13 +141,132 @@ local function cue_origin(j,old,new,original,replacement,hold,finish,body,link,s
         Publication=pub.sequence,RecipientLine=seen.line}
 end
 
-function verify(proof,c,j,original,replacement,scripts,frame,src)
+local function qpc_separated(exit,commit,src)
+    assert(src.positive(exit.exitObservedQpc) and src.positive(commit.preApplyQpc) and
+        src.positive(exit.exitQpcHz) and src.positive(commit.preApplyQpcHz) and
+        exit.exitQpcHz==commit.preApplyQpcHz,"missing or mismatched local Windows QPC observations")
+    local earlier=identity.decimal(exit.exitObservedQpc)
+    local later=identity.decimal(commit.preApplyQpc)
+    -- Use decimal digits for an exact comparison even above Lua's safe range.
+    -- Equal samples and immediate successors leave one quantum unresolved.
+    local nextQuantum=earlier:gsub("(%d)(9*)$",function(digit,nines)
+        return tostring(tonumber(digit)+1)..string.rep("0",#nines)
+    end)
+    assert(#earlier<#later or (#earlier==#later and earlier<later),"original exit did not precede Host pre-apply")
+    assert(nextQuantum~=later,"original exit and Host pre-apply are one QPC quantum apart")
+end
+
+function verify_moving_order(exit,commit,effect,recipient,activation,baseline,src)
+    assert(type(exit)=="table" and type(commit)=="table" and type(effect)=="table" and
+        type(recipient)=="table" and type(activation)=="table" and type(baseline)=="table",
+        "missing moving-owner chronology source")
+    assert(commit.kind=="laneCommit" and sequence(commit.tick) and commit.tick==effect.tick and
+        commit.tick==recipient.Tick and commit.sequence==effect.commitRef and commit.sequence==recipient.Commit,
+        "A publication does not match the applied motion lane commit")
+    assert(sequence(baseline.tick) and baseline.tick>=effect.tick,
+        "replacement baseline predates actual A motion")
+    qpc_separated(exit,commit,src)
+    -- FixedUpdate publishes state before FixedPostUpdate records its lane
+    -- commit and applied input. All three must precede fresh activation.
+    verify_publication_order(nil,recipient.Publication,commit.sequence)
+    assert(sequence(effect.sequence) and sequence(activation.sequence) and commit.sequence<effect.sequence and
+        effect.sequence<activation.sequence and sequence(activation.tick) and
+        effect.tick<=activation.tick and activation.tick<=baseline.tick,
+        "A motion publication, commit and applied input did not precede fresh activation in recorded order")
+    return true
+end
+
+-- Source custody and the original local Windows scope stay with the caller.
+local function moving_sources(c,j,new,e,recipient,baseline,src,originals)
+    assert(type(originals)=="table","missing independent moving-owner sources")
+    local exit=assert(originals.OriginalExit,"missing original crash exit")
+    local completion=assert(originals.WorkerCompletion,"missing original moving-owner worker completion")
+    local binding=c.NativeExpiry.Binding
+    assert(exit.Kind=="OriginalExited" and exit.HasExited==true and exit.Role=="B" and exit.Attempt==1 and
+        exit.Process==binding.OldProcess and src.positive(exit.Pid) and src.pin(exit.EvidenceId),
+        "original crash exit differs from the closed process observation")
+    local commit=j.commits[e.tick]
+    verify_moving_order(exit,commit,e,recipient,new,baseline,src)
+    local exchange=one(j.rows,function(r) return r.kind=="worker" and r.tick==e.tick and r.requestId==e.requestId end,
+        "moving-owner Host worker exchange")
+    local reply=one(j.rows,function(r)
+        return r.kind=="validatedWorkerReply" and r.tick==e.tick and r.requestId==e.requestId
+    end,"moving-owner validated worker reply")
+    assert(src.positive(exchange.incarnation) and src.positive(exchange.workerPid) and exchange.requestTick==e.tick and
+        exchange.outcome=="reply" and exchange.returnedRequestId==e.requestId and
+        exchange.returnedIncarnation==exchange.incarnation and reply.incarnation==exchange.incarnation and
+        exchange.sequence<reply.sequence and reply.sequence<recipient.Publication and reply.direction==1,
+        "moving-owner Host reply does not precede the applied movement")
+    assert(src.pin(originals.WorkerSha256) and completion.kind=="worker_completion" and completion.schemaVersion==1 and
+        src.positive(completion.sequence) and completion.pid==exchange.workerPid and
+        completion.incarnation==exchange.incarnation and completion.requestId==identity.decimal(e.requestId) and
+        completion.requestTick==exchange.requestTick and completion.outcome=="reply" and completion.direction==1 and
+        completion.requestXmm==e.beforeXMm and
+        type(reply.contactAck)=="boolean" and completion.contactAck==(reply.contactAck and 1 or 0),
+        "independent worker reply differs from the actual moving-owner exchange")
+    return {OriginalExitSha256=exit.EvidenceId,ExitObservedQpc=exit.exitObservedQpc,
+        PreApplyQpc=commit.preApplyQpc,QpcHz=commit.preApplyQpcHz,WorkerSha256=originals.WorkerSha256,
+        WorkerCompletion=completion.sequence,HostExchange=exchange.sequence,Validation=reply.sequence}
+end
+
+local function moving_offers(anchor,scripts,original,client)
+    assert(scripts.BOriginal==nil and #original.inputs==0,"original B is not passive")
+    local lines={}
+    local function expect(offset,action)
+        local target=anchor+offset
+        local input=client.byTarget[target]
+        assert(input and input.action==action and input.confirmedTick==target-6,"unexpected moving-owner offer at "..target)
+        table.insert(lines,string.format("%.0f %.0f %s\n",target-6,target,action))
+    end
+    expect(30,"take")
+    for offset=60,79 do expect(offset,"right") end
+    expect(150,"right")
+    expect(214,"release")
+    assert(#client.inputs==#lines and scripts.A==table.concat(lines),"moving-owner A script differs from reviewed schedule")
+end
+
+local function moving_release(j,a,client,body,tick,x,src)
+    local offer=client.byTarget[tick]
+    local before,after=j.commits[tick-1],j.commits[tick]
+    local collect=one(j.rows,function(r)
+        return r.kind=="host_input_collected" and r.peer==a.peer and r.epoch==a.epoch and r.player==a.player and
+            r.targetTick==tick and r.inputSequence==offer.sequence and r.action=="release" and src.positive(r.collectOrdinal) and
+            src.positive(r.collectedTick) and r.collectedTick<=tick
+    end,"original A release collection")
+    local previous,current=before.snapshot,after.snapshot
+    assert(collect.sequence<after.sequence and before.sequence<after.sequence and previous.bodyId==body and current.bodyId==body and
+        previous.owner==a.player and current.owner==null and current.revision==previous.revision+1 and
+        previous.contacts==1 and current.contacts==1 and previous.positionMm[1]==x and current.positionMm[1]==x and
+        after.beforeXMm==x and after.afterXMm==x and after.requestId==null and after.committedDirection==null,
+        "original release did not preserve the lane and remove A ownership")
+    for _,r in ipairs(j.rows) do
+        if r.kind=="host_input_collected" and r.targetTick==tick then
+            assert(r==collect,"competing input at original A release")
+        end
+    end
+    return {InputLine=offer.line,Collection=collect.sequence,CollectOrdinal=collect.collectOrdinal,
+        BeforeCommit=before.sequence,Commit=after.sequence}
+end
+
+function verify(proof,c,j,original,replacement,scripts,frame,src,observerA,movingOriginals)
     local anchor=c.AnchorTick
     local hold,take,move,finish=anchor+94,anchor+220,anchor+240,anchor+254
+    local moving=proof=="crash-rejoin-moving-owner"
+    local absentMove,release=anchor+150,anchor+214
     local baseline=replacement.baseline
     local old,new=j.admissions[original.baseline.epoch],j.admissions[baseline.epoch]
     local ret=j.retired[old.epoch]
-    for epoch in pairs(j.admissions) do assert(epoch==old.epoch or epoch==new.epoch,"additional peer") end
+    local a
+    if moving or proof=="crash-rejoin-inside-timeout" then
+        a=assert(j.admissions[observerA.baseline.epoch],"Missing original A admission")
+        local retired=j.retired[a.epoch]
+        assert(a.player~=old.player and a.player~=new.player and a.peer~=old.peer and a.peer~=new.peer
+            and src.positive(a.tick) and a.tick<=observerA.baseline.tick and observerA.baseline.tick<hold
+            and (not retired or retired.tick>finish) and (moving or #observerA.inputs==0),"Invalid original A")
+    end
+    for epoch in pairs(j.admissions) do
+        assert(epoch==old.epoch or epoch==new.epoch or (a and epoch==a.epoch),"additional peer")
+    end
     for _,r in ipairs({old,new,ret}) do
         for _,k in ipairs({"peer","epoch","player","tick","elapsedNs"}) do assert(src.positive(r[k])) end
     end
@@ -159,15 +292,40 @@ function verify(proof,c,j,original,replacement,scripts,frame,src)
     local held,heldLink=matched(j,old,original,hold,src)
     local first,baseLink=matched(j,new,replacement,baseline.tick,src)
     local body=held.bodyId
-    assert(heldLink.Publication<ret.sequence and held.owner==old.player and held.positionMm[1]==100 and
-        held.contacts==1 and first.owner==null and first.bodyId==body and first.positionMm[1]==100 and
+    local holdOwner,baseOwner=old.player,null
+    local holdGeneration,baseGeneration=old.epoch,null
+    local baseX=100
+    if moving then
+        holdOwner,baseOwner=a.player,a.player
+        holdGeneration,baseGeneration=a.epoch,a.epoch
+        baseX=110
+    end
+    assert(heldLink.Publication<ret.sequence and held.owner==holdOwner and held.positionMm[1]==100 and
+        held.contacts==1 and first.owner==baseOwner and first.bodyId==body and first.positionMm[1]==baseX and
         first.contacts==1,"wrong holding state or replacement baseline")
     local refs={NativeTimer=timer,Lifecycle={Presentation=frame,ObserverSha256=c.ObserverSha256,OriginalAdmission=old.sequence,
         Retirement=ret.sequence,ReplacementAdmission=new.sequence,Barrier=h.EvidenceId,
         ReplacementStartOrder=c.Lifecycle.ReplacementStartOrder,OriginalExitOrder=c.Lifecycle.OriginalExitOrder,
         ReplacementAttemptOrder=c.Lifecycle.ReplacementAttemptOrder},Hold=heldLink,Ticks={}}
     local concurrent=proof=="concurrent-same-player"
-    offers(scripts.BOriginal,original,concurrent and ret.tick<move-6 and move or nil)
+    if a then
+        local initial,initialLink=matched(j,a,observerA,observerA.baseline.tick,src)
+        local seen,seenLink=matched(j,a,observerA,hold,src)
+        local finalA,finalLink=matched(j,a,observerA,finish,src)
+        assert(initial.bodyId==body and initialLink.Publication<old.sequence and seen==held and seenLink.Publication<ret.sequence and
+            finalA.bodyId==body and finalLink.Publication>new.sequence,"A did not span the original B hold and replacement")
+        refs.OriginalA={Process=c.Lifecycle.AProcess,Epoch=a.epoch,Peer=a.peer,Player=a.player,
+            Admission=a.sequence,Baseline=initialLink,Hold=seenLink,Final=finalLink}
+    end
+    if moving then
+        moving_offers(anchor,scripts,original,observerA)
+        for _,tick in ipairs({take,move}) do
+            local offer=assert(replacement.byTarget[tick],"missing moving-owner replacement offer")
+            assert(offer.confirmedTick==tick-6,"wrong moving-owner replacement send lead")
+        end
+    else
+        offers(scripts.BOriginal,original,concurrent and ret.tick<move-6 and move or nil)
+    end
     offers(scripts.BReplacement,replacement)
     if concurrent then
         local offer=original.byTarget[move]
@@ -182,29 +340,65 @@ function verify(proof,c,j,original,replacement,scripts,frame,src)
             OfferLine=offer and offer.line or null,CollectionRefs=ids,RetirementRef=ret.sequence}
     end
     local function effect(tick,role,client,action,key)
-        local e=one(j.effects,function(row) return row.tick==tick end,key)
+        local e=one(j.effects,function(row) return row.tick==tick end,key or "applied input at "..tick)
         assert(e.action==action and e.bodyId==body)
         if action=="take" then assert(e.beforeOwner==null and e.afterOwner==role.player,"wrong take") end
-        refs[key]=src.effect(j,e,role,client)
-        return e
+        local link=src.effect(j,e,role,client)
+        if key then refs[key]=link end
+        return e,link
     end
-    effect(anchor+30,old,original,"take","OriginalTake")
+    if moving then
+        effect(anchor+30,a,observerA,"take","OriginalTake")
+        local opening={}
+        for offset=60,79 do
+            local tick=anchor+offset
+            local stride,link=effect(tick,a,observerA,"right")
+            assert(stride.beforeXMm==-100+(offset-60)*10 and stride.afterXMm==stride.beforeXMm+10 and
+                j.commits[tick].snapshot.owner==a.player,"wrong original A opening stride")
+            table.insert(opening,link)
+        end
+        local stride=effect(absentMove,a,observerA,"right","AbsentMotion")
+        local previous=j.commits[absentMove-1].snapshot
+        local moved,movedLink=matched(j,a,observerA,absentMove,src)
+        assert(previous.bodyId==body and previous.owner==a.player and previous.positionMm[1]==100 and previous.contacts==1 and
+            stride.beforeXMm==100 and stride.afterXMm==110 and moved.bodyId==body and moved.owner==a.player and
+            moved.positionMm[1]==110 and moved.contacts==1 and moved.revision>previous.revision and
+            first.revision==moved.revision and first.positionMm[2]==moved.positionMm[2] and first.positionMm[3]==moved.positionMm[3],
+            "wrong A-applied movement or stale replacement baseline")
+        refs.MovingOwner=moving_sources(c,j,new,stride,movedLink,baseline,src,movingOriginals)
+        refs.MovingOwner.Opening=opening
+        refs.MovingOwner.ConfirmedMotion=movedLink
+        refs.MovingOwner.Release=moving_release(j,a,observerA,body,release,baseX,src)
+    else
+        effect(anchor+30,old,original,"take","OriginalTake")
+    end
     local acquisition=effect(take,new,replacement,"take","ReplacementTake")
     local motion=effect(move,new,replacement,"right","ReplacementMotion")
     for _,e in ipairs(j.effects) do
-        if e.tick>=baseline.tick and e.tick<=finish then
+        if moving and e.tick<=finish then
+            local opening=e.epoch==a.epoch and e.peer==a.peer and e.player==a.player and
+                (e.tick==anchor+30 or (e.tick>=anchor+60 and e.tick<=anchor+79) or e.tick==absentMove)
+            assert(opening or e==acquisition or e==motion,"unattributed or second moving-owner effect")
+        elseif e.tick>=baseline.tick and e.tick<=finish then
             assert(e==acquisition or e==motion,"unattributed or second replacement effect")
         end
     end
-    refs.Cue=cue_origin(j,old,new,original,replacement,hold,finish,body,heldLink,src)
+    if moving then
+        refs.Cue=cue_origin(j,a,new,observerA,replacement,hold,finish,body,refs.OriginalA.Hold,src)
+    else
+        refs.Cue=cue_origin(j,old,new,original,replacement,hold,finish,body,heldLink,src)
+    end
     local ticks,prev,previousLink={}
     for tick=baseline.tick,finish do
         local state,link=matched(j,new,replacement,tick,src)
         local commit=j.commits[tick]
-        local x=tick>=move and 110 or 100
-        assert(state.owner==(tick>=take and new.player or null) and state.bodyId==body and state.positionMm[1]==x and
+        local x=baseX+(tick>=move and 10 or 0)
+        local stride=tick==move or (moving and tick==absentMove)
+        local expectedOwner=tick>=take and new.player or null
+        if moving and tick<release then expectedOwner=a.player end
+        assert(state.owner==expectedOwner and state.bodyId==body and state.positionMm[1]==x and
             state.positionMm[2]==first.positionMm[2] and state.positionMm[3]==first.positionMm[3] and
-            state.contacts==first.contacts and commit.afterXMm==x and commit.beforeXMm==x-(tick==move and 10 or 0) and
+            state.contacts==first.contacts and commit.afterXMm==x and commit.beforeXMm==x-(stride and 10 or 0) and
             replacement.snapshots[tick].baseline==(tick==baseline.tick),"unexpected replacement state at "..tick)
         if tick==take then assert(prev and prev.revision==acquisition.beforeRevision) end
         if prev then assert(state.revision>=prev.revision and link.Commit>previousLink.Commit and
@@ -217,15 +411,15 @@ function verify(proof,c,j,original,replacement,scripts,frame,src)
     local final=replacement.snapshots[finish]
     return {Host={
         Original={Process=b.OldProcess,Peer=old.peer,Epoch=old.epoch,Generation=old.epoch,Player=old.player,
-            HostProcess=b.Host,Body=body,OwnerGeneration=old.epoch,Tick=hold,Xmm=held.positionMm[1],Hits=held.contacts,
+            HostProcess=b.Host,Body=body,OwnerGeneration=holdGeneration,Tick=hold,Xmm=held.positionMm[1],Hits=held.contacts,
             AdmissionSequence=old.sequence},
         Retirement={HostProcess=b.Host,Generation=old.epoch,Reason="replaced",Sequence=ret.sequence,ElapsedNs=ret.elapsedNs},
         Replacement={Process=b.NewProcess,Peer=new.peer,Epoch=new.epoch,Generation=new.epoch,Player=new.player,
             HostProcess=b.Host,Sequence=new.sequence,ElapsedNs=new.elapsedNs},
         Baseline={HostProcess=b.Host,Generation=new.epoch,Process=b.NewProcess,Body=body,Tick=baseLink.Tick,
             RecipientTick=baseline.tick,Xmm=first.positionMm[1],RecipientXmm=baseline.positionMm[1],Hits=first.contacts,
-            RecipientHits=baseline.contacts,Revision=first.revision,RecipientRevision=baseline.revision,OwnerGeneration=null,
-            RecipientOwnerGeneration=null,RecipientFirstBaseline=baseline.baseline,Sequence=baseLink.Publication,CueIds=json.mark_as_array({})}},
+            RecipientHits=baseline.contacts,Revision=first.revision,RecipientRevision=baseline.revision,OwnerGeneration=baseGeneration,
+            RecipientOwnerGeneration=baseGeneration,RecipientFirstBaseline=baseline.baseline,Sequence=baseLink.Publication,CueIds=json.mark_as_array({})}},
         Motion={HostProcess=b.Host,Body=body,RecipientProcess=b.NewProcess,RecipientTick=final.tick,RecipientGeneration=new.epoch,
             ObservedTicks=ticks,CueIds=json.mark_as_array({}),FinalXmm=prev.positionMm[1],RecipientXmm=final.positionMm[1],
             FinalHits=prev.contacts,RecipientHits=final.contacts,PeakControllingGenerations=1,FinalOwnerGeneration=new.epoch,

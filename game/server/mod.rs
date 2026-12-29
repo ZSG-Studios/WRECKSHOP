@@ -59,6 +59,19 @@ pub(crate) fn run_with_app(
     run_with_app_selection(config, build_app)
 }
 
+/// Ordinary Host with requested profiles supplied by trusted local setup.
+#[cfg(feature = "server")]
+pub(crate) fn run_with_profiles(
+    config: ServerConfig,
+    profiles: sessions::profiles::RequestedProfiles,
+) -> Result<(), String> {
+    run_with_app(config, || {
+        let mut app = ordinary_app();
+        app.insert_resource(profiles);
+        Ok(app)
+    })
+}
+
 #[cfg(all(feature = "server", windows, debug_assertions))]
 pub(crate) fn run_with_contact_denial(
     config: ServerConfig,

@@ -123,6 +123,51 @@ function effect(plan,new,original,native,final,obs)
     assert(applied==1,"original replacement same-call movement observation missing or ambiguous")
     return moves
 end
+-- A is an independently admitted passive recipient, not a substitute owner.
+local function crash_a(plan,records,phases,obs,native)
+    if plan.Variant~="crash-rejoin-inside-timeout" then return end
+    local host,a,old,new=assert(records.Host),assert(records.A),assert(records.B),assert(records.BClean)
+    local baseline=assert(phases["variant-a-first-baseline"],"original A baseline absent")
+    assert(a.attempt==1 and a.run==host.run and a.session==host.session and
+        a.identity~=host.identity and a.identity~=old.identity and a.identity~=new.identity and
+        a.baselineEpoch and a.baselineEpoch~=old.baselineEpoch and a.baselineEpoch~=new.baselineEpoch and
+        baseline.process==a.identity and baseline.baseline and baseline.epoch==a.baselineEpoch and
+        baseline.tick<=plan.AnchorTick+93,"original passive A occurrence differs")
+    local rows=assert(obs.client_rows(a,true),"original A closed observations absent")
+    assert(a.capture_header and a.capture_end and a.stop_mode=="Clean" and a.stdoutSha256 and a.sourceSha256,
+        "original A clean capture closure absent")
+    local admission=assert(obs.admissions[a.baselineEpoch],"original A admission absent")
+    local player=positive(obs,admission.player)
+    assert(player and player~=obs.decimal(native.original.player) and player~=obs.decimal(native.admitted.player) and
+        obs.decimal(admission.peer)~=obs.decimal(native.original.peer) and
+        obs.decimal(admission.peer)~=obs.decimal(native.admitted.peer) and
+        admission.tick<=baseline.tick and admission.sequence<native.original.sequence and obs.journal[admission.sequence]==admission,
+        "original A identity aliases B or lacks retained admission")
+    local snapshots={}
+    for _,offset in ipairs({94,254}) do
+        local sample=assert(one(rows,function(row) return row.tick==plan.AnchorTick+offset end),
+            "original A registered snapshot missing")
+        local commit=assert(obs.commits[sample.tick],"original A Host snapshot missing")
+        local state=commit.snapshot
+        assert(sample.process==a.identity and sample.epoch==a.baselineEpoch and
+            sample.bodyId==obs.decimal(state.bodyId) and sample.owner==obs.decimal(state.owner) and
+            sample.owner==obs.decimal(native.original.player) and sample.contacts==state.contacts and
+            sample.revision==obs.decimal(state.revision) and #sample.positionMm==3 and #state.positionMm==3 and
+            obs.journal[commit.sequence]==commit,"original A/Host registered snapshot differs")
+        for i=1,3 do assert(sample.positionMm[i]==state.positionMm[i],"original A position differs") end
+        snapshots[#snapshots+1]={Tick=sample.tick,OriginalRef=sample.originalRef,OriginalRaw=sample.originalRaw,
+            HostRef=commit.originalRef,HostSequence=commit.sequence}
+    end
+    for _,sample in ipairs(rows) do assert(sample.epoch==a.baselineEpoch,"original A changed epoch") end
+    for _,link in ipairs(obs.links) do
+        assert(obs.decimal(link.epoch)~=a.baselineEpoch,"passive A submitted an applied movement input")
+    end
+    return {Process=a.identity,Epoch=a.baselineEpoch,Player=admission.player,Peer=admission.peer,
+        AdmissionRef=admission.originalRef,AdmissionSequence=admission.sequence,
+        BaselineRef=baseline.originalRef,BaselineRaw=baseline.originalRaw,Snapshots=snapshots,
+        ALog={Path=a.stdout,Sha256=a.stdoutSha256},ACapture={Path=a.capture,Sha256=a.sourceSha256}}
+end
+
 function verify(plan,records,phases,obs)
     local old,new=assert(records.B),assert(records.BClean)
     local original=assert(phases["original-holds-after-entry"])
@@ -154,15 +199,17 @@ function verify(plan,records,phases,obs)
     local raw=io.readfile(new.stdout,{encoding="binary"});local cues=0
     for line in raw:gmatch("([^\n]*)\n") do if line:match("^client_cue ") then cues=cues+1 end end
     assert(cues==plan.Expected.NewCueCount,"replacement received an unregistered historical cue")
+    local original_a=crash_a(plan,records,phases,obs,native)
+    if original_a then records.A.rejoin_witness=original_a end
     return {status="original-rejoin-sources-retained",native=native.originalRef,presentation=presentation,
-        originalStop=old.stop,replacementStop=new.stop,appliedDisplacements=moves}
+        originalStop=old.stop,replacementStop=new.stop,appliedDisplacements=moves,originalA=original_a}
 end
 -- Project only facts already retained by the original native reader. This is
 -- NOT a rejoin-collection.json: the independent launcher observer and complete
 -- event/lifecycle ordering remain mandatory and cannot be inferred here.
 function native_sources(plan,records,phases,obs)
     assert(plan.Mode=="RejoinVariant" and (plan.Variant=="crash-rejoin-inside-timeout" or
-        plan.Variant=="concurrent-same-player"),"unselected original rejoin projection")
+        plan.Variant=="concurrent-same-player" or plan.Variant=="crash-rejoin-moving-owner"),"unselected original rejoin projection")
     local host,old,new=assert(records.Host),assert(records.B),assert(records.BClean)
     assert(host.authority_header and host.authority_end and host.run==host.session and
         old.run==host.run and old.session==host.session and new.run==host.run and new.session==host.session and
@@ -193,7 +240,9 @@ function native_sources(plan,records,phases,obs)
         EvidenceId=admitted.originalRef,Claim=claim}
     return {ProofId=plan.Variant,NativeStatus="before",
         NativeExpiry={Binding=binding,Claim=claim,JournalSha256=hash.sha256(host.authority):upper()},
-        HostReplacement=host_replacement}
+        HostReplacement=host_replacement,
+        OriginalA=plan.Variant=="crash-rejoin-inside-timeout" and
+            assert(assert(records.A).rejoin_witness,"closed original A witness absent") or nil}
 end
 
 -- Exact source locator used by session.lifetime.presentation; this is only a

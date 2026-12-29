@@ -17,7 +17,7 @@ local live = {
     ["live-compare"] = {}, ["live-performance"] = {}, ["live-frames"] = {"", "role"}
 }
 
-local variants = {["crash-rejoin-inside-timeout"]=true, ["concurrent-same-player"]=true}
+local variants = {["crash-rejoin-inside-timeout"]=true, ["concurrent-same-player"]=true, ["crash-rejoin-moving-owner"]=true}
 local modes = {Full=true, EarlyMovement=true, RejoinVariant=true, Protocol=true, OfflineLocal=true,
     LaneLimit=true, GameplayZero=true, GameplayImpaired=true, ContactDenial=true, H11=true}
 

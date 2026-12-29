@@ -14,7 +14,7 @@ unsafe extern "system" {
     fn BCryptGenRandom(algorithm: *mut std::ffi::c_void, output: *mut u8, len: u32, flags: u32) -> i32;
 }
 
-fn sample() -> io::Result<(i64, i64)> {
+pub(super) fn sample() -> io::Result<(i64, i64)> {
     let (mut hz, mut raw) = (0, 0);
     // SAFETY: Both outputs are writable LARGE_INTEGER values for the duration of each call.
     let observed = unsafe {

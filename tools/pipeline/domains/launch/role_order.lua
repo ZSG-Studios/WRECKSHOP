@@ -37,12 +37,14 @@ local orders = {
         start("B",2),wait("B","b-first-join"),stop("B"),leave_a,leave_host
     }
 }
+local crash_rejoin = {
+    host,ready,a,wait("A","variant-a-first-baseline"),start("B",1,"live-crash-original"),baseline,original,stop("B","Crash"),
+    start("BClean",2,"live-replacement"),frame,wait("Host","replacement-retired-old-peer-before-timeout"),
+    joined,wait("BClean","replacement-moves-once"),stop("BClean"),leave_a,leave_host
+}
 local variants = {
-    ["crash-rejoin-inside-timeout"] = {
-        host,ready,start("B",1,"live-crash-original"),baseline,original,stop("B","Crash"),
-        start("BClean",2,"live-replacement"),frame,wait("Host","replacement-retired-old-peer-before-timeout"),
-        joined,wait("BClean","replacement-moves-once"),stop("BClean"),leave_host
-    },
+    ["crash-rejoin-inside-timeout"] = crash_rejoin,
+    ["crash-rejoin-moving-owner"] = crash_rejoin,
     ["concurrent-same-player"] = {
         host,ready,start("B",1,"live-overlap"),baseline,original,start("BClean",2,"live-replacement"),
         frame,wait("Host","overlap-retired-old-generation"),joined,wait("Host","single-generation-effect"),

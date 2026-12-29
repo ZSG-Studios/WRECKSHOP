@@ -15,7 +15,7 @@ function project(input,plan)
     assert(type(input)=="table" and type(plan)=="table","Reviewed selection and plan required")
     assert(input.mode=="Protocol" or input.mode=="RejoinVariant","Unsupported session projection")
     if input.mode=="RejoinVariant" then
-        assert(input.variant=="crash-rejoin-inside-timeout" or input.variant=="concurrent-same-player",
+        assert(input.variant=="crash-rejoin-inside-timeout" or input.variant=="crash-rejoin-moving-owner" or input.variant=="concurrent-same-player",
                "Unreviewed rejoin variant")
     end
     local rows=plan.Steps or plan.steps

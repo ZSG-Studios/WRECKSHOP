@@ -25,8 +25,34 @@ fn app_result(exit: AppExit, name: &str) -> Result<(), String> {
     }
 }
 
+/// Share the ordinary profile/selected-route check without reading process state.
+#[cfg(all(windows, feature = "server"))]
+pub(crate) fn validate_profile_selection(
+    args: &[std::ffi::OsString],
+    selection_present: bool,
+) -> Result<(), String> {
+    let direct = args.first().is_some_and(|v| v == "--host")
+        && args.get(4).is_some_and(|v| v == "--requested-profiles");
+    let wrapped = args.first().is_some_and(|v| v == "--gameplay-fixture")
+        && args.get(4).is_some_and(|v| v == "--host")
+        && args.get(8).is_some_and(|v| v == "--requested-profiles");
+    if wrapped || (direct && selection_present) {
+        return Err("requested profiles require ordinary Host startup".into());
+    }
+    Ok(())
+}
+
 fn main() -> Result<(), String> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
+    #[cfg(all(windows, feature = "server"))]
+    {
+        let selection_present = [
+            "WRECKSHOP_H11_SELECTION",
+            "WRECKSHOP_CONTACT_DENIAL_SELECTION",
+            "WRECKSHOP_ORDINARY_FULL_SELECTION",
+        ].iter().any(|field| std::env::var_os(field).is_some());
+        validate_profile_selection(&args, selection_present)?;
+    }
     #[cfg(all(windows, debug_assertions))]
     runtime::launch::contact_denial_startup::validate_entry(&args)?;
     #[cfg(all(windows, debug_assertions))]
@@ -73,6 +99,11 @@ fn main() -> Result<(), String> {
                 return client::run_h11_client_a(config, original_a);
             }
             client::run(config)
+        }
+        #[cfg(all(windows, feature = "server"))]
+        Launch::HostWithProfiles { config, profiles_file } => {
+            let profiles = runtime::launch::requested_profiles::load(&profiles_file)?;
+            server::run_with_profiles(config, profiles)
         }
         #[cfg(feature = "server")]
         Launch::Host(config) => {

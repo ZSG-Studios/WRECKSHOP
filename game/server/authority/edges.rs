@@ -349,13 +349,7 @@ fn collect(
                     epoch: id.generation,
                 });
                 facts.write(
-                    AuthorityFact::peer_activated(
-                        peer,
-                        id.generation,
-                        id.player,
-                        tick.current(),
-                        Instant::now(),
-                    )
+                    admitted_fact(peer, id, tick.current())
                     .with_native_activation(
                         peer_timing.direct(&native_servers, &native_real, peer),
                         native_join,
@@ -923,6 +917,46 @@ fn publish(
         let id = edges.next_contact;
         edges.contacts.push_back((sample.tick, id));
     }
+}
+
+// Shared post-admission fact: the caller must have obtained this identity from
+// the successful ordinary admission. Native timing decoration stays at collect.
+fn admitted_fact(peer: Entity, id: Admitted, tick: u64) -> AuthorityFact {
+    AuthorityFact::peer_activated(peer, id.generation, id.player, tick, Instant::now())
+}
+
+/// Test-only ordinary admission seam, without worker-generation renewal.
+/// Uses actual connected link components and successful Authority::admit;
+/// publishes no success when any prerequisite or admission fails.
+#[cfg(test)]
+pub(super) fn admit_connected_for_test(
+    authority: &mut Authority,
+    world: &mut World,
+    peer: Entity,
+    tick: u64,
+) -> Result<Admitted, Refusal> {
+    if tick == 0
+        || !world.contains_resource::<Messages<AuthorityFact>>()
+        || world.get::<Connected>(peer).is_none()
+        || world.get::<ClientOf>(peer).is_none()
+    {
+        return Err(Refusal::Authentication);
+    }
+    let (attempt, data) = {
+        let remote = world.get::<RemoteId>(peer).ok_or(Refusal::Authentication)?;
+        let PeerId::Netcode(attempt) = remote.0 else {
+            return Err(Refusal::Authentication);
+        };
+        let approval = world.get::<ProtocolApproval>(peer).ok_or(Refusal::Authentication)?;
+        if approval.attempt != attempt {
+            return Err(Refusal::Authentication);
+        }
+        let data = world.get::<TokenUserData>(peer).ok_or(Refusal::Authentication)?.0;
+        (attempt, data)
+    };
+    let id = authority.admit(peer, attempt, &data)?;
+    world.resource_mut::<Messages<AuthorityFact>>().write(admitted_fact(peer, id, tick));
+    Ok(id)
 }
 
 fn connected(links: &Links, peer: Entity, attempt: u64) -> bool {

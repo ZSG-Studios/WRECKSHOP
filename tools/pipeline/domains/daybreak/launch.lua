@@ -29,7 +29,7 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
     elseif input.mode=="Protocol" then
         assert(pin(input.incompatible) and input.incompatible~=pins.ArtifactSha256.client,"independently reviewed distinct incompatible binary required")
     elseif input.mode=="RejoinVariant" then
-        assert(input.variant==flags.variant and (input.variant=="crash-rejoin-inside-timeout" or input.variant=="concurrent-same-player"),"original variant selection differs")
+        assert(input.variant==flags.variant and (input.variant=="crash-rejoin-inside-timeout" or input.variant=="crash-rejoin-moving-owner" or input.variant=="concurrent-same-player"),"original variant selection differs")
         local file=ordinary(path.absolute(flags["variant-registry-file"],ctx.root))
         assert(hash.sha256(file):upper()==flags["variant-registry-sha256"],"original variant registry changed")
         input.registry=core.read(file)
@@ -37,7 +37,7 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
     -- The selected hook is a dependency pin, never code loaded from a parameter.
     -- These diagnostic entries use this actual fixed imported provider below.
     if input.mode=="EarlyMovement" or input.mode=="Full" and input.d29.Case=="FullDisplay" or
-        input.mode=="RejoinVariant" and input.variant=="crash-rejoin-inside-timeout" then
+        input.mode=="RejoinVariant" and (input.variant=="crash-rejoin-inside-timeout" or input.variant=="crash-rejoin-moving-owner") then
         local imported=ordinary(path.join(ctx.root,"tools/pipeline/domains/daybreak/connection.lua"))
         local selected=ordinary(path.absolute(flags["connection-hooks"],ctx.root))
         assert(selected==imported and pin(pins.HookSha256) and hash.sha256(imported):upper()==pins.HookSha256,
@@ -532,7 +532,7 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
         local r=assert(records[role]);local q=requests[role]
         assert(not r.stop_requested and not os.exists(q.quit) and not os.exists(path.join(r.directory,"exit.json")),"original stop is no longer eligible")
         if mode=="Crash" then
-            assert((input.mode=="RejoinVariant" and role=="B" and input.variant=="crash-rejoin-inside-timeout" or input.mode=="Full" and role=="BClean") and
+            assert((input.mode=="RejoinVariant" and role=="B" and (input.variant=="crash-rejoin-inside-timeout" or input.variant=="crash-rejoin-moving-owner") or input.mode=="Full" and role=="BClean") and
                 r.baselineEpoch and provider.current_step and provider.current_step.BeforeTick and
                 records.Host.latest_tick<provider.current_step.BeforeTick,"original crash baseline/window not eligible")
             r.stop_requested=true;r.stop_mode="Crash";return true
@@ -589,6 +589,15 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
             input.mode=="Protocol" and role=="Incompatible" and phases["protocol-refusal"]),"unselected original observed exit") end
         r.stop=evidence;r.stop_mode=mode;r.terminalSha256=hash.sha256(path.join(r.directory,"terminal.json")):upper()
         local original=original_launch_attempt(role,r.attempt,pid,r.directory,r.native_capture,true)
+        if input.variant=="crash-rejoin-moving-owner" and role=="B" then
+            local file=path.join(r.directory,"exit.json")
+            assert(pin(original.exitSha256) and os.isfile(file) and not os.islink(file) and
+                hash.sha256(file):upper()==original.exitSha256:upper(),"original moving-owner exit digest differs")
+            local observed=obs.data.read(file)
+            assert(observed.schema==1 and observed.pid==r.pid and observed.capture==r.native_capture and
+                observed.code==row.code,"original moving-owner exit identity differs")
+            r.movingExit={Path=file,Sha256=original.exitSha256:upper()}
+        end
         r.frameControlRequested=original.frameControlRequested;finished[role]=true
         if role=="Host" then obs.authority(r,true)
         elseif role~="Incompatible" and role~="Blank" then obs.client_rows(r,mode=="Clean")
@@ -668,7 +677,7 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
                 budget();scan();provider.current_step=row.source
                 if row.source.BeforeTick then if records.Host.latest_tick and records.Host.latest_tick>=row.source.BeforeTick then cutoff_observed(row.value or row.kind,row.role,row.source.BeforeTick,"exclusive BeforeTick reached") end;assert(records.Host.latest_tick<row.source.BeforeTick,"original stop cutoff elapsed") end
                 if input.mode=="RejoinVariant" and row.kind=="start" and row.role=="BClean" then
-                    if input.variant=="crash-rejoin-inside-timeout" then
+                    if input.variant=="crash-rejoin-inside-timeout" or input.variant=="crash-rejoin-moving-owner" then
                         assert(finished.B and records.B.stop and records.B.stop.verdict=="crash-exit" and row.source.After=="observed-crash-exit",
                             "replacement lacks actual original crash receipt")
                     else assert(row.source.After=="observed-original-still-live" and records.B and not finished.B,"original overlap selection differs") end
@@ -755,9 +764,26 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
         elseif input.mode=="EarlyMovement" then assert(early_verified())
         elseif input.mode=="OfflineLocal" or input.mode=="LaneLimit" then provider.outcomes=outcomes.verify(provider.plan,phases,records,obs)
         elseif input.mode=="RejoinVariant" then
-            provider.outcomes=rejoin.verify(provider.plan,records,phases,obs)
+            if input.variant=="crash-rejoin-moving-owner" then
+                local native=assert(phases["replacement-retired-old-peer-before-timeout"])
+                provider.outcomes=import("tools.pipeline.domains.daybreak.moving_rejoin",opt).verify(
+                    provider.plan,records,phases,obs,native)
+            else
+                provider.outcomes=rejoin.verify(provider.plan,records,phases,obs)
+            end
             provider.rejoinObservations=rejoin.native_sources(provider.plan,records,phases,obs)
             provider.rejoinObservations.FrameReference=rejoin.frame_reference(records,phases,obs)
+            if input.variant=="crash-rejoin-moving-owner" then provider.rejoinObservations.MovingOwner=provider.outcomes end
+            if input.variant=="crash-rejoin-inside-timeout" or input.variant=="crash-rejoin-moving-owner" then
+                local a=assert(records.A,"original A missing")
+                local admitted=assert(obs.admissions[a.baselineEpoch],"original A admission missing")
+                assert(a.stdoutSha256 and a.sourceSha256 and a.source_file==a.capture,
+                    "original closed A sources absent")
+                provider.rejoinObservations.ALog={Path=a.stdout,Sha256=a.stdoutSha256}
+                provider.rejoinObservations.ACapture={Path=a.capture,Sha256=a.sourceSha256}
+                provider.rejoinObservations.Roles={A={Process=a.identity,Run=a.run,Session=a.session,
+                    Capture=a.native_capture,Player=obs.decimal(admitted.player),Epoch=a.baselineEpoch,Attempt=a.attempt}}
+            end
             provider.rejoinObservations.SchemaVersion=1
             provider.rejoinObservations.RunId=label;provider.rejoinObservations.SessionId=run
             provider.rejoinObservations.HostProcess=records.Host.identity;provider.rejoinObservations.AnchorTick=provider.plan.AnchorTick

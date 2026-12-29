@@ -11,6 +11,7 @@ function supervise(ctx,process,input,provider,deadline,collect)
     local record = ctx.launch_record
     local started, ordered, active = {}, {}, {}
     local concurrent = input.mode == "RejoinVariant" and input.variant == "concurrent-same-player"
+    local moving_owner = input.mode == "RejoinVariant" and input.variant == "crash-rejoin-moving-owner"
     local observer, observed, rejoin
     if input.mode == "RejoinVariant" then
         observer = import("tools.pipeline.domains.gameplay.session.rejoin_observer",opts)
@@ -170,7 +171,7 @@ function supervise(ctx,process,input,provider,deadline,collect)
         end
         if timing then timing.startEntered = os.mclock() end
         local handle = process.start(ctx,{argv=request.argv, cwd=request.cwd, envs=envs, dir=dir,
-            replacementTiming=timing,
+            replacementTiming=timing, moving_exit_qpc=moving_owner and role == "B" and attempt == 1,
             verify=verify, deadline=deadline, timeout_ms=math.max(1,math.floor(deadline-os.mclock())),
             allow_failure=true,logs_only=true,stream_status=true,lifecycle=channel,
             frame_control_requested=input.frame_control_requested == true and input.mode == "EarlyMovement" and role == "A"})
@@ -297,6 +298,10 @@ function supervise(ctx,process,input,provider,deadline,collect)
         end
         if observed and role == "B" and mode == "Crash" then
             local exit = child.handle.attempt
+            if moving_owner then
+                assert(child.attempt == 1 and exit.closed == true and exit.exitSha256 and terminal.code ~= 0 and
+                    exit.exitObservedQpc and exit.exitQpcHz,"Missing original B exit QPC observation")
+            end
             observer.sample(observed,"OriginalExited",child,exit.closed == true and exit.exitSha256 ~= nil,exit.exitSha256)
         end
         check()

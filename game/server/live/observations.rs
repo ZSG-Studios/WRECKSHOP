@@ -155,6 +155,8 @@ pub(super) enum Observation {
         result: AppliedLaneResult,
     },
     LaneCommit {
+        #[cfg(all(windows, debug_assertions))]
+        pre_apply_qpc: Option<(i64, i64)>,
         tick: u64,
         request_id: Option<u64>,
         committed_direction: Option<i32>,
@@ -1295,6 +1297,8 @@ fn row(writer: &mut impl Write, row: Sequenced) -> io::Result<()> {
             }
         }
         Observation::LaneCommit {
+            #[cfg(all(windows, debug_assertions))]
+            pre_apply_qpc,
             tick,
             request_id,
             committed_direction,
@@ -1315,6 +1319,13 @@ fn row(writer: &mut impl Write, row: Sequenced) -> io::Result<()> {
                 optional(contacts),
                 optional(snapshot)
             )?;
+            #[cfg(all(windows, debug_assertions))]
+            if let Some((sample, hz)) = pre_apply_qpc {
+                write!(
+                    writer,
+                    ",\"preApplyQpc\":{sample},\"preApplyQpcHz\":{hz}"
+                )?;
+            }
         }
         Observation::AdmittedPeer {
             peer,

@@ -131,6 +131,12 @@ function start(ctx, request)
     os.mkdir(dir)
     local image = helper(ctx,e)
     local data = import("tools.pipeline.core.data",{rootdir=ctx.root, anonymous=true})
+    local exit_data,exit_identity = data,nil
+    if request.moving_exit_qpc then
+        local dir = path.join(ctx.root,"tools/pipeline/domains/gameplay")
+        exit_identity = import("session.identity",{rootdir=dir,anonymous=true})
+        exit_data = exit_identity.codec(dir,data)
+    end
     local process = import("core.base.process",{anonymous=true})
     local lifecycle = import("tools.pipeline.domains.launch.status",{rootdir=ctx.root,anonymous=true})
     local attempt = {substep="prepare-process", directory=path.relative(dir,ctx.work_dir):gsub("\\","/")}
@@ -281,7 +287,7 @@ function start(ctx, request)
         local marker = path.join(dir,"exit.json")
         if not os.isfile(marker) then return nil end
         local raw = io.readfile(marker,{encoding="binary"})
-        local exit = data.decode(raw,marker)
+        local exit = (with_digest and exit_data or data).decode(raw,marker)
         assert(exit.schema == 1 and exit.capture == capture and type(exit.pid) == "number" and exit.pid > 0 and type(exit.code) == "number"
             and exit.code % 1 == 0 and exit.code >= -2147483648 and exit.code <= 2147483647,
             "invalid child exit marker")
@@ -403,6 +409,16 @@ function start(ctx, request)
             attempt.startedAt, attempt.exitedAt = exited.startedAt, exited.exitedAt
             attempt.birthId, attempt.exitTime = exited.birthId, exited.exitTime
             attempt.exitSha256 = exit_sha
+            if request.moving_exit_qpc then
+                local qpc,hz = exited.exitObservedQpc,exited.exitQpcHz
+                -- The lossless decoder preserves wide integers without rounding.
+                local function positive_integer(value)
+                    return exit_identity.wide(value) or (type(value) == "number" and value > 0)
+                end
+                if positive_integer(qpc) and positive_integer(hz) then
+                    attempt.exitObservedQpc,attempt.exitQpcHz = qpc,hz
+                end
+            end
         end
         local reason = {}
         if row.timed_out ~= false then table.insert(reason,"timeout") end
