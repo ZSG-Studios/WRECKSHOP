@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "upstream-check-staleness",
+  "expect": {
+    "matched": "current",
+    "stdout": "stale: changed retained upstream Cargo stdout",
+    "stderr": "stale: changed retained upstream Cargo stderr",
+    "nonzeroCargo": "stale: unsuccessful upstream Cargo terminal for workspace"
+  }
+}

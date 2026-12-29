@@ -176,20 +176,32 @@ The first Wasmtime update connected the new prefix to the original import `fc498
 Start from clean local `main` at the recorded recovery revision. Use
 `git subtree merge --squash --prefix=<reviewed-path> <reviewed-tip>` with
 the exact commit just reviewed. Resolve merge conflicts in that subtree
-before updating the lockfile. The pinned workspace Cargo environment must
-supply these arguments in order. Review `git diff -- Cargo.lock` afterward.
+before updating the lockfile. Dependencies owns the lock refresh and notices.
+Review `git diff -- Cargo.lock` and the resolved graph before verification.
+Keep the reviewed lock fixed across the following Windows checks.
 
-```text
-cargo check --workspace
-cargo test --locked --workspace
-cargo check --locked --workspace --all-features
-```
+[The game entry point](../game/main.rs) requires exactly one role. A workspace
+check with every feature would enable both client and server. Check the
+maximal supported feature sets separately, including all targets for each role.
+The four `upstream-check` subjects below are registered. All four still await
+verification. Keep each result open until verified. Run only under MAIN's
+reviewed release.
 
-Use these workspace commands for affected resolution, tests and feature checks.
-A combined build merges client and server features. Run the affected
-[WRECKSHOP consumer checks](#wreckshop-consumer-checks), the separate
-[role builds](plan/runtime.md#before-the-first-session) and the server graph
-check where applicable. Preserve the required artifact and release checks.
+| Command | Required evidence |
+| --- | --- |
+| `xmake ws --offline upstream-check workspace` | Locked workspace check with default features. |
+| `xmake ws --offline test` | Locked default workspace tests with the registered case inventory. |
+| `xmake ws --offline upstream-check client` | Locked maximal client check with `--all-targets` and no server feature. |
+| `xmake ws --offline upstream-check server` | Locked maximal server check with `--all-targets`, default features disabled and no client features. |
+| `xmake ws --offline upstream-check dev` | Locked game tests with `dev-remote,dev-dynamic-linking` enabled together on the client. |
+| `xmake ws --offline build-client` | Ordinary client build and published image receipt. |
+| `xmake ws --offline build-server` | Headless server build and matching adjacent worker receipt. |
+
+Independently run the affected [WRECKSHOP consumer checks](#wreckshop-consumer-checks)
+and the [server dependency graph check](plan/runtime.md#before-the-first-session).
+Keep the required artifact, optional Steam and release checks separate.
+Record the actual revision, features, target, command outcome and original
+receipts for each check. A build alone cannot establish runtime behavior.
 
 Before accepting the update, review the incoming changes against each local
 patch, registration, template, caller and pin. Reject any return of retired
@@ -209,11 +221,10 @@ See [Local patches](#local-patches) for every change to upstream source.
 - Git preserves Bevy's example asset link and Wasmtime's tooling link. Windows checkouts without symlink support store the target paths in those files. Neither link is required by the game build.
 
 Use the same pinned Cargo environment to inspect the dependency tree
-and the two development features. Keep the workspace admission and
+for the same lock used by the paired development check above. Keep admission and
 output checks in force. The [Cargo adapter](../tools/pipeline/domains/build/cargo.lua)
 defines the workspace environment.
 
 ```text
 cargo tree --locked --workspace
-cargo test --locked -p wreckshop --features 'dev-remote,dev-dynamic-linking'
 ```

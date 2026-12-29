@@ -32,6 +32,10 @@
       "file": "cases/terminal-receipts.json"
     },
     {
+      "id": "upstream-check-staleness",
+      "file": "cases/upstream-check-staleness.json"
+    },
+    {
       "id": "missing-start-signal",
       "file": "cases/missing-start-signal.json"
     },

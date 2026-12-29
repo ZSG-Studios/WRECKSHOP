@@ -11,7 +11,10 @@ pub(crate) fn command()->io::Result<(Command,File)> {
  let mut opts=std::fs::OpenOptions::new();opts.read(true);#[cfg(windows)] {use std::os::windows::fs::OpenOptionsExt;opts.share_mode(1);}
  let mut file=opts.open(&path)?;if !file.metadata()?.is_file(){return Err(no())}
  let mut hash=Sha256::new();let mut block=[0;65536];loop{let n=file.read(&mut block)?;if n==0{break}hash.update(&block[..n]);}
- if format!("{:X}",hash.finalize())!=expected{return Err(no())}
+ let digest=hash.finalize();let mut encoded=String::with_capacity(64);
+ const HEX:&[u8;16]=b"0123456789ABCDEF";
+ for byte in digest.iter(){encoded.push(HEX[(byte>>4)as usize]as char);encoded.push(HEX[(byte&15)as usize]as char);}
+ if encoded!=expected{return Err(no())}
  let mut cmd=Command::new(path);#[cfg(windows)]{use std::os::windows::process::CommandExt;cmd.creation_flags(0x08000000);}
  Ok((cmd,file))
 }

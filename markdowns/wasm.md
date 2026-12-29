@@ -52,8 +52,8 @@ This is a fixture check. It does not load arbitrary TOML packages.
 | Language | Example | Compiler or runtime |
 | --- | --- | --- |
 | Rust | [addon.rs](../addons/rust/movement/shared/src/addon.rs) | Rust 1.101.0 for `wasm32-unknown-unknown` |
-| C | [addon.c](../addons/c/movement/shared/src/addon.c) | WASI SDK 29 Clang, C17 |
-| C++ | [addon.cpp](../addons/cpp/movement/shared/src/addon.cpp) | WASI SDK 29 Clang++, C++23 |
+| C | [addon.c](../addons/c/movement/shared/src/addon.c) | WASI SDK 35.0 Clang, C17 |
+| C++ | [addon.cpp](../addons/cpp/movement/shared/src/addon.cpp) | WASI SDK 35.0 Clang++, C++23 |
 | Zig | [addon.zig](../addons/zig/movement/shared/src/addon.zig) | Zig 0.17.1 for `wasm32-freestanding` |
 | Odin | [addon.odin](../addons/odin/movement/shared/src/addon.odin) | Odin dev-2026-12a for `freestanding_wasm32` |
 | C3 | [addon.c3](../addons/c3/movement/shared/src/addon.c3) | [C3](https://c3-lang.org/faq/) 0.8.7 for [`wasm32`](https://c3-lang.org/build-your-project/project-config/) |
@@ -66,6 +66,16 @@ other two pair a payload with a runtime compiled to Wasm. Mono WASI runs
 the C# bundle and the Luau VM runs bytecode. Each guest has its own Wasmtime store.
 Node is a build tool. Only use Luau bytecode produced by the pinned compiler
 from trusted source for these local checks.
+
+WASI SDK 35.0 is the pinned Windows x64 baseline for C, C++, the Luau VM
+and the custom C# reactor. The managed build still uses .NET SDK 11.0.101
+and Mono WASI 11.0.1. The upstream Mono build defaults to SDK 33. WRECKSHOP
+invokes the project-pinned Clang and sysroot for its reactor link.
+
+Windows x64 verification is pending. Rebuild and package all four affected
+guests with SDK 35.0, then check their worker behavior. For C#, also verify
+the generated headers, static Mono link and final imports. Earlier receipts
+apply to their recorded toolchain and artifacts.
 
 Both forms follow the planned [Wasm gameplay boundary](plan/core.md#wasm-gameplay-boundary).
 The same versioned public C ABI applies in editor play, on clients and on

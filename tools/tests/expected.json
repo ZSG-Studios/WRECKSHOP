@@ -138,7 +138,7 @@
     "build-dotnet-pack": 32,
     "build-linux-cpu": 3,
     "build-notices": 7,
-    "build-run-history": 9,
+    "build-run-history": 10,
     "build-target": 90,
     "build-validation-lifecycle": 16,
     "build-website": 4,
@@ -393,6 +393,7 @@
       "startup",
       "run-history",
       "upstream",
+      "upstream-check",
       "stale",
       "package",
       "notices",
@@ -1257,6 +1258,22 @@
     {
       "State": "current",
       "Id": "workspace/test"
+    },
+    {
+      "State": "current",
+      "Id": "workspace/upstream-check/workspace"
+    },
+    {
+      "State": "current",
+      "Id": "workspace/upstream-check/client"
+    },
+    {
+      "State": "current",
+      "Id": "workspace/upstream-check/server"
+    },
+    {
+      "State": "current",
+      "Id": "workspace/upstream-check/dev"
     },
     {
       "State": "current",

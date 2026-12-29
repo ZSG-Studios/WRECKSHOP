@@ -135,7 +135,8 @@ function checks(ctx)
     local data = import("tools.pipeline.core.data", {rootdir=ctx.root, anonymous=true})
     local frozen = data.read(path.join(ctx.root, "tools/tests/suites/build-consumers/inventory.json"))
     local expected = {"labeled-collisions", "retain-two-completions", "default-retention", "subject-eligibility",
-                      "list-isolation", "stale-claims", "terminal-receipts", "missing-start-signal", "concurrent-claims"}
+                      "list-isolation", "stale-claims", "terminal-receipts", "upstream-check-staleness",
+                      "missing-start-signal", "concurrent-claims"}
     if ctx.name ~= "build-run-history" then
         expected = nil
         for _, row in ipairs(frozen.Suites) do
@@ -144,7 +145,7 @@ function checks(ctx)
     end
     local manifest = import("tools.pipeline.core.registry", {rootdir=ctx.root, anonymous=true}).read(ctx.suite_dir)
     local published = data.read(path.join(ctx.root, "tools/tests/expected.json"))
-    local count = ({["build-consumers"]=71, ["build-consumers-built"]=7, ["build-run-history"]=9})[ctx.name]
+    local count = ({["build-consumers"]=71, ["build-consumers-built"]=7, ["build-run-history"]=10})[ctx.name]
     local registered = 0
     for _, name in ipairs(published.RequiredSuites) do
         if name == ctx.name then registered = registered + 1 end

@@ -69,6 +69,12 @@ fn workspace_roots(row:&V,host:&str)->Result<()> {
             paths.extend([backend.as_str(),"tools/tests/expected.json","xmake.lua"]);
             if name=="workspace/test-server-ungrouped" {paths.push("tools/pipeline/domains/daybreak/native");}
         },
+        name if name.starts_with("workspace/upstream-check/")=>{
+            paths=vec!["Cargo.toml","Cargo.lock",".cargo","engine","game","addons","experiences",
+                "tools/addons/dotnet/pack","tools/pipeline/core","tools/pipeline/domains/build",
+                "tools/pipeline/domains/daybreak/native",backend.as_str(),"tools/tests/expected.json","xmake.lua"];
+            if host=="windows" {paths.push("tools/windows/zig.rs");}
+        },
         "game/runtime/addon-worker/build"=>paths=vec!["Cargo.lock","Cargo.toml",".cargo","game/runtime/addon-worker",
             "game/runtime/bindings","engine/wasmtime","tools/pipeline/core","tools/pipeline/domains/build"],
         name if name.starts_with("workspace/test-server/")=>paths=vec!["Cargo.toml","Cargo.lock",".cargo","game",
@@ -216,11 +222,71 @@ fn cargo_receipt(ctx:&Context,row:&V)->Result<()>{
     outputs::cargo_harnesses(ctx,row,&cases,&deps)
 }
 
+fn upstream_check_receipt(ctx:&Context,row:&V,subject:&str,selector:&str)->Result<()> {
+    let (operation,features)=match selector {
+        "workspace"=>("check","default"),
+        "client"=>("check","client,dev-remote,dev-dynamic-linking,steam,gameplay-trial,test-incompatible-client"),
+        "server"=>("check","server,gameplay-trial"),
+        "dev"=>("test","dev-remote,dev-dynamic-linking"),
+        _=>return Err("unknown upstream check subject".into()),
+    };
+    let target=string(&ctx.request["target"])?;
+    let build=&row["build"];
+    require!(slot::primary()&&row["schema"]==1&&row["offline"]==true&&
+        row["stage"]=="upstream-check"&&build["role"]=="upstream-check"&&
+        row["platform"]==target&&build["target"]==target&&build["features"]==features&&
+        row["command"]==json!(["xmake","ws","--offline","upstream-check",selector]),
+        "changed upstream check command, role or target for {selector}");
+    require!(row["result"]=="pass"&&row["exitCode"].as_i64()==Some(0)&&
+        row["cargoExitCode"].as_i64()==Some(0)&&row.get("error").is_none(),
+        "unsuccessful upstream Cargo terminal for {selector}");
+    for (field,input) in [("workspaceManifestSha256","Cargo.toml"),("cargoLockSha256","Cargo.lock")] {
+        require!(string(&row[field])?==string(&row["inputs"][input])?,
+            "changed upstream check {input} pin");
+    }
+
+    let output=outputs::native_root(ctx)?.join("upstream-check").join(selector);
+    let lock=ctx.data.join("locks/native-products.lock");
+    let suffix=string(&ctx.request["suffix"])?;
+    let program=Path::new(string(&ctx.request["rust"])?).join("bin").join(format!("cargo{suffix}"));
+    require!(Path::new(string(&row["targetDirectory"])?)==output.as_path()&&
+        Path::new(string(&row["outputLock"])?)==lock.as_path()&&
+        Path::new(string(&row["cargoProgram"])?)==program.as_path(),
+        "changed upstream check program, output or lock for {selector}");
+
+    // Compare the path argument as a host path so Windows slash spelling does
+    // not affect identity. The command and all other arguments must match.
+    let argv=array(&row["cargoCommand"])?;
+    let output_arg=string(argv.get(7).ok_or("missing upstream Cargo target directory")?)?;
+    require!(Path::new(output_arg)==output.as_path(),"changed upstream Cargo target directory");
+    let mut expected=vec!["cargo",operation,"--locked","--offline","--target",target,"--target-dir",output_arg];
+    match selector {
+        "workspace"=>expected.push("--workspace"),
+        "dev"=>expected.extend(["-p","wreckshop","--features",features]),
+        _=>expected.extend(["-p","wreckshop","--all-targets","--no-default-features","--features",features]),
+    }
+    require!(row["cargoCommand"]==json!(expected),"changed upstream Cargo arguments for {selector}");
+
+    let run=string(&row["run"])?;
+    history::stamp(run)?;
+    let logs=ctx.data.join("logs").join(subject).join(run);
+    for key in ["stdout","stderr"] {
+        let file=logs.join(format!("cargo.{key}"));
+        require!(Path::new(string(&row["logFiles"][key])?)==file.as_path(),
+            "wrong retained upstream Cargo {key} path");
+        require!(row["logs"][key]==outputs::single_hash(&file)?,
+            "changed retained upstream Cargo {key}");
+    }
+    Ok(())
+}
 fn current_inputs(ctx:&Context,row:&V)->Result<()>{
     current_snapshot(ctx,row)?;
     let subject=string(&row["subject"])?;
     if matches!(subject,"workspace/test"|"workspace/test-worker"|"workspace/test-world"|"workspace/test-server-ungrouped"){
         return cargo_receipt(ctx,row)
+    }
+    if let Some(selector)=subject.strip_prefix("workspace/upstream-check/") {
+        return upstream_check_receipt(ctx,row,subject,selector)
     }
     if subject.starts_with("workspace/test-server/") {outputs::harnesses(ctx,row)?;}
     if subject=="website/build" {outputs::website(ctx,row)?;}
@@ -327,7 +393,7 @@ fn selection(command:&V,language:&str,catalog:&V)->Result<()>{
 }
 fn tools(ctx:&Context,language:&str,row:&V)->Result<()>{
     require!(row["source"]["rustPinSha256"]==pin(ctx,"rust")?&&row["source"]["toolPinsSha256"]==pin(ctx,"packages")?,"guest pins differ");
-    let llvm="21.1.4 (https://github.com/llvm/llvm-project 222fc11f2b8f25f6a0f4976272ef1bb7bf49521d)";
+    let llvm="23.1.6 (https://github.com/llvm/llvm-project 5b10d2d74929eae78912771222c9855af97496f4)";
     let builtin="missing: the linker is built into the compiler and reports no version";
     let (cc,ld):(String,String)=match language{
         "rust"=>("rustc 1.101.0 (4fe83d837 2026-12-22)".into(),"LLD 23.1.8 (https://github.com/rust-lang/llvm-project.git 92e03afdfa564c44fe05fac9cc43180df9a9859d)".into()),

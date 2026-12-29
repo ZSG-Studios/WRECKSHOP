@@ -111,7 +111,17 @@ pub fn nonce() -> String {
     format!("{:032x}", (time << 32) ^ ((std::process::id() as u128) << 16) ^ NEXT.fetch_add(1, Ordering::Relaxed) as u128)
 }
 
-pub fn digest(bytes: &[u8]) -> String { format!("{:X}", Sha256::digest(bytes)) }
+fn upper_hex(bytes: [u8; 32]) -> String {
+    use std::fmt::Write as _;
+
+    let mut output = String::with_capacity(64);
+    for byte in bytes {
+        write!(output, "{byte:02X}").expect("writing to a String cannot fail");
+    }
+    output
+}
+
+pub fn digest(bytes: &[u8]) -> String { upper_hex(Sha256::digest(bytes).into()) }
 
 pub fn hash(path: &Path) -> Result<String> {
     ordinary(path, true)?;
@@ -123,7 +133,7 @@ pub fn hash(path: &Path) -> Result<String> {
         if size == 0 { break; }
         hasher.update(&buffer[..size]);
     }
-    Ok(format!("{:X}", hasher.finalize()))
+    Ok(upper_hex(hasher.finalize().into()))
 }
 
 pub fn load(path: &Path) -> Result<Value> {

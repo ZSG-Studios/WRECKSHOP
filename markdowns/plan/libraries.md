@@ -239,7 +239,7 @@ trips before comparing speed. Record unsupported operations explicitly.
 
 Use the [language catalog](../../sdk/languages/README.md) and [worker contract](runtime.md#keep-the-existing-movement-abi). Cargo links the local Wasmtime Rust crate in the isolated worker. Do not import EGP's C API host or install a CLR in the game.
 
-- Keep C and C++ on Clang/LLVM and WASI SDK 29 for the baseline. SDK 35 is a separate comparison. Build Rust and Zig guests with their own pins. Keep C3, Odin and AssemblyScript independently buildable.
+- Use WASI SDK 35.0 Clang and sysroot as the Windows x64 baseline for C, C++, the Luau VM and the custom C# reactor. Windows package and worker verification for those four guests is pending on this pin, including the C# generated headers, static Mono link and final imports. Build Rust and Zig guests with their own pins. Keep C3, Odin and AssemblyScript independently buildable.
 - Use the current Luau Wasm interpreter. No native script fallback.
 - Keep managed C# on .NET 11 Mono inside Wasm with an external compiler, shared distribution artifacts and private payloads. C# has no fixed memory target ([D-14](decisions.md)). Measure and report live memory per instance, load time, disposal and failures independently of download size.
 - Compile, package, load, edit, reload, restart and roll back the same stateful tool across all supported targets. Test individual languages before composition. Preserve ABI fixtures and keep WIT as derived documentation where useful. Record tool, sysroot, runtime, import surface, export names and actual payload identity. A failed target stays unqualified.

@@ -12,7 +12,16 @@ pub fn number(row: &Value, key: &str) -> Result<u64> {
     row[key].as_u64().with_context(|| format!("{key} requires an in-range integer"))
 }
 
-pub fn digest(bytes: &[u8]) -> String { format!("{:X}", Sha256::digest(bytes)) }
+pub fn digest(bytes: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
+    let digest = Sha256::digest(bytes);
+    let mut encoded = String::with_capacity(digest.len() * 2);
+    for &byte in digest.iter() {
+        encoded.push(char::from(HEX[usize::from(byte >> 4)]));
+        encoded.push(char::from(HEX[usize::from(byte & 0x0F)]));
+    }
+    encoded
+}
 
 pub fn file(path: &Path) -> Result<Value> {
     parse(&fs::read_to_string(path)?).with_context(|| format!("reading {}", path.display()))

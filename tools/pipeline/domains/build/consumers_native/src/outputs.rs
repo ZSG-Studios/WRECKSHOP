@@ -60,16 +60,14 @@ fn verify_image(ctx:&Context,row:&V,dir:&Path)->Result<()> {
         require!(helper[key]==actual,"private helper {name} changed");
     }
     let path=dir.join(&file);
-    let mut image=private_file(&path)?;
+    let image=private_file(&path)?;
     let meta=image.metadata()?;
     require!(meta.len()>0,"empty private helper {}",path.display());
     #[cfg(unix)] {
         use std::os::unix::fs::PermissionsExt;
         require!(meta.permissions().mode()&0o111!=0,"private helper is not executable");
     }
-    let mut hash=Sha256::new();
-    std::io::copy(&mut image,&mut hash)?;
-    require!(helper["sha256"]==format!("{:X}",hash.finalize()),"changed private helper {}",path.display());
+    require!(helper["sha256"]==digest_reader(image)?,"changed private helper {}",path.display());
     Ok(())
 }
 
@@ -291,10 +289,7 @@ pub(super) fn selected_images(ctx:&Context,row:&V)->Result<()> {
 }
 
 pub(super) fn single_hash(file:&Path)->Result<String>{
-    let mut input=private_file(file)?;
-    let mut hash=Sha256::new();
-    std::io::copy(&mut input,&mut hash)?;
-    Ok(format!("{:X}",hash.finalize()))
+    digest_reader(private_file(file)?)
 }
 
 fn distribution(root:&Path,dist:&Path,row:&V)->Result<()> {

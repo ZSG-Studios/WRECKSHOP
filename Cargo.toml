@@ -42,7 +42,7 @@ lightyear = { path = "engine/lightyear/crates/core/lightyear", default-features 
     "udp",
 ] }
 serde = { version = "=1.0.230", features = ["derive"] }
-sha2 = "=0.10.9"
+sha2 = "=0.11.3"
 wasmtime = { path = "engine/wasmtime/crates/wasmtime" }
 # Already locked through wasmtime. Tests use it to write guest files.
 wat = "1.264.0"
@@ -76,7 +76,7 @@ bevy_winit = { path = "engine/bevy/crates/bevy_winit" }
 [profile.dev]
 debug = 1
 
-[profile.dev.package."sha2@0.10.9"]
+[profile.dev.package."sha2@0.11.3"]
 opt-level = 3
 debug-assertions = true
 overflow-checks = true

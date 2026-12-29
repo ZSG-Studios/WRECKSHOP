@@ -226,9 +226,9 @@ distributes the code in the third column and must include its license.
 
 | Guest | Built with | Code that ends up inside the module | License of that code | Text |
 | --- | --- | --- | --- | --- |
-| Luau | WASI SDK 29.0, Luau 0.751 | Luau VM, WASI libc, libc++, compiler runtime | MIT (Roblox, Lua.org), plus the [WASI SDK licenses](#wasi-sdk-and-c3-license-texts) | [Luau](LICENSES/third-party/luau-LICENSE.txt), [Lua](LICENSES/third-party/luau-lua-LICENSE.txt) |
-| C# | .NET 11 Mono WASI 11.0.1, WASI SDK 29.0 | Mono runtime, framework assemblies, zlib, zstd, WASI libc, libc++ | MIT and the notices in the .NET file | [.NET](LICENSES/third-party/dotnet-mono-LICENSE.txt), [.NET third party](LICENSES/third-party/dotnet-mono-THIRD-PARTY-NOTICES.txt) |
-| C, C++ | WASI SDK 29.0, freestanding | No library. Compiler runtime only if the compiler emits a call to it | Apache-2.0 WITH LLVM-exception | [compiler-rt](LICENSES/third-party/llvm-compiler-rt-LICENSE.txt) |
+| Luau | WASI SDK 35.0, Luau 0.751 | Luau VM, WASI libc, libc++, compiler runtime | MIT (Roblox, Lua.org), plus the [WASI SDK licenses](#wasi-sdk-and-c3-license-texts) | [Luau](LICENSES/third-party/luau-LICENSE.txt), [Lua](LICENSES/third-party/luau-lua-LICENSE.txt) |
+| C# | .NET 11 Mono WASI 11.0.1, WASI SDK 35.0 | Mono runtime, framework assemblies, zlib, zstd, WASI libc, libc++ | MIT and the notices in the .NET file | [.NET](LICENSES/third-party/dotnet-mono-LICENSE.txt), [.NET third party](LICENSES/third-party/dotnet-mono-THIRD-PARTY-NOTICES.txt) |
+| C, C++ | WASI SDK 35.0, freestanding | No library. Compiler runtime only if the compiler emits a call to it | Apache-2.0 WITH LLVM-exception | [compiler-rt](LICENSES/third-party/llvm-compiler-rt-LICENSE.txt) |
 | Rust | Rust 1.101.0 | `core`, `alloc`, `std` and compiler builtins as used | MIT OR Apache-2.0 | [Standard library notices](LICENSES/third-party/rust/COPYRIGHT-library.html), [copyright](LICENSES/third-party/rust/COPYRIGHT.txt), [MIT](LICENSES/third-party/rust/LICENSE-MIT.txt), [Apache-2.0](LICENSES/third-party/rust/LICENSE-APACHE.txt), [compiler builtins](LICENSES/third-party/rust/compiler-builtins-LICENSE.txt) |
 | Zig | Zig 0.17.1 | Zig standard library and compiler runtime as used | MIT | [Zig](LICENSES/third-party/zig-LICENSE.txt) |
 | Odin | Odin dev-2026-12a | Odin base and runtime packages, compiler-rt builtins as used | zlib. compiler-rt is Apache-2.0 WITH LLVM-exception | [Odin](LICENSES/third-party/odin-LICENSE.txt), [compiler-rt](LICENSES/third-party/odin-compiler-rt-LICENSE.txt) |
@@ -238,24 +238,24 @@ distributes the code in the third column and must include its license.
 ### WASI SDK and C3 license texts
 
 The WASI SDK and C3 downloads carry no license files. These are copied from the
-official repositories at the pinned versions: wasi-sdk-29, wasi-libc
-`ac020b86fd44`, LLVM `222fc11f2b8f` (21.1.4) and c3c v0.8.7. The hash is SHA-256
+official repositories at the pinned versions: wasi-sdk-35, wasi-libc
+`1b72a152edb3`, LLVM `5b10d2d74929` (23.1.6) and c3c v0.8.7. The hash is SHA-256
 of the downloaded file.
 
 | Text | Source | SHA-256 |
 | --- | --- | --- |
-| [wasi-sdk-LICENSE.txt](LICENSES/third-party/wasi-sdk-LICENSE.txt) | https://raw.githubusercontent.com/WebAssembly/wasi-sdk/338aec5def0debda9de7e47838c9883e4e0d923f/LICENSE | `268872b9816f90fd8e85db5a28d33f8150ebb8dd016653fb39ef1f94f2686bc5` |
-| [wasi-libc-LICENSE.txt](LICENSES/third-party/wasi-libc-LICENSE.txt) | https://raw.githubusercontent.com/WebAssembly/wasi-libc/ac020b86fd44bafe60aa4fa12f407d16e3731329/LICENSE | `2711a8b5a5cdfef0e639f96c1aca12ae23d7d64a02d0507f1bdf14d2b27bbc3a` |
-| [wasi-libc-LICENSE-APACHE.txt](LICENSES/third-party/wasi-libc-LICENSE-APACHE.txt) | https://raw.githubusercontent.com/WebAssembly/wasi-libc/ac020b86fd44bafe60aa4fa12f407d16e3731329/LICENSE-APACHE | `a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2` |
-| [wasi-libc-LICENSE-APACHE-LLVM.txt](LICENSES/third-party/wasi-libc-LICENSE-APACHE-LLVM.txt) | https://raw.githubusercontent.com/WebAssembly/wasi-libc/ac020b86fd44bafe60aa4fa12f407d16e3731329/LICENSE-APACHE-LLVM | `268872b9816f90fd8e85db5a28d33f8150ebb8dd016653fb39ef1f94f2686bc5` |
-| [wasi-libc-LICENSE-MIT.txt](LICENSES/third-party/wasi-libc-LICENSE-MIT.txt) | https://raw.githubusercontent.com/WebAssembly/wasi-libc/ac020b86fd44bafe60aa4fa12f407d16e3731329/LICENSE-MIT | `23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3` |
-| [wasi-libc-cloudlibc-LICENSE.txt](LICENSES/third-party/wasi-libc-cloudlibc-LICENSE.txt) | https://raw.githubusercontent.com/WebAssembly/wasi-libc/ac020b86fd44bafe60aa4fa12f407d16e3731329/libc-bottom-half/cloudlibc/LICENSE | `c8b789cf5a746611e6300a0cc7750dbf92b61912a709d04e639245f7290656d0` |
-| [wasi-libc-musl-COPYRIGHT.txt](LICENSES/third-party/wasi-libc-musl-COPYRIGHT.txt) | https://raw.githubusercontent.com/WebAssembly/wasi-libc/ac020b86fd44bafe60aa4fa12f407d16e3731329/libc-top-half/musl/COPYRIGHT | `f9bc4423732350eb0b3f7ed7e91d530298476f8fec0c6c427a1c04ade22655af` |
-| [wasi-libc-musl-fts-COPYING.txt](LICENSES/third-party/wasi-libc-musl-fts-COPYING.txt) | https://raw.githubusercontent.com/WebAssembly/wasi-libc/ac020b86fd44bafe60aa4fa12f407d16e3731329/fts/musl-fts/COPYING | `55af87e4017668f54467a3380e7ebbac5e672d8c763bfe95e6fc882a6fdc4046` |
-| [llvm-libcxx-LICENSE.txt](LICENSES/third-party/llvm-libcxx-LICENSE.txt) | https://raw.githubusercontent.com/llvm/llvm-project/222fc11f2b8f25f6a0f4976272ef1bb7bf49521d/libcxx/LICENSE.TXT | `539dd7aed86e8a4f12cbdd0e6c50c189c7d74847e4fecc64ce2c6ee3a01da38b` |
-| [llvm-libcxxabi-LICENSE.txt](LICENSES/third-party/llvm-libcxxabi-LICENSE.txt) | https://raw.githubusercontent.com/llvm/llvm-project/222fc11f2b8f25f6a0f4976272ef1bb7bf49521d/libcxxabi/LICENSE.TXT | `e2b35be49f7284a45b7baca8fc7b3ab7440e7902392b2528a457816b5bb2a15c` |
-| [llvm-compiler-rt-LICENSE.txt](LICENSES/third-party/llvm-compiler-rt-LICENSE.txt) | https://raw.githubusercontent.com/llvm/llvm-project/222fc11f2b8f25f6a0f4976272ef1bb7bf49521d/compiler-rt/LICENSE.TXT | `1a8f1058753f1ba890de984e48f0242a3a5c29a6a8f2ed9fd813f36985387e8d` |
-| [llvm-libunwind-LICENSE.txt](LICENSES/third-party/llvm-libunwind-LICENSE.txt) | https://raw.githubusercontent.com/llvm/llvm-project/222fc11f2b8f25f6a0f4976272ef1bb7bf49521d/libunwind/LICENSE.TXT | `b5efebcaca80879234098e52d1725e6d9eb8fb96a19fce625d39184b705f7b6d` |
+| [wasi-sdk-LICENSE.txt](LICENSES/third-party/wasi-sdk-LICENSE.txt) | https://raw.githubusercontent.com/WebAssembly/wasi-sdk/cd0673eeb91c404ee808e4215dbc157ee9a5cca4/LICENSE | `268872b9816f90fd8e85db5a28d33f8150ebb8dd016653fb39ef1f94f2686bc5` |
+| [wasi-libc-LICENSE.txt](LICENSES/third-party/wasi-libc-LICENSE.txt) | https://raw.githubusercontent.com/WebAssembly/wasi-libc/1b72a152edb329d7b8400d03d5db85ede3dd13ac/LICENSE | `2711a8b5a5cdfef0e639f96c1aca12ae23d7d64a02d0507f1bdf14d2b27bbc3a` |
+| [wasi-libc-LICENSE-APACHE.txt](LICENSES/third-party/wasi-libc-LICENSE-APACHE.txt) | https://raw.githubusercontent.com/WebAssembly/wasi-libc/1b72a152edb329d7b8400d03d5db85ede3dd13ac/LICENSE-APACHE | `a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2` |
+| [wasi-libc-LICENSE-APACHE-LLVM.txt](LICENSES/third-party/wasi-libc-LICENSE-APACHE-LLVM.txt) | https://raw.githubusercontent.com/WebAssembly/wasi-libc/1b72a152edb329d7b8400d03d5db85ede3dd13ac/LICENSE-APACHE-LLVM | `268872b9816f90fd8e85db5a28d33f8150ebb8dd016653fb39ef1f94f2686bc5` |
+| [wasi-libc-LICENSE-MIT.txt](LICENSES/third-party/wasi-libc-LICENSE-MIT.txt) | https://raw.githubusercontent.com/WebAssembly/wasi-libc/1b72a152edb329d7b8400d03d5db85ede3dd13ac/LICENSE-MIT | `23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3` |
+| [wasi-libc-cloudlibc-LICENSE.txt](LICENSES/third-party/wasi-libc-cloudlibc-LICENSE.txt) | https://raw.githubusercontent.com/WebAssembly/wasi-libc/1b72a152edb329d7b8400d03d5db85ede3dd13ac/libc-bottom-half/cloudlibc/LICENSE | `c8b789cf5a746611e6300a0cc7750dbf92b61912a709d04e639245f7290656d0` |
+| [wasi-libc-musl-COPYRIGHT.txt](LICENSES/third-party/wasi-libc-musl-COPYRIGHT.txt) | https://raw.githubusercontent.com/WebAssembly/wasi-libc/1b72a152edb329d7b8400d03d5db85ede3dd13ac/libc-top-half/musl/COPYRIGHT | `b870108ec5e7790e9f9919064f1b9421d62d5f9b0e6c230c6adf7ea2da62e97b` |
+| [wasi-libc-musl-fts-COPYING.txt](LICENSES/third-party/wasi-libc-musl-fts-COPYING.txt) | https://raw.githubusercontent.com/WebAssembly/wasi-libc/1b72a152edb329d7b8400d03d5db85ede3dd13ac/fts/musl-fts/COPYING | `55af87e4017668f54467a3380e7ebbac5e672d8c763bfe95e6fc882a6fdc4046` |
+| [llvm-libcxx-LICENSE.txt](LICENSES/third-party/llvm-libcxx-LICENSE.txt) | https://raw.githubusercontent.com/llvm/llvm-project/5b10d2d74929eae78912771222c9855af97496f4/libcxx/LICENSE.TXT | `539dd7aed86e8a4f12cbdd0e6c50c189c7d74847e4fecc64ce2c6ee3a01da38b` |
+| [llvm-libcxxabi-LICENSE.txt](LICENSES/third-party/llvm-libcxxabi-LICENSE.txt) | https://raw.githubusercontent.com/llvm/llvm-project/5b10d2d74929eae78912771222c9855af97496f4/libcxxabi/LICENSE.TXT | `e2b35be49f7284a45b7baca8fc7b3ab7440e7902392b2528a457816b5bb2a15c` |
+| [llvm-compiler-rt-LICENSE.txt](LICENSES/third-party/llvm-compiler-rt-LICENSE.txt) | https://raw.githubusercontent.com/llvm/llvm-project/5b10d2d74929eae78912771222c9855af97496f4/compiler-rt/LICENSE.TXT | `1a8f1058753f1ba890de984e48f0242a3a5c29a6a8f2ed9fd813f36985387e8d` |
+| [llvm-libunwind-LICENSE.txt](LICENSES/third-party/llvm-libunwind-LICENSE.txt) | https://raw.githubusercontent.com/llvm/llvm-project/5b10d2d74929eae78912771222c9855af97496f4/libunwind/LICENSE.TXT | `b5efebcaca80879234098e52d1725e6d9eb8fb96a19fce625d39184b705f7b6d` |
 | [c3-LICENSE.txt](LICENSES/third-party/c3-LICENSE.txt) | https://raw.githubusercontent.com/c3lang/c3c/90de6bbabdd68f80fc3f558fdfae95faec69ca88/LICENSE | `0a1de2181f8b6cc3c02c1281b04785080fd467941fddb2d18505c6b834e09155` |
 | [c3-LICENSE_SRC.txt](LICENSES/third-party/c3-LICENSE_SRC.txt) | https://raw.githubusercontent.com/c3lang/c3c/90de6bbabdd68f80fc3f558fdfae95faec69ca88/LICENSE_SRC | `e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118` |
 
@@ -364,7 +364,7 @@ or Apache-2.0, not LGPL.
 
 Default features on x86_64-pc-windows-gnullvm.
 
-546 packages.
+552 packages.
 
 #### (Apache-2.0 OR MIT) AND BSD-3-Clause (1)
 
@@ -420,7 +420,7 @@ Default features on x86_64-pc-windows-gnullvm.
 | --- | --- | --- |
 | dpi | 0.1.2 | crates.io |
 
-#### Apache-2.0 OR MIT (44)
+#### Apache-2.0 OR MIT (45)
 
 | Name | Version | Source |
 | --- | --- | --- |
@@ -438,6 +438,7 @@ Default features on x86_64-pc-windows-gnullvm.
 | chacha20 | 0.9.1 | crates.io |
 | chacha20poly1305 | 0.10.1 | crates.io |
 | concurrent-queue | 2.5.0 | crates.io |
+| const-oid | 0.10.3 | crates.io |
 | equivalent | 1.0.3 | crates.io |
 | event-listener | 5.4.2 | crates.io |
 | event-listener-strategy | 0.5.4 | crates.io |
@@ -560,7 +561,7 @@ Default features on x86_64-pc-windows-gnullvm.
 | Name | Version | Source |
 | --- | --- | --- |
 | moxcms | 0.8.2 | crates.io |
-| pxfm | 0.2.4 | crates.io |
+| pxfm | 0.2.5 | crates.io |
 
 #### BSL-1.0 (1)
 
@@ -628,7 +629,7 @@ Default features on x86_64-pc-windows-gnullvm.
 | stackfuture | 0.3.1 | crates.io |
 | synstructure | 0.14.0 | crates.io |
 | sysinfo | 0.40.5 | crates.io |
-| taffy | 0.16.1 | crates.io |
+| taffy | 0.17.0 | crates.io |
 | tracing | 0.1.45 | crates.io |
 | tracing-attributes | 0.1.32 | crates.io |
 | tracing-core | 0.1.37 | crates.io |
@@ -639,7 +640,7 @@ Default features on x86_64-pc-windows-gnullvm.
 | winnow | 1.0.5 | crates.io |
 | zmij | 1.0.23 | crates.io |
 
-#### MIT OR Apache-2.0 (311)
+#### MIT OR Apache-2.0 (316)
 
 | Name | Version | Source |
 | --- | --- | --- |
@@ -736,8 +737,9 @@ Default features on x86_64-pc-windows-gnullvm.
 | bevy_window | 0.20.0-dev | engine/bevy/crates/bevy_window |
 | bevy_winit | 0.20.1+wreckshop | engine/bevy/crates/bevy_winit |
 | bevy_world_serialization | 0.20.0-dev | engine/bevy/crates/bevy_world_serialization |
-| bitflags | 2.13.2 | crates.io |
+| bitflags | 2.13.3 | crates.io |
 | block-buffer | 0.10.4 | crates.io |
+| block-buffer | 0.12.3 | crates.io |
 | bumpalo | 3.20.4 | crates.io |
 | cc | 1.16.0 | crates.io |
 | cfg-if | 1.0.5 | crates.io |
@@ -758,9 +760,11 @@ Default features on x86_64-pc-windows-gnullvm.
 | crossbeam-queue | 0.3.14 | crates.io |
 | crossbeam-utils | 0.8.23 | crates.io |
 | crypto-common | 0.1.7 | crates.io |
+| crypto-common | 0.2.2 | crates.io |
 | ctrlc | 3.5.4 | crates.io |
 | dasp_sample | 0.11.0 | crates.io |
 | digest | 0.10.7 | crates.io |
+| digest | 0.11.3 | crates.io |
 | directories | 6.0.0 | crates.io |
 | dirs-sys | 0.5.0 | crates.io |
 | displaydoc | 0.2.7 | crates.io |
@@ -774,7 +778,7 @@ Default features on x86_64-pc-windows-gnullvm.
 | fdeflate | 0.3.7 | crates.io |
 | find-msvc-tools | 0.1.18 | crates.io |
 | fixedbitset | 0.5.9 | crates.io |
-| flate2 | 1.1.11 | crates.io |
+| flate2 | 1.2.0 | crates.io |
 | font-types | 0.12.7 | crates.io |
 | futures | 0.3.34 | crates.io |
 | futures-channel | 0.3.34 | crates.io |
@@ -805,6 +809,7 @@ Default features on x86_64-pc-windows-gnullvm.
 | heapless | 0.8.0 | crates.io |
 | heck | 0.5.0 | crates.io |
 | hexasphere | 19.0.0 | crates.io |
+| hybrid-array | 0.4.16 | crates.io |
 | image | 0.25.10 | crates.io |
 | inout | 0.1.4 | crates.io |
 | inventory | 0.3.29 | crates.io |
@@ -863,7 +868,7 @@ Default features on x86_64-pc-windows-gnullvm.
 | postcard-derive | 0.2.3 | crates.io |
 | ppv-lite86 | 0.2.21 | crates.io |
 | presser | 0.3.1 | crates.io |
-| proc-macro2 | 1.0.112 | crates.io |
+| proc-macro2 | 1.0.113 | crates.io |
 | profiling | 1.0.18 | crates.io |
 | profiling-procmacros | 1.0.18 | crates.io |
 | quote | 1.0.47 | crates.io |
@@ -896,6 +901,7 @@ Default features on x86_64-pc-windows-gnullvm.
 | serde_json | 1.0.157 | crates.io |
 | serde_spanned | 1.1.3 | crates.io |
 | sha2 | 0.10.9 | crates.io |
+| sha2 | 0.11.3 | crates.io |
 | shlex | 2.0.1 | crates.io |
 | simdutf8 | 0.1.5 | crates.io |
 | skrifa | 0.50.0 | crates.io |
@@ -907,9 +913,9 @@ Default features on x86_64-pc-windows-gnullvm.
 | stable_deref_trait | 1.2.1 | crates.io |
 | static_assertions | 1.1.0 | crates.io |
 | syn | 2.0.119 | crates.io |
-| syn | 3.0.10 | crates.io |
-| thiserror | 2.0.24 | crates.io |
-| thiserror-impl | 2.0.24 | crates.io |
+| syn | 3.0.12 | crates.io |
+| thiserror | 2.0.27 | crates.io |
+| thiserror-impl | 2.0.27 | crates.io |
 | thread_local | 1.1.10 | crates.io |
 | toml | 1.2.3+spec-1.1.0 | crates.io |
 | toml_datetime | 1.1.3+spec-1.1.0 | crates.io |
@@ -1076,7 +1082,7 @@ Default features on x86_64-pc-windows-gnullvm.
 
 Not part of the default Windows build. Linux, macOS, web, mobile and optional features bring these in.
 
-380 packages.
+382 packages.
 
 #### Apache-2.0 (16)
 
@@ -1112,7 +1118,7 @@ Not part of the default Windows build. Linux, macOS, web, mobile and optional fe
 | rustls | 0.23.49 | crates.io |
 | rustls-native-certs | 0.8.5 | crates.io |
 
-#### Apache-2.0 OR MIT (30)
+#### Apache-2.0 OR MIT (34)
 
 | Name | Version | Source |
 | --- | --- | --- |
@@ -1122,10 +1128,14 @@ Not part of the default Windows build. Linux, macOS, web, mobile and optional fe
 | bit-vec | 0.9.1 | crates.io |
 | block-pseudorand | 0.1.2 | crates.io |
 | chiapos-chacha8 | 0.1.0 | crates.io |
-| const-oid | 0.10.3 | crates.io |
 | criterion | 0.5.1 | crates.io |
 | der | 0.8.3 | crates.io |
 | der_derive | 0.8.0 | crates.io |
+| fearless_simd | 1.4.0 | crates.io |
+| filtra | 0.1.1 | crates.io |
+| filtra_core | 0.1.1 | crates.io |
+| filtra_kernels | 0.1.1 | crates.io |
+| filtra_types | 0.1.1 | crates.io |
 | idna_adapter | 1.2.2 | crates.io |
 | kurbo | 0.13.2 | crates.io |
 | pem-rfc7468 | 1.0.0 | crates.io |
@@ -1134,7 +1144,7 @@ Not part of the default Windows build. Linux, macOS, web, mobile and optional fe
 | polling | 3.12.0 | crates.io |
 | portable-atomic-util | 0.2.8 | crates.io |
 | rdst | 0.20.14 | crates.io |
-| resvg | 0.50.0 | crates.io |
+| resvg | 0.51.0 | crates.io |
 | simd_cesu8 | 1.2.1 | crates.io |
 | simplecss | 0.2.2 | crates.io |
 | spki | 0.8.1 | crates.io |
@@ -1142,7 +1152,7 @@ Not part of the default Windows build. Linux, macOS, web, mobile and optional fe
 | tinytemplate | 1.2.1 | crates.io |
 | tls_codec | 0.4.2 | crates.io |
 | tls_codec_derive | 0.4.2 | crates.io |
-| usvg | 0.50.0 | crates.io |
+| usvg | 0.51.0 | crates.io |
 | uuid-rng-internal | 1.30.0 | crates.io |
 | x509-cert | 0.3.2 | crates.io |
 | zeroize_derive | 1.5.0 | crates.io |
@@ -1193,8 +1203,8 @@ Not part of the default Windows build. Linux, macOS, web, mobile and optional fe
 
 | Name | Version | Source |
 | --- | --- | --- |
-| num_enum | 0.7.6 | crates.io |
-| num_enum_derive | 0.7.6 | crates.io |
+| num_enum | 0.7.7 | crates.io |
+| num_enum_derive | 0.7.7 | crates.io |
 
 #### BSL-1.0 (2)
 
@@ -1240,7 +1250,7 @@ Not part of the default Windows build. Linux, macOS, web, mobile and optional fe
 | calloop | 0.13.0 | crates.io |
 | calloop-wayland-source | 0.3.0 | crates.io |
 | crunchy | 0.2.4 | crates.io |
-| data-encoding | 2.11.1 | crates.io |
+| data-encoding | 2.12.0 | crates.io |
 | dispatch | 0.2.0 | crates.io |
 | dlib | 0.5.3 | crates.io |
 | endian-type | 0.2.0 | crates.io |
@@ -1303,7 +1313,7 @@ Not part of the default Windows build. Linux, macOS, web, mobile and optional fe
 | strict-num | 0.1.1 | crates.io |
 | strsim | 0.11.1 | crates.io |
 | synstructure | 0.13.2 | crates.io |
-| tokio | 1.55.0 | crates.io |
+| tokio | 1.55.1 | crates.io |
 | tokio-macros | 2.7.2 | crates.io |
 | tokio-tungstenite | 0.30.0 | crates.io |
 | tree_magic_mini | 3.2.2 | crates.io |
@@ -1319,7 +1329,7 @@ Not part of the default Windows build. Linux, macOS, web, mobile and optional fe
 | wayland-scanner | 0.31.11 | crates.io |
 | wayland-sys | 0.31.11 | crates.io |
 | web-sys-async-io | 0.6.0 | crates.io |
-| web-sys-stream-utils | 0.2.6 | crates.io |
+| web-sys-stream-utils | 0.2.7 | crates.io |
 | web-wt-sys | 0.3.2 | crates.io |
 | x11-dl | 2.21.0 | crates.io |
 | xcursor | 0.3.12 | crates.io |
@@ -1336,12 +1346,13 @@ Not part of the default Windows build. Linux, macOS, web, mobile and optional fe
 | steamworks | 0.13.1 | crates.io |
 | steamworks-sys | 0.13.0 | crates.io |
 
-#### MIT OR Apache-2.0 (164)
+#### MIT OR Apache-2.0 (162)
 
 | Name | Version | Source |
 | --- | --- | --- |
 | accesskit_ios | 0.3.0 | crates.io |
 | accesskit_macos | 0.27.3 | crates.io |
+| adler32furious | 0.1.2 | crates.io |
 | aeronet_steam | 0.22.0 | crates.io |
 | aeronet_tokio_runtime | 0.22.0 | crates.io |
 | aeronet_websocket | 0.22.0 | crates.io |
@@ -1369,7 +1380,6 @@ Not part of the default Windows build. Linux, macOS, web, mobile and optional fe
 | bevy_heavy | 0.6.0 | crates.io |
 | bevy_remote | 0.20.0-dev | engine/bevy/crates/bevy_remote |
 | bevy_transform_interpolation | 0.6.0 | crates.io |
-| block-buffer | 0.12.3 | crates.io |
 | cast | 0.3.0 | crates.io |
 | clap | 4.6.10 | crates.io |
 | clap_builder | 4.6.10 | crates.io |
@@ -1381,11 +1391,9 @@ Not part of the default Windows build. Linux, macOS, web, mobile and optional fe
 | core-graphics | 0.23.2 | crates.io |
 | core-graphics-types | 0.1.3 | crates.io |
 | critical-section | 1.2.0 | crates.io |
-| crypto-common | 0.2.2 | crates.io |
 | data-url | 0.3.2 | crates.io |
 | der-parser | 10.0.0 | crates.io |
 | deranged | 0.5.9 | crates.io |
-| digest | 0.11.3 | crates.io |
 | dyn-clone | 1.0.20 | crates.io |
 | dyn-hash | 1.0.0 | crates.io |
 | embedded-io | 0.4.0 | crates.io |
@@ -1405,7 +1413,6 @@ Not part of the default Windows build. Linux, macOS, web, mobile and optional fe
 | http | 1.6.0 | crates.io |
 | httparse | 1.10.1 | crates.io |
 | httpdate | 1.0.4 | crates.io |
-| hybrid-array | 0.4.16 | crates.io |
 | iana-time-zone | 0.1.65 | crates.io |
 | iana-time-zone-haiku | 0.1.2 | crates.io |
 | idna | 1.1.0 | crates.io |
@@ -1465,8 +1472,8 @@ Not part of the default Windows build. Linux, macOS, web, mobile and optional fe
 | security-framework-sys | 2.17.0 | crates.io |
 | serde_arrays | 0.2.0 | crates.io |
 | sha1 | 0.11.0 | crates.io |
-| sha2 | 0.11.3 | crates.io |
 | siphasher | 1.0.6 | crates.io |
+| sirocco | 0.4.3 | crates.io |
 | smol-hyper | 0.1.1 | crates.io |
 | socket2 | 0.6.7 | crates.io |
 | thiserror | 1.0.69 | crates.io |
@@ -1490,6 +1497,7 @@ Not part of the default Windows build. Linux, macOS, web, mobile and optional fe
 | wgpu-core-deps-linux-android-bsd | 31.0.1 | crates.io |
 | wgpu-core-deps-wasm | 31.0.1 | crates.io |
 | windows-link | 0.100.0 | crates.io |
+| windows-sys | 0.59.0 | crates.io |
 | windows_aarch64_gnullvm | 0.52.6 | crates.io |
 | windows_aarch64_msvc | 0.52.6 | crates.io |
 | windows_i686_gnu | 0.52.6 | crates.io |
@@ -1598,7 +1606,7 @@ own lockfiles were read at commit
 
 | npm package | Version | License | Locked in |
 | --- | --- | --- | --- |
-| `astro` | 7.5.3 | MIT | website/package-lock.json |
+| `astro` | 7.5.4 | MIT | website/package-lock.json |
 | `@astrojs/starlight` | 0.43.4 | MIT | website/package-lock.json |
 | `@expressive-code/core` | 0.44.4 | MIT | website/package-lock.json |
 | `@expressive-code/plugin-frames` | 0.44.4 | MIT | website/package-lock.json |
@@ -1786,11 +1794,11 @@ downloaded from npm and are not stored in this repository.
 | @astrojs/markdown-satteri | 0.5.1 | npm |
 | @astrojs/mdx | 8.2.1 | npm |
 | @astrojs/prism | 4.1.2 | npm |
-| @astrojs/runtime | 0.1.5 | npm |
+| @astrojs/runtime | 0.1.6 | npm |
 | @astrojs/sitemap | 3.7.8 | npm |
 | @astrojs/starlight | 0.43.4 | npm |
 | @astrojs/telemetry | 3.4.2 | npm |
-| @astrojs/vite-plugin-astro | 0.1.8 | npm |
+| @astrojs/vite-plugin-astro | 0.1.9 | npm |
 | @babel/helper-string-parser | 7.29.20 | npm |
 | @babel/helper-validator-identifier | 7.29.20 | npm |
 | @babel/parser | 7.29.21 | npm |
@@ -1816,9 +1824,9 @@ downloaded from npm and are not stored in this repository.
 | @bruits/satteri-win32-x64-msvc | 0.10.5 | npm |
 | @bruits/satteri-win32-x64-msvc | 0.11.7 | npm |
 | @capsizecss/unpack | 4.0.1 | npm |
-| @clack/core | 1.6.0 | npm |
-| @clack/prompts | 1.9.0 | npm |
-| @ctrl/tinycolor | 4.3.2 | npm |
+| @clack/core | 1.6.1 | npm |
+| @clack/prompts | 1.9.1 | npm |
+| @ctrl/tinycolor | 4.3.3 | npm |
 | @emnapi/core | 1.11.1 | npm |
 | @emnapi/core | 1.11.3 | bundled in a parent package |
 | @emnapi/core | 2.0.0-beta.3 | npm |
@@ -1884,13 +1892,13 @@ downloaded from npm and are not stored in this repository.
 | @rolldown/binding-win32-x64-msvc | 1.5.1 | npm |
 | @rolldown/binding-win32-x64-msvc | 1.6.0 | npm |
 | @rolldown/pluginutils | 1.1.2 | npm |
-| @shikijs/core | 4.8.2 | npm |
-| @shikijs/engine-javascript | 4.8.2 | npm |
-| @shikijs/engine-oniguruma | 4.8.2 | npm |
-| @shikijs/langs | 4.8.2 | npm |
-| @shikijs/primitive | 4.8.2 | npm |
-| @shikijs/themes | 4.8.2 | npm |
-| @shikijs/types | 4.8.2 | npm |
+| @shikijs/core | 4.8.3 | npm |
+| @shikijs/engine-javascript | 4.8.3 | npm |
+| @shikijs/engine-oniguruma | 4.8.3 | npm |
+| @shikijs/langs | 4.8.3 | npm |
+| @shikijs/primitive | 4.8.3 | npm |
+| @shikijs/themes | 4.8.3 | npm |
+| @shikijs/types | 4.8.3 | npm |
 | @shikijs/vscode-textmate | 10.1.0 | npm |
 | @tailwindcss/node | 4.3.5 | npm |
 | @tailwindcss/oxide | 4.3.5 | npm |
@@ -1921,7 +1929,7 @@ downloaded from npm and are not stored in this repository.
 | @types/unist | 2.0.11 | npm |
 | @types/unist | 3.0.3 | npm |
 | am-i-vibing | 0.5.0 | npm |
-| astro | 7.5.3 | npm |
+| astro | 7.5.4 | npm |
 | astro-expressive-code | 0.44.4 | npm |
 | bail | 2.0.2 | npm |
 | bcp-47 | 2.1.2 | npm |
@@ -1987,7 +1995,7 @@ downloaded from npm and are not stored in this repository.
 | html-void-elements | 3.0.0 | npm |
 | html-whitespace-sensitive-tag-names | 3.0.1 | npm |
 | i18next | 27.2.17 | npm |
-| iron-webcrypto | 1.2.1 | npm |
+| iron-webcrypto | 1.2.3 | npm |
 | is-alphabetical | 2.0.1 | npm |
 | is-alphanumerical | 2.0.1 | npm |
 | is-decimal | 2.0.1 | npm |
@@ -1998,7 +2006,7 @@ downloaded from npm and are not stored in this repository.
 | jsonc-parser | 3.3.1 | npm |
 | klona | 2.0.6 | npm |
 | longest-streak | 3.1.0 | npm |
-| magic-string | 1.5.3 | npm |
+| magic-string | 1.5.4 | npm |
 | magicast | 0.5.5 | npm |
 | mdast-util-directive | 3.2.1 | npm |
 | mdast-util-from-markdown | 2.1.0 | npm |
@@ -2045,7 +2053,7 @@ downloaded from npm and are not stored in this repository.
 | oniguruma-to-es | 4.3.6 | npm |
 | p-limit | 7.3.3 | npm |
 | p-queue | 10.0.0 | npm |
-| package-manager-detector | 1.10.0 | npm |
+| package-manager-detector | 1.11.0 | npm |
 | pagefind | 1.6.0 | npm |
 | parse-entities | 4.0.2 | npm |
 | picomatch | 2.3.2 | npm |
@@ -2069,7 +2077,7 @@ downloaded from npm and are not stored in this repository.
 | rolldown | 1.6.0 | npm |
 | satteri | 0.10.5 | npm |
 | satteri | 0.11.7 | npm |
-| shiki | 4.8.2 | npm |
+| shiki | 4.8.3 | npm |
 | sisteransi | 2.0.1 | npm |
 | sitemap | 10.0.0 | npm |
 | space-separated-tokens | 2.0.2 | npm |

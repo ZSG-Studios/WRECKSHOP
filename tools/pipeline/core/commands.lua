@@ -107,7 +107,7 @@ local build = {
     check={"language rebuild label keep","optional"}, ["check-addon"]={"rebuild label keep",true},
     website={"label keep","optional"}, consumers={"label keep"}, ["consumers-built"]={"label keep"},
     abi={"label keep"}, target={"label keep"}, world={"label keep"}, startup={"label keep",true},
-    upstream={"fetch","optional"}, stale={"","optional"}, package={"","optional"}, notices={"","optional"}
+    upstream={"fetch","optional"}, ["upstream-check"]={"",true}, stale={"","optional"}, package={"","optional"}, notices={"","optional"}
 }
 local launch = {
     ["play-client"]={"server-address connection-file",true}, ["play-server"]={"bind session-dir",true},
@@ -234,6 +234,11 @@ function route(ctx, flags, subject, legacy_linux)
     local linker = (legacy_linux and cpu[cmd]) or flags.linker or flags["linker-sha256"]
     if linker and (not cpu[cmd] or not flags.linker or not path.is_absolute(flags.linker)) then
         raise("Expected a supported CPU command and absolute --linker")
+    end
+    if cmd == "upstream-check" then
+        options.restrict(cmd, flags, subject, "offline", "", true)
+        invoke(ctx, "build", flags, subject)
+        return
     end
     local allowed = cmd == "upstream" and "inputs " or "offline inputs "
     local required = linker and "linker linker-sha256" or ""

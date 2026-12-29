@@ -71,6 +71,84 @@ fn concurrent(data:&Path)->Result<V> {
     for mut c in children {let _=c.kill();let _=c.wait();}
     outcome
 }
+fn upstream_check_staleness(work:&Path)->Result<V>{
+    let root=work.join("checkout");
+    let data=root.join(".data");
+    let subject="workspace/upstream-check/workspace";
+    let run="2025-12-27_12-00-00";
+    let target="x86_64-pc-windows-msvc";
+    let backend="tools/pipeline/backends/windows";
+    let input_paths=["Cargo.toml","Cargo.lock",".cargo","engine","game","addons","experiences",
+        "tools/addons/dotnet/pack","tools/pipeline/core","tools/pipeline/domains/build",
+        "tools/pipeline/domains/daybreak/native",backend,"tools/tests/expected.json","xmake.lua",
+        "tools/windows/zig.rs"];
+    let mut inputs=BTreeMap::new();
+    for name in input_paths {
+        let file=if name=="Cargo.toml"||name=="Cargo.lock"||name=="xmake.lua"||name.ends_with(".json")||name.ends_with(".rs"){
+            name.to_owned()
+        }else{format!("{name}/fixture")};
+        let path=root.join(&file);
+        directory(path.parent().ok_or("missing fixture parent")?)?;
+        fs::write(&path,file.as_bytes())?;
+        inputs.insert(file,digest(&path)?);
+    }
+    let rust_pin=format!("{backend}/rust.json");
+    let package_pin=format!("{backend}/packages.json");
+    for (file,bytes) in [(rust_pin.as_str(),r#"{"Version":"1.101.0","Target":"x86_64-pc-windows-msvc"}"#),
+        (package_pin.as_str(),"[]")] {
+        let path=root.join(file);
+        fs::write(&path,bytes)?;
+        inputs.insert(file.to_owned(),digest(&path)?);
+    }
+    let logs=data.join("logs").join(subject).join(run);
+    directory(&logs)?;
+    let stdout=logs.join("cargo.stdout");
+    let stderr=logs.join("cargo.stderr");
+    let stdout_bytes=b"fixture Cargo stdout\n";
+    let stderr_bytes=b"";
+    fs::write(&stdout,stdout_bytes)?;
+    fs::write(&stderr,stderr_bytes)?;
+    let output=data.join("build");
+    let target_dir=output.join("upstream-check/workspace");
+    directory(&target_dir)?;
+    let rust=data.join("tools/rust").join(format!("1.101.0-{target}"));
+    let cargo=rust.join("bin/cargo.exe");
+    let output_lock=data.join("locks/native-products.lock");
+    let mut row=json!({
+        "schema":1,"run":run,"subject":subject,"offline":true,"platform":target,"arch":"x86_64",
+        "startedAt":"2025-12-27T12:00:00Z","finishedAt":"2025-12-27T12:00:01Z",
+        "stage":"upstream-check","exitCode":0,"cargoExitCode":0,"result":"pass",
+        "source":{"commit":"0123456789abcdef0123456789abcdef01234567","diffSha256":sha(b""),
+            "rustPinSha256":inputs[&rust_pin],"toolPinsSha256":inputs[&package_pin]},
+        "cargoLockSha256":inputs["Cargo.lock"],"workspaceManifestSha256":inputs["Cargo.toml"],
+        "inputPaths":input_paths,"inputs":inputs,
+        "command":["xmake","ws","--offline","upstream-check","workspace"],
+        "cargoCommand":["cargo","check","--locked","--offline","--target",target,"--target-dir",target_dir,"--workspace"],
+        "cargoProgram":cargo,"targetDirectory":target_dir,"outputLock":output_lock,
+        "build":{"target":target,"role":"upstream-check","features":"default","compiler":"rustc fixture","linker":"LLD fixture"},
+        "required":["compiler","linker"],
+        "logFiles":{"stdout":stdout,"stderr":stderr},"logs":{"stdout":sha(stdout_bytes),"stderr":sha(stderr_bytes)}
+    });
+    let result=data.join("validation").join(subject).join(run).join("result.json");
+    publish(&result,&row)?;
+    let fixture=Context {root,data,work:work.to_owned(),
+        inventory:json!({"Subjects":[{"Id":subject,"State":"current"}],"Packages":[]}),
+        request:json!({"host":"windows","target":target,"suffix":".exe","rust":rust,"output":output})};
+    let status=||->Result<String>{Ok(string(&receipts::stale(&fixture)?[subject])?.to_owned())};
+    let matched=status()?;
+    require!(matched=="current","matched upstream receipt refused: {matched}");
+    let mut observations=json!({"matched":matched});
+    for (stream,path,original) in [("stdout",&stdout,stdout_bytes.as_slice()),("stderr",&stderr,stderr_bytes.as_slice())]{
+        fs::write(path,b"altered stream\n")?;
+        observations[stream]=json!(status()?);
+        fs::write(path,original)?;
+    }
+    require!(status()?=="current","restored upstream streams did not recover");
+    row["cargoExitCode"]=json!(101);
+    fs::write(&result,serde_json::to_vec_pretty(&row)?)?;
+    observations["nonzeroCargo"]=json!(status()?);
+    Ok(observations)
+}
 fn exercise(ctx:&Context,id:&str,data:&Path)->Result<V>{
     if id=="concurrent-claims" {return concurrent(data)}
     if id=="missing-start-signal" {
@@ -171,7 +249,7 @@ fn exercise(ctx:&Context,id:&str,data:&Path)->Result<V>{
 pub fn run(ctx:&Context,id:&str,spec:&V)->Result<V>{
     let data=ctx.work.join("history");
     fs::create_dir(&data)?;
-    let actual=exercise(ctx,id,&data)?;
+    let actual=if id=="upstream-check-staleness" {upstream_check_staleness(&data)?} else {exercise(ctx,id,&data)?};
     require!(actual==spec["expect"],"history {id} got {actual}, expected {}",spec["expect"]);
     Ok(actual)
 }

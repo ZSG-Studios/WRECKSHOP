@@ -121,6 +121,7 @@ function run(ctx)
         for _,subject in ipairs(subjects) do print("%s  %s",subject,state[subject]) end
         return state
     end
+    if command == "upstream-check" then return domain("upstream").check(ctx,env) end
     local e = env(ctx)
     if command == "role-graph" then return domain("cpu").graph(ctx,e,e.files.unique(path.join(e.data,"validation/role-graph"))) end
     if command == "upstream" then return domain("upstream").run(ctx,e) end

@@ -23,13 +23,31 @@ fn read(path: impl AsRef<Path>) -> Result<V> {
 }
 fn string(value: &V) -> Result<&str> { value.as_str().ok_or_else(|| "expected a string".into()) }
 fn array(value: &V) -> Result<&[V]> { value.as_array().map(Vec::as_slice).ok_or_else(|| "expected an array".into()) }
-fn sha(bytes: impl AsRef<[u8]>) -> String { format!("{:X}",Sha256::digest(bytes)) }
+fn upper_hex(bytes: [u8; 32]) -> String {
+    use std::fmt::Write as _;
+    let mut text = String::with_capacity(64);
+    for byte in bytes {
+        write!(&mut text, "{byte:02X}").expect("writing to String cannot fail");
+    }
+    text
+}
+fn sha(bytes: impl AsRef<[u8]>) -> String { upper_hex(Sha256::digest(bytes).into()) }
+fn digest_reader(mut input: impl std::io::Read) -> Result<String> {
+    let mut hash = Sha256::new();
+    let mut buffer = [0; 64 * 1024];
+    loop {
+        match input.read(&mut buffer) {
+            Ok(0) => break,
+            Ok(count) => hash.update(&buffer[..count]),
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(error) => return Err(error.into()),
+        }
+    }
+    Ok(upper_hex(hash.finalize().into()))
+}
 fn digest(path: &Path) -> Result<String> {
     ordinary(path)?;
-    let mut file = fs::File::open(path)?;
-    let mut hash = Sha256::new();
-    std::io::copy(&mut file, &mut hash)?;
-    Ok(format!("{:X}",hash.finalize()))
+    digest_reader(fs::File::open(path)?)
 }
 // The lifecycle producer requires private files for slot registrations and
 // website contents. Cargo may hard-link its images, which use digest instead.

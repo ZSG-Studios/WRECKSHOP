@@ -21,11 +21,11 @@
     "Hash": "d5553b2200d810cdaf8b0a5bb9926a9b69d5626e7d857640327395a8045400d3"
   },
   "wasi": {
-    "Directory": "wasi/29.0",
+    "Directory": "wasi/35.0",
     "Probe": "bin/clang.exe",
     "Strip": 1,
-    "Url": "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-29/wasi-sdk-29.0-x86_64-windows.tar.gz",
-    "Hash": "6c19b820577486f00332ad8d04ac506da67b0892316b8d485371a58cbf216dee"
+    "Url": "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-35/wasi-sdk-35.0-x86_64-windows.tar.gz",
+    "Hash": "1b7b1a913800d15a033e70ec0d2ea5809023e683e08d0d57fd88c752545935ab"
   },
   "node": {
     "Directory": "node/26.15.1",
