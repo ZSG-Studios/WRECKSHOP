@@ -246,6 +246,18 @@ function start(ctx, request)
     attempt.substep = "observe-process"
     if ctx.launch_record then ctx.launch_record.phase = attempt.substep end
 
+    -- Xmake's scheduler can fail the whole caller on a Windows poller error,
+    -- and its process poller has no timer for timeout zero. An unregistered
+    -- coroutine selects the native wait for the same owned process handle.
+    local function process_call(action)
+        if ctx.host == "windows" then return coroutine.wrap(action)() end
+        return action()
+    end
+
+    local function wait_supervisor(timeout)
+        return process_call(function() return proc:wait(timeout) end)
+    end
+
     local function stop()
         if not finished and status == nil and not os.exists(cancel) then
             io.writefile(cancel,"cancel\n")
@@ -255,7 +267,7 @@ function start(ctx, request)
         if status ~= nil then return true end
         assert(not finished, "process already closed")
         if cancelled(ctx) or (request.deadline and os.mclock() >= request.deadline) then stop() end
-        local done, code = proc:wait(wait or 0)
+        local done, code = wait_supervisor(wait or 0)
         if done == 1 then
             assert(type(code) == "number","missing supervisor status")
             status, attempt.outer = code, code
@@ -309,13 +321,15 @@ function start(ctx, request)
         if not observed then
             table.insert(steps,{reason="cancel failed",action=stop})
             table.insert(steps,{reason="unresolved native supervisor",action=function()
-                local done, code = proc:wait(close_by and math.max(0,close_by-os.mclock()) or 15000)
+                local done, code = wait_supervisor(close_by and math.max(0,close_by-os.mclock()) or 15000)
                 if done ~= 1 then return false end
                 status, attempt.outer = code, code
                 return true
             end})
         end
-        table.insert(steps,{reason="supervisor close failed",action=function() return proc:close() end})
+        table.insert(steps,{reason="supervisor close failed",action=function()
+            return process_call(function() return proc:close() end)
+        end})
         closing = lifecycle.cleanup(nil,steps)
         attempt.cleanup_failed = closing ~= nil or not observed
         finished = true
