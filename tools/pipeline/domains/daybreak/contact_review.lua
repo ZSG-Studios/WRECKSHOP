@@ -26,6 +26,7 @@ function verify(ctx,review,contact,directory,src,data,dir)
     keys(data,review,"Path Sha256","independently selected contact read review")
     assert(type(review.Path)=="string" and src.pin(review.Sha256),"independent contact read review pin missing")
     local root=path.absolute(directory,ctx.root);local review_file=path.absolute(review.Path,ctx.root)
+    local ids=import("identity",{rootdir=path.join(dir,"session"),anonymous=true})
     local review_raw,review_pin=src.read(review_file,review.Sha256,false,8388608)
     local envelope=data.decode(review_raw,"independent original contact read review")
     keys(data,envelope,"SchemaVersion Kind Mode Semantics RunId Run SessionId HostProcess AnchorTick BodyId Sources Denied Restored",
@@ -83,6 +84,15 @@ function verify(ctx,review,contact,directory,src,data,dir)
         evidence.HostObservationRef==anchor.HostObservationRef and cue.HostObservationRef==anchor.HostObservationRef and
         evidence.DeniedBeginRef==cue.DeniedBeginRef and evidence.RestoredBeginRef==cue.RestoredBeginRef,
         "contact read evidence belongs to different physical begins")
+    assert(data.is_object(contact.Physical) and type(contact.Physical.Authority)=="table" and #contact.Physical.Authority==52,
+        "normalized original contact physical episode missing")
+    local physical_begins={};local body=ids.decimal(evidence.BodyId)
+    for _,row in ipairs(contact.Physical.Authority) do
+        assert(row.BodyId==body,"normalized original contact body differs from reviewed native reads")
+        if row.Edge=="begin" then assert(not physical_begins[row.Tick],"duplicate original physical begin");physical_begins[row.Tick]=row.EdgeRef end
+    end
+    assert(physical_begins[anchor.AnchorTick+63]==evidence.DeniedBeginRef and
+        physical_begins[anchor.AnchorTick+102]==evidence.RestoredBeginRef,"reviewed reads differ from normalized original physical begins")
     local null=import("core.base.json",{anonymous=true}).purenull
     assert(cue.DeniedReadRef==null and cue.RestoredReadRef==null,"cue coverage cannot supply its own read verdict")
     -- Reopen the actual original setup selected in the pinned stage, rather
@@ -134,7 +144,6 @@ function verify(ctx,review,contact,directory,src,data,dir)
     local journal_raw=bytes(host.authority,host.sourceSha256)
     local journal=src.journal(journal_raw,data,selection.Session,host.identity,true,selection.Run)
     local lines=src.lines(journal_raw)
-    local ids=import("identity",{rootdir=path.join(dir,"session"),anonymous=true})
     local admissions={}
     for _,row in ipairs(journal.rows) do
         assert(row.originalRef==nil and row.originalRaw==nil,"reserved metadata in native contact source")

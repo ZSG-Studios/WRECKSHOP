@@ -184,6 +184,17 @@ function run(ctx,flags,subject)
     local timeout, frame_control = check_mode(ctx,flags,mode)
     local backend = import("tools.pipeline.backends." .. ctx.host .. ".launch",opts)
     if not backend.graphical_session() then refuse(ctx,"First graphical session requires Windows x64") end
+    if ctx.host == "windows" then
+        record.processPreflight = backend.process_preflight(ctx.root)
+        if record.processPreflight then
+            record.phase = "process-preflight"
+            if record.processPreflight.status ~= "process-check-clear" then
+                refuse(ctx,"Process preflight refused: " .. record.processPreflight.reason)
+            end
+            assert(not ctx.cancelled(), "Cancelled after process preflight")
+            record.phase = "validate-session-inputs"
+        end
+    end
     local input = reviewed(ctx,flags,subject,mode,opts)
     ctx.rejoinObserved = nil
     if mode == "Full" then

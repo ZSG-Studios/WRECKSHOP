@@ -34,6 +34,19 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
         assert(hash.sha256(file):upper()==flags["variant-registry-sha256"],"original variant registry changed")
         input.registry=core.read(file)
     end
+    -- The selected hook is a dependency pin, never code loaded from a parameter.
+    -- These diagnostic entries use this actual fixed imported provider below.
+    if input.mode=="EarlyMovement" or input.mode=="Full" and input.d29.Case=="FullDisplay" or
+        input.mode=="RejoinVariant" and input.variant=="crash-rejoin-inside-timeout" then
+        local imported=ordinary(path.join(ctx.root,"tools/pipeline/domains/daybreak/connection.lua"))
+        local selected=ordinary(path.absolute(flags["connection-hooks"],ctx.root))
+        assert(selected==imported and pin(pins.HookSha256) and hash.sha256(imported):upper()==pins.HookSha256,
+            "reviewed hook must bind the actual installed portable connection provider")
+        if ctx.launch_record then
+            ctx.launch_record.providerHook={path="tools/pipeline/domains/daybreak/connection.lua",sha256=pins.HookSha256,
+                semantics="fixed imported provider dependency; parameter is never evaluated"}
+        end
+    end
     assert(special or input.mode=="Full" or input.mode=="EarlyMovement" or input.mode=="H11" or input.mode=="OfflineLocal" or input.mode=="LaneLimit" or input.mode=="RejoinVariant" or input.mode=="Protocol","held or unreviewed session selection")
     for _,field in ipairs({"WRECKSHOP_ORDINARY_FULL_SELECTION","WRECKSHOP_CONTACT_DENIAL_SELECTION","WRECKSHOP_H11_SELECTION"}) do
         assert(not os.getenv(field),"inherited fixture selection conflicts with original setup")
