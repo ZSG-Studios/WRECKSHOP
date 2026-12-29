@@ -24,12 +24,29 @@ use crate::{
 };
 
 use super::{
+    authority::poll_restoration_stop,
     sessions::SessionState,
-    simulation::{Phase, Tick},
+    simulation::{Direction, Phase, Tick},
 };
 
+use super::authority::peer_timing::{NativeJoin, NativeReading, NativeRefs};
+#[cfg(all(target_os = "windows", debug_assertions))]
+pub(crate) mod full_display_handoff;
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+pub(crate) mod gameplay;
 mod observations;
+#[cfg(all(target_os = "windows", debug_assertions))]
+pub(super) mod ordinary_full;
+pub(in crate::server) mod restoration_diagnostics;
+mod timing;
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+pub(in crate::server) mod trial_application;
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+mod trial_fixture;
 pub(crate) mod worker;
+pub(crate) use crate::server::sessions::presentation::{
+    FullDisplayRequest, FullDisplaySettings, FullDisplaySource,
+};
 use observations::{ActivationTiming, Observation, RetirementTiming, Sink, Snapshot, WorkerFault};
 use worker::{ExchangeResult, REPLY_BUDGET, Telemetry, Worker, WorkerConfig};
 
@@ -107,10 +124,370 @@ impl PeerRetirement {
     }
 }
 
-/// Produced only by the reviewed authority adapter.
+/// Public observation of the authority's actual protocol refusal.
+#[derive(Clone)]
+pub(crate) struct ProtocolRefusal {
+    tick: u64,
+    evidence_id: Box<str>,
+    expected_project_sha256: [u8; 32],
+    observed_project_sha256: [u8; 32],
+}
+
+#[derive(Clone, Copy)]
+pub(in crate::server) struct AcknowledgedContact {
+    pub(in crate::server) body_id: u64,
+    pub(in crate::server) begin_tick: u64,
+    pub(in crate::server) cue_id: u64,
+}
+
+#[derive(Clone, Copy)]
+pub(in crate::server) enum ReplyContact {
+    None,
+    Acknowledged(Option<AcknowledgedContact>),
+}
+
+/// Public observation of a successfully validated response.
+#[derive(Clone, Copy)]
+pub(crate) struct ValidatedWorkerReply {
+    tick: u64,
+    request_id: u64,
+    incarnation: u64,
+    direction: Direction,
+    acknowledgement: ReplyContact,
+}
+
+/// Observer-only data for the closed five-action gameplay trial.
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+#[derive(Clone, Copy)]
+pub(crate) struct GameplayTrialFact {
+    pub leg: TrialLeg,
+    pub stamp: Option<TrialApplicationStamp>,
+    pub observation: TrialObservation,
+}
+
+/// Host application observation order, independent of the native writer.
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+#[derive(Clone, Copy)]
+pub(crate) struct TrialApplicationStamp {
+    pub order: std::num::NonZeroU64,
+    pub tick: u64,
+}
+
+/// The observed immutable carrier pair, with independent formation and append identifiers.
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+#[derive(Clone, Copy)]
+pub(crate) struct TrialSourcePair {
+    pub formation: std::num::NonZeroU64,
+    pub occurrence: std::num::NonZeroU64,
+}
+
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+#[derive(Clone, Copy)]
+pub(crate) enum TrialLeg {
+    Impaired,
+    Zero,
+}
+
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+#[derive(Clone, Copy)]
+#[repr(u8)]
+pub(crate) enum TrialEvent {
+    E0 = 0,
+    E1 = 1,
+    E2 = 2,
+    E3 = 3,
+    E4 = 4,
+}
+
+/// Identity and actual action of a paired ordinary input, as observed by the producer.
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+#[derive(Clone, Copy)]
+pub(crate) struct TrialInput {
+    pub event: TrialEvent,
+    pub pair: TrialSourcePair,
+    pub peer: Entity,
+    pub player: u64,
+    pub epoch: u64,
+    pub input_sequence: u64,
+    pub target_tick: u64,
+    pub action: networking::Action,
+}
+
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+#[derive(Clone, Copy)]
+pub(crate) struct TrialSource {
+    pub input: TrialInput,
+    pub original_arrival_ordinal: u64,
+    pub available_tick: u64,
+    pub source_tick: u64,
+}
+
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+#[derive(Clone, Copy)]
+#[repr(u8)]
+pub(crate) enum TrialCopy {
+    Original = 0,
+    AuthoredCopy = 1,
+}
+
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+#[derive(Clone, Copy)]
+pub(crate) struct TrialRelease {
+    pub source: TrialSource,
+    pub release_ordinal: u8,
+    pub copy: TrialCopy,
+    pub planned_release_tick: u64,
+    pub actual_release_tick: u64,
+}
+
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+#[derive(Clone, Copy)]
+enum TrialArrivalKind {
+    Original,
+    Retry,
+}
+
+/// Actual raw payload identity and optional ordinary context, independent of the SH20 bundle.
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+#[derive(Clone, Copy)]
+pub(crate) struct TrialRawInput {
+    pub peer: Option<Entity>,
+    pub player: Option<u64>,
+    pub epoch: u64,
+    pub input_sequence: u64,
+    pub target_tick: u64,
+    pub action: networking::Action,
+}
+
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+#[derive(Clone, Copy)]
+pub(crate) struct TrialRawProvenance {
+    event: TrialEvent,
+    kind: TrialArrivalKind,
+    pair: TrialSourcePair,
+}
+
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+impl TrialRawProvenance {
+    pub(crate) fn from_shared(provenance: crate::shared::trial::SourceProvenance) -> Option<Self> {
+        use crate::shared::trial::AppendKind;
+
+        let event = match provenance.event {
+            0 => TrialEvent::E0,
+            1 => TrialEvent::E1,
+            2 => TrialEvent::E2,
+            3 => TrialEvent::E3,
+            4 => TrialEvent::E4,
+            _ => return None,
+        };
+        let kind = match provenance.kind {
+            AppendKind::Original => TrialArrivalKind::Original,
+            AppendKind::Retry => TrialArrivalKind::Retry,
+        };
+        Some(Self {
+            event,
+            kind,
+            pair: TrialSourcePair {
+                formation: provenance.pair.formation.as_nonzero(),
+                occurrence: provenance.pair.occurrence.as_nonzero(),
+            },
+        })
+    }
+}
+
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+#[derive(Clone, Copy)]
+pub(crate) enum TrialDecision {
+    Retained,
+    Dropped,
+}
+
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+#[derive(Clone, Copy)]
+pub(crate) enum TrialDisposition {
+    ExcludedRetry,
+    Selected,
+    Coalesced,
+    Refused,
+    Cancelled,
+}
+
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+#[derive(Clone, Copy)]
+pub(crate) enum TrialObservation {
+    RawArrival {
+        arrival_ordinal: std::num::NonZeroU64,
+        arrival_tick: u64,
+        observed: TrialRawInput,
+        provenance: Option<TrialRawProvenance>,
+    },
+    SourceSlot(TrialSource),
+    CancelledUnreleased {
+        input: TrialInput,
+        original_arrival_ordinal: u64,
+    },
+    RetryDisposition {
+        input: TrialInput,
+        arrival_ordinal: u64,
+        original_arrival_ordinal: u64,
+        disposition_tick: u64,
+        disposition: TrialDisposition,
+    },
+    Decision {
+        source: TrialSource,
+        decision_tick: u64,
+        decision: TrialDecision,
+    },
+    ScheduledRelease(TrialRelease),
+    Queued {
+        release: TrialRelease,
+        queue_tick: u64,
+        last_collected_tick: u64,
+    },
+
+    QueueDisposition {
+        release: TrialRelease,
+        disposition_tick: u64,
+        disposition: TrialDisposition,
+    },
+}
+
+/// Actual typed input as seen by the ordinary Collect callback.
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+#[derive(Clone, Copy)]
+pub(crate) struct TrialCollectedInput {
+    pub peer: Entity,
+    pub epoch: u64,
+    pub input_sequence: u64,
+    pub target_tick: u64,
+    pub collected_tick: u64,
+    pub source: Option<CollectedInput>,
+}
+
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+impl TrialCollectedInput {
+    fn matching_source(self) -> Option<CollectedInput> {
+        self.source.filter(|source| {
+            source.peer == self.peer
+                && source.epoch == self.epoch
+                && source.input_sequence == self.input_sequence
+                && source.target_tick == self.target_tick
+                && source.collected_tick == self.collected_tick
+        })
+    }
+}
+
+/// Provenance captured by the selected application producer at Collect.
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+#[derive(Clone, Copy)]
+pub(crate) enum TrialCallbackProvenance {
+    Release(TrialRelease),
+    Unavailable,
+}
+
+/// The preceding actual Collect in this leg, in application observation order.
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+#[derive(Clone, Copy)]
+pub(crate) enum TrialPriorCallback {
+    NoneObserved,
+    Observed(std::num::NonZeroU64),
+    Unavailable,
+}
+
+/// One actual callback, even when its provenance could not be observed.
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+#[derive(Clone, Copy)]
+pub(crate) struct TrialCollection {
+    leg: TrialLeg,
+    stamp: Option<TrialApplicationStamp>,
+    provenance: TrialCallbackProvenance,
+    prior_callback: TrialPriorCallback,
+    observed: TrialCollectedInput,
+}
+
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+impl TrialCollection {
+    /// Supply QA34's checked current order, independent of the preceding callback.
+    pub(crate) fn observed(
+        leg: TrialLeg,
+        current_order: Option<std::num::NonZeroU64>,
+        prior_callback: TrialPriorCallback,
+        provenance: TrialCallbackProvenance,
+        observed: TrialCollectedInput,
+    ) -> Self {
+        Self {
+            leg,
+            stamp: current_order.map(|order| TrialApplicationStamp {
+                order,
+                tick: observed.collected_tick,
+            }),
+            provenance,
+            prior_callback,
+            observed,
+        }
+    }
+}
+
+/// Immutable ordinary gameplay input observed at the original Collect boundary.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct CollectedInput {
+    pub collect_ordinal: u64,
+    pub peer: Entity,
+    pub player: u64,
+    pub epoch: u64,
+    pub input_sequence: u64,
+    pub target_tick: u64,
+    pub collected_tick: u64,
+    pub action: networking::Action,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct TakeApplied {
+    pub source: CollectedInput,
+    pub tick: u64,
+    pub before_owner: Option<u64>,
+    pub after_owner: Option<u64>,
+    pub before_revision: u64,
+    pub after_revision: u64,
+}
+
+/// Host facts from the reviewed authority adapter and ordinary game presentation.
 #[derive(Message)]
 pub(crate) enum AuthorityFact {
+    GamePlayerSlot {
+        peer: Entity,
+        remote_id: u64,
+        player: u64,
+        epoch: u64,
+        slot: u64,
+        tick: u64,
+    },
+    ViewerDisplay {
+        player: u64,
+        anchor_tick: u64,
+        step: &'static str,
+        target_tick: u64,
+        tick: u64,
+        applied: bool,
+    },
     Snapshot(networking::ConfirmedState),
+    ProtocolRefused(ProtocolRefusal),
+    ValidatedWorkerReply(ValidatedWorkerReply),
+    OwnershipApplied(TakeApplied),
+    #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+    GameplayTrial(GameplayTrialFact),
+    /// Use instead of the standalone host fact for this same callback.
+    #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+    GameplayTrialCollected(TrialCollection),
+    /// One occurrence handled by the ordinary gameplay Collect callback.
+    HostInputCollected {
+        peer: Entity,
+        epoch: u64,
+        input_sequence: u64,
+        target_tick: u64,
+        collected_tick: u64,
+        source: Option<CollectedInput>,
+    },
     AdmittedPeer {
         peer: Entity,
         epoch: u64,
@@ -137,6 +514,22 @@ pub(crate) enum AuthorityFact {
         observed_at: Instant,
         old_expiry: Option<Instant>,
     },
+    NativePeerActivated {
+        peer: Entity,
+        epoch: u64,
+        player: u64,
+        tick: u64,
+        observed_at: Instant,
+        reading: NativeReading,
+        retirement: Option<NativeJoin>,
+    },
+    NativePeerRetired {
+        retirement: PeerRetirement,
+        observed_at: Instant,
+        old_expiry: Option<Instant>,
+        reading: NativeReading,
+        join: NativeJoin,
+    },
     CommittedCue {
         tick: u64,
         id: u64,
@@ -144,6 +537,110 @@ pub(crate) enum AuthorityFact {
 }
 
 impl AuthorityFact {
+    pub(in crate::server) fn with_native_activation(
+        self,
+        reading: Option<NativeReading>,
+        retirement: Option<NativeJoin>,
+    ) -> Self {
+        match (self, reading) {
+            (
+                Self::PeerActivated {
+                    peer,
+                    epoch,
+                    player,
+                    tick,
+                    observed_at,
+                },
+                Some(reading),
+            ) if retirement.is_none_or(|join| {
+                join.new_peer == peer.to_bits() && join.new_epoch == epoch && join.player == player
+            }) =>
+            {
+                Self::NativePeerActivated {
+                    peer,
+                    epoch,
+                    player,
+                    tick,
+                    observed_at,
+                    reading,
+                    retirement,
+                }
+            }
+            (fact, _) => fact,
+        }
+    }
+    pub(in crate::server) fn with_native_retirement(
+        self,
+        native: Option<(NativeReading, NativeJoin)>,
+    ) -> Self {
+        match (self, native) {
+            (
+                Self::PeerRetiredObserved {
+                    retirement,
+                    observed_at,
+                    old_expiry,
+                },
+                Some((reading, join)),
+            ) if retirement.reason == PeerRetirementReason::Replacement
+                && join.old_peer == retirement.peer.to_bits()
+                && join.old_epoch == retirement.epoch
+                && join.player == retirement.player =>
+            {
+                Self::NativePeerRetired {
+                    retirement,
+                    observed_at,
+                    old_expiry,
+                    reading,
+                    join,
+                }
+            }
+            (fact, _) => fact,
+        }
+    }
+    /// Describe the actual successful decision and any consumed contact.
+    pub(in crate::server) fn validated_worker_reply(
+        tick: u64,
+        request_id: u64,
+        incarnation: u64,
+        direction: Direction,
+        acknowledgement: ReplyContact,
+    ) -> Self {
+        Self::ValidatedWorkerReply(ValidatedWorkerReply {
+            tick,
+            request_id,
+            incarnation,
+            direction,
+            acknowledgement,
+        })
+    }
+
+    /// Record the observed tick and the public ID bound by the refusal producer.
+    pub(crate) fn protocol_refused(
+        tick: u64,
+        evidence_id: &str,
+        expected_project_sha256: [u8; 32],
+        observed_project_sha256: [u8; 32],
+    ) -> Option<Self> {
+        // Match the public receipt's ASCII evidence ID grammar.
+        let [first, rest @ ..] = evidence_id.as_bytes() else {
+            return None;
+        };
+        if evidence_id.len() > 96
+            || !first.is_ascii_alphanumeric()
+            || !rest
+                .iter()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(*byte, b'_' | b'-'))
+        {
+            return None;
+        }
+        Some(Self::ProtocolRefused(ProtocolRefusal {
+            tick,
+            evidence_id: evidence_id.into(),
+            expected_project_sha256,
+            observed_project_sha256,
+        }))
+    }
+
     /// Use the host instant observed at activation and emit one fact per transition.
     pub(crate) fn peer_activated(
         peer: Entity,
@@ -230,6 +727,8 @@ pub(super) fn install(
         return Err("host bind does not match the provisioned session endpoint".into());
     }
     install_recorder(app)?;
+    #[cfg(all(target_os = "windows", debug_assertions))]
+    ordinary_full::HostDisplay::arm_selected(app.world_mut())?;
     let instance = 1;
     let worker = Worker::start(
         module,
@@ -296,6 +795,11 @@ pub(super) fn install(
             ),
         )
         .set_runner(run_and_finish_capture);
+    #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+    app.add_systems(
+        FixedPostUpdate,
+        gameplay::record_terminal.after(capture_tick),
+    );
     Ok(())
 }
 
@@ -334,11 +838,62 @@ fn install_recorder(app: &mut App) -> Result<(), String> {
     };
     let mut sidecar = path.clone();
     sidecar.push(".authority.jsonl");
+    let timing_enabled =
+        env::var_os("WRECKSHOP_LIVE_UPDATE_TIMING").as_deref() == Some(std::ffi::OsStr::new("1"));
+    let timing_path = timing_enabled.then(|| {
+        let mut timing_path = path.clone();
+        timing_path.push(".updates.jsonl");
+        PathBuf::from(timing_path)
+    });
     let recorder = Recorder::open(&PathBuf::from(path), identity)
         .map_err(|error| format!("could not open authority timing capture: {error}"))?;
-    let sink = Sink::open(&PathBuf::from(sidecar), identity)
+    let sink = Sink::open(&PathBuf::from(sidecar), identity, timing_path.as_deref())
         .map_err(|error| format!("could not open authority gameplay capture: {error}"))?;
     app.insert_resource(recorder).insert_resource(sink);
+    if timing_enabled {
+        timing::install(app);
+    }
+    Ok(())
+}
+
+// One designated occurrence per supervised authority capture, before app.run().
+#[cfg(all(
+    target_os = "windows",
+    debug_assertions,
+    not(feature = "gameplay-trial")
+))]
+#[derive(Resource)]
+struct H11Fence(std::num::NonZeroU32);
+
+#[cfg(all(
+    target_os = "windows",
+    debug_assertions,
+    not(feature = "gameplay-trial")
+))]
+pub(super) fn arm_h11(
+    app: &mut App,
+    expected: CaptureIdentity,
+    open_seconds: std::num::NonZeroU32,
+) -> Result<(), String> {
+    let world = app.world();
+    let sink = world
+        .get_resource::<Sink>()
+        .ok_or("H11 requires an authority capture")?;
+    let actual = sink.identity();
+    if !matches!(expected.role, Role::Authority)
+        || !matches!(actual.role, Role::Authority)
+        || actual.run_id != expected.run_id
+        || actual.session_id != expected.session_id
+        || actual.process != expected.process
+        || !world.contains_resource::<Recorder>()
+        || !sink.updates_enabled()
+    {
+        return Err("H11 requires the designated tick and update capture".into());
+    }
+    if world.contains_resource::<H11Fence>() {
+        return Err("duplicate H11 designation".into());
+    }
+    app.insert_resource(H11Fence(open_seconds));
     Ok(())
 }
 
@@ -350,16 +905,57 @@ fn run_and_finish_capture(mut app: App) -> AppExit {
     }
     app.finish();
     app.cleanup();
+    let mut timing = app
+        .world()
+        .get_resource::<Sink>()
+        .is_some_and(Sink::updates_enabled)
+        .then(timing::Run::default);
+    #[cfg(all(
+        target_os = "windows",
+        debug_assertions,
+        not(feature = "gameplay-trial")
+    ))]
+    if let Some(H11Fence(seconds)) = app.world_mut().remove_resource::<H11Fence>() {
+        timing = Some(timing::Run::h11(seconds.get()));
+    }
+    #[cfg(all(target_os = "windows", debug_assertions))]
+    let mut full = app
+        .world_mut()
+        .remove_non_send::<ordinary_full::HostDisplay>();
     let exit = loop {
         let start = Instant::now();
+        if let Some(timing) = timing.as_mut() {
+            timing.begin(&mut app, start);
+        }
         app.update();
-        if let Some(exit) = app.should_exit() {
+        let update_end = timing.as_mut().map(|timing| {
+            let end = Instant::now();
+            timing.observe_return(app.world());
+            end
+        });
+        let exit = app.should_exit();
+        #[cfg(all(target_os = "windows", debug_assertions))]
+        if exit.is_none()
+            && let Some(full) = full.as_mut()
+        {
+            full.between_updates(app.world_mut());
+        }
+        let mut sleep = None;
+        if exit.is_none()
+            && let Some(wait) = PACE.checked_sub(start.elapsed())
+        {
+            let sleep_start = timing.as_ref().map(|_| Instant::now());
+            std::thread::sleep(wait);
+            sleep = sleep_start.map(|start| (wait, start.elapsed()));
+        }
+        if let (Some(timing), Some(update_end)) = (timing.as_ref(), update_end) {
+            timing.finish(&mut app, update_end, sleep);
+        }
+        if let Some(exit) = exit {
             break exit;
         }
-        if let Some(wait) = PACE.checked_sub(start.elapsed()) {
-            std::thread::sleep(wait);
-        }
     };
+    let deadline = Instant::now() + Duration::from_millis(500);
     let session_closed =
         *app.world().resource::<State<SessionState>>().get() == SessionState::Closed;
     let endpoint_stopped = app
@@ -368,16 +964,63 @@ fn run_and_finish_capture(mut app: App) -> AppExit {
         .map(|boot| app.world().get::<Stopped>(boot.endpoint).is_some());
     let tick = app.world().resource::<Tick>().committed();
     let debt = app.world().resource::<Tick>().outstanding();
+    let has_worker = app.world().contains_resource::<Worker>();
+    let worker_at_exit = poll_before(deadline, &mut Instant::now, || {
+        app.world()
+            .get_resource::<Worker>()
+            .and_then(Worker::shutdown_complete)
+    });
+    let restoration_at_exit = poll_before(deadline, &mut Instant::now, || {
+        poll_restoration_stop(app.world_mut())
+    });
+    if worker_at_exit == CleanupStatus::Pending
+        && Instant::now() < deadline
+        && let Some(worker) = app.world().get_resource::<Worker>()
+    {
+        worker.request_shutdown();
+    }
+    let (worker_cleanup, restoration_cleanup) = finish_worker_shutdown(
+        deadline,
+        has_worker,
+        worker_at_exit,
+        restoration_at_exit,
+        Instant::now,
+        std::thread::sleep,
+        |restoration| {
+            if restoration {
+                poll_restoration_stop(app.world_mut())
+            } else {
+                app.world()
+                    .get_resource::<Worker>()
+                    .and_then(Worker::shutdown_complete)
+            }
+        },
+    );
+    if matches!(worker_cleanup, CleanupStatus::Late(_)) {
+        eprintln!("host worker shutdown observed only after cleanup deadline: {worker_cleanup:?}");
+    }
+    if restoration_at_exit != CleanupStatus::InTime(true) {
+        eprintln!(
+            "host worker restoration was not clean at app exit: {restoration_at_exit:?}; cleanup: {restoration_cleanup:?}"
+        );
+    }
+    let worker_at_app_exit = worker_at_exit.in_time();
+    let worker_shutdown = worker_cleanup.in_time();
     let mut worker = app.world_mut().remove_resource::<Worker>();
-    let worker_at_app_exit = worker.as_ref().and_then(Worker::shutdown_complete);
-    let worker_shutdown = worker.as_ref().and_then(finish_worker);
     let worker_drops = worker.as_ref().map_or(0, Worker::dropped_telemetry);
     let stop_complete = exit.is_success()
         && session_closed
         && debt == 0
         && endpoint_stopped == Some(true)
-        && worker_at_app_exit == Some(true);
+        && worker_at_app_exit == Some(true)
+        && restoration_at_exit == CleanupStatus::InTime(true);
+    #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+    let trial_terminal = gameplay::terminal_at_exit(app.world_mut(), tick);
     let gameplay = app.world_mut().remove_resource::<Sink>().map(|mut sink| {
+        #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+        if let Some(row) = trial_terminal {
+            sink.record(row);
+        }
         if let Some(worker) = worker.as_mut() {
             while let Some(event) = worker.poll_telemetry() {
                 sink.record(lifecycle_observation(event));
@@ -413,6 +1056,12 @@ fn run_and_finish_capture(mut app: App) -> AppExit {
         eprintln!("authority capture shutdown failed: {error}");
         return AppExit::error();
     }
+    #[cfg(all(target_os = "windows", debug_assertions))]
+    if let Some(full) = full
+        && let Err(error) = full.finish()
+    {
+        eprintln!("ordinary Full application evidence unavailable: {error}");
+    }
     if exit.is_success() && !stop_complete {
         eprintln!("host exited without a complete operator stop");
         return AppExit::error();
@@ -420,21 +1069,132 @@ fn run_and_finish_capture(mut app: App) -> AppExit {
     exit
 }
 
-fn finish_worker(worker: &Worker) -> Option<bool> {
-    if let Some(result) = worker.shutdown_complete() {
-        return Some(result);
-    }
-    // EN3 owns the actual operator stop. This is bounded cleanup after exit,
-    // which cannot promote a failed or unobserved stop to a clean one.
-    worker.request_shutdown();
-    let deadline = Instant::now() + Duration::from_millis(500);
-    while Instant::now() < deadline {
-        if let Some(result) = worker.shutdown_complete() {
-            return Some(result);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum CleanupStatus {
+    Pending,
+    InTime(bool),
+    Late(bool),
+}
+
+impl CleanupStatus {
+    fn in_time(self) -> Option<bool> {
+        match self {
+            Self::InTime(clean) => Some(clean),
+            Self::Pending | Self::Late(_) => None,
         }
-        std::thread::sleep(PACE);
     }
-    worker.shutdown_complete()
+}
+
+fn poll_before(
+    deadline: Instant,
+    now: &mut impl FnMut() -> Instant,
+    poll: impl FnOnce() -> Option<bool>,
+) -> CleanupStatus {
+    if now() >= deadline {
+        return CleanupStatus::Pending;
+    }
+    match poll() {
+        Some(clean) if now() < deadline => CleanupStatus::InTime(clean),
+        Some(clean) => CleanupStatus::Late(clean),
+        None => CleanupStatus::Pending,
+    }
+}
+
+fn finish_worker_shutdown(
+    deadline: Instant,
+    has_worker: bool,
+    mut worker: CleanupStatus,
+    mut restoration: CleanupStatus,
+    mut now: impl FnMut() -> Instant,
+    mut sleep: impl FnMut(Duration),
+    mut poll: impl FnMut(bool) -> Option<bool>,
+) -> (CleanupStatus, CleanupStatus) {
+    while (has_worker && worker == CleanupStatus::Pending) || restoration == CleanupStatus::Pending
+    {
+        if now() >= deadline {
+            break;
+        }
+        if has_worker && worker == CleanupStatus::Pending {
+            worker = poll_before(deadline, &mut now, || poll(false));
+        }
+        if restoration == CleanupStatus::Pending {
+            restoration = poll_before(deadline, &mut now, || poll(true));
+        }
+        if (!has_worker || worker != CleanupStatus::Pending)
+            && restoration != CleanupStatus::Pending
+        {
+            break;
+        }
+        let remaining = deadline.saturating_duration_since(now());
+        if remaining.is_zero() {
+            break;
+        }
+        sleep(PACE.min(remaining));
+    }
+    (worker, restoration)
+}
+
+#[cfg(test)]
+mod shutdown_tests {
+    use super::*;
+    use std::cell::Cell;
+
+    #[test]
+    fn cleanup_respects_single_deadline_and_keeps_late_results_separate() {
+        let start = Instant::now();
+        let deadline = start + Duration::from_millis(500);
+        let clock = Cell::new(start + Duration::from_millis(499));
+        let mut polls = Vec::new();
+        let result = finish_worker_shutdown(
+            deadline,
+            true,
+            CleanupStatus::Pending,
+            CleanupStatus::Pending,
+            || clock.get(),
+            |wait| {
+                assert_eq!(wait, Duration::from_millis(1));
+                clock.set(deadline + Duration::from_millis(1));
+            },
+            |restoration| {
+                polls.push(restoration);
+                if restoration {
+                    (clock.get() > deadline).then_some(true)
+                } else {
+                    Some(true)
+                }
+            },
+        );
+        assert_eq!(polls, [false, true]);
+        assert_eq!(
+            result,
+            (CleanupStatus::InTime(true), CleanupStatus::Pending)
+        );
+        assert_eq!(result.1.in_time(), None);
+
+        clock.set(start + Duration::from_millis(499));
+        let result = finish_worker_shutdown(
+            deadline,
+            true,
+            CleanupStatus::Pending,
+            CleanupStatus::Pending,
+            || clock.get(),
+            |_| panic!("a terminal pair must not sleep"),
+            |restoration| {
+                if restoration {
+                    clock.set(deadline);
+                    Some(true)
+                } else {
+                    Some(false)
+                }
+            },
+        );
+        assert_eq!(
+            result,
+            (CleanupStatus::InTime(false), CleanupStatus::Late(true))
+        );
+        assert_eq!(result.0.in_time(), Some(false));
+        assert_eq!(result.1.in_time(), None);
+    }
 }
 
 fn check_boot(
@@ -604,6 +1364,7 @@ fn exchange(
                 tick: tick.current(),
                 request_tick: request.envelope.tick,
                 worker_pid: result.worker_pid,
+                exchange_elapsed: result.elapsed,
                 request_id: request.envelope.request,
                 incarnation: request.envelope.incarnation,
                 returned_request_id: (outcome == "reply").then_some(result.envelope.request),
@@ -646,11 +1407,18 @@ fn sample_lane(
 
 fn publish(
     mut messages: MessageReader<Publication>,
+    mut authority: MessageReader<AuthorityFact>,
+    mut native_refs: Local<NativeRefs>,
     mut sink: Option<ResMut<Sink>>,
     mut states: MessageWriter<PublishState>,
     mut cues: MessageWriter<PublishCue>,
     mut outcomes: MessageWriter<PublishOutcome>,
 ) {
+    // Observe the available facts after Phase::Publish and before writing
+    // the actual outbound messages. Keep lane snapshots on their own reader.
+    if let Some(sink) = sink.as_deref_mut() {
+        record_authority_facts(sink, &mut authority, &mut native_refs);
+    }
     for message in messages.read() {
         match message {
             Publication::State(state) => {
@@ -682,48 +1450,84 @@ fn publish(
     }
 }
 
-fn snapshot(state: networking::ConfirmedState) -> Snapshot {
-    Snapshot {
-        body_id: state.body_id,
-        position_mm: state.position_mm,
-        owner: state.owner,
-        revision: state.revision,
-        contacts: state.contacts,
-    }
-}
-
-fn capture_tick(
-    trace: Res<super::simulation::Trace>,
-    mut lane: MessageReader<LaneSample>,
-    mut authority: MessageReader<AuthorityFact>,
-    sink: Option<ResMut<Sink>>,
+fn record_authority_facts(
+    sink: &mut Sink,
+    authority: &mut MessageReader<AuthorityFact>,
+    native_refs: &mut NativeRefs,
 ) {
-    let Some(mut sink) = sink else {
-        return;
-    };
-    let Some(record) = trace.records().back() else {
-        return;
-    };
-    let mut samples = lane.read();
-    let physical = samples.next().copied();
-    let contacts = match physical {
-        Some(sample)
-            if samples.count() == 0
-                && sample.tick == record.tick
-                && sample.x_mm == record.after_x_mm =>
-        {
-            Some(sample.contacts)
-        }
-        _ => None,
-    };
-    let mut state = None;
-    let mut state_count = 0;
     for fact in authority.read() {
         match *fact {
-            AuthorityFact::Snapshot(candidate) => {
-                state_count += 1;
-                state = Some(candidate);
+            AuthorityFact::GamePlayerSlot {
+                peer,
+                remote_id,
+                player,
+                epoch,
+                slot,
+                tick,
+            } => sink.record(Observation::GamePlayerSlot {
+                peer: peer.to_bits(),
+                remote_id,
+                player,
+                epoch,
+                slot,
+                tick,
+            }),
+            AuthorityFact::ViewerDisplay {
+                player,
+                anchor_tick,
+                step,
+                target_tick,
+                tick,
+                applied,
+            } => {
+                sink.record(Observation::ViewerDisplay {
+                    player,
+                    anchor_tick,
+                    step,
+                    target_tick,
+                    tick,
+                    applied,
+                });
             }
+            AuthorityFact::ProtocolRefused(ref refusal) => {
+                sink.record(Observation::ProtocolRefused(refusal.clone()));
+            }
+            AuthorityFact::ValidatedWorkerReply(reply) => {
+                sink.record(Observation::ValidatedWorkerReply(reply));
+            }
+            #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+            AuthorityFact::GameplayTrial(fact) => {
+                sink.record(Observation::GameplayTrial(fact));
+            }
+            #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+            AuthorityFact::GameplayTrialCollected(collection) => {
+                sink.record_trial_collection(collection);
+            }
+            AuthorityFact::HostInputCollected {
+                peer,
+                epoch,
+                input_sequence,
+                target_tick,
+                collected_tick,
+                source,
+            } => {
+                let source = source.filter(|source| {
+                    source.peer == peer
+                        && source.epoch == epoch
+                        && source.input_sequence == input_sequence
+                        && source.target_tick == target_tick
+                        && source.collected_tick == collected_tick
+                });
+                sink.record_collected(
+                    peer.to_bits(),
+                    epoch,
+                    input_sequence,
+                    target_tick,
+                    collected_tick,
+                    source,
+                );
+            }
+            AuthorityFact::Snapshot(_) | AuthorityFact::OwnershipApplied(_) => {}
             AuthorityFact::AdmittedPeer {
                 peer,
                 epoch,
@@ -780,9 +1584,193 @@ fn capture_tick(
                 };
                 sink.record(retirement.observation(Some(timing)));
             }
+            AuthorityFact::NativePeerRetired {
+                retirement,
+                observed_at,
+                old_expiry,
+                reading,
+                join,
+            } => {
+                let timing = RetirementTiming {
+                    elapsed_ns: sink.elapsed_ns(observed_at),
+                    old_expiry_ns: old_expiry.and_then(|expiry| sink.elapsed_ns(expiry)),
+                };
+                sink.record(Observation::NativeRetiredPeer {
+                    retirement,
+                    timing,
+                    reading,
+                });
+                native_refs.record(join, sink.last_sequence());
+            }
+            AuthorityFact::NativePeerActivated {
+                peer,
+                epoch,
+                player,
+                tick,
+                observed_at,
+                reading,
+                retirement,
+            } => {
+                let timing = ActivationTiming {
+                    tick,
+                    elapsed_ns: sink.elapsed_ns(observed_at),
+                };
+                let retirement_ref = native_refs.take(retirement);
+                sink.record(Observation::NativeAdmittedPeer {
+                    peer: peer.to_bits(),
+                    epoch,
+                    player,
+                    timing,
+                    reading,
+                    retirement_ref,
+                });
+            }
             AuthorityFact::CommittedCue { tick, id } => {
                 sink.record(Observation::CommittedCue { tick, id })
             }
+        }
+    }
+}
+
+fn snapshot(state: networking::ConfirmedState) -> Snapshot {
+    Snapshot {
+        body_id: state.body_id,
+        position_mm: state.position_mm,
+        owner: state.owner,
+        revision: state.revision,
+        contacts: state.contacts,
+    }
+}
+
+pub(in crate::server) fn add_full_display_scheduler(schedule: &mut Schedule) {
+    schedule.add_systems(
+        schedule_full_display
+            .after(super::simulation::RecordTick)
+            .after(capture_tick),
+    );
+}
+
+fn schedule_full_display(world: &mut World) {
+    match super::sessions::presentation::advance_full_display(world) {
+        Ok(Some(decision)) => {
+            if let Some(mut sink) = world.get_resource_mut::<Sink>() {
+                sink.record(Observation::ViewerDisplayScheduled(decision));
+            }
+        }
+        Ok(None) | Err(_) => {}
+    }
+}
+
+/// Arm provenance retention before the selected ordinary Full Host captures its first row.
+pub(crate) fn arm_full_display_sources(
+    world: &mut World,
+    scenario_sha256: [u8; 32],
+) -> Result<(), &'static str> {
+    world
+        .get_resource_mut::<Sink>()
+        .ok_or("Full requires its native Host capture")?
+        .arm_full_display(scenario_sha256)
+}
+
+pub(crate) struct FullDisplayVerdict {
+    pub identity: CaptureIdentity,
+    pub sequence: std::num::NonZeroU64,
+    pub tick: u64,
+    pub source_sha256: [u8; 32],
+    pub scenario_sha256: [u8; 32],
+    pub outcome: Result<FullDisplaySettings, &'static str>,
+}
+
+/// Consume the single immutable request between app updates. Transport cannot grant acceptance.
+pub(crate) fn apply_full_display_request(
+    world: &mut World,
+    request: FullDisplayRequest,
+) -> Result<FullDisplayVerdict, &'static str> {
+    let tick = world
+        .get_resource::<Tick>()
+        .ok_or("Full Host clock unavailable")?
+        .committed();
+    let (identity, scenario, sources) = world
+        .get_resource_mut::<Sink>()
+        .ok_or("Full Host capture unavailable")?
+        .take_full_display_sources()?;
+    let result = if scenario != Some(request.scenario_sha256) {
+        Err("Full request scenario differs from the Host selection")
+    } else if world
+        .get_resource::<State<SessionState>>()
+        .is_some_and(|state| *state.get() == SessionState::Open)
+        && world.get_resource::<Boot>().is_some_and(|boot| boot.online)
+    {
+        super::sessions::presentation::decide_full_display(identity, tick, &request, &sources)
+            .and_then(|(settings, admission)| {
+                FullDisplaySettings::bind(world, &request.expected, settings, admission)?;
+                super::sessions::presentation::accepted_full_display(world)
+                    .ok_or("Full settings were not retained")
+            })
+    } else {
+        Err("Full Host session is not open and online")
+    };
+    let source_sha256 = request.source_sha256;
+    let scenario_sha256 = request.scenario_sha256;
+    let sequence = world
+        .resource_mut::<Sink>()
+        .record_with_ref(Observation::ViewerDisplaySettings {
+            tick,
+            request,
+            accepted: result.as_ref().ok().cloned(),
+            refusal: result.as_ref().err().copied(),
+        })
+        .and_then(std::num::NonZeroU64::new)
+        .ok_or("Full settings verdict could not be queued")?;
+    Ok(FullDisplayVerdict {
+        identity,
+        sequence,
+        tick,
+        source_sha256,
+        scenario_sha256,
+        outcome: result,
+    })
+}
+
+fn capture_tick(
+    trace: Res<super::simulation::Trace>,
+    mut lane: MessageReader<LaneSample>,
+    mut authority: MessageReader<AuthorityFact>,
+    sink: Option<ResMut<Sink>>,
+) {
+    let Some(mut sink) = sink else {
+        return;
+    };
+    let Some(record) = trace.records().back() else {
+        return;
+    };
+    let mut samples = lane.read();
+    let physical = samples.next().copied();
+    let contacts = match physical {
+        Some(sample)
+            if samples.count() == 0
+                && sample.tick == record.tick
+                && sample.x_mm == record.after_x_mm =>
+        {
+            Some(sample.contacts)
+        }
+        _ => None,
+    };
+    let mut state = None;
+    let mut state_count = 0;
+    let mut take = None;
+    let mut take_count = 0;
+    for fact in authority.read() {
+        match *fact {
+            AuthorityFact::Snapshot(candidate) => {
+                state_count += 1;
+                state = Some(candidate);
+            }
+            AuthorityFact::OwnershipApplied(candidate) if candidate.tick == record.tick => {
+                take_count += 1;
+                take = Some(candidate);
+            }
+            _ => {}
         }
     }
     let (state, snapshot_status) = match (state_count, state, contacts) {
@@ -798,9 +1786,10 @@ fn capture_tick(
         (1, _, _) => (None, "mismatchedAuthority"),
         _ => (None, "ambiguousAuthority"),
     };
-    sink.record(Observation::LaneCommit {
+    let commit_ref = sink.record_with_ref(Observation::LaneCommit {
         tick: record.tick,
         request_id: record.request_id,
+        committed_direction: record.committed_direction,
         before_x_mm: record.before_x_mm,
         after_x_mm: record.after_x_mm,
         contacts,
@@ -810,4 +1799,46 @@ fn capture_tick(
         snapshot: state,
         snapshot_status,
     });
+    let (Some(commit_ref), Some(state)) = (commit_ref, state) else {
+        return;
+    };
+    use networking::Action;
+    if let Some(take) = take.filter(|take| {
+        take_count == 1
+            && take.source.action == Action::Take
+            && take.after_owner == state.owner
+            && take.after_revision == state.revision
+    }) {
+        sink.record_applied(
+            take.source,
+            record.tick,
+            commit_ref,
+            state.body_id,
+            observations::AppliedLaneResult::Take(take),
+        );
+    }
+    if let (Some(source), Some(request_id), Some(direction)) = (
+        record.motion_source,
+        record.request_id,
+        record.committed_direction,
+    ) && record.motion == super::simulation::MotionOutcome::Queued
+        && ((direction == 1
+            && source.action == Action::Move(1)
+            && record.after_x_mm > record.before_x_mm)
+            || (direction == -1
+                && source.action == Action::Move(-1)
+                && record.after_x_mm < record.before_x_mm))
+    {
+        sink.record_applied(
+            source,
+            record.tick,
+            commit_ref,
+            state.body_id,
+            observations::AppliedLaneResult::Motion {
+                request_id,
+                before_x_mm: record.before_x_mm,
+                after_x_mm: record.after_x_mm,
+            },
+        );
+    }
 }

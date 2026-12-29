@@ -53,7 +53,7 @@ binaries in addition to the individual operation tests.
 | --- | --- |
 | Rewrite eight runtime systems inside a Godot fork | Reuse Bevy's ECS, schedules, scene composition, loaders, renderer, input, UI, animation and audio. WRECKSHOP provides the product contracts, authority, creator workflows and tests that integrate them. |
 | Jolt, custom replication and GameNetworkingSockets | Rapier handles 2D and 3D, starting with 3D. Use Lightyear's transport and Replicon integration. Keep authorization, relevance, resync and prediction tests. No second gameplay world or network stack. |
-| Custom C++ UI for every surface | Use Bevy UI for players and a standalone native Rust editor with GPUI Community Edition, Bevy viewport and input. |
+| Custom C++ UI for every surface | Use Bevy UI in both products. The standalone Rust editor adds Feathers widgets and a native Bevy viewport. |
 | Native C++ editor extensions | Keep commands, panels, inspectors, gizmos, document edits, imports and diagnostic tools. Run every creator extension as a locally activated Wasm guest, including C++ compiled to Wasm. Use [editor-only operations on the common public C ABI](abi.md#authoring-and-gameplay-operations). Exclude creator DLLs, direct Bevy links and native API mirrors. |
 | Slang embedded in Wasm and Vulkan on both targets | WESL assets beside Wasm, through Bevy/wgpu. Add Metal for macOS. Keep independent admission, device budgets, protected surfaces, native resolution and visual comparisons. |
 | Eight guest languages with three priority SDKs | Retain all nine WRECKSHOP fixtures. Rust goes first for live movement. C++, managed C# and Luau prove independent tool, sensor and alarm interoperability. Qualify each supported operation in every language and applicable context, including authoring. |
@@ -101,71 +101,46 @@ In that same baseline, `dev-remote` added `bevy_remote` with HTTP support and `b
 
 | Area | Evidence at this revision | What the platform still needs |
 | --- | --- | --- |
-| Startup and catalog | [main](../../game/main.rs) opens a window or calls the [embedded catalog](../../game/runtime/addon-host/mod.rs) and exits. The catalog lists nine movement packages and one experience. Its validation requires the literal ID `movement` and a nonempty addon list. The smoke test advances a minimal app twice and counts physics contexts. | Keep fixture assertions in tests and generalize selection. A blank experience must load without any Sandbox data. Compare the selected project, addon graph, effective settings and realm profiles with the [actual Play session](runtime.md#selected-project-and-play). Separate windowless tests from real sessions and packaged dedicated servers. |
+| Startup and catalog | [Startup](../../game/main.rs) routes offline inspection, guest-free startup, joining and hosting. [Project selection](../../game/runtime/selection.rs) reads package definitions from disk. [Blank](results/CORE-00.md) needs no mode or addon. | Generalize hosting beyond the Rust movement fixture. Compare the selected project, addon graph, effective settings and realm profiles with the [actual Play session](runtime.md#selected-project-and-play). Keep windowless, live and installed results separate. |
 | ECS and scheduling | Bevy [default plugins](../../engine/bevy/crates/bevy_internal/src/default_plugins.rs) supply task, time, state, transform and other services according to features. | Define tick order, stable game identities, command visibility, rollback limits and snapshot formats. Avoid a parallel ECS or custom general scheduler. |
-| Multiplayer | [Both roles](../../game/shared/networking/mod.rs) register Lightyear 0.31.0 plugins. Selected features include UDP, netcode, prediction, interpolation and replication. The [shared plugin](../../engine/lightyear/crates/core/lightyear/src/shared.rs) installs the Replicon backend (0.45.11). | Start explicit endpoints, define messages, entity and component replication, input routing, relevance and correction. No session or gameplay protocol exists. No second Replicon stack. Native input helpers, Steam transport and a Rapier prediction adapter are not established by this graph. |
+| Multiplayer | [Role-specific networking](../../game/shared/networking/mod.rs) registers the shared [protocol](../../game/shared/networking/protocol.rs), transport and replication. The [server](../../game/server/mod.rs) hosts the Stage 1 movement session. | Verify synchronization, ownership conflicts, recovery, reconnect and network disruption through the [live session](runtime.md#first-playable-session). Keep one Replicon stack. Native input helpers, Steam transport and a Rapier prediction adapter require separate proof. |
 | Steam services | The [desktop client](../../game/client/mod.rs) can enable the optional `steam` feature, owns callbacks and retains local mode if initialization fails. The [catalog](../../game/main.rs) returns first. | Test provider presence and absence, distribution rights, packaged libraries and a real session separately. Lightyear Steam transport remains disabled. Neither Workshop operation nor live account behavior follows from source. |
-| Physics | [Both dimensions](../../game/shared/physics/mod.rs) register bindings 0.37.0 to Rapier 0.36.1. The [plugin](../../engine/rapier/bindings/bevy_rapier/src/plugin/plugin.rs) normally runs in PostUpdate. The [timestep](../../engine/rapier/bindings/bevy_rapier/src/plugin/configuration.rs) defaults to variable. Lightyear [server](../../engine/lightyear/crates/core/lightyear/src/server.rs) and [client](../../engine/lightyear/crates/core/lightyear/src/client.rs) default to 60 Hz. | Configure the same fixed clock and one authoritative physics step. Prove contacts, joints, interpolation and reconciliation. Lightyear's [optional physics features](../../engine/lightyear/crates/core/lightyear/Cargo.toml) include Avian. Keep Rapier and test the bridge explicitly. |
+| Physics | [Blank startup](../../game/shared/physics/mod.rs) registers both Rapier dimensions. The [server simulation](../../game/server/simulation/mod.rs) uses the shared fixed tick. | Verify one authoritative step per active space, including startup and shutdown. Prove contacts, joints, interpolation and reconciliation independently of plugin registration. |
 | Renderer | [Presentation](../../game/client/rendering/mod.rs) requests Vulkan through Bevy. The locked graph includes wgpu 31.0.1, Naga 31.0.1 and WESL 0.6.0. | Select Metal on macOS. Test adapter, swapchain, viewport, UI, materials and capture on each OS. Backend availability in [wgpu](https://wgpu.rs/) does not demonstrate a WRECKSHOP window. |
 | Shaders and Solari | [Shader loading](../../engine/bevy/crates/bevy_shader/src/shader.rs) and [compilation](../../engine/bevy/crates/bevy_shader/src/shader_cache.rs) include WESL. [Solari](../../engine/bevy/crates/bevy_solari/src/lib.rs) is selected but needs explicit plugins and device features, including experimental ray queries. | Qualify host-approved shader packs on Vulkan and Metal. Keep stock lighting usable. Evaluate Solari as an optional path on qualifying devices, with fallback and performance evidence. |
 | Camera, settings and developer tools | Free, pan and orbit controllers and [settings](../../engine/bevy/crates/bevy_settings/src/lib.rs) are compiled. [Host features](../../game/Cargo.toml) opt into remote and dynamic linking. Windows dynamic linking is partial. | Spawn and switch actual cameras, integrate settings groups and persistence. Test dev inspection in an explicitly enabled build. Confirm shipping defaults omit developer access and development DLL dependencies. |
-| Creator diagnostics | The [pinned Bevy facilities](diagnostics.md#start-with-the-pinned-bevy-tools) include diagnostics, tracing and optional inspection. Their presence in source does not provide a WRECKSHOP debugger. | Connect a guest request to the loaded package, configuration, tick, outcome and available source. Compare typed inspection and profiling results in GPUI, the CLI and an authoring guest. Mark lost or unavailable samples explicitly. |
+| Creator diagnostics | The [pinned Bevy facilities](diagnostics.md#start-with-the-pinned-bevy-tools) include diagnostics, tracing and optional inspection. Their presence in source does not provide a WRECKSHOP debugger. | Connect a guest request to the loaded package, configuration, tick, outcome and available source. Compare typed inspection and profiling results in the editor, the CLI and an authoring guest. Mark lost or unavailable samples explicitly. |
 | Scenes | [Bevy scenes](../../engine/bevy/crates/bevy_scene/src/lib.rs) provide inline composition. This pin documents a future external `.bsn` loader. [World serialization](../../engine/bevy/crates/bevy_world_serialization/src/world_asset_loader.rs) can load reflected dynamic worlds from `.scn` and `.scn.ron`. | Prototype editable round trips with a constrained component set. Add authored identity, nested overrides, migrations, streaming and durable state. Avoid a dependency on an unreleased file loader. |
 | Storage and speech | WRECKSHOP selects [DuckDB](packages.md#one-database-engine) for every database role and [sherpa-onnx](packages.md#offline-speech) for both offline speech directions. | Verify offline recovery, concurrent hosted transactions and analytical load against DuckDB. Verify CPU ONNX Runtime, model terms, pack delivery and speech performance independently. |
 | Navigation | Use [Landmass with Rerecast](runtime.md#character-navigation) through `bevy_landmass`, `bevy_rerecast` and `landmass_rerecast`. Rapier owns physical motion. | The plugins are absent from the current lock. Verify the patched Bevy graph, 2D mesh input, 3D baking from Bevy and Rapier geometry, multi-level routes, avoidance and collision feedback separately. |
 | Terrain and textures | [FastNoise2 and FastSIMD](core.md#terrain-and-procedural-textures) are selected for versioned generation. | Verify the exact sources, build flags and CPU dispatch, graph and seed identity, seam behavior, texture and terrain consumers and stable reimport. No performance or runtime result follows from selection. |
 | Data | [Shared schemas](../../game/shared/schemas/mod.rs) currently parse TOML through Serde. [Glaze is selected for qualification](core.md#platform-data) for document conversion, validation, query and performance requirements. | Verify JSON and BEVE cases, schema compatibility, actual native inputs, cold and warm costs, errors and migration before switching any consumers. Keep Bevy world serialization and the transaction store independent. |
 | Imports | [glTF](../../engine/bevy/crates/bevy_gltf/src/loader/mod.rs) includes animation and extras. Enabled Bevy image formats include PNG, HDR and KTX2 with Zstd. JPEG is absent from the selected Bevy image features. Bevy audio selects Vorbis. The asset graph omits the file watcher and asset processor features. | Verify GLB embedded and external images separately. Convert unsupported sources during cooking or diagnose them. Implement metadata mapping, collider recipes and explicit reimport. Evaluate editor-only watcher and processing features. |
-| UI and authoring | The standard plugins cover game UI, text, widgets, input, picking and accessibility foundations. [Feathers](../../engine/bevy/crates/bevy_feathers) and [Inspector](../../engine/bevy/crates/bevy_inspector) are outside the standard graph. The [editor](../../editor/README.md) has no Cargo target yet. | Keep Bevy UI in game. Integrate GPUI Community Edition with a Bevy viewport and Bevy input in the native Rust editor. Verify focus, capture, play isolation and native composition. Exclude SDL3. Disable a personal helper and independently reopen, edit, cook and export its output on a clean stock installation. |
-| Addons | [Worker main](../../game/runtime/addon-worker/src/main.rs) validates up to 64 MiB from stdin without execution. [Explicit checks](../../game/runtime/addon-worker/src/check.rs) instantiate guests and test known movement cases. [Bindings](../../game/runtime/bindings/mod.rs) currently define a record and byte count. | Add live exchange, supervision, capability decisions and a commit boundary. Compare guest assertions with independent checks of actual Bevy effects. A false guest pass must fail the case. A rejected zero generation cannot prove rejection of a superseded nonzero generation. A later valid request cannot demonstrate process recovery. |
-| Portability | [Workspace setup](../../tools/workspace.ps1) has Windows pins. [Launcher](../../tools/wreckshop.ps1) dispatches Windows setup and rejects non-Windows addon runs. | Add native tool manifests, setup and checks for Linux first, then Apple silicon macOS clients, editor and dedicated servers. Verify actual guest runtimes, dynamic libraries and installations. |
+| UI and authoring | The standard plugins cover game UI, text, widgets, input, picking and accessibility foundations. [Feathers](../../engine/bevy/crates/bevy_feathers) and [Inspector](../../engine/bevy/crates/bevy_inspector) are outside the standard graph. The [editor](../../editor/README.md) has no Cargo target yet. | Build the standalone editor with the same Bevy pin. Use Bevy UI and Feathers for panels, Bevy cameras for the viewport and one input route for both. Verify focus, capture, play isolation and native composition. Exclude SDL3. Disable a personal helper and independently reopen, edit, cook and export its output on a clean stock installation. |
+| Addons | [Worker modes](../../game/runtime/addon-worker/src/main.rs) separate validation, explicit addon checks and live exchange. The [supervisor](../../game/runtime/supervisor.rs) owns the worker process. | Check guest results against independent Bevy effects. Preserve negative cases for false guest passes and stale nonzero generations. Verify worker replacement and subsequent gameplay separately. |
+| Portability | [Workspace setup](../../tools/workspace.ps1) has Windows pins. [Launcher](../../tools/wreckshop.ps1) dispatches Windows setup and rejects non-Windows addon runs. | At platform qualification, verify native tool manifests, setup and checks for Linux, then Apple silicon macOS clients, editor and dedicated servers. Verify actual guest runtimes, dynamic libraries and installations. |
 
-The dependency figures above come from the `ed2064dd` baseline, before the Steamworks subtree was added. No current tree has a recorded build, gameplay, GPU, Linux, Mac or clean-release result. N0 records the first baseline.
+Dependency figures from the `ed2064dd` snapshot predate the Steamworks subtree.
+Use the [baseline](results/N0.md) and [test records](results/) for the
+revisions actually checked. Source inspection confers no release verdict.
 
 ## Build readiness
 
 The current [portable Xmake entry point](../../tools/xmake.ps1) and tool catalog target Windows x64. On Linux the [Cargo wrapper](../../tools/cargo.ps1) uses `cargo` from `PATH`, and the [launcher](../../tools/wreckshop.ps1) rejects non-Windows addon builds and checks. These paths leave Linux bootstrap and addon qualification open.
 
-**N0 records the available baseline.** Inventory the current checkout,
-tools, pins and actual artifacts for each target. Record missing products,
-entry points and expected differences. Reproduce current paths where
-available. The following clean-setup and target checks expand as each
-runner and product lands. Future templates and installs remain open.
+**Baseline and discovery.** [N0](results/N0.md) records the baseline and
+[N0-REG](results/N0-REG.md) records the inventory migration. Refresh affected
+evidence when changing inputs. Include the six upstream pins, local patches,
+lockfile, generators, license records, tools, capacity and recovery point
+required by [N0](acceptance.md#native-and-guest-foundation).
 
-Write the baseline to the [durable result](../organization.md#durable-results)
-`markdowns/plan/results/N0.md`. Include the six pins,
-[local patches](../upstreams.md#local-patches), lockfile, generators, features,
-licenses, tool and host tool versions, [build capacity](#build-capacity),
-expected differences and recovery point required by the
-[N0 row](acceptance.md#native-and-guest-foundation).
-
-**N0-REG precedes workspace, loader and fixture changes.** The current
-[layout checks](../../tools/tests/layout.ps1) require exactly two Cargo
-members, an embedded movement definition and a literal language list.
-The [builder](../../tools/addons/build.ps1) checks movement-specific
-manifests and suite names. Generalize these checks first.
-
-Testing & Validation writes the expected inventory to the planned
-`tools/tests/expected.psd1`. Tooling & Builds reviews it. Migrate every
-hard-coded site below and keep its movement case as a regression.
-
-| Site | Fixed assumption to remove |
-| --- | --- |
-| [layout.ps1](../../tools/tests/layout.ps1) | Two Cargo members, fixed file and source lists, the language list and the movement experience text |
-| [build.ps1](../../tools/addons/build.ps1) | `movement` subjects, package metadata, suite name and version |
-| [dotnet/build.ps1](../../tools/addons/dotnet/build.ps1) | Movement assembly names in the managed payload |
-| [wreckshop.ps1](../../tools/wreckshop.ps1) | `movement-<language>` selection and subjects, `--workspace` only builds and no role or package selector |
-| [retention.ps1](../../tools/retention.ps1) | Fixed subject allow list, which skips new addon types, experiences and roles |
-| [runs.ps1](../../tools/runs.ps1) | Run names tested for but not [claimed atomically](../organization.md#run-history) |
-| [run-history.ps1](../../tools/tests/run-history.ps1) | No new-subject or concurrent-launch case |
-| [xmake.lua](../../xmake.lua) | Fixed command list without [Stage 0 selectors](../organization.md#stage-0-runs) |
-| [Addon host](../../game/runtime/addon-host/mod.rs) | Embedded movement definitions, required ID and nonempty addon list. Change this loader after its checks migrate. |
-
-The inventory includes the planned `wreckshop-world` member, later the
-`tools/abi/` [generator](abi.md#first-public-exchange) crate, the
-`experiences/blank/` package, both role builds and every Stage 0 subject. Add
-the [receipt fields and counts](../organization.md#receipt-fields-and-counts)
-in the same migration.
+Testing & Validation maintains the [expected inventory](../../tools/tests/expected.psd1).
+Tooling & Builds reviews it. [Layout](../../tools/tests/layout.ps1) and
+[discovery](../../tools/discovery.ps1) compare the checkout with that inventory.
+Keep current and pending entries distinct. The world package and Blank are
+present. The [ABI generator](abi.md#first-public-exchange) is pending.
+Review [receipt fields and counts](../organization.md#receipt-fields-and-counts)
+when changing a selector, subject or run claim.
 
 1. Freeze the expected roles, packages and suites independently of discovery.
    Compare Cargo membership, manifests, realm profiles, validation definitions
@@ -187,33 +162,45 @@ in the same migration.
    with its actual configuration, an independent observation and a negative control.
 
 - **Clean setup on main.** On each launch OS, use main with a fresh isolated data root. Exclude existing tools, outputs and local archives from lookup. If isolation is unavailable, keep the proof pending. Use the [documented Windows launcher](../wasm.md), with the [planned Linux setup](#linux-setup) on Linux. Run layout, locked host build and tests, catalog, worker and headless lifecycle checks. Record a warm offline rerun with existing tools separately from a cache-only bootstrap. For cache-only proof, seed only tool archives and reusable dependency caches into another empty data root on main. Run setup and the baseline offline without installed tools or build outputs, then remove a required archive in a separate fixture and check that setup names it. Windows hardware checks precede Linux CPU and headless checks. Fedora on WSL can exercise Linux CPU jobs. Qualify native Linux packaging and graphics on target hardware before launch.
-- **Target evidence.** At N0 for available artifacts and at N4 for installed candidates, record the actual compiler, linker and Cargo target, OS, product role, feature set, pinned inputs and artifact identities. Inspect installed client, editor and dedicated packages independently. A windowless workspace test covers the shared harness. The dedicated package needs its own startup and dependency check without display or GPU.
+- **Target evidence.** At N0 for available artifacts and at N4 for installed candidates, record the actual compiler, linker and Cargo target, OS, product role, feature set, pinned inputs and artifact identities. Inspect installed client, editor and dedicated packages independently. A windowless workspace test covers the shared harness. Check the dedicated package's dependency graph and verify that the server starts without initializing a window, graphics or audio. Windows release qualification also requires a run with no display or audio device available ([D-30](decisions.md)).
 - **Stage 3 candidates.** Follow the [producer handoffs](delivery.md#development-candidates). Compare the same saved gate, SDK, templates, guest digests and effective content lock across editor Play, dedicated sessions and development exports through both launcher and standalone. Record missing paths as partial. R5 and N4 still qualify the installed release candidates.
 - **Public documentation evidence.** The current `website` task checks a disposable preview. For release, retain the exact reviewed site output, packaged help and SDK examples with a manifest identifying their source revision, tool and dependency pins, and matching product artifacts. Verify guide routes, redirects, search and SDK examples from the retained copy after routine cleanup. Publication requires a separate decision.
 - **Xmake coverage.** Expose each new check, cook, SDK generation, package, migration, install rehearsal, upstream comparison and rollback test through the shared [workspace task](../../xmake.lua) before calling its workflow complete. Record the exact target and option list. Keep Cargo responsible for Rust and native build ownership [unambiguous](bindings.md#module-ownership). Existing maintenance commands remain implementation references until their Xmake tasks are available.
 
 ### Role builds
 
-The current build has one `wreckshop` binary with default Bevy features. The
-plan keeps one `wreckshop` package with `client` (default) and `server` Cargo
-features. Engine owns the manifest split: turn off the workspace defaults for
-Bevy and both Rapier bindings and name each role's features. Server owns the
-dependency graph check. Both precede LIVE-01.
+The [game manifest](../../game/Cargo.toml) defines one `wreckshop` package
+with `client` (default) and `server` Cargo features. The [workspace](../../Cargo.toml)
+disables defaults for Bevy and both Rapier bindings. The client restores
+their defaults. Engine owns the role split and Server checks the headless
+dependency graph before LIVE-01.
 
-Build each role in its own invocation, because one invocation merges features.
-Tooling & Builds adds these planned launcher builds under the
-`game/platform/client` and `game/platform/server` subjects:
-
-```text
-cargo build --locked -p wreckshop
-cargo build --locked -p wreckshop --no-default-features --features server
-```
-
+Use `tools/xmake.ps1 --offline build-client` and
+`tools/xmake.ps1 --offline build-server` with populated caches. The
+[role builder](../../tools/live/roles.ps1) separates the invocations and
+published binaries. Use `tools/xmake.ps1 --offline role-graph` to check
+resolved dependencies. The corresponding role subjects are
+`game/platform/client` and `game/platform/server`.
 The server graph forbids `bevy_render`, `bevy_winit`, `winit`, `wgpu`,
-`bevy_audio`, `cpal` and GPUI. It may include the type-only `bevy_camera`,
+`bevy_audio`, `cpal` and editor dependencies. It may include the type-only `bevy_camera`,
 `bevy_light`, `bevy_window` and `wgpu-types` when a selected library needs
 them. Fail on any forbidden crate and record the resolved graph. A windowless
 test does not replace this check.
+
+**Stage 2 role separation (pending).** Give the standalone editor its own
+Cargo target. Enable `bevy_feathers` there and select `bevy_inspector` only
+when its panels are used. The separate `inspector` feature installs a default
+overlay, so check that no second inspector consumes editor shortcuts.
+Build editor, game client and headless server separately. Record the resolved
+features for each role and verify they share one Bevy revision. Keep the
+editor target, `bevy_feathers` and `bevy_inspector` out of shipped game and
+server graphs. Keep standard Bevy UI available to the client.
+
+The [current server check](../../tools/live/graph.ps1) and its
+[negative cases](../../tools/tests/multiplayer/graph-cases.ps1) still check
+the retired toolkit. Extend the graph checks in Stage 2 to cover each editor
+dependency above. Show a failing fixture for each leak and a passing clean
+graph per role before accepting EDIT-01. Preserve existing headless checks.
 
 ### Required and optional tools
 
@@ -260,24 +247,36 @@ they name the toolchain they ran on. There is no fallback target. After a build,
 `.\tools\xmake.ps1 target` to check the installed tools, the resolved crates and
 both programs.
 
-Before Stage 2, link GPUI, bundled DuckDB and sherpa-onnx on the new target and
+Before Stage 2, link bundled DuckDB and sherpa-onnx on the Windows target and
 run one smoke call for each. Tooling & Builds leads with Engine; see
 [native integration](libraries.md#native-integration). A library that does not
 link or run keeps the affected work open until it is fixed.
 
 ### Build capacity
 
-No current tool records capacity. For each heavy job, record free bytes on the
-output volume, peak added bytes under `.data/`, duration, processor count and
-memory, separately for clean and warm runs. Record installed tool, cache and
-build sizes in N0. Apply the [capacity rule](../team.md#build-capacity-and-acceptance)
-before a heavy job. Until a job has a measured peak, the proposed starting
-point is 100 GB free.
+[Run receipts](../../tools/runs.ps1) record free space and duration. Where
+sampling is enabled, the observed peak covers the output volume, including
+concurrent writers. Keep unknown samples unknown. Record per-job output
+growth, processor and memory use separately for clean and warm work.
+Use the [disk budget checks](../../tools/windows/validation-lifecycle.ps1) and
+[capacity rule](../team.md#build-capacity-and-acceptance) before admission.
+For unmeasured jobs document the peak estimate and required free-space
+floor before allocating. Replace estimates with evidence from comparable
+runs. Only performance measurements require a quiet window.
+
+### Platform boundaries
+
+During Windows-only development, review the affected module with its ordinary tests.
+
+- Keep shared simulation, guest APIs, asset identifiers and save formats free of OS handles, drive letters and machine paths. Resolve logical paths at the filesystem boundary. Check case consistency and relative references on Windows.
+- Prefer existing Bevy or Rust services. Where native behavior differs, keep window integration, process control, filesystem operations and platform services behind small interfaces in the owning feature. Scope native dependencies and build flags to their targets. Add adapters only when needed.
+- For a changed boundary, exercise the real Windows implementation and an unavailable-capability or failure case. Verify the shared caller can report the failure without changing the data contract. Use the same scenarios and expected results on each target when qualification resumes.
+- Keep separate results per OS and role. A source review, simulated failure or cross-build cannot establish a native runtime pass. Carry deferred native checks into the [launch matrix](README.md#products-and-systems).
 
 ### Linux setup
 
-Tooling & Builds delivers this planned step before the Linux CPU and headless
-checks that follow Stage 1. Provision pinned Xmake and PowerShell, then add
+Tooling & Builds delivers this deferred step before Linux qualification
+for launch. It does not gate Stage 1. Provision pinned Xmake and PowerShell, then add
 Linux dispatch for the Rust, linker, system package and guest tool manifests.
 The entry is `xmake ws setup` followed by `xmake ws doctor`. Build the server
 and worker with receipts under `tools/setup/linux`. The step passes on main with an empty isolated data root. An unpinned `cargo` from `PATH` or a missing

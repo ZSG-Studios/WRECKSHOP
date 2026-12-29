@@ -11,7 +11,16 @@ This register names the library for each job, the check that decides it and the 
 3. For a demonstrated gap in an unconfirmed choice, evaluate a maintained Rust crate with the same inputs. Check compatibility with the vendored Bevy revision before adopting any plugin. A Rust binding still brings its native dependencies.
 4. Follow the [native integration procedure](#native-integration) for a confirmed native choice such as [Glaze](#glaze-and-world-data) or [FastNoise2](#terrain-and-procedural-textures), or a requirement the Rust path cannot meet. The [confirmed integrations](README.md#confirmed-scope) need no further proof of a gap. They still need every qualification check. Preserve the working implementation until the replacement passes. Document scope, costs and evidence.
 
-Launch on Windows and Linux. Test Windows hardware graphics first and Linux CPU and headless behavior next. Defer non-Windows graphics tests for now. Keep Linux graphics unverified until measured. Apple silicon Mac client, editor and headless server and full-parity Android and iOS clients are required follow-ups. Use Vulkan on Windows and Linux and Metal on Mac. Headless startup requires no display, GPU, microphone or editor. Intel Macs have no launch commitment.
+**Current target ([D-25](decisions.md)).** Develop and validate on Windows x64 only.
+Include CPU, worker, headless server and native graphics checks. Defer Linux
+setup and all Linux tests to launch qualification. Record Linux as unverified.
+
+**Portability.** Prefer the existing Bevy or Rust interface. Keep target-specific
+dependencies, build flags and native handles inside the owning module's adapter.
+Keep OS paths and process conventions out of shared package formats and SDK
+types. Reuse the same fixtures and expected results when qualifying another OS.
+
+**Release targets.** Launch on Windows and Linux. Apple silicon Mac client, editor and headless server and full-parity Android and iOS clients are required follow-ups. Use Vulkan on Windows and Linux and Metal on Mac. Headless startup requires no display, GPU, microphone or editor. Intel Macs have no launch commitment.
 
 **One implementation.** Pick one library or design per job, build it until it
 works and remove what it replaces in the same change ([D-21](decisions.md)). Ship
@@ -25,7 +34,7 @@ behavior and stays.
 | --- | --- | --- |
 | Custom C++ archetypes, Friflo, Flecs, EnTT, SceneTree callbacks | Use Bevy ECS, relationships, schedules, command barriers and task pools. | Compare headless traces and tail latency during physics, streaming, downloads and inference. Tune pool ownership and allocation before testing Taskflow or mimalloc for a measured bottleneck. |
 | PackedScene and editor mirrors | Use Bevy scene composition, assets, reflection and world serialization. Keep authored IDs, migrations, nested overrides and undo in Rust. | Save and reload a nested prefab after a schema change. Use a typed adapter for missing fields. No dependence on a future BSN file loader. |
-| Controls, custom C++ UI, SDL3 | Bevy UI in game. GPUI Community Edition for the editor with Bevy viewport, input, picking and scene tools. Evaluate existing widgets, inspector, camera controllers and gamepad plugin first. | Exercise docking, IME, controller input, mouse capture, DPI and accessibility. Fix any window integration gap in the editor adapter. There is no fallback toolkit ([D-18](decisions.md)). Exclude SDL3. |
+| Controls, custom C++ UI, SDL3 | Build the standalone Rust editor on the [same Bevy pin](../../engine/bevy/Cargo.toml) as the game. Use Bevy UI with Feathers widgets, native cameras, input, picking and scene tools. Reuse the inspection APIs where they fit. Keep game UI independent of editor plugins. | Exercise docking, IME, controller input, mouse capture, DPI and accessibility. Fix gaps in the Bevy integration. There is no fallback toolkit ([D-18](decisions.md)). Exclude SDL3. |
 | Jolt, JoltLN, Box2D, Box3D, BoxLN, PhysX | Rapier 2D and 3D with one authoritative CPU step. Keep cosmetic GPU work independent. | Compare contacts, constraints, motors, ragdolls, restore and corrections. Require a named missing joint behavior before considering more articulation support. |
 | GameNetworkingSockets, LiteNetLib, LiteEntitySystem, custom replication | Use Lightyear with its Replicon backend. Keep relevance, authority and correction policy in WRECKSHOP. Preserve unrelated debugger and HTTPS clients. | Replay identical loss, join and recovery traces, separating transport from replication. Consider an alternate provider only for unmet connectivity needs. Review its OpenSSL and protobuf inputs separately. No legacy shipping failover. |
 | Animation resources and mixer | Bevy animation, transforms, graphs and glTF clips first. | Check skeleton reimport, blend, root motion and event timing. Revisit ozz-animation only for measured fidelity or cost. Retargeting is a separate trial. |
@@ -53,7 +62,7 @@ against the actual Bevy revision before shipping.
 | Source import | Use Bevy glTF first with Blender GLB, extras, animation and normalized metadata. Preserve a reproducible export recipe. Any later Blender conversion is an explicit, isolated author action that asset contents can never start. | Consider fastgltf only for a measured glTF gap. Use ufbx in a separate cooker if direct FBX becomes required. Keep any Blender authoring RPC separate from download services. Check pivots, scale, skins, dependencies and overrides after reimport. |
 | Mesh processing | Inspect the [Bevy meshlet processor](../../engine/bevy/crates/bevy_pbr/Cargo.toml) and [Rapier convex decomposition](../../engine/rapier/bindings/bevy_rapier/src/geometry/collider_impl.rs) before adding tools. | Evaluate meshoptimizer through meshopt for unmet optimization tasks, xatlas for missing lightmap UVs and a separate V-HACD cooker only if existing decomposition fails. Compare silhouettes, UV overlap, collision quality, determinism and memory. Keep source processors out of player and server builds. |
 | Images and texture streaming | Check [Bevy image features](../../engine/bevy/Cargo.toml) per target, including JPEG, WebP, EXR, Basis Universal and KTX2. Test embedded and external images. Separate mip residency from world streaming. | Convert in the cooker when runtime formats are unnecessary. Compare libktx, Basis encoders or TinyEXR only where feature coverage fails. Measure alpha, color space, HDR range, mip quality, memory and device formats. No default SDL_image dependency. |
-| Text, languages and vectors | Use [Bevy text with Parley and Swash](../../engine/bevy/crates/bevy_text/Cargo.toml), existing input and accessibility services, and GPUI's editor text path. Test complex script features and shared translation keys under the [localization rules](packages.md#localization). | Trial targeted HarfBuzz, FreeType, ICU or msdfgen support only for reproduced shaping, fallback, locale or scaling gaps. Cook SVG icons first. Compare RTL, IME, mixed fonts, controller navigation, screen reader output and world panel clarity. |
+| Text, languages and vectors | Use [Bevy text with Parley and Swash](../../engine/bevy/crates/bevy_text/Cargo.toml), Bevy input and accessibility services, and Feathers text fields in the editor. Test complex script features and shared translation keys under the [localization rules](packages.md#localization). | Trial targeted HarfBuzz, FreeType, ICU or msdfgen support only for reproduced shaping, fallback, locale or scaling gaps. Cook SVG icons first. Compare RTL, IME, mixed fonts, controller navigation, screen reader output and world panel clarity. |
 | Lighting and shaders | Bevy PBR, lightmaps, rendering tools, wgpu, WESL and Naga. Use Rapier queries for gameplay and Bevy picking for authoring. Evaluate Solari on qualifying hardware. | Check stock lighting first and add an offline baker only for uncovered lightmap production. Keep native resolution. No custom NRI, D3D12-only backend, CUDA requirement, FSR upscaler or shader graph. Keep any offline compiler comparison out of shipping paths. Do not remove transitive wgpu tooling by name. |
 
 **Compressed meshes.** Test KHR and EXT meshopt compression with
@@ -272,7 +281,7 @@ Windows builds use the LLVM target `x86_64-pc-windows-gnullvm`
 ([D-10](decisions.md)) from the [Rust pin](../../tools/windows/rust.psd1). Neither
 GNU nor the Microsoft toolchain is an option.
 
-No selected library below has been linked on this target. Link each one before
+Record a separate result for each integration below. Link each one before
 stage 2 uses it. Tooling & Builds leads and Engine supplies
 the test call.
 
@@ -280,7 +289,7 @@ the test call.
 | --- | --- | --- |
 | DuckDB | `bundled` source build | Commit, reopen and read one row |
 | sherpa-onnx with ONNX Runtime | Source build of both | Load a model and process one short clip |
-| GPUI Community Edition | Cargo build at the editor pin | Open, draw and close a window. EDIT-01 covers the rest. |
+| Bevy editor | Editor target with `bevy_feathers` from the workspace Bevy pin | Open a window, draw a Feathers control beside the native viewport, focus it and close cleanly. Reuse this trial for [EDIT-01](editor.md#viewport-trial). |
 | Glaze adapter | C++23 source build | Read a valid record and return one parse error |
 | FastNoise2 with FastSIMD | Source build | Generate one grid and release its handle |
 | Opus | Each [binding route](bindings.md#opus-voice-chat) considered | Encode and decode one frame |

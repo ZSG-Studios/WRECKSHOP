@@ -54,20 +54,21 @@ function Select-LiveEarlyMovementPlan($Plan, $Scenario, [string] $Testing) {
     $diagnostic
 }
 
-function Read-LiveEarlyClientSample($Context, [string] $Signal, $Expected) {
+function Read-LiveEarlyClientSample($Context, [string] $Signal, $Expected, [switch] $FirstBaseline) {
+    $label = if ($Context.mode -eq 'OfflineLocal') { 'Offline local' } else { 'Early movement' }
     $phases = @($Context.phases | Where-Object signal -CEQ $Signal)
-    if ($phases.Count -ne 1) { throw "Early movement lacks the observed $Signal phase" }
+    if ($phases.Count -ne 1) { throw "$label lacks the observed $Signal phase" }
     $phase = $phases[0]
     $records = @($Context.children | ForEach-Object { $_.record } | Where-Object identity -EQ $phase.process)
     if ($records.Count -ne 1 -or $records[0].log -cne $phase.log -or $records[0].attempt -ne $phase.attempt -or
-        $records[0].role -cne $phase.role -or $phase.line -le 0) { throw "Early movement process binding differs for $Signal" }
+        $records[0].role -cne $phase.role -or $phase.line -le 0) { throw "$label process binding differs for $Signal" }
     $line = Get-Content -LiteralPath (Join-Path $Context.paths.logs $phase.log) |
         Select-Object -Skip ($phase.line - 1) -First 1
-    $baseline = $Signal -cin @('a-baseline','b-first-join')
+    $baseline = $FirstBaseline -or $Signal -cin @('a-baseline','b-first-join')
     if ($line -cnotmatch '\Aclient_observation local_us=[0-9]+ epoch=([0-9]+) tick=([0-9]+) body_id=([0-9]+) position_mm=\[(-?[0-9]+), (-?[0-9]+), (-?[0-9]+)\] owner=(?:None|Some\(([0-9]+)\)) revision=([0-9]+) contacts=([0-9]+) baseline=(true|false)\z' -or
         [long]$Matches[1] -ne $phase.epoch -or [long]$Matches[2] -ne $phase.tick -or
         [int]$Matches[4] -ne $Expected.Xmm -or [long]$Matches[9] -ne $Expected.Hits -or
-        ($Matches[10] -ceq 'true') -ne $baseline) { throw "Early movement sample differs at $Signal" }
+        ($Matches[10] -ceq 'true') -ne $baseline) { throw "$label sample differs at $Signal" }
     @{
         tick=$phase.tick; bodyId=$Matches[3]; positionMm=@([int]$Matches[4],[int]$Matches[5],[int]$Matches[6])
         owner=$Matches[7]; revision=[long]$Matches[8]; contacts=[long]$Matches[9]

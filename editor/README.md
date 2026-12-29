@@ -5,11 +5,17 @@ It has no executable or Cargo target yet.
 
 ## Design
 
-GPUI Community Edition owns the desktop window, panels, text editing and focus.
-Bevy crates handle the 2D and 3D viewport and gameplay input. Route input to the active
-view so typing in a property field cannot also move the camera. The game keeps
-its Bevy UI. The editor does not use SDL3. GPUI Community Edition has no
-fallback ([D-18](../markdowns/plan/decisions.md)).
+Build one Bevy application with one event loop and renderer
+([D-18](../markdowns/plan/decisions.md)). Use [Bevy UI](../engine/bevy/crates/bevy_ui/)
+for layout and [Feathers](../engine/bevy/crates/bevy_feathers/) for dockable
+panels, trees and property fields. A Bevy camera draws the scene inside the
+active viewport. Picking and camera controls use that viewport's coordinates.
+Typing in a field must never move the camera.
+
+Use [Bevy inspection tools](../engine/bevy/crates/bevy_inspector/) to inspect
+the selected entity. Store durable edits through project commands so undo,
+save and reopen agree. The editor owns selection and panel layout. The game
+keeps its own Bevy UI and input state.
 
 Creators target WRECKSHOP. Native Rust owns the Bevy integrations and diagnostic
 collection. Creator-written development tools and editor extensions compile to
@@ -50,7 +56,8 @@ Keep startup limited to application setup and module registration. Add each
 feature when its implementation lands. The [module table](../markdowns/plan/editor.md#editor-modules)
 names each planned module, its first test and its owner. Follow the
 [project layout](../markdowns/organization.md) for source names, tooling,
-tests and generated files. Game and server builds remain independent of GPUI.
+tests and generated files. Enable editor features only in the editor target.
+Check client and headless server dependency graphs separately.
 
 Panels and viewport tools submit edits through the same scene commands so one
 undo history covers both. The [Wasm editor tool exercise](../markdowns/plan/editor.md#creator-workflows),
@@ -58,7 +65,19 @@ undo history covers both. The [Wasm editor tool exercise](../markdowns/plan/edit
 and [typed diagnostics](../markdowns/plan/diagnostics.md) define the public
 route and its evidence.
 
+## Platform boundaries
+
+Keep project commands, panel behavior and the Wasm API portable. Use Bevy's
+platform services and confine any native integration to the owning module.
+Store project-relative references so moving a project preserves its assets.
+
+Under [D-25](../markdowns/plan/decisions.md), current validation runs on
+Windows x64 only, including headless checks. Linux remains a launch target
+with separate qualification pending. Apple silicon macOS follows later.
+
 ## Proposed first check
 
 Follow the [first viewport steps and EDIT-01](../markdowns/plan/editor.md#first-viewport),
-starting on Windows hardware.
+starting on Windows hardware. Compare the docked view to a plain Bevy window
+at the same native resolution. Check keyboard navigation, text composition,
+screen reader output and picking after resizing the dock.

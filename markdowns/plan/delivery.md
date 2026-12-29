@@ -2,8 +2,9 @@
 
 [Milestones](README.md#delivery-order) · [Acceptance criteria](acceptance.md) · [Decisions](decisions.md) · [Team procedure](../team.md)
 
-Use this order to decide when a result can count. Independent work can start
-as soon as its inputs exist. **Stage** is the functional decision point for
+Use this order to decide when a result can count. Independent source work
+can start when authorized inputs exist. Every test requires the current
+[batch release](../team.md#repair-batch-rule). **Stage** is the functional decision point for
 the indicated scope. The [acceptance register](acceptance.md) gives the
 development window, required observations and failure cases. Repeat mandatory
 checks on matched release artifacts before claiming support for a target.
@@ -12,6 +13,13 @@ The lead is the responsible discipline. MAIN coordinates acceptance, Testing
 & Validation checks the evidence and Daybreak owns the applicable defensive
 review. The table assigns no live work. Keep one writer per output, a single
 owner for integration and separate results for each target and role.
+At pickup and before waiting, MAIN applies [parallel assignment](../team.md#parallel-assignment)
+to the current repair batch. Track work offered, claimed and released separately.
+Only dependent work waits for a producer. Test admission remains batch-wide.
+If retained evidence cannot distinguish the remaining failure causes, MAIN
+applies [diagnostic admission](../team.md#diagnostic-admission) after all
+actionable work is integrated and reviewed. Acceptance still requires the
+ordinary verification batch.
 
 Nobody reviews their own result. MAIN names a reviewer who did not do the
 work, including for checks that Testing & Validation leads. Durable records
@@ -66,6 +74,21 @@ controls to disposable fixtures. When a test needs distinct source paths,
 vary the relevant fixture paths and verify that the intended input varies.
 If that cannot reproduce the condition, keep the test open.
 
+## Parallel repairs
+
+Use the [shared issue register](../issues.md) and the
+[repair batch rule](../team.md#repair-batch-rule) across all stages.
+[Recover](../team.md#issue-recovery) the full backlog, then prepare independent
+changes together. Group compatible cases, preserve original failures, and
+review the integrated source before MAIN releases tests. Use the
+[repair clock](../team.md#two-minute-repair-loop) to expose delays.
+It grants no exception to a hold.
+
+Follow the [live procedure](../team.md#live-test-turnaround) for frozen
+inputs and the [capacity rules](../team.md#build-capacity-and-acceptance)
+for resource conflicts. At handoff reconcile open issues against the stage
+criteria. Keep proposals, integrated fixes and live proof distinct.
+
 ## First run and parallel work
 
 1. **Stage 0, inventory.** N0 freezes [available inputs and products](audit.md#build-readiness).
@@ -93,24 +116,44 @@ If that cannot reproduce the condition, keep the test open.
    eight masks, bounds, rejection and recovery. Hidden-field replies, replay
    and stale generations wait for the stage 1 host validator. Addons &
    Experiences checks [CORE-00](acceptance.md#wreckshop-checks) separately.
-   Loading movement, the menu and the camera belong to stage 1. Plan Linux,
-   the editor viewport and local packages in parallel.
-3. **Stage 1, Windows first.** Networking leads LIVE-01, the [movement session](runtime.md#first-playable-session).
+   Loading movement, the menu and the camera belong to stage 1. Retain the
+   Linux setup plan for launch qualification. Prepare the editor viewport
+   and local package plans in parallel.
+3. **Stage 1, Windows only.** Networking leads LIVE-01, the [movement session](runtime.md#first-playable-session).
    One headless authority at 60 Hz, one supervised server worker and two
    graphical clients must agree after contact, contention, faults and rejoin.
    Trace Rust requests from the host without changing v2. Report client
    guest execution separately. This is partial N2, R4 and PLAY-02. Complete
-   the [stage 1 handoffs](#stage-1-handoffs) first. Follow with Linux CPU and
-   headless checks. Tooling & Builds supplies the pinned Linux tools before
-   them. Leave Linux GPU results open.
-4. **Stage 2, construction trials.** First settle the [first public exchange](abi.md#first-public-exchange)
+   the [stage 1 handoffs](#stage-1-handoffs) on Windows x64, including the
+   headless server. Defer Linux setup, CPU, worker, server, graphics and
+   cross-platform runs to launch qualification under [D-25](decisions.md).
+   MAIN records [Stage 1 completion](acceptance.md#stage-1-completion) and
+   pauses at the [stage boundary](../team.md#stage-boundaries).
+
+   **Before Stage 2 features.** On explicit resume, Shared leads
+   [SDK-FOUNDATION](sdk-tests.md#sdk-foundation). Use the accepted movement
+   contract to build and exercise one editable starter in each of the nine
+   languages. Addons & Experiences owns the examples. Testing & Validation
+   independently checks creator edits and observed behavior. Run independent
+   language cases in parallel on matching Windows inputs. MAIN records the
+   [checkpoint verdict](acceptance.md#sdk-foundation) before releasing
+   construction, viewport or other Stage 2 feature work.
+4. **Stage 2, construction trials.** After SDK-FOUNDATION, settle the [first public exchange](abi.md#first-public-exchange)
    and a versioned manifest schema, led by Shared, with the existing manifests
    migrated by Addons & Experiences. Complete each [Windows link check](libraries.md#windows-link-checks)
    before its library is used. Then prove the C++ tool, managed C#
    sensor and Luau alarm separately through Wasm. Use minimal public-SDK
-   Sandbox and blank-mode fixtures. Run EDIT-01. Check a local install, save,
+   Sandbox and blank-mode fixtures. Check a local install, save,
    reopen, undo and lost connection. Begin speech, transfer and scale trials.
    These checks leave full construction and reuse open.
+
+   In parallel with the Stage 2 SDK work, Rendering & UI runs
+   [EDIT-01](editor.md#viewport-trial) on Windows using the pinned Bevy UI
+   and Feathers. Verify [role separation](audit.md#role-builds), then measure
+   the native viewport with its docked panels. Record focus, accessibility,
+   image and timing results separately. Play through the standard loader
+   follows the viewport trial. Exercise document and input logic on Windows.
+   Retain the Linux and Apple silicon checks for their platform milestones.
 
 ## Stage 1 handoffs
 
@@ -125,7 +168,7 @@ Supply these before the LIVE-01 session. A missing handoff leaves it partial.
 | Networking | Supply the Lightyear session and [input admission](runtime.md#input-admission), including clean leave and crash rejoin. |
 | Client | Supply input, camera, menu and presentation. Supply frame and input records and declare the proposed minimum client profile and limits. |
 | Addons & Experiences | Move from the blank experience to movement on the same binaries. |
-| Testing & Validation | Supply the seeded network impairment proxy and the independent observations. |
+| Testing & Validation | Verify seeded network simulator availability during Stage 1. Supply independent observations for both gameplay schedules. Use the simulator for full transport tests at R4. |
 
 ## Development candidates
 
@@ -147,7 +190,7 @@ leaves the affected check partial.
 | Testing & Validation | Compare observations and guest identities across Play, dedicated sessions and both packaged paths. Reproduce the same refusal and recovery in each. |
 
 N1 and 0B-REF supply the product and wire checks for N2. Run live guest
-operations against the staged SDK in all nine languages. Prove equivalent
+operations against the staged SDK in all nine languages. Review each binding with its [first-use checks](sdk-tests.md#creator-usability) as it lands. Require the staged cases at N2 and all installed starter cases at TOOL-01. Prove equivalent
 reads, one accepted change and no effect on refusal. Close R1 on those live
 owners, R2 on their service integrations and R3 on the import and export
 round trip. Repeat R1 on the resulting packages. R4 adds full networking at
@@ -161,6 +204,10 @@ acceptance and genuine prior-minor comparisons at their later gates.
 Six rows are WRECKSHOP checks, separate from the 57 EGP IDs: CORE-00,
 LIVE-01, EDIT-01, ISO-01, CORE-01 and FAIR-01. Their pass and fail conditions
 are in the [register](acceptance.md#wreckshop-checks).
+
+The [SDK-FOUNDATION checkpoint](acceptance.md#sdk-foundation) is an entry
+condition on all Stage 2 work, including EDIT-01 and S0. It sits between
+stages and leaves the numbered stages and qualification IDs unchanged.
 
 Each entry names earlier **results** needed to close the check. Where a row
 needs a provider, template or installed candidate, build that input first.
@@ -177,7 +224,7 @@ when unavailable. All applicable mandatory results must pass.
 | [0A](acceptance.md#native-and-guest-foundation) | Isolated in-memory hierarchy | Engine | 0 | N0, N0-REG |
 | [CORE-00](acceptance.md#wreckshop-checks) | Guest-free startup and exit | Addons & Experiences | 0 | N0, N0-REG |
 | [LIVE-01](acceptance.md#wreckshop-checks) | First live movement session | Networking | 1 | 0A, CORE-00, recorded 0B-REF Rust subset |
-| [EDIT-01](acceptance.md#wreckshop-checks) | GPUI and Bevy viewport trial | Rendering & UI | 2 | N0, N0-REG |
+| [EDIT-01](acceptance.md#wreckshop-checks) | Native Bevy viewport and Feathers trial | Rendering & UI | 2 | N0, N0-REG |
 | [S0](acceptance.md#graphics) | Renderer and producer inventory | Rendering & UI | 2 | N0 |
 | [N1](acceptance.md#native-and-guest-foundation) | Startup by product role | Tooling & Builds | 3 | N0, 0A |
 | [0B-REF](acceptance.md#native-and-guest-foundation) | Wire and worker conformance | Shared | 3 | N0, N0-REG |
@@ -257,7 +304,7 @@ when unavailable. All applicable mandatory results must pass.
   [independently authored game](creator-api.md#proving-a-complete-game).
   TOOL-02 tests [personal and bundled Wasm helpers](sdk-tests.md#wasm-authoring-tools).
   Reopen, edit, cook and export on a stock installation without them.
-  Trace the loaded graph and a refused request in [GPUI and the CLI](diagnostics.md#acceptance).
+  Trace the loaded graph and a refused request in [the editor and the CLI](diagnostics.md#acceptance).
   Check guest spans and counters in all nine languages as the diagnostic
   operations become available. R5 checks the packaged SDK against these
   results. Repeat R1 on shipped artifacts. PLAY-06 repeats the creator
@@ -309,6 +356,6 @@ behavior, command, observed result and recovery point under the
 [evidence rules](acceptance.md#evidence-rules). Compare expected, selected,
 executed and passing cases. Preserve failures and exclusions. On a changed
 dependency or failed case, identify affected consumers and invalidate their
-stale results. Correct the earliest failing prerequisite and repeat the
-affected cases using the same inputs. Continue independent work only within
+stale results. Correct all known defects and queue affected cases for the next
+MAIN-released batch against the corrected inputs. Continue independent work only within
 its authorized scope. A plan entry never grants approval to publish.

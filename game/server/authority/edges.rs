@@ -2,8 +2,9 @@
 use super::*;
 use crate::server::{
     live::{
-        AuthorityFact, LaneSample, PeerRetirement, PeerRetirementReason, PreparedExchange,
-        Publication, ReviewedAuthorityEdges, WorkerResult, WorkerStatus,
+        AcknowledgedContact, AuthorityFact, LaneSample, PeerRetirement, PeerRetirementReason,
+        PreparedExchange, Publication, ReplyContact, ReviewedAuthorityEdges, WorkerResult,
+        WorkerStatus,
         worker::{Outcome, Worker},
     },
     sessions::SessionState,
@@ -51,11 +52,23 @@ struct Edges {
     settled: Vec<Settled>,
     contacts: VecDeque<(u64, u64)>,
     next_contact: u64,
+    collect_ordinal: u64,
     cue: Option<(u64, u64)>,
     faulted: bool,
 }
 
 pub(super) fn install(app: &mut App) {
+    // The optional selected application parameter remains valid in ordinary
+    // feature-enabled builds, where no SelectedGame is installed.
+    #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+    app.add_message::<crate::server::live::gameplay::Decoded>();
+    app.init_resource::<super::peer_timing::PeerTiming>()
+        .add_systems(
+            PreUpdate,
+            super::peer_timing::capture
+                .after(lightyear::prelude::ConnectionSystems::Receive)
+                .before(versions),
+        );
     app.init_resource::<Edges>()
         .add_systems(
             FixedUpdate,
@@ -77,6 +90,7 @@ fn versions(
     mut commands: Commands,
     links: Query<(&RemoteId, &TokenUserData), (With<Connected>, With<ClientOf>)>,
     expected: Res<ProjectVersion>,
+    associations: Res<super::protocol_diagnostics::IssuedAttempts>,
     mut received: MessageReader<ReceivedVersion>,
     mut facts: MessageWriter<AuthorityFact>,
     mut authority: ResMut<Authority>,
@@ -90,8 +104,11 @@ fn versions(
             continue;
         };
         let mut authentication = Admission::default();
-        let approval = authentication
+        let authenticated = authentication
             .admit(attempt, &data.0)
+            .map_err(|_| Refusal::Authentication);
+        let approval = authenticated
+            .as_ref()
             .map_err(|_| Refusal::Authentication)
             .and_then(|_| {
                 if expected.schema != claim.schema {
@@ -107,6 +124,33 @@ fn versions(
                 commands.entity(claim.peer).insert(approval);
             }
             _ => {
+                let pre_join = !edges.attempted.contains(&claim.peer)
+                    && authority.identity(claim.peer).is_none();
+                if authority.tick > 0
+                    && super::protocol_diagnostics::observed_mismatch(
+                        authenticated.is_ok(),
+                        pre_join,
+                        expected.schema,
+                        claim.schema,
+                        expected.digest,
+                        claim.digest,
+                    )
+                {
+                    if let Some(id) = authenticated
+                        .as_ref()
+                        .ok()
+                        .and_then(|identity| associations.refuse(attempt, identity.player))
+                    {
+                        if let Some(fact) = AuthorityFact::protocol_refused(
+                            authority.tick,
+                            &id,
+                            expected.digest,
+                            claim.digest,
+                        ) {
+                            facts.write(fact);
+                        }
+                    }
+                }
                 if let Some(id) = authority.identity(claim.peer) {
                     authority.disconnect(claim.peer);
                     retirement(
@@ -115,6 +159,8 @@ fn versions(
                         id,
                         authority.tick,
                         PeerRetirementReason::Unknown,
+                        None,
+                        None,
                     );
                 }
                 edges.baselines.remove(&claim.peer);
@@ -144,6 +190,9 @@ fn stop(edges: &mut Edges, authority: &mut Authority, next: &mut NextState<Sessi
 // Authentication and retirement precede queue collection even during catch-up.
 fn collect(
     local: Option<Res<super::controls::LocalControls>>,
+    mut peer_timing: ResMut<super::peer_timing::PeerTiming>,
+    native_servers: Query<(Entity, &lightyear::prelude::server::NetcodeServer)>,
+    native_real: Res<Time<Real>>,
     mut commands: Commands,
     links: Links,
     tick: Res<Tick>,
@@ -152,7 +201,13 @@ fn collect(
     policy: Res<SessionPolicy>,
     mut authority: ResMut<Authority>,
     mut edges: ResMut<Edges>,
-    mut inputs: MessageReader<ReceivedInput>,
+    #[cfg(not(all(debug_assertions, feature = "gameplay-trial")))] mut inputs: MessageReader<
+        ReceivedInput,
+    >,
+    #[cfg(all(debug_assertions, feature = "gameplay-trial"))] (mut inputs, mut gameplay): (
+        MessageReader<ReceivedInput>,
+        crate::server::live::gameplay::GameplayIntake,
+    ),
     mut facts: MessageWriter<AuthorityFact>,
     mut publications: MessageWriter<Publication>,
     mut next: ResMut<NextState<SessionState>>,
@@ -196,6 +251,8 @@ fn collect(
                 id,
                 tick.current(),
                 PeerRetirementReason::Unknown,
+                peer_timing.take(peer, id),
+                None,
             );
         }
         edges.baselines.remove(&peer);
@@ -241,14 +298,28 @@ fn collect(
                 .map(|(peer, state)| (*peer, state.id))
                 .collect();
             if let Ok(id) = authority.admit(peer, client_id, &data.0) {
+                let mut native_join = None;
                 for (old, old_id) in previous {
                     if authority.identity(old).is_none() {
+                        let join = super::peer_timing::NativeJoin {
+                            old_peer: old.to_bits(),
+                            old_epoch: old_id.generation,
+                            new_peer: peer.to_bits(),
+                            new_epoch: id.generation,
+                            player: id.player,
+                        };
+                        let native = (old_id.player == id.player)
+                            .then(|| peer_timing.direct(&native_servers, &native_real, old))
+                            .flatten();
+                        native_join = native.map(|_| join);
                         retirement(
                             &mut facts,
                             old,
                             old_id,
                             tick.current(),
                             PeerRetirementReason::Replacement,
+                            None,
+                            native.map(|reading| (reading, join)),
                         );
                         edges.baselines.remove(&old);
                         if let Ok(mut entity) = commands.get_entity(old) {
@@ -256,16 +327,28 @@ fn collect(
                         }
                     }
                 }
+                #[cfg(all(windows, debug_assertions))]
+                if let Some(fact) =
+                    authority.contact_denial_slot_fact(peer, tick.current(), remote.0)
+                {
+                    facts.write(fact);
+                }
                 commands.entity(peer).insert(Audience {
                     epoch: id.generation,
                 });
-                facts.write(AuthorityFact::peer_activated(
-                    peer,
-                    id.generation,
-                    id.player,
-                    tick.current(),
-                    Instant::now(),
-                ));
+                facts.write(
+                    AuthorityFact::peer_activated(
+                        peer,
+                        id.generation,
+                        id.player,
+                        tick.current(),
+                        Instant::now(),
+                    )
+                    .with_native_activation(
+                        peer_timing.direct(&native_servers, &native_real, peer),
+                        native_join,
+                    ),
+                );
             }
         }
     }
@@ -283,21 +366,132 @@ fn collect(
         inputs.clear();
         return;
     }
-    for received in inputs.read().take(INPUTS_PER_TICK) {
+    // Keep each owned selected call alongside its exact ordinary value. No
+    // equality lookup, second reader, or reconstruction from nearby callbacks.
+    #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+    let mut selected = gameplay.begin(&tick, authority.tick, &mut facts, |decoded| {
+        let (peer, _, _) = decoded.ordinary();
+        authority.identity(peer).map(|id| id.player)
+    });
+    #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+    let mut calls = Vec::new();
+    #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+    let received_batch: Vec<(
+        ReceivedInput,
+        Option<crate::server::live::trial_application::GameplayCall>,
+    )> = if let Some(game) = selected.as_deref_mut() {
+        for _ in 0..INPUTS_PER_TICK {
+            let Some(call) = game.pop() else { break };
+            calls.push((call.ordinary(), Some(call)));
+        }
+        calls
+    } else {
+        inputs
+            .read()
+            .take(INPUTS_PER_TICK)
+            .map(|value| {
+                (
+                    ReceivedInput {
+                        peer: value.peer,
+                        input: value.input,
+                        reliable: value.reliable,
+                    },
+                    None,
+                )
+            })
+            .collect()
+    };
+    #[cfg(not(all(debug_assertions, feature = "gameplay-trial")))]
+    let received_batch = inputs.read().take(INPUTS_PER_TICK).copied();
+    for received in received_batch {
+        #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+        let (received, mut call) = received;
         if links.get(received.peer).is_err() {
             continue;
         }
-        let input = if authority
-            .identity(received.peer)
-            .is_some_and(|id| authority.owner == Some(id.player))
-        {
+        let identity = authority.identity(received.peer);
+        let raw_source = identity.and_then(|id| {
+            let ordinal = edges.collect_ordinal.checked_add(1)?;
+            edges.collect_ordinal = ordinal;
+            Some(super::provenance::CollectedInput {
+                collect_ordinal: ordinal,
+                peer: received.peer,
+                player: id.player,
+                epoch: received.input.epoch,
+                input_sequence: received.input.sequence,
+                target_tick: received.input.target_tick,
+                collected_tick: tick.current(),
+                action: received.input.action,
+            })
+        });
+        if identity.is_some() {
+            #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+            let paired = selected
+                .as_deref_mut()
+                .zip(call.as_ref())
+                .map(|(game, call)| game.collected(call, tick.current(), raw_source));
+            #[cfg(not(all(debug_assertions, feature = "gameplay-trial")))]
+            let paired: Option<AuthorityFact> = None;
+            facts.write(paired.unwrap_or(AuthorityFact::HostInputCollected {
+                source: raw_source,
+                peer: received.peer,
+                epoch: received.input.epoch,
+                input_sequence: received.input.sequence,
+                target_tick: received.input.target_tick,
+                collected_tick: tick.current(),
+            }));
+        }
+        let input = if identity.is_some_and(|id| authority.owner == Some(id.player)) {
             local.as_ref().map_or(received.input, |local| {
                 local.input_fixture(received.input, tick.current())
             })
         } else {
             received.input
         };
-        let admitted = authority.enqueue(received.peer, input, received.reliable);
+        let source = (input == received.input).then_some(raw_source).flatten();
+        #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+        let mut coalesced = false;
+        #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+        let admitted = if input == received.input {
+            authority
+                .enqueue_with_origin(received.peer, input, received.reliable, source, &mut call)
+                .map(|queued| {
+                    coalesced = !queued;
+                })
+        } else {
+            authority.enqueue_observed(received.peer, input, received.reliable, source)
+        };
+        #[cfg(not(all(debug_assertions, feature = "gameplay-trial")))]
+        let admitted = authority.enqueue_observed(received.peer, input, received.reliable, source);
+        #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+        if coalesced && let Some((game, original)) = selected.as_deref_mut().zip(call.take()) {
+            game.observe_settled(
+                original.into_settlement_origin(),
+                tick.current(),
+                crate::server::live::trial_application::SettledOutcome::Coalesced,
+                None,
+                |fact| {
+                    facts.write(fact);
+                },
+            );
+        }
+        // Only this genuine refusal is known here. Queue admission is not a
+        // successful selection/coalescing result and cannot be reported as one.
+        #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+        if input == received.input
+            && admitted.is_err()
+            && let Some((game, call)) = selected.as_deref_mut().zip(call.as_ref())
+        {
+            game.disposition(
+                call,
+                tick.current(),
+                crate::shared::trial::trial_ledger::Outcome::Refused,
+                None,
+                |fact| {
+                    facts.write(fact);
+                },
+            );
+        }
         if input != received.input {
             eprintln!(
                 "host_validator_fixture control=expired-generation tick={} target={} sequence={} refusal={:?}",
@@ -331,6 +525,9 @@ fn collect(
     match authority.collect(tick.current()) {
         Ok(settled) => edges.settled = settled,
         Err(_) => stop(&mut edges, &mut authority, &mut next),
+    }
+    for applied in authority.drain_applied_takes() {
+        facts.write(AuthorityFact::OwnershipApplied(applied));
     }
     if authority.policy.0 & 4 == 0 {
         edges.contacts.clear();
@@ -400,7 +597,13 @@ fn prepare(
 }
 
 fn decide(
+    #[cfg(all(debug_assertions, feature = "gameplay-trial"))] mut selected_game: Option<
+        ResMut<crate::server::live::gameplay::SelectedGame>,
+    >,
     local: Option<Res<super::controls::LocalControls>>,
+    mut peer_timing: ResMut<super::peer_timing::PeerTiming>,
+    native_servers: Query<(Entity, &lightyear::prelude::server::NetcodeServer)>,
+    native_real: Res<Time<Real>>,
     links: Links,
     worker: Res<Worker>,
     tick: Res<Tick>,
@@ -409,6 +612,7 @@ fn decide(
     mut edges: ResMut<Edges>,
     mut results: MessageReader<WorkerResult>,
     mut effects: MessageWriter<AcceptedMotion>,
+    mut facts: MessageWriter<AuthorityFact>,
     mut publications: MessageWriter<Publication>,
     mut next: ResMut<NextState<SessionState>>,
 ) {
@@ -473,19 +677,39 @@ fn decide(
                     }
                     request_id = commit.request;
                     refusal = None;
-                    effects.write(AcceptedMotion {
-                        tick: commit.tick,
-                        request_id: commit.request,
-                        direction: match commit.direction {
-                            -1 => Direction::Left,
-                            0 => Direction::Stationary,
-                            1 => Direction::Right,
-                            _ => unreachable!("validated direction"),
-                        },
-                    });
-                    if commit.contact_ack {
-                        edges.cue = edges.contacts.pop_front();
+                    let direction = match commit.direction {
+                        -1 => Direction::Left,
+                        0 => Direction::Stationary,
+                        1 => Direction::Right,
+                        _ => unreachable!("validated direction"),
+                    };
+                    if commit.direction != 0 {
+                        effects.write(AcceptedMotion {
+                            source: authority.take_applied_motion_source(&commit),
+                            tick: commit.tick,
+                            request_id: commit.request,
+                            direction,
+                        });
                     }
+                    let acknowledgement = if commit.contact_ack {
+                        edges.cue = edges.contacts.pop_front();
+                        ReplyContact::Acknowledged(edges.cue.map(|(begin_tick, cue_id)| {
+                            AcknowledgedContact {
+                                body_id: BODY_ID,
+                                begin_tick,
+                                cue_id,
+                            }
+                        }))
+                    } else {
+                        ReplyContact::None
+                    };
+                    facts.write(AuthorityFact::validated_worker_reply(
+                        commit.tick,
+                        commit.request,
+                        incarnation,
+                        direction,
+                        acknowledgement,
+                    ));
                 }
                 Err(reason) => {
                     refusal = Some(reason);
@@ -520,7 +744,7 @@ fn decide(
     }
     // A missed result closes this request only. No cached movement is repeated.
     authority.pending = None;
-    for settled in &edges.settled {
+    for settled in &mut edges.settled {
         let Some(id) = authority.identity(settled.peer) else {
             continue;
         };
@@ -539,6 +763,26 @@ fn decide(
                 refusal
             }
         });
+        #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+        if let Some(game) = selected_game.as_deref_mut() {
+            use crate::server::live::trial_application::{SettledOutcome, SettlementOrigin};
+            game.observe_settled(
+                settled
+                    .origin
+                    .take()
+                    .unwrap_or_else(SettlementOrigin::unavailable),
+                tick.current(),
+                if reason.is_some() {
+                    SettledOutcome::Refused
+                } else {
+                    SettledOutcome::Selected
+                },
+                None,
+                |fact| {
+                    facts.write(fact);
+                },
+            );
+        }
         publications.write(Publication::Outcome(PublishOutcome {
             peer: settled.peer,
             outcome: InputOutcome {
@@ -561,6 +805,7 @@ fn publish(
     tick: Res<Tick>,
     links: Links,
     authority: Res<Authority>,
+    presentation: Option<Res<super::presentation::ViewerPresentation>>,
     mut edges: ResMut<Edges>,
     mut samples: MessageReader<LaneSample>,
     mut publications: MessageWriter<Publication>,
@@ -603,25 +848,32 @@ fn publish(
             continue;
         }
         let baseline = *edges.baselines.entry(peer).or_insert(sample.tick);
-        // The one public lane is visible to every currently admitted session peer.
-        // Guest read grants do not grant client authority or hide the shared scene.
+        // Project only the explicitly bound game viewer, after existing audience checks.
         publications.write(Publication::State(PublishState {
             peer,
             epoch: admitted.id.generation,
-            state: canonical,
+            state: super::presentation::project_state(
+                presentation.as_deref(),
+                admitted.id.player,
+                canonical,
+            ),
         }));
         if authority.policy.0 & 4 != 0
             && let Some((origin, id)) = edges.cue
             && origin > baseline
         {
-            publications.write(Publication::Cue(PublishCue {
-                peer,
-                cue: ContactCue {
-                    epoch: admitted.id.generation,
-                    tick: sample.tick,
-                    id,
-                },
-            }));
+            let current = ContactCue {
+                epoch: admitted.id.generation,
+                tick: sample.tick,
+                id,
+            };
+            if let Some(cue) = super::presentation::project_cue(
+                presentation.as_deref(),
+                admitted.id.player,
+                Some(current),
+            ) {
+                publications.write(Publication::Cue(PublishCue { peer, cue }));
+            }
         }
     }
     if sample.began && authority.policy.0 & 4 != 0 {
@@ -648,21 +900,35 @@ fn retirement(
     id: Admitted,
     tick: u64,
     reason: PeerRetirementReason,
+    native_timeout: Option<super::peer_timing::TimeoutProof>,
+    native_rejoin: Option<(
+        super::peer_timing::NativeReading,
+        super::peer_timing::NativeJoin,
+    )>,
 ) {
-    facts.write(AuthorityFact::peer_retired(
+    let observed_timeout = native_timeout.filter(|_| reason == PeerRetirementReason::Unknown);
+    let reason = if observed_timeout.is_some() {
+        PeerRetirementReason::Timeout
+    } else {
+        reason
+    };
+    let fact = AuthorityFact::peer_retired(
         PeerRetirement {
             tick,
             peer,
             epoch: id.generation,
             player: id.player,
             reason,
-            timeout_seconds: crate::shared::networking::connection::CONNECTION_TIMEOUT_SECONDS
-                as u32,
-            idle_milliseconds: None,
+            timeout_seconds: observed_timeout.map_or(
+                crate::shared::networking::connection::CONNECTION_TIMEOUT_SECONDS as u32,
+                |proof| proof.timeout_seconds,
+            ),
+            idle_milliseconds: observed_timeout.and_then(|proof| proof.idle_milliseconds),
         },
         Instant::now(),
         None,
-    ));
+    );
+    facts.write(fact.with_native_retirement(native_rejoin));
 }
 
 fn retire(
@@ -681,6 +947,8 @@ fn retire(
                 id,
                 authority.tick,
                 PeerRetirementReason::Unknown,
+                None,
+                None,
             );
         }
         if let Ok(mut entity) = commands.get_entity(peer) {

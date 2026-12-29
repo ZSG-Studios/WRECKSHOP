@@ -68,12 +68,16 @@ pub(super) fn install(app: &mut App) {
     #[cfg(feature = "server")]
     app.add_systems(
         PreUpdate,
-        (receive_versions, receive_inputs).in_set(NetworkSet::Receive),
+        (
+            receive_versions,
+            receive_inputs::<InputIntent, super::ReceivedInput>,
+        )
+            .in_set(NetworkSet::Receive),
     );
 }
 
 #[cfg(feature = "server")]
-fn receive_versions(
+pub(super) fn receive_versions(
     mut links: Query<
         (Entity, &mut MessageReceiver<Announcement>),
         (With<Connected>, With<ClientOf>),
@@ -107,22 +111,29 @@ fn announce_version(
 }
 
 #[cfg(feature = "server")]
-fn receive_inputs(
-    mut links: Query<
-        (Entity, &mut MessageReceiver<InputIntent>),
-        (With<Connected>, With<ClientOf>),
-    >,
-    mut received: MessageWriter<super::ReceivedInput>,
+impl From<(Entity, InputIntent, bool)> for super::ReceivedInput {
+    fn from((peer, input, reliable): (Entity, InputIntent, bool)) -> Self {
+        Self {
+            peer,
+            input,
+            reliable,
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+pub(super) fn receive_inputs<
+    M: Send + Sync + 'static,
+    R: bevy::prelude::Message + From<(Entity, M, bool)>,
+>(
+    mut links: Query<(Entity, &mut MessageReceiver<M>), (With<Connected>, With<ClientOf>)>,
+    mut received: MessageWriter<R>,
 ) {
     for (peer, mut receiver) in &mut links {
         for packet in receiver.receive_with_tick() {
             let reliable = packet.channel_kind == ChannelKind::of::<Control>();
             if reliable || packet.channel_kind == ChannelKind::of::<Motion>() {
-                received.write(super::ReceivedInput {
-                    peer,
-                    input: packet.data,
-                    reliable,
-                });
+                received.write(R::from((peer, packet.data, reliable)));
             }
         }
     }

@@ -50,6 +50,7 @@ receipt and each role image against its build evidence.
    ```powershell
    & $X "--pins-file=$pins" "--connection-hooks=$hooks" live-session $scenario
    & $X --mode=EarlyMovement "--pins-file=$pins" "--connection-hooks=$hooks" live-session $scenario
+   & $X --mode=LaneLimit "--pins-file=$pins" "--connection-hooks=$hooks" live-session $scenario
    & $X --mode=RejoinVariant "--variant=$variant" "--variant-registry-file=$registry" "--variant-registry-sha256=$registrySha" "--pins-file=$pins" "--connection-hooks=$hooks" live-session $scenario
    ```
 
@@ -70,6 +71,13 @@ so retain the review and launch manifest digests separately.
   and the A script ends at exit. B, A and Host stop cleanly in that order.
   Its receipt uses `evidenceLayer=early-movement-diagnostic` and
   `liveAcceptance=partial`.
+- **LaneLimit** runs the first-playable scenario with a separate boundary
+  plan. A takes control before passive B joins. The mode collects six
+  checkpoints covering the clamp at each end of the lane, a stationary
+  outward input, and an inward recovery. Leave qualification, frame
+  control, and update-timing opt-ins unset. Use reviewed pins containing
+  `LaneLimitPlannerSha256` and `LaneLimitAdapterSha256`. The receipt uses
+  `evidenceLayer=lane-limit-collection` and awaits an independent verdict.
 - **RejoinVariant** collects one proof per fresh host and worker. The run
   records bind the digest of `rejoin-collection.json` alongside the
   materialized plan and registry. The receipt uses

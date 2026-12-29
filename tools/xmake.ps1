@@ -101,7 +101,12 @@ if ($null -ne $validationSlot) {
     # Includes archive bootstrap: tar/curl/Xmake/pwsh inherit selected process temp and paths.
     . "$PSScriptRoot/windows/validation-lifecycle.ps1"
     Invoke-SlotConsumer $root $validationSlot $env:WRECKSHOP_VALIDATION_JOB {
-        Invoke-InWorkspace -ToolBootstrap $runXmake
+        if ($taskArgs.Count -eq 2 -and $taskArgs[0] -ceq '--offline' -and $taskArgs[1] -cin @('test-live-variants','test-live-fixtures')) {
+            . "$PSScriptRoot/tests/multiplayer/fixture-slot.ps1"
+            Invoke-FixtureSlot $taskArgs[1] $runXmake
+        } else {
+            Invoke-InWorkspace -ToolBootstrap $runXmake
+        }
     } -Last:([bool]$lastCount)
 } else {
     & $runXmake

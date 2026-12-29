@@ -8,6 +8,17 @@ versions, bit masks, buffers and calls into the host. Every language gets
 the same operations and outcomes for each supported context through one
 versioned C ABI.
 
+The first milestone after Stage 1 **COMPLETE** is
+[SDK-FOUNDATION](sdk-tests.md#sdk-foundation). Before adding Stage 2
+features, use [the movement exercise](creator-api.md#start-with-movement)
+to separate the creator's typed gameplay rule from the existing
+[v2 exchange](runtime.md#keep-the-existing-movement-abi). Preserve the
+reference packages, wire layout, checks and reply semantics. No new host
+operation is needed. SDK tooling owns bridge exports, serialization, build
+and packaging. Let creators inspect their inputs and results by field name
+without reading the transport record. Keep the ABI reference available
+for maintainers. The later hinge example illustrates a proposed API.
+
 ## Authoring and gameplay operations
 
 Creators target WRECKSHOP. Every creator-written editor or development
@@ -17,6 +28,11 @@ share the gameplay ABI's exchange, value types, errors and version rules.
 Give each operation a stable ID and declared context. Generate distinct
 editor and gameplay modules, completions and reference pages from those
 definitions in all nine languages. Keep editor imports out of game builds.
+
+Panel descriptions and events use WRECKSHOP control IDs, typed values and
+action names. Bevy entities, Feathers widget types, native window handles
+and reflection objects stay inside the Rust editor. Changing the native
+widget for a field must preserve its public value, units and event contract.
 
 Most non-basic WRECKSHOP tools ship as separately toggleable Wasm extensions
 using the same public authoring operations as community tools. Bundling a
@@ -110,6 +126,39 @@ shared memory. Follow [service dispatch rules](service-boundary.md#admission-and
    older supported guests unchanged. Publish migration examples and the
    supported range. An unavailable operation cannot silently succeed.
 
+### Changing a field or function
+
+Use one source of truth for a public member. Define each function's
+arguments, returns, events and public fields in its owning feature or
+publisher contract. Keep private variables and gameplay implementation in
+the addon. No other language needs to mirror a creator's local variables.
+
+| Change | Edit once | Verify |
+| --- | --- | --- |
+| Add an optional field | Declare its type, units, presence rule, default and supported version. | Old callers keep the same result. New callers can distinguish absence from an explicit value where required. |
+| Add a function | Assign a stable operation ID, declare its inputs, result, errors, permitted contexts and availability. Implement the behavior once in its provider. | Every binding calls the same operation. Unsupported providers report it unavailable. |
+| Correct shared behavior | Fix the owning service or Wasm provider and add a regression case. | Existing callers observe the fix without hand edits to their bindings. |
+| Correct one language | Fix its generator module or runtime adapter. | Reproduce the fault in that language and check that the other eight public surfaces stay unchanged. |
+| Rename or change meaning | Preserve supported names through a documented deprecation period or publish a breaking version with migration examples. | Detect changes in units, defaults, parameter order and error meanings even if the bytes still match. Never reuse a retired ID. |
+
+Keep one Rust generator with a shared parser, validator and normalized
+contract model. Separate language emitters handle spelling, reserved words,
+types and error conventions. Resolve common types through explicit imports.
+Reject cycles and name collisions after language-specific conversion. Report
+the feature, member, source location, affected language and suggested fix.
+
+Use the same generator from Cargo and Xmake. Track dependencies from each
+source definition and generator module to its consumers. Rebuild only affected
+outputs during development. A shared type change includes all importing
+features. A common generator change includes every target. If dependencies
+are uncertain, regenerate the whole SDK. Compare each language's public
+surface to the last accepted contract and list additions, removals and
+compatibility changes before packaging. Publish only a complete, verified
+set. A failed run leaves the previous usable set intact.
+
+Use the [change tests](sdk-tests.md#binding-changes) for the first general
+exchange and every subsequent public change.
+
 ## Symbol names
 
 Every public symbol uses the `wreck_` prefix ([D-15](decisions.md)).
@@ -136,7 +185,7 @@ remains the name of the old project.
 carry a hinge read or a motor request. Build the first general exchange
 before the stage 2 C++, C# and Luau trials. Engine supplies the worker,
 Testing & Validation writes the vectors and Daybreak reviews the validation.
-Start after N0-REG and the [symbol change](#symbol-names), with the [live worker exchange](runtime.md#live-worker-exchange)
+Start after [SDK-FOUNDATION](sdk-tests.md#sdk-foundation), N0-REG and the [symbol change](#symbol-names), with the [live worker exchange](runtime.md#live-worker-exchange)
 from stage 1. Call it exchange 1.0. Its version is separate from movement v2.
 
 **Definitions and generator**
@@ -337,6 +386,19 @@ commit never reverses the effect. Undoing it takes a new authorized request.
   claim zero-copy or allocation-free behavior without measurements.
 
 ## Binding acceptance
+
+Review the [creator's first addon](creator-api.md#first-addon) alongside
+each binding. Generate language-native names, typed events, units, completion
+hints, examples and error guidance from the shared definitions. Use a
+language's normal modules, functions and error conventions, including plain
+typed functions in C. Keep bridge exports, wire structs, offsets, buffer
+allocation for transport and version negotiation inside the SDK. Never
+require hand edits to generated files. No shortcut may change authority,
+default grants, error semantics or the number of effects.
+
+Each new operation ships with a minimal editable example and a failing
+example that explains how to recover. Check the public signature, help and
+observable result together under [creator usability](sdk-tests.md#creator-usability).
 
 These checks extend [the WRECKSHOP boundary tests](acceptance.md#wasm-gameplay-boundary).
 They are design requirements. The [current worker](../../game/runtime/addon-worker/src/check.rs)

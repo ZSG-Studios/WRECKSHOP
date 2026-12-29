@@ -19,6 +19,9 @@ pub(super) fn header(output: &mut impl Write, identity: CaptureIdentity) -> io::
 
 pub(super) fn sample(output: &mut impl Write, record: &Record) -> io::Result<()> {
     let kind = match &record.sample {
+        Sample::D29ScriptLoaded { .. } => "gameScriptLoaded",
+        Sample::GamePeerConnected { .. } => "gamePeerConnected",
+        Sample::GamePeerAmbiguous => "gamePeerAmbiguous",
         Sample::Tick(_) => "tick",
         Sample::Frame(_) => "frame",
         Sample::Link(_) => "link",
@@ -29,7 +32,29 @@ pub(super) fn sample(output: &mut impl Write, record: &Record) -> io::Result<()>
         record.sequence,
         record.elapsed.as_nanos(),
     )?;
+    #[cfg(all(windows, debug_assertions))]
+    if let Some(at) = record.h11_qpc {
+        write!(output, ",\"h11Qpc\":{at}")?;
+    }
     match &record.sample {
+        Sample::GamePeerConnected {
+            local_entity,
+            local_id,
+        } => write!(
+            output,
+            ",\"localEntity\":{local_entity},\"localId\":{local_id}"
+        )?,
+        Sample::D29ScriptLoaded {
+            host_process,
+            sha256,
+        } => {
+            write!(output, ",\"hostProcess\":{host_process},\"sha256\":\"")?;
+            for byte in sha256 {
+                write!(output, "{byte:02X}")?;
+            }
+            write!(output, "\"")?;
+        }
+        Sample::GamePeerAmbiguous => {}
         Sample::Tick(tick) => write_tick(output, tick)?,
         Sample::Frame(frame) => write_frame(output, frame)?,
         Sample::Link(link) => write_link(output, link)?,
@@ -150,4 +175,70 @@ pub(super) fn end(output: &mut impl Write, attempted: u64, written: u64) -> io::
         "{{\"kind\":\"end\",\"attempted\":{attempted},\"written\":{written},\"droppedRecords\":{}}}",
         attempted - written,
     )
+}
+
+#[cfg(test)]
+mod peer_wire_tests {
+    use super::*;
+    #[test]
+    fn committed_game_peer_row_preserves_full_width_identity() {
+        let record = Record {
+            #[cfg(all(windows, debug_assertions))]
+            h11_qpc: None,
+            sequence: 1,
+            elapsed: Duration::ZERO,
+            sample: Sample::GamePeerConnected {
+                local_entity: u64::MAX,
+                local_id: u64::MAX,
+            },
+        };
+        let mut out = Vec::new();
+        sample(&mut out, &record).unwrap();
+        assert_eq!(
+            String::from_utf8(out).unwrap(),
+            "{\"kind\":\"gamePeerConnected\",\"sequence\":1,\"elapsedNs\":0,\"localEntity\":18446744073709551615,\"localId\":18446744073709551615}\n"
+        );
+    }
+    #[test]
+    fn ambiguous_game_peer_row_contains_no_inferred_identity() {
+        let record = Record {
+            #[cfg(all(windows, debug_assertions))]
+            h11_qpc: None,
+            sequence: 2,
+            elapsed: Duration::ZERO,
+            sample: Sample::GamePeerAmbiguous,
+        };
+        let mut out = Vec::new();
+        sample(&mut out, &record).unwrap();
+        assert_eq!(
+            String::from_utf8(out).unwrap(),
+            "{\"kind\":\"gamePeerAmbiguous\",\"sequence\":2,\"elapsedNs\":0}\n"
+        );
+    }
+}
+
+#[cfg(all(test, windows, debug_assertions))]
+mod script_load_wire_tests {
+    use super::*;
+    #[test]
+    fn original_script_row_retains_host_digest_and_record_sequence() {
+        let record = Record {
+            h11_qpc: None,
+            sequence: 9,
+            elapsed: Duration::ZERO,
+            sample: Sample::D29ScriptLoaded {
+                host_process: u64::MAX,
+                sha256: [1; 32],
+            },
+        };
+        let mut output = Vec::new();
+        sample(&mut output, &record).unwrap();
+        assert_eq!(
+            String::from_utf8(output).unwrap(),
+            format!(
+                "{{\"kind\":\"gameScriptLoaded\",\"sequence\":9,\"elapsedNs\":0,\"hostProcess\":18446744073709551615,\"sha256\":\"{}\"}}\n",
+                "01".repeat(32)
+            )
+        );
+    }
 }

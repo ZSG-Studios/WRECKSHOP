@@ -13,6 +13,95 @@ The additional packages, suite discovery, live harness and checks below are
 proposed. Keep the [movement v2 exchange](runtime.md#keep-the-existing-movement-abi),
 records and existing packages unchanged.
 
+## SDK foundation
+
+After MAIN records Stage 1 as **COMPLETE**, require **SDK-FOUNDATION**
+before Stage 2 feature work. On Windows x64, test the existing movement v2
+contract through the [addon builder and isolated worker](../wasm.md).
+Keep all nine original fixtures as unchanged conformance references.
+Reuse their toolchains, adapters and expected cases. No new gameplay
+operation, protocol migration, installed SDK or editor is required.
+
+1. Freeze one starter case per [language](../../sdk/languages/README.md).
+   Each starter opens on an editable, idiomatic movement handler with
+   named inputs, units and results. The SDK supplies the bridge and build
+   wiring. Keep the rule in the creator's language. Do not expose buffer
+   offsets, export functions or runtime setup as tutorial steps.
+2. Have a reviewer new to the starter build and run it using the documented
+   Xmake path. Build the starter separately from its reference. Record
+   the edited source and loaded module or payload identities so a cached
+   reference cannot stand in for the creator's code.
+3. Check the real worker reply against independent expectations. Starting
+   at four steps and one hit, a contact gives five steps and two hits.
+   From the same starting state without contact, expect five steps and one
+   hit. In a disposable copy, omit the hit increment. Require the contact
+   check to catch that specific error. Use the diagnostic to fix the rule,
+   rebuild and pass both cases. Preserve the original failure.
+4. Apply the [review criteria](#creator-usability) below. Record a separate
+   result for each language and require all nine before closing the checkpoint.
+   This establishes an editable worker example only. Keep live multiplayer,
+   new operations and installed tooling on their own acceptance paths.
+
+## Binding changes
+
+At the [first general exchange](abi.md#first-public-exchange), prove the
+[change workflow](abi.md#changing-a-field-or-function) on a disposable test
+contract. Keep the fixed movement v2 fixtures unchanged. Use these controls
+as the affected SDK features land. Require all nine before N2 closes.
+
+1. Freeze the expected signatures and outcomes independently. Add an
+   optional field and a function in one feature. Implement the function
+   once. Regenerate the host records, bindings, completions, docs and
+   examples. Compile and run a caller in each language. Check omitted and
+   explicit values, an unavailable function and a real successful call.
+2. Change a shared type used by two features. Verify both update while an
+   unrelated feature stays unchanged. Fix a single emitter and require the
+   other eight outputs to remain identical for unchanged inputs. Compare
+   incremental results with clean generation. A second unchanged run must
+   produce no output changes.
+3. Leave one stale binding in the candidate, then try a removed argument,
+   a changed unit without a version change and a name collision. Run each
+   fault separately. Require a precise diagnostic and block packaging.
+   Check that the last accepted SDK still builds the original caller.
+4. Repair the source definition or emitter and repeat the affected cases.
+   Verify supported old callers and the new examples against the same
+   provider. Keep installed and prior-release checks at their existing gates.
+
+## Creator usability
+
+Use the [first addon](creator-api.md#first-addon) as the beginner path.
+Test Infrastructure owns the case list. Language owners provide runnable
+examples. A reviewer familiar with the language but new to the example
+performs the task using only the published starter, help and diagnostics.
+
+1. At N2, start from a clean staged SDK in each of the nine languages.
+   Read a value, make one authorized change and handle one refusal using
+   the public binding. Run through the ordinary loader. Check the effect
+   independently. Keep unavailable later features out of this prerequisite.
+2. As each starter task becomes available, register one case per language
+   before discovery. At TOOL-01 require all four tasks in all nine languages
+   on the clean installed SDK. Verify creation and rerun from both CLI and
+   editor, including a fresh project with optional extensions disabled.
+   Change an asset, label or position and check the new result to rule out
+   a canned demonstration. Reuse the normal operation tests for host evidence.
+3. Break an asset reference and try a change without its required grant.
+   Verify the error names the operation, affected asset or permission,
+   creator file and location where available, and a corrective action.
+   Fix the reference or use an authorized configuration and rerun. Check
+   for no effect on failure and one effect on success.
+4. Record the editable source diff, steps, time to first visible effect,
+   help needed and any confusing diagnostics by language. Review each
+   ordinary handler for a few readable statements. Count required setup
+   and callbacks separately so hidden boilerplate is visible. Never trade
+   clarity or error handling for a line count.
+
+Fail the affected case if the reviewer needs private documentation, manual
+bridge wiring, edits to generated files, another language, author coaching
+or an unexplained workaround. A missing example, silent failure, mismatched
+help or incorrect effect also fails. Fix the binding, template or guidance
+and repeat the failed task from a clean project. Record staged and installed
+results separately. Low-level movement fixtures alone earn no usability pass.
+
 ## Define the expected tests first
 
 For N0-REG, freeze a reviewed inventory before running discovery. Testing &
@@ -61,7 +150,10 @@ workstations with the ordinary editor host and public bindings.
    matching radians and a new revision. Undo to 30°, cancel a drag, then
    save a 60° edit. Run an import action and check its typed result.
 3. **Independent editor check.** Drive the command, focus and drag through
-   real UI input. Compare the displayed handle, saved field (π/3 radians),
+   real UI input. Redock the Feathers panel, resize the Bevy viewport and
+   edit the field by keyboard. Verify one edit per commit and no camera motion
+   while typing. Undo, refocus the scene and pick the same hinge at its new
+   screen position. Compare the displayed handle, saved field (π/3 radians),
    undo history and imported asset with independent expectations. A false
    guest pass after omitting the edit must fail the external comparison.
    Repeat with a representative bundled Wasm tool using the same public
@@ -280,6 +372,8 @@ by a passing child, retry or aggregate percentage.
 Follow [delivery order](delivery.md#qualification-order). After N0-REG,
 run the [stage 0 controls](runtime.md#before-the-first-session), including
 the Rust scalar subset of 0B-REF. Run live Rust movement in stage 1.
+After Stage 1 acceptance, verify the [SDK foundation](#sdk-foundation)
+before building Stage 2 features.
 Complete 0B-REF and N1 before closing N2 across all nine languages
 in stage 3. Carry
 R2–R4, 0B-LAB and 0B-CS evidence separately. Track all 99 C01–C11 language

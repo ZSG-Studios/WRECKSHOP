@@ -42,7 +42,7 @@
     # {ManagedNamespace} come from Names.
     Anchors = @(
         @{ What = 'startup path S1, windowed wreckshop'; File = 'game/main.rs'; Text = 'Launch::Local => { runtime::selection::resolve("blank")?; client::run_blank() }' }
-        @{ What = 'client presentation'; File = 'game/client/mod.rs'; Text = 'app.add_plugins((platform_services, rendering::presentation, networking::register,));' }
+        @{ What = 'client presentation'; File = 'game/client/mod.rs'; Text = 'let presentation: fn(&mut App) = if frame_control { rendering::frame_control_presentation } else { rendering::presentation }; let mut app = App::new(); app.add_plugins((platform_services, presentation, networking::register));' }
         @{ What = 'client event loop'; File = 'game/client/mod.rs'; Text = 'crate::app_result(app.run(), "the game")' }
         @{ What = 'startup path S2, --catalog'; File = 'game/runtime/launch/mod.rs'; Text = '(Some("--catalog"), []) => Ok(Self::Catalog(None)),' }
         @{ What = 'startup path S4, --startup'; File = 'game/runtime/launch/mod.rs'; Text = '(Some("--startup"), [packages, experience]) => Ok(Self::Startup {' }
@@ -147,7 +147,7 @@
         @{ Id = 'D17'; Path = 'tools/tests/consumers-built.ps1'; Disposition = 'keep'; Note = 'R0 checks on built artifacts.' }
         @{ Id = 'D18'; Path = 'README.md'; Disposition = 'rename'; Note = 'Document.' }
         @{ Id = 'D19'; Path = 'AGENTS.md'; Disposition = 'rename'; Note = 'Document.' }
-        @{ Id = 'D20'; Path = 'CLAUDE.md'; Disposition = 'keep'; Note = 'Names the old project.' }
+        @{ Id = 'D20'; Path = 'CLAUDE.md'; Disposition = 'keep'; Note = 'Claude Code entry point imports the shared WRECKSHOP guide.' }
         @{ Id = 'D21'; Path = 'THIRD-PARTY-NOTICES.md'; Disposition = 'keep'; Note = 'Provenance. Wording is with Server.' }
         @{ Id = 'D22'; Path = 'experiences/README.md'; Disposition = 'rename'; Note = 'Document.' }
         @{ Id = 'D23'; Path = 'sdk/README.md'; Disposition = 'rename'; Note = 'Document.' }
@@ -225,6 +225,52 @@
         @{ Id = 'D95'; Path = 'tools/live/session/evidence.ps1'; Disposition = 'keep'; Note = 'Links committed movement to the fresh worker reply after recovery.' }
         @{ Id = 'D96'; Path = 'tools/live/session/protocol-run.ps1'; Disposition = 'keep'; Note = 'Requires an observed movement sample before the second client starts.' }
         @{ Id = 'D97'; Path = 'tools/live/session/protocol.ps1'; Disposition = 'keep'; Note = 'Checks movement project and protocol startup records.' }
+        @{ Id = 'D98'; Path = 'game/client/play/capture.rs'; Disposition = 'keep'; Note = 'Gates frame control on the movement client.' }
+        @{ Id = 'D99'; Path = 'game/server/simulation/mod.rs'; Disposition = 'keep'; Note = 'Selects movement in the simulation fixture.' }
+        @{ Id = 'D100'; Path = 'tools/live/session/lane-limit.ps1'; Disposition = 'keep'; Note = 'Checks the movement multiplayer subject for lane limits.' }
+        @{ Id = 'D101'; Path = 'tools/live/session/offline-local.ps1'; Disposition = 'keep'; Note = 'Checks the movement scenario for offline local play.' }
+        @{ Id = 'D102'; Path = 'game/client/rendering/mod.rs'; Disposition = 'keep'; Note = 'Selects the supervised Movement frame-control presentation.' }
+        @{ Id = 'D103'; Path = 'tools/live/session/native-before-expiry.ps1'; Disposition = 'keep'; Note = 'Checks exact native timing evidence for movement rejoin.' }
+        @{ Id = 'D104'; Path = 'tools/live/scenarios/rejoin-receipt.ps1'; Disposition = 'keep'; Note = 'Checks closed receipts for movement rejoin.' }
+        @{ Id = 'D105'; Path = 'tools/live/scenarios/rejoin-lifecycle.ps1'; Disposition = 'keep'; Note = 'Checks process and movement presentation order for rejoin.' }
+        @{ Id = 'D106'; Path = 'game/runtime/launch/contact_denial_startup.rs'; Disposition = 'keep'; Note = 'Defines native startup for the selected movement contact fixture.' }
+        @{ Id = 'D107'; Path = 'game/runtime/launch/gameplay_entry.rs'; Disposition = 'keep'; Note = 'Selects the native gameplay entry for the movement fixture.' }
+        @{ Id = 'D108'; Path = 'game/runtime/launch/gameplay_files.rs'; Disposition = 'keep'; Note = 'Names movement gameplay files consumed by native launch.' }
+        @{ Id = 'D109'; Path = 'game/runtime/launch/h11_startup.rs'; Disposition = 'keep'; Note = 'Defines the native startup contract for the original H11 movement exercise.' }
+        @{ Id = 'D110'; Path = 'game/runtime/launch/ordinary_full_fixture.rs'; Disposition = 'keep'; Note = 'Defines the ordinary Full fixture for movement presentation.' }
+        @{ Id = 'D111'; Path = 'game/runtime/launch/ordinary_full_startup.rs'; Disposition = 'keep'; Note = 'Reads ordinary Full movement startup inputs.' }
+        @{ Id = 'D112'; Path = 'game/server/authority/trial_observer_tests.rs'; Disposition = 'keep'; Note = 'Exercises the movement trial observer at the authority boundary.' }
+        @{ Id = 'D113'; Path = 'game/server/live/timing.rs'; Disposition = 'keep'; Note = 'Records server timing for the movement exercise.' }
+        @{ Id = 'D114'; Path = 'game/server/live/trial_fixture.rs'; Disposition = 'keep'; Note = 'Defines the server movement trial fixture.' }
+        @{ Id = 'D115'; Path = 'game/server/simulation/solve_probe.rs'; Disposition = 'keep'; Note = 'Records solves for the movement exercise.' }
+        @{ Id = 'D116'; Path = 'game/shared/trial/mod.rs'; Disposition = 'keep'; Note = 'Defines the shared gameplay trial for the movement fixture.' }
+        @{ Id = 'D117'; Path = 'tools/live/gameplay/checkpoints/compare.ps1'; Disposition = 'keep'; Note = 'Compares confirmed checkpoints for the movement trial.' }
+        @{ Id = 'D118'; Path = 'tools/live/gameplay/tests/baselines.ps1'; Disposition = 'keep'; Note = 'Supplies baseline samples for the movement trial checks.' }
+        @{ Id = 'D119'; Path = 'tools/live/gameplay/worker-observations/projection.ps1'; Disposition = 'keep'; Note = 'Projects worker observations for the movement trial.' }
+        @{ Id = 'D120'; Path = 'tools/live/scenarios/contact-denial-fixture.ps1'; Disposition = 'keep'; Note = 'Defines the selected movement fixture for the contact-denial scenario.' }
+        @{ Id = 'D121'; Path = 'tools/live/scenarios/contact-denial.ps1'; Disposition = 'keep'; Note = 'Defines contact-denial scenario inputs for the movement fixture.' }
+        @{ Id = 'D122'; Path = 'tools/live/scenarios/d29-map.psd1'; Disposition = 'keep'; Note = 'Declares the separate Full display and addon denial map for movement.' }
+        @{ Id = 'D123'; Path = 'tools/live/scenarios/d29-plan.ps1'; Disposition = 'keep'; Note = 'Materializes the public D29 movement plans.' }
+        @{ Id = 'D124'; Path = 'tools/live/scenarios/full-display.ps1'; Disposition = 'keep'; Note = 'Defines the separate Full movement display exercise.' }
+        @{ Id = 'D125'; Path = 'tools/live/scenarios/supplemental-gameplay.ps1'; Disposition = 'keep'; Note = 'Defines the supplemental gameplay movement profiles.' }
+        @{ Id = 'D126'; Path = 'tools/live/session/contact-denial-observed-route.ps1'; Disposition = 'keep'; Note = 'Binds the observed contact-denial route to the movement fixture.' }
+        @{ Id = 'D127'; Path = 'tools/live/session/contact-denial-selection.ps1'; Disposition = 'keep'; Note = 'Selects the declared movement contact-denial fixture.' }
+        @{ Id = 'D128'; Path = 'tools/live/session/d29-control-exercise.ps1'; Disposition = 'keep'; Note = 'Names the movement run inputs for the D29 exercise.' }
+        @{ Id = 'D129'; Path = 'tools/live/session/full-display-review.ps1'; Disposition = 'keep'; Note = 'Reviews native display or addon-denial observations for the movement run.' }
+        @{ Id = 'D130'; Path = 'tools/live/session/full-plan.ps1'; Disposition = 'keep'; Note = 'Checks the independently supplied plan against the Full movement scenario.' }
+        @{ Id = 'D131'; Path = 'tools/live/session/managed-trial-observers.ps1'; Disposition = 'keep'; Note = 'Reads the managed movement trial observations.' }
+        @{ Id = 'D132'; Path = 'tools/live/session/offline-local-evidence.ps1'; Disposition = 'keep'; Note = 'Compares ordinary offline movement effects and observations.' }
+        @{ Id = 'D133'; Path = 'tools/live/session/ordinary-full-data-owner.ps1'; Disposition = 'keep'; Note = 'Owns the ordinary Full movement fixture data handoff.' }
+        @{ Id = 'D134'; Path = 'tools/live/session/private/full-data-scope.cs'; Disposition = 'keep'; Note = 'Names the Full movement fixture data scope.' }
+        @{ Id = 'D135'; Path = 'tools/live/session/trial-application-plan.ps1'; Disposition = 'keep'; Note = 'Materializes trial actions for the movement fixture.' }
+        @{ Id = 'D136'; Path = 'tools/live/session/trial-handoff.ps1'; Disposition = 'keep'; Note = 'Carries the reviewed movement trial handoff.' }
+        @{ Id = 'D137'; Path = 'tools/tests/multiplayer/contact-denial/presenter-cases.ps1'; Disposition = 'keep'; Note = 'Exercises ordered movement presentation in the contact fixture.' }
+        @{ Id = 'D138'; Path = 'tools/tests/multiplayer/d29-projection-cases.ps1'; Disposition = 'keep'; Note = 'Checks the separate Full display and addon denial movement projections.' }
+        @{ Id = 'D139'; Path = 'tools/tests/multiplayer/full-plan-cases.ps1'; Disposition = 'keep'; Note = 'Checks independently supplied Full movement plans.' }
+        @{ Id = 'D140'; Path = 'tools/tests/multiplayer/h11-functional-cases.ps1'; Disposition = 'keep'; Note = 'Checks the H11 movement evidence reader.' }
+        @{ Id = 'D141'; Path = 'tools/tests/multiplayer/runner-cases.ps1'; Disposition = 'keep'; Note = 'Exercises the registered movement fixture runners.' }
+        @{ Id = 'D142'; Path = 'tools/tests/multiplayer/supplemental-gameplay-vectors.psd1'; Disposition = 'keep'; Note = 'Declares supplemental gameplay movement inputs and expected values.' }
+        @{ Id = 'D143'; Path = 'tools/tests/multiplayer/trial-closure-cases.ps1'; Disposition = 'keep'; Note = 'Checks closed movement trial receipts.' }
     )
 
     # Matches the search but consumes nothing.
@@ -384,7 +430,7 @@
            MustFail = 'A queue keyed by player ID delivers the first to the new connection, and one without expiry delivers the second.' }
     )
 
-    # Need built artifacts and the HEAVY slot: the consumers-built command. State is 'not run'
+    # The consumers-built command needs matching artifacts. State is 'not run'
     # or 'passed', and 'passed' needs Result, a current passing receipt.
     Heavy = @(
         @{ Id = 'artifacts-current'; State = 'passed'; Result = 'workspace/consumers-built' }

@@ -39,8 +39,10 @@ rendering inputs. A content-only package needs no empty Wasm stub.
 
 **Confirmed in Voice.** Creators develop for WRECKSHOP through its
 [public SDK](creator-api.md). The built-in [editor](editor.md) is a native
-Rust application with GPUI and Bevy. Its authoring host owns project
-documents and the viewport. Play invokes the native game loader with the
+Rust application built directly on Bevy. One application owns the desktop
+window, Bevy UI with Feathers widgets, input routing and scene viewport.
+The editor owns authored documents independently of the live world.
+Play invokes the native game loader with the
 chosen project, resolved addon graph, settings and realm profiles. The
 loader runs the actual game guests through the same path used by a packaged
 release.
@@ -143,7 +145,7 @@ Steps 1 and 2 close under CORE-00 at stage 0, step 3 under LIVE-01 at stage 1
 and steps 4 and 5 under CORE-01 at stage 4. See their [pass conditions](acceptance.md#wreckshop-checks) and the [check order](delivery.md#qualification-order)
 for leads and prerequisites. Earlier trials of a step leave its check open.
 
-1. **Generalize selection.** Today's [catalog](../../game/runtime/addon-host/mod.rs) embeds one experience, checks the literal ID `movement`, requires at least one addon and formats movement-specific paths. After N0-REG, keep these checks in fixture tests. Resolve the requested experience and its actual realm profiles in the general path. Keep offline catalog inspection available.
+1. **Generalize selection.** The [catalog](../../game/runtime/addon-host/mod.rs) resolves experience packages and both realm profiles. [Local selection](../../game/runtime/selection.rs) currently recognizes Blank and the Rust movement fixture. Stage 1 hosting is limited to Movement. For general hosting, move fixture-specific restrictions into the fixture tests while retaining profile validation and offline catalog inspection.
 2. **Start empty.** Load the [blank experience](#the-blank-experience) without a window. Enter its session, leave it and exit cleanly. A missing required provider must identify the dependency. Never silently load Sandbox as a fallback.
 3. **Run movement.** Add the platform menu and a test camera. Return to the menu from the blank experience. Then use the same platform binaries to load [movement](../../experiences/movement/experience.toml) with the Rust module and perform the [two-client proof](runtime.md#first-playable-session). The lane, sensor placement and movement defaults come from this fixture. No special-case game mode belongs in the platform loop.
 4. **Install Sandbox independently.** Resolve its declared packages, build the gate and replace its tool using a normal profile. Load a vehicle course using the same general joint operation and a different tool. Test refusal of the same unauthorized operation in both.
@@ -162,10 +164,11 @@ content distinct from the editor-only Wasm tool template. Place each in its
 
 ### The blank experience
 
-Addons & Experiences supplies this planned package for CORE-00 once N0-REG
-passes. It holds declarations and a suite, with no guest, map or asset.
+The [Blank package](../../experiences/blank) contains declarations and a
+startup suite. It needs no guest, map or asset. [CORE-00](results/CORE-00.md)
+records the tested lifecycle and negative controls.
 
-| File in `experiences/blank/` | Planned contents |
+| File in `experiences/blank/` | Contents |
 | --- | --- |
 | `experience.toml` | `id = "blank"`, `version = "0.1.0"`, `game_mode = "none"`, `addons = []` |
 | `shared/profile.toml` | `game_mode = "none"` |

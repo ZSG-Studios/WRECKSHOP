@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use bevy::{prelude::*, text::FontSize, ui::widget::Label};
 
 use super::super::play::{Screen, ViewState};
@@ -136,50 +138,59 @@ pub(super) fn update(
         .filter(|_| view.screen == Screen::Movement);
     for (readout, mut text, mut node, mut accessible_label) in &mut labels {
         let text_value = match readout {
-            Readout::Mode => match view.screen {
+            Readout::Mode => Cow::Borrowed(match view.screen {
                 Screen::Blank => "Blank experience",
                 Screen::Waiting => "Movement session",
                 Screen::Movement => "Movement lane",
-            }
-            .to_owned(),
-            Readout::Connection if confirmed.is_some() => "Connected".to_owned(),
-            Readout::Connection => String::new(),
+            }),
+            Readout::Connection if confirmed.is_some() => Cow::Borrowed("Connected"),
+            Readout::Connection => Cow::Borrowed(""),
             Readout::Status => {
-                if (confirmed.is_some() && view.status == "Connected") || (view.screen == Screen::Blank && view.status == "Blank experience") {
-                    String::new()
+                if (confirmed.is_some() && view.status == "Connected")
+                    || (view.screen == Screen::Blank && view.status == "Blank experience")
+                {
+                    Cow::Borrowed("")
                 } else {
-                    view.status.clone()
+                    Cow::Borrowed(view.status.as_str())
                 }
             }
-            Readout::Confirmation => confirmed.map_or_else(String::new, |state| {
-                format!("Confirmed tick {} | X {} mm", state.tick, state.position_mm[0])
+            Readout::Confirmation => confirmed.map_or(Cow::Borrowed(""), |state| {
+                Cow::Owned(format!(
+                    "Confirmed tick {} | X {} mm",
+                    state.tick, state.position_mm[0]
+                ))
             }),
-            Readout::Ownership => confirmed.map_or_else(String::new, |state| {
-                state.owner.map_or_else(|| "Controller | Unclaimed".to_owned(), |id| {
-                    format!("Controller | Player {id}")
-                })
+            Readout::Ownership => confirmed.map_or(Cow::Borrowed(""), |state| {
+                state
+                    .owner
+                    .map_or(Cow::Borrowed("Controller | Unclaimed"), |id| {
+                        Cow::Owned(format!("Controller | Player {id}"))
+                    })
             }),
-            Readout::Contact => confirmed.map_or_else(String::new, |state| {
-                format!("Confirmed sensor entries | {}", state.contacts)
+            Readout::Contact => confirmed.map_or(Cow::Borrowed(""), |state| {
+                Cow::Owned(format!("Confirmed sensor entries | {}", state.contacts))
             }),
-            Readout::Controls => match view.screen {
+            Readout::Controls => Cow::Borrowed(match view.screen {
                 Screen::Blank => "Enter opens a configured session\nI J K L orbit | U / O zoom",
                 Screen::Waiting => "I J K L orbit | U / O zoom",
                 Screen::Movement => {
                     "Space take control | R release\nA / D or left / right arrows move\nI J K L orbit | U / O zoom"
                 }
-            }
-            .to_owned(),
+            }),
             Readout::Cue => {
-                let display = if flash.active() { Display::Flex } else { Display::None };
+                let display = if flash.active() {
+                    Display::Flex
+                } else {
+                    Display::None
+                };
                 if node.display != display {
                     node.display = display;
                 }
                 continue;
             }
         };
-        if text.0 != text_value {
-            text.0 = text_value;
+        if text.0.as_str() != text_value.as_ref() {
+            text.0 = text_value.into_owned();
             // Bevy refreshes the access tree on changes to the Label marker.
             accessible_label.set_changed();
         }

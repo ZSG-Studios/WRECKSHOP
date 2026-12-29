@@ -1,4 +1,5 @@
 //! Local-only development issuance. No key is returned to the launcher.
+pub(in crate::server) use super::protocol_diagnostics::IssuedAttempts;
 use crate::shared::networking::connection::ServerCredentials;
 use std::{
     io::{self, Write},
@@ -14,7 +15,8 @@ enum State {
     Direct(ServerCredentials),
     Running {
         stop: Sender<()>,
-        join: JoinHandle<(ServerCredentials, bool)>,
+        join: JoinHandle<(ServerCredentials, bool, bool)>,
+        file_stop: Option<super::control_files::Stop>,
     },
 }
 pub(in crate::server) struct LocalIssuer {
@@ -25,6 +27,7 @@ impl LocalIssuer {
         directory: &Path,
         credentials: ServerCredentials,
         mut controls: Option<super::controls::Bridge>,
+        associations: super::protocol_diagnostics::IssuedAttempts,
     ) -> Result<Self, String> {
         let directory = std::path::absolute(directory).map_err(|_| "invalid issuer directory")?;
         let config = directory.join("issuer.toml");
@@ -55,6 +58,12 @@ impl LocalIssuer {
         {
             return Err("local issuer requires version 1 and loopback".into());
         }
+        if let Some(control) = controls.as_mut() {
+            control
+                .prepare_files(&directory)
+                .map_err(|_| "could not prepare local control files; private state preserved")?;
+        }
+        let file_stop = controls.as_ref().and_then(|control| control.file_stop());
         let (stop, receive) = mpsc::channel();
         let join = thread::Builder::new()
             .name("development-issuer".into())
@@ -62,50 +71,71 @@ impl LocalIssuer {
                 let mut credentials = credentials;
                 let mut ordinal = [0u32; 2];
                 let mut next = 1;
-                loop {
+                let valid = loop {
                     match receive.try_recv() {
                         Ok(()) | Err(mpsc::TryRecvError::Disconnected) => {
-                            return (credentials, true);
+                            break true;
                         }
                         Err(mpsc::TryRecvError::Empty) => (),
                     }
                     if let Some(control) = controls.as_mut() {
                         if control.poll(&directory).is_err() {
-                            return (credentials, false);
+                            break false;
                         }
                     }
                     if next <= ISSUES {
                         let request = directory.join(format!("issue-{next}.request"));
                         match std::fs::symlink_metadata(&request) {
                             Err(error) if error.kind() == io::ErrorKind::NotFound => (),
-                            Err(_) => return (credentials, false),
+                            Err(_) => break false,
                             Ok(_) => {
-                                if issue(&directory, next, &mut ordinal, &mut credentials).is_err()
+                                if issue(
+                                    &directory,
+                                    next,
+                                    &mut ordinal,
+                                    &mut credentials,
+                                    &associations,
+                                )
+                                .is_err()
                                 {
                                     eprintln!("development ticket issuer refused a request");
-                                    return (credentials, false);
+                                    break false;
                                 }
                                 next += 1;
                             }
                         }
                     }
                     thread::sleep(Duration::from_millis(20));
-                }
+                };
+                let files_closed = controls
+                    .as_mut()
+                    .is_none_or(|control| control.close_files().is_ok());
+                (credentials, valid, files_closed)
             })
             .map_err(|_| "could not start local issuer; private state preserved")?;
         Ok(Self {
-            state: Some(State::Running { stop, join }),
+            state: Some(State::Running {
+                stop,
+                join,
+                file_stop,
+            }),
         })
     }
     pub(in crate::server) fn finish(mut self) -> Result<(), String> {
-        let (mut credentials, valid) = match self.state.take().expect("single issuer finish") {
-            State::Direct(credentials) => (credentials, true),
-            State::Running { stop, join } => {
-                let _ = stop.send(());
-                join.join()
-                    .map_err(|_| "local issuer stopped unexpectedly; private state preserved")?
-            }
-        };
+        let (mut credentials, valid, files_closed) =
+            match self.state.take().expect("single issuer finish") {
+                State::Direct(credentials) => (credentials, true, true),
+                State::Running { stop, join, .. } => {
+                    let _ = stop.send(());
+                    join.join()
+                        .map_err(|_| "local issuer stopped unexpectedly; private state preserved")?
+                }
+            };
+        if !files_closed {
+            return Err(
+                "control file helper completion unresolved; private state preserved".into(),
+            );
+        }
         let clean = credentials.cleanup().is_ok();
         if valid && clean {
             Ok(())
@@ -116,8 +146,18 @@ impl LocalIssuer {
 }
 impl Drop for LocalIssuer {
     fn drop(&mut self) {
-        if let Some(State::Running { stop, .. }) = &self.state {
+        if let Some(State::Running {
+            stop, file_stop, ..
+        }) = &self.state
+        {
             let _ = stop.send(());
+            if let Some(files) = file_stop {
+                if files.abort().is_err() {
+                    eprintln!(
+                        "owned control file helper completion unresolved; private state preserved"
+                    );
+                }
+            }
         }
     }
 }
@@ -126,12 +166,15 @@ fn issue(
     next: usize,
     ordinal: &mut [u32; 2],
     credentials: &mut ServerCredentials,
+    associations: &super::protocol_diagnostics::IssuedAttempts,
 ) -> io::Result<()> {
     #[derive(serde::Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Request {
         player: u64,
         ordinal: u32,
+        #[serde(default)]
+        evidence_id: Option<String>,
     }
     let bytes = read_private(&directory.join(format!("issue-{next}.request")))?;
     let request: Request = toml::from_str(std::str::from_utf8(&bytes).map_err(|_| invalid())?)
@@ -144,10 +187,22 @@ fn issue(
     if request.ordinal != ordinal[player] + 1 || request.ordinal > 4 {
         return Err(invalid());
     }
-    credentials.issue(
+    if request
+        .evidence_id
+        .as_deref()
+        .is_some_and(|id| !super::protocol_diagnostics::valid_id(id))
+    {
+        return Err(invalid());
+    }
+    let attempt = credentials.issue(
         request.player,
         &directory.join(format!("issued-{next}.token")),
     )?;
+    if let Some(id) = request.evidence_id.as_deref() {
+        if !associations.record(attempt, request.player, request.ordinal, id) {
+            return Err(invalid());
+        }
+    }
     ordinal[player] = request.ordinal;
     Ok(())
 }

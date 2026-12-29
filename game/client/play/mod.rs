@@ -1,12 +1,34 @@
+#[cfg(all(windows, debug_assertions))]
+mod peer_observation;
 use crate::shared::networking::{ConfirmedState, TICK_HZ};
-use bevy::prelude::*;
+use bevy::{ecs::system::ScheduleSystem, prelude::*};
 
 pub(super) mod capture;
+mod clock;
 mod input;
 pub(super) mod leave;
+#[cfg(target_os = "windows")]
+pub(crate) mod presenter_order;
 mod session;
 
 pub use input::Script;
+
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+pub(crate) use input::TrialFormation;
+
+pub(super) use capture::FrameControlSampleSet;
+
+/// App-side observations for the opt-in renderer control.
+#[derive(Resource, Clone, Copy)]
+pub(in crate::client) struct FrameControlSample {
+    pub bevy_frame: u32,
+    pub pf1_frame: u64,
+    pub fixed_visits: u64,
+    pub applied_samples: u64,
+    pub applied_cues: u64,
+    pub epoch: Option<u64>,
+    pub confirmed: Option<ConfirmedState>,
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Screen {
@@ -58,7 +80,28 @@ pub enum ViewAction {
 pub struct ClientPresentation;
 
 pub fn install(app: &mut App, movement_available: bool, supervised: bool, script: Option<Script>) {
+    install_with_dispatch(app, movement_available, supervised, script, input::dispatch);
+}
+
+/// Install the selected local message stream instead of the ordinary writer.
+/// Its matching reader borrows the source in this resource.
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+pub(super) fn install_trial(app: &mut App, script: Option<Script>, segment_tick: u64) {
+    app.add_message::<crate::shared::trial::TrialRequest>()
+        .insert_resource(TrialFormation::new(segment_tick, script.is_some()));
+    install_with_dispatch(app, true, true, script, input::dispatch_trial);
+}
+
+fn install_with_dispatch<M>(
+    app: &mut App,
+    movement_available: bool,
+    supervised: bool,
+    script: Option<Script>,
+    dispatch: impl IntoScheduleConfigs<ScheduleSystem, M>,
+) {
     leave::install(app);
+    #[cfg(test)]
+    app.add_message::<session::AppliedCue>();
     app.init_resource::<ViewState>()
         .init_resource::<session::Session>()
         .insert_resource(input::Controls::new(movement_available, supervised, script))
@@ -69,7 +112,7 @@ pub fn install(app: &mut App, movement_available: bool, supervised: bool, script
                 session::receive,
                 input::collect,
                 leave::request,
-                input::dispatch,
+                dispatch.into_configs(),
                 session::interpolate,
                 session::trace_pose,
             )

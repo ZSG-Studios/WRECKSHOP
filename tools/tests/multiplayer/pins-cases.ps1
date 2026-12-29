@@ -3,7 +3,12 @@
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '../../live/pins.ps1')
 $workspace = (Get-Item -LiteralPath (Join-Path $PSScriptRoot '../../..')).FullName
-$fixture = Join-Path $workspace ".data/testing/live-pins-cases/$([Guid]::NewGuid().ToString('N'))"
+if ($null -ne [Environment]::GetEnvironmentVariable('WRECKSHOP_VALIDATION_SLOT','Process')) {
+    . "$PSScriptRoot/fixture-slot.ps1"
+    $fixture = Get-FixtureScratch 'test-live-fixtures' 'pins'
+} else {
+    $fixture = Join-Path $workspace ".data/testing/live-pins-cases/$([Guid]::NewGuid().ToString('N'))"
+}
 [void][IO.Directory]::CreateDirectory($fixture)
 
 function Write-Fixture([string] $Path, [string] $Text) {

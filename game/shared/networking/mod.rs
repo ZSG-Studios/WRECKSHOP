@@ -1,5 +1,9 @@
 //! Common registration for the graphical client and headless authority.
 pub mod connection;
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+mod gameplay;
+#[cfg(all(debug_assertions, feature = "gameplay-trial", feature = "server"))]
+pub(crate) use gameplay::{bind_gameplay_host, register_gameplay_host};
 mod protocol;
 mod replication;
 mod transport;
@@ -23,12 +27,21 @@ pub enum NetworkSet {
     Send,
 }
 
+#[cfg(all(debug_assertions, feature = "gameplay-trial", feature = "client"))]
+mod trial_submission;
+#[cfg(all(debug_assertions, feature = "gameplay-trial", feature = "client"))]
+pub(crate) use trial_submission::{TrialPayload, register_trial_client};
+
 pub fn register(app: &mut App) {
+    register_with(app, protocol::register, transport::install);
+}
+
+fn register_with(app: &mut App, register_messages: fn(&mut App), install_inputs: fn(&mut App)) {
     #[cfg(feature = "client")]
     app.add_plugins(crate::client::networking);
     #[cfg(feature = "server")]
     app.add_plugins(crate::server::sessions::networking);
-    protocol::register(app);
+    register_messages(app);
     app.configure_sets(
         PreUpdate,
         NetworkSet::Receive
@@ -41,6 +54,6 @@ pub fn register(app: &mut App) {
             .before(MessageSystems::Send)
             .before(ReplicationSystems::Send),
     );
-    transport::install(app);
+    install_inputs(app);
     replication::install(app);
 }

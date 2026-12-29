@@ -49,8 +49,8 @@
         }
         @{
             Id = 'headless-no-display-audio'
-            Evidence = 'Actual dedicated startup without display or audio device, no window or GPU initialization.'
-            Refusal = 'A graph pass or a hidden graphical session alone leaves startup open.'
+            Evidence = 'Stage 1 requires actual Windows dedicated startup, a working isolated worker, gameplay and clean shutdown without window, graphics or audio initialization on the server. Verify device-free operation separately at Windows release qualification.'
+            Refusal = 'A graph pass or a hidden graphical session alone leaves startup open. Device availability during Stage 1 cannot establish a device-free pass.'
         }
         @{
             Id = 'protocol-match-and-mismatch'
@@ -84,7 +84,7 @@
         }
         @{
             Id = 'seeded-proxy-handoff'
-            Evidence = 'Testing owns seeded proxy readiness per delivery.md. Daybreak owns review and permitted closed-loop test-only UDP integration. Record actual readiness or an explicit scope decision separately. Full R4 execution remains later.'
+            Evidence = 'Testing owns seeded proxy readiness per delivery.md. Daybreak owns review and permitted closed-loop test-only UDP integration. Record actual readiness in Stage 1 separately from both gameplay schedules. Full R4 execution remains later.'
             Refusal = 'Neither the offline model nor an in-app fixture establishes proxy availability.'
         }
         @{
@@ -139,8 +139,8 @@
         }
         @{
             Id = 'grants-and-visibility'
-            Evidence = 'Repeat the input with addon disabled, movement denied, position withheld, contact withheld and grants restored. Observe the actual policy revision, guest fields and each recipient independently.'
-            Refusal = 'No disabled instance or denied movement. Withheld fields are zero and hidden contacts emit no cue. Restoration resumes permitted movement.'
+            Evidence = 'Test addon disablement, movement denial, addon read denial and restoration separately from per-player visibility. Observe policy revision, guest fields and each recipient independently.'
+            Refusal = 'No disabled instance or denied movement. B sees zero for the hidden field and no hidden contact cue. A sees the true position and one acknowledged cue. Denied addon reads cannot produce a cue from hidden contact. Restoration resumes permitted movement.'
         }
         @{
             Id = 'replay-and-refusal-no-partial-effect'
@@ -169,8 +169,8 @@
         }
         @{
             Id = 'gameplay-impairment-observed'
-            Evidence = 'Use QA4 as the frozen schedule oracle for a separately observed in-app gameplay case. Require actual consumer deliveries and independently observed settlement, effects and cues. Keep the original live checkpoint run unchanged.'
-            Refusal = 'Missing effects trace, generated observations or no actual inversion cannot establish this case.'
+            Evidence = 'Keep the original live checkpoint run unchanged. Run ordinary and disrupted gameplay separately against the frozen QA4 schedules. Verify actual consumer deliveries, settlement, effects and cues independently in each run. Observe a real delivery inversion in the disrupted run.'
+            Refusal = 'A missing run, generated observations, an incomplete effects trace or no observed inversion in the disrupted run leaves this case open.'
         }
         @{
             Id = 'server-normal-crowded-verdicts'
@@ -208,12 +208,12 @@
             'Follow delivered actions through ordinary settlement, confirmed effects and cues. A duplicate retains its key. A dropped fixture event has no delivery. Distinguish subsequent legitimate retries from the original event.'
             'Retain seed, settings, input identity, actual inversion, first difference and run scope. Keep the unmodified multiplayer run separate.'
         )
-        Limit = 'No packet, transport-loss, WAN or full R4 qualification. Track the delivery handoff for the seeded UDP proxy separately until supplied or explicitly rescoped.'
+        Limit = 'Verify seeded simulator availability separately in Stage 1. Neither offline fixtures nor gameplay observations establish simulator readiness or transport behavior. Full transport qualification remains at R4.'
     }
 
     FollowUp = @{
-        # Linux work follows Windows within the stage sequence. Keep separate verdicts.
-        Stage1AfterWindows = @('linux-pinned-tools','linux-cpu','linux-worker','linux-headless-server','linux-protocol','windows-clients-linux-host-when-available')
+        # D-25 defers Linux setup and execution to platform qualification; these do not gate Stage 1 or entry into Stage 2. Keep all launch obligations and verdicts separate.
+        PlatformQualificationDeferred = @('linux-pinned-tools','linux-cpu','linux-worker','linux-headless-server','linux-protocol','windows-clients-linux-host-when-available')
         SeparateUntilObserved = @('client-guest-execution-separate','two-machine-lan','linux-graphics-pending')
         Later = @(
             'full-r4-impairment-and-supported-load'

@@ -1,0 +1,118 @@
+{
+  "zero": {
+    "Session": 172,
+    "FirstSequence": 2,
+    "Body": 7,
+    "LauncherAnchor": 188,
+    "FinalTick": 1057,
+    "Epochs": {
+      "B": 5,
+      "A": 4
+    },
+    "Originals": {
+      "B": "7C0F98320FB0C6157F6DD197BFBA05E893EB13484C196991F40C5F6D3004C7E5",
+      "Authority": "7573E4CDB54EC2C824D614D75D72244DDDD9870ECBBCC0259D565DEEABED5870",
+      "Worker": "AEFAF72183E7837934ED8AB0219A2DB83CD1B726BFF118F640C95A40F57878EB",
+      "A": "D587A246C1E58AF2F8A673EA66BB422A8CC2D22736CD16DE3DC109A8CB741B8F"
+    },
+    "Processes": {
+      "B": 84,
+      "Authority": 81,
+      "Worker": 82,
+      "A": 83
+    },
+    "Players": {
+      "B": 32,
+      "A": 31
+    },
+    "Run": 171,
+    "Sources": {
+      "Dispositions": "inert-zero-host",
+      "Collected": "inert-zero-host",
+      "CuesB": "inert-zero-B",
+      "WorkerReplies": "inert-zero-worker",
+      "ViewsA": "inert-zero-A",
+      "Offers": "inert-zero-A",
+      "Authority": "inert-zero-host",
+      "SourceSlots": "inert-zero-host",
+      "RetryDispositions": "inert-zero-host",
+      "Decisions": "inert-zero-host",
+      "Queue": "inert-zero-host",
+      "CueAcknowledgements": "inert-zero-host",
+      "HostInputCollected": "inert-zero-host",
+      "AppliedMotion": "inert-zero-host",
+      "HostExchanges": "inert-zero-host",
+      "Confirmations": "inert-zero-A",
+      "HostCues": "inert-zero-host",
+      "RawArrivals": "inert-zero-host",
+      "CuesA": "inert-zero-A",
+      "Intake": "inert-zero-host",
+      "Outcomes": "inert-zero-A",
+      "ViewsB": "inert-zero-B"
+    },
+    "Peers": {
+      "B": 92,
+      "A": 91
+    },
+    "AuthorityCapture": "inert-zero-host",
+    "Anchor": 1000
+  },
+  "impaired": {
+    "Session": 272,
+    "FirstSequence": 2,
+    "Body": 7,
+    "LauncherAnchor": 1188,
+    "FinalTick": 2057,
+    "Epochs": {
+      "B": 5,
+      "A": 4
+    },
+    "Originals": {
+      "B": "1C11F361E0B738C51868AD040418F819B3A4BA77F6C363FCBE98D7F5C80BF973",
+      "Authority": "3C2840AEB7335AE275445D7C6FD1D177406B8BEC9EF467653520A4A570AD2F06",
+      "Worker": "9976F6BF1ADD44A53B45422C92C67CFF47CA45E60A8DED17265B8197945EA1CC",
+      "A": "5F1317F47268DB4902C3D97F354A98B34D1018F8C0F3EF8A2842DBF678DA271A"
+    },
+    "Processes": {
+      "B": 84,
+      "Authority": 81,
+      "Worker": 82,
+      "A": 83
+    },
+    "Players": {
+      "B": 32,
+      "A": 31
+    },
+    "Run": 271,
+    "Sources": {
+      "Dispositions": "inert-impaired-host",
+      "Collected": "inert-impaired-host",
+      "CuesB": "inert-impaired-B",
+      "WorkerReplies": "inert-impaired-worker",
+      "ViewsA": "inert-impaired-A",
+      "Offers": "inert-impaired-A",
+      "Authority": "inert-impaired-host",
+      "SourceSlots": "inert-impaired-host",
+      "RetryDispositions": "inert-impaired-host",
+      "Decisions": "inert-impaired-host",
+      "Queue": "inert-impaired-host",
+      "CueAcknowledgements": "inert-impaired-host",
+      "HostInputCollected": "inert-impaired-host",
+      "AppliedMotion": "inert-impaired-host",
+      "HostExchanges": "inert-impaired-host",
+      "Confirmations": "inert-impaired-A",
+      "HostCues": "inert-impaired-host",
+      "RawArrivals": "inert-impaired-host",
+      "CuesA": "inert-impaired-A",
+      "Intake": "inert-impaired-host",
+      "Outcomes": "inert-impaired-A",
+      "ViewsB": "inert-impaired-B"
+    },
+    "Peers": {
+      "B": 92,
+      "A": 91
+    },
+    "AuthorityCapture": "inert-impaired-host",
+    "Anchor": 2000
+  }
+}

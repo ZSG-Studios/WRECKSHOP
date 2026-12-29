@@ -33,4 +33,6 @@ fn spawn_session(mut commands: Commands) {
 }
 
 #[cfg(feature = "server")]
+pub(super) mod presentation;
+#[cfg(feature = "server")]
 pub(super) mod stop;

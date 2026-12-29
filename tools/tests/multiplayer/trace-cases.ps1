@@ -3,7 +3,12 @@ $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/../../live/trace.ps1"
 
 function New-TraceFixture([switch] $Interrupt) {
-    $logs = Join-Path (Get-Location).Path ".data/team/Execution/S1/EV9/$([guid]::NewGuid().ToString('N'))"
+    if ($null -ne [Environment]::GetEnvironmentVariable('WRECKSHOP_VALIDATION_SLOT','Process')) {
+        . "$PSScriptRoot/fixture-slot.ps1"
+        $logs = Get-FixtureScratch 'test-live-fixtures' 'trace'
+    } else {
+        $logs = Join-Path (Get-Location).Path ".data/team/Execution/S1/EV9/$([guid]::NewGuid().ToString('N'))"
+    }
     $null = New-Item -ItemType Directory -Path $logs
     $processes = @(
         @{role='Host';attempt=1;identity=101;pid=201;trace='host.trace.jsonl';log='host.log';stop='Clean';exit=0},
@@ -393,8 +398,163 @@ foreach ($case in $nativeCases) {
     try { $null = Join-LiveNativeControlObservation @native } catch { $message = $_.Exception.Message }
     if (!$message -or !$message.Contains($case.reason)) { throw "Fixture failed: $($case.id): $message" }
 }
+function New-FullExpiryTraceFixture([scriptblock] $Change) {
+    $fixture = New-TraceFixture
+    $launcher = $fixture.Launcher
+    $launcher.processes[3].crashObservedTick = 4
+    $launcher.processes[3].stopDiagnostics = @{verdict='crash-exit'}
+
+    $hostPath = Join-Path $fixture.LogDirectory 'host.trace.jsonl.authority.jsonl'
+    $native = @(Read-ObservationJson @(Read-ObservationLog $fixture.LogDirectory 'host.trace.jsonl.authority.jsonl'))
+    $fresh = $native | Where-Object epoch -EQ 23 | Where-Object kind -CEQ 'admittedPeer'
+    $fresh.tick = 8
+    $retired = @{kind='retiredPeer';peer=403;epoch=22;player=302;reason='timeout';tick=5
+        timeoutSeconds=10;idleMilliseconds=10000;oldExpiryNs=$null}
+    $rows = [Collections.Generic.List[object]]::new()
+    foreach ($row in $native[1..($native.Count-2)]) {
+        if ($row -eq $fresh) { continue }
+        if ($row.tick -eq 4) {
+            if ($row.kind -ceq 'laneCommit') {
+                foreach ($tick in 4..7) {
+                    $stationary = @{bodyId=9;positionMm=@(30,0,0);owner=301;revision=3;contacts=1}
+                    $rows.Add(@{kind='laneCommit';tick=$tick;snapshotStatus='observed';snapshot=$stationary
+                        requestId=$null;beforeXMm=30;afterXMm=30})
+                    if ($tick -eq 5) { $rows.Add($retired) }
+                    if ($tick -eq 7) { $rows.Add(@{kind='publishState';tick=7;peer=401;epoch=11;state=$stationary}) }
+                }
+                $rows.Add($fresh)
+            }
+            $row.tick = 8
+        }
+        $rows.Add($row)
+    }
+
+    $phase = @{signal='away';role='Host';attempt=1;process=101;log='host.trace.jsonl';line=6;tick=7
+        peerRetirement=@{role='BClean';attempt=2;process=104;peer=403;epoch=22;player=302;tick=5
+            timeoutSeconds=10;idleMilliseconds=10000;reason='timeout';crashObservedTick=4;admissionSequence=3;beforeTick=6;firstAdmissionSequence=2;firstEpoch=21}}
+    $fixture.Plan.Signals.away = @{Kind='ConfirmedTickAfterPeerExpiry';SourceRole='Host';Tick=7
+        RequiresPeerExpiry=@{Player='B';Attempt=2;ProcessRole='BClean';TimeoutSeconds=10;BeforeTick=6}}
+    $fixture.Plan.Signals.crash.ByTick = 8
+    $launcher.phases[3].tick = 8
+    $launcher.phases += $phase
+    $samples = $fixture.Expected.Samples
+    $fixture.Expected.Samples = @($samples[0..2])+@(@{Id='away';To=@('A:1')})+@($samples[3])
+    $fixture.PeerExpiryReceipt = @{schemaVersion=1;kind='peer-expired';reason='timeout';runId='capture-1'
+        sessionId=77;authorityProcess=101;clientProcess=104;peer=403;epoch=22;timeoutSeconds=10;tick=5;evidenceId='fixture-timeout'}
+
+    $phase.peerRetirement.sequence = $rows.IndexOf($retired)+1
+    if ($Change) { $null = & $Change $retired $fresh $rows $fixture }
+    for ($index=0; $index -lt $rows.Count; $index++) { $rows[$index].sequence = $index+1 }
+    $footer = $native[-1]
+    $footer.attempted = $rows.Count
+    $footer.written = $rows.Count
+    $footer.lastTick = 8
+    (@($native[0])+$rows.ToArray()+@($footer)) | ForEach-Object { $_ | ConvertTo-Json -Compress -Depth 8 } |
+        Set-Content -LiteralPath $hostPath
+    foreach ($file in 'a.log','b3.log') {
+        $path = Join-Path $fixture.LogDirectory $file
+        $lines = @(Get-Content -LiteralPath $path)
+        if ($file -ceq 'a.log') {
+            $lines[4]='client_observation local_us=5 epoch=11 tick=7 body_id=9 position_mm=[30, 0, 0] owner=Some(301) revision=3 contacts=1 baseline=false'
+            $lines += 'client_observation local_us=7 epoch=11 tick=8 body_id=9 position_mm=[40, 0, 0] owner=Some(301) revision=4 contacts=1 baseline=false'
+        } else {
+            $lines = @($lines | ForEach-Object { $_.Replace(' tick=4 ', ' tick=8 ') })
+        }
+        $lines | Set-Content -LiteralPath $path
+    }
+    '{"kind":"tick","sequence":5,"tick":7}' | Add-Content -LiteralPath (Join-Path $fixture.LogDirectory 'host.trace.jsonl')
+    $fixture
+}
+
+$fullExpiry = New-FullExpiryTraceFixture
+$verified = ConvertFrom-LiveTrace @fullExpiry
+if ($verified.authority.Count -ne 5) { throw 'Full native timeout fixture lost a checkpoint' }
+$expiryCases = @(
+    @{id='full-timeout-canonical-kind-mislabeled';reason='canonical Full crash-away expiry';change={
+        param($row,$fresh,$rows,$fixture)
+        $fixture.Plan.Signals['b-crash-away']=@{Kind='ConfirmedTick';SourceRole='Host';Tick=7}
+        $fixture.Plan.Signals.Remove('away')
+        $fixture.Launcher.phases[-1].signal='b-crash-away'
+        $fixture.Expected.Samples[3].Id='b-crash-away'
+        $fixture.PeerExpiryReceipt=$null
+        $rows.Remove($row)
+    }}
+    @{id='full-timeout-canonical-omitted';reason='canonical Full crash-away expiry';change={
+        param($row,$fresh,$rows,$fixture)
+        $fixture.Launcher.mode='Full'
+        $fixture.Plan.Signals.Remove('away')
+        $fixture.Launcher.phases=@($fixture.Launcher.phases[0..3])
+        $fixture.Expected.Samples=@($fixture.Expected.Samples[0..2])+@($fixture.Expected.Samples[4])
+    }}
+    @{id='full-timeout-canonical-sample-duplicated';reason='canonical Full crash-away expiry';change={
+        param($row,$fresh,$rows,$fixture)
+        $fixture.Plan.Signals['b-crash-away']=$fixture.Plan.Signals.away
+        $fixture.Plan.Signals.Remove('away')
+        $fixture.Launcher.phases[-1].signal='b-crash-away'
+        $fixture.Expected.Samples[3].Id='b-crash-away'
+        $fixture.Expected.Samples+=@{Id='b-crash-away';To=@('A:1')}
+    }}
+    @{id='full-timeout-canonical-alias-duplicates-predicate';reason='canonical Full crash-away expiry';change={
+        param($row,$fresh,$rows,$fixture)
+        $fixture.Plan.Signals['b-crash-away']=$fixture.Plan.Signals.away
+        $fixture.Launcher.phases[-1].signal='b-crash-away'
+        $fixture.Expected.Samples[3].Id='b-crash-away'
+    }}
+    @{id='full-timeout-missing-native-retirement';reason='authoritative B:2 timeout';change={param($row,$fresh,$rows) $rows.Remove($row)}}
+    @{id='full-timeout-missing-receipt';reason='Missing observed old-peer expiry';change={
+        param($row,$fresh,$rows,$fixture) $fixture.PeerExpiryReceipt=$null
+    }}
+    @{id='full-timeout-at-exclusive-cutoff';reason='Missing observed old-peer expiry';change={
+        param($row,$fresh,$rows,$fixture) $row.tick=6; $fixture.PeerExpiryReceipt.tick=6
+    }}
+    @{id='full-timeout-unknown-kind';reason='Unknown authority observation kind';change={param($row) $row.kind='unknownRetirement'}}
+    @{id='full-timeout-unknown-cause';reason='authoritative B:2 timeout';change={param($row) $row.reason='unknown'}}
+    @{id='full-timeout-missing-idle';reason='authoritative B:2 timeout';change={param($row) $row.Remove('idleMilliseconds')}}
+    @{id='full-timeout-short-idle';reason='authoritative B:2 timeout';change={param($row) $row.idleMilliseconds=9999}}
+    @{id='full-timeout-duplicate-retirement';reason='repeated or out-of-order native retirement';change={
+        param($row,$fresh,$rows) $rows.Insert($rows.IndexOf($row)+1,$row.Clone())
+    }}
+    @{id='full-timeout-retired-before-admission';reason='repeated or out-of-order native retirement';change={
+        param($row,$fresh,$rows) $rows.Remove($row); $rows.Insert(0,$row)
+    }}
+    @{id='full-timeout-replacement-before-retirement';reason='authoritative B:2 timeout';change={
+        param($row,$fresh,$rows) $rows.Remove($fresh); $rows.Insert($rows.IndexOf($row),$fresh)
+    }}
+    @{id='full-timeout-receipt-disagrees';reason='authoritative B:2 timeout';change={param($row,$fresh,$rows,$fixture) $fixture.PeerExpiryReceipt.tick=4}}
+    @{id='full-timeout-reversed-b-admissions';reason='native admission or prior retirement order';change={
+        param($row,$fresh,$rows,$fixture)
+        $first=$rows[1]; $rows[1]=$rows[2]; $rows[2]=$first
+        $fixture.Launcher.phases[-1].peerRetirement.admissionSequence=2
+        $fixture.Launcher.phases[-1].peerRetirement.firstAdmissionSequence=3
+    }}
+    @{id='full-timeout-a-admitted-after-b';reason='native admission or prior retirement order';change={
+        param($row,$fresh,$rows,$fixture)
+        $first=$rows[0]; $rows[0]=$rows[1]; $rows[1]=$first
+        $fixture.Launcher.phases[-1].peerRetirement.firstAdmissionSequence=1
+    }}
+    @{id='full-timeout-late-prior-retirement';reason='native admission or prior retirement order';change={
+        param($row,$fresh,$rows)
+        $rows.Insert($rows.IndexOf($row),@{kind='retiredPeer';epoch=21;peer=402;player=302;tick=4
+            reason='unknown';timeoutSeconds=10;idleMilliseconds=$null})
+    }}
+    @{id='full-timeout-wrong-first-admission-ordinal';reason='phase lacks the matched retirement';change={
+        param($row,$fresh,$rows,$fixture) $fixture.Launcher.phases[-1].peerRetirement.firstAdmissionSequence=1
+    }}
+    @{id='full-timeout-wrong-launched-a-ordinal';reason='native admission or prior retirement order';change={
+        param($row,$fresh,$rows,$fixture) $fixture.Launcher.processes[1].admissionSequence=2
+    }}
+    @{id='full-timeout-phase-disagrees';reason='phase disagrees with native retirement';change={
+        param($row,$fresh,$rows,$fixture) $fixture.Launcher.phases[-1].peerRetirement.idleMilliseconds=10001
+    }}
+)
+foreach ($case in $expiryCases) {
+    $fixture = New-FullExpiryTraceFixture $case.change
+    $message = try { $null = ConvertFrom-LiveTrace @fixture } catch { $_.Exception.Message }
+    if (!$message -or !$message.Contains($case.reason)) { throw "Fixture failed: $($case.id): $message" }
+}
+
 [pscustomobject]@{
     Result='pass'
-    Positive=@('disconnect-and-sparse-worker-restart','independent-disagreement-preserved','baseline-replay-remains-visible','bounded-interruption-prefix-and-fresh-commit','launcher-and-sidecar-without-legacy-receipt','native-validator-copies-and-unchanged-state')
-    Negative=@($cases.id) + @($nativeCases.id)
+    Positive=@('disconnect-and-sparse-worker-restart','independent-disagreement-preserved','baseline-replay-remains-visible','bounded-interruption-prefix-and-fresh-commit','launcher-and-sidecar-without-legacy-receipt','native-validator-copies-and-unchanged-state','full-native-timeout-retirement')
+    Negative=@($cases.id) + @($nativeCases.id) + @($expiryCases.id)
 }

@@ -120,3 +120,7 @@ foreach ($case in $cases) {
     Positive = @('matched-process-attempts','preserve-recipient-disagreement')
     Negative = @($cases.Name)
 }
+
+& "$PSScriptRoot/full-display-readiness.ps1"
+& "$PSScriptRoot/full-plan-cases.ps1"
+& "$PSScriptRoot/d29-projection-cases.ps1"

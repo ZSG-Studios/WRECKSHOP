@@ -75,3 +75,8 @@ bevy_winit = { path = "engine/bevy/crates/bevy_winit" }
 
 [profile.dev]
 debug = 1
+
+[profile.dev.package."sha2@0.10.9"]
+opt-level = 3
+debug-assertions = true
+overflow-checks = true

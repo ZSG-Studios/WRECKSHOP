@@ -23,8 +23,9 @@ client = [
     "bevy_rapier3d/default",
     "lightyear/client",
 ]
-server = ["lightyear/server"]
+server = ["lightyear/server", "dep:serde_json"]
 test-incompatible-client = ["client"]
+gameplay-trial = []
 dev-remote = ["client", "bevy/bevy_remote"]
 dev-dynamic-linking = ["client", "bevy/dynamic_linking"]
 steam = ["client", "dep:bevy-steamworks"]
@@ -38,6 +39,9 @@ lightyear.workspace = true
 serde.workspace = true
 sha2.workspace = true
 toml = "1.2.3"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+serde_json = { version = "=1.0.157", optional = true }
 
 [target.'cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))'.dependencies]
 bevy-steamworks = { workspace = true, optional = true }

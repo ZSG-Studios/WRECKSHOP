@@ -180,20 +180,31 @@ function Test-AuthorityPerformance($Window, $Result) {
 
     $before = $Window.before
     $after = $Window.after
+    $lastMeasured = $Window.rows[$Window.rows.Count - 1]
     $elapsed = [decimal]$after.elapsedNs - $before.elapsedNs
     $scheduledDelta = [decimal]$after.scheduled - $before.scheduled
     $completedDelta = [decimal]$after.completed - $before.completed
+    $measuredScheduled = [decimal]$lastMeasured.scheduled - $before.scheduled
+    $measuredCompleted = [decimal]$lastMeasured.completed - $before.completed
     $Result.window = @{
         firstTick = $before.tick; lastTick = $after.tick; elapsedNs = $elapsed
         scheduled = $scheduledDelta; completed = $completedDelta
         openingDebt = $before.debt; closingDebt = $after.debt
         completedHz = $completedDelta * 1000000000d / $elapsed
+        measuredLastTick = $lastMeasured.tick
+        measuredScheduled = $measuredScheduled; measuredCompleted = $measuredCompleted
+        measuredClosingDebt = $lastMeasured.debt
     }
     # Adjacent boundary samples can straddle one fractional 60 Hz tick.
     if ($completedDelta -lt 3600 -or $before.debt -ne 0 -or $after.debt -ne 0 -or
         [decimal]::Abs($scheduledDelta * 1000000000d - $elapsed * 60) -gt 1000000000d) {
         $Result.verdict = 'Fail'
         $Result.reason = '60 Hz cadence or boundary debt gate failed.'
+        return
+    }
+    if ($measuredScheduled -ne 3600 -or $measuredCompleted -ne 3600 -or $lastMeasured.debt -ne 0) {
+        $Result.verdict = 'Fail'
+        $Result.reason = 'The measured 60 seconds must contain 3600 scheduled and completed ticks with zero closing debt.'
         return
     }
     $work = Get-PerformanceSeries $Window.rows criticalWorkNs

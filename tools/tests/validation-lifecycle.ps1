@@ -99,6 +99,22 @@ function Complete-FixturePayload {
         Write-Host "Synthetic payload cleanup recorded at $report; case evidence retained."
     }
 }
+. "$PSScriptRoot/../windows/validation-lifecycle.ps1"
+$xmakeDir=(Import-PowerShellDataFile -LiteralPath "$PSScriptRoot/../windows/packages.psd1").xmake.Directory
+$templates="tools/$xmakeDir/xmake/scripts/vsxmake/vsproj/templates"
+foreach ($path in 'build/owned/generated.bin','cache/a+b@1.0',"$templates/csproj/#target#.csproj",
+        "$templates/sln/ProjConfig(target,mode,arch)","$templates/vcxproj/File.cu(filecu)",
+        "$templates/vcxproj.filters/#target#.vcxproj.filters") {
+    if (!(Test-SlotPlanFileName $path $xmakeDir)) { throw "Missing ordinary or Xmake template name: $path" }
+}
+foreach ($path in 'cache/#target#.csproj','build/file(x)','tools/other/file(x)',
+        "$templates/csproj/#target#.vcxproj","$templates/sln/File(x)/child",
+        "$templates/unknown/File(x)","$templates/sln/File(x):data","$templates/sln/File(x).",
+        "$templates/csproj/Project(a,,b)","$templates/sln/File()","$templates/sln/../File(x)","$templates/sln/File*(x)","$templates/sln/File(x)\child",
+        'tools/xmake/0.0.0/xmake/scripts/vsxmake/vsproj/templates/csproj/#target#.csproj') {
+    if (Test-SlotPlanFileName $path $xmakeDir) { throw "Unexpected template name: $path" }
+}
+'PASS accepted pinned Visual Studio template leaves only in their Xmake package'
 $f=Join-Path "$PSScriptRoot/../../.data/tmp" ("validation-lifecycle-synthetic-"+[guid]::NewGuid().ToString('N'))
 if(Test-Path -LiteralPath $f){throw 'Fresh fixture already exists'}
 $lt=Join-Path $f 'tools/windows'
@@ -239,6 +255,14 @@ catch { throw "Link fixture is required: $($_.Exception.Message)" }
 $fixtureJunction=@{root=[IO.Path]::GetFullPath($f);path=[IO.Path]::GetFullPath($alias);
     created=(Get-Item -LiteralPath $alias -Force).CreationTimeUtc.Ticks;
     target=[IO.Path]::GetFullPath($external);sentinelSha256=(Get-FileHash -LiteralPath "$external/sentinel").Hash}
+foreach ($sibling in 'a-first','z-last') {
+    [void][IO.Directory]::CreateDirectory("$linkedBase/build/excluded/$sibling")
+    Set-Content -LiteralPath "$linkedBase/build/excluded/$sibling/file" 'ordinary'
+}
+$linkedProbe = Get-EngineBuildLocation $f '.data/tmp/validation-linked/build/excluded'
+if ($linkedProbe.state -cne 'unresolved' -or $linkedProbe.reason -cne 'linked item external') {
+    throw 'Inventory followed or missed a linked directory'
+}
 End-Launcher (Start-Launcher @('--last-consumer','pass') 'linked' 'linked-job' $z) fail 'Retained or unresolved boundaries'
 $detail=Get-ChildItem -LiteralPath $l -Filter 'linked.exceptions.*.json'
 $held=Read-SlotRecord $detail.FullName
@@ -251,7 +275,7 @@ End-Launcher (Start-Launcher @('--init-slot=linked-dup','--phase=empty') '' 'lin
 'PASS excluded linked sibling preserved, owned file cleaned, reservation remained held'
 
 
-# Fresh data-only fake launcher for the cap, independent of the lifecycle cases above.
+# Use retained outputs plus concurrent jobs to exercise resource-based admission.
 $prior=$f
 $f=Join-Path (Split-Path -Parent $prior) ("validation-capacity-synthetic-"+[guid]::NewGuid().ToString('N'))
 if(Test-Path -LiteralPath $f){throw 'Fresh fixture already exists'}
@@ -266,6 +290,15 @@ $anchor='if($args[-1] -in ''setup'',''fail''){exit 7}'
 $s=$s.Replace($anchor,'if($env:WRECKSHOP_VALIDATION_SLOT -eq ''failedcap'' -and $args[-1] -eq ''fail''){ Set-Content -LiteralPath "$base/build/unowned.bin" ''leave this unchanged'' }'+[char]10+$anchor)
 [IO.File]::WriteAllText($stub,$s)
 $fixturePayload += Register-FixturePayload $f
+$probe = '.data/tmp/bf0/.data/build'
+[void][IO.Directory]::CreateDirectory("$f/$probe/debug/deps/empty")
+[void][IO.Directory]::CreateDirectory("$f/$probe/xmake")
+Set-Content -LiteralPath "$f/$probe/xmake/metadata" 'build configuration'
+if ($null -ne (Get-EngineBuildLocation $f $probe)) { throw 'Empty build counted as retained' }
+[void][IO.Directory]::CreateDirectory("$f/$probe/debug/xmake")
+Set-Content -LiteralPath "$f/$probe/debug/xmake/marker" 'nested payload'
+if ((Get-EngineBuildLocation $f $probe).state -cne 'retained') { throw 'Nested xmake payload missed' }
+'PASS inventory recognizes empty trees, metadata, nested payloads and linked directories'
 foreach($relative in '.data/tmp/bf0/.data/build/debug','.data/tmp/validation-legacy/build/debug'){
     $legacy=Join-Path $f $relative
     [void][IO.Directory]::CreateDirectory($legacy)
@@ -280,38 +313,130 @@ foreach($label in 'final-a','final-b'){
     $scopes[$label]=Scope $label "$label-job" 'cache-only'
     $race[$label]=Start-Launcher @("--init-slot=$label",'--phase=cache-only') '' "$label-job" $scopes[$label]
 }
-$winner=$null
-$blocked=0
+$errors=@()
 foreach($label in 'final-a','final-b'){
-    $child=$race[$label]
-    try{
-        if(!$child.p.WaitForExit(15000)){ $child.p.Kill($true); throw 'Concurrent allocation cap timed out' }
-        $out=$child.o.GetAwaiter().GetResult()+$child.e.GetAwaiter().GetResult()
-        if($child.p.ExitCode -eq 0){
-            if($winner){throw 'Two last-position requests succeeded'}
-            $winner=$label
-        } elseif($out -match 'Engine build capacity held \(4/4\)') { $blocked++ }
-        else {throw "Wrong allocation error: $out"}
-    } finally { $child.p.Dispose() }
+    try { End-Launcher $race[$label] pass }
+    catch { $errors += $_.Exception.Message }
 }
-if(!$winner -or $blocked -ne 1){throw 'Exactly one allocation must win'}
-End-Launcher (Start-Launcher @('early') $winner "$winner-job" $scopes[$winner]) pass
-$full=@(Get-EngineBuildInventory $f $l @(Read-SlotTickets $l))
-if($full.Count -ne 4 -or @($full | Where-Object root -EQ ".data/tmp/validation-$winner/build").Count -ne 1){
+if($errors.Count){throw ($errors -join [Environment]::NewLine)}
+End-Launcher (Start-Launcher @('early') 'final-a' 'final-a-job' $scopes['final-a']) pass
+$tickets=@(Read-SlotTickets $l)
+$full=@(Get-EngineBuildInventory $f $l $tickets)
+if($tickets.Count -ne 2 -or $full.Count -ne 5 -or
+   @($full | Where-Object root -EQ '.data/tmp/validation-final-a/build').Count -ne 1){
     throw 'Ticket and populated directory were double counted'
 }
-End-Launcher (Start-Launcher @("--recover-slot=$winner","--scope-sha256=$($scopes[$winner])") '' '' '') pass
-if(@(Get-EngineBuildInventory $f $l @(Read-SlotTickets $l)).Count -ne 3){throw 'Recovery did not release exact position'}
-'PASS primary + legacy union, atomic final position, populated-ticket dedup and recovery at capacity'
+$budget=Get-SlotBudget $tickets 512
+if($budget.reserve -ne 2048 -or $budget.floor -ne 512){throw 'Lost concurrent reservation'}
+Assert-SlotCapacity 3584 1024 $budget.floor $budget.reserve
+try {
+    Assert-SlotCapacity 3583 1024 $budget.floor $budget.reserve
+    throw 'Disk overcommit accepted'
+} catch { if($_.Exception.Message -notlike 'Insufficient disk*'){throw} }
+End-Launcher (Start-Launcher @('--recover-slot=final-a',"--scope-sha256=$($scopes['final-a'])") '' '' '') pass
+$remaining=@(Read-SlotTickets $l)
+if($remaining.Count -ne 1 -or $remaining[0].slot -cne 'final-b'){throw 'Recovery changed the other job'}
+End-Launcher (Start-Launcher @('--last-consumer','pass') 'final-b' 'final-b-job' $scopes['final-b']) pass
+if(@(Get-EngineBuildInventory $f $l @(Read-SlotTickets $l)).Count -ne 3){throw 'Unexpected retained output count'}
+'PASS disjoint allocations beyond four outputs, disk boundary, ticket dedup and independent recovery'
 $failed=Scope 'failedcap' 'failed-cap-job' 'empty'
 End-Launcher (Start-Launcher @('--init-slot=failedcap','--phase=empty') '' 'failed-cap-job' $failed) pass
 End-Launcher (Start-Launcher @('fail') 'failedcap' 'failed-cap-job' $failed) fail 'code 7'
 $failure=Read-SlotRecord "$l/failedcap-terminal.json"
 if($failure.exit -ne 7 -or (Test-Path "$l/failedcap.finished.json") -or
    !(Test-Path "$f/.data/tmp/validation-failedcap/build/unowned.bin")){
-    throw 'Failed retained job did not hold capacity'
+    throw 'Failed job lost its independent reservation or evidence'
 }
 $next=Scope 'fifth' 'fresh-job' 'empty'
-End-Launcher (Start-Launcher @('--init-slot=fifth','--phase=empty') '' 'fresh-job' $next) fail 'Engine build capacity held \(4/4\)'
-'PASS failed job with retained unowned output held the fourth position'
+End-Launcher (Start-Launcher @('--init-slot=fifth','--phase=empty') '' 'fresh-job' $next) pass
+End-Launcher (Start-Launcher @('--last-consumer','pass') 'fifth' 'fresh-job' $next) pass
+$remaining=@(Read-SlotTickets $l)
+if($remaining.Count -ne 1 -or $remaining[0].slot -cne 'failedcap' -or
+   (Get-Content -LiteralPath "$f/.data/tmp/validation-failedcap/build/unowned.bin" -Raw).Trim() -cne 'leave this unchanged'){
+    throw 'An unrelated job changed retained evidence or its reservation'
+}
+'PASS unrelated work proceeds while failed job data and reservation remain protected'
+# A second admission must be able to publish while the first scans.
+# Use only this synthetic ledger, after the normal lifecycle cases.
+& {
+    . "$f/tools/windows/validation-lifecycle.ps1"
+    $scan = ${function:Get-EngineBuildInventory}
+    function Get-EngineBuildInventory($OwnerRoot,$Ledger,$Tickets,$Observed,[switch]$Recheck) {
+        $inventory = @(& $scan $OwnerRoot $Ledger $Tickets $Observed -Recheck:$Recheck)
+        if ($Recheck) { return $inventory }
+        $probe = Open-SlotLock (Join-Path $Ledger 'admission.lock')
+        try {
+            Write-SlotRecord "$Ledger/arrived.ticket.json" @{
+                slot='arrived'; job='same-job'; peak=1024; floor=512; phase='empty'; scopeSha=$peer
+            }
+        } finally { $probe.Dispose() }
+        $inventory
+    }
+    $peer = Scope 'arrived' 'same-job' 'empty'
+    $mine = Scope 'scanning' 'same-job' 'empty'
+    try {
+        Register-SlotLifecycle $f 'scanning' 'same-job' 1024 512 'empty' $mine
+        throw 'Concurrent duplicate job was admitted'
+    } catch {
+        if ($_.Exception.Message -notlike 'Resolve the previous slot*') { throw }
+    }
+    if (Test-Path -LiteralPath "$l/scanning.ticket.json") { throw 'Losing writer left a ticket' }
+}
+'PASS inventory does not lock admission and a concurrent duplicate remains excluded'
+# Exercise both file orders and a populated child before and after a link.
+foreach ($prefix in 'a','z') {
+    $rel=".data/tmp/hard-$prefix/build"
+    [void][IO.Directory]::CreateDirectory("$f/$rel/middle")
+    Set-Content -LiteralPath "$f/$rel/middle/file" 'child'
+    Set-Content -LiteralPath "$f/$rel/middle.bin" 'ordinary'
+    $target="$f/.data/original-$prefix"
+    Set-Content -LiteralPath $target 'linked'
+    [void](New-Item -ItemType HardLink -Path "$f/$rel/$prefix.bin" -Target $target)
+    if ((Get-EngineBuildLocation $f $rel).state -cne 'unresolved') { throw 'Hard link masked by other payload' }
+}
+'PASS inventory checks every file and sibling regardless of traversal order'
+foreach ($change in 'no-peer','peer','released','existing-file','new-root') {
+    & {
+        . "$f/tools/windows/validation-lifecycle.ps1"
+        $testRoot=Join-Path "$f/.data" "change-$change"
+        $leaf="$testRoot/.data/tmp/bf0/.data/build/nested"
+        [void][IO.Directory]::CreateDirectory($leaf)
+        $l=Get-SlotLifecycleRoot $testRoot
+        $mine=Scope 'checking' 'checking-job' 'empty'
+        $peer=Scope 'incoming' 'other-job' 'empty'
+        if ($change -ceq 'released') {
+            Write-SlotRecord "$l/incoming.ticket.json" @{
+                slot='incoming'; job='other-job'; peak=1024; floor=512; phase='empty'; scopeSha=$peer
+            }
+            [void][IO.Directory]::CreateDirectory("$testRoot/.data/tmp/validation-incoming/build")
+        }
+        if ($change -ceq 'existing-file') { Set-Content -LiteralPath "$leaf/plain" 'ordinary' }
+        $acquire=${function:Open-SlotAdmission}
+        function Open-SlotAdmission($Ledger) {
+            if ($change -ceq 'peer') {
+                Write-SlotRecord "$Ledger/incoming.ticket.json" @{
+                    slot='incoming'; job='other-job'; peak=1024; floor=512; phase='empty'; scopeSha=$peer
+                }
+            }
+            if ($change -ceq 'released') {
+                Write-SlotRecord "$Ledger/incoming.finished.json" @{slot='incoming';job='other-job';status='finished'}
+            } elseif ($change -ceq 'existing-file') {
+                [void](New-Item -ItemType HardLink -Path "$testRoot/outside" -Target "$leaf/plain")
+            } elseif ($change -ceq 'new-root') {
+                [void][IO.Directory]::CreateDirectory("$testRoot/.data/tmp/validation-added/build")
+            } else {
+                [void](New-Item -ItemType HardLink -Path "$leaf/late.bin" -Target "$f/.data/original-a")
+            }
+            & $acquire $Ledger
+        }
+        try {
+            Register-SlotLifecycle $testRoot 'checking' 'checking-job' 1024 512 'empty' $mine
+            throw 'Stale inventory was accepted'
+        } catch {
+            if ($_.Exception.Message -notlike 'Unresolved engine build locations before admission*') { throw }
+        }
+        if (Test-Path -LiteralPath "$l/checking.ticket.json") { throw 'Stale writer left a ticket' }
+    }
+}
+'PASS late links with and without a peer, new and released roots and changed link count all refuse publication'
 Complete-FixturePayload

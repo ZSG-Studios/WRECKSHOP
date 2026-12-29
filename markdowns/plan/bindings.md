@@ -32,10 +32,13 @@ failure and shutdown behavior. Only then expose it through the
 from that contract. Built-in cookers need no gameplay API.
 
 **Authoring operations** use the [same public Wasm ABI](abi.md#authoring-and-gameplay-operations).
-The native Rust core owns the GPUI window and focus, project loading,
-documents, undo and save, the basic Bevy viewport, extension discovery and
-lifecycle, the standard Play handoff and essential platform services. Native
-Rust owns Bevy integrations and [diagnostic collection](diagnostics.md).
+The standalone Rust editor uses the project's pinned Bevy for its window,
+input, focus, UI and viewport. Its native interface maps panel descriptions to
+[Feathers widgets](../../engine/bevy/crates/bevy_feathers/src/lib.rs) and routes
+each action to one owner. Keep the widget adapter in the editor target.
+The native core owns project loading, documents, undo and save, extension
+discovery and lifecycle, the standard Play handoff, Bevy integrations and
+[diagnostic collection](diagnostics.md).
 Optional analysis and editor UI use typed authoring operations. Most
 non-basic first-party tools are separately toggleable Wasm extensions using
 the same public surface as community tools. Document any native exception by
@@ -45,7 +48,7 @@ operation needs no Bevy plugin.
 
 | Feature | How the host integrates it | What the guest can request when supported |
 | --- | --- | --- |
-| Input, game UI, scenes and rendering | Reuse Bevy's own systems, asset loaders and renderer. The editor uses GPUI for authoring and the shared Bevy viewport integration. | Named actions, UI descriptions, scene operations and approved material parameters. |
+| Input, game UI, scenes and rendering | Reuse Bevy's systems, asset loaders and renderer. The editor draws its own scene viewport alongside Bevy UI. Keep player UI independent of the editor layout and plugins. | Named actions, UI descriptions, scene operations and approved material parameters. |
 | Physics and navigation | Register Rapier and the [Landmass and Rerecast plugins](#navigation-with-community-bevy-plugins) in the owning world. One system feeds intended motion into physics. | A joint query, route goal or movement intent. Collision resolution stays in the host. |
 | Multiplayer | Use Lightyear and its Replicon backend once per role. Keep session and replication policy in the platform. | Public messages, entity references and observed results. |
 | Desktop Steam | The optional client plugin owns initialization and callbacks. Keep local play independent. | Only documented platform operations. No SDK handle or mandatory Steam startup. |
@@ -59,6 +62,14 @@ operation needs no Bevy plugin.
 | Asset cookers, Git and compilers | Own the underlying services outside the player dependency graph. Optional editor tools use public authoring operations to access them. | An authoring guest can propose an import recipe. The stock importer produces ordinary project assets. Gameplay consumes packaged artifacts. |
 
 ### Adding or removing a feature
+
+After the [SDK foundation](sdk-tests.md#sdk-foundation), start each public
+feature with the smallest example a creator would write and the effect a
+player should observe. Check the example in each supported language before
+freezing its public shape. Keep encoding, version checks and host calls in
+the binding. Preserve the example as an executable regression case when
+the operation lands. Use the [usability checks](sdk-tests.md#creator-usability)
+to review changes to existing APIs as well.
 
 1. Put the feature in its existing client, shared or server area. Keep
    implementation, native dependency selection, settings, lifecycle, tests

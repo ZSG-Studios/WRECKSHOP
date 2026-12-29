@@ -313,9 +313,32 @@ function Read-CargoTests([string[]] $Lines) {
 }
 
 # Returns findings, counts and skip reasons for one `cargo test` log.
-function Compare-CargoTests([string[]] $Lines, [hashtable] $Inventory) {
-    $read = Read-CargoTests $Lines
+function Compare-CargoTests([string[]] $Lines, [hashtable] $Inventory, [switch] $Selected) {
     $problems = @()
+    if ($Selected) {
+        # Selected runs keep libtest's default output capture. A report is
+        # incompatible with a passing selected log. Keep it in the raw log
+        # but never take artifact or status evidence from its payload.
+        for ($index = 0; $index -lt $Lines.Count; $index++) {
+            if ($Lines[$index] -cmatch '^(?:successes|failures):$') {
+                $problems += 'results: selected server tests emitted a captured output report'
+                $Lines = @($Lines | Select-Object -First $index)
+                break
+            }
+        }
+        $summaries = @($Lines -cmatch '^test result:')
+        $lastLine = $Lines | Where-Object { $_ -match '\S' } | Select-Object -Last 1
+        $requiredPasses = @($Inventory.UnitTests.wreckshop).Count
+        if ($requiredPasses -eq 0 -or $summaries.Count -ne 1 -or $lastLine -cne $summaries[0] -or
+            $summaries[0] -cnotmatch ('^test result: ok\. ' + $requiredPasses +
+                ' passed; 0 failed; 0 ignored; 0 measured; \d+ filtered out; finished in \d+(?:\.\d+)?s$')) {
+            $problems += 'results: selected server tests require one terminal successful summary with the exact pass count and zero failures, ignored or measured tests'
+        }
+    }
+    $read = Read-CargoTests $Lines
+    if ($Selected -and ($read.Binaries.Count -ne 1 -or $read.Binaries[0] -cne 'wreckshop' -or $read.Blocks.Count -ne 1)) {
+        $problems += 'results: selected server tests require one wreckshop binary and one result block'
+    }
     $executed = @()
     $skipped = @()
     $counts = @{ passed = 0; failed = 0; ignored = 0; filtered = 0 }
@@ -344,14 +367,16 @@ function Compare-CargoTests([string[]] $Lines, [hashtable] $Inventory) {
             }
         }
     }
-    if ($counts.filtered) { $problems += "results: $($counts.filtered) cases filtered out" }
+    if ($counts.filtered -and !$Selected) { $problems += "results: $($counts.filtered) cases filtered out" }
     $expected = foreach ($binary in $Inventory.UnitTests.Keys) {
         foreach ($name in $Inventory.UnitTests[$binary]) { "${binary}: $name" }
     }
     $problems += @(Compare-Cases $expected $executed)
     $counts.expected = @($expected).Count
     $counts.executed = $executed.Count
-    return [pscustomobject]@{ Problems = @($problems | Where-Object { $_ }); Counts = $counts; Skipped = $skipped }
+    $result = [pscustomobject]@{ Problems = @($problems | Where-Object { $_ }); Counts = $counts; Skipped = $skipped }
+    if ($Selected) { $result | Add-Member -NotePropertyName ArtifactLines -NotePropertyValue $Lines }
+    return $result
 }
 
 # Vendored engines are large, so Git's object IDs plus the local changes stand for them.

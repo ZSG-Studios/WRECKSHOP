@@ -1,3 +1,24 @@
+#[cfg(all(windows, debug_assertions))]
+pub(crate) mod h11_startup;
+#[cfg(all(windows, debug_assertions))]
+pub(crate) mod contact_denial_startup;
+#[cfg(all(windows, debug_assertions, feature = "server"))]
+mod fixture_io_owner;
+#[cfg(all(
+    windows,
+    debug_assertions,
+    any(feature = "gameplay-trial", feature = "server")
+))]
+mod fixture_owned;
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+pub(crate) mod gameplay;
+#[cfg(all(windows, debug_assertions, feature = "gameplay-trial"))]
+pub(crate) mod gameplay_entry;
+#[cfg(all(windows, debug_assertions, feature = "server"))]
+pub(crate) mod ordinary_full_fixture;
+#[cfg(all(windows, debug_assertions, feature = "server"))]
+pub(crate) mod ordinary_full_startup;
+
 use std::{
     ffi::{OsStr, OsString},
     path::PathBuf,

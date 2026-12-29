@@ -1,6 +1,9 @@
 function Select-LiveProtocolPlan($Plan) {
     # Reuse the early plan while giving ordinary B its fresh issuance ordinal.
     $Plan.Mode = 'Protocol'
+    $baseline = $Plan.Signals['b-first-join'].Clone()
+    $baseline.Attempt = 2
+    $Plan.Signals['b-first-join'] = $baseline
     $steps = foreach ($step in $Plan.Steps) {
         if ($step.Action -ceq 'Start' -and $step.Role -ceq 'B') {
             @{Action='ProbeProtocol'; Role='Incompatible'; Attempt=1}
@@ -26,6 +29,57 @@ function Assert-LiveProtocolRefusalBinding($Context, $Refusal, $Candidate, [long
     }
 }
 
+function Write-LiveProtocolAttemptAndRequestRefusal($Context, $Locator, [long] $Deadline) {
+    $remaining = [long][Math]::Floor(($Context.timeoutSeconds * 1000) - $Context.clock.Elapsed.TotalMilliseconds)
+    if ($remaining -le 0) { throw 'Session deadline expired before the protocol refusal publisher' }
+
+    $publicContext = [ordered]@{
+        runId=[string]$Locator.runId
+        sessionId=[long]$Locator.sessionId
+        hostAuthorityPath=[IO.Path]::GetFullPath((Join-Path $Context.paths.logs $Context.active.Host.record.authority))
+        validationDirectory=[IO.Path]::GetFullPath($Context.paths.validation)
+        beforeTick=$Deadline
+        remainingRunMilliseconds=$remaining
+    }
+    $event = @{
+        operation='PublishProtocolRefusal'; role='Incompatible'; attempt=$Locator.attempt
+        process=$Locator.clientProcess; status='started'; utc=[DateTime]::UtcNow.ToString('o')
+    }
+    $Locator | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $publicContext.validationDirectory 'protocol-attempt.json') -Encoding utf8
+    $Context.hookEvents.Add($event)
+    try {
+        $null = & $Context.hooks.PublishProtocolRefusal $publicContext $Locator
+        $event.status = 'returned'
+    } catch {
+        $event.status = 'failed'
+        $event.failure = 'opaque-hook-threw'
+        throw 'Protocol refusal publisher hook failed'
+    } finally {
+        $event.finishedUtc = [DateTime]::UtcNow.ToString('o')
+    }
+}
+
+function Assert-LiveProtocolBStartWindow($Context, [long] $Deadline) {
+    $Context.launchAttempt.substep = 'read-protocol-b-pre-issue-tick'
+    $current = Get-LiveHostTick $Context
+    if ($null -eq $current) {
+        $Context.launchAttempt.reason = 'no-complete-authority-tick'
+        throw 'Protocol B pre-Issue authority observation is unavailable'
+    }
+    $Context.launchAttempt.authorityTick = $current
+    $Context.launchAttempt.substep = 'verify-protocol-b-baseline-deadline'
+    if ($current -gt $Deadline) {
+        $Context.launchAttempt.reason = 'protocol-b-baseline-deadline-passed'
+        throw 'Protocol B baseline deadline passed before Issue'
+    }
+}
+
+function Save-LiveProtocolCandidateExit($Context, $Candidate) {
+    $errors = [Collections.Generic.List[string]]::new()
+    Save-LiveProcessExit $Context $Candidate $errors
+    if ($errors.Count) { throw "Protocol candidate exit evidence is incomplete: $($errors -join ', ')" }
+}
+
 function Invoke-LiveProtocolProbe($Context, [long] $Deadline) {
     $before = @($Context.phases | Where-Object signal -CEQ 'a-exit')
     if ($Context.protocol.status -cne 'unavailable' -or $Context.active.Count -ne 2 -or
@@ -40,15 +94,21 @@ function Invoke-LiveProtocolProbe($Context, [long] $Deadline) {
     $Context.protocol.imageSha256 = (Get-FileHash -LiteralPath $Context.images.incompatible).Hash
     if ($Context.protocol.imageSha256 -cne $Context.protocol.expectedImageSha256) { throw 'Protocol diagnostic image changed at startup' }
     $Context.protocol.candidateProcess = $record.identity
-    [ordered]@{
-        schemaVersion=1; runId=$Context.runId; sessionId=$Context.identity
-        hostProcess=$Context.active.Host.record.identity
-        clientProcess=$record.identity; attempt=$record.attempt; pid=$record.pid
-    } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $Context.paths.validation 'protocol-attempt.json') -Encoding utf8
-
+    $locator = [ordered]@{
+        schemaVersion=1; runId=[string]$Context.runId; sessionId=[long]$Context.identity
+        hostProcess=[long]$Context.active.Host.record.identity
+        clientProcess=[long]$record.identity; attempt=[int]$record.attempt; pid=[int]$record.pid
+    }
     $view = $Context.Clone()
     $view.active = $Context.active.Clone()
     $view.active.Remove('Incompatible')
+    Assert-LiveTime $view
+    $beforePublishTick = Get-LiveHostTick $view
+    if ($null -eq $beforePublishTick -or $beforePublishTick -ge $Deadline) {
+        throw 'Protocol refusal observation unavailable before the ordinary B deadline'
+    }
+    Write-LiveProtocolAttemptAndRequestRefusal $Context $locator $Deadline
+
     $path = Join-Path $Context.paths.validation 'protocol-refusal.json'
     while (!$Context.protocol.refusal) {
         Assert-LiveTime $view
@@ -72,8 +132,7 @@ function Invoke-LiveProtocolProbe($Context, [long] $Deadline) {
         # The producer receipt supplies the refusal. A spontaneous exit by itself
         # supplies only process termination evidence.
         $record.stop = 'observed-exit'
-        $record.exit = $candidate.process.ExitCode
-        $record.exitedAt = $candidate.process.ExitTime.ToUniversalTime().ToString('o')
+        Save-LiveProtocolCandidateExit $Context $candidate
         if (![Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]$candidate.pumps,5000)) { throw 'Protocol candidate logs did not drain' }
         $Context.active.Remove('Incompatible')
     } else {

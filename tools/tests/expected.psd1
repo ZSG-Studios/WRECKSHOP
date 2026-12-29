@@ -93,7 +93,8 @@
         @{ Id = 'live-trace-positive'; State = 'current'; Check = 'LIVE-01'; Runner = 'script'
            Cases = @('disconnect-and-sparse-worker-restart', 'independent-disagreement-preserved',
                'baseline-replay-remains-visible', 'bounded-interruption-prefix-and-fresh-commit',
-               'launcher-and-sidecar-without-legacy-receipt', 'native-validator-copies-and-unchanged-state') }
+               'launcher-and-sidecar-without-legacy-receipt', 'native-validator-copies-and-unchanged-state',
+               'full-native-timeout-retirement') }
         @{ Id = 'live-trace-negative'; State = 'current'; Check = 'LIVE-01'; Runner = 'script'
            Cases = @('incomplete-collection', 'wrong-client-attempt', 'missing-worker-footer', 'wrong-worker-pid',
                'wrong-worker-tick', 'missing-launcher-interruption-receipt', 'wrong-interrupted-child-exit', 'uncommitted-prefix',
@@ -101,7 +102,14 @@
                'missing-peer-expiry', 'missing-qualification-row', 'refused-already-exited', 'qualification-wrong-requested-incarnation',
                'qualification-unrelated-tick', 'qualification-wrong-exit', 'unrelated-qualification-in-normal-run', 'launcher-recovery-cites-unrelated-row',
                'native-validator-arming-only', 'native-control-receipt-scope', 'native-control-receipt-host', 'native-validator-unproven-result',
-               'native-validator-unrelated-request', 'native-validator-duplicate', 'native-validator-authority-change', 'native-validator-recipient-change') }
+               'native-validator-unrelated-request', 'native-validator-duplicate', 'native-validator-authority-change', 'native-validator-recipient-change',
+               'full-timeout-canonical-kind-mislabeled', 'full-timeout-canonical-omitted', 'full-timeout-canonical-sample-duplicated',
+               'full-timeout-canonical-alias-duplicates-predicate', 'full-timeout-missing-native-retirement', 'full-timeout-missing-receipt',
+               'full-timeout-at-exclusive-cutoff', 'full-timeout-unknown-kind', 'full-timeout-unknown-cause',
+               'full-timeout-missing-idle', 'full-timeout-short-idle', 'full-timeout-duplicate-retirement',
+               'full-timeout-retired-before-admission', 'full-timeout-replacement-before-retirement', 'full-timeout-receipt-disagrees',
+               'full-timeout-reversed-b-admissions', 'full-timeout-a-admitted-after-b', 'full-timeout-late-prior-retirement',
+               'full-timeout-wrong-first-admission-ordinal', 'full-timeout-wrong-launched-a-ordinal', 'full-timeout-phase-disagrees') }
         # Pin and rejoin scripts report aggregate results. These fields freeze their source declarations.
         @{ Id = 'live-pin-fixture'; State = 'current'; Check = 'LIVE-01'; Runner = 'script'
            RefusalFragments = @('Incomplete NUL-delimited', 'Missing, conflicted or unsupported', 'Cannot find path',
@@ -113,7 +121,44 @@
                'addons/rust/movement/addon.toml', 'addons/rust/movement/client/profile.toml',
                'addons/rust/movement/server/profile.toml', '.data/exports/addons/rust/movement/addon.wasm') }
         @{ Id = 'live-rejoin-fixture'; State = 'current'; Check = 'LIVE-01'; Runner = 'script'
-           Cases = @('crash-rejoin-inside-timeout', 'concurrent-same-player'); DisproofCount = 14 }
+           Cases = @('crash-rejoin-inside-timeout', 'concurrent-same-player')
+           LegacyDisproofs = @(
+               'crash-rejoin-inside-timeout|Missing replacement retirement before timeout'
+               'crash-rejoin-inside-timeout|Missing replacement retirement before timeout'
+               'crash-rejoin-inside-timeout|Replacement did not follow the observed crash exit'
+               'concurrent-same-player|No observed live-process overlap'
+               'concurrent-same-player|No observed live-process overlap'
+               'concurrent-same-player|Missing distinct observed process order'
+               'concurrent-same-player|Original holding state or replacement generation differs'
+               'concurrent-same-player|Missing replacement retirement before timeout'
+               'concurrent-same-player|Missing replacement retirement before timeout'
+               'concurrent-same-player|Replacement baseline disagrees or replayed a cue'
+               'concurrent-same-player|Replacement baseline disagrees or replayed a cue'
+               'concurrent-same-player|Missing complete single-effect motion evidence'
+               'concurrent-same-player|Missing complete single-effect motion evidence'
+               'concurrent-same-player|Wrong generation or movement request settled'
+           )
+           NativeDisproofs = @(
+               'Unsupported exact snapshot schema or domain'
+               'Native expiry evidence differs from the observed rejoin binding'
+               'Native expiry evidence differs from the observed rejoin binding'
+               'Missing replacement retirement before timeout'
+               'Claim substitutes exact bits under a journal reference'
+               'Native clock is absent or differs across observations'
+               'Native expiry events differ from the observed rejoin timing'
+               'Missing replacement retirement before timeout'
+           )
+           ReceiptCases = @(
+               'complete-crash'
+               'complete-concurrent'
+               'incomplete-collection'
+               'changed-terminal-bytes'
+               'wrong-collection-journal-pin'
+               'wrong-normalized-run'
+               'replayed-cue'
+               'wrong-recipient-owner'
+           )
+           ReceiptSummary = 'Passed 2 rejoin receipt positives and 6 refusal fixtures.' }
         # Standalone fixtures outside the eight-suite aggregate.
         @{ Id = 'live-replacement-fixture'; State = 'current'; Check = 'LIVE-01'; Runner = 'script'
            Pass = @('concurrent-matched-observations', 'readback-before-complete-authority-row', 'immediate-replacement-after-append')
@@ -123,6 +168,10 @@
         @{ Id = 'live-variants-fixture'; State = 'current'; Check = 'LIVE-01'; Runner = 'script'
            Pass = @('immediate-after-crash', 'concurrent-original-exits', 'concurrent-original-cleans')
            Refused = @('late-presentation', 'expired-replacement', 'missing-producer', 'wrong-presentation-process', 'wrong-registry-pin') }
+        @{ Id = 'live-trial-routing-fixture'; State = 'current'; Check = 'LIVE-01'; Runner = 'script'
+           Cases = @('zero-route', 'impaired-route', 'separate-mismatch', 'ordinary-stage', 'wrong-label', 'label-collision',
+               'wrong-mode-case', 'cross-leg', 'ordinary-client', 'ordinary-worker', 'duplicate-role',
+               'missing-trial-selection', 'mismatch-schema-in-leg', 'wrong-final-offset') }
         @{ Id = 'live-offline-fixtures'; State = 'current'; Check = 'LIVE-01'; Runner = 'script'
            Cases = @('graph', 'compare', 'observations', 'trace', 'performance', 'impairment', 'pins', 'rejoin') }
         # S0-4, tools/tests/target.ps1. The first suite needs no toolchain, the second a finished build.
@@ -132,7 +181,7 @@
         @{ Id = 'target-installed'; State = 'current'; Runner = 'script'; Cases = @('installed-files', 'installed-names', 'compiler-host', 'graph', 'graph-steam', 'program-host', 'program-worker') }
         # R0 light controls run by 'consumers' (tools/tests/consumers.ps1).
         @{ Id = 'consumers'; State = 'current'; Runner = 'script'; Cases = @('positive-control', 'register-row-removed', 'register-row-removed-both', 'register-row-duplicated', 'register-disposition-empty', 'register-anchor-broken', 'consumer-new-file', 'consumer-file-deleted', 'consumer-row-removed', 'consumer-note-empty', 'fixture-unowned-file', 'adapter-new-file', 'adapter-decision-empty', 'adapter-api-empty', 'adapter-removed-early', 'adapter-old-kept', 'scenario-unmapped', 'scenario-case-missing', 'scenario-case-repeated', 'scenario-case-incomplete', 'scenario-texts-replaced', 'scenario-texts-swapped', 'scenario-stages-changed', 'scenario-group-changed', 'scenario-number-changed', 'export-added', 'export-renamed', 'built-export-extra', 'built-bytes-differ', 'anchor-removed', 'result-current', 'open-work', 'archive-exposed', 'product-dropped', 'refusal-reason', 'bad-modules', 'fault-01-bundle-tag', 'fault-02-managed-names', 'fault-03-abi-constant', 'fault-04-script-export', 'fault-05-worker-flag', 'fault-06-generic-consumer', 'fault-07-reader-in-addons', 'fault-08-register-source', 'fault-09-register-disposition', 'fault-10-rewrite-kept', 'fault-11-done-with-readme', 'fault-12-rewrite-owner', 'fault-13-heavy-passed', 'fault-14-shim-to-rewrite', 'fault-15-bridge-method', 'fault-16-wasi-import', 'fault-17-register-link', 'fault-18-unprefixed-export', 'fault-19-retired-export', 'fault-20-no-memory', 'build-path-planted', 'commented-anchor', 'scope-narrowed', 'bad-message-weakened', 'failed-receipt', 'hung-program', 'retired-name', 'real-folder-planted', 'real-folder-msys', 'commented-powershell', 'result-name', 'retired-consumer-back', 'retired-consumer-named', 'retired-language-target', 'revision-setting-commented') }
-        # R0 built checks run by 'consumers-built' in the HEAVY slot.
+        # R0 built checks run by 'consumers-built' on the matching build, with ownership of shared writable paths.
         @{ Id = 'consumers-built'; State = 'current'; Runner = 'script'; Cases = @('artifacts-current', 'exports-built', 'no-build-paths', 'startup-catalog', 'startup-worker', 'adapter-bytes', 'validator-refuses') }
         # CORE-00, from S0-8, its review and S0-7-protections. These lists are the only count.
         @{ Id = 'startup'; State = 'current'; Check = 'CORE-00'; Runner = 'startup'
@@ -150,26 +199,30 @@
 
     # xmake's command list and the launcher's ValidateSet, compared by 'layout'.
     Commands = @{
-        Xmake = 'setup', 'doctor', 'list', 'build', 'build-client', 'build-server', 'build-incompatible-client', 'play-client', 'play-server', 'role-graph', 'live-session',
+        Xmake = 'setup', 'doctor', 'list', 'build', 'build-client', 'build-server', 'build-incompatible-client', 'build-trial-client', 'build-trial-server', 'build-trial-incompatible-client', 'play-client', 'play-server', 'role-graph', 'live-session',
             'live-stage', 'live-pin-snapshot', 'live-pin-verify', 'live-project-identity', 'live-pin-capture',
-            'live-normalize', 'live-compare', 'live-performance', 'live-frames',
+            'live-normalize', 'live-rejoin-review', 'live-gameplay-review', 'live-compare', 'live-performance', 'live-frames',
             'test-live-graph', 'test-live-compare', 'test-live-observations', 'test-live-performance',
-            'test-live-impairment', 'test-live-pins', 'test-live-rejoin', 'test-live-replacement', 'test-live-variants', 'test-live-trace', 'test-live-fixtures',
-            'test', 'run', 'catalog', 'addons', 'check', 'check-addon', 'prepare-csharp', 'test-validation-lifecycle',
+            'test-live-impairment', 'test-live-simulator', 'test-live-contact-denial', 'test-live-pins', 'test-live-trial-routing', 'test-live-trial-closure', 'test-live-trial-rust', 'test-live-rejoin', 'test-live-replacement', 'test-live-variants', 'test-live-trace', 'test-live-fixtures',
+            'test', 'test-server', 'run', 'catalog', 'addons', 'check', 'check-addon', 'prepare-csharp', 'test-validation-lifecycle',
             'website', 'layout', 'consumers', 'consumers-built', 'abi', 'target', 'world', 'startup', 'run-history', 'upstream', 'stale'
         XmakeLinux = 'setup', 'doctor', 'role-graph', 'build-server', 'build-worker', 'test-server', 'test-worker', 'test-world',
             'check-rust-worker', 'startup-blank'
-        Launcher = 'setup', 'doctor', 'list', 'build', 'build-client', 'build-server', 'build-incompatible-client', 'play-client', 'play-server', 'role-graph', 'live-normalize', 'test', 'addons', 'check', 'check-addon', 'website',
+        Launcher = 'setup', 'doctor', 'list', 'build', 'build-client', 'build-server', 'build-incompatible-client', 'build-trial-client', 'build-trial-server', 'build-trial-incompatible-client', 'play-client', 'play-server', 'role-graph', 'live-normalize', 'live-rejoin-review', 'test', 'test-server', 'addons', 'check', 'check-addon', 'website',
             'layout', 'consumers', 'consumers-built', 'abi', 'target', 'world', 'startup', 'stale'
     }
 
-    LiveSessionModes = @('Full', 'EarlyMovement', 'RejoinVariant', 'Protocol')
+    LiveSessionModes = @('Full', 'EarlyMovement', 'RejoinVariant', 'Protocol', 'OfflineLocal', 'LaneLimit', 'GameplayZero', 'GameplayImpaired', 'ContactDenial', 'H11')
 
     # EN3 cases under the server feature. The default Cargo inventory below omits this module.
     ServerSessionUnitTests = @(
         'server::sessions::stop::tests::cold_host_stays_idle_without_live_installation'
         'server::sessions::stop::tests::headless_host_catches_up_without_losing_ticks_and_closes_once'
         'server::sessions::stop::tests::operator_stop_requires_closed_session_transport_and_clean_worker'
+        'server::sessions::stop::tests::authoritative_clock_admits_irregular_minute'
+        'server::sessions::stop::tests::authoritative_clock_drains_stall_with_new_arrivals'
+        'server::sessions::stop::tests::stock_clock_misses_sixtieth_tick_after_stall'
+        'server::sessions::stop::tests::solo_pause_preserves_fraction_and_shared_clock_refuses_pause'
     )
 
     # Server-only authority case names for inventory. Daybreak owns their execution and verdicts.
@@ -193,7 +246,281 @@
         'server::authority::tests::duplicate_still_requires_the_declared_delivery_channel'
         'server::authority::tests::worker_generation_renewal_preserves_network_epoch_and_rejects_old_reply'
         'server::authority::tests::staged_motion_and_counter_plan_rejects_second_part_without_partial_commit'
+        'server::authority::tests::input_settlement_examples_match_independent_ticks'
+        'server::authority::tests::different_player_admission_preserves_existing_owner'
+        'server::authority::tests::competing_control_uses_sequence_before_player_in_both_arrival_orders'
+        'server::authority::tests::neutral_worker_exchange_preserves_revision_but_advances_validated_counters'
+        'server::authority::tests::physics_pose_reconciliation_counts_each_validated_stride_once'
+        'server::authority::tests::five_stride_contact_ack_keeps_following_gap_revision_stable'
+        'server::authority::tests::unmatched_or_stale_pose_credit_keeps_real_physics_revision'
+        'server::authority::tests::selected_move_keeps_raw_collect_origin'
+        'server::authority::tests::successful_take_records_exact_mutation'
+        'server::authority::tests::duplicate_offer_keeps_original_collect_origin'
+        'server::authority::tests::refused_input_has_no_applied_origin'
+        'server::authority::tests::replacement_motion_keeps_new_raw_actor'
     )
+
+    # PH5 headless server control of the authoritative physics step.
+    ServerSimulationUnitTests = @(
+        'server::simulation::step_control::headless_authority_solves_each_active_space_once_per_committed_tick'
+    )
+
+    # DB11 server-only protocol diagnostic test names from the public handoff.
+    ServerProtocolDiagnosticUnitTests = @(
+        'server::authority::protocol_diagnostics::tests::protocol_diagnostic_association_is_exact_and_once'
+        'server::authority::protocol_diagnostics::tests::protocol_diagnostic_rejects_duplicate_and_invalid_bindings'
+        'server::authority::protocol_diagnostics::tests::protocol_diagnostic_keeps_eight_attempt_bound'
+        'server::authority::protocol_diagnostics::tests::protocol_diagnostic_requires_authenticated_pre_join_mismatch'
+        'server::authority::protocol_diagnostics::tests::protocol_diagnostic_does_not_wait_for_issuer_lock'
+    )
+
+    # DB41 server-only control file test names from the public handoff.
+    ServerControlFileUnitTests = @(
+        'server::authority::control_files::tests::server_file_frames_keep_closed_operations_and_original_limits'
+        'server::authority::control_files::tests::server_file_responses_require_exact_ready_id_and_complete_bytes'
+        'server::authority::control_files::tests::server_file_streams_reject_partial_oversized_and_invalid_frames'
+        'server::authority::control_files::tests::server_file_pipe_write_failure_closes_its_bounded_channel'
+        'server::authority::control_files::tests::server_file_ready_and_extra_output_keep_distinct_bounded_frames'
+    )
+
+    # DB46 real file-helper lifecycle. Windows server-only, outside the baseline authority suite.
+    WindowsServerControlFileLifecycleUnitTests = @(
+        'server::authority::control_files::lifecycle_tests::native_file_ready_closes_cleanly'
+        'server::authority::control_files::lifecycle_tests::native_file_roundtrip_closes_cleanly'
+        'server::authority::control_files::lifecycle_tests::native_file_missing_request_refuses_and_closes'
+        'server::authority::control_files::lifecycle_tests::native_file_owned_abort_is_bounded_and_not_clean'
+    )
+
+    WindowsServerRestorationJobUnitTests = @(
+        'server::authority::controls::construction::tests::single_slot_stays_pending_and_claims_once'
+        'server::authority::controls::construction::tests::constructor_failure_is_delivered_once'
+        'server::authority::controls::construction::tests::expiration_discards_late_value'
+        'server::authority::controls::construction::tests::cancellation_of_published_value_disposes_once'
+        'server::authority::controls::construction::tests::pending_drop_observes_executor_exit_after_disposal'
+        'server::authority::controls::construction::tests::disposer_panic_reports_aborted'
+    )
+
+    WindowsServerRestorationStopUnitTests = @(
+        'server::live::shutdown_tests::cleanup_respects_single_deadline_and_keeps_late_results_separate'
+    )
+
+    WindowsServerRestorationAdapterUnitTests = @(
+        'server::authority::controls::restoration::tests::restoration_pending_returns_without_second_start'
+        'server::authority::controls::restoration::tests::restoration_constructed_value_is_not_loaded_or_enabled'
+        'server::authority::controls::restoration::tests::restoration_timely_ready_retains_exact_owner_and_single_value'
+        'server::authority::controls::restoration::tests::restoration_late_result_is_disposed_without_adoption'
+        'server::authority::controls::restoration::tests::restoration_failure_and_stop_wait_for_actual_disposal_exit'
+        'server::authority::controls::restoration::tests::restoration_expiry_keeps_possible_prior_change_refusal'
+    )
+
+    WindowsServerAdapterTimingUnitTests = @(
+        'server::authority::controls::adapter_timing_tests::absent_sink_is_noop'
+        'server::authority::controls::adapter_timing_tests::incomplete_prefix_does_not_imply_loaded'
+        'server::authority::controls::adapter_timing_tests::saturated_sink_preserves_result'
+        'server::authority::controls::adapter_timing_tests::failed_handoff_has_no_constructor_credit'
+        'server::authority::controls::adapter_timing_tests::expiry_keeps_original_boundary'
+        'server::authority::controls::adapter_timing_tests::adoption_completion_and_disposal_are_distinct'
+    )
+
+    WindowsServerFirstFenceTimingUnitTests = @(
+        'server::live::timing::tests::rejects_origin_without_a_committed_tick'
+        'server::live::timing::tests::real_hold_preserves_new_arrivals_and_both_solves'
+        'server::live::timing::tests::startup_probe_captures_zero_fence_and_first_solve'
+        'server::live::timing::tests::stalled_tick_recorder_preserves_committed_lane_and_solves'
+    )
+
+    WindowsServerFirstFenceSolveProbeUnitTests = @(
+        'server::simulation::solve_probe::tests::startup_probe_refusal_cleans_up_without_touching_pending_body'
+    )
+
+    WindowsServerPeerTimingUnitTests = @(
+        'server::authority::peer_timing::tests::exact_idle_ten_seconds'
+        'server::authority::peer_timing::tests::predecessor_idle_does_not_round_up'
+        'server::authority::peer_timing::tests::invalid_idle_is_missing'
+        'server::authority::peer_timing::tests::native_equality_does_not_prove_timeout'
+        'server::authority::peer_timing::tests::disabled_timer_is_unavailable'
+        'server::authority::peer_timing::tests::rewritten_deadline_is_refused'
+        'server::authority::peer_timing::tests::wrong_peer_is_refused'
+        'server::authority::peer_timing::tests::wrong_old_generation_is_refused'
+        'server::authority::peer_timing::tests::batch_loss_discards_pending'
+        'server::authority::peer_timing::tests::pending_bound_is_fail_closed'
+        'server::authority::peer_timing::tests::timeout_is_consumed_once'
+        'server::authority::peer_timing::tests::duplicate_event_discards_pending'
+    )
+
+    WindowsServerNativeTimingUnitTests = @(
+        'server::authority::peer_timing::native_tests::direct_snapshot_bits_are_exact'
+        'server::authority::peer_timing::native_tests::disabled_snapshot_is_unavailable'
+        'server::authority::peer_timing::native_tests::same_update_checks_current_real_stamp'
+        'server::authority::peer_timing::native_tests::native_clock_epoch_changes_after_gap'
+        'server::authority::peer_timing::native_tests::retirement_and_admission_points_remain_distinct'
+        'server::authority::peer_timing::native_tests::missing_admission_has_no_fallback'
+        'server::authority::peer_timing::native_tests::deadline_equality_is_not_before'
+        'server::authority::peer_timing::native_tests::changed_endpoint_is_not_reconstructed'
+    )
+
+    # Focused gameplay-trial test binaries only, frozen independently per role.
+    ServerSessionPresentationUnitTests = @(
+        'server::sessions::presentation::tests::authored_display_steps_apply_only_at_the_exact_tick_in_order'
+        'server::sessions::presentation::tests::wrong_phase_duplicate_and_exclusive_boundary_are_refused'
+        'server::sessions::presentation::tests::missed_application_is_observed_without_late_application_or_progression'
+        'server::sessions::presentation::tests::ordinary_app_has_no_selected_display_resource'
+        'server::sessions::presentation::tests::live_clock_observes_one_actual_display_result_before_publish'
+        'server::sessions::presentation::tests::full_display_schedules_only_at_the_authored_trigger_with_actual_prior_application'
+        'server::sessions::presentation::tests::full_display_refuses_different_run_viewer_and_exclusive_fence'
+        'server::sessions::presentation::tests::full_display_wake_and_application_survive_a_multi_tick_update'
+        'server::sessions::presentation::tests::full_display_acceptance_requires_original_native_sources_and_current_window'
+    )
+
+    ServerAuthorityPresentationUnitTests = @(
+        'server::authority::presentation::tests::only_explicit_player_loses_position'
+        'server::authority::presentation::tests::hidden_contact_preserves_visible_player_state_and_genuine_cue'
+        'server::authority::presentation::tests::canonical_observation_is_not_changed_by_projection'
+        'server::authority::presentation::tests::restoring_view_requires_an_actual_current_cue'
+        'server::authority::presentation::tests::ownership_never_retargets_the_bound_viewer'
+        'server::authority::presentation::tests::unselected_ordinary_presentation_is_unchanged'
+        'server::authority::presentation::tests::authored_display_modes_switch_only_the_bound_fields'
+    )
+
+    ServerLivePresentationUnitTests = @(
+        'server::live::observations::full_display_settings_writer_uses_retained_values_after_request_shadow_changes'
+    )
+
+    WindowsContactDenialStartupUnitTests = @(
+        'runtime::launch::contact_denial_startup::tests::contact_denial_host_bound_to_allocated_capture'
+        'runtime::launch::contact_denial_startup::tests::contact_denial_client_scope_is_full_width_correlation_only'
+        'runtime::launch::contact_denial_startup::tests::contact_denial_rejects_original_capture_mismatch'
+        'runtime::launch::contact_denial_startup::tests::contact_denial_rejects_extra_fields_and_unknown_role'
+        'runtime::launch::contact_denial_startup::tests::contact_denial_rejects_wrong_vector_and_missing_script'
+        'runtime::launch::contact_denial_startup::tests::contact_denial_rejects_replacement_attempt_and_zero_scope'
+    )
+
+    WindowsClientPeerObservationUnitTests = @(
+        'client::play::peer_observation::tests::original_connected_identity_is_observed_once'
+        'client::play::peer_observation::tests::same_entity_reconnection_is_not_an_original_occurrence'
+        'client::play::peer_observation::tests::changed_entity_or_identity_is_unavailable'
+        'client::play::peer_observation::tests::full_width_public_identity_and_conflict_are_bounded'
+    )
+
+    SharedPeerWireUnitTests = @(
+        'shared::diagnostics::wire::peer_wire_tests::committed_game_peer_row_preserves_full_width_identity'
+        'shared::diagnostics::wire::peer_wire_tests::ambiguous_game_peer_row_contains_no_inferred_identity'
+    )
+
+    WindowsClientScriptLoadWitnessUnitTests = @(
+        'client::play::input::load_witness_tests::selected_success_digest_is_consumed_source'
+        'client::play::input::load_witness_tests::failed_or_unobserved_source_has_no_load_witness'
+        'client::play::input::load_witness_tests::equal_actions_do_not_alias_distinct_consumed_bytes'
+    )
+
+    WindowsSharedScriptLoadWireUnitTests = @(
+        'shared::diagnostics::wire::script_load_wire_tests::original_script_row_retains_host_digest_and_record_sequence'
+    )
+
+    TrialRustUnitTests = @{
+        'client' = @(
+            'runtime::launch::gameplay::tests::exact_modes_and_window'
+            'shared::networking::gameplay::tests::both_roles_register_the_selected_type'
+            'shared::networking::gameplay::tests::ordinary_registration_stays_separate'
+            'shared::trial::application::tests::explicit_legs_bind_selected_version_and_segment_once'
+            'runtime::launch::gameplay::tests::client_requires_matching_host_and_role_script'
+            'runtime::launch::gameplay::tests::selected_client_requires_an_acceptance_from_its_owner'
+            'shared::trial::gameplay_input::unavailable_replay_keeps_actual_route'
+            'client::play::input::receipt_tests::receipt_preserves_original_retry_and_unknown_results'
+            'client::play::input::receipt_tests::receipt_distinguishes_passive_from_missing_ledger'
+            'runtime::launch::gameplay_entry::tests::ordinary_arguments_do_not_touch_managed_files'
+            'runtime::launch::gameplay_entry::tests::selected_malformed_or_unknown_mode_cannot_fall_back'
+            'runtime::launch::gameplay_entry::fixture::tests::independent_native_fact_is_required'
+            'runtime::launch::gameplay_entry::fixture::tests::wrong_same_run_host_binding_refuses'
+            'runtime::launch::gameplay_entry::fixture::tests::both_exact_profiles_preserve_base_segment_final'
+            'runtime::launch::gameplay_entry::fixture::tests::wrong_lead_passive_role_or_window_refuses'
+            'runtime::launch::gameplay_entry::fixture::tests::missing_refused_and_mismatched_acceptance_never_dispatch'
+            'runtime::launch::gameplay_entry::fixture::tests::exact_independently_observed_acceptance_matches'
+            'runtime::launch::gameplay_entry::fixture::tests::incompatible_edition_is_not_the_impaired_schema'
+            'runtime::launch::gameplay_entry::wire::tests::wrong_magic_reserved_status_and_zero_identity_refuse'
+            'runtime::launch::gameplay_entry::wire::tests::native_integer_decoding_is_exact_above_json_float_range'
+            'runtime::launch::gameplay_entry::files::tests::exact_staged_run_and_mode_are_required'
+            'runtime::launch::gameplay_entry::files::tests::ordinary_and_unstaged_workspaces_cannot_select'
+            'runtime::launch::gameplay_entry::native::tests::partial_nested_brace_and_duplicate_key_refuse'
+            'runtime::launch::gameplay_entry::native::tests::integers_are_not_rounded_and_negative_identity_is_missing'
+            'runtime::launch::gameplay_entry::native::tests::complete_same_host_native_row_matches_but_wrong_sequence_refuses'
+        )
+        'server' = @(
+            'runtime::launch::gameplay::tests::exact_modes_and_window'
+            'shared::networking::gameplay::tests::both_roles_register_the_selected_type'
+            'shared::networking::gameplay::tests::ordinary_registration_stays_separate'
+            'shared::trial::application::tests::explicit_legs_bind_selected_version_and_segment_once'
+            'runtime::launch::gameplay::tests::host_binds_exactly_once_after_native_match'
+            'runtime::launch::gameplay::tests::selected_update_waits_and_reports_only_the_actual_bind'
+            'shared::networking::gameplay::tests::accepted_window_installs_one_game_after_registration'
+            'server::live::gameplay::tests::identical_unwitnessed_retry_is_immediate_and_original_uses_slot'
+            'shared::trial::application::host_install_requires_matching_bound_exactly_once'
+            'server::live::observations::trial_writer_tests::raw_arrival_serializes_the_actual_original_retry_and_wrong_direction'
+            'server::authority::trial_observer::tests::exact_released_value_projects_the_actual_collect'
+            'server::authority::trial_observer::tests::missing_source_keeps_the_ordinary_value'
+            'server::authority::trial_observer::tests::equal_payload_other_peer_cannot_supply_source'
+            'server::authority::trial_observer::tests::immediate_value_never_acquires_a_release'
+            'server::authority::trial_observer::tests::wrong_clock_sample_does_not_claim_current_order'
+            'server::authority::trial_observer::tests::application_and_native_ordinals_stay_distinct'
+            'server::authority::trial_observer::tests::wrong_action_or_tick_never_supplies_applied_lineage'
+            'server::authority::trial_observer::tests::setup_value_preserves_context_without_trial_lineage'
+            'server::authority::trial_observer::tests::unavailable_motion_is_not_setup'
+            'server::authority::trial_observer::tests::observed_motion_retains_real_append_pair'
+            'server::authority::trial_observer::tests::setup_callback_emits_only_original_native_fact'
+            'server::authority::trial_observer::tests::unavailable_motion_retains_the_actual_original_or_retry_kind'
+            'server::live::gameplay::tests::terminal_requires_the_committed_final_record_and_is_single_shot'
+            'runtime::launch::gameplay_entry::tests::ordinary_arguments_do_not_touch_managed_files'
+            'runtime::launch::gameplay_entry::tests::selected_malformed_or_unknown_mode_cannot_fall_back'
+            'runtime::launch::gameplay_entry::fixture::tests::independent_native_fact_is_required'
+            'runtime::launch::gameplay_entry::fixture::tests::wrong_same_run_host_binding_refuses'
+            'runtime::launch::gameplay_entry::fixture::tests::both_exact_profiles_preserve_base_segment_final'
+            'runtime::launch::gameplay_entry::fixture::tests::wrong_lead_passive_role_or_window_refuses'
+            'runtime::launch::gameplay_entry::fixture::tests::missing_refused_and_mismatched_acceptance_never_dispatch'
+            'runtime::launch::gameplay_entry::fixture::tests::exact_independently_observed_acceptance_matches'
+            'runtime::launch::gameplay_entry::fixture::tests::absent_then_one_selection_is_nonblocking_and_single_use'
+            'runtime::launch::gameplay_entry::fixture::tests::actual_refusal_publishes_once_without_raw_error'
+            'runtime::launch::gameplay_entry::fixture::tests::incompatible_edition_is_not_the_impaired_schema'
+            'runtime::launch::gameplay_entry::fixture::tests::only_actual_host_bind_supplies_the_accepted_proposal'
+            'runtime::launch::gameplay_entry::wire::tests::wrong_magic_reserved_status_and_zero_identity_refuse'
+            'runtime::launch::gameplay_entry::wire::tests::native_integer_decoding_is_exact_above_json_float_range'
+            'runtime::launch::gameplay_entry::files::tests::exact_staged_run_and_mode_are_required'
+            'runtime::launch::gameplay_entry::files::tests::ordinary_and_unstaged_workspaces_cannot_select'
+            'runtime::launch::gameplay_entry::native::tests::partial_nested_brace_and_duplicate_key_refuse'
+            'runtime::launch::gameplay_entry::native::tests::integers_are_not_rounded_and_negative_identity_is_missing'
+            'runtime::launch::gameplay_entry::native::tests::complete_same_host_native_row_matches_but_wrong_sequence_refuses'
+            'server::live::trial_application::tests::equal_gameplay_keys_hold_distinct_settlement_sources'
+            'server::live::trial_application::tests::already_determined_coalescing_is_preserved_as_coalescing'
+            'server::live::trial_application::tests::missing_settlement_origin_emits_no_fabricated_disposition'
+            'shared::trial::trial_ledger::tests::impaired_exact_releases_keep_retry_separate_and_observed'
+        )
+        'incompatible-client' = @(
+            'runtime::launch::gameplay::tests::exact_modes_and_window'
+            'shared::networking::gameplay::tests::both_roles_register_the_selected_type'
+            'shared::networking::gameplay::tests::ordinary_registration_stays_separate'
+            'shared::trial::application::tests::explicit_legs_bind_selected_version_and_segment_once'
+            'runtime::launch::gameplay::tests::client_requires_matching_host_and_role_script'
+            'runtime::launch::gameplay::tests::selected_client_requires_an_acceptance_from_its_owner'
+            'shared::trial::gameplay_input::unavailable_replay_keeps_actual_route'
+            'client::play::input::receipt_tests::receipt_preserves_original_retry_and_unknown_results'
+            'client::play::input::receipt_tests::receipt_distinguishes_passive_from_missing_ledger'
+            'runtime::launch::gameplay_entry::tests::ordinary_arguments_do_not_touch_managed_files'
+            'runtime::launch::gameplay_entry::tests::selected_malformed_or_unknown_mode_cannot_fall_back'
+            'runtime::launch::gameplay_entry::fixture::tests::independent_native_fact_is_required'
+            'runtime::launch::gameplay_entry::fixture::tests::wrong_same_run_host_binding_refuses'
+            'runtime::launch::gameplay_entry::fixture::tests::both_exact_profiles_preserve_base_segment_final'
+            'runtime::launch::gameplay_entry::fixture::tests::wrong_lead_passive_role_or_window_refuses'
+            'runtime::launch::gameplay_entry::fixture::tests::missing_refused_and_mismatched_acceptance_never_dispatch'
+            'runtime::launch::gameplay_entry::fixture::tests::exact_independently_observed_acceptance_matches'
+            'runtime::launch::gameplay_entry::fixture::tests::incompatible_edition_is_not_the_impaired_schema'
+            'runtime::launch::gameplay_entry::wire::tests::wrong_magic_reserved_status_and_zero_identity_refuse'
+            'runtime::launch::gameplay_entry::wire::tests::native_integer_decoding_is_exact_above_json_float_range'
+            'runtime::launch::gameplay_entry::files::tests::exact_staged_run_and_mode_are_required'
+            'runtime::launch::gameplay_entry::files::tests::ordinary_and_unstaged_workspaces_cannot_select'
+            'runtime::launch::gameplay_entry::native::tests::partial_nested_brace_and_duplicate_key_refuse'
+            'runtime::launch::gameplay_entry::native::tests::integers_are_not_rounded_and_negative_identity_is_missing'
+            'runtime::launch::gameplay_entry::native::tests::complete_same_host_native_row_matches_but_wrong_sequence_refuses'
+        )
+    }
 
     # Keyed by the default test binary Cargo names; a repeated name must run that many times.
     # Names come from source, not from the plan. Compare them with the N0 report.
@@ -233,6 +560,18 @@
             'tests::refuses_an_argument_that_is_not_unicode'
         )
         wreckshop = @(
+            'client::play::input::tests::physical_keys_only_drive_manual_clients'
+            'client::play::clock::tests::local_timeline_shift_preserves_input_cue_and_next_confirmation'
+            'client::play::capture::tests::frame_control_last_reader_sees_current_sample_and_reset_counts'
+            'client::rendering::screenshot::tests::diagnostic_can_yield_after_ordinary_raw_receipt'
+            'client::rendering::screenshot::tests::diagnostic_cannot_yield_before_ordinary_raw_receipt'
+            'client::rendering::frame_control::tests::candidates_wait_for_matching_hold_completion_and_successor'
+            'client::rendering::frame_control::tests::hold_completion_preserves_strict_pair_eligibility'
+            'client::rendering::lane::tests::lane_marks_only_real_transform_and_visibility_changes'
+            'client::rendering::frame_probe::tests::preparation_ledger_preserves_keys_and_missing_boundary'
+            'client::startup_tests::startup_trace_marks_stages_once_for_armed_app_only'
+            'client::rendering::frame_probe::tests::fixed_phase_reconciles_observed_admission'
+            'client::rendering::frame_probe::tests::confirmation_ledger_distinguishes_zero_applied_and_missing'
             'runtime::bindings::live::tests::wire_vectors'
             'runtime::bindings::live::tests::split_and_join'
             'runtime::bindings::live::tests::invalid_frames'
@@ -249,6 +588,7 @@
             'shared::physics::lane::tests::restoring_an_overlap_suppresses_entry_but_preserves_exit'
             'shared::physics::lane::tests::accepted_directions_are_single_steps_clamped_at_both_ends'
             'shared::physics::lane::tests::message_maintenance_clears_each_buffer_in_both_dimensions'
+            'shared::physics::lane::tests::sensor_edges_use_start_pose_before_the_committed_target'
             'tests::physics_and_network_plugins_update_without_a_window_or_connection'
             'runtime::addon_host::tests::distinct_realms_cover_only_declared_and_available_addons'
             'runtime::addon_host::tests::movement_resolves_both_realms_and_all_language_variants'
@@ -359,6 +699,11 @@
             'unwind::control_the_stack_limit_decides_where_recursion_stops'
             'unwind::host_panic_is_caught_and_the_peer_answers'
             'unwind::control_an_uncaught_host_panic_ends_its_thread'
+            'live::trace::tests::worker_trace_writes_each_exact_row_in_one_call'
+            'live::trace::tests::worker_trace_preserves_fault_shape_and_drop_footer'
+            'live::trace::tests::worker_trace_bounds_widest_reply_and_refuses_oversized_format'
+            'live::trace::tests::worker_trace_short_write_leaves_no_suffix_or_footer'
+            'live::trace::tests::worker_trace_preserves_write_error_and_skips_footer'
         )
         # The package's own unit tests, then its tests/world.rs.
         wreckshop_world = @(
@@ -397,6 +742,17 @@
     Subjects = @(
         @{ Id = 'workspace/build';                 State = 'current' }
         @{ Id = 'workspace/test';                  State = 'current' }
+        @{ Id = 'workspace/test-server/timing';    State = 'current' }
+        @{ Id = 'workspace/test-server/presentation'; State = 'current' }
+        @{ Id = 'workspace/test-server/focused';   State = 'current' }
+        @{ Id = 'workspace/test-server/lifecycle'; State = 'current' }
+        @{ Id = 'workspace/test-server/restoration-job'; State = 'current' }
+        @{ Id = 'workspace/test-server/restoration-stop'; State = 'current' }
+        @{ Id = 'workspace/test-server/restoration-adapter'; State = 'current' }
+        @{ Id = 'workspace/test-server/adapter-timing'; State = 'current' }
+        @{ Id = 'workspace/test-server/peer-timing'; State = 'current' }
+        @{ Id = 'workspace/test-server/native-timing'; State = 'current' }
+        @{ Id = 'workspace/test-server/applied-input'; State = 'current' }
         @{ Id = 'workspace/addons';                State = 'current' }
         @{ Id = 'game/runtime/addon-worker/build'; State = 'current' }
         @{ Id = 'website/build';                   State = 'current' }
@@ -411,6 +767,7 @@
         @{ Id = 'game/platform/client';            State = 'pending' }
         @{ Id = 'game/platform/server';            State = 'pending' }
         @{ Id = 'experiences/movement/multiplayer'; State = 'current'; Check = 'LIVE-01' }
+        @{ Id = 'multiplayer/test-live-simulator'; State = 'current'; Check = 'LIVE-01' }
     )
 
     # Required files that must exist and hold content.
@@ -419,8 +776,20 @@
         'editor/README.md', 'markdowns/plan/README.md', 'markdowns/team.md',
         'documents/index.md', 'documents/guides/check-an-addon.md',
         'website/astro.config.mjs', 'website/src/content.config.ts', 'website/package-lock.json',
-        'game/main.rs', 'game/client/mod.rs', 'game/shared/mod.rs', 'game/server/mod.rs',
+        'game/main.rs', 'game/client/mod.rs', 'game/client/play/clock.rs', 'game/client/play/presenter_order.rs', 'game/client/play/peer_observation.rs', 'game/client/rendering/frame_control.rs', 'game/client/rendering/frame_writer.rs', 'game/client/rendering/frame_probe.rs', 'game/shared/mod.rs', 'game/server/mod.rs', 'game/server/live/timing.rs', 'game/server/live/observations.rs', 'game/server/simulation/solve_probe.rs', 'game/server/authority/control_files.rs', 'game/server/authority/control_file_lifecycle_tests.rs',
+        'game/server/live/ordinary_full.rs',
+        'game/server/live/full_display_handoff.rs',
+        'game/server/live/construction.rs',
         'game/runtime/mod.rs', 'game/runtime/addon-host/mod.rs', 'game/runtime/bindings/mod.rs',
+        'game/runtime/launch/fixture_owned.rs',
+        'game/runtime/launch/ordinary_full_fixture.rs',
+        'game/runtime/launch/fixture_io_owner.rs',
+        'game/runtime/launch/ordinary_full_startup.rs',
+        'game/runtime/launch/h11_startup.rs',
+        'game/server/authority/mod.rs',
+        'game/server/authority/edges.rs',
+        'game/server/authority/contact_denial_slots.rs',
+        'game/runtime/launch/contact_denial_startup.rs',
         'game/runtime/launch/mod.rs', 'game/runtime/startup.rs', 'game/server/sessions/mod.rs', 'experiences/blank/tests/expected/startup.txt',
         'game/runtime/addon-worker/src/main.rs', 'game/runtime/addon-worker/src/check.rs',
         'sdk/abi/abi.h', 'sdk/languages/csharp/Bridge.cs', 'sdk/languages/csharp/Tick.cs',
@@ -432,16 +801,104 @@
         'tools/tests/target.ps1', 'tools/windows/target.ps1', 'tools/windows/toolchain.ps1',
         'tools/tests/world.ps1', 'game/shared/world/tests/expected/world.txt',
         'tools/tests/startup.ps1', 'tools/tests/ProcessTree.cs',
-        'tools/live/roles.ps1', 'tools/live/graph.ps1', 'tools/live/session.ps1', 'tools/live/session/protocol-run.ps1', 'tools/live/session/protocol.ps1',
+        'tools/live/trial-mismatch-release.ps1',
+        'tools/live/session/trial-selection.ps1',
+        'tools/live/session/trial-handoff.ps1',
+        'tools/live/session/managed-trial-observers.ps1',
+        'tools/live/scenarios/contact-denial-fixture.ps1',
+        'tools/live/session/processes.ps1',
+        'tools/live/connection.ps1',
+        'tools/live/session/contact-denial-prefix.ps1',
+        'tools/live/session/contact-original-setup.ps1',
+        'tools/live/session/contact-original-retention.ps1',
+        'tools/live/session/contact-denial-observed-inputs.ps1',
+        'tools/live/session/contact-denial-observed-route.ps1',
+        'tools/live/session/contact-original-collection.ps1',
+        'tools/live/session/contact-denial-post-close.ps1',
+        'tools/live/session/contact-closure.ps1',
+        'tools/live/session/contact-lifetime.ps1',
+        'tools/live/session/contact-prospective-scope.ps1',
+        'tools/live/session/contact-supervisor-observation.ps1',
+        'tools/live/session/trial-public-finish.ps1',
+        'tools/live/session/trial-launcher-closure.ps1',
+        'tools/tests/multiplayer/trial-closure-cases.ps1',
+        'tools/live/gameplay/worker-observations/projection.ps1',
+        'tools/live/gameplay/paired-fixtures/positive/impaired.json',
+        'tools/live/gameplay/paired-fixtures/positive/Manifest.json',
+        'tools/live/gameplay/paired-fixtures/positive/References.json',
+        'tools/live/gameplay/paired-fixtures/positive/zero.json',
+        'tools/live/gameplay/paired-comparison/compare.ps1',
+        'tools/live/gameplay/checkpoints/compare.ps1',
+        'tools/live/gameplay/checkpoints/expected.psd1',
+        'tools/live/gameplay/readers.ps1',
+        'tools/live/gameplay/trace-inputs/reader.ps1',
+        'tools/live/gameplay/trace-readback/reader.ps1',
+        'tools/live/gameplay/occurrence-closure/cases.ps1',
+        'tools/live/gameplay/occurrence-closure/occurrence-closure.ps1',
+        'tools/live/gameplay/paired-verdict/cases.ps1',
+        'tools/live/gameplay/paired-verdict/joint.ps1',
+        'tools/live/gameplay/paired-verdict/launcher-descriptor.ps1',
+        'tools/live/gameplay/closed-pair.ps1',
+        'tools/live/gameplay/review.ps1',
+        'tools/live/gameplay/paired-verdict/tuple.ps1',
+        'tools/live/gameplay/tests/baselines.ps1',
+        'tools/live/gameplay/tests/controls.ps1',
+        'tools/live/gameplay/tests/original-pair.ps1',
+        'tools/live/gameplay/tests/retained.ps1',
+        'tools/live/gameplay/tests/terminal-order.ps1',
+        'tools/live/roles.ps1', 'tools/live/graph.ps1', 'tools/live/session.ps1', 'tools/live/session/protocol-run.ps1', 'tools/live/session/protocol.ps1', 'tools/live/session/offline-local.ps1', 'tools/live/session/offline-local-evidence.ps1',
+        'tools/live/scenarios/lane-limit.ps1', 'tools/live/session/lane-limit.ps1', 'tools/live/session/native-before-expiry.ps1', 'tools/live/session/image-leases.ps1', 'tools/live/control-files.ps1', 'game/shared/networking/connection/control-files.ps1',
         'tools/live/observations.ps1', 'tools/tests/multiplayer/graph-cases.ps1',
+        'tools/live/scenarios/full-display.ps1',
+        'tools/live/session/viewer-display.ps1',
+        'tools/live/session/full-viewer-display.ps1',
+        'tools/live/session/full-display-binding.ps1',
+        'tools/live/session/ordinary-full-selection.ps1',
+        'tools/live/session/contact-denial-selection.ps1',
+        'tools/live/session/contact-denial-peer-registration.ps1',
+        'tools/live/session/h11-startup.ps1',
+        'tools/live/session/h11-collection.ps1',
+        'tools/live/session/ordinary-full-data-owner.ps1',
+        'tools/live/session/full-display-fixture-data.ps1',
+        'tools/live/session/full-display-native-event.ps1',
+        'tools/live/session/private/full-data-scope.cs',
+        'tools/live/session/full-plan.ps1',
+        'tools/live/session/full-display-review.ps1',
+        'tools/tests/multiplayer/full-display-readiness.ps1',
+        'tools/tests/multiplayer/full-plan-cases.ps1',
+        'tools/live/scenarios/d29-plan.ps1',
+        'tools/live/scenarios/d29-map.psd1',
+        'tools/live/session/d29-control-exercise.ps1',
+        'tools/tests/multiplayer/d29-projection-cases.ps1',
         'tools/tests/multiplayer/expected.psd1', 'tools/tests/multiplayer/compare.ps1', 'tools/tests/multiplayer/compare-cases.ps1', 'tools/tests/multiplayer/observations.ps1',
-        'tools/live/stage.ps1', 'tools/live/performance.ps1', 'tools/tests/multiplayer/performance-cases.ps1',
+        'tools/live/stage.ps1', 'tools/live/trial-stage.ps1', 'tools/live/performance.ps1', 'tools/live/h11-functional.ps1', 'tools/tests/multiplayer/performance-cases.ps1', 'tools/tests/multiplayer/h11-functional-cases.ps1',
         'tools/tests/multiplayer/impairment.ps1', 'tools/tests/multiplayer/impairment-cases.ps1',
+        'tools/tests/multiplayer/simulator-cases.ps1', 'tools/tests/multiplayer/simulator/main.rs',
+        'tools/tests/multiplayer/simulator/simulator.rs', 'tools/tests/multiplayer/simulator/cases.rs',
+        'tools/tests/multiplayer/contact-denial-cases.ps1',
+        'tools/tests/multiplayer/contact-denial/adapter.ps1',
+        'tools/tests/multiplayer/contact-denial/cases.ps1',
+        'tools/tests/multiplayer/contact-denial/coercion-cases.ps1',
+        'tools/tests/multiplayer/contact-denial/expected.psd1',
+        'tools/tests/multiplayer/contact-denial/witness.ps1',
+        'tools/live/scenarios/contact-denial.ps1',
+        'tools/tests/multiplayer/contact-denial/physical-authority.ps1',
+        'tools/tests/multiplayer/contact-denial/cues.ps1',
+        'tools/tests/multiplayer/contact-denial/encounter.ps1',
+        'tools/tests/multiplayer/contact-denial/order.ps1',
+        'tools/tests/multiplayer/contact-denial/encounter-cases.ps1',
+        'tools/tests/multiplayer/contact-denial/sequence.ps1',
+        'tools/tests/multiplayer/contact-denial/joined-cases.ps1',
+        'tools/tests/multiplayer/contact-denial/presenter.ps1',
+        'tools/tests/multiplayer/contact-denial/presenter-cases.ps1',
+        'tools/tests/multiplayer/contact-denial/fixture/numeric-order.ps1',
+        'tools/tests/multiplayer/contact-denial/fixture/cases.ps1',
+        'tools/tests/multiplayer/contact-denial/fixture/interop.ps1',
         'tools/live/pins.ps1', 'tools/live/trace.ps1', 'tools/tests/multiplayer/frames.ps1',
-        'tools/live/scenarios/rejoin.ps1', 'tools/live/scenarios/rejoin-variants.psd1',
+        'tools/live/scenarios/rejoin.ps1', 'tools/live/scenarios/rejoin-receipt.ps1', 'tools/live/scenarios/rejoin-review.ps1', 'tools/live/scenarios/rejoin-lifecycle.ps1', 'tools/live/scenarios/rejoin-observations.ps1', 'tools/live/scenarios/rejoin-variants.psd1', 'tools/live/scenarios/supplemental-gameplay.ps1',
         'tools/tests/multiplayer/pins-cases.ps1', 'tools/tests/multiplayer/rejoin-cases.ps1',
         'tools/tests/multiplayer/trace-cases.ps1', 'tools/tests/multiplayer/runner-cases.ps1',
-        'tools/tests/multiplayer/replacement-cases.ps1', 'tools/tests/multiplayer/variants-cases.ps1',
+        'tools/tests/multiplayer/replacement-cases.ps1', 'tools/tests/multiplayer/variants-cases.ps1', 'tools/tests/multiplayer/trial-routing-cases.ps1', 'tools/tests/multiplayer/trial-rust-cases.ps1', 'tools/tests/multiplayer/supplemental-gameplay-vectors.psd1',
         'tools/linux/bootstrap.sh', 'tools/linux/setup.ps1', 'tools/linux/cpu.ps1'
     )
 

@@ -59,7 +59,14 @@ function Get-StubBlock([string] $Binary, [string[]] $Names) {
 $workers = @((Get-Inventory).UnitTests.wreckshop_worker).Count
 
 function New-Launcher([string] $Copy) {
-    $names = if ((Get-Inventory).UnitTests -is [hashtable]) { (Get-Inventory).UnitTests } else { @{} }
+    $inventory = Get-Inventory
+    $names = if ($inventory.UnitTests -is [hashtable]) { $inventory.UnitTests.Clone() } else { @{} }
+    if ($IsWindows) {
+        $names.wreckshop = @($names.wreckshop) + @($inventory.WindowsContactDenialStartupUnitTests) +
+            @($inventory.WindowsClientPeerObservationUnitTests) +
+            @($inventory.WindowsClientScriptLoadWitnessUnitTests) + @($inventory.WindowsSharedScriptLoadWireUnitTests)
+    }
+    $names.wreckshop = @($names.wreckshop) + @($inventory.SharedPeerWireUnitTests)
     $lines = foreach ($binary in 'wreckshop', 'wreckshop_worker', 'cli', 'wreckshop_dotnet_pack', 'wreckshop_world', 'world') { Get-StubBlock $binary $names[$binary] }
     Set-Content -LiteralPath "$Copy/tools/stub-test.txt" -Value $lines
     Set-Content -LiteralPath "$Copy/tools/stub-catalog.txt" -Value (Get-Inventory).Catalog
@@ -256,6 +263,31 @@ $rust = 'addons/rust/movement'
 function Read-Stage1FixtureCases([string] $Root, [string] $File, [string] $Pattern) {
     $text = Get-Content -LiteralPath "$Root/tools/tests/multiplayer/$File" -Raw
     [regex]::Matches($text, $Pattern) | ForEach-Object { $_.Groups[1].Value }
+}
+
+function Confirm-RejoinFixtureDeclarations([string] $Text, [hashtable] $Expected) {
+    $plans = @([regex]::Matches($Text, '(?m)^foreach \(\$proof in ''([^'']+)'',''([^'']+)''\)') | ForEach-Object {
+        $_.Groups[1].Value
+        $_.Groups[2].Value
+    })
+    $legacy = @([regex]::Matches($Text, "(?m)^    @\{Proof='([^']+)'; Expected='([^']+)'") | ForEach-Object {
+        $_.Groups[1].Value + '|' + $_.Groups[2].Value
+    })
+    $native = @([regex]::Matches($Text, "(?m)^    @\{Expected='([^']+)'; Change=") | ForEach-Object {
+        $_.Groups[1].Value
+    })
+    $receiptBlocks = [regex]::Matches($Text, '(?ms)^\$receiptCases\s*=\s*@\(\r?\n(?<rows>.*?)^\)\r?$')
+    if ($receiptBlocks.Count -ne 1) { throw 'Expected one rejoin receipt declaration block.' }
+    $receipts = @([regex]::Matches($receiptBlocks[0].Groups['rows'].Value, "(?mi)^\s*@\{\s*Id\s*=\s*'([^']+)'") | ForEach-Object {
+        $_.Groups[1].Value
+    })
+    if (($plans -join [char]10) -cne ($Expected.Cases -join [char]10) -or
+        ($legacy -join [char]10) -cne ($Expected.LegacyDisproofs -join [char]10) -or
+        ($native -join [char]10) -cne ($Expected.NativeDisproofs -join [char]10) -or
+        ($receipts -join [char]10) -cne ($Expected.ReceiptCases -join [char]10) -or
+        [regex]::Matches($Text, '(?m)^[''"]' + [regex]::Escape($Expected.ReceiptSummary) + '[''"]\r?$').Count -ne 1) {
+        throw 'Rejoin declarations differ from the frozen inventory.'
+    }
 }
 
 $cases = [ordered]@{
@@ -778,8 +810,16 @@ function Start-DiskSampler([string] $Path) {
     'abi-package-missing' = { param($copy, $inventory)
         New-AbiLauncher $copy
         Edit-File "$copy/tools/wreckshop.ps1" "@('test', '-p', 'wreckshop-worker', '--locked')" "@('test', '--locked')"
-        [void](Assert-AbiRun $copy @(foreach ($binary in $inventory.UnitTests.Keys | Where-Object { $_ -cnotin 'wreckshop_worker', 'cli' }) {
-            $inventory.UnitTests[$binary] | ForEach-Object { "results: unexpected case ${binary}: $_" } })) }
+        $unexpected = @(foreach ($binary in $inventory.UnitTests.Keys | Where-Object { $_ -cnotin 'wreckshop_worker', 'cli' }) {
+            $inventory.UnitTests[$binary] | ForEach-Object { "results: unexpected case ${binary}: $_" }
+        })
+        $hostCases = @($inventory.SharedPeerWireUnitTests)
+        if ($IsWindows) {
+            $hostCases += @($inventory.WindowsContactDenialStartupUnitTests) + @($inventory.WindowsClientPeerObservationUnitTests) +
+                @($inventory.WindowsClientScriptLoadWitnessUnitTests) + @($inventory.WindowsSharedScriptLoadWireUnitTests)
+        }
+        $unexpected += @($hostCases | ForEach-Object { "results: unexpected case wreckshop: $_" })
+        [void](Assert-AbiRun $copy $unexpected) }
     'abi-foreign-tests' = { param($copy)
         New-AbiLauncher $copy -Foreign
         [void](Assert-AbiRun $copy $foreignFindings)
@@ -857,10 +897,8 @@ function Start-DiskSampler([string] $Path) {
         Assert-Findings (Compare-Cases $pinFixture.RefusalFragments @(Read-Stage1FixtureCases $copy 'pins-cases.ps1' $pinRefusals)) @()
         Assert-Findings (Compare-Cases $pinFixture.MovementVectors @(Read-Stage1FixtureCases $copy 'pins-cases.ps1' $pinVectors)) @()
         $rejoin = $inventory.Suites | Where-Object Id -ceq 'live-rejoin-fixture'
-        $disproofs = @(Read-Stage1FixtureCases $copy 'rejoin-cases.ps1' "(?m)^    @\{Proof='([^']+)'; Expected=")
-        if ($disproofs.Count -ne $rejoin.DisproofCount -or @($disproofs | Where-Object { $_ -cnotin $rejoin.Cases }).Count) {
-            throw "Rejoin disproof declarations differ from the frozen inventory."
-        }
+        $rejoinSource = Get-Content -LiteralPath "$copy/tools/tests/multiplayer/rejoin-cases.ps1" -Raw
+        Confirm-RejoinFixtureDeclarations $rejoinSource $rejoin
 
         Edit-File "$copy/tools/tests/multiplayer/graph-cases.ps1" "'protocol-missing' = {" "'protocol-unexpected' = {"
         Assert-Findings (Compare-Cases $graph @(Read-Stage1FixtureCases $copy 'graph-cases.ps1' $graphPattern)) @(

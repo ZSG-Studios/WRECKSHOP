@@ -48,6 +48,56 @@ function Assert-ObservationSequence([object[]] $Rows, $Attempted, $Written, $Dro
     }
 }
 
+function Read-ObservedWorkerReplyValues($Row, [string] $Process) {
+    $fields = @('direction','steps','hits','contactAck')
+    $present = @($fields | Where-Object { $Row.Contains($_) })
+    if (!$present.Count) { return }
+    if ($present.Count -ne $fields.Count -or $Row.outcome -cne 'reply') {
+        throw 'Incomplete worker reply values or values on a nonreply'
+    }
+    foreach ($field in 'sequence','pid','incarnation') {
+        Assert-ObservationNumber $Row[$field] "worker reply $field" 1
+    }
+    Assert-ObservationNumber $Row.direction 'returned worker direction' ([int]::MinValue)
+    if ($Row.direction -gt [int]::MaxValue) { throw 'Returned worker direction exceeds i32' }
+    foreach ($field in 'steps','hits','contactAck') {
+        Assert-ObservationNumber $Row[$field] "returned worker $field"
+        if ($Row[$field] -gt [uint32]::MaxValue) { throw "Returned worker $field exceeds u32" }
+    }
+    [ordered]@{
+        process=$Process; sourceSequence=$Row.sequence; pid=$Row.pid; incarnation=$Row.incarnation
+        requestId=$Row.requestId; requestTick=$Row.requestTick
+        direction=$Row.direction; steps=$Row.steps; hits=$Row.hits; contactAck=$Row.contactAck
+    }
+}
+
+function Read-ObservedValidatedWorkerReply($Row, [string] $Process) {
+    foreach ($field in 'sequence','tick','requestId','incarnation') {
+        Assert-ObservationNumber $Row[$field] "validated worker reply $field" 1
+    }
+    Assert-ObservationNumber $Row.direction 'validated worker direction' -1
+    if ($Row.direction -gt 1 -or $Row.contactAck -isnot [bool] -or !$Row.Contains('contact')) {
+        throw 'Invalid validated worker direction or contact acknowledgement shape'
+    }
+    $contact = $null
+    if ($null -ne $Row.contact) {
+        if (!$Row.contactAck -or $Row.contact -isnot [System.Collections.IDictionary] -or $Row.contact.Count -ne 3) {
+            throw 'Invalid validated worker contact lineage'
+        }
+        foreach ($field in 'bodyId','beginTick','cueId') {
+            Assert-ObservationNumber $Row.contact[$field] "validated worker contact $field" 1
+        }
+        if ($Row.contact.beginTick -ge $Row.tick) { throw 'Validated worker contact does not follow physical begin' }
+        $contact = [ordered]@{
+            bodyId=$Row.contact.bodyId; beginTick=$Row.contact.beginTick; cueId=$Row.contact.cueId
+        }
+    }
+    [ordered]@{
+        process=$Process; sourceSequence=$Row.sequence; tick=$Row.tick; requestId=$Row.requestId
+        incarnation=$Row.incarnation; direction=$Row.direction; contactAck=$Row.contactAck; contact=$contact
+    }
+}
+
 function Read-ObservationClient([string[]] $Lines) {
     $snapshots = @{}
     $cues = [Collections.Generic.List[object]]::new()
@@ -116,6 +166,20 @@ function Test-LiveNativeSnapshot($Before, $After) {
         $Before.revision -eq $After.revision
 }
 
+function Get-ObservedNativeControlPointer($Entry, [int] $Ordinal) {
+    $path = $Entry.receiptPath
+    if ($Ordinal -le 0 -or $path -isnot [string] -or
+        $path -cnotmatch '\A(connection-evidence(?:-[0-9a-f]{32})?)/(control-([1-9][0-9]*)\.json)\z' -or
+        $Matches[3] -cne [string]$Ordinal) {
+        throw 'Bound native control receipt path differs from its producer contract'
+    }
+    $directory = $Matches[1]
+    if ($Entry.receiptSha256 -isnot [string] -or $Entry.receiptSha256 -cnotmatch '\A[0-9A-F]{64}\z' -or
+        $Entry.evidenceId -isnot [string] -or $Entry.evidenceId -cne "$path@$($Entry.receiptSha256)") {
+        throw 'Bound native control receipt pointer differs from its pinned path and hash'
+    }
+    @{path=$path; directory=$directory}
+}
 function Join-LiveNativeControlObservation($Launcher, $Plan, $HostRecord, $Expected, $Ticks, $Lane, $Clients,
     $Recipients, $Publications, $HostCues, $HostWorker, [string[]] $Lines) {
     $scopes = @{
@@ -136,7 +200,8 @@ function Join-LiveNativeControlObservation($Launcher, $Plan, $HostRecord, $Expec
             throw 'Missing, duplicate or unrelated planned native control receipt'
         }
         $entry = $entries[0]
-        $path = "connection-evidence/control-$ordinal.json"
+        $pointer = Get-ObservedNativeControlPointer $entry $ordinal
+        $path = $pointer.path
         $nativeId = "host-control-$($HostRecord.pid)-$ordinal-$($entry.tick)"
         if ($entry.scope -cne $scopes[$name] -or $entry.receiptPath -cne $path -or
             $entry.receiptSha256 -cnotmatch '\A[0-9A-F]{64}\z' -or $entry.evidenceId -cne "$path@$($entry.receiptSha256)" -or
@@ -235,6 +300,149 @@ function Join-LiveNativeControlObservation($Launcher, $Plan, $HostRecord, $Expec
     }
 }
 
+function Assert-LiveAppliedLaneInput($Row, [object[]] $Rows, $Admissions, $Lane, [Collections.Generic.HashSet[long]] $AppliedOrdinals) {
+    foreach ($field in 'sequence','peer','epoch','player','inputSequence','targetTick','collectOrdinal','collectedRef','commitRef','tick','bodyId') {
+        Assert-ObservationNumber $Row[$field] "applied lane input $field" 1
+    }
+    if ($Row.collectedRef -ge $Row.commitRef -or $Row.commitRef -ge $Row.sequence -or $Row.sequence -gt $Rows.Count) {
+        throw 'Applied lane input references are unordered or outside the journal'
+    }
+
+    $collect = $Rows[$Row.collectedRef-1]
+    $commit = $Rows[$Row.commitRef-1]
+    $prior = $Lane[[string]($Row.tick-1)]
+    $actor = $Admissions[[string]$Row.epoch]
+    if ($collect.kind -cne 'host_input_collected' -or $collect.sequence -ne $Row.collectedRef -or
+        $commit.kind -cne 'laneCommit' -or $commit.sequence -ne $Row.commitRef -or
+        $commit.tick -ne $Row.tick -or $commit.sequence -ne $Lane[[string]$Row.tick].sequence -or
+        $commit.snapshot.bodyId -ne $Row.bodyId -or $prior.snapshot.bodyId -ne $Row.bodyId -or
+        $Row.targetTick -ne $Row.tick -or !$actor -or $actor.Count -ne 1 -or
+        $actor[0].peer -ne $Row.peer -or $actor[0].player -ne $Row.player -or
+        $actor[0].sequence -ge $collect.sequence) {
+        throw 'Applied lane input lacks its exact Collect, admission or committed state'
+    }
+    foreach ($field in 'peer','epoch','player','inputSequence','targetTick','collectOrdinal') {
+        Assert-ObservationNumber $collect[$field] "source Collect $field" 1
+        if ($collect[$field] -ne $Row[$field]) { throw "Applied lane input changed source Collect $field" }
+    }
+    Assert-ObservationNumber $collect.collectedTick 'source Collect tick' 1
+    if ($collect.action -cne $Row.action -or $collect.collectedTick -gt $Row.tick) {
+        throw 'Applied lane input differs from collected action or tick'
+    }
+
+    switch -CaseSensitive ($Row.action) {
+        take {
+            foreach ($field in 'beforeRevision','afterRevision') {
+                Assert-ObservationNumber $Row[$field] "applied take $field"
+            }
+            if (!$Row.Contains('beforeOwner')) { throw 'Applied take lacks a before owner field' }
+            if ($null -ne $Row.beforeOwner) {
+                Assert-ObservationNumber $Row.beforeOwner 'applied take before owner' 1
+            }
+            Assert-ObservationNumber $Row.afterOwner 'applied take after owner' 1
+            if ($Row.Contains('requestId') -or
+                $Row.beforeOwner -ne $prior.snapshot.owner -or $Row.beforeRevision -ne $prior.snapshot.revision -or
+                $Row.beforeOwner -eq $Row.afterOwner -or $Row.afterOwner -ne $Row.player -or
+                $Row.afterOwner -ne $commit.snapshot.owner -or $Row.afterRevision -ne $commit.snapshot.revision -or
+                $Row.beforeRevision -ge $Row.afterRevision) {
+                throw 'Applied take differs from observed ownership transition'
+            }
+        }
+        { $_ -cin 'left','right' } {
+            Assert-ObservationNumber $Row.requestId 'applied motion request' 1
+            foreach ($field in 'beforeXMm','afterXMm') {
+                Assert-ObservationNumber $Row[$field] "applied motion $field" ([int]::MinValue)
+            }
+            $direction = if ($Row.action -ceq 'right') { 1 } else { -1 }
+            if ($commit.requestId -ne $Row.requestId -or $commit.committedDirection -ne $direction -or
+                $commit.beforeXMm -ne $Row.beforeXMm -or $commit.afterXMm -ne $Row.afterXMm -or
+                $prior.snapshot.positionMm[0] -ne $Row.beforeXMm -or $commit.snapshot.positionMm[0] -ne $Row.afterXMm -or
+                ($Row.afterXMm - $Row.beforeXMm) * $direction -le 0) {
+                throw 'Applied motion differs from observed displacement and request'
+            }
+        }
+        default { throw 'Unknown applied lane input action' }
+    }
+    if (!$AppliedOrdinals.Add([long]$Row.collectOrdinal)) { throw 'Repeated applied Collect ordinal' }
+}
+
+function Read-LiveClientCheckpointHeader([string] $LogDirectory, $Record) {
+    $intentionalCrash = $Record.role -ceq 'BClean' -and $Record.attempt -eq 2 -and
+        $Record.stop -ceq 'Crash' -and $Record.stopDiagnostics.verdict -ceq 'crash-exit' -and $null -ne $Record.exit
+    if (!$intentionalCrash) {
+        return @(Read-ObservationLog $LogDirectory $Record.trace | Select-Object -First 1)
+    }
+    # Only the original complete identity header is consumed for the scripted
+    # crash. Its timing footer and any clipped tail remain outside this proof.
+    $name = $Record.trace
+    if ($name -cnotmatch '\A[A-Za-z0-9][A-Za-z0-9.-]{0,127}\z' -or $name.EndsWith('.')) {
+        throw 'Expected an observation log basename'
+    }
+    $item = Get-Item -LiteralPath (Join-Path $LogDirectory $name) -Force -ErrorAction Stop
+    if ($item -isnot [IO.FileInfo] -or $item.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)) {
+        throw 'Expected an ordinary observation log'
+    }
+    $stream = [IO.File]::Open($item.FullName, 'Open', 'Read', 'Read')
+    try {
+        if (!$stream.Length -or $stream.Length -gt 67108864) { throw 'Invalid observation log length' }
+        $head = [IO.BinaryReader]::new($stream).ReadBytes(65538)
+        $newline = [Array]::IndexOf($head, [byte]10)
+        if ($newline -lt 1 -or $newline -gt 65537) { throw 'Incomplete intentional-crash capture header' }
+        [Text.UTF8Encoding]::new($false,$true).GetString($head,0,$newline).TrimStart([char]0xfeff).TrimEnd([char]13)
+    } finally { $stream.Dispose() }
+}
+
+function Assert-LiveHostCheckpointSource($Phase, $Record, [object[]] $Journal, [string[]] $Timing, $Commit) {
+    if ($Record.authority -ceq "$($Record.trace).authority.jsonl" -and $Phase.log -ceq $Record.authority) {
+        if ($Phase.line -lt 2 -or $Phase.line -ge $Journal.Count) { throw 'Missing authority journal checkpoint line' }
+        $observed = $Journal[$Phase.line-1]
+        if ($observed.kind -cne 'laneCommit' -or $observed.tick -ne $Phase.tick -or
+            $observed.sequence -ne $Commit.sequence) {
+            throw 'Checkpoint does not match the exact authority journal source line'
+        }
+    } elseif (!$Record.authority -and $Phase.log -ceq $Record.trace) {
+        if ($Phase.line -lt 2 -or $Phase.line -gt $Timing.Count) { throw 'Missing authority checkpoint source line' }
+        $observed = @(Read-ObservationJson @($Timing[$Phase.line-1]))
+        if ($observed[0].kind -cne 'tick' -or $observed[0].tick -ne $Phase.tick) {
+            throw 'Checkpoint does not match the authority source line'
+        }
+    } else { throw 'Checkpoint cites the wrong producer log' }
+}
+
+
+function Confirm-LiveSplitDisplayRestoration($Anchor, $Controls, $Applied, $Clients, $Expected) {
+    $recipientCount = 0
+    foreach ($sample in $Expected.Samples) { $recipientCount += @($sample.To).Count }
+    if ($Expected.Samples.Count -ne 25 -or $recipientCount -ne 44) {
+        throw 'Split Full display requires the original 25/44 checkpoint inventory'
+    }
+    $restore = @($Controls | Where-Object control -CEQ 'grants-restored')
+    $target = $Anchor + 1280
+    if ($restore.Count -ne 1 -or $restore[0].scope -cne 'nativeHostOperation' -or
+        $restore[0].receiptOrdinal -ne 3 -or $restore[0].armedTick -le $Anchor + 1214 -or
+        $restore[0].armedTick -ge $target -or @($Controls | Where-Object control -CIn 'position-hidden','contact-hidden').Count) {
+        throw 'Missing exact observed split Full movement restoration'
+    }
+
+    # The ordinary trace has already checked the exact Collect, applied event and commit chain.
+    $motion = @($Applied | Where-Object tick -EQ $target)
+    $b = $Clients.B.binding
+    if ($motion.Count -ne 1 -or !$b -or $motion[0].peer -ne $b.peer -or $motion[0].epoch -ne $b.epoch -or
+        $motion[0].player -ne $b.player -or $motion[0].action -cne 'right' -or
+        $motion[0].beforeXMm -ne -90 -or $motion[0].afterXMm -ne -80) {
+        throw 'Missing original B movement after split Full restoration'
+    }
+    [ordered]@{
+        ControlReceiptOrdinal=$restore[0].receiptOrdinal
+        ControlReceiptSha256=$restore[0].receiptSha256
+        ArmedTick=$restore[0].armedTick
+        AppliedTick=$target
+        AppliedSequence=$motion[0].sequence
+        CommitSequence=$motion[0].commitRef
+        CollectedSequence=$motion[0].collectedRef
+    }
+}
+
 function ConvertFrom-LiveTrace {
     [CmdletBinding()]
     param(
@@ -244,7 +452,8 @@ function ConvertFrom-LiveTrace {
         [Parameter(Mandatory)][System.Collections.IDictionary] $Expected,
         [Parameter(Mandatory)][string] $LogDirectory,
         [System.Collections.IDictionary] $InterruptionReceipt,
-        [System.Collections.IDictionary] $PeerExpiryReceipt
+        [System.Collections.IDictionary] $PeerExpiryReceipt,
+        [System.Collections.IDictionary] $FullDisplayReview
     )
     if ($Launcher.schemaVersion -ne 1 -or $Launcher.scope -cne 'windows-live' -or
         $Launcher.subject -cne 'experiences/movement/multiplayer' -or $Receipt.subject -cne $Launcher.subject -or
@@ -256,6 +465,20 @@ function ConvertFrom-LiveTrace {
     Assert-ObservationId $Launcher.runId 'launcher run'
     Assert-ObservationNumber $Launcher.sessionId 'launcher session' 1
     Assert-ObservationNumber $Launcher.anchorTick 'scenario anchor' 1
+    $openedDisplay = $null
+    if ($Plan.Contains('D29Exercise') -and ($Plan.D29Exercise -isnot [string] -or $Plan.D29Exercise -cne 'FullDisplay')) {
+        throw 'Separate addon denial evidence is outside the ordinary Full trace'
+    }
+    if ($FullDisplayReview -or $Plan.Contains('FullDisplay') -or $Plan.Contains('D29Exercise')) {
+        . "$PSScriptRoot/scenarios/full-display.ps1"
+        . "$PSScriptRoot/session/viewer-display.ps1"
+        . "$PSScriptRoot/session/full-viewer-display.ps1"
+        . "$PSScriptRoot/session/full-display-binding.ps1"
+        . "$PSScriptRoot/session/full-display-review.ps1"
+        $openedDisplay = Open-LiveFullDisplayReview $Launcher $Receipt $Plan $FullDisplayReview
+    }
+    $displayRecipients = @{}
+    $displayWorkers = [Collections.Generic.List[object]]::new()
     $roleByRecipient = @{ 'A:1'='A'; 'B:1'='B'; 'B:2'='BClean'; 'B:3'='BCrash' }
     $attemptByRole = @{ Host=1; A=1; B=1; BClean=2; BCrash=3 }
     $records = @{}
@@ -304,15 +527,23 @@ function ConvertFrom-LiveTrace {
     }
     $commits = @{}
     $admissions = @{}
+    $retirements = @{}
     $publications = @{}
     $hostWorker = @{}
     $workerReady = @{}
     $workerLost = @{}
     $workerShutdown = @{}
     $qualifications = [Collections.Generic.List[object]]::new()
+    $hostInputCollected = [Collections.Generic.List[object]]::new()
+    $committedDirections = [Collections.Generic.List[object]]::new()
+    $validatedWorkerReplies = [ordered]@{}
+    $validatedContactIds = [Collections.Generic.HashSet[long]]::new()
+    $workerReplyValues = [Collections.Generic.List[object]]::new()
     $lane = @{}
     $hostStop = $null
     $hostCues = [Collections.Generic.List[object]]::new()
+    $appliedOrdinals = [Collections.Generic.HashSet[long]]::new()
+    $appliedLaneInputs = [Collections.Generic.List[object]]::new()
     $lastCommit = 0
     foreach ($row in $hostRows) {
         switch -CaseSensitive ($row.kind) {
@@ -321,15 +552,71 @@ function ConvertFrom-LiveTrace {
                 if ($row.tick -ne $lastCommit + 1 -or $row.snapshotStatus -cne 'observed' -or !$row.snapshot) {
                     throw 'Missing consecutive authority commit or canonical snapshot'
                 }
+                if ($row.Contains('committedDirection')) {
+                    if (!$row.Contains('requestId')) { throw 'Committed direction lacks the request field' }
+                    $direction = $row.committedDirection
+                    if ($null -eq $row.requestId) {
+                        if ($null -ne $direction) { throw 'Committed direction without a lane request' }
+                    } else {
+                        Assert-ObservationNumber $row.requestId 'committed direction request' 1
+                        if (($direction -isnot [int] -and $direction -isnot [long]) -or $direction -notin -1,0,1) {
+                            throw 'Invalid committed lane direction'
+                        }
+                    }
+                    $committedDirections.Add([ordered]@{
+                        process=$manifest.processes.authority; sourceSequence=$row.sequence; tick=$row.tick
+                        requestId=$row.requestId; committedDirection=$direction
+                    })
+                }
                 $commits[[string]$row.tick] = $row.snapshot
                 $lane[[string]$row.tick] = $row
                 $lastCommit = $row.tick
+            }
+            host_input_collected {
+                foreach ($field in 'peer','collectedTick') {
+                    Assert-ObservationNumber $row[$field] "host collected input $field" 1
+                }
+                foreach ($field in 'epoch','inputSequence','targetTick') {
+                    Assert-ObservationNumber $row[$field] "host collected input $field"
+                }
+                $hostInputCollected.Add([ordered]@{
+                    process=$manifest.processes.authority; sourceSequence=$row.sequence; peer=$row.peer; epoch=$row.epoch
+                    inputSequence=$row.inputSequence; targetTick=$row.targetTick; collectedTick=$row.collectedTick
+                })
             }
             admittedPeer {
                 foreach ($f in 'peer','epoch','player') { Assert-ObservationNumber $row[$f] "admitted $f" 1 }
                 $epoch = [string]$row.epoch
                 if (!$admissions.ContainsKey($epoch)) { $admissions[$epoch] = [Collections.Generic.List[object]]::new() }
-                $admissions[$epoch].Add($row)
+                if ($openedDisplay -and $null -eq $row.tick) {
+                    $matches = @($hostRows | Where-Object {
+                        $_.kind -ceq 'admittedPeer' -and $_.peer -eq $row.peer -and $_.epoch -eq $row.epoch -and $_.player -eq $row.player
+                    })
+                    if ($matches.Count -ne 2 -or $matches[0].sequence -ne $row.sequence -or $null -eq $matches[1].tick) {
+                        throw 'Unmatched or repeated native admission declaration'
+                    }
+                    Assert-ObservationNumber $matches[1].tick 'native admission activation tick' 1
+                } else {
+                    $admissions[$epoch].Add($row)
+                }
+            }
+            retiredPeer {
+                foreach ($field in 'peer','epoch','player','tick') {
+                    Assert-ObservationNumber $row[$field] "retired peer $field" 1
+                }
+                Assert-ObservationNumber $row.timeoutSeconds 'retired peer timeout'
+                if ($null -ne $row.idleMilliseconds) {
+                    Assert-ObservationNumber $row.idleMilliseconds 'retired peer idle'
+                }
+                $epoch = [string]$row.epoch
+                $admitted = $admissions[$epoch]
+                if ($row.reason -cnotin 'clean','timeout','replacement','unknown' -or $retirements.ContainsKey($epoch) -or
+                    !$admitted -or $admitted.Count -ne 1 -or $admitted[0].peer -ne $row.peer -or
+                    $admitted[0].player -ne $row.player -or
+                    ($null -ne $admitted[0].tick -and $row.tick -lt $admitted[0].tick)) {
+                    throw 'Invalid, repeated or out-of-order native retirement'
+                }
+                $retirements[$epoch] = $row
             }
             committedCue {
                 Assert-ObservationNumber $row.tick 'committed cue tick' 1
@@ -349,6 +636,15 @@ function ConvertFrom-LiveTrace {
                 if ($hostWorker.ContainsKey($key)) { throw 'Duplicate host worker link' }
                 $hostWorker[$key] = $row
             }
+            validatedWorkerReply {
+                $observed = Read-ObservedValidatedWorkerReply $row $manifest.processes.authority
+                $key = "$($observed.incarnation)/$($observed.requestId)"
+                if ($validatedWorkerReplies.Contains($key) -or
+                    ($observed.contact -and !$validatedContactIds.Add($observed.contact.cueId))) {
+                    throw 'Duplicate validated worker reply or contact observation'
+                }
+                $validatedWorkerReplies[$key] = $observed
+            }
             workerQualification { $qualifications.Add($row) }
             { $_ -cin 'workerReady','workerLost','workerShutdown' } {
                 Assert-ObservationNumber $row.incarnation 'worker lifecycle incarnation' 1
@@ -367,7 +663,28 @@ function ConvertFrom-LiveTrace {
                 if ($hostStop) { throw 'Duplicate authority stop observation' }
                 $hostStop = $row
             }
+            appliedLaneInput {
+                Assert-LiveAppliedLaneInput $row $hostRows $admissions $lane $appliedOrdinals
+                $appliedLaneInputs.Add($row)
+            }
+            { $_ -cin 'viewerDisplaySettings','viewerDisplayScheduled','viewerDisplay' } {
+                if (!$openedDisplay) { throw 'Viewer display row outside independently reviewed Full' }
+                Assert-LiveFullDisplayRow $row $openedDisplay
+            }
             default { throw 'Unknown authority observation kind' }
+        }
+    }
+    foreach ($key in $validatedWorkerReplies.Keys) {
+        $observed = $validatedWorkerReplies[$key]
+        $exchange = $hostWorker[$key]
+        if ($exchange -and $exchange.outcome -ceq 'reply') {
+            foreach ($field in 'returnedRequestId','returnedIncarnation') {
+                Assert-ObservationNumber $exchange[$field] "host transport reply $field" 1
+            }
+        }
+        if (!$exchange -or $exchange.outcome -cne 'reply' -or $exchange.tick -ne $observed.tick -or
+            $exchange.returnedRequestId -ne $observed.requestId -or $exchange.returnedIncarnation -ne $observed.incarnation) {
+            throw 'Validated worker reply lacks its matching host transport reply'
         }
     }
     if ($lastCommit -ne $footer.lastTick) { throw 'Authority final committed tick mismatch' }
@@ -385,7 +702,7 @@ function ConvertFrom-LiveTrace {
     $clients = @{}
     foreach ($role in 'A','B','BClean','BCrash') {
         $record = $records[$role]
-        $header = @(Read-ObservationLog $LogDirectory $record.trace | Select-Object -First 1)
+        $header = @(Read-LiveClientCheckpointHeader $LogDirectory $record)
         $identity = @(Read-ObservationJson $header)
         if ($identity.Count -ne 1 -or $identity[0].kind -cne 'capture' -or $identity[0].schemaVersion -ne 1 -or
             $identity[0].role -cne 'client' -or $identity[0].runId -ne $Launcher.sessionId -or
@@ -410,12 +727,36 @@ function ConvertFrom-LiveTrace {
         $manifest.processes[$role] = [string]$record.identity
         $data.projected = [Collections.Generic.List[object]]::new()
         $clients[$role] = $data
+        if ($openedDisplay -and $role -cin 'A','B') {
+            $timingRows = @(Read-ObservationJson @(Read-ObservationLog $LogDirectory $record.trace))
+            $displayRecipients[$role] = New-LiveFullDisplayRecipient $identity[0] $timingRows $data $record $Launcher
+        }
     }
 
     $phases = @{}
     foreach ($phase in $Launcher.phases) {
         if ($phases.ContainsKey($phase.signal)) { throw 'Duplicate launcher checkpoint' }
         $phases[$phase.signal] = $phase
+    }
+    $canonicalExpiry = 'b-crash-away'
+    $canonicalSamples = @($Expected.Samples | Where-Object Id -CEQ $canonicalExpiry)
+    if ($Launcher.mode -or $Receipt.mode -or $canonicalSamples.Count -or
+        $canonicalExpiry -cin $Plan.Signals.Keys -or $phases.ContainsKey($canonicalExpiry)) {
+        $expirySignal = $Plan.Signals[$canonicalExpiry]
+        $selector = $expirySignal.RequiresPeerExpiry
+        $expiryKinds = @($Plan.Signals.Keys | Where-Object {
+            $Plan.Signals[$_].Kind -ceq 'ConfirmedTickAfterPeerExpiry'
+        })
+        if (($Launcher.mode -and $Launcher.mode -cne 'Full') -or ($Receipt.mode -and $Receipt.mode -cne 'Full') -or
+            $canonicalSamples.Count -ne 1 -or !$phases.ContainsKey($canonicalExpiry) -or
+            $expiryKinds.Count -ne 1 -or $expiryKinds[0] -cne $canonicalExpiry -or
+            $expirySignal.SourceRole -cne 'Host' -or $expirySignal.Tick -ne $Launcher.anchorTick + 3474 -or
+            $selector.Player -cne 'B' -or $selector.Attempt -ne 2 -or $selector.ProcessRole -cne 'BClean' -or
+            $selector.TimeoutSeconds -ne 10 -or $selector.BeforeTick -ne $Launcher.anchorTick + 3440) {
+            throw 'Missing, duplicate or mislabeled canonical Full crash-away expiry checkpoint'
+        }
+        Assert-ObservationNumber $expirySignal.Tick 'canonical crash-away tick' 1
+        Assert-ObservationNumber $selector.BeforeTick 'canonical Full expiry cutoff' 1
     }
     $authority = [Collections.Generic.List[object]]::new()
     $lastTick = 0
@@ -433,8 +774,9 @@ function ConvertFrom-LiveTrace {
         Assert-ObservationNumber $phase.line 'checkpoint source line' 1
         $tick = $phase.tick
         if ($tick -le $lastTick -or !$commits.ContainsKey([string]$tick)) { throw 'Missing exact committed checkpoint' }
-        $expectedLog = if ($phase.role -ceq 'Host') { $records.Host.trace } else { $records[$phase.role].log }
-        if ($phase.log -cne $expectedLog) { throw 'Checkpoint cites the wrong producer log' }
+        if ($phase.role -cne 'Host' -and $phase.log -cne $records[$phase.role].log) {
+            throw 'Checkpoint cites the wrong producer log'
+        }
         if ($signal.Kind -ceq 'FirstBaseline') {
             if ($phase.role -ceq 'Host' -or $phase.attempt -ne $signal.Attempt -or $tick -gt $signal.ByTick -or
                 $clients[$phase.role].baseline.tick -ne $tick -or $phase.line -ne $clients[$phase.role].baseline.line) {
@@ -444,11 +786,7 @@ function ConvertFrom-LiveTrace {
             throw 'Checkpoint differs from the planned exact tick'
         }
         if ($phase.role -ceq 'Host') {
-            if ($phase.line -gt $hostTiming.Count) { throw 'Missing authority checkpoint source line' }
-            $observedTick = @(Read-ObservationJson @($hostTiming[$phase.line-1]))
-            if ($observedTick[0].kind -cne 'tick' -or $observedTick[0].tick -ne $tick) {
-                throw 'Checkpoint does not match the authority source line'
-            }
+            Assert-LiveHostCheckpointSource $phase $records.Host $hostLog $hostTiming $lane[[string]$tick]
         } else {
             $chosen = $clients[$phase.role].snapshots[[string]$tick]
             if (!$chosen -or $phase.line -ne $chosen.line -or $phase.epoch -ne $chosen.epoch) {
@@ -472,6 +810,45 @@ function ConvertFrom-LiveTrace {
                 throw 'Missing observed old-peer expiry before crash-away'
             }
             Assert-ObservationId $PeerExpiryReceipt.evidenceId 'peer expiry evidence'
+            $record = $records.BClean
+            $crashTick = $record.crashObservedTick
+            Assert-ObservationNumber $crashTick 'observed B:2 crash tick' 1
+            $retired = $retirements[[string]$old.epoch]
+            $next = $clients.BCrash.binding
+            $firstA = $clients.A.binding
+            $firstB = $clients.B.binding
+            $firstRetirement = $retirements[[string]$firstB.epoch]
+            if ($firstA.sequence -ge $firstB.sequence -or $firstB.sequence -ge $old.sequence -or
+                $firstB.player -ne $old.player -or $firstB.peer -eq $old.peer -or
+                ($null -ne $firstA.tick -and $null -ne $firstB.tick -and $firstA.tick -gt $firstB.tick) -or
+                ($null -ne $firstB.tick -and $null -ne $old.tick -and $firstB.tick -gt $old.tick) -or
+                ($null -ne $records.A.admissionSequence -and $records.A.admissionSequence -ne $firstA.sequence) -or
+                ($null -ne $records.B.admissionSequence -and $records.B.admissionSequence -ne $firstB.sequence) -or
+                ($null -ne $record.admissionSequence -and $record.admissionSequence -ne $old.sequence) -or
+                ($firstRetirement -and ($firstRetirement.sequence -ge $old.sequence -or
+                    ($null -ne $old.tick -and $firstRetirement.tick -gt $old.tick)))) {
+                throw 'Unexpected native admission or prior retirement order before B:2 timeout'
+            }
+            if (!$retired -or $record.stopDiagnostics.verdict -cne 'crash-exit' -or $crashTick -lt $lastCleanTick -or
+                $expiry.TimeoutSeconds -ne 10 -or $retired.reason -cne 'timeout' -or $retired.timeoutSeconds -ne $expiry.TimeoutSeconds -or
+                $null -eq $retired.idleMilliseconds -or $retired.idleMilliseconds -lt 1000 * $expiry.TimeoutSeconds -or
+                $retired.tick -le $crashTick -or $retired.tick -ne $PeerExpiryReceipt.tick -or
+                $retired.sequence -ge $next.sequence -or $next.peer -eq $old.peer -or $next.player -ne $old.player -or
+                $retired.tick -ge $clients.BCrash.baseline.tick -or
+                ($null -ne $next.tick -and ($next.tick -lt $retired.tick -or $next.tick -gt $clients.BCrash.baseline.tick))) {
+                throw 'Missing or mismatched authoritative B:2 timeout retirement and fresh activation'
+            }
+            $observed = $phase.peerRetirement
+            if ($observed -isnot [System.Collections.IDictionary] -or $observed.role -cne 'BClean' -or
+                $observed.attempt -ne 2 -or $observed.process -ne $record.identity -or
+                $observed.crashObservedTick -ne $crashTick -or $observed.admissionSequence -ne $old.sequence -or
+                $observed.firstAdmissionSequence -ne $firstB.sequence -or $observed.firstEpoch -ne $firstB.epoch -or
+                $observed.beforeTick -ne $expiry.BeforeTick) {
+                throw 'Crash-away phase lacks the matched retirement observation'
+            }
+            foreach ($field in 'peer','player','epoch','sequence','tick','timeoutSeconds','idleMilliseconds','reason') {
+                if ($observed[$field] -cne $retired[$field]) { throw "Crash-away phase disagrees with native retirement $field" }
+            }
             for ($priorTick = $lastCleanTick + 1; $priorTick -lt $expiry.BeforeTick; $priorTick++) {
                 $step = $lane[[string]$priorTick]
                 if ($step.snapshot.owner -eq $actorPlayers.A -and $step.beforeXMm -ne $step.afterXMm) {
@@ -701,6 +1078,22 @@ function ConvertFrom-LiveTrace {
                     (!$isInterrupted -and $hostEvent.sequence -ge $shutdown.sequence) -or
                     $joinedTicks.ContainsKey($key)) { throw 'Worker PID, request or tick correlation mismatch' }
                 $joinedTicks[$key] = $hostEvent.tick
+                $values = Read-ObservedWorkerReplyValues $row ([string]$record.identity)
+                if ($values) {
+                    $validated = $validatedWorkerReplies[$key]
+                    if ($validated -and ($values.direction -ne $validated.direction -or
+                        $values.contactAck -ne [int]$validated.contactAck)) {
+                        throw 'Independent worker reply disagrees with the validated worker reply'
+                    }
+                    $workerReplyValues.Add($values)
+                    if ($openedDisplay -and !$isInterrupted -and $validated -and $hostEvent.outcome -ceq 'reply' -and
+                        [string]$hostEvent.returnedRequestId -ceq $row.requestId -and $hostEvent.returnedIncarnation -eq $incarnation) {
+                        $displayWorkers.Add(@{
+                            hostProcess=$records.Host.identity; workerProcess=$record.identity; disposition='validated'
+                            exchange=$hostEvent; completion=$row; workerReplyValues=$values; validatedWorkerReply=$validated
+                        })
+                    }
+                }
                 if ($isInterrupted) {
                     if ($hostEvent.tick -ge $interrupted.qualification.tick -or $hostEvent.sequence -le $ready.sequence -or
                         $hostEvent.sequence -ge $interrupted.loss.sequence) {
@@ -748,6 +1141,12 @@ function ConvertFrom-LiveTrace {
     foreach ($key in $hostWorker.Keys) {
         $event = $hostWorker[$key]
         if ($event.tick -le $lastTick -and $event.outcome -cin 'reply','fault' -and !$joinedTicks.ContainsKey($key)) {
+            # The earlier interruption join proves this exact exit had no reply.
+            if ($interrupted -and $event.sequence -eq $interrupted.event.sequence -and
+                $key -ceq "$($interrupted.proof.incarnation)/$($interrupted.proof.requestId)" -and
+                $event.outcome -ceq 'fault' -and $event.failure.kind -ceq 'exited') {
+                continue
+            }
             throw 'Missing independently observed worker completion'
         }
     }
@@ -756,11 +1155,30 @@ function ConvertFrom-LiveTrace {
     $capture = Join-LiveObservation -Manifest $manifest -HostTrace $hostTrace -ClientTraces @($clientTraces) -WorkerTraces @($workerTraces) -Expected $Expected
     foreach ($row in $capture.worker) { $row['hostTick'] = $joinedTicks["$($row.incarnation)/$($row.requestId)"] }
     if ($controlEvidence.Count) { $capture['nativeControls'] = $controlEvidence }
+    if ($hostInputCollected.Count) { $capture['hostInputCollected'] = $hostInputCollected.ToArray() }
+    if ($appliedLaneInputs.Count) { $capture['appliedLaneInputs'] = $appliedLaneInputs.ToArray() }
+    if ($records.BClean.stopDiagnostics.verdict -ceq 'crash-exit') {
+        $capture['crashedClientTiming'] = @{
+            role='BClean'; process=$manifest.processes.BClean; status='identity-header-only'
+            timingFooterVerified=$false
+        }
+    }
+    if ($committedDirections.Count) { $capture['committedDirections'] = $committedDirections.ToArray() }
+    if ($validatedWorkerReplies.Count) { $capture['validatedWorkerReplies'] = @($validatedWorkerReplies.Values) }
+    if ($workerReplyValues.Count) { $capture['workerReplyValues'] = $workerReplyValues.ToArray() }
     if ($interrupted) {
         $capture['interruptedWorker'] = [ordered]@{
             status='incomplete-prefix-only'; terminalRecordPresent=$false; incarnation=$interrupted.proof.incarnation
             qualificationSequence=$interrupted.qualification.sequence; exchangeSequence=$interrupted.event.sequence
             committedPrefix=$prefix.ToArray(); observedWithoutLaneMotion=$prefixWithoutLaneMotion.ToArray(); restart=$fresh
+        }
+    }
+    if ($openedDisplay) {
+        $journal = @{Header=$hostLog[0]; Rows=$hostRows; Footer=$footer}
+        $capture['viewerDisplay'] = Confirm-LiveFullDisplayTrace $openedDisplay $Launcher $journal $records $displayRecipients $displayWorkers
+        if ($openedDisplay.SplitDisplay) {
+            $capture.viewerDisplay['MovementRestoration'] = Confirm-LiveSplitDisplayRestoration `
+                $Launcher.anchorTick $controlEvidence $appliedLaneInputs.ToArray() $clients $Expected
         }
     }
     $capture['clientViews'] = @(

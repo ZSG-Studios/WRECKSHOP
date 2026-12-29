@@ -1,11 +1,18 @@
-use super::{super::rendering::LaneCamera, session::Session};
+use super::{
+    super::rendering::LaneCamera,
+    FrameControlSample, Screen, ViewState,
+    clock::{self, ClockTrace},
+    session::Session,
+};
 use crate::shared::diagnostics::{
-    CaptureIdentity, Frame, Link, LinkPhase, Metric, Recorder, Role, Sample, Unavailable,
+    CaptureIdentity, Frame, Link, LinkPhase, Metric, RecordStatus, Recorder, Role, Sample,
+    Unavailable,
 };
 use bevy::{
     camera::{
         CameraOutputMode, Exposure, Hdr, MainPassResolutionOverride, RenderTarget, TonemappingPass,
     },
+    diagnostic::{FrameCount, update_frame_count},
     ecs::{
         query::{QueryData, QueryItem},
         system::NonSendMarker,
@@ -23,20 +30,51 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[cfg(all(windows, debug_assertions))]
+#[derive(Resource)]
+pub(crate) struct OriginalScriptLoad {
+    pub run: u64,
+    pub session: u64,
+    pub host: u64,
+    pub process: u64,
+    pub sha256: [u8; 32],
+}
 const CAPTURE_PATH: &str = "WRECKSHOP_CLIENT_CAPTURE";
+const FRAME_CONTROL: &str = "WRECKSHOP_FRAME_CONTROL";
 const RUN_ID: &str = "WRECKSHOP_CAPTURE_RUN_ID";
 const SESSION_ID: &str = "WRECKSHOP_CAPTURE_SESSION_ID";
 const PROCESS_ID: &str = "WRECKSHOP_CAPTURE_PROCESS_ID";
 const FINISH_LIMIT: Duration = Duration::from_secs(5);
 
+#[derive(Default)]
+struct FrameControlCounters {
+    fixed_visits: u64,
+    applied_samples: u64,
+    applied_cues: u64,
+}
+
 #[derive(Resource)]
-pub(super) struct Capture {
+pub(in crate::client) struct Capture {
     recorder: Option<Recorder>,
-    handoff: SyncSender<Recorder>,
+    handoff: SyncSender<CompletedCapture>,
+    frame_control: Option<FrameControlCounters>,
+    clock: Option<ClockTrace>,
     frame: u64,
     first: Option<Instant>,
     interval: Option<Duration>,
     input_sample: Option<Duration>,
+    frame_row: Option<FrameRow>,
+}
+
+struct FrameRow {
+    epoch: Option<u64>,
+    confirmed_tick: Option<u64>,
+    status: RecordStatus,
+}
+
+pub(in crate::client) struct CompletedCapture {
+    recorder: Recorder,
+    clock: Option<ClockTrace>,
 }
 
 impl Drop for Capture {
@@ -44,13 +82,45 @@ impl Drop for Capture {
         if let Some(recorder) = self.recorder.take() {
             // App::run gives the app world to the runner. Return the recorder
             // when that world is dropped, with no I/O or wait on this path.
-            let _ = self.handoff.try_send(recorder);
+            let _ = self.handoff.try_send(CompletedCapture {
+                recorder,
+                clock: self.clock.take(),
+            });
         }
     }
 }
 
-pub(in crate::client) fn configure(app: &mut App) -> Result<Option<Receiver<Recorder>>, String> {
-    let Some(path) = env::var_os(CAPTURE_PATH) else {
+pub(in crate::client) fn configure(
+    app: &mut App,
+    movement: bool,
+    supervised: bool,
+) -> Result<Option<Receiver<CompletedCapture>>, String> {
+    let frame_control = env::var(FRAME_CONTROL).ok().as_deref() == Some("1");
+    let capture_path = env::var_os(CAPTURE_PATH);
+    #[cfg(all(windows, debug_assertions))]
+    let h11 = app
+        .world_mut()
+        .remove_resource::<super::super::H11ClientA>();
+    #[cfg(all(windows, debug_assertions))]
+    if h11.is_some()
+        && (!movement
+            || !supervised
+            || frame_control
+            || capture_path.is_none()
+            || env::var("WRECKSHOP_PRESENTATION_TRACE").as_deref() != Ok("1"))
+    {
+        return Err(
+            "H11 requires a separate supervised Movement capture and presentation trace".into(),
+        );
+    }
+    if frame_control
+        && !(cfg!(debug_assertions) && movement && supervised && capture_path.is_some())
+    {
+        return Err(format!(
+            "{FRAME_CONTROL}=1 requires a supervised debug Movement client with {CAPTURE_PATH}"
+        ));
+    }
+    let Some(path) = capture_path else {
         if [RUN_ID, SESSION_ID, PROCESS_ID]
             .iter()
             .any(|name| env::var_os(name).is_some())
@@ -65,19 +135,62 @@ pub(in crate::client) fn configure(app: &mut App) -> Result<Option<Receiver<Reco
         process: read_id(PROCESS_ID)?,
         role: Role::Client,
     };
-    let recorder = Recorder::open(&PathBuf::from(path), identity)
+    #[cfg(all(windows, debug_assertions))]
+    if let Some(expected) = &h11
+        && (expected.run_id != identity.run_id
+            || expected.session_id != identity.session_id
+            || expected.capture_process != identity.process)
+    {
+        return Err("H11 original client capture identity differs".into());
+    }
+    let path = PathBuf::from(path);
+    let mut recorder = Recorder::open(&path, identity)
         .map_err(|error| format!("could not open client capture: {error}"))?;
+    #[cfg(all(windows, debug_assertions))]
+    if let Some(load) = app.world_mut().remove_resource::<OriginalScriptLoad>() {
+        if load.run == identity.run_id
+            && load.session == identity.session_id
+            && load.process == identity.process
+            && load.host > 0
+            && h11.is_none()
+        {
+            let _ = recorder.record(Sample::D29ScriptLoaded {
+                host_process: load.host,
+                sha256: load.sha256,
+            });
+        }
+    }
     let (handoff, receiver) = mpsc::sync_channel(1);
+    let clock = movement.then(|| {
+        ClockTrace::new(
+            path,
+            identity,
+            app.world().resource::<Time<Virtual>>().relative_speed(),
+        )
+    });
     app.insert_resource(Capture {
         recorder: Some(recorder),
         handoff,
+        frame_control: frame_control.then(FrameControlCounters::default),
+        clock,
         frame: 0,
         first: None,
         interval: None,
         input_sample: None,
+        frame_row: None,
     })
     .add_systems(First, begin)
     .add_systems(Last, sample_frame);
+    if frame_control {
+        install_frame_control(app);
+    }
+    if movement {
+        clock::install(app);
+    }
+    #[cfg(all(windows, debug_assertions))]
+    if h11.is_some() && !app.world_mut().resource_mut::<Capture>().enable_h11() {
+        return Err("H11 client capture unavailable".into());
+    }
     Ok(Some(receiver))
 }
 
@@ -89,18 +202,24 @@ fn read_id(name: &str) -> Result<u64, String> {
         .ok_or_else(|| format!("{name} must be a positive integer"))
 }
 
-pub(in crate::client) fn finish(receiver: Receiver<Recorder>) -> Result<(), String> {
-    let recorder = receiver
+pub(in crate::client) fn finish(receiver: Receiver<CompletedCapture>) -> Result<(), String> {
+    let CompletedCapture { recorder, clock } = receiver
         .try_recv()
         .map_err(|_| "client app did not return its capture on shutdown".to_owned())?;
     let (result, finished) = mpsc::sync_channel(1);
+    let (clock_result, clock_finished) = mpsc::sync_channel(1);
+    let have_clock = clock.is_some();
     thread::Builder::new()
         .name("wreckshop-client-capture-finish".into())
         .spawn(move || {
             let _ = result.send(recorder.finish());
+            if let Some(clock) = clock {
+                let _ = clock_result.send(clock.finish());
+            }
         })
         .map_err(|error| format!("could not start client capture flush: {error}"))?;
-    match finished.recv_timeout(FINISH_LIMIT) {
+    let wait_started = Instant::now();
+    let pf1_result = match finished.recv_timeout(FINISH_LIMIT) {
         Ok(result) => result.map_err(|error| format!("client capture flush failed: {error}")),
         Err(mpsc::RecvTimeoutError::Timeout) => {
             Err("client capture flush timed out after five seconds".into())
@@ -108,7 +227,16 @@ pub(in crate::client) fn finish(receiver: Receiver<Recorder>) -> Result<(), Stri
         Err(mpsc::RecvTimeoutError::Disconnected) => {
             Err("client capture flush did not report completion".into())
         }
+    };
+    if have_clock {
+        let remaining = FINISH_LIMIT.saturating_sub(wait_started.elapsed());
+        match clock_finished.recv_timeout(remaining) {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => eprintln!("client_clock_capture_error {error}"),
+            Err(error) => eprintln!("client_clock_capture_error {error}"),
+        }
     }
+    pf1_result
 }
 
 fn begin(mut capture: ResMut<Capture>) {
@@ -119,9 +247,95 @@ fn begin(mut capture: ResMut<Capture>) {
         .map(|previous| now.duration_since(previous));
     capture.frame += 1;
     capture.input_sample = None;
+    capture.frame_row = None;
+    if let Some(counters) = &mut capture.frame_control {
+        *counters = FrameControlCounters::default();
+    }
+}
+
+/// Orders current-frame observers after the app sample has been published.
+#[derive(SystemSet, Clone, Copy, Debug, Eq, PartialEq, Hash)]
+pub(in crate::client) struct FrameControlSampleSet;
+
+fn install_frame_control(app: &mut App) {
+    app.add_systems(FixedFirst, count_frame_control_fixed_visit)
+        .add_systems(
+            Last,
+            publish_frame_control
+                .after(update_frame_count)
+                .in_set(FrameControlSampleSet),
+        );
+}
+fn count_frame_control_fixed_visit(mut capture: ResMut<Capture>) {
+    if let Some(counters) = &mut capture.frame_control {
+        counters.fixed_visits += 1;
+    }
+}
+
+fn publish_frame_control(
+    mut commands: Commands,
+    bevy_frame: Res<FrameCount>,
+    capture: Res<Capture>,
+    view: Res<ViewState>,
+    session: Res<Session>,
+) {
+    let Some(counters) = &capture.frame_control else {
+        return;
+    };
+    let movement = view.screen == Screen::Movement;
+    commands.insert_resource(FrameControlSample {
+        bevy_frame: bevy_frame.0,
+        pf1_frame: capture.frame,
+        fixed_visits: counters.fixed_visits,
+        applied_samples: counters.applied_samples,
+        applied_cues: counters.applied_cues,
+        epoch: if movement { session.epoch } else { None },
+        confirmed: if movement { view.confirmed } else { None },
+    });
 }
 
 impl Capture {
+    #[cfg(all(windows, debug_assertions))]
+    pub(in crate::client) fn enable_h11(&mut self) -> bool {
+        let Some(recorder) = self.recorder.as_mut() else {
+            return false;
+        };
+        recorder.h11_enabled = true;
+        true
+    }
+
+    pub(in crate::client) fn h11_extract(&self) -> Option<i64> {
+        #[cfg(all(windows, debug_assertions))]
+        if self.recorder.as_ref()?.h11_enabled {
+            return crate::shared::diagnostics::h11_qpc();
+        }
+        None
+    }
+
+    pub(in crate::client) fn render_frame_key(
+        &self,
+        epoch: u64,
+        confirmed_tick: u64,
+    ) -> Option<(u64, &'static str)> {
+        let row = self.frame_row.as_ref()?;
+        if row.epoch != Some(epoch) || row.confirmed_tick != Some(confirmed_tick) {
+            return None;
+        }
+        let status = match row.status {
+            RecordStatus::Queued => "queued",
+            RecordStatus::Dropped => "dropped",
+            RecordStatus::WriterClosed => "writer_closed",
+        };
+        Some((self.frame, status))
+    }
+    pub(super) fn clock_trace(&mut self) -> Option<&mut ClockTrace> {
+        self.clock.as_mut()
+    }
+
+    pub(super) fn clock_sample(&self) -> Option<(u64, u64)> {
+        let recorder = self.recorder.as_ref()?;
+        Some((self.frame, recorder.elapsed().as_nanos().try_into().ok()?))
+    }
     pub(super) fn input(&mut self, epoch: u64, sequence: u64, target_tick: u64) {
         if self.input_sample.is_none()
             && let Some(recorder) = self.recorder.as_ref()
@@ -132,7 +346,16 @@ impl Capture {
     }
 
     pub(super) fn confirmed(&mut self, epoch: u64, tick: u64) {
+        if let Some(counters) = &mut self.frame_control {
+            counters.applied_samples += 1;
+        }
         self.link(LinkPhase::ClientConfirmed, epoch, None, tick);
+    }
+
+    pub(super) fn applied_cue(&mut self) {
+        if let Some(counters) = &mut self.frame_control {
+            counters.applied_cues += 1;
+        }
     }
 
     fn link(&mut self, phase: LinkPhase, epoch: u64, input_sequence: Option<u64>, tick: u64) {
@@ -146,6 +369,17 @@ impl Capture {
         }));
     }
 
+    #[cfg(all(windows, debug_assertions))]
+    pub(super) fn game_peer_connected(&mut self, local_entity: u64, local_id: u64) {
+        self.record(Sample::GamePeerConnected {
+            local_entity,
+            local_id,
+        });
+    }
+    #[cfg(all(windows, debug_assertions))]
+    pub(super) fn game_peer_ambiguous(&mut self) {
+        self.record(Sample::GamePeerAmbiguous);
+    }
     fn record(&mut self, sample: Sample) {
         if let Some(recorder) = self.recorder.as_mut() {
             // The recorder keeps a count of all attempts, including dropped samples.
@@ -282,7 +516,13 @@ fn sample_frame(
         display_millihz: measured(display_millihz),
         input_to_visible: Metric::Unavailable(Unavailable::NotSampled),
     };
-    capture.record(Sample::Frame(sample));
+    let epoch = sample.epoch;
+    let confirmed_tick = sample.confirmed_tick;
+    capture.frame_row = capture.recorder.as_mut().map(|recorder| FrameRow {
+        epoch,
+        confirmed_tick,
+        status: recorder.record(Sample::Frame(sample)),
+    });
 }
 
 fn measured<T>(value: Option<T>) -> Metric<T> {
@@ -290,4 +530,122 @@ fn measured<T>(value: Option<T>) -> Metric<T> {
         Metric::Unavailable(Unavailable::NotSampled),
         Metric::Measured,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::shared::networking::ConfirmedState;
+    use bevy::{
+        diagnostic::FrameCountPlugin,
+        time::{TimePlugin, TimeUpdateStrategy},
+    };
+
+    #[derive(Resource, Default)]
+    struct AppliedEvents {
+        samples: u64,
+        cues: u64,
+    }
+
+    #[derive(Resource, Default)]
+    struct ObservedFrames(Vec<FrameControlSample>);
+
+    #[test]
+    fn frame_control_last_reader_sees_current_sample_and_reset_counts() {
+        let confirmed = ConfirmedState {
+            tick: 30,
+            body_id: 1,
+            position_mm: [-100, 0, 0],
+            owner: Some(5),
+            revision: 3,
+            contacts: 0,
+        };
+        let mut app = App::new();
+        app.add_plugins((TimePlugin, FrameCountPlugin))
+            .insert_resource(Time::<Fixed>::from_duration(Duration::from_millis(10)))
+            .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO))
+            .insert_resource(ViewState {
+                screen: Screen::Movement,
+                confirmed: Some(confirmed),
+                ..Default::default()
+            })
+            .init_resource::<Session>()
+            .init_resource::<AppliedEvents>()
+            .init_resource::<ObservedFrames>()
+            .add_systems(First, begin)
+            .add_systems(Update, record_fixture_applications)
+            .add_systems(Last, assert_current_sample.after(FrameControlSampleSet));
+        app.world_mut().resource_mut::<Session>().epoch = Some(8);
+        let (handoff, _receiver) = mpsc::sync_channel(1);
+        app.insert_resource(Capture {
+            recorder: None,
+            handoff,
+            frame_control: Some(FrameControlCounters::default()),
+            clock: None,
+            frame: 0,
+            first: None,
+            interval: None,
+            input_sample: None,
+            frame_row: None,
+        });
+        install_frame_control(&mut app);
+        assert!(!app.world().contains_resource::<FrameControlSample>());
+
+        app.update();
+        update_frame(&mut app, 25, 1, 3);
+        update_frame(&mut app, 0, 0, 0);
+        update_frame(&mut app, 5, 2, 0);
+
+        let observed = &app.world().resource::<ObservedFrames>().0;
+        let counters: Vec<_> = observed
+            .iter()
+            .map(|frame| {
+                (
+                    frame.pf1_frame,
+                    frame.fixed_visits,
+                    frame.applied_samples,
+                    frame.applied_cues,
+                )
+            })
+            .collect();
+        assert_eq!(
+            counters,
+            [(1, 0, 0, 0), (2, 2, 1, 3), (3, 0, 0, 0), (4, 1, 2, 0)]
+        );
+        assert!(
+            observed
+                .windows(2)
+                .all(|pair| pair[0].bevy_frame + 1 == pair[1].bevy_frame)
+        );
+        assert!(
+            observed
+                .iter()
+                .all(|frame| frame.epoch == Some(8) && frame.confirmed == Some(confirmed))
+        );
+    }
+
+    fn update_frame(app: &mut App, duration_ms: u64, samples: u64, cues: u64) {
+        *app.world_mut().resource_mut::<TimeUpdateStrategy>() =
+            TimeUpdateStrategy::ManualDuration(Duration::from_millis(duration_ms));
+        *app.world_mut().resource_mut::<AppliedEvents>() = AppliedEvents { samples, cues };
+        app.update();
+    }
+
+    fn record_fixture_applications(events: Res<AppliedEvents>, mut capture: ResMut<Capture>) {
+        for _ in 0..events.samples {
+            capture.confirmed(8, 30);
+        }
+        for _ in 0..events.cues {
+            capture.applied_cue();
+        }
+    }
+
+    fn assert_current_sample(
+        frame: Res<FrameCount>,
+        sample: Res<FrameControlSample>,
+        mut observed: ResMut<ObservedFrames>,
+    ) {
+        assert_eq!(sample.bevy_frame, frame.0);
+        observed.0.push(*sample);
+    }
 }

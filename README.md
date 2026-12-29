@@ -24,6 +24,10 @@ Live multiplayer support across all nine is a Stage 3 milestone.
 
 ## Project board
 
+After Stage 1, the [SDK foundation checkpoint](markdowns/plan/sdk-tests.md#sdk-foundation)
+will test whether a creator can change a movement rule, run it and fix a mistake
+in each of the nine languages. Stage 2 feature work follows that checkpoint.
+
 | Stage | Status | Milestone |
 | :--- | :--- | :--- |
 | **0 · Foundation** | Done | [Start a blank experience](markdowns/plan/results/CORE-00.md) without Sandbox and [run movement](markdowns/plan/results/0B-REF.md) in an isolated worker on Windows. |
@@ -52,8 +56,10 @@ alarm. Removing the alarm should leave the gate and sensor working.
 ## The WRECKSHOP editor
 
 **Planned · Stage 2 starts with the viewport.** The [standalone editor](editor/README.md)
-will pair a native Rust desktop interface built with GPUI Community Edition
-with a live Bevy view of the game world.
+will use Bevy for both the scene and the workspace. Dock a scene tree beside
+the viewport, select an object and edit its properties in a Feathers panel.
+The first trial will check that typing in a field leaves the camera still and
+that the scene stays sharp and responsive as panels move.
 
 | Workflow | What creators will be able to do |
 | :--- | :--- |

@@ -16,7 +16,7 @@ In the planned runtime, the native Rust platform loader is the sole gameplay int
 | `game/runtime/addon-worker/` and `game/runtime/bindings/` | Execute guests in isolated instances and agree with the host on the wire layout. Keep `wreckshop-worker` and its existing validation modes working. |
 | `sdk/` | Public ABI, generated contracts, language adapters, diagnostics, examples and shader contract. Do not expose Rust memory layouts, Bevy entity internals or private Sandbox functions. |
 | `addons/<language>/<type>/` and `experiences/<id>/` | Guests decide gameplay rules and interactions. Experience profiles select the mode, package versions and realm assignments. Shared guest source runs with separate stores and state in each realm. |
-| Native Rust editor | Own GPUI, the Bevy viewport, project transactions and authoring guest lifetimes. Start gameplay through the standard platform loader. |
+| Native Rust editor | Run one Bevy application for the window, Bevy UI with Feathers, input and scene viewport. Own project transactions and authoring guest lifetimes. Start gameplay through the standard platform loader. |
 
 ## Selected project and Play
 
@@ -51,21 +51,21 @@ refusal and peer observation. Record session, package, operation, request,
 realm, tick or frame, and source when available. Expose typed inspection
 and debugging for a selected entity, its field origin and last change.
 Compare a slow guest, a queue backlog and a slow host operation. Match the
-GPUI, CLI and authoring guest views of one capture. Show unavailable and
+editor, CLI and authoring guest views of one capture. Show unavailable and
 dropped measurements. Repeat with capture off and require identical game
 state and event counts.
 
 ## Before the first session
 
-Follow [stage 0](delivery.md#first-run-and-parallel-work). N0 inventories
-available inputs. Complete N0-REG layout migration before adding workspace
-members, changing the loader or adding fixtures. Record R0 consumers and
+Follow [stage 0](delivery.md#first-run-and-parallel-work). Use the
+[N0-REG inventory](results/N0-REG.md) and update the affected checks when
+workspace members, the loader or fixtures change. Record R0 consumers and
 run three independent controls before live movement. The role builds and
 their server graph check come before [LIVE-01](delivery.md#stage-1-handoffs).
 
 1. **0A.** Use only the Bevy world, transforms, scheduling and task support
-   needed for the hierarchy below. Engine adds `game/shared/world/` as the
-   package `wreckshop-world`, with direct `default-features = false`
+   needed for the hierarchy below. The [world package](../../game/shared/world/Cargo.toml)
+   is `wreckshop-world`, with direct `default-features = false`
    dependencies on only the Bevy app, ECS, transform and task crates. Build
    and test it alone with `-p wreckshop-world`, since a workspace build
    merges features. Record runs under `game/platform/world` and expose the
@@ -105,7 +105,13 @@ transient IDs. Report the first difference and verify clean shutdown.
 
 **Units and time.** Start with metres, kilograms, seconds, radians, right-handed Y-up and forward −Z. Display editor angles with explicit units. Distinguish simulation ticks, wall-clock deadlines, presentation frames and audio time. Carry quantization and origin in the schema. Test transforms at origin shifts, parent changes and cell boundaries.
 
-**Role split.** Keep offline catalog inspection. Today [shared networking](../../game/shared/networking/mod.rs) installs both roles together. Move role selection to startup and leave shared protocol registration in shared code. Compose client, server and test apps from explicit plugin groups. Avoid opening a window, creating a GPU device or requiring audio on the dedicated server. Check the server dependency graph as well as runtime startup, following the [role builds](#role-builds). Add the Lightyear server endpoint, two connection entities, protocol version, package agreement, input message, replicated object and ownership state. Test an offline local session against the same server rules.
+**Role split.** [Startup](../../game/main.rs) requires exactly one compiled
+role. [Shared networking](../../game/shared/networking/mod.rs) installs
+that role's Lightyear plugins and registers the common protocol. Keep offline
+catalog inspection available. Verify the [headless server](#role-builds)
+through its dependency graph and actual startup without initializing a window,
+graphics or audio. Check protocol and package agreement, input, replication and
+ownership with two clients. Apply the same server rules offline.
 
 ### Role builds
 
@@ -114,8 +120,9 @@ rendering, windowing and audio, and both Rapier bindings enable
 `bevy_render` by default. Separate the roles in Cargo.
 
 - **Manifest, Engine.** Keep one `wreckshop` package with `client` (default)
-  and `server` features. Build each role in its own invocation and output
-  folder. Turn off workspace defaults for Bevy and both Rapier bindings and
+  and `server` features. Build each role separately and publish each to
+  [its own location](../../tools/live/roles.ps1). Reuse compatible Cargo
+  intermediates. Turn off workspace defaults for Bevy and both Rapier bindings and
   name each role's features. Bevy's `default_platform` collection includes
   `bevy_winit`, so the server lists individual features instead.
 - **Protocol.** Lightyear registers prediction and interpolation markers as
@@ -130,9 +137,13 @@ rendering, windowing and audio, and both Rapier bindings enable
   `bevy_window` and `wgpu-types` when a selected library needs them. Record
   the library that brings in each one. Run the check against the client
   build as a negative control, which must fail and name the crates. Then
-  start the server on a machine session with no display or audio device.
+  start the dedicated server and its worker on Windows. Verify that the server
+  initializes no window, graphics or audio. Check gameplay and clean shutdown.
 
-Both parts precede LIVE-01. N4 repeats them on the installed artifact.
+The graph and real headless startup precede LIVE-01. N4 repeats them on the
+installed artifact. Windows release qualification also requires a separate
+session with no display or audio device available. Keep that environment
+unverified until tested ([D-30](decisions.md)).
 
 **Time integration.** Set Bevy fixed time, Lightyear and Rapier from one 60 Hz configuration. Strict tick accounting binds the authority. [Clients follow it](#time-and-collision-checks) and may slew or resynchronize. Use Rapier's [fixed schedule hook](../../engine/rapier/bindings/bevy_rapier/src/plugin/plugin.rs) and an explicit fixed timestep. Check phase order against Lightyear's receive, tick and send schedules. Count exactly one live Rapier step **per active authoritative space per committed tick**. Use separate counters for 2D, 3D, preview and prediction. Trace a render stall, two presentation-only frames, catch-up ticks and pause. Do not drop outstanding tick debt. Start movement in 3D. For full R4 repeat restore and correction checks in both dimensions.
 
@@ -277,13 +288,14 @@ the retiring instance receives no new callbacks and no operation commits twice.
 
 ## Live worker exchange
 
-This planned protocol connects the host to a supervised `wreckshop-worker`.
+The [supervisor](../../game/runtime/supervisor.rs) starts a separate
+[`wreckshop-worker`](../../game/runtime/addon-worker/src/main.rs) in live mode.
 Shared owns the messages and their vectors, Engine the process and Daybreak
 the design review. The [movement v2 record](#keep-the-existing-movement-abi)
 travels unchanged as a payload. Host and worker ship together, so this
 private protocol makes no compatibility promise to creators.
 
-**Channel.** Add an explicit live mode. Keep the default stdin validation and
+**Channel.** Use `--live` for sessions. Keep the default stdin validation and
 `--check-addon` modes working. The host starts the worker and owns private
 stdin and stdout pipes. Send bounded diagnostics on stderr. No listening
 socket, shared memory or inherited handle beyond those pipes. Dedicated host
@@ -291,8 +303,9 @@ threads read and write the pipes. A full or silent pipe can cost the
 simulation thread no more than the tick's reply budget.
 
 **Frames.** Prefix each frame with its little-endian 32-bit length and check
-it against the limit for that message before allocating. Propose 64 KiB for
-control and exchange frames, including the envelope. Send modules in chunks
+it against the limit for that message before allocating. The [live framing
+limits](../../game/runtime/bindings/live.rs) allow 64 KiB for control and
+exchange frames, including the envelope. Send modules in chunks
 within the existing 64 MiB module limit. An unknown type, wrong length, wrong phase or trailing
 byte is a protocol fault and ends that worker.
 
@@ -354,7 +367,7 @@ negative control for expiry. ISO-01 separately proves containment.
 
 ## First playable session
 
-This is LIVE-01, a planned stage 1 test led by Networking on Windows hardware after the [three controls](#before-the-first-session). Follow the [stage 1 handoffs](delivery.md#stage-1-handoffs) for owners and order.
+Networking leads LIVE-01 on Windows x64 only for Stage 1 ([D-25](decisions.md)), after the [three controls](#before-the-first-session). Follow the [stage 1 handoffs](delivery.md#stage-1-handoffs) for owners and order.
 Run one authoritative 60 Hz headless host, one supervised server worker and
 two separate graphical clients. Keep the [catalog](../../game/runtime/addon-host/mod.rs)
 and [worker checks](../wasm.md) usable. This first session supplies partial
@@ -365,9 +378,9 @@ N2, R4 and PLAY-02 evidence.
 3. **Move.** As a first implementation, use a position-controlled kinematic object with a collider on a marked X lane and a fixed sensor. A requests control and moves right. The host applies a small fixed displacement only from an accepted guest reply. After A enters and leaves the sensor, stop the object and launch B with no session history. Check its first baseline against the host’s position, ownership, revision and hit count at the covered tick. No earlier cue plays. Release A’s control and let B drive the same object through a second entry. Report each acknowledged begin once.
 4. **Compete.** Send conflicting requests from A and B for one [target tick](#input-admission). Resolve the winner by the [transaction order](#public-gameplay-contracts). The loser receives a reason. Repeat with swapped roles, repeated input and a disconnect while holding control. Require one owner and one movement per accepted input.
 5. **Observe.** Compare authoritative and last-confirmed positions in integer millimetres at the same tick after delivery, independently of interpolation. Match ownership, revision and contact counters. Keep a short trace tying input, guest output, committed effect and each client observation together. Use host-side tick and request IDs. Test guest profiling spans and counters later through the SDK.
-6. **Disprove a bypass.** Repeat the same input with the addon disabled and then with movement denied. No input-driven displacement is allowed. Repeat with permitted movement and hidden position or contact. Observe zeroed withheld fields. Restoring the grant must permit movement again. Drive each case from the [session policy](#session-policy-for-the-test), with no test-only bypass.
-7. **Recover.** Test denial, stale handles, atomic host rejection, bad replies and worker loss below. Keep unrelated host work running. Disconnect B, move the object with A and reconnect B. Deliver the current baseline without replaying old contacts. Add a third late observer for construction. Repeat with a clean leave and with a killed client that rejoins at once. Exercise loss, jitter, duplication and reordering for full R4. The pinned [link conditioner](../../engine/lightyear/crates/io/link/src/conditioner.rs#L85) offers no duplication, so use the seeded UDP impairment proxy from [R4](acceptance.md#native-and-guest-foundation), owned by Testing & Validation.
-8. **Qualify.** Report first divergence, pending work and a verdict per participant. Follow Windows with Linux CPU, worker and headless checks. Keep loopback, two-machine LAN, cross-play and physical GPU evidence separate. Full R4 requires the declared supported load. Record the [three performance verdicts](acceptance.md#performance-method) from this milestone, including unavailable stretch workloads. Take timing from the recorder named in the [stage 1 handoffs](delivery.md#stage-1-handoffs) and declare its limits before the run.
+6. **Disprove a bypass.** Repeat the same input with the addon disabled and then with movement denied. No input-driven displacement is allowed. Keep movement enabled for the per-player visibility cases. Compare A and B separately. Exercise addon read denial in separate cases and observe zeroed withheld fields. Restoring the grant must permit movement again. Drive each case from the [session policy](#session-policy-for-the-test), with no test-only bypass.
+7. **Recover.** Test denial, stale handles, atomic host rejection, bad replies and worker loss below. Keep unrelated host work running. Disconnect B, move the object with A and reconnect B. Deliver the current baseline without replaying old contacts. Add a third late observer for construction. Repeat with a clean leave and with a killed client that rejoins at once. Run both normal and disrupted gameplay schedules in Stage 1 and verify simulator readiness separately. Exercise actual transport loss, jitter, duplication and reordering for full R4. The pinned [link conditioner](../../engine/lightyear/crates/io/link/src/conditioner.rs#L85) offers no duplication, so use the seeded UDP impairment proxy from [R4](acceptance.md#native-and-guest-foundation), owned by Testing & Validation.
+8. **Qualify.** Report first divergence, pending work and a verdict per participant. Defer Linux setup, CPU, worker, headless, graphics and cross-platform sessions to launch qualification. Keep loopback, two-machine LAN, cross-play and physical GPU evidence separate. Full R4 requires the declared supported load. Record the [three performance verdicts](acceptance.md#performance-method) from this milestone, including unavailable stretch workloads. Take timing from the recorder named in the [stage 1 handoffs](delivery.md#stage-1-handoffs) and declare its limits before the run.
 
 **Contact setup.** The pinned [Rapier defaults](../../engine/rapier/bindings/bevy_rapier/src/geometry/collider.rs) omit kinematic versus fixed collisions. Include `ActiveCollisionTypes::KINEMATIC_STATIC` for this pair and enable `ActiveEvents::COLLISION_EVENTS` on the sensor. Check both entry and exit events. Hold the body inside for several ticks and verify only one hit. Repeat with that pair disabled as a negative control. On restore, establish existing overlaps before delivering new entry events.
 
@@ -409,6 +422,13 @@ starting size. Run without registration as the negative control.
   A different player with the same requested name replaces nobody.
 
 ### Session policy for the test
+
+Distinguish the audience of a result from what the movement addon can read
+([D-29](decisions.md)). The session explicitly identifies the affected player.
+When X is hidden from B, B receives zero and A sees the true position.
+When contact is hidden from B, B receives zero contacts and no cue. A sees
+one cue for the acknowledged contact. A separate addon denial case cannot
+generate an acknowledgement from a contact the addon never received.
 
 The server owns one session policy. Resolve it through the
 [package rules](packages.md#resolution-and-permissions). The effective grant
@@ -861,7 +881,7 @@ builds, compare against limits declared before the run and correct the rest.
   WRECKSHOP records and never store this layout.
 - **Determinism feature.** Keep `enhanced-determinism` off at first. It cannot
   combine with `simd8`. Measure its cost and any reduction in corrections in
-  2D and 3D on Windows and Linux. Enable it for every role only if it helps
+  2D and 3D on Windows now and on Linux during launch qualification. Enable it for every role only if it helps
   and supported load still passes.
 - **Leads.** Engine owns the features and snapshot. Networking owns the
   correction comparison. Record snapshot bytes, capture and restore time and
@@ -965,4 +985,4 @@ Keep [Oxidized Navigation](https://github.com/TheGrimsey/oxidized_navigation) as
 2. Put a street below a bridge and connect floors by stairs, ramps, one-way drops, ladders and a lift. Check correct floor selection, allowable transitions, headroom, slopes and path continuity as cells unload. Fail any route that jumps between disconnected surfaces.
 3. Close a door, move a platform and edit a construction while agents navigate. Separate temporary avoidance from durable obstacle and mesh changes. Check tile versions, stale replies, bounded replans and the result of actual collision-limited movement.
 4. Drive a bounded behavior tree from the experience's Wasm logic using public sensing and navigation operations. Track work per agent and batch in the platform. Remove the target during a query, observe one cancellation and one task exit, ignore a late result and restore only declared state. Compare a save and resume with a continuous run.
-5. Compare generation time, query and replan tails, memory, tick impact, peak moving agents and invalid routes in the same headless worlds. Begin on Windows, then Linux CPU. Keep debug visualizations and editor interactions as separate graphical checks. Record issues against the selected plugins and isolate any gap before comparing alternatives.
+5. Compare generation time, query and replan tails, memory, tick impact, peak moving agents and invalid routes in the same headless worlds. Run on Windows x64 now and repeat on Linux during launch qualification. Keep debug visualizations and editor interactions as separate graphical checks. Record issues against the selected plugins and isolate any gap before comparing alternatives.

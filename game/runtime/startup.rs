@@ -111,8 +111,8 @@ fn run_local_tasks(pools: &[(&str, &TaskPool)]) {
     }
 }
 
-/// No guest host exists before LIVE-01. Starting such an experience without its
-/// guests would report a session that never ran it.
+/// `--startup` checks a guest-free session lifecycle. Refuse experiences that
+/// need an addon or game mode before entering the session.
 fn require_no_guests(selection: &Selection) -> Result<(), String> {
     let addon = selection.client.iter().chain(&selection.server).next();
     let need = match (addon, &selection.mode) {
@@ -121,7 +121,7 @@ fn require_no_guests(selection: &Selection) -> Result<(), String> {
         (None, None) => return Ok(()),
     };
     Err(format!(
-        "experience {} needs {need}, and this build cannot run guests",
+        "experience {} needs {need}, and --startup is guest-free",
         selection.experience
     ))
 }

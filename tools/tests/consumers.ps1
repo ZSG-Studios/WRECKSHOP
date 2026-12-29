@@ -680,4 +680,4 @@ $expected = @((Get-Inventory).Suites | Where-Object Id -ceq 'consumers').Cases
 $problems = @(Compare-Cases $expected $executed)
 if ($failed -or $problems) { throw "R0 controls failed: $(@($failed) + $problems -join ', ')" }
 Write-Output "R0 light checks verified: $($executed.Count) of $($expected.Count) controls."
-foreach ($check in (Get-ConsumerList).Heavy) { Write-Output "$($check.State.ToUpperInvariant()): $($check.Id) (needs HEAVY)" }
+foreach ($check in (Get-ConsumerList).Heavy) { Write-Output "$($check.State.ToUpperInvariant()): $($check.Id) (consumers-built suite)" }

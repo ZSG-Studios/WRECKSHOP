@@ -84,6 +84,10 @@ fn metres(state: &ConfirmedState) -> Vec3 {
     Vec3::from_array(state.position_mm.map(|value| value as f32 / 1000.0))
 }
 
+#[cfg(test)]
+#[derive(Message)]
+pub(super) struct AppliedCue(pub ContactCue);
+
 pub(super) fn receive(
     connected: Query<(), With<Connected>>,
     leave: Res<Leave>,
@@ -93,6 +97,9 @@ pub(super) fn receive(
     mut session: ResMut<Session>,
     mut view: ResMut<ViewState>,
     mut capture: Option<ResMut<Capture>>,
+    mut frame_marks: Option<ResMut<super::super::rendering::AppMarks>>,
+    #[cfg(target_os = "windows")] mut order: Option<ResMut<super::presenter_order::PresenterOrder>>,
+    #[cfg(test)] mut applied: MessageWriter<AppliedCue>,
 ) {
     let is_connected = !connected.is_empty();
     if session.connected && !is_connected {
@@ -103,8 +110,14 @@ pub(super) fn receive(
     }
     session.connected = is_connected;
 
+    if let Some(marks) = frame_marks.as_deref_mut() {
+        marks.confirmation_reader_ran();
+    }
     for message in observations.read() {
         let state = &message.state;
+        let seen = frame_marks.as_deref_mut().and_then(|marks| {
+            marks.confirmation_observed(message.epoch, state.tick, state.body_id)
+        });
         if message.baseline && session.epoch != Some(message.epoch) {
             session.epoch = Some(message.epoch);
             session.sequence = 0;
@@ -120,6 +133,9 @@ pub(super) fn receive(
         {
             continue;
         }
+        let admitted = frame_marks.as_deref().and_then(|marks| {
+            marks.confirmation_admitted(message.epoch, state.tick, state.body_id, seen)
+        });
         println!(
             "client_observation local_us={} epoch={} tick={} body_id={} position_mm={:?} owner={:?} revision={} contacts={} baseline={}",
             session.clock.elapsed().as_micros(),
@@ -146,6 +162,15 @@ pub(super) fn receive(
             view.confirmed = Some(*state);
         }
         session.confirmed = Some(*state);
+        if let Some(marks) = frame_marks.as_deref_mut() {
+            marks.confirmation_applied(admitted);
+        }
+        #[cfg(target_os = "windows")]
+        if message.baseline
+            && let Some(order) = order.as_deref_mut()
+        {
+            order.baseline_applied(message.epoch, *state, session.active);
+        }
         if let Some(capture) = capture.as_deref_mut() {
             capture.confirmed(message.epoch, state.tick);
         }
@@ -189,6 +214,11 @@ pub(super) fn receive(
         session.last_cue = Some(key);
         if session.active {
             view.cue_id = Some(cue.id);
+            if let Some(capture) = capture.as_deref_mut() {
+                capture.applied_cue();
+            }
+            #[cfg(test)]
+            applied.write(AppliedCue(*cue));
             println!(
                 "client_cue local_us={} epoch={} tick={} id={}",
                 session.clock.elapsed().as_micros(),
@@ -205,6 +235,10 @@ pub(super) fn interpolate(
     mut session: ResMut<Session>,
     mut view: ResMut<ViewState>,
 ) {
+    // A settled pose was already written by the baseline or the final blend.
+    if session.blend == 1.0 {
+        return;
+    }
     let Some(target) = view.confirmed.as_ref().map(metres) else {
         return;
     };

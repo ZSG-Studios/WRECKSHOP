@@ -18,6 +18,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+pub(crate) use crate::runtime::supervisor::{BootPhase, BootSample, BootTrace};
 pub(crate) use crate::runtime::supervisor::{Failure, REPLY_BUDGET, Telemetry, WorkerIdentity};
 
 #[cfg(debug_assertions)]
@@ -61,6 +62,37 @@ impl Worker {
     /// Prepare the local artifact identity and launch the controller before
     /// entering FixedUpdate. Readiness is reported separately after Loaded.
     pub(crate) fn start(module: Module, config: WorkerConfig) -> io::Result<Self> {
+        Self::start_inner(module, config, None)
+    }
+
+    pub(crate) fn start_observed(
+        module: Module,
+        config: WorkerConfig,
+        trace: BootTrace,
+    ) -> io::Result<Self> {
+        BootTrace::record(
+            Some(&trace),
+            BootPhase::ConstructorEntered,
+            None,
+            None,
+            None,
+        );
+        let result = Self::start_inner(module, config, Some(trace.clone()));
+        BootTrace::record(
+            Some(&trace),
+            BootPhase::ConstructorReturned,
+            None,
+            None,
+            Some(result.is_ok()),
+        );
+        result
+    }
+
+    fn start_inner(
+        module: Module,
+        config: WorkerConfig,
+        boot_trace: Option<BootTrace>,
+    ) -> io::Result<Self> {
         let worker = match config.executable {
             Some(path) => std::path::absolute(path)?,
             None => std::env::current_exe()?
@@ -97,6 +129,7 @@ impl Worker {
         let supervisor = Supervisor::start(Config {
             worker,
             trace_file,
+            boot_trace,
             build,
             module: module.bytes,
             load: Load {

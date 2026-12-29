@@ -9,6 +9,11 @@ contact ticks and client guest execution remain to be verified separately.
 
 ## Fixture selection and session policy
 
+Scripted clients and supervised live tests ignore physical game controls,
+including camera, menu and quit keys, for the entire session. The runner can
+still request shutdown, and you can close the window. For manual play, launch
+without a script or live supervision. Capture alone leaves controls enabled.
+
 The [experience manifest](experience.toml) and both [client](client/profile.toml)
 and [server](server/profile.toml) experience profiles select the exact Rust
 fixture. The [live selector](../../game/runtime/selection.rs) requires

@@ -32,16 +32,99 @@ const RESTART_DELAYS: [Duration; 3] = [
 ];
 const TELEMETRY_CAPACITY: usize = 32;
 const WORKER_LOG_ENV: &str = "WRECKSHOP_WORKER_LOG";
-static NEXT_INCARNATION: AtomicU64 = AtomicU64::new(1);
+const FIRST_INCARNATION: u64 = 1;
+static NEXT_INCARNATION: AtomicU64 = AtomicU64::new(FIRST_INCARNATION);
 
 pub(crate) struct Config {
     pub(crate) worker: PathBuf,
     pub(crate) trace_file: Option<PathBuf>,
+    pub(crate) boot_trace: Option<BootTrace>,
     pub(crate) build: [u8; 32],
     pub(crate) module: Vec<u8>,
     pub(crate) load: Load,
     pub(crate) startup_timeout: Duration,
     pub(crate) silence_timeout: Duration,
+}
+
+/// Host-local boot observations. The receiver is owned outside the worker
+/// so an attempt remains visible even if construction never returns a value.
+#[derive(Clone)]
+pub(crate) struct BootTrace {
+    attempt: u64,
+    events: SyncSender<BootSample>,
+    drops: Arc<AtomicU64>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum BootPhase {
+    Handoff,
+    EnqueueResult,
+    ExecutorEntered,
+    ConstructorEntered,
+    ConstructorReturned,
+    SupervisorEntered,
+    AttemptStarted,
+    SpawnReturned,
+    HandshakeReady,
+    Loaded,
+    LoadReturned,
+    AttemptFailed,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct BootSample {
+    pub(crate) attempt: u64,
+    pub(crate) at: Instant,
+    pub(crate) phase: BootPhase,
+    pub(crate) incarnation: Option<u64>,
+    pub(crate) pid: Option<u32>,
+    pub(crate) success: Option<bool>,
+}
+
+impl BootTrace {
+    pub(crate) fn new(attempt: u64, events: SyncSender<BootSample>, drops: Arc<AtomicU64>) -> Self {
+        Self {
+            attempt,
+            events,
+            drops,
+        }
+    }
+
+    pub(crate) fn mark_at(
+        &self,
+        at: Instant,
+        phase: BootPhase,
+        incarnation: Option<u64>,
+        pid: Option<u32>,
+        success: Option<bool>,
+    ) {
+        if self
+            .events
+            .try_send(BootSample {
+                attempt: self.attempt,
+                at,
+                phase,
+                incarnation,
+                pid,
+                success,
+            })
+            .is_err()
+        {
+            self.drops.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+
+    pub(crate) fn record(
+        trace: Option<&Self>,
+        phase: BootPhase,
+        incarnation: Option<u64>,
+        pid: Option<u32>,
+        success: Option<bool>,
+    ) {
+        if let Some(trace) = trace {
+            trace.mark_at(Instant::now(), phase, incarnation, pid, success);
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -206,6 +289,13 @@ impl Supervisor {
         thread::Builder::new()
             .name("wreck-worker-supervisor".into())
             .spawn(move || {
+                BootTrace::record(
+                    config.boot_trace.as_ref(),
+                    BootPhase::SupervisorEntered,
+                    None,
+                    None,
+                    None,
+                );
                 supervise(&config, &lifecycle, &work, &completed, &report);
                 lifecycle.finished.store(true, Ordering::Release);
             })?;
@@ -386,7 +476,6 @@ fn supervise(
         }
     };
     let mut recovery = None;
-    let mut first_attempt = true;
     let mut restarts = VecDeque::with_capacity(RESTART_DELAYS.len());
 
     while !signals.stopped() {
@@ -422,35 +511,50 @@ fn supervise(
             return;
         };
         let started = Instant::now();
+        let boot_trace = config.boot_trace.as_ref();
+        if let Some(trace) = boot_trace {
+            trace.mark_at(
+                started,
+                BootPhase::AttemptStarted,
+                Some(incarnation),
+                None,
+                None,
+            );
+        }
 
         let trace = config.trace_file.as_ref().map(|file| {
-            if first_attempt {
+            if incarnation == FIRST_INCARNATION {
                 return file.clone();
             }
             let mut path = file.as_os_str().to_os_string();
             path.push(format!(".incarnation-{incarnation}"));
             PathBuf::from(path)
         });
-        first_attempt = false;
         let (outcome, pid) = match Worker::spawn(config, incarnation, trace.as_deref()) {
             Ok(mut worker) => {
                 let pid = worker.child.id();
-                let result = worker
-                    .load(config, signals, started + config.startup_timeout)
-                    .and_then(|()| {
-                        if signals.stopped() {
-                            return Ok(());
-                        }
-                        signals.pid.store(pid, Ordering::SeqCst);
-                        signals.incarnation.store(incarnation, Ordering::SeqCst);
-                        emit(Telemetry::Ready {
-                            incarnation,
-                            pid,
-                            cold: started.elapsed(),
-                            recovery: recovery.take().map(|lost: Instant| lost.elapsed()),
-                        });
-                        worker.serve(config, signals, requests, completions)
+                let loaded = worker.load(config, signals, started + config.startup_timeout);
+                BootTrace::record(
+                    boot_trace,
+                    BootPhase::LoadReturned,
+                    Some(incarnation),
+                    Some(pid),
+                    Some(loaded.is_ok()),
+                );
+                let result = loaded.and_then(|()| {
+                    if signals.stopped() {
+                        return Ok(());
+                    }
+                    signals.pid.store(pid, Ordering::SeqCst);
+                    signals.incarnation.store(incarnation, Ordering::SeqCst);
+                    emit(Telemetry::Ready {
+                        incarnation,
+                        pid,
+                        cold: started.elapsed(),
+                        recovery: recovery.take().map(|lost: Instant| lost.elapsed()),
                     });
+                    worker.serve(config, signals, requests, completions)
+                });
                 signals.incarnation.store(0, Ordering::SeqCst);
                 if result.is_ok() {
                     let result = worker.shutdown();
@@ -470,6 +574,13 @@ fn supervise(
             Ok(()) => return,
             Err(reason) => {
                 recovery.get_or_insert_with(Instant::now);
+                BootTrace::record(
+                    boot_trace,
+                    BootPhase::AttemptFailed,
+                    Some(incarnation),
+                    pid,
+                    Some(false),
+                );
                 emit(Telemetry::Lost {
                     incarnation,
                     pid,
@@ -518,9 +629,15 @@ impl Worker {
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
             command.creation_flags(CREATE_NO_WINDOW);
         }
-        let mut child = command
-            .spawn()
-            .map_err(|error| Failure::Launch(error.kind()))?;
+        let spawned = command.spawn();
+        BootTrace::record(
+            config.boot_trace.as_ref(),
+            BootPhase::SpawnReturned,
+            Some(incarnation),
+            spawned.as_ref().ok().map(Child::id),
+            Some(spawned.is_ok()),
+        );
+        let mut child = spawned.map_err(|error| Failure::Launch(error.kind()))?;
         let mut stdin = child.stdin.take().expect("piped worker stdin");
         let mut stdout = child.stdout.take().expect("piped worker stdout");
         let (outbound, writes) = mpsc::sync_channel(1);
@@ -593,6 +710,13 @@ impl Worker {
         let timeout = Failure::StartupTimeout;
         self.send(Frame::Hello(self.handshake), deadline, signals, timeout)?;
         self.read(deadline, signals, timeout)?;
+        BootTrace::record(
+            config.boot_trace.as_ref(),
+            BootPhase::HandshakeReady,
+            Some(self.handshake.incarnation),
+            Some(self.child.id()),
+            None,
+        );
         self.send(Frame::Load(config.load), deadline, signals, timeout)?;
         for bytes in config.module.chunks(live::MAX_CHUNK_BYTES) {
             self.send(
@@ -606,6 +730,13 @@ impl Worker {
             )?;
         }
         self.read(deadline, signals, timeout)?;
+        BootTrace::record(
+            config.boot_trace.as_ref(),
+            BootPhase::Loaded,
+            Some(self.handshake.incarnation),
+            Some(self.child.id()),
+            None,
+        );
         Ok(())
     }
 

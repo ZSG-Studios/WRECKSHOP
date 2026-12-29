@@ -150,7 +150,7 @@ fn exchange_loop(
                     },
                 };
                 if let Some(trace) = trace {
-                    trace.completion(envelope, &response);
+                    trace.completion(envelope, &record, &response);
                 }
                 response
             }

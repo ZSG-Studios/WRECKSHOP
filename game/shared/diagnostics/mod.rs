@@ -1,7 +1,19 @@
+#[cfg(all(windows, debug_assertions))]
+pub(crate) fn h11_qpc() -> Option<i64> {
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn QueryPerformanceCounter(value: *mut i64) -> i32;
+    }
+    let mut value = 0;
+    // SAFETY: the output pointer addresses a live, writable LARGE_INTEGER.
+    let ok = unsafe { QueryPerformanceCounter(&mut value) };
+    (ok != 0 && value > 0).then_some(value)
+}
+
 mod wire;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use std::fs::OpenOptions;
 use std::io::{self, BufWriter, Write};
@@ -87,6 +99,9 @@ pub struct Link {
 }
 
 pub enum Sample {
+    D29ScriptLoaded { host_process: u64, sha256: [u8; 32] },
+    GamePeerConnected { local_entity: u64, local_id: u64 },
+    GamePeerAmbiguous,
     Tick(Tick),
     Frame(Frame),
     Link(Link),
@@ -100,6 +115,8 @@ pub enum RecordStatus {
 }
 
 struct Record {
+    #[cfg(all(windows, debug_assertions))]
+    h11_qpc: Option<i64>,
     sequence: u64,
     elapsed: Duration,
     sample: Sample,
@@ -113,6 +130,8 @@ enum Message {
 /// One producer per process capture. Only startup and explicit finish do I/O or wait.
 #[derive(Resource)]
 pub struct Recorder {
+    #[cfg(all(windows, debug_assertions))]
+    pub(crate) h11_enabled: bool,
     sender: SyncSender<Message>,
     writer: JoinHandle<io::Result<()>>,
     origin: Instant,
@@ -141,6 +160,8 @@ impl Recorder {
             sender,
             writer,
             origin,
+            #[cfg(all(windows, debug_assertions))]
+            h11_enabled: false,
             attempted: 0,
             enqueued: 0,
             disconnected: false,
@@ -166,6 +187,20 @@ impl Recorder {
         }
 
         let record = Record {
+            #[cfg(all(windows, debug_assertions))]
+            h11_qpc: if self.h11_enabled
+                && matches!(
+                    &sample,
+                    Sample::Frame(_)
+                        | Sample::Link(Link {
+                            phase: LinkPhase::ClientConfirmed,
+                            ..
+                        })
+                ) {
+                h11_qpc()
+            } else {
+                None
+            },
             sequence: self.attempted,
             elapsed,
             sample,
@@ -210,6 +245,14 @@ fn write_capture(
             Message::Sample(record) => {
                 wire::gap(&mut output, last_sequence, record.sequence - 1)?;
                 wire::sample(&mut output, &record)?;
+                if matches!(
+                    &record.sample,
+                    Sample::GamePeerConnected { .. }
+                        | Sample::GamePeerAmbiguous
+                        | Sample::D29ScriptLoaded { .. }
+                ) {
+                    output.flush()?;
+                }
                 last_sequence = record.sequence;
                 written += 1;
             }

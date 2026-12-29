@@ -6,8 +6,19 @@ function Invoke-RunRetention {
         [Parameter(Mandatory)][string] $DataRoot,
         [Parameter(Mandatory)][string[]] $Subjects,
         [ValidateRange(1, [int]::MaxValue)][int] $Keep = 5,
-        [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string] $CurrentRun
+        [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string] $CurrentRun,
+        [switch] $ReportTiming
     )
+
+    if ($ReportTiming) {
+        $total = [Diagnostics.Stopwatch]::StartNew()
+        $phase = [Diagnostics.Stopwatch]::new()
+        [long] $inspectTicks = 0
+        [long] $orderTicks = 0
+        [long] $checkTicks = 0
+        [long] $removeTicks = 0
+        $checked = 0
+    }
 
     $removedRuns = 0
     $removedFolders = 0
@@ -32,7 +43,7 @@ function Invoke-RunRetention {
     }
 
     # Enumerate explicitly rather than using recursive traversal across unknown entries.
-    function Get-RetentionEntries([string] $Path) {
+    function Get-RetentionEntries([string] $Path, [switch] $InspectOnly) {
         $rootItem = Assert-RetentionPath $Path
         if (!$rootItem.PSIsContainer) { throw "Expected run directory: $Path" }
         $pending = [Collections.Generic.Stack[string]]::new()
@@ -44,10 +55,12 @@ function Invoke-RunRetention {
                 if (($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
                     throw "Linked entry: $($entry.FullName)"
                 }
-                $entries.Add($entry)
+                if (!$InspectOnly) { $entries.Add($entry) }
                 if ($entry.PSIsContainer) { $pending.Push($entry.FullName) }
             }
         }
+        # Preflight visits every entry. Only the fresh removal pass needs a sorted list.
+        if ($InspectOnly) { return }
         # Children before parents, with the run directory last.
         $entries | Sort-Object { $_.FullName.Length } -Descending
         $rootItem
@@ -151,18 +164,31 @@ function Invoke-RunRetention {
                             if (!$path.StartsWith($prefix, $comparison)) { throw 'Run escapes DataRoot.' }
                             if (Test-Path -LiteralPath $path -ErrorAction Stop) {
                                 # Preflight all mirrors before removing any of this run.
-                                $null = @(Get-RetentionEntries $path)
+                                if ($ReportTiming) { $phase.Restart() }
+                                $null = Get-RetentionEntries $path -InspectOnly
+                                if ($ReportTiming) { $inspectTicks += $phase.ElapsedTicks }
                                 $paths += $path
                             }
                         }
                         $null = Read-RetentionReceipt (Join-Path $validation $candidate.Run) $subject $candidate.Run
                         foreach ($path in $paths) {
-                            foreach ($entry in @(Get-RetentionEntries $path)) {
+                            if ($ReportTiming) { $phase.Restart() }
+                            $ordered = @(Get-RetentionEntries $path)
+                            if ($ReportTiming) { $orderTicks += $phase.ElapsedTicks }
+                            foreach ($entry in $ordered) {
+                                if ($ReportTiming) { $phase.Restart() }
                                 $null = Assert-RetentionPath $entry.FullName
+                                if ($ReportTiming) {
+                                    $checkTicks += $phase.ElapsedTicks
+                                    $checked++
+                                    $phase.Restart()
+                                }
                                 # No recursive removal: a newly appearing child causes a safe failure.
                                 if ($entry.PSIsContainer) { [IO.Directory]::Delete($entry.FullName, $false) }
                                 else { [IO.File]::Delete($entry.FullName) }
+                                if ($ReportTiming) { $removeTicks += $phase.ElapsedTicks }
                             }
+                            $ordered = $null
                             $removedFolders++
                         }
                         $removedRuns++
@@ -179,6 +205,17 @@ function Invoke-RunRetention {
     } catch {
         Write-Warning "Retention skipped: $_"
         $skipped++
+    }
+    if ($ReportTiming) {
+        $total.Stop()
+        # Completed operations only. Setup, receipts, claims and interrupted work stay in other.
+        $other = $total.ElapsedTicks - $inspectTicks - $orderTicks - $checkTicks - $removeTicks
+        $ms = @($total.ElapsedTicks, $inspectTicks, $orderTicks, $checkTicks, $removeTicks, $other |
+            ForEach-Object { [math]::Round($_ * 1000.0 / [Diagnostics.Stopwatch]::Frequency, 3) })
+        Write-Information -InformationAction Continue -MessageData ([string]::Format(
+            [Globalization.CultureInfo]::InvariantCulture,
+            'Retention ms total={0} inspect={1} order={2} recheck={3} remove={4} other={5} checked={6}',
+            [object[]]($ms + $checked)))
     }
     [pscustomobject]@{
         RemovedRuns = $removedRuns; RemovedFolders = $removedFolders; Skipped = $skipped; ClaimsRemoved = $claimsRemoved

@@ -3,6 +3,7 @@
 param(
     [Parameter(Mandatory, ParameterSetName = 'Snapshot')][switch] $Snapshot,
     [Parameter(Mandatory, ParameterSetName = 'Verify')][switch] $VerifySource,
+    [Parameter(ParameterSetName = 'Verify')][AllowEmptyCollection()][array] $DiagnosticSourceInputs,
     [Parameter(Mandatory, ParameterSetName = 'Identity')][switch] $ProjectIdentity,
     [Parameter(Mandatory, ParameterSetName = 'Verify')]
     [Parameter(Mandatory, ParameterSetName = 'Generate')]
@@ -18,7 +19,16 @@ param(
     [ValidatePattern('\A[0-9A-Fa-f]{64}\z')][string] $HookSha256,
     [Parameter(Mandatory, ParameterSetName = 'Generate')]
     [Parameter(ParameterSetName = 'Identity')]
-    [ValidatePattern('\A[0-9A-Fa-f]{64}\z')][string] $ProtocolSha256
+    [ValidatePattern('\A[0-9A-Fa-f]{64}\z')][string] $ProtocolSha256,
+    [Parameter(ParameterSetName = 'Generate')]
+    [Parameter(ParameterSetName = 'Identity')][string] $TrialMode,
+    [Parameter(ParameterSetName = 'Generate')]
+    [ValidatePattern('\A[0-9A-Fa-f]{64}\z')][string] $TrialProfileSha256,
+    [Parameter(ParameterSetName = 'Identity')]
+    [ValidatePattern('\A[0-9A-Fa-f]{64}\z')][string] $TrialMismatchSha256,
+    [Parameter(ParameterSetName = 'Generate')][string] $TrialMismatchRelease,
+    [Parameter(ParameterSetName = 'Generate')]
+    [ValidatePattern('\A[0-9A-Fa-f]{64}\z')][string] $TrialMismatchReleaseSha256
 )
 
 function Invoke-LivePinGit([string] $Root, [string[]] $Arguments) {
@@ -58,6 +68,28 @@ function Get-LivePinFile([string] $Path) {
     } finally {
         $stream.Dispose()
     }
+}
+
+function Get-LiveLaneLimitPins([string] $LiveRoot) {
+    $paths = [ordered]@{
+        LaneLimitPlannerSha256 = Join-Path $LiveRoot 'scenarios/lane-limit.ps1'
+        LaneLimitAdapterSha256 = Join-Path $LiveRoot 'session/lane-limit.ps1'
+    }
+    $plannerPresent = Test-Path -LiteralPath $paths.LaneLimitPlannerSha256
+    $adapterPresent = Test-Path -LiteralPath $paths.LaneLimitAdapterSha256
+    if ($plannerPresent -ne $adapterPresent) {
+        throw 'LaneLimit pin generation requires both tools/live/scenarios/lane-limit.ps1 and tools/live/session/lane-limit.ps1.'
+    }
+
+    $hashes = [ordered]@{}
+    if ($plannerPresent) {
+        foreach ($name in $paths.Keys) {
+            $file = Get-LivePinFile $paths[$name]
+            if ($file.Length -le 0) { throw "A LaneLimit input is empty: $($paths[$name])" }
+            $hashes.Add($name, $file.Sha256)
+        }
+    }
+    $hashes
 }
 
 function Get-LivePinSourceRows([string] $Root, [string] $Status) {
@@ -112,6 +144,90 @@ function Get-LivePinSource([string] $Root) {
     }
 }
 
+function ConvertTo-LiveDiagnosticSourceIndex([array] $Inventory) {
+    if ($Inventory.Count -gt 4096) { return $null }
+    $index = [Collections.Generic.Dictionary[string, object]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($row in $Inventory) {
+        if ($row -isnot [Collections.IDictionary] -or
+            $row.Path -isnot [string] -or $row.Path.Length -gt 512 -or
+            $row.Path -cnotmatch '\A[\x20-\x7e]+\z' -or $row.Path -match '[\\:<>|"*?]' -or
+            $row.Sha256 -isnot [string] -or $row.Sha256 -notmatch '\A[0-9a-f]{64}\z' -or
+            ($row.Length -isnot [int] -and $row.Length -isnot [long]) -or $row.Length -lt 0 -or
+            $row.Status -isnot [string] -or $row.Status -cnotmatch '\A(?:\?\?|[AM ][AM ])\z' -or
+            $row.Status -ceq '  ') { return $null }
+
+        foreach ($segment in $row.Path.Split('/')) {
+            if (!$segment -or $segment.StartsWith(' ') -or $segment -match '[. ]\z' -or
+                $segment -match '\A(?:\.git|CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(?:\.|\z)') { return $null }
+        }
+        if (!$index.TryAdd($row.Path, $row)) { return $null }
+    }
+    ,$index
+}
+
+function Compare-LiveDiagnosticSourceInventory {
+    [CmdletBinding()]
+    param(
+        [AllowNull()][AllowEmptyCollection()][array] $Before,
+        [AllowNull()][AllowEmptyCollection()][array] $After,
+        [ValidateRange(1,128)][int] $Limit = 64
+    )
+
+    if ($null -eq $Before -or $null -eq $After) {
+        return [pscustomobject]@{ Status = 'unavailable'; Changes = @() }
+    }
+    $previous = ConvertTo-LiveDiagnosticSourceIndex $Before
+    $current = ConvertTo-LiveDiagnosticSourceIndex $After
+    if ($null -eq $previous -or $null -eq $current) {
+        return [pscustomobject]@{ Status = 'invalid'; Changes = @() }
+    }
+
+    $paths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $paths.UnionWith($current.Keys)
+    $paths.UnionWith($previous.Keys)
+    $ordered = [string[]] @($paths)
+    [Array]::Sort($ordered, [StringComparer]::Ordinal)
+    $changes = [Collections.Generic.List[object]]::new()
+    $status = 'ok'
+    foreach ($path in $ordered) {
+        $old = $previous[$path]
+        $new = $current[$path]
+        $class = if ($null -eq $old) { 'added' }
+        elseif ($null -eq $new) { 'removed' }
+        elseif ($old.Path -cne $new.Path -or $old.Sha256 -ne $new.Sha256 -or
+                $old.Length -ne $new.Length -or $old.Status -cne $new.Status) { 'changed' }
+        else { continue }
+        if ($changes.Count -eq $Limit) {
+            $status = 'truncated'
+            break
+        }
+        $changes.Add([pscustomobject]@{ Path = $path; Change = $class })
+    }
+    [pscustomobject]@{ Status = $status; Changes = $changes.ToArray() }
+}
+
+function Get-LiveSourceMismatchHint($Observed, [string] $Revision, [string] $Digest, [array] $ReviewedRows) {
+    if ($Observed.Commit -cne $Revision -or $Observed.SourceSha256 -eq $Digest -or
+        $null -eq $ReviewedRows -or $ReviewedRows.Count -gt 4096) { return }
+
+    $delta = Compare-LiveDiagnosticSourceInventory -Before $ReviewedRows -After $Observed.SourceInputs
+    if ($delta.Status -cne 'ok' -or !$delta.Changes.Count) { return }
+    # Disclose only reviewed ordinary docs. Any other changed path keeps the generic failure.
+    $ordinaryPaths = @('editor/README.md', 'experiences/movement/README.md')
+    foreach ($change in $delta.Changes) {
+        if ($change.Path -cnotin $ordinaryPaths) { return }
+    }
+
+    $canonicalRows = @(foreach ($row in $ReviewedRows) {
+        [ordered]@{ Path = $row.Path; Status = $row.Status; Length = $row.Length; Sha256 = $row.Sha256 }
+    })
+    $canonical = [ordered]@{ Commit = $Revision; SourceInputs = $canonicalRows } | ConvertTo-Json -Compress -Depth 5
+    $reviewedDigest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($canonical)))
+    if ($reviewedDigest -ne $Digest) { return }
+
+    foreach ($change in $delta.Changes) { "$($change.Change) $($change.Path)" }
+}
+
 function Assert-LivePinSource($Observed, [string] $Revision, [string] $Digest) {
     if ($Observed.Commit -cne $Revision -or $Observed.SourceSha256 -cne $Digest.ToUpperInvariant()) {
         throw 'The current revision or product inputs differ from the reviewed source capture.'
@@ -163,12 +279,16 @@ function Get-LiveProjectIdentity {
     param(
         [Parameter(Mandatory, Position = 0)][string] $MovementRoot,
         [Parameter(Position = 1)] $VerifiedFiles,
-        [ValidateSet('1', '2')][uint32] $Schema = 1
+        [ValidateSet('1', '2', '3', '4')][uint32] $Schema = 1,
+        [switch] $Trial
     )
 
-    # Schema 2 is an explicit diagnostic over the same verified staged bytes.
+    # Non-default schemas use the same verified source bytes with an explicit schema selector.
     if ($Schema -eq 2 -and !$VerifiedFiles) {
         throw 'Diagnostic schema 2 requires verified stage files.'
+    }
+    if (($Schema -ge 3) -ne $Trial.IsPresent -or ($Trial -and !$VerifiedFiles)) {
+        throw 'Trial schemas require explicit trial routing and verified stage files.'
     }
 
     # BinaryWriter writes integer fields in little-endian order.
@@ -231,7 +351,7 @@ function Assert-LiveProjectIdentity($Identity, [string] $ExpectedSha256) {
     }
 }
 
-function Get-LivePinStage([string] $Root, [string] $ManifestPath, $Roles) {
+function Get-LivePinStage([string] $Root, [string] $ManifestPath, $Roles, $TrialRoute) {
     $stage = Split-Path -Parent $ManifestPath
     $run = Split-Path -Parent $stage
     $subject = Join-Path $Root '.data/testing/experiences/movement/multiplayer'
@@ -245,6 +365,12 @@ function Get-LivePinStage([string] $Root, [string] $ManifestPath, $Roles) {
         $manifest.run -cne (Split-Path -Leaf $run) -or $manifest.roleTarget -cne 'windows-x64' -or
         $manifest.projectRoots.blank -cne 'blank' -or $manifest.projectRoots.movement -cne 'movement') {
         throw 'Unexpected live stage identity.'
+    }
+
+    if ($TrialRoute) {
+        Assert-LiveTrialStageFields $Root $manifest $TrialRoute
+    } elseif ($manifest.Contains('trial')) {
+        throw 'A gameplay trial stage requires explicit trial mode.'
     }
 
     $artifactPins = [ordered]@{}
@@ -296,7 +422,11 @@ function Get-LivePinStage([string] $Root, [string] $ManifestPath, $Roles) {
         ArtifactSha256 = $artifactPins
         Programs = @($programs)
         Files = @($files)
-        ProjectIdentity = Get-LiveProjectIdentity (Join-Path $stage 'movement') $files
+        ProjectIdentity = if ($TrialRoute) {
+            Get-LiveProjectIdentity (Join-Path $stage 'movement') $files -Schema $TrialRoute.ProjectSchema -Trial
+        } else {
+            Get-LiveProjectIdentity (Join-Path $stage 'movement') $files
+        }
     }
 }
 
@@ -329,18 +459,67 @@ $root = (Get-Item -LiteralPath (Join-Path $PSScriptRoot '../..')).FullName
 if (!$ProjectIdentity) {
     $source = Get-LivePinSource $root
     if ($Snapshot) { $source; return }
-    Assert-LivePinSource $source $Commit $ExpectedSourceSha256
+    try {
+        Assert-LivePinSource $source $Commit $ExpectedSourceSha256
+    } catch {
+        if ($VerifySource -and $null -ne $DiagnosticSourceInputs) {
+            try {
+                foreach ($hint in Get-LiveSourceMismatchHint $source $Commit $ExpectedSourceSha256 $DiagnosticSourceInputs) {
+                    Write-Warning "Source input $hint" -WarningAction Continue
+                }
+            } catch {
+                # The original verification error remains authoritative.
+            }
+        }
+        throw
+    }
     if ($VerifySource) { return }
 }
 
 $data = Join-Path $root '.data'
-. (Join-Path $PSScriptRoot 'roles.ps1')
-$rolePaths = Get-LiveRolePaths
-$roles = [ordered]@{ client = $rolePaths.Client; server = $rolePaths.Server; worker = $rolePaths.ServerWorker }
-$stage = Get-LivePinStage $root ([IO.Path]::GetFullPath($StageManifest, $root)) $roles
-if ($ProtocolSha256) { Assert-LiveProjectIdentity $stage.ProjectIdentity $ProtocolSha256 }
-if ($ProjectIdentity) { $stage.ProjectIdentity; return }
+$manifestPath = [IO.Path]::GetFullPath($StageManifest, $root)
+$trialRoute = $null
+$trialProfile = $null
+if ($PSBoundParameters.ContainsKey('TrialMode')) {
+    if (Test-Path Env:WRECKSHOP_VALIDATION_SLOT) { throw 'Gameplay trial uses primary staged roles.' }
+    . (Join-Path $PSScriptRoot 'trial-stage.ps1')
+    $runName = Split-Path -Leaf (Split-Path -Parent (Split-Path -Parent $manifestPath))
+    $trialRoute = Get-LiveTrialRoute (Join-Path $data 'build') $TrialMode $runName
+    $roles = $trialRoute.Programs
+    if (!$ProjectIdentity -and (!$TrialProfileSha256 -or !$TrialMismatchRelease -or !$TrialMismatchReleaseSha256)) {
+        throw 'Gameplay trial pin capture requires the reviewed profile and mismatch role release.'
+    }
+} elseif ($TrialProfileSha256 -or $TrialMismatchSha256 -or $TrialMismatchRelease -or $TrialMismatchReleaseSha256) {
+    throw 'Gameplay trial pins require an explicit trial mode.'
+} else {
+    . (Join-Path $PSScriptRoot 'roles.ps1')
+    $rolePaths = Get-LiveRolePaths
+    $roles = [ordered]@{ client = $rolePaths.Client; server = $rolePaths.Server; worker = $rolePaths.ServerWorker }
+}
+$stage = Get-LivePinStage $root $manifestPath $roles $trialRoute
+$identity = $stage.ProjectIdentity
+if ($trialRoute) {
+    $trialProfile = Get-LiveTrialProfile $trialRoute $root
+    if ($TrialMismatchSha256) {
+        $image = Get-LivePinFile $trialRoute.MismatchClient
+        if (!$image.Length -or $image.Sha256 -cne $TrialMismatchSha256.ToUpperInvariant() -or
+            $image.Sha256 -ceq $stage.ArtifactSha256.client) {
+            throw 'The distinct gameplay trial mismatch image differs from its reviewed pin.'
+        }
+        $identity = Get-LiveProjectIdentity (Join-Path (Split-Path -Parent $manifestPath) 'movement') $stage.Files -Schema $trialRoute.MismatchSchema -Trial
+        $identity.Add('TrialMismatchSha256', $image.Sha256)
+    }
+    $identity.Add('TrialProfile', $trialProfile)
+    if ($TrialProfileSha256 -and $trialProfile.SupplementalGameplayProfileSha256 -cne $TrialProfileSha256.ToUpperInvariant()) {
+        throw 'Gameplay trial profile differs from its reviewed pin.'
+    }
+}
+if ($ProtocolSha256) { Assert-LiveProjectIdentity $identity $ProtocolSha256 }
+if ($ProjectIdentity) { $identity; return }
 $scenarioPath = [IO.Path]::GetFullPath($ScenarioFile, $root)
+if ($trialRoute -and $scenarioPath -ine (Join-Path $PSScriptRoot 'scenarios/first-playable.psd1')) {
+    throw 'Gameplay trial pin capture requires the reviewed first-playable scenario.'
+}
 $plannerPath = Join-Path $PSScriptRoot 'scenarios/plan.ps1'
 $hookPath = [IO.Path]::GetFullPath($ConnectionHooks, $root)
 $scenario = Get-LivePinFile $scenarioPath
@@ -351,6 +530,7 @@ if ($hook.Length -le 0 -or $hook.Sha256 -cne $HookSha256.ToUpperInvariant() -or
     throw 'The reviewed hook differs or a scenario input is empty.'
 }
 
+$laneLimitPins = Get-LiveLaneLimitPins $PSScriptRoot
 $pins = [ordered]@{
     Commit = $source.Commit
     SourceSha256 = $source.SourceSha256
@@ -364,13 +544,38 @@ $pins = [ordered]@{
     StageManifestSha256 = $stage.ManifestSha256
     StageFiles = $stage.Files
 }
+foreach ($name in $laneLimitPins.Keys) { $pins.Add($name, $laneLimitPins[$name]) }
+if ($trialRoute) {
+    . (Join-Path $PSScriptRoot 'trial-mismatch-release.ps1')
+    $releasePath = [IO.Path]::GetFullPath($TrialMismatchRelease, $root)
+    $releaseBytes = [IO.File]::ReadAllBytes($releasePath)
+    $releaseDigest = $TrialMismatchReleaseSha256.ToUpperInvariant()
+    $release = ConvertFrom-LiveReviewedTrialMismatchRelease $releaseBytes $releaseDigest
+    $mismatchPin = Get-LiveReviewedTrialMismatchPin $release $trialRoute $stage $source $root
+    Assert-LiveReviewedTrialMismatchImage (Get-LivePinFile $trialRoute.MismatchClient) $release $mismatchPin
+    $pins.Add('TrialProfile', $trialProfile)
+    $pins.Add('TrialMismatchSha256', $mismatchPin)
+    $pins.Add('TrialMismatchReleaseSha256', $releaseDigest)
+}
 Assert-LivePinSource (Get-LivePinSource $root) $Commit $ExpectedSourceSha256
 foreach ($inputPin in @(@($scenarioPath, $scenario.Sha256), @($plannerPath, $planner.Sha256), @($hookPath, $hook.Sha256))) {
     if ((Get-LivePinFile $inputPin[0]).Sha256 -cne $inputPin[1]) { throw 'A session input changed during pin generation.' }
 }
-$currentStage = Get-LivePinStage $root ([IO.Path]::GetFullPath($StageManifest, $root)) $roles
+$currentStage = Get-LivePinStage $root $manifestPath $roles $trialRoute
+if ($trialRoute -and (Get-LiveTrialProfile $trialRoute $root).SupplementalGameplayProfileSha256 -cne $trialProfile.SupplementalGameplayProfileSha256) {
+    throw 'Gameplay trial profile changed during pin generation.'
+}
 if ($currentStage.ManifestSha256 -cne $stage.ManifestSha256) { throw 'The stage changed during pin generation.' }
 Assert-LiveProjectIdentity $currentStage.ProjectIdentity $ProtocolSha256
+if ($trialRoute) {
+    Assert-LiveReviewedTrialMismatchImage (Get-LivePinFile $trialRoute.MismatchClient) $release $mismatchPin
+    if ((Get-LivePinFile $releasePath).Sha256 -cne $releaseDigest) { throw 'Reviewed mismatch role release changed during pin generation.' }
+}
+$currentLaneLimitPins = Get-LiveLaneLimitPins $PSScriptRoot
+if ($currentLaneLimitPins.Count -ne $laneLimitPins.Count) { throw 'LaneLimit inputs changed during pin generation.' }
+foreach ($name in $laneLimitPins.Keys) {
+    if ($currentLaneLimitPins[$name] -cne $laneLimitPins[$name]) { throw 'LaneLimit inputs changed during pin generation.' }
+}
 $destination = Join-Path $stage.RunPath 'live.pins.psd1'
 $pinText = (Format-LivePinData $pins) + [char]10
 $file = [IO.File]::Open($destination, 'CreateNew', 'Write', 'None')

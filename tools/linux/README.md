@@ -1,6 +1,8 @@
 # Linux x64 CPU and headless toolchain
 
-Use this setup after the Windows Stage 1 gate, from the same local main checkout.
+**Deferred under [D-25](../../markdowns/plan/decisions.md).** Current development
+and headless tests use Windows x64. Use this setup on the same main checkout
+when Linux qualification resumes before launch. No Linux run gates Stage 1.
 The archive pins come from the [dated Rust distribution manifest](https://static.rust-lang.org/dist/2026-12-24/channel-rust-1.101.0.toml), the [PowerShell 7.6.0 release](https://github.com/PowerShell/PowerShell/releases/tag/v7.6.0), and the [Xmake 3.1.3 release](https://github.com/xmake-io/xmake/releases/tag/v3.1.3).
 
 Stage the six exact archive files from `toolchain.psd1` in

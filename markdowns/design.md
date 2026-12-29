@@ -106,8 +106,9 @@ it. Full packages will also declare versioned dependencies, interfaces, requeste
 capabilities, resource limits and content. Keep session policy independent of
 package requests.
 
-The planned [blank experience](plan/core.md#the-blank-experience) uses the same
-layout with no mode or addons. It proves the platform starts without a guest.
+The [blank experience](../experiences/blank/experience.toml) uses the same
+layout with no mode or addons. Its [startup check](plan/results/CORE-00.md)
+exercises the guest-free lifecycle.
 
 ## Engine and creator API
 
@@ -115,7 +116,7 @@ layout with no mode or addons. It proves the platform starts without a guest.
 - Use [FastNoise2 with FastSIMD](plan/core.md#terrain-and-procedural-textures) for terrain and procedural textures, [sherpa-onnx](plan/packages.md#offline-speech) for offline recognition and synthesis and [DuckDB](plan/packages.md#one-database-engine) for all local, analytical and hosted database roles.
 - Use [Landmass and Rerecast](plan/runtime.md#character-navigation) through the existing Bevy plugins. Supply 2D navigation geometry independently of the 3D bake. Check multi-level paths, avoidance and actual Rapier movement separately.
 - Qualify [Glaze for typed platform data](plan/core.md#platform-data) through a private adapter. Keep Serde/TOML for current manifests until migration checks pass. Bevy owns world serialization. Persistence owns durable transactions.
-- Keep game UI in Bevy. Build the [standalone Rust editor](plan/editor.md) with GPUI Community Edition for the desktop UI and Bevy crates for the viewport and input. Use Bevy/wgpu Vulkan on Windows and Linux and Metal on Apple silicon macOS. Launch the client, editor and headless dedicated server on Windows and Linux. Apple silicon macOS gets all three afterward. Android and iOS game clients also follow with [full addon parity](plan/acceptance.md#mobile-client-parity).
+- Keep game UI in Bevy. Build the [standalone Rust editor](plan/editor.md) as one Bevy application. Compose Feathers widgets in Bevy UI and use Bevy cameras, picking and input for the viewport. Keep editor features out of game and server builds. Use Bevy/wgpu Vulkan on Windows and Linux and Metal on Apple silicon macOS. Launch the client, editor and headless dedicated server on Windows and Linux. Apple silicon macOS gets all three afterward. Android and iOS game clients also follow with [full addon parity](plan/acceptance.md#mobile-client-parity).
 - Follow [module ownership](plan/bindings.md#module-ownership). Verify library bindings, then give each feature one independently removable Rust owner. Prove its single implementation through an existing Bevy plugin or a thin adapter before exposing gameplay operations through the public Wasm C ABI. Pure tooling functions need no Bevy plugin.
 - Generate SDK bindings from a shared API definition and keep Rust layouts private.
 - Expose selected Bevy capabilities through typed queries, validated commands, and bounded events. The host owns the live world, rendering, and server authority.

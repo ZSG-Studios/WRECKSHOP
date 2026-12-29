@@ -167,6 +167,7 @@ struct DelayedSink {
     bytes: CaptureBytes,
     entered: Option<Sender<()>>,
     release: Receiver<()>,
+    stall_limit: Duration,
     first_sample: Option<Sender<()>>,
     lines: usize,
 }
@@ -176,7 +177,7 @@ impl Write for DelayedSink {
         if let Some(entered) = self.entered.take() {
             entered.send(()).map_err(io::Error::other)?;
             self.release
-                .recv_timeout(WAIT_LIMIT)
+                .recv_timeout(self.stall_limit)
                 .map_err(io::Error::other)?;
         }
         let written = self.bytes.write(bytes)?;
@@ -197,8 +198,9 @@ impl Write for DelayedSink {
     }
 }
 
-#[test]
-fn stalled_writer_reports_lost_range_without_changing_outcomes() {
+pub(crate) fn start_stalled_writer(
+    stall_limit: Duration,
+) -> (Recorder, impl FnOnce(), impl FnOnce() -> String) {
     let bytes = CaptureBytes::default();
     let (entered_tx, entered_rx) = mpsc::channel();
     let (release_tx, release_rx) = mpsc::channel();
@@ -207,16 +209,26 @@ fn stalled_writer_reports_lost_range_without_changing_outcomes() {
         bytes: bytes.clone(),
         entered: Some(entered_tx),
         release: release_rx,
+        stall_limit,
         first_sample: Some(first_sample_tx),
         lines: 0,
     };
-    let mut recorder = Recorder::start_writer(sink, capture_identity(Role::Authority, 31)).unwrap();
+    let recorder = Recorder::start_writer(sink, capture_identity(Role::Authority, 31)).unwrap();
     entered_rx.recv_timeout(WAIT_LIMIT).unwrap();
+    let resume = move || {
+        release_tx.send(()).unwrap();
+        first_sample_rx.recv_timeout(WAIT_LIMIT).unwrap();
+    };
+    (recorder, resume, move || bytes.text())
+}
 
+#[test]
+fn stalled_writer_reports_lost_range_without_changing_outcomes() {
+    let (mut recorder, resume, read) = start_stalled_writer(WAIT_LIMIT);
+    let mut resume = Some(resume);
     let recorded = simulated_lane(|tick| {
         if tick == 4_101 {
-            release_tx.send(()).unwrap();
-            first_sample_rx.recv_timeout(WAIT_LIMIT).unwrap();
+            resume.take().unwrap()();
         }
         let expected = match tick {
             4_097..=4_100 => RecordStatus::Dropped,
@@ -231,25 +243,73 @@ fn stalled_writer_reports_lost_range_without_changing_outcomes() {
 
     assert_eq!(recorded, simulated_lane(|_| {}));
     assert_eq!(recorded.last(), Some(&41_010));
-    let output = bytes.text();
-    let rows: Vec<_> = output.lines().collect();
-    assert_eq!(rows.len(), 4_100);
-    assert!(rows[1..=4_096].iter().enumerate().all(|(index, row)| {
-        row.starts_with(r#"{"kind":"tick","#) && value(row, "sequence") == index as u64 + 1
-    }));
-    assert_eq!(
-        rows[4_097],
-        r#"{"kind":"gap","firstSequence":4097,"lastSequence":4100}"#
-    );
-    assert!(rows[4_098].starts_with(r#"{"kind":"tick","#));
-    assert_eq!(value(rows[4_098], "sequence"), 4_101);
-    assert_eq!(value(rows[4_098], "tick"), 4_101);
-    assert_eq!(
-        rows[4_099],
-        r#"{"kind":"end","attempted":4101,"written":4097,"droppedRecords":4}"#
-    );
+    check_pressure_capture(&read(), false).unwrap();
 }
 
+pub(crate) fn check_pressure_capture(output: &str, lane_effects: bool) -> Result<(), &'static str> {
+    let rows: Vec<_> = output.lines().collect();
+    if rows.len() != 4100 {
+        return Err("row count");
+    }
+    if rows[0]
+        != r#"{"kind":"capture","schemaVersion":1,"runId":11,"sessionId":22,"process":31,"role":"authority"}"#
+    {
+        return Err("authority identity");
+    }
+
+    let neutral_prefix: u64 = if lane_effects { 4090 } else { 4096 };
+    for tick in 1..=neutral_prefix {
+        let scheduled = if lane_effects && tick <= 4088 {
+            tick.div_ceil(8) * 8
+        } else {
+            tick
+        };
+        check_pressure_tick(rows[tick as usize], tick, tick, scheduled).ok_or("neutral tick")?;
+    }
+    if lane_effects {
+        for (index, tick) in (4091..=4093).enumerate() {
+            let sequence = 4091 + 2 * index;
+            check_pressure_tick(rows[sequence], sequence as u64, tick, tick)
+                .ok_or("effect tick")?;
+            let payload = pressure_payload(rows[sequence + 1], "link", sequence as u64 + 1);
+            let expected = format!(
+                r#","phase":"effectCommitted","epoch":null,"inputSequence":null,"requestId":{tick},"tick":{tick},"frame":null}}"#
+            );
+            if payload != Some(expected.as_str()) {
+                return Err("effect link");
+            }
+        }
+    }
+
+    if rows[4097] != r#"{"kind":"gap","firstSequence":4097,"lastSequence":4100}"# {
+        return Err("loss gap");
+    }
+    let recovery_tick = if lane_effects { 4096 } else { 4101 };
+    check_pressure_tick(rows[4098], 4101, recovery_tick, recovery_tick).ok_or("recovery tick")?;
+    if rows[4099] != r#"{"kind":"end","attempted":4101,"written":4097,"droppedRecords":4}"# {
+        return Err("loss footer");
+    }
+    Ok(())
+}
+
+fn pressure_payload<'a>(row: &'a str, kind: &str, sequence: u64) -> Option<&'a str> {
+    let prefix = format!(r#"{{"kind":"{kind}","sequence":{sequence},"elapsedNs":"#);
+    let (elapsed, _) = row.strip_prefix(prefix.as_str())?.split_once(',')?;
+    elapsed.parse::<u128>().ok()?;
+    row.get(prefix.len() + elapsed.len()..)
+}
+
+fn check_pressure_tick(row: &str, sequence: u64, tick: u64, scheduled: u64) -> Option<()> {
+    let debt = scheduled - tick;
+    let prefix = format!(
+        r#","tick":{tick},"scheduled":{scheduled},"completed":{tick},"debt":{debt},"criticalWorkNs":{{"value":"#
+    );
+    let work = pressure_payload(row, "tick", sequence)?
+        .strip_prefix(prefix.as_str())?
+        .strip_suffix("}}")?;
+    work.parse::<u128>().ok()?;
+    Some(())
+}
 fn simulated_lane(mut observe_commit: impl FnMut(u64)) -> Vec<i32> {
     let mut position_mm = 0;
     (1..=4_101)

@@ -59,7 +59,9 @@ task("ws")
             {nil, "pins-file", "kv", nil, "Reviewed artifact and scenario pins for live-session"},
             {nil, "guest-sha256", "kv", nil, "Verified Rust guest digest for live-stage"},
             {nil, "timeout-seconds", "kv", nil, "Whole-session timeout for live-session"},
-            {nil, "mode", "kv", nil, "Live session mode: Full (default), EarlyMovement, RejoinVariant, or Protocol"},
+            {nil, "mode", "kv", nil, "Live session mode: Full (default), EarlyMovement, RejoinVariant, Protocol, OfflineLocal, LaneLimit, GameplayZero, GameplayImpaired, ContactDenial (held), or H11"},
+            {nil, "ordinary-full-fixture-sha256", "kv", nil, "Reviewed original scenario SHA-256 for explicitly selected Full live-session"},
+            {nil, "contact-denial-fixture-sha256", "kv", nil, "Reviewed original ContactDenial fixture SHA-256 (held)"},
             {nil, "incompatible-sha256", "kv", nil, "Reviewed incompatible client executable digest for Protocol mode"},
             {nil, "variant", "kv", nil, "Rejoin proof: crash-rejoin-inside-timeout or concurrent-same-player"},
             {nil, "variant-registry-file", "kv", nil, "Reviewed rejoin variant registry for live-session"},
@@ -72,8 +74,17 @@ task("ws")
             {nil, "log-directory", "kv", nil, "Raw producer logs for live-normalize"},
             {nil, "interruption-receipt", "kv", nil, "Independent worker interruption receipt for live-normalize"},
             {nil, "peer-expiry-receipt", "kv", nil, "Independent peer expiry receipt for live-normalize"},
+            {nil, "full-display-review-input", "kv", nil, "Independent closed Full display review input JSON"},
+            {nil, "full-display-review-input-sha256", "kv", nil, "Reviewer-approved SHA-256 of the Full display review input"},
+            {nil, "review-input", "kv", nil, "Independent closed review input JSON"},
+            {nil, "review-input-sha256", "kv", nil, "Reviewer-approved SHA-256 of the review input JSON"},
+            {nil, "trial-mode", "kv", nil, "GameplayZero or GameplayImpaired for trial stage and pins"},
+            {nil, "trial-profile-sha256", "kv", nil, "Independent trial profile digest for live-pin-capture"},
+            {nil, "trial-mismatch-release", "kv", nil, "Reviewed selected mismatch role release JSON for live-pin-capture"},
+            {nil, "trial-mismatch-release-sha256", "kv", nil, "Independent selected mismatch role release digest"},
+            {nil, "trial-mismatch-sha256", "kv", nil, "Independent trial mismatch image digest for live-project-identity"},
             {nil, "role", "kv", nil, "Observed client role for live-frames"},
-            {nil, "command", "v", "list", "setup, doctor, list, build, build-client, build-server, build-incompatible-client, play-client, play-server, role-graph, live-session, live-stage, live-pin-snapshot, live-pin-verify, live-project-identity, live-pin-capture, live-normalize, live-compare, live-performance, live-frames, test-live-graph, test-live-compare, test-live-observations, test-live-performance, test-live-impairment, test-live-pins, test-live-rejoin, test-live-replacement, test-live-variants, test-live-trace, test-live-fixtures, test, run, catalog, addons, check, check-addon, prepare-csharp, test-validation-lifecycle, website, layout, consumers, consumers-built, abi, target, world, startup, run-history, upstream, stale"},
+            {nil, "command", "v", "list", "setup, doctor, list, build, build-client, build-server, build-incompatible-client, build-trial-client, build-trial-server, build-trial-incompatible-client, play-client, play-server, role-graph, live-session, live-stage, live-pin-snapshot, live-pin-verify, live-project-identity, live-pin-capture, live-normalize, live-rejoin-review, live-gameplay-review, live-compare, live-performance, live-frames, test-live-graph, test-live-compare, test-live-observations, test-live-performance, test-live-impairment, test-live-simulator, test-live-contact-denial, test-live-pins, test-live-trial-routing, test-live-trial-closure, test-live-trial-rust, test-live-rejoin, test-live-replacement, test-live-variants, test-live-trace, test-live-fixtures, test, test-server, run, catalog, addons, check, check-addon, prepare-csharp, test-validation-lifecycle, website, layout, consumers, consumers-built, abi, target, world, startup, run-history, upstream, stale"},
             {nil, "subject", "v", nil, "Addon or experience ID, live input path, catalog selection or upstream project name"}
         }
     }
@@ -88,6 +99,13 @@ task("ws")
         if validation_slot ~= nil then
             local allowed = {setup=true, doctor=true, layout=true, build=true, test=true,
                              catalog=true, check=true, ["check-addon"]=true, startup=true}
+            if command == "test-live-variants" or command == "test-live-fixtures" then
+                if not option.get("offline") or subject ~= nil or os.getenv("WRECKSHOP_FIXTURE_TASK") ~= command or
+                   not os.getenv("WRECKSHOP_FIXTURE_RUN") then
+                    raise("Use the isolated offline fixture launcher")
+                end
+                allowed[command] = true
+            end
             if #validation_slot > 24 or not validation_slot:match("^[a-z][a-z0-9-]*$") or
                validation_slot:find("--", 1, true) or validation_slot:sub(-1) == "-" or
                not allowed[command] or option.get("steam") or option.get("fetch") then
@@ -98,13 +116,35 @@ task("ws")
         local argv = {"-NoProfile", "-File"}
         local role_task = command == "build-client" or command == "build-server" or
                           command == "build-incompatible-client" or
+                          command == "build-trial-client" or command == "build-trial-server" or
+                          command == "build-trial-incompatible-client" or
                           command == "play-client" or command == "play-server" or command == "role-graph"
         local role_options = {["server-address"] = "-ServerAddress", ["connection-file"] = "-ConnectionFile",
                               bind = "-Bind", ["session-dir"] = "-SessionDir"}
         local evidence_options = {"commit", "source-sha256", "scenario-file", "hook-sha256", "protocol-sha256",
                                   "log-directory", "interruption-receipt", "peer-expiry-receipt", "role",
-                                  "guest-sha256", "connection-hooks"}
+                                  "guest-sha256", "connection-hooks", "review-input", "review-input-sha256", "full-display-review-input", "full-display-review-input-sha256",
+                                  "trial-mode", "trial-profile-sha256", "trial-mismatch-sha256",
+                                  "trial-mismatch-release", "trial-mismatch-release-sha256"}
         local mode = option.get("mode")
+        local contact_denial_fixture = option.get("contact-denial-fixture-sha256")
+        if contact_denial_fixture ~= nil or mode == "ContactDenial" then
+            if command ~= "live-session" or mode ~= "ContactDenial" or
+               type(contact_denial_fixture) ~= "string" or #contact_denial_fixture ~= 64 or
+               not contact_denial_fixture:match("^[0-9A-Fa-f]+$") then
+                raise("Use --mode=ContactDenial with --contact-denial-fixture-sha256=<64 hex> on live-session.")
+            end
+        end
+        local ordinary_full_fixture = option.get("ordinary-full-fixture-sha256")
+        if ordinary_full_fixture ~= nil then
+            if command ~= "live-session" or mode ~= "Full" then
+                raise("--ordinary-full-fixture-sha256 requires live-session with explicit --mode=Full.")
+            end
+            if type(ordinary_full_fixture) ~= "string" or #ordinary_full_fixture ~= 64 or
+               not ordinary_full_fixture:match("^[0-9A-Fa-f]+$") then
+                raise("--ordinary-full-fixture-sha256 requires a 64-digit hexadecimal SHA-256.")
+            end
+        end
         local incompatible_digest = option.get("incompatible-sha256")
         local variant = option.get("variant")
         local registry = option.get("variant-registry-file")
@@ -123,8 +163,8 @@ task("ws")
             for _, key in ipairs(evidence_options) do
                 if key ~= "connection-hooks" and option.get(key) then raise("--" .. key .. " does not apply to live-session") end
             end
-            if mode and mode ~= "Full" and mode ~= "EarlyMovement" and mode ~= "RejoinVariant" and mode ~= "Protocol" then
-                raise("--mode must be Full, EarlyMovement, RejoinVariant or Protocol.")
+            if mode and mode ~= "Full" and mode ~= "EarlyMovement" and mode ~= "RejoinVariant" and mode ~= "Protocol" and mode ~= "OfflineLocal" and mode ~= "LaneLimit" and mode ~= "GameplayZero" and mode ~= "GameplayImpaired" and mode ~= "ContactDenial" and mode ~= "H11" then
+                raise("--mode must be Full, EarlyMovement, RejoinVariant, Protocol, OfflineLocal, LaneLimit, GameplayZero, GameplayImpaired, ContactDenial or H11.")
             end
             if mode == "Protocol" then
                 if not incompatible_digest or #incompatible_digest ~= 64 or not incompatible_digest:match("^%x+$") then
@@ -162,6 +202,14 @@ task("ws")
                 table.insert(args, "-IncompatibleSha256")
                 table.insert(args, incompatible_digest:upper())
             end
+            if contact_denial_fixture ~= nil then
+                table.insert(args, "-ContactDenialFixtureSha256")
+                table.insert(args, contact_denial_fixture:upper())
+            end
+            if ordinary_full_fixture ~= nil then
+                table.insert(args, "-OrdinaryFullFixtureSha256")
+                table.insert(args, ordinary_full_fixture:upper())
+            end
             for key, flag in pairs({bind = "-Bind", label = "-RunLabel", ["timeout-seconds"] = "-TimeoutSeconds"}) do
                 if option.get(key) then
                     table.insert(args, flag)
@@ -179,20 +227,33 @@ task("ws")
         local pins_script = path.join(tools, "live", "pins.ps1")
         local live_scripts = {
             ["live-stage"] = {path.join(tools, "live", "stage.ps1"), "-RunDirectory",
-                              required = {["guest-sha256"] = "-GuestSha256"}},
+                              required = {["guest-sha256"] = "-GuestSha256"},
+                              optional = {["trial-mode"] = "-TrialMode"}},
             ["live-pin-snapshot"] = {pins_script, mode = "-Snapshot"},
             ["live-pin-verify"] = {pins_script, mode = "-VerifySource",
                                    required = {commit = "-Commit", ["source-sha256"] = "-ExpectedSourceSha256"}},
             ["live-project-identity"] = {pins_script, "-StageManifest", mode = "-ProjectIdentity",
-                                         optional = {["protocol-sha256"] = "-ProtocolSha256"}},
+                                         optional = {["protocol-sha256"] = "-ProtocolSha256", ["trial-mode"] = "-TrialMode",
+                                                     ["trial-mismatch-sha256"] = "-TrialMismatchSha256"}},
             ["live-pin-capture"] = {pins_script, "-StageManifest",
                                    required = {commit = "-Commit", ["source-sha256"] = "-ExpectedSourceSha256",
                                                ["scenario-file"] = "-ScenarioFile", ["connection-hooks"] = "-ConnectionHooks",
-                                               ["hook-sha256"] = "-HookSha256", ["protocol-sha256"] = "-ProtocolSha256"}},
+                                               ["hook-sha256"] = "-HookSha256", ["protocol-sha256"] = "-ProtocolSha256"},
+                                   optional = {["trial-mode"] = "-TrialMode", ["trial-profile-sha256"] = "-TrialProfileSha256",
+                                               ["trial-mismatch-release"] = "-TrialMismatchRelease",
+                                               ["trial-mismatch-release-sha256"] = "-TrialMismatchReleaseSha256"}},
             ["live-normalize"] = {path.join(tools, "wreckshop.ps1"), "-ValidationDirectory", mode = "live-normalize",
                                  required = {["log-directory"] = "-LogDirectory"},
                                  optional = {["interruption-receipt"] = "-InterruptionReceiptFile",
-                                             ["peer-expiry-receipt"] = "-PeerExpiryReceiptFile"}},
+                                             ["peer-expiry-receipt"] = "-PeerExpiryReceiptFile",
+                                             ["full-display-review-input"] = "-FullDisplayReviewInput",
+                                             ["full-display-review-input-sha256"] = "-FullDisplayReviewInputSha256",
+                                             ["review-input"] = "-ReviewInput", ["review-input-sha256"] = "-ReviewInputSha256"}},
+            ["live-rejoin-review"] = {path.join(tools, "wreckshop.ps1"), "-Addon", mode = "live-rejoin-review",
+                                      required = {["review-input"] = "-ReviewInput",
+                                                  ["review-input-sha256"] = "-ReviewInputSha256"}},
+            ["live-gameplay-review"] = {path.join(tools, "live", "gameplay", "review.ps1"), "-Phase",
+                                       required = {["review-input"] = "-ReviewInput", ["review-input-sha256"] = "-ReviewInputSha256"}},
             ["live-compare"] = {path.join(tools, "tests", "multiplayer", "compare.ps1"), "-TracePath"},
             ["live-performance"] = {path.join(tools, "live", "performance.ps1"), "-ManifestPath"},
             ["live-frames"] = {path.join(tools, "tests", "multiplayer", "frames.ps1"), "-ValidationDirectory",
@@ -202,7 +263,12 @@ task("ws")
             ["test-live-observations"] = {path.join(tools, "tests", "multiplayer", "observations.ps1")},
             ["test-live-performance"] = {path.join(tools, "tests", "multiplayer", "performance-cases.ps1")},
             ["test-live-impairment"] = {path.join(tools, "tests", "multiplayer", "impairment-cases.ps1")},
+            ["test-live-simulator"] = {path.join(tools, "tests", "multiplayer", "simulator-cases.ps1")},
+            ["test-live-contact-denial"] = {path.join(tools, "tests", "multiplayer", "contact-denial-cases.ps1")},
             ["test-live-pins"] = {path.join(tools, "tests", "multiplayer", "pins-cases.ps1")},
+            ["test-live-trial-routing"] = {path.join(tools, "tests", "multiplayer", "trial-routing-cases.ps1")},
+            ["test-live-trial-closure"] = {path.join(tools, "tests", "multiplayer", "trial-closure-cases.ps1")},
+            ["test-live-trial-rust"] = {path.join(tools, "tests", "multiplayer", "trial-rust-cases.ps1"), "-Role"},
             ["test-live-rejoin"] = {path.join(tools, "tests", "multiplayer", "rejoin-cases.ps1")},
             ["test-live-replacement"] = {path.join(tools, "tests", "multiplayer", "replacement-cases.ps1")},
             ["test-live-variants"] = {path.join(tools, "tests", "multiplayer", "variants-cases.ps1")},
@@ -211,8 +277,34 @@ task("ws")
         }
         local live_script = live_scripts[command]
         if live_script then
+            local trial_rust_check = command == "test-live-trial-rust"
+            if trial_rust_check and (not option.get("offline") or
+               (subject ~= "client" and subject ~= "server" and subject ~= "incompatible-client") or
+               option.get("pins-file") or option.get("timeout-seconds")) then
+                raise("Use --offline test-live-trial-rust <client|server|incompatible-client> without live options.")
+            end
+            if command == "test-live-contact-denial" and (not option.get("offline") or
+               option.get("pins-file") or option.get("timeout-seconds") or option.get("trial-mode")) then
+                raise("Use --offline test-live-contact-denial without a subject or live options.")
+            end
+            local simulator_check = command == "test-live-simulator"
+            if simulator_check and (not option.get("offline") or option.get("pins-file") or option.get("timeout-seconds")) then
+                raise("Use --offline test-live-simulator without a subject or live options.")
+            end
+            local pair_review = command == "live-gameplay-review"
+            if pair_review and (not option.get("offline") or
+               (subject ~= "draft" and subject ~= "extract" and subject ~= "compare") or
+               option.get("pins-file") or option.get("timeout-seconds")) then
+                raise("Closed gameplay review requires --offline, review input and digest, and draft, extract or compare.")
+            end
+            local rejoin_review = command == "live-rejoin-review"
+            if rejoin_review and (not option.get("offline") or
+               (subject ~= "crash-rejoin-inside-timeout" and subject ~= "concurrent-same-player") or
+               option.get("pins-file") or option.get("timeout-seconds")) then
+                raise("Use --offline --review-input=<file> --review-input-sha256=<sha256> live-rejoin-review <proof-id>.")
+            end
             if (subject ~= nil) ~= (live_script[2] ~= nil) or
-               (option.get("offline") and not command:match("^test%-live%-")) or
+               (option.get("offline") and not rejoin_review and not pair_review and not command:match("^test%-live%-")) or
                option.get("steam") or option.get("fetch") or option.get("rebuild") or
                option.get("language") or option.get("label") or option.get("keep") or
                option.get("server-address") or option.get("connection-file") or option.get("session-dir") or option.get("bind") then
@@ -220,9 +312,43 @@ task("ws")
             end
             local args = {"-NoProfile", "-NonInteractive", "-File", live_script[1]}
             if live_script.mode then table.insert(args, live_script.mode) end
+            if rejoin_review or simulator_check or trial_rust_check then table.insert(args, "-Offline") end
             if live_script[2] then
                 table.insert(args, live_script[2])
                 table.insert(args, subject)
+            end
+            local trial_mode = option.get("trial-mode")
+            local trial_profile = option.get("trial-profile-sha256")
+            local trial_mismatch = option.get("trial-mismatch-sha256")
+            if trial_mode and trial_mode ~= "GameplayZero" and trial_mode ~= "GameplayImpaired" then
+                raise("--trial-mode must be GameplayZero or GameplayImpaired.")
+            end
+            if (trial_profile or trial_mismatch) and not trial_mode then
+                raise("Trial digests require explicit --trial-mode.")
+            end
+            local mismatch_release = option.get("trial-mismatch-release")
+            local mismatch_release_digest = option.get("trial-mismatch-release-sha256")
+            if (mismatch_release or mismatch_release_digest) and (not trial_mode or command ~= "live-pin-capture") then
+                raise("Mismatch role release inputs require explicit trial-mode live-pin-capture.")
+            end
+            if trial_mode and command == "live-pin-capture" and
+               (not trial_profile or not mismatch_release or not mismatch_release_digest) then
+                raise("Trial live-pin-capture requires the reviewed profile and mismatch role release.")
+            end
+            if command == "live-normalize" then
+                local full_review = option.get("full-display-review-input")
+                local full_review_digest = option.get("full-display-review-input-sha256")
+                local denial_review = option.get("review-input")
+                local denial_review_digest = option.get("review-input-sha256")
+                if (not not full_review) ~= (not not full_review_digest) then
+                    raise("Supply both --full-display-review-input and --full-display-review-input-sha256 for live-normalize.")
+                end
+                if (not not denial_review) ~= (not not denial_review_digest) then
+                    raise("Supply both --review-input and --review-input-sha256 for AddonDenial live-normalize.")
+                end
+                if full_review and denial_review then
+                    raise("Full display and AddonDenial review inputs cannot be combined on live-normalize.")
+                end
             end
             local required, optional = live_script.required or {}, live_script.optional or {}
             for _, key in ipairs(evidence_options) do

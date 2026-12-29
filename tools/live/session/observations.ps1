@@ -30,10 +30,25 @@ function Get-LiveHostTick($Context) {
     if (!$Context.active.ContainsKey('Host')) { throw 'Host is unavailable for a live tick observation' }
     $path = Join-Path $Context.paths.logs $Context.active.Host.record.authority
     if (!(Test-Path -LiteralPath $path -PathType Leaf)) { return }
-    $lines = @(Get-Content -LiteralPath $path -Tail 64)
+    # Snapshot a bounded tail from the live writer. A nested closing brace is
+    # not a record boundary. Only bytes framed by a newline can be parsed.
+    $stream = [IO.File]::Open($path, 'Open', 'Read', 'ReadWrite')
+    try {
+        $length = $stream.Length
+        $count = [int][Math]::Min(65536, $length)
+        $offset = $length - $count
+        $stream.Position = $offset
+        $reader = [IO.BinaryReader]::new($stream)
+        $bytes = $reader.ReadBytes($count)
+        if ($bytes.Length -ne $count) { throw 'Authority sidecar changed while reading its buffered tail' }
+    } finally { $stream.Dispose() }
+    $lastNewline = [Array]::LastIndexOf($bytes, [byte]10)
+    if ($lastNewline -lt 0) { return }
+    $start = if ($offset) { [Array]::IndexOf($bytes, [byte]10) + 1 } else { 0 }
+    if ($lastNewline -le $start) { return }
+    $tail = [Text.UTF8Encoding]::new($false, $true).GetString($bytes, $start, $lastNewline - $start)
+    $lines = $tail.Split([char]10)
     for ($index = $lines.Count - 1; $index -ge 0; $index--) {
-        # A producer may be in the middle of writing the final line.
-        if (!$lines[$index].EndsWith('}')) { continue }
         $observation = Read-LiveTick $lines[$index] $true
         if ($observation) { return $observation.tick }
     }
@@ -50,6 +65,11 @@ function Read-LiveLogLines($Cursor) {
     }
     if ($Cursor.pending.Length -gt 65536) { throw 'Observation has an oversized unterminated line' }
     $true
+}
+
+function Get-LivePreStartWaitSeconds($CurrentTick, [long] $AnchorTick) {
+    if ($null -eq $CurrentTick -or $CurrentTick -ge $AnchorTick) { return 30 }
+    30 + [int][Math]::Ceiling(($AnchorTick - $CurrentTick) / 60.0)
 }
 
 function Assert-LiveAuthorityIdentity($Header, $Context, $Record) {
@@ -150,7 +170,7 @@ function Wait-LivePeerExpiry($Context, $HostRecord, $Signal, [Diagnostics.Stopwa
     } finally { $cursor.reader.Dispose() }
 }
 
-function Wait-LiveSignal($Context, [string] $Name, $Signal, [int] $Seconds = 30) {
+function Wait-LiveSignal($Context, [string] $Name, $Signal, [int] $Seconds = 30, [Diagnostics.Stopwatch] $Timer) {
     $role = $Signal.SourceRole
     $child = $Context.active[$role]
     if (!$child) { throw "Observation role is missing: $role" }
@@ -160,21 +180,22 @@ function Wait-LiveSignal($Context, [string] $Name, $Signal, [int] $Seconds = 30)
         ConfirmedTick { if ($role -ceq 'Host') { $child.record.authority } else { $child.record.log } }
         ConfirmedTickAfterPeerExpiry { $child.record.authority }
         FirstBaseline { $child.record.log }
+        ContactDenialOriginalA { $child.record.trace }
         default { throw "Unknown observation kind for $Name" }
     }
     $blank = $Signal.Kind -ceq 'BlankMenuCamera'
     $location = if ($blank) { $Context.paths.validation } else { $Context.paths.logs }
     $path = Join-Path $location $log
     $nextWorker = [TimeSpan]::Zero
-    $timer = [Diagnostics.Stopwatch]::StartNew()
+    if (!$Timer) { $Timer = [Diagnostics.Stopwatch]::StartNew() }
     $retirement = if ($Signal.Kind -ceq 'ConfirmedTickAfterPeerExpiry') {
-        Wait-LivePeerExpiry $Context $child.record $Signal $timer $Seconds
+        Wait-LivePeerExpiry $Context $child.record $Signal $Timer $Seconds
     }
-    while ($timer.Elapsed.TotalSeconds -lt $Seconds) {
+    while ($Timer.Elapsed.TotalSeconds -lt $Seconds) {
         Assert-LiveTime $Context
-        if ($timer.Elapsed -ge $nextWorker) {
+        if ($Timer.Elapsed -ge $nextWorker) {
             Find-LiveWorker $Context
-            $nextWorker = $timer.Elapsed.Add([TimeSpan]::FromSeconds(1))
+            $nextWorker = $Timer.Elapsed.Add([TimeSpan]::FromSeconds(1))
         }
         if ($blank) {
             if ([IO.File]::Exists($path)) {
@@ -190,10 +211,21 @@ function Wait-LiveSignal($Context, [string] $Name, $Signal, [int] $Seconds = 30)
                     $witness.frameSha256 -cne $frame[0].sha256) {
                     throw 'Blank witness needs the matching extraction and rendered frame digest'
                 }
+                Assert-LiveTime $Context
+                if ($Timer.Elapsed.TotalSeconds -ge $Seconds) { break }
                 $Context.phases.Add(@{
                     signal=$Name; role=$role; attempt=$child.record.attempt; process=$child.record.identity
                     evidence=$log; frameSha256=$frame[0].sha256
+                    elapsedSeconds=[Math]::Round($Timer.Elapsed.TotalSeconds, 3)
                 })
+                return
+            }
+        } elseif ($Signal.Kind -ceq 'ContactDenialOriginalA') {
+            $observed=Get-LiveContactOriginalAObservation $Context
+            if($observed){
+                $null=Start-LiveContactDenialPassiveBFromOriginalA $Context $observed.Allocation $observed.Host $observed.Client $observed.ScriptObservationRef
+                $Context.phases.Add(@{signal=$Name;role=$role;attempt=1;process=$child.record.identity;
+                    captureRef=$observed.Client.CaptureRef;scriptObservationRef=$observed.ScriptObservationRef})
                 return
             }
         } else {
@@ -229,6 +261,10 @@ function Wait-LiveSignal($Context, [string] $Name, $Signal, [int] $Seconds = 30)
                     $phase = @{
                         signal=$Name; role=$role; attempt=$child.record.attempt; process=$child.record.identity
                         log=$log; line=$cursor.line; tick=$observation.tick; epoch=$observation.epoch
+                    }
+                    if (Test-LiveInnerSelected $Context) {
+                        $null=Read-LiveContactOriginalPrefix $Context $role
+                        $null=Read-LiveContactOriginalPrefix $Context Host
                     }
                     if ($retirement) { $phase.peerRetirement = $retirement }
                     $Context.phases.Add($phase)
@@ -327,6 +363,18 @@ function Confirm-LiveAuthorityEvidence($Context, $Record) {
         $lifecycle = [Collections.Generic.List[object]]::new()
         $workerExchanges = [Collections.Generic.List[object]]::new()
         $workerCommits = [Collections.Generic.List[object]]::new()
+        $offlineCommits = @{}
+        $offlineCues = [Collections.Generic.List[object]]::new()
+        $offlineWindow = $Context.offlineLocal
+        $offlineLateEffect = $null
+        $laneExpected = @{}
+        $laneSeen = [Collections.Generic.HashSet[long]]::new()
+        if ($Context.mode -ceq 'LaneLimit') {
+            foreach ($checkpoint in $Context.laneLimit.Checkpoints) {
+                $laneExpected[[long]$checkpoint.Tick] = $checkpoint
+            }
+            if ($laneExpected.Count -ne 6) { throw 'Lane limit needs six distinct authority checkpoints' }
+        }
         $fullWorkerEvidence = $Context.mode -eq 'Full'
         if ($fullWorkerEvidence) {
             $workerControls = @($Context.controls | Where-Object name -CEQ 'worker-interrupted')
@@ -351,6 +399,22 @@ function Confirm-LiveAuthorityEvidence($Context, $Record) {
                 if ($row.kind -ceq 'admittedPeer') { $admissions.Add($row) }
                 if ($row.kind -ceq 'retiredPeer') { $retirements.Add($row) }
                 if ($row.kind -cin @('workerReady','workerLost','workerShutdown')) { $lifecycle.Add($row) }
+                if ($offlineWindow -and $row.tick -ge $offlineWindow.holdingTick -and $row.tick -le $offlineWindow.settledTick) {
+                    if ($row.kind -ceq 'laneCommit') {
+                        $key = [string]$row.tick
+                        if ($offlineCommits.ContainsKey($key)) { throw 'Offline local capture contains a duplicate commit tick' }
+                        $offlineCommits[$key] = $row
+                    }
+                    if ($row.kind -ceq 'committedCue') { $offlineCues.Add($row) }
+                }
+                if ($offlineWindow -and !$offlineLateEffect -and $row.tick -gt $offlineWindow.settledTick -and
+                    ($row.kind -ceq 'committedCue' -or ($row.kind -ceq 'laneCommit' -and $row.beforeXMm -ne $row.afterXMm))) {
+                    $offlineLateEffect = $row.tick
+                }
+                if ($laneExpected.Count -and $row.kind -ceq 'laneCommit' -and $laneExpected.ContainsKey([long]$row.tick)) {
+                    if (!$laneSeen.Add([long]$row.tick)) { throw 'Lane limit authority checkpoint commit is duplicated' }
+                    Assert-LiveLaneLimitCommit $row $laneExpected[[long]$row.tick]
+                }
                 if ($fullWorkerEvidence) {
                     if ($row.kind -cin @('worker','workerQualification')) { $workerExchanges.Add($row) }
                     if ($row.kind -ceq 'laneCommit' -and $workerControls.Count -eq 1 -and $workerEnd.Count -eq 1 -and
@@ -384,6 +448,34 @@ function Confirm-LiveAuthorityEvidence($Context, $Record) {
                 Set-LiveSessionAdmissions $Context $admissions @('A','B')
                 $Context.earlyAuthority = @{log=$Record.authority; commits=$earlyCommits; movementCount=$movementCount}
             }
+            H11 {
+                Set-LiveSessionAdmissions $Context $admissions @('A')
+                if ($admissions.Count -ne 1) { throw 'H11 requires exactly the original A admission' }
+            }
+            { $_ -cin @('ContactDenial','GameplayZero','GameplayImpaired') } {
+                Set-LiveSessionAdmissions $Context $admissions @('A','B')
+                if ($admissions.Count -ne 2) { throw 'Selected original collection contains an unexpected admission' }
+            }
+            OfflineLocal {
+                Set-LiveSessionAdmissions $Context $admissions @('A','B')
+                if ($admissions.Count -ne 2) { throw 'Offline local capture contains an unexpected admission' }
+                $a = @($Context.children | ForEach-Object { $_.record } | Where-Object role -CEQ 'A')[0]
+                $Context.offlineLocalPlayerA = (Get-LiveObservedAdmission $admissions $a.baselineEpoch).player
+                $Context.offlineLocalCommits = $offlineCommits
+                $Context.offlineLocalCues = $offlineCues.ToArray()
+                $Context.offlineLocalLateEffect = $offlineLateEffect
+            }
+            LaneLimit {
+                Set-LiveSessionAdmissions $Context $admissions @('A','B')
+                if ($admissions.Count -ne 2 -or $laneSeen.Count -ne $laneExpected.Count) {
+                    throw 'Lane limit authority capture lacks exactly two admissions and six distinct checkpoint commits'
+                }
+                $a = $Context.children | ForEach-Object { $_.record } | Where-Object role -CEQ 'A'
+                $owner = (Get-LiveObservedAdmission $admissions $a.baselineEpoch).player
+                if ($owner -ne [long]$Context.laneLimitClients.holding.owner) {
+                    throw 'Lane limit holding owner differs from the observed A admission'
+                }
+            }
             RejoinVariant { Confirm-LiveVariantAdmissions $Context $admissions }
             default { Set-LiveObservedAdmissions $Context $admissions $retirements }
         }
@@ -397,7 +489,12 @@ function Wait-LiveAnchorSource($Context) {
         Assert-LiveTime $Context
         Find-LiveWorker $Context
         $tick = Get-LiveHostTick $Context
-        if ($null -ne $tick -and $Context.workers.Count) { return $tick }
+        if ($null -ne $tick -and $Context.workers.Count) {
+            if(Test-LiveInnerSelected $Context){
+                $original=Get-LiveContactOriginalHostPrefix $Context
+                if($original){$Context.ContactDenialRetainedHostAnchor=$original;return [long]$original.LaneCommit.Tick}
+            } else { return $tick }
+        }
         Start-Sleep -Milliseconds 250
     }
     throw 'Missing real host tick or observed supervised worker'

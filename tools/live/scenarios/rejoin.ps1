@@ -14,7 +14,13 @@ function New-LiveRejoinPlan {
     }
     $variant = $Registry.Variants[$ProofId]
     $scratch = [IO.Path]::GetFullPath($ScratchDirectory)
-    $testing = [IO.Path]::GetFullPath("$PSScriptRoot/../../../.data/testing")
+    if ($null -ne [Environment]::GetEnvironmentVariable('WRECKSHOP_VALIDATION_SLOT','Process') -or
+        $env:WRECKSHOP_FIXTURE_TASK -or $env:WRECKSHOP_FIXTURE_RUN) {
+        . "$PSScriptRoot/../../tests/multiplayer/fixture-slot.ps1"
+        $testing = Get-FixturePlannerRoot $scratch
+    } else {
+        $testing = [IO.Path]::GetFullPath("$PSScriptRoot/../../../.data/testing")
+    }
     if (!$scratch.StartsWith($testing + [IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)) {
         throw 'Rejoin scratch must be under .data/testing'
     }
@@ -156,9 +162,34 @@ function Assert-LiveRejoinEvidence {
         $baseline.HostProcess -cne $Evidence.HostProcess -or $retire.Reason -cne 'replaced' -or
         $retire.Sequence -le 0 -or $retire.Generation -ne $old.Generation -or
         $retire.Sequence -ge $new.Sequence -or $new.Sequence -ge $baseline.Sequence -or
-        $retire.ElapsedNs -le 0 -or $new.ElapsedNs -lt $retire.ElapsedNs -or
-        $old.ExpiryNs -le 0 -or $new.ElapsedNs -ge $old.ExpiryNs) {
+        $retire.ElapsedNs -le 0 -or $new.ElapsedNs -lt $retire.ElapsedNs) {
         throw 'Missing replacement retirement before timeout'
+    }
+    $native = $Evidence.NativeExpiry
+    $binding = $native.Binding
+    $claim = $native.Claim
+    if (!$native.Journal -or !$binding -or !$claim -or
+        $binding.Run -ne $Evidence.SessionId -or $binding.Session -ne $Evidence.SessionId -or
+        $binding.Host -ne $Evidence.HostProcess -or $binding.OldProcess -ne $old.Process -or
+        $binding.NewProcess -ne $new.Process -or $binding.Player -ne $old.Player -or
+        $binding.OldEpoch -ne $old.Epoch -or $binding.NewEpoch -ne $new.Epoch -or
+        $binding.OldPeer -ne $old.Peer -or $binding.NewPeer -ne $new.Peer -or
+        $claim.OriginalRef -ne $old.AdmissionSequence -or $claim.RetirementRef -ne $retire.Sequence -or
+        $claim.AdmissionRef -ne $new.Sequence) {
+        throw 'Native expiry evidence differs from the observed rejoin binding'
+    }
+    if (!(Get-Command Read-LiveNativeBeforeExpiry -CommandType Function -ErrorAction SilentlyContinue)) {
+        throw 'Missing shared native before-expiry reader'
+    }
+    $deadline = Read-LiveNativeBeforeExpiry -Binding $binding -Journal $native.Journal -Claim $claim
+    if ($deadline.Status -cne 'before') { throw 'Missing replacement retirement before timeout' }
+    $originalRow = $native.Journal.Rows[$claim.OriginalRef-1]
+    $retirementRow = $native.Journal.Rows[$deadline.RetirementRef-1]
+    $admissionRow = $native.Journal.Rows[$deadline.AdmissionRef-1]
+    if ($originalRow.tick -gt $old.Tick -or $retirementRow.tick -lt $old.Tick -or
+        $admissionRow.tick -gt $baseline.Tick -or $retirementRow.elapsedNs -ne $retire.ElapsedNs -or
+        $admissionRow.elapsedNs -ne $new.ElapsedNs) {
+        throw 'Native expiry events differ from the observed rejoin timing'
     }
     if ($ProofId -ceq 'crash-rejoin-inside-timeout') {
         if ($order.OriginalExitKind -cne 'Crash' -or $order.OriginalExitOrder -ge $order.ReplacementStartOrder) {

@@ -23,18 +23,21 @@ game/
   client/
     rendering/          Bevy presentation, Vulkan today and Metal planned for macOS
     interface/          Reserved for game UI
-    input/              Reserved for local controls
-    camera/             Reserved for camera behavior
+    play/               Local controls, camera, presentation and scripted sessions
     audio/              Reserved for sound
   shared/
     addons/             Addon and module profile types
+    diagnostics/        Shared observations
     experiences/        Experience and realm profile types
     gamemodes/          Game mode definitions
     networking/         Client and server plugin setup
     physics/            Rapier 2D and 3D registration
     schemas/            Shared TOML parsing
+    world/              Headless world package
   server/
-    simulation/         Reserved for authoritative simulation
+    authority/          Authoritative commands and control changes
+    live/               Live worker interaction and observations
+    simulation/         Authoritative simulation and timing
     sessions/           Lightyear server plugin registration
     permissions/        Reserved for server permission policy
     persistence/        Reserved for saved state
@@ -42,9 +45,13 @@ game/
     addon-host/         Offline catalog and realm selection
     addon-worker/       Wasmtime validation and explicit guest checks
     bindings/           Host types for the movement ABI
+    launch/             Role and session arguments
+    selection.rs        Local experience and module selection
+    startup.rs          Guest-free lifecycle
+    supervisor.rs       Server worker supervision
 editor/                 Standalone native Rust editor, planned
-  interface/            GPUI Community Edition window, panels and focus
-  viewport/             Bevy render target, camera, picking and transform tools
+  interface/            Bevy window, Bevy UI layout, Feathers panels and focus
+  viewport/             Bevy camera, viewport bounds, picking and transform tools
   input/                Focus, mouse capture and routing to the active view
   scene/                Authored state, edit commands, undo and recovery
   assets/               Import recipes, previews and reimport workflows
@@ -75,26 +82,27 @@ website/                Astro and Starlight website sources
 old/                    Ignored reference projects, independent of the workspace
 ```
 
-Two Stage 0 locations are planned. `game/shared/world/` holds the
-`wreckshop-world` package for [0A](plan/runtime.md#before-the-first-session).
-`experiences/blank/` holds the guest-free experience for
-[CORE-00](plan/delivery.md#qualification-order). Add each after
-[N0-REG](plan/audit.md#build-readiness).
+The [world package](../game/shared/world/Cargo.toml) and
+[blank experience](../experiences/blank/experience.toml) have separate
+Stage 0 results for [headless simulation](plan/results/0A.md) and
+[guest-free startup](plan/results/CORE-00.md).
 
 [D-11](plan/decisions.md) sets `addons/`, `experiences/`, `content/` and
 `editor-tools/`, with no `modes/` folder. `content/<id>/` and
 `editor-tools/<language>/<type>/` appear with their first real package. Their
 run subjects mirror those paths. See [package layout](design.md#package-layout).
 
-Start at [game/main.rs](../game/main.rs) to trace startup. The catalog reads
-embedded definitions. Registering the networking plugins opens no connection.
-Only the worker runs the explicit addon checks. Live guest execution and
-multiplayer sessions remain planned. Reserved paths mark future responsibilities.
+Start at [game/main.rs](../game/main.rs) to trace startup. The offline catalog
+can inspect embedded definitions. [Local selection](../game/runtime/selection.rs)
+loads the chosen project's files. The client starts in Blank. The
+[Stage 1 server](../game/server/mod.rs) hosts Movement with the Rust addon
+in an isolated worker. See [live acceptance](plan/acceptance.md) for the
+required multiplayer checks. Reserved paths mark future responsibilities.
 
 The [editor](../editor/README.md) is a sibling of `game/` and `experiences/`.
 The modules above are planned responsibilities. Create them as features land.
 Use [editor subjects](plan/editor.md#editor-modules) for tooling and tests.
-Keep GPUI desktop state out of game packages and share the same import,
+Keep editor layout and inspection state out of game packages and share the same import,
 schema and package contracts with the CLI. Apply client, shared and server
 boundaries to the experience being edited and to its test sessions.
 
@@ -369,10 +377,11 @@ unset. Use a new lowercase label each time. Initialization writes a
 registration under `.data/tmp/validation-<label>/` and refuses reuse.
 
 Follow [build admission](team.md#build-capacity-and-acceptance) before each
-allocation. Count main, outstanding reservations (even before first output)
-and retained builds once each toward four total. Reconcile pre-existing
-owners and outputs before enabling new allocations. At capacity, reuse,
-recover or wait. Never bypass admission with a direct build.
+allocation. A label isolates job data. There is no fixed number of builds
+or global wait for functional checks. Reconcile existing owners and outputs,
+including outstanding reservations. Check combined peak bytes, the required
+free-space floor and actual writer conflicts. Reuse compatible warm outputs
+or recover unused data when needed. Never bypass admission with a direct build.
 
 In a dedicated shell set `WRECKSHOP_VALIDATION_JOB` to the stable job key,
 `WRECKSHOP_VALIDATION_SCOPE_SHA256` to the reviewed cleanup scope digest,

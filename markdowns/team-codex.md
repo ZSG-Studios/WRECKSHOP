@@ -5,8 +5,10 @@ Use the [team procedure](team.md) for an authorized swarm. Keep the
 
 ## Role directory
 
-WRECKSHOP has 32 Codex chats. The four control chats use
-`WRECKSHOP · <role>`. Worker titles use `WRECKSHOP · <team> · <role>`.
+WRECKSHOP has 32 core Codex roles, three Workflow helpers and three Daybreak helpers.
+The four control chats use
+`WRECKSHOP · <role>`, except Daybreak, titled `WRECKSHOP · Daybreak · Lead`.
+Keep its queue key `Daybreak`. Worker titles use `WRECKSHOP · <team> · <role>`.
 The role is the queue key. Confirm the local project, thread ID, actual
 Git root, branch, model and latest turn before assignment. Store the IDs
 and any working directory overrides in the ignored local roster. Rebuild
@@ -17,8 +19,14 @@ checkout, swap projects or create substitute chats for a paused role.
 | --- | --- | --- |
 | Control | MAIN | Architecture, priorities, owner reservations, integration and final acceptance |
 | Control | Voice | Planning with the user and open product decisions. Excluded from worker assignments |
-| Control | Warden | Live pickup checks, assigned Git checkpoints and verified delivery |
-| Control | Daybreak | All permitted safety and security work, including private data and protections |
+| Control | Warden | MAIN progress, authorized workflow audits and repairs, assigned Git checkpoints |
+| Workflow | Tooling | Setup, Xmake, launchers, caches and tooling skill repairs |
+| Workflow | Validation | Test selection, evidence, regression checks and validation skill repairs |
+| Workflow | Coordination | Plan and rule consistency, communications, skill integration and handoffs |
+| Control | Daybreak | Lead for permitted safety and security work and sole security hold decisions |
+| Daybreak | Session Startup | Launch order, client readiness and reconnect sequencing |
+| Daybreak | Worker Recovery | Worker lifecycle, restoration timing and shutdown coordination |
+| Daybreak | Evidence Integration | Session records, timing observations and result collection |
 | Core | Engine | Bevy, Rapier, Wasmtime and upstream integration |
 | Core | Shared | Cross-role types, schemas and shared contracts |
 | Core | Server | Authoritative simulation, sessions, saves and hosted services |
@@ -60,36 +68,45 @@ Use Astra 6.3 selectively for complex roles and Sol 6.2 otherwise. Keep
 Daybreak's existing chat and model. Make requested changes in place. Never
 recreate or archive a chat to switch models.
 
+The three Workflow chats are a reusable support pool. Warden routes and
+checks assigned repairs within the authorized audit and MAIN's reservations.
+Keep them out of routine core product assignments and roster polling.
+Use the same project chats for later assignments. A completed handoff
+does not require an idle chat to keep running.
+
+### Daybreak work distribution
+
+At pickup MAIN reconciles the four Daybreak chats by exact project and title
+against the local roster. Match only unarchived chats. When an ID changes,
+verify the unique replacement and refresh the roster before routing. Never
+transfer an active claim by title alone. Keep their configured models.
+Include the verified checkout and role in each assignment. For any different
+default folder, explicitly target the project root on every command and
+confirm the Git root and branch before edits. Preserve active writers.
+Route independent ordinary work directly to the appropriate specialist or
+available helper under the [batch rule](team.md#repair-batch-rule).
+Only the lead takes sensitive operations and security decisions. Helpers
+gain no special permissions. A shared incident does not require a shared
+writer. For example, an independently editable readiness check, worker
+timestamp and evidence reader can proceed together once their contract is known.
+
 ## Fast, independent checks
 
-1. MAIN assigns only ready work. Name the exact input, output, owner,
-   reviewer and stopping point. Voice stays outside the rotation. Daybreak
-   takes all permitted sensitive work. Warden has the only assigned Git
-   writer slot during a team checkpoint.
-2. Assign one owner per [validation slot](team.md#build-capacity-and-acceptance).
-   Run independent functional checks and reviews together. Record shared
-   resource use and timing overlap. Honor process exclusions and reserve
-   quiet windows for required isolated measurements. Reuse matching evidence.
-   Keep owners with no useful job free.
-3. Confirm the assigned turn ID and actual work. Read the final reply and
-   its evidence. A queued message alone proves delivery at most. Report
-   a failed send once and keep independent work moving. No helper chains.
-4. Record a failure once, diagnose it and rerun affected cases after a fix.
-   Keep prior attempts and repeat any mandatory clean, warm or release rows.
-   MAIN checks exact case counts, exclusions and independent review before
-   accepting the result.
+Use the [single batch procedure](team.md#repair-batch-rule) and
+[review readiness](team.md#review-readiness). An active chat or a queued
+message does not prove work started. Match the assignment to a current
+turn and actual output. Use existing chats and records.
+
+For a project audit, match the session roster by thread identity and project
+membership. Reconcile both lists and deduplicate before counting. Include
+project chats with legacy working directories. Verify the actual checkout
+for work in those chats using the explicit current root. Keep the existing
+threads and settings. Report active, idle and unloaded states separately
+from observed work. Include Voice in a requested inventory only.
 
 ## Running one stage
 
-When requested, MAIN and Warden follow the
-[stage boundaries](team.md#stage-boundaries) and
-[live checks](team.md#continuous-loop-when-requested). Each checks its own
-goal. MAIN owns acceptance. Warden checks the actual turns of MAIN and
-all 29 other eligible chats, including Daybreak. Record missed pickups,
-stalls and gaps. Keep private IDs and paths in local records.
-
-At the accepted boundary, Warden records the last check, releases its
-reservations and pauses its goal. MAIN verifies the handoff, reports the
-result and pauses its own goal. On explicit resume, reconcile current
-input revisions, open checks and goals before starting the next stage.
-Never schedule an automatic restart.
+Follow [stage boundaries](team.md#stage-boundaries) and the
+[authorized loop](team.md#continuous-loop-when-requested). Reconcile existing
+goals and holds on resume. Use [issue recovery](team.md#issue-recovery).
+Record private identifiers locally. Never schedule an automatic restart.

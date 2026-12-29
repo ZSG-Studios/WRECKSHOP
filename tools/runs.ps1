@@ -146,7 +146,12 @@ function Write-RunReceipt($RunPaths, $Receipt) {
     # A step can succeed before a later check fails the run or a cancel stops it.
     if ($Receipt.result -notin 'pass', 'listed' -and $Receipt.exitCode -eq 0) { $Receipt.exitCode = 1 }
     if (Test-Path -LiteralPath $RunPaths.logs -PathType Container) {
-        $Receipt.logs = @(Get-ChildItem -LiteralPath $RunPaths.logs -Filter '*.log' -File |
+        $receiptLogs = @(Get-ChildItem -LiteralPath $RunPaths.logs -Filter '*.log' -File)
+        # Replacement streams retain the worker.log stem but no longer end in .log.
+        $receiptLogs += @(Get-ChildItem -LiteralPath $RunPaths.logs -Filter 'worker.log.incarnation-*' -File |
+            Where-Object { $_.Name -cmatch '\Aworker\.log\.incarnation-[1-9][0-9]*\z' -and
+                $_.FullName -notin $receiptLogs.FullName })
+        $Receipt.logs = @($receiptLogs |
             ForEach-Object { Get-RunRelativePath $RunPaths.validation $_.FullName })
     }
     if (Test-Path -LiteralPath $RunPaths.testing -PathType Container) {

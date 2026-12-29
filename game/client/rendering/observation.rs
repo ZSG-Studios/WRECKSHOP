@@ -40,7 +40,9 @@ pub(super) fn install(app: &mut App) {
 
 #[derive(Resource)]
 struct PresentationSample {
+    h11_extract_qpc: Option<i64>,
     frame: u32,
+    pf1: Option<(u64, &'static str)>,
     screen: Screen,
     epoch: Option<u64>,
     tick: Option<u64>,
@@ -60,6 +62,7 @@ struct PresentationSample {
 fn extract(
     mut commands: Commands,
     frame: Extract<Res<FrameCount>>,
+    capture: Extract<Option<Res<super::super::play::capture::Capture>>>,
     view: Extract<Res<ViewState>>,
     last: Extract<Option<Res<LastConfirmed>>>,
     camera: Extract<Query<RenderEntity, With<LaneCamera>>>,
@@ -77,8 +80,13 @@ fn extract(
         .and_then(|last| last.0.as_ref())
         .filter(|observation| confirmed == Some(&observation.state))
         .map(|observation| observation.epoch);
+    let pf1 = epoch
+        .zip(confirmed.map(|state| state.tick))
+        .and_then(|(epoch, tick)| capture.as_ref()?.render_frame_key(epoch, tick));
     let mut sample = PresentationSample {
+        h11_extract_qpc: pf1.and_then(|_| capture.as_ref()?.h11_extract()),
         frame: frame.0,
+        pf1,
         screen: view.screen,
         epoch,
         tick: confirmed.map(|state| state.tick),
@@ -172,8 +180,15 @@ fn observe(
         camera.map(|(_, view, _)| view.world_from_view.compute_transform().rotation.to_array());
     let extent =
         camera.and_then(|(camera, _, _)| camera.physical_viewport_size.map(|size| size.to_array()));
+    let h11_suffix = sample
+        .h11_extract_qpc
+        .map(|at| format!(" h11_extract_qpc={at}"))
+        .unwrap_or_default();
+    let (pf1_frame, pf1_status) = sample.pf1.map_or((None, "unavailable"), |(frame, status)| {
+        (Some(frame), status)
+    });
     println!(
-        "client_render_extraction bevy_frame={} screen={:?} epoch={:?} confirmed_tick={:?} owner={:?} cue_id={:?} viewport={extent:?} camera_m={camera_m:?} camera_xyzw={camera_orientation:?} visible_body_m={body_m:?} visible_sensor_cue={} ui_mode={} ui_controls={} ui_tick={} ui_owner={} ui_cue={} visible_floor={}",
+        "client_render_extraction bevy_frame={} screen={:?} epoch={:?} confirmed_tick={:?} owner={:?} cue_id={:?} viewport={extent:?} camera_m={camera_m:?} camera_xyzw={camera_orientation:?} visible_body_m={body_m:?} visible_sensor_cue={} ui_mode={} ui_controls={} ui_tick={} ui_owner={} ui_cue={} visible_floor={} pf1_frame={pf1_frame:?} pf1_status={pf1_status}{h11_suffix}",
         sample.frame,
         sample.screen,
         sample.epoch,

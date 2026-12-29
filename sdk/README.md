@@ -8,6 +8,11 @@ native Rust platform loader connects gameplay to Bevy and its libraries.
 The [planned C ABI and language bindings](../markdowns/plan/abi.md) show
 how typed calls will hide the exchange format.
 
+The current examples test the worker protocol. The planned
+[first movement exercise](../markdowns/plan/creator-api.md#start-with-movement)
+will put gameplay in a small editable file and keep binary conversion in
+the SDK. Players will run the packaged result without a compiler or editor.
+
 Start with the [language guide](languages/README.md) to find a movement
 addon and see how it runs. After [Windows setup](../markdowns/wasm.md), run
 one fixture from the repository root.

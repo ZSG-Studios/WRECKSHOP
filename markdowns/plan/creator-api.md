@@ -3,7 +3,89 @@
 [Platform boundary](core.md#wasm-gameplay-boundary) · [Rust owners](bindings.md#module-ownership) · [Guest ABI](abi.md) · [Release checks](acceptance.md)
 
 This is the planned public surface. Today the [movement fixtures](../wasm.md)
-exercise ABI v2 in a worker. They do not implement the operations below.
+exercise ABI v2 in a worker. The starter workflow and later APIs below
+are planned.
+
+## Start with movement
+
+After MAIN records Stage 1 **COMPLETE**, run the [SDK-FOUNDATION
+checkpoint](sdk-tests.md#sdk-foundation) before Stage 2 feature work.
+Start with the CLI and the existing Windows worker. Offer the same small
+exercise in each of the nine languages. Keep the original movement fixtures
+intact as references.
+
+1. Choose a language and create a separate starter project. Open the gameplay
+   file named by the CLI. Run the supplied movement example and inspect the
+   direction, step count and contact count in the result.
+2. In the exercise copy, complete the contact rule. Add one hit when contact
+   begins. Keep the previous count on an ordinary step. Starting at four
+   steps and one hit, a contact should produce five steps and two hits.
+   From the same starting state, a quiet step gives five steps and one hit.
+   Keep the requested direction and position unchanged and acknowledge
+   only the contact tick.
+3. Omit the hit increment in a disposable copy. Rebuild and run through
+   Xmake. The independent check should report one hit instead of two on
+   contact and point back to the editable rule. Restore the increment,
+   rebuild and verify both replies outside the addon.
+
+The creator edits gameplay in one language. SDK tooling supplies the
+binding, build settings and package wiring. Players load the prepared
+package through WRECKSHOP without a compiler, editor or developer SDK.
+Prove that player installation separately on the packaged product. Worker
+replies alone establish neither a live physics effect nor installation.
+
+### Luau example
+
+This is the proposed editable file. Compare it with the
+[current worker fixture](../../addons/luau/movement/shared/src/addon.luau).
+The binding supplies a typed tick, converts the contact flag to a boolean
+and validates the named result before encoding the existing v2 reply.
+
+```lua
+return function(tick)
+    return {
+        movement = tick.movement,
+        positionMm = tick.positionMm,
+        steps = tick.steps + 1,
+        hits = tick.hits + (if tick.contact then 1 else 0),
+        contactAck = tick.contact,
+    }
+end
+```
+
+## First addon
+
+As the broader APIs and editor arrive, start with a language picker,
+a blank project and a runnable example.
+Show the file to edit, the action to run it and the expected result together.
+The editor and CLI create the same project. A creator who knows their chosen
+language should be able to change the behavior without learning Rust, Bevy
+internals, Wasm memory layout or a second language.
+
+Teach one small change at a time. Supply the named assets and input mapping
+in the starter. Let the creator see and edit the actual behavior.
+
+| Task | What the creator writes | What to expect |
+| --- | --- | --- |
+| Handle input | Bind the named Interact action to a handler that changes a label. | One press changes the label once. A held key does not repeat it. |
+| Play a sound | Choose a bundled sound and play it locally in that handler. | The initiating player hears it once. |
+| Add a button | Give a button a label and connect its activation to the same handler. | Click or activate by keyboard. Either path works once. |
+| Spawn a crate | In a server handler, request a named prefab at a position in metres. Handle the typed outcome. | Both players see one crate after acceptance. A refusal shows a reason and creates nothing. |
+
+Use short, language-native examples. Put the ordinary call first, followed by
+the expected effect, a common mistake and its fix. Offer advanced options,
+batching, profiling and protocol details on separate pages. Keep the same
+underlying operations and behavior as the advanced examples.
+
+Show which side runs each handler and what permissions it needs. Generate
+project wiring and build settings. Present required grants for review and
+never grant extra rights to make a tutorial work. Keep the game rule in
+editable source. The SDK handles encoding and dispatch. A submitted command
+still needs a confirmed outcome before the UI reports success.
+
+Follow the [usability checks](sdk-tests.md#creator-usability) in every language.
+
+## From an addon to a game
 
 Start from an empty experience. A creator should be able to build a
 cooperative salvage game where two players pilot a ferry, recover cargo,
@@ -18,8 +100,11 @@ owners below supply the underlying operations. The creator owns the service.
 
 ## Develop and inspect a project
 
-Build against WRECKSHOP's SDK. The native Rust editor presents GPUI panels
-and a Bevy viewport. All creator-written development tools run as Wasm
+Build against WRECKSHOP's SDK. The native Rust editor renders docked panels
+with Bevy UI and Feathers alongside the scene viewport. A tool describes a
+field, its units and the action to invoke. The editor creates the widget,
+manages focus and returns a typed event tied to the active document and view.
+All creator-written development tools run as Wasm
 guests using [editor-only operations](abi.md#authoring-and-gameplay-operations).
 Select and enable a tool locally for a project. Discovering its files or
 opening the project leaves it inactive. Disabling it retires its commands,

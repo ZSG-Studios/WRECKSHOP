@@ -9,11 +9,21 @@ use crate::{
 use bevy::prelude::*;
 use lightyear::netcode::USER_DATA_BYTES;
 use std::collections::{HashMap, VecDeque};
+mod control_files;
 pub(super) mod controls;
+pub(in crate::server) use controls::poll_restoration_stop;
+#[cfg(all(windows, debug_assertions))]
+pub(crate) mod contact_denial_slots;
 mod edges;
 pub(super) mod issuer;
+pub(super) mod peer_timing;
+pub(super) mod presentation;
+pub(super) mod protocol_diagnostics;
+pub(super) mod provenance;
 #[cfg(test)]
 mod tests;
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+pub(super) mod trial_observer;
 const MAX_PEERS: usize = 64;
 const QUEUE: usize = 64;
 const HISTORY: usize = 128;
@@ -96,7 +106,7 @@ impl SessionPolicy {
 struct Peer {
     id: Admitted,
     frontier: u64,
-    queue: VecDeque<(InputIntent, u64)>,
+    queue: VecDeque<QueuedInput>,
     history: VecDeque<InputIntent>,
 }
 #[derive(Clone, Copy, Default)]
@@ -106,7 +116,16 @@ struct Player {
     steps: u32,
     hits: u32,
 }
-#[derive(Clone, Debug)]
+#[cfg_attr(not(all(debug_assertions, feature = "gameplay-trial")), derive(Clone))]
+struct QueuedInput {
+    input: InputIntent,
+    due: u64,
+    source: Option<provenance::CollectedInput>,
+    #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+    origin: Option<crate::server::live::trial_application::SettlementOrigin>,
+}
+#[derive(Debug)]
+#[cfg_attr(not(all(debug_assertions, feature = "gameplay-trial")), derive(Clone))]
 pub struct Settled {
     pub peer: Entity,
     pub player: u64,
@@ -115,6 +134,36 @@ pub struct Settled {
     pub original_tick: u64,
     pub collected_tick: u64,
     pub refusal: Option<Refusal>,
+    #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+    pub(in crate::server) origin: Option<crate::server::live::trial_application::SettlementOrigin>,
+}
+// Cloning ordinary state preserves ordinary fields but cannot duplicate a linear
+// observation handle. A cloned result therefore has explicitly unavailable lineage.
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+impl Clone for QueuedInput {
+    fn clone(&self) -> Self {
+        Self {
+            input: self.input,
+            due: self.due,
+            source: self.source,
+            origin: None,
+        }
+    }
+}
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+impl Clone for Settled {
+    fn clone(&self) -> Self {
+        Self {
+            peer: self.peer,
+            player: self.player,
+            sequence: self.sequence,
+            action: self.action,
+            original_tick: self.original_tick,
+            collected_tick: self.collected_tick,
+            refusal: self.refusal,
+            origin: None,
+        }
+    }
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Prepared {
@@ -142,6 +191,8 @@ pub struct Commit {
 #[derive(Resource)]
 pub struct Authority {
     admission: Admission,
+    #[cfg(all(windows, debug_assertions))]
+    contact_denial_slots: bool,
     peers: HashMap<Entity, Peer>,
     players: HashMap<u64, Player>,
     requested: u32,
@@ -154,8 +205,11 @@ pub struct Authority {
     revision: u64,
     request: u64,
     intents: HashMap<u64, i8>,
+    provenance: provenance::Provenance,
     pending: Option<Prepared>,
     last_prepared_tick: u64,
+    // Reconcile the actual next physics sample without revising one stride twice.
+    motion_pose: Option<(u64, i32)>,
 }
 /// Trusted native policy operation. Preserve the resource and immediate
 /// revocation together; additions take effect at the next Collect.
@@ -190,6 +244,7 @@ pub fn install(app: &mut App) -> Result<(), String> {
         return Err("invalid resolved project identity".into());
     }
     app.insert_resource(Authority::from_policy(policy, requested));
+    app.init_resource::<protocol_diagnostics::IssuedAttempts>();
     edges::install(app);
     Ok(())
 }
@@ -202,6 +257,8 @@ impl Authority {
     fn new(policy: SessionPolicy) -> Self {
         Self {
             admission: Admission::default(),
+            #[cfg(all(windows, debug_assertions))]
+            contact_denial_slots: false,
             peers: HashMap::new(),
             players: HashMap::new(),
             requested: 7,
@@ -214,8 +271,10 @@ impl Authority {
             revision: 1,
             request: 0,
             intents: HashMap::new(),
+            provenance: provenance::Provenance::default(),
             pending: None,
             last_prepared_tick: 0,
+            motion_pose: None,
         }
     }
     pub fn admit(
@@ -299,6 +358,7 @@ impl Authority {
         if let Some(p) = self.peers.remove(&peer) {
             self.admission.leave(p.id.player, p.id.attempt);
             self.intents.remove(&p.id.player);
+            self.provenance.release(p.id.player);
             if self.owner == Some(p.id.player) {
                 self.owner = None;
                 self.revision = self.revision.saturating_add(1);
@@ -324,8 +384,16 @@ impl Authority {
         if !(-9000..=9000).contains(&x) {
             return Err(Refusal::Window);
         }
+        let credited = self
+            .motion_pose
+            .take()
+            .is_some_and(|(tick, expected)| tick == self.tick && expected == x);
         if x != self.position {
-            let revision = self.revision.checked_add(1).ok_or(Refusal::Overflow)?;
+            let revision = if credited {
+                self.revision
+            } else {
+                self.revision.checked_add(1).ok_or(Refusal::Overflow)?
+            };
             self.position = x;
             self.revision = revision;
             self.pending = None;
@@ -338,6 +406,39 @@ impl Authority {
         input: InputIntent,
         reliable: bool,
     ) -> Result<(), Refusal> {
+        self.enqueue_observed(peer, input, reliable, None)
+    }
+    pub(in crate::server) fn enqueue_observed(
+        &mut self,
+        peer: Entity,
+        input: InputIntent,
+        reliable: bool,
+        source: Option<provenance::CollectedInput>,
+    ) -> Result<(), Refusal> {
+        #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+        let mut call = None;
+        self.enqueue_with_origin(
+            peer,
+            input,
+            reliable,
+            source,
+            #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+            &mut call,
+        )
+        .map(|_| ())
+    }
+    /// True means the exact call moved into its actual queue entry. False is
+    /// only the existing unchanged-duplicate branch, never guessed from keys later.
+    fn enqueue_with_origin(
+        &mut self,
+        peer: Entity,
+        input: InputIntent,
+        reliable: bool,
+        source: Option<provenance::CollectedInput>,
+        #[cfg(all(debug_assertions, feature = "gameplay-trial"))] call: &mut Option<
+            crate::server::live::trial_application::GameplayCall,
+        >,
+    ) -> Result<bool, Refusal> {
         let p = self.peers.get_mut(&peer).ok_or(Refusal::Authentication)?;
         if input.epoch != p.id.generation
             || !self.admission.is_current(p.id.player, p.id.attempt)
@@ -350,7 +451,7 @@ impl Authority {
         }
         if let Some(old) = p.history.iter().find(|old| old.sequence == input.sequence) {
             return if old == &input {
-                Ok(())
+                Ok(false)
             } else {
                 Err(Refusal::ChangedDuplicate)
             };
@@ -381,8 +482,23 @@ impl Authority {
             p.history.pop_front();
         }
         p.history.push_back(input);
-        p.queue.push_back((input, due));
-        Ok(())
+        let source = source.filter(|source| {
+            source.collect_ordinal != 0
+                && source.peer == peer
+                && source.player == p.id.player
+                && source.epoch == input.epoch
+                && source.input_sequence == input.sequence
+                && source.target_tick == input.target_tick
+                && source.action == input.action
+        });
+        p.queue.push_back(QueuedInput {
+            input,
+            due,
+            source,
+            #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+            origin: call.take().map(|call| call.into_settlement_origin()),
+        });
+        Ok(true)
     }
     /// Must run after disconnect/revocation processing, once for each consecutive tick.
     pub fn collect(&mut self, tick: u64) -> Result<Vec<Settled>, Refusal> {
@@ -396,21 +512,29 @@ impl Authority {
         self.pending = None;
         self.policy = self.next_policy;
         self.intents.clear();
+        self.provenance.clear_tick();
         let mut ready = Vec::new();
         for (entity, p) in &mut self.peers {
             let mut future = VecDeque::new();
-            while let Some((input, due)) = p.queue.pop_front() {
-                if due <= tick {
-                    ready.push((*entity, p.id.player, input, due));
+            while let Some(queued) = p.queue.pop_front() {
+                if queued.due <= tick {
+                    ready.push((*entity, p.id.player, queued));
                 } else {
-                    future.push_back((input, due));
+                    future.push_back(queued);
                 }
             }
             p.queue = future;
         }
-        ready.sort_by_key(|(_, player, input, due)| (*due, *player, input.sequence));
+        ready.sort_by_key(|(_, player, queued)| (queued.due, queued.input.sequence, *player));
         let mut settled = Vec::new();
-        for (entity, player, input, due) in ready {
+        for (entity, player, queued) in ready {
+            let QueuedInput {
+                input,
+                due,
+                source,
+                #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+                origin,
+            } = queued;
             let p = self.peers.get_mut(&entity).ok_or(Refusal::Stale)?;
             let mut refusal = None;
             if !self.admission.is_current(player, p.id.attempt)
@@ -428,9 +552,21 @@ impl Authority {
                         } else if self.owner.is_some() && self.owner != Some(player) {
                             refusal = Some(Refusal::NotOwner);
                         } else {
+                            let before_owner = self.owner;
+                            let before_revision = self.revision;
                             self.owner = Some(player);
                             self.revision =
                                 self.revision.checked_add(1).ok_or(Refusal::Overflow)?;
+                            if let Some(source) = source {
+                                self.provenance.took(provenance::TakeApplied {
+                                    source,
+                                    tick: self.tick,
+                                    before_owner,
+                                    after_owner: self.owner,
+                                    before_revision,
+                                    after_revision: self.revision,
+                                });
+                            }
                         }
                     }
                     Action::Release => {
@@ -441,6 +577,7 @@ impl Authority {
                             self.revision =
                                 self.revision.checked_add(1).ok_or(Refusal::Overflow)?;
                             self.intents.remove(&player);
+                            self.provenance.release(player);
                         }
                     }
                     Action::Move(d) => {
@@ -450,6 +587,7 @@ impl Authority {
                             refusal = Some(Refusal::Denied);
                         } else {
                             self.intents.insert(player, d);
+                            self.provenance.select(player, source);
                         }
                     }
                 }
@@ -463,6 +601,8 @@ impl Authority {
                 original_tick: input.target_tick,
                 collected_tick: tick,
                 refusal,
+                #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+                origin,
             });
         }
         Ok(settled)
@@ -533,6 +673,8 @@ impl Authority {
             policy_revision: self.policy_revision,
             body_revision: self.revision,
         };
+        self.provenance
+            .prepared(p.id.player, request, self.tick, direction);
         self.request = request;
         self.last_prepared_tick = self.tick;
         self.pending = Some(prepared.clone());
@@ -547,6 +689,7 @@ impl Authority {
         now: u64,
         incarnation: u64,
     ) -> Result<Commit, Refusal> {
+        self.provenance.decision_started();
         let consumes = envelope == prepared.envelope && self.pending.as_ref() == Some(prepared);
         let result = self.validate_decision(prepared, envelope, reply, now, incarnation);
         if consumes {
@@ -557,7 +700,18 @@ impl Authority {
         player.steps = commit.steps;
         player.hits = commit.hits;
         self.revision = commit.revision;
+        self.motion_pose = (commit.direction != 0).then_some((commit.tick, commit.next_x_mm));
+        self.provenance.decision_succeeded(&commit);
         Ok(commit)
+    }
+    pub(in crate::server) fn drain_applied_takes(&mut self) -> Vec<provenance::TakeApplied> {
+        self.provenance.drain_takes()
+    }
+    pub(in crate::server) fn take_applied_motion_source(
+        &mut self,
+        commit: &Commit,
+    ) -> Option<provenance::CollectedInput> {
+        self.provenance.take_motion(commit)
     }
     fn validate_decision(
         &self,
@@ -606,8 +760,13 @@ impl Authority {
         if reply[..8] != expected[..8] || reply[11] != 0 || reply[8..11] != expected[8..11] {
             return Err(Refusal::Reply);
         }
-        let revision = self.revision.checked_add(1).ok_or(Refusal::Overflow)?;
         let direction = reply[6] as i32;
+        // Neutral guest bookkeeping is not a gameplay state mutation.
+        let changed = direction != 0 || reply[10] != 0;
+        let revision = self
+            .revision
+            .checked_add(u64::from(changed))
+            .ok_or(Refusal::Overflow)?;
         let next_x_mm = self
             .position
             .saturating_add(direction * 10)

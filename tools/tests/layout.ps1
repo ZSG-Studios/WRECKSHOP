@@ -50,14 +50,55 @@ foreach ($role in $inventory.Roles | Where-Object State -eq 'current') {
 Assert-Content 'game/Cargo.toml' '(?m)^default\s*=\s*\[\s*"client"\s*\]\s*$'
 Assert-Content 'game/server/sessions/mod.rs' '(?m)^#\[cfg\(feature = "server"\)\]\r?\n[^\r\n]*\bmod stop;'
 Assert-Content 'game/server/mod.rs' '(?m)^#\[cfg\(feature = "server"\)\]\r?\n[^\r\n]*\bmod authority;'
+Assert-Content 'game/server/mod.rs' '(?m)^#\[cfg\(feature = "server"\)\]\r?\n[^\r\n]*\bmod simulation;'
 $serverTestSources = @(
+    @{ File = 'game/server/simulation/mod.rs'; Module = 'server::simulation::step_control'; Cases = $inventory.ServerSimulationUnitTests }
+    @{ File = 'game/server/sessions/presentation.rs'; Module = 'server::sessions::presentation::tests'; Cases = $inventory.ServerSessionPresentationUnitTests; InlineModules = 'tests' }
+    @{ File = 'game/server/authority/presentation.rs'; Module = 'server::authority::presentation::tests'; Cases = $inventory.ServerAuthorityPresentationUnitTests; InlineModules = 'tests' }
+    @{ File = 'game/server/live/observations.rs'; Module = 'server::live::observations'; Cases = $inventory.ServerLivePresentationUnitTests; RootTests = $true }
+    @{ File = 'game/runtime/launch/contact_denial_startup.rs'; Module = 'runtime::launch::contact_denial_startup::tests'; Cases = $inventory.WindowsContactDenialStartupUnitTests; InlineModules = 'tests' }
+    @{ File = 'game/client/play/peer_observation.rs'; Module = 'client::play::peer_observation::tests'; Cases = $inventory.WindowsClientPeerObservationUnitTests; InlineModules = 'tests' }
+    @{ File = 'game/shared/diagnostics/wire.rs'; Module = 'shared::diagnostics::wire::peer_wire_tests'; Cases = $inventory.SharedPeerWireUnitTests; InlineModules = 'peer_wire_tests' }
+    @{ File = 'game/client/play/input.rs'; Module = 'client::play::input::load_witness_tests'; Cases = $inventory.WindowsClientScriptLoadWitnessUnitTests; InlineModules = 'load_witness_tests' }
+    @{ File = 'game/shared/diagnostics/wire.rs'; Module = 'shared::diagnostics::wire::script_load_wire_tests'; Cases = $inventory.WindowsSharedScriptLoadWireUnitTests; InlineModules = 'script_load_wire_tests' }
     @{ File = 'game/server/sessions/stop.rs'; Module = 'server::sessions::stop::tests'; Cases = $inventory.ServerSessionUnitTests }
     @{ File = 'game/server/authority/tests.rs'; Module = 'server::authority::tests'; Cases = $inventory.ServerAuthorityUnitTests }
+    @{ File = 'game/server/authority/protocol_diagnostics.rs'; Module = 'server::authority::protocol_diagnostics::tests'; Cases = $inventory.ServerProtocolDiagnosticUnitTests }
+    @{ File = 'game/server/authority/control_files.rs'; Module = 'server::authority::control_files::tests'; Cases = $inventory.ServerControlFileUnitTests }
+    @{ File = 'game/server/authority/control_file_lifecycle_tests.rs'; Module = 'server::authority::control_files::lifecycle_tests'; Cases = $inventory.WindowsServerControlFileLifecycleUnitTests }
+    @{ File = 'game/server/live/construction.rs'; Module = 'server::authority::controls::construction::tests'; Cases = $inventory.WindowsServerRestorationJobUnitTests }
+    @{ File = 'game/server/live/mod.rs'; Module = 'server::live::shutdown_tests'; Cases = $inventory.WindowsServerRestorationStopUnitTests }
+    @{ File = 'game/server/authority/controls.rs'; Module = 'server::authority::controls::restoration::tests'; Cases = $inventory.WindowsServerRestorationAdapterUnitTests; InlineModules = 'restoration', 'tests' }
+    @{ File = 'game/server/authority/controls.rs'; Module = 'server::authority::controls::adapter_timing_tests'; Cases = $inventory.WindowsServerAdapterTimingUnitTests; InlineModules = 'adapter_timing_tests' }
+    @{ File = 'game/server/live/timing.rs'; Module = 'server::live::timing::tests'; Cases = $inventory.WindowsServerFirstFenceTimingUnitTests; InlineModules = 'tests'; ExpectedPanic = $true }
+    @{ File = 'game/server/simulation/solve_probe.rs'; Module = 'server::simulation::solve_probe::tests'; Cases = $inventory.WindowsServerFirstFenceSolveProbeUnitTests; InlineModules = 'tests' }
+    @{ File = 'game/server/authority/peer_timing.rs'; Module = 'server::authority::peer_timing::tests'; Cases = $inventory.WindowsServerPeerTimingUnitTests; InlineModules = 'tests' }
+    @{ File = 'game/server/authority/peer_timing.rs'; Module = 'server::authority::peer_timing::native_tests'; Cases = $inventory.WindowsServerNativeTimingUnitTests; InlineModules = 'native_tests' }
 )
 foreach ($source in $serverTestSources) {
     Assert-SourceFile $source.File
-    $cases = @([regex]::Matches((Get-Content -LiteralPath "$root/$($source.File)" -Raw),
-        '(?m)^[ \t]*#\[test\]\r?\n[ \t]*fn (\w+)\(') | ForEach-Object {
+    $testSource = Get-Content -LiteralPath "$root/$($source.File)" -Raw
+    $testIndent = '[ \t]*'
+    $expectedPanic = ''
+    if ($source.RootTests) { $testIndent = '' }
+    if ($source.InlineModules) {
+        # Follow rustfmt's module indentation so tests in sibling modules cannot enter this inventory.
+        $indent = ''
+        foreach ($module in $source.InlineModules) {
+            $pattern = '(?ms)^' + $indent + 'mod ' + [regex]::Escape($module) +
+                '[ \t]*\{[ \t]*\r?\n(?<body>.*?)^' + $indent + '\}[ \t]*\r?$'
+            $modules = [regex]::Matches($testSource, $pattern)
+            if ($modules.Count -ne 1) { throw "$($source.File) lacks one inline module $module for $($source.Module)" }
+            $testSource = $modules[0].Groups['body'].Value
+            $indent += '    '
+        }
+        $testIndent = $indent
+        if ($source.ExpectedPanic) {
+            $expectedPanic = '(?:' + $testIndent + '#\[should_panic\(expected = "(?:[^"\\\r\n]|\\[^\r\n])*"\)\]\r?\n)?'
+        }
+    }
+    $cases = @([regex]::Matches($testSource,
+        ('(?m)^' + $testIndent + '#\[test\]\r?\n' + $expectedPanic + $testIndent + 'fn (\w+)\(')) | ForEach-Object {
         "$($source.Module)::$($_.Groups[1].Value)"
     })
     $problems = @(Compare-Cases $source.Cases $cases)
@@ -68,6 +109,8 @@ foreach ($source in $serverTestSources) {
 $liveTargets = @{
     'live-stage' = 'live/stage.ps1'
     'live-normalize' = 'wreckshop.ps1'
+    'live-rejoin-review' = 'wreckshop.ps1'
+    'live-gameplay-review' = 'live/gameplay/review.ps1'
     'live-compare' = 'tests/multiplayer/compare.ps1'
     'live-performance' = 'live/performance.ps1'
     'live-frames' = 'tests/multiplayer/frames.ps1'
@@ -76,7 +119,12 @@ $liveTargets = @{
     'test-live-observations' = 'tests/multiplayer/observations.ps1'
     'test-live-performance' = 'tests/multiplayer/performance-cases.ps1'
     'test-live-impairment' = 'tests/multiplayer/impairment-cases.ps1'
+    'test-live-simulator' = 'tests/multiplayer/simulator-cases.ps1'
+    'test-live-contact-denial' = 'tests/multiplayer/contact-denial-cases.ps1'
     'test-live-pins' = 'tests/multiplayer/pins-cases.ps1'
+    'test-live-trial-routing' = 'tests/multiplayer/trial-routing-cases.ps1'
+    'test-live-trial-closure' = 'tests/multiplayer/trial-closure-cases.ps1'
+    'test-live-trial-rust' = 'tests/multiplayer/trial-rust-cases.ps1'
     'test-live-rejoin' = 'tests/multiplayer/rejoin-cases.ps1'
     'test-live-replacement' = 'tests/multiplayer/replacement-cases.ps1'
     'test-live-variants' = 'tests/multiplayer/variants-cases.ps1'
@@ -96,6 +144,18 @@ foreach ($task in $xmakeTasks) {
         throw "Xmake $($task.Name) command inventory differs."
     }
 }
+Assert-SourceFile 'tools/live/scenarios/first-playable.psd1'
+Assert-SourceFile 'tools/live/scenarios/plan.ps1'
+Assert-SourceFile 'tools/live/scenarios/input.ps1'
+Assert-SourceFile 'tools/live/session/trial-anchor.ps1'
+Assert-SourceFile 'tools/live/session/trial-application-plan.ps1'
+Assert-SourceFile 'tools/live/session/retained-trial-plan.ps1'
+Assert-SourceFile 'tools/live/trial-mismatch-release.ps1'
+Assert-SourceFile 'tools/live/session/trial-selection.ps1'
+Assert-SourceFile 'tools/live/session/trial-handoff.ps1'
+Assert-SourceFile 'tools/live/session/managed-trial-observers.ps1'
+Assert-SourceFile 'tools/live/session/trial-public-finish.ps1'
+Assert-SourceFile 'tools/live/session/trial-launcher-closure.ps1'
 Assert-Content 'tools/xmake.ps1' '&\s+\$xmake\s+ws\s+-P\s+\$root\b'
 $routes = @([regex]::Matches($xmakeSource, '(?m)^\s*\["((?:test-)?live-[^"]+)"\]\s*=\s*\{path\.join\(tools,\s*([^)]+)\)'))
 $actualTargets = @($routes | ForEach-Object {

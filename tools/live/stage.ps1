@@ -2,7 +2,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string] $RunDirectory,
-    [Parameter(Mandatory)][ValidatePattern('\A[0-9a-fA-F]{64}\z')][string] $GuestSha256
+    [Parameter(Mandatory)][ValidatePattern('\A[0-9a-fA-F]{64}\z')][string] $GuestSha256,
+    [string] $TrialMode
 )
 
 $ErrorActionPreference = 'Stop'
@@ -27,12 +28,19 @@ if (Test-Path -LiteralPath $stagePath) {
 
 # Use the paths published by build-client and build-server. The runner starts
 # these same Windows binaries from the chosen staged project directory.
-. (Join-Path $PSScriptRoot 'roles.ps1')
-$rolePaths = Get-LiveRolePaths
-$programPaths = [ordered]@{
-    client = $rolePaths.Client
-    server = $rolePaths.Server
-    worker = $rolePaths.ServerWorker
+$trialRoute = $null
+if ($PSBoundParameters.ContainsKey('TrialMode')) {
+    . (Join-Path $PSScriptRoot 'trial-stage.ps1')
+    $trialRoute = Get-LiveTrialRoute (Join-Path $data 'build') $TrialMode $runName
+    $programPaths = $trialRoute.Programs
+} else {
+    . (Join-Path $PSScriptRoot 'roles.ps1')
+    $rolePaths = Get-LiveRolePaths
+    $programPaths = [ordered]@{
+        client = $rolePaths.Client
+        server = $rolePaths.Server
+        worker = $rolePaths.ServerWorker
+    }
 }
 $programs = foreach ($role in $programPaths.Keys) {
     $path = $programPaths[$role]
@@ -115,6 +123,7 @@ $manifest = [ordered]@{
     programs = @($programs)
     files = @($copies)
 }
+if ($trialRoute) { $manifest.Add('trial', (Get-LiveTrialStageFields $trialRoute)) }
 $manifestName = 'stage.json'
 [IO.File]::WriteAllText((Join-Path $pending $manifestName), ($manifest | ConvertTo-Json -Depth 5) + "`n")
 [IO.Directory]::Move($pending, $stagePath)

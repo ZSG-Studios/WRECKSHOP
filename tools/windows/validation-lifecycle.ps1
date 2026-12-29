@@ -77,16 +77,25 @@ function Register-SlotLifecycle([string]$OwnerRoot,[string]$Slot,[string]$Job,[l
     Assert-SlotName $Slot
     Assert-SlotName $Job
     $ledger = Get-SlotLifecycleRoot $OwnerRoot
+    # A directory walk can outlast another job's admission timeout.
+    # Refresh observations under admission. Only unreserved outputs with no
+    # other writer through ticket publication may be scanned this way.
+    $observed = @{}
+    $snapshot = @(Read-SlotTickets $ledger)
+    $unknown = @(Get-EngineBuildInventory $OwnerRoot $ledger $snapshot $observed | Where-Object state -CEQ unresolved)
+    if ($unknown.Count) {
+        $detail = @($unknown | ForEach-Object { "$($_.root): $($_.reason)" }) -join '; '
+        throw "Unresolved engine build locations: $detail"
+    }
     $lock = Open-SlotAdmission $ledger
     try {
+        # Re-read under lock so a concurrent allocation cannot spend the
+        # same disk budget or register the same job during the walk.
         $others = @(Read-SlotTickets $ledger)
         if ($others.job -ccontains $Job) { throw 'Resolve the previous slot for this job before another allocation' }
-        # The admission lock covers the canonical union and publication of the new reservation.
-        $builds = @(Get-EngineBuildInventory $OwnerRoot $ledger $others)
-        if (@($builds | Where-Object state -CEQ unresolved).Count -or $builds.Count -ge 4) {
-            $detail = @($builds | ForEach-Object { "$($_.state) $($_.root)" }) -join '; '
-            throw "Engine build capacity held ($($builds.Count)/4): $detail"
-        }
+        # Include newly unreserved roots and changes within existing ones.
+        $stale = @(Get-EngineBuildInventory $OwnerRoot $ledger $others $observed -Recheck | Where-Object state -CEQ unresolved)
+        if ($stale.Count) { throw "Unresolved engine build locations before admission: $($stale.root -join ', ')" }
         $budget = Get-SlotBudget $others $Floor
         Assert-SlotCapacity (Get-SlotFree $ledger) $Peak $budget.floor $budget.reserve
         $ticket=@{slot=$Slot;job=$Job;peak=$Peak;floor=$Floor;phase=$Phase;scopeSha=$ScopeSha}
@@ -111,6 +120,18 @@ function Enter-SlotCommand([string]$OwnerRoot,[string]$Slot) {
         } finally { $admission.Dispose() }
         $lock
     } catch { $lock.Dispose(); throw }
+}
+# Keep the normal filename rules everywhere except the pinned Xmake
+# Visual Studio templates. Richer template names are literal leaf names.
+function Test-SlotPlanFileName($Relative, [string]$XmakeDirectory) {
+    if ($Relative -isnot [string]) { return $false }
+    if ($Relative -cmatch '\A(?:build|tools|cache)/[a-zA-Z0-9_.+@/-]+\z') { return $true }
+    $root = '\Atools/(?<package>xmake/[0-9]+\.[0-9]+\.[0-9]+)/xmake/scripts/vsxmake/vsproj/templates/'
+    $group = '(?<group>csproj|sln|vcxproj(?:\.filters)?)/'
+    $leaf = '(?<name>#target#\.(?:csproj|vcxproj(?:\.filters)?)|[A-Za-z][A-Za-z0-9.]*\([a-z_]+(?:,[a-z_]+)*\))\z'
+    if ($Relative -cnotmatch ($root + $group + $leaf)) { return $false }
+    if ($Matches.name.StartsWith('#') -and $Matches.name -cne "#target#.$($Matches.group)") { return $false }
+    return $Matches.package -ceq $XmakeDirectory
 }
 function Complete-SlotLifecycle([string]$OwnerRoot,[string]$Slot,[string]$PlanSha) {
     Assert-SlotName $Slot
@@ -149,8 +170,12 @@ function Complete-SlotLifecycle([string]$OwnerRoot,[string]$Slot,[string]$PlanSh
             if ($prior.planSha -cne $PlanSha) { throw 'Interrupted teardown requires its exact approved plan' }
         }
         $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        $xmakeDirectory = $null
+        if ($plan.files.path -clike 'tools/xmake/*/xmake/scripts/vsxmake/vsproj/templates/*') {
+            $xmakeDirectory = (Import-PowerShellDataFile -LiteralPath "$PSScriptRoot/packages.psd1").xmake.Directory
+        }
         $todo = foreach ($row in $plan.files) {
-            if ($row.path -cnotmatch '\A(?:build|tools|cache)/[a-zA-Z0-9_.+@/-]+\z' -or
+            if (!(Test-SlotPlanFileName $row.path $xmakeDirectory) -or
                 ($row.path -split '/' | Where-Object { $_ -eq '' -or $_ -match '[. ]$' -or $_ -match '^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)' }) -or
                 !@($scope.roots | Where-Object { $row.path.StartsWith("$_/",[StringComparison]::OrdinalIgnoreCase) }).Count -or
                 @($scope.retain | Where-Object { $_ -and ($row.path -ieq $_ -or $row.path.StartsWith("$_/",[StringComparison]::OrdinalIgnoreCase)) }).Count -or
@@ -349,38 +374,78 @@ function Repair-SlotLifecycle([string]$OwnerRoot,[string]$Slot,[string]$ScopeSha
     Invoke-SlotFinish $OwnerRoot $Slot
 }
 
-function Get-EngineBuildLocation([string]$OwnerRoot,[string]$Relative) {
+function Get-EngineBuildLocation([string]$OwnerRoot,[string]$Relative,[hashtable]$Observed,[switch]$Recheck) {
     $path=$OwnerRoot
     foreach ($component in $Relative.Split('/')) {
         $path=Join-Path $path $component
         try { $entry=Get-Item -LiteralPath $path -Force -ErrorAction Stop }
-        catch [System.Management.Automation.ItemNotFoundException] { return }
+        catch [System.Management.Automation.ItemNotFoundException] {
+            if ($Recheck -and $Observed.ContainsKey($Relative)) {
+                return [pscustomobject]@{root=$Relative;state='unresolved';reason='build root disappeared'}
+            }
+            return
+        }
         if (!$entry.PSIsContainer -or $entry.LinkType -or ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
             return [pscustomobject]@{root=$Relative;state='unresolved';reason='linked or non-directory component'}
         }
     }
-    # Only the already identified build root is walked, stopping at the first file or unresolved boundary.
-    # Empty directories left by verified file teardown do not consume an engine position.
-    function Find-EnginePayload([string]$Directory,[bool]$Top) {
-        foreach ($item in Get-ChildItem -LiteralPath $Directory -Force) {
-            if ($item.LinkType -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+    if ($Recheck) {
+        if (!$Observed.ContainsKey($Relative)) {
+            return [pscustomobject]@{root=$Relative;state='unresolved';reason='new or released build root'}
+        }
+        # Recheck parents first. A changed directory can contain an entry
+        # absent from the walk. A new hard link need not change its parent.
+        foreach ($node in $Observed[$Relative]) {
+            $created=$node.CreationTimeUtc
+            $written=$node.LastWriteTimeUtc
+            $attributes=$node.Attributes
+            $node.Refresh()
+            if (!$node.Exists -or $node.Attributes -ne $attributes -or
+                $node.CreationTimeUtc -ne $created -or $node.LastWriteTimeUtc -ne $written -or
+                ($node -is [IO.FileInfo] -and $node.LinkType)) {
+                return [pscustomobject]@{root=$Relative;state='unresolved';reason="changed item $($node.Name)"}
+            }
+        }
+        return
+    }
+    # Retained payload is provisional until all siblings and descendants
+    # have been screened. Never descend through a link or top-level xmake.
+    $pending=[Collections.Generic.Stack[IO.DirectoryInfo]]::new()
+    $pending.Push($entry)
+    if ($null -ne $Observed) {
+        $nodes=[Collections.Generic.List[IO.FileSystemInfo]]::new()
+        $nodes.Add($entry)
+        $Observed[$Relative]=$nodes
+    }
+    $retained=$false
+    while ($pending.Count) {
+        $parent=$pending.Pop()
+        foreach ($item in $parent.EnumerateFileSystemInfos()) {
+            if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
                 return [pscustomobject]@{root=$Relative;state='unresolved';reason="linked item $($item.Name)"}
             }
-            if ($Top -and $item.PSIsContainer -and $item.Name -ceq 'xmake') { continue }
-            if (!$item.PSIsContainer) { return [pscustomobject]@{root=$Relative;state='retained';reason='build data exists'} }
-            $found = Find-EnginePayload $item.FullName $false
-            if ($found) { return $found }
+            if ($item -is [IO.DirectoryInfo] -and $parent.FullName -ceq $entry.FullName -and $item.Name -ceq 'xmake') { continue }
+            if ($null -ne $Observed) { $nodes.Add($item) }
+            if ($item -is [IO.FileInfo]) {
+                $item.Refresh()
+                if (!$item.Exists -or $item.LinkType -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                    return [pscustomobject]@{root=$Relative;state='unresolved';reason="linked or changed item $($item.Name)"}
+                }
+                $retained=$true
+            } else {
+                $pending.Push($item)
+            }
         }
     }
-    Find-EnginePayload $path $true
+    if ($retained) { return [pscustomobject]@{root=$Relative;state='retained';reason='build data exists'} }
 }
-function Get-EngineBuildInventory([string]$OwnerRoot,[string]$Ledger,[object[]]$Tickets) {
+function Get-EngineBuildInventory([string]$OwnerRoot,[string]$Ledger,[object[]]$Tickets,[hashtable]$Observed,[switch]$Recheck) {
     $tmp=Join-Path $OwnerRoot '.data/tmp'
     Assert-SlotOrdinary $tmp
     $locations=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     $seen=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     [void]$seen.Add('.data/build')
-    [pscustomobject]@{root='.data/build';state='primary';reason='one shared engine position'}
+    [pscustomobject]@{root='.data/build';state='primary';reason='shared engine output'}
     foreach ($ticket in $Tickets) {
         $output=".data/tmp/validation-$($ticket.slot)/build"
         if ($seen.Add($output)) {
@@ -407,7 +472,7 @@ function Get-EngineBuildInventory([string]$OwnerRoot,[string]$Ledger,[object[]]$
                 [pscustomobject]@{root=$output;state='unresolved';reason='unexpected validation directory name'}
                 continue
             }
-            Get-EngineBuildLocation $OwnerRoot $output
+            Get-EngineBuildLocation $OwnerRoot $output $Observed -Recheck:$Recheck
         }
     }
 }

@@ -154,3 +154,5 @@ foreach ($case in $expected.Keys) {
     $passed++
 }
 "Performance fixture: $passed/$($expected.Count) cases passed."
+
+& "$PSScriptRoot/h11-functional-cases.ps1"

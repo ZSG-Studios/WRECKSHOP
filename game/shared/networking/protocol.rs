@@ -110,6 +110,14 @@ pub(super) enum UpdateRecord {
 }
 
 pub(super) fn register(app: &mut App) {
+    register_with_input::<InputIntent>(app);
+}
+
+pub(super) fn register_with_input<
+    M: Serialize + serde::de::DeserializeOwned + Send + Sync + 'static,
+>(
+    app: &mut App,
+) {
     use NetworkDirection::{ClientToServer, ServerToClient};
     let ordered = || ChannelSettings {
         mode: ChannelMode::OrderedReliable(default()),
@@ -124,8 +132,7 @@ pub(super) fn register(app: &mut App) {
         .add_direction(ClientToServer);
     app.add_channel::<Updates>(ordered())
         .add_direction(ServerToClient);
-    app.register_message::<InputIntent>()
-        .add_direction(ClientToServer);
+    app.register_message::<M>().add_direction(ClientToServer);
     app.register_message::<UpdateRecord>()
         .add_direction(ServerToClient);
     app.register_message::<super::version::Announcement>()

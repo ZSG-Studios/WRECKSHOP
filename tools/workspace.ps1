@@ -120,6 +120,8 @@ if ($null -eq $validationSlot) {
 # The selected-data workflow is deliberately narrower than ordinary ws commands.
 function Assert-ValidationXmakeArguments([string[]] $Arguments) {
     if ($null -eq $validationSlot) { return }
+    if ($Arguments.Count -eq 2 -and $Arguments[0] -ceq '--offline' -and
+        $Arguments[1] -cin @('test-live-variants','test-live-fixtures')) { return }
     $positional = [Collections.Generic.List[string]]::new()
     for ($i = 0; $i -lt $Arguments.Count; $i++) {
         $arg = $Arguments[$i]

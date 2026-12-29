@@ -4,7 +4,7 @@
 . "$PSScriptRoot/consumers-artifacts.ps1"
 
 # Rows the plan and Server's review require. The check holds them, so editing the list alone fails.
-$requiredConsumers = @(1..16 | ForEach-Object { 'C{0:D2}' -f $_ }) + @(1..94 | ForEach-Object { 'D{0:D2}' -f $_ })
+$requiredConsumers = @(1..16 | ForEach-Object { 'C{0:D2}' -f $_ }) + @(1..143 | ForEach-Object { 'D{0:D2}' -f $_ })
 $requiredScenarios = 'identity', 'impairment', 'rejoin'
 $requiredCases = @(1..5 | ForEach-Object { "R4-IDENTITY-0$_" }) + @(1..6 | ForEach-Object { "R4-IMPAIRMENT-0$_" }) +
     @(1..7 | ForEach-Object { "R4-REJOIN-0$_" })
@@ -40,7 +40,7 @@ $requiredChecks = 'artifacts-current', 'exports-built', 'no-build-paths', 'start
 # SHA-256 over the link numbers and every scenario case. Changing one changes it here too.
 $scenarioHash = 'CCF1FCA67B308649EE84C4821F9786C6B6A381C61B5BC2CAE74D7FB610B0E829'
 # SHA-256 over every anchor's What, File and Text. Changing an anchor changes it here too.
-$anchorHash = 'AA4EC498D176249C3D1C51E769B3C64D4AFD41B12E08269B2BEB8F5B1BE59770'
+$anchorHash = '68CD8FE215C6AE869815D61AEC5E26681ADB083D4CDE534DCAEB284AADD2CF75'
 # D-22 retired the JavaScript and TypeScript fixtures and the QuickJS runtime. They stay gone:
 # no file in their folders, and no source names them outside the loader's refusal cases.
 $retiredFolders = 'addons/javascript/', 'addons/typescript/', 'sdk/runtimes/quickjs/'

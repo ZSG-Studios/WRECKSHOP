@@ -2,11 +2,13 @@
 
 [Plan](README.md) · [Editor root](../../editor/README.md) · [Runtime](runtime.md) · [Creator API](creator-api.md) · [SDK tests](sdk-tests.md) · [Diagnostics](diagnostics.md) · [Delivery](packages.md) · [Acceptance](acceptance.md)
 
-**Confirmed in voice mode.** Ship a standalone native Rust editor. GPUI Community Edition owns the desktop application and its interface. Bevy crates own viewport rendering and gameplay input. Use Bevy UI for the running game. Leave SDL3 out. Target Windows and Linux first, then Apple silicon macOS. There is no editor executable yet.
+**Confirmed in voice mode · [D-18](decisions.md).** Build the standalone Rust editor as one Bevy application. Bevy owns the windows, event loop, input, UI layout and rendering. Use [Feathers](../../engine/bevy/crates/bevy_feathers/src/lib.rs) for editor widgets and Bevy cameras for the scene views. The game keeps its own Bevy UI. Leave SDL3 out. Target Windows and Linux first, then Apple silicon macOS. There is no editor executable yet.
 
 ## Authoring and play boundary
 
-**Confirmed in voice mode.** Creators develop for WRECKSHOP. Native Rust owns the GPUI host, Bevy integrations and diagnostic collection. WRECKSHOP exposes selected capabilities as typed operations and diagnostic records. Optional authoring and analysis views use those operations. Bevy types, raw engine state and engine API mirrors stay outside the creator SDK.
+**Confirmed in voice mode.** Creators develop for WRECKSHOP. Native Rust owns the Bevy integrations and diagnostic collection. WRECKSHOP exposes selected capabilities as typed operations and diagnostic records. Optional authoring and analysis views use those operations. Bevy types, raw engine state and engine API mirrors stay outside the creator SDK.
+
+An extension describes a panel, its fields and its actions through the authoring API. The editor builds the widgets, routes events by tool and document handle, and applies edits through the same undoable commands as the stock inspector. A scene tree selects a persistent object ID. The host resolves its current Bevy entity and drops stale selections after deletion or reload. Keep dock layout, widget state, cameras and inspection entities out of saved scenes and exported content.
 
 All creator-written development tools and editor extensions run as Wasm guests, including tools written in C++. They use a distinct editor-only operation set on the common versioned public Wasm C ABI. The authoring host owns tool discovery, local activation, document edits and cleanup. Creator DLLs and direct Bevy links are outside this model. The editor-only operation set is unavailable in player and server contexts.
 
@@ -25,9 +27,9 @@ boundaries. The [team roster](../team.md) defines the roles.
 
 | Planned folder and run subject | Responsibility | First independent test | Lead and partners |
 | --- | --- | --- | --- |
-| `editor/interface/` | GPUI window, docking, menus, scene tree, inspectors, text fields and accessible navigation | Dock, move and restore a panel. A modal takes priority over the viewport and returns focus to the correct field. | Rendering & UI |
+| `editor/interface/` | Bevy UI and Feathers docks, menus, scene tree, inspectors, text fields and accessible navigation | Dock, move and restore a panel. A modal takes priority over the viewport and returns focus to the correct field. | Rendering & UI |
 | `editor/viewport/` | Basic authoring view and native Bevy services for rendering, camera, picking, gizmos and preview data | Resize at different display scales, pick the same object and check pixel coordinates after docking. | Rendering & UI |
-| `editor/input/` | Focus, pointer capture, shortcuts and translation to Bevy input | Hold movement, click a number field, type, switch windows and return. No stuck movement or double action. | Rendering & UI |
+| `editor/input/` | Route Bevy input to the active context and manage focus, pointer capture and shortcuts | Hold movement, click a number field, type, switch windows and return. No stuck movement or double action. | Rendering & UI |
 | `editor/scene/` | Authored scene, selection by stable ID, edit transactions, undo, redo and recovery | Change a transform from both inspector and gizmo. Undo each edit once and reopen the saved result. | Rendering & UI |
 | `editor/assets/` | Source browser, previews, import recipes, dependencies and reimport reports | Reimport a renamed mesh without breaking an overridden material or duplicating its collider. | Rendering & UI, with Tooling & Builds on cook and packaging |
 | Editor tool host | Editor-only Wasm operations, local tool lifecycle and typed access to document and diagnostic services | Enable a selected tool, use its inspector, then disable it during an import and verify cleanup. | Rendering & UI, with Shared on tool contracts |
@@ -57,26 +59,29 @@ The map describes planned workflows. Optional views use the same operations avai
 
 ## First viewport
 
-Use Windows hardware for this phase. Linux follows with CPU-side document, import and input-routing tests that can run headlessly. Qualify the Linux viewport later on actual hardware before release, then the Apple silicon viewport for its required follow-up. Defer all non-Windows graphics testing for now.
+**Current scope · [D-25](decisions.md).** Run all editor checks on Windows x64 only, including headless document, import and input-routing tests. Defer Linux setup and all Linux execution to launch qualification. Repeat the headless checks there and verify the viewport on Linux hardware before launch. Qualify Apple silicon macOS separately for its follow-up.
 
-1. Pin and review [GPUI Community Edition](https://github.com/gpui-ce/gpui-ce) for the editor target. Check toolchain compatibility, platform dependencies, notices and the locked dependency graph. Keep one desktop event loop. Route only the active viewport's events into Bevy input resources.
-2. Prototype an embedded view with a Bevy camera and an off-screen render target, starting from [Bevy's render-to-texture example](../../engine/bevy/examples/3d/render_to_texture.rs). Determine how to present that output in GPUI on each OS. Verify device ownership, formats, color space, synchronization, window scaling, frame pacing and teardown. Do not assume GPUI can import a Bevy texture directly. Record copies and latency. A diagnostic CPU copy is insufficient evidence for production performance.
-3. Use Vulkan for the Bevy viewport on Windows and Linux, Metal on macOS. Identify the desktop compositor separately. Test resizing, docking, minimization, high DPI, moving monitors, device recovery and viewport recreation. Avoid a hidden second application window for normal authoring. In the same view, cycle overlapping hits, adjust the pivot, reparent, undo and restore selection by stable ID after reopen.
-4. Give one owner each keyboard, text, pointer or gamepad action. Mouse capture is explicit and confined to the active view. Release on Escape, focus loss, modal open, stop or view removal. Reset held input, restore the cursor and verify text entry never pans the camera.
+Keep one implementation of scene commands, undo, docking, focus routing and the Wasm authoring contract across platforms. Use Bevy's window and input services first. Isolate any native file picker, clipboard or accessibility integration behind a small adapter in its owning module. Translate native results into shared events at that boundary. Keep OS handles and absolute machine paths out of documents and guest operations.
+
+1. Use the workspace's [pinned Bevy features](../../engine/bevy/Cargo.toml) and register Feathers once in the editor. Check toolchain compatibility, notices and the locked feature graph for each product separately. Keep authoring widgets and plugins out of the shipping client and server. Use one desktop event loop and one Bevy renderer for the editor.
+2. Dock a scene view beside a tree and a property inspector. After UI layout, map the visible content rectangle to physical pixels on the owning window and set the [camera viewport](../../engine/bevy/examples/3d/split_screen.rs). Draw the scene and overlay UI in order without clearing the scene underneath. Use the same rectangle for picking and gizmos. Skip hidden or zero-sized views and reject pointer hits outside the active view. No second engine instance, hidden window or frame transfer between UI frameworks is needed.
+3. Use Vulkan on Windows and Linux, Metal on macOS. Check color space, orientation, synchronization, pacing and teardown. Resize, redock, minimize, change display scale, move between monitors and recreate the view. Verify a known pick target at the center and each edge after every transition. Remove the view and check that its camera and input registrations retire. Reopen it without duplicate draws or actions. Once document commands are available, cycle overlapping hits, adjust the pivot, reparent, undo and restore selection by stable ID after reopen.
+4. Give one owner each keyboard, text, pointer or gamepad action. Route protected controls first, then the top modal, focused widget or tool, then the viewport. Confine explicit mouse capture to the active view. Release on Escape, focus loss, modal open, stop or view removal. Reset held input and restore the cursor. Compose text with an IME, cancel and commit edits, navigate by keyboard and open a context menu while a camera key is held. Text editing must never pan the camera or invoke a scene shortcut.
 5. Load a small scene, edit and save a property, then start play through the standard platform loader. Move a body through the existing Rust guest and movement ABI v2. Qualify focus and input handoff independently of where Play is presented. Enter while a key is held in authoring, open a Play modal, switch focus and stop while a control is held. Route each action once, clear held input and restore a valid authoring focus target. Reopen and compare canonical authored data before and after play. Apply a selected result only as a deliberate undoable command. Then drive a headless server and two preview clients through the same loader with one reproducible test profile.
 
-GPUI Community Edition is the editor UI, with no fallback ([D-18](decisions.md)). The cost and reliability of presenting a Bevy frame inside it are unmeasured on every target. Record the chosen bridge only after actual resize, input, image and timing evidence.
+Reuse the pinned [Bevy inspector](../../engine/bevy/crates/bevy_inspector/src/lib.rs) for local development inspection where appropriate. Check the debug and clipboard features separately. Keep its automatic overlay and shortcuts out of the standard authoring path. The project inspector follows document permissions and undo rules. For Play, use the [shared diagnostic records](diagnostics.md) to identify the selected client, server or worker. Pausing the editor preview must never pause a live server.
 
 Use an empty project as the first editor template. Opening, previewing and exporting it must work on a machine without Sandbox. Offer Sandbox as an optional package template with explicit dependencies. Keep its tool palette and content outside the editor executable.
 
 ### Viewport trial
 
-**EDIT-01** is the planned pass trial for GPUI with a Bevy viewport.
+**EDIT-01** qualifies the native Bevy editor viewport and Feathers interface.
 Rendering & UI leads it at stage 2 after N0 and N0-REG, under the
 `editor/viewport` subject. R3 requires its pass. See [check order and
-owners](delivery.md#qualification-order). It covers steps 1 through 4 above
-with a minimal window, one docked panel, one text field and the viewport.
-Step 5 needs the standard loader and follows separately.
+owners](delivery.md#qualification-order). Exercise steps 1 through 4 with
+a minimal scene, a dock, a tree item, an editable field, a button, a modal
+and the viewport. Use fixed test data for the controls. Document editing
+and the Play session in step 5 follow separately.
 
 Commit the limits, scene, display, hardware and input script to Git before
 the first measurement. The numbers below are proposed starting points that
@@ -85,14 +90,22 @@ hardware at a native 2560 × 1440 viewport.
 
 | Area | Passes when |
 | --- | --- |
-| Build | GPUI and Bevy build and link on the [Windows target](libraries.md#native-integration) chosen by [D-10](decisions.md), with reviewed notices and lock changes. |
+| Build | The editor builds and links against the workspace Bevy pin with Feathers on the [Windows target](libraries.md#native-integration) chosen by [D-10](decisions.md). Review notices, lock changes and separate product graphs. |
 | Image | Format, color, orientation and size match the same scene in a plain Bevy window within a declared tolerance. No upscaling. |
 | Latency | At p95 the viewport adds at most one display refresh over the plain window. |
 | Pacing | In a fixed 60 Hz mode with variable refresh off, at least 99% of changes of the displayed Bevy frame are on time, and the distinct frames shown are at least 99% of the refreshes elapsed. Warm use has no stall over 100 ms. |
 | Copies | Steady presentation makes no full-frame CPU readback and at most one extra GPU copy. |
 | Recovery | 100 cycles of resize, dock, minimize, monitor scale change and viewport recreation show no crash, validation error, leak growth or stale frame. Forced device loss recovers or closes with the document intact. |
 | Input | The scripted focus, capture, modal and text entry sequence has no double action, stuck input or camera motion while typing. |
-| Accessibility | Windows Narrator reads name, role, value and focus for a button, text field, tree item and panel in the GPUI tree. |
+| Accessibility | Windows Narrator reads name, role, value and focus for a button, text field, tree item and panel in the editor accessibility tree. Keyboard navigation remains usable after redocking. |
+
+Compare against a plain Bevy window using the same render settings, scene,
+camera path, visible pixel dimensions and hardware. Include a negative
+control with a deliberately offset picking rectangle. The edge-pick check
+must detect the offset. Separately repeat selection, filtering and docking
+with the 10,000-object [iteration workload](#creator-workflows). Report
+input latency, frame times and selection stability separately from the
+minimal trial. Keep the large-scene run a comparison workload.
 
 A change of the displayed Bevy frame is **on time** when it follows the
 previous one by at most the measured refresh period of the declared mode plus
@@ -103,8 +116,8 @@ screen, observed from outside the editor, never its present calls. Record the
 mode, the measured period and the variable refresh setting.
 
 Every row must pass. A missing measurement leaves the trial open. After a
-failure keep the limits as declared, record each bridge tried and the rows it
-failed, fix the cause and rerun until it passes. Keep the record in
+failure keep the limits as declared, record the failing rows and affected
+Bevy systems, fix the cause and rerun until it passes. Keep the record in
 `plan/results/EDIT-01.md`, reviewed by someone who did not run the trial.
 This trial gives no Linux or macOS verdict.
 
@@ -150,7 +163,7 @@ protected and peer state, and a successful valid control afterward. Repeat
 with a content-only package in preview and packaged play. Record each path's
 own evidence; successful parsing alone leaves authorization unverified.
 
-**Pass condition.** Move and rename the mesh in Blender, export again, change one texture and remove a referenced marker. Show the minimal changed set and the broken reference. Fix the marker, keep local overrides, reopen, undo, build twice and compare manifests. Load the cooked gate graphically on Windows hardware. Follow with Linux CPU import, cook and headless simulation without a renderer. Keep Linux viewport checks pending until real hardware qualification before launch. Repeat on Apple silicon for its follow-up. Native `.blend`, direct FBX and arbitrary Blender node graph conversion require separate evidence and follow the first pipeline.
+**Pass condition.** Move and rename the mesh in Blender, export again, change one texture and remove a referenced marker. Show the minimal changed set and the broken reference. Fix the marker, keep local overrides, reopen, undo, build twice and compare manifests. Move the project to another root and verify the editor and CLI still resolve the same asset IDs and relative references. On Windows x64, run import, cook and headless simulation without a renderer, then load the cooked gate graphically on hardware. Repeat these checks during Linux launch qualification and the Apple silicon follow-up. Native `.blend`, direct FBX and arbitrary Blender node graph conversion require separate evidence and follow the first pipeline.
 
 **Required attributes and deformation.** Inventory required extensions and vertex attributes by primitive. Include positions, normals, tangents, UV and color sets where consumed, joint indices and weights, bind poses, named morph targets and their animation channels. Compare the source, normalized data and target cook. Animate a skinned mesh with a named morph target and compare its deformed pose in the editor and installed client. Drop that required target from an otherwise usable cook. Identify the mesh, target and failing stage, retain the last usable revision and block publication of the failed candidate. Restore the target and verify the next cook and preview agree.
 
@@ -231,7 +244,7 @@ See [S0–S6](acceptance.md#graphics) for release evidence. The movement ABI has
 
 ## Creator workflows
 
-The first viewport proves the window and simulation boundary. The release editor must also complete these workflows from a clean installation. Use the [SDK exercises](acceptance.md#creator-exercises) as small, independent projects. Exercise every language through the real guest path.
+The first viewport proves rendering and input routing. Step 5 verifies Play isolation. The release editor must also complete these workflows from a clean installation. Use the [SDK exercises](acceptance.md#creator-exercises) as small, independent projects. Exercise every language through the real guest path.
 
 | Creator action | Result to verify |
 | --- | --- |
@@ -259,7 +272,7 @@ the public editor operations. Each case below is checked under S3.
 
 1. **Create** from the shipped editor tool template in a clean SDK installation. Add a command, dockable panel, inspector, viewport gizmo and import action. Add assertions inside the guest for the returned edit outcome, undo result and diagnostic identity. Build the Wasm artifact only on the author's action and keep the discovery manifest inert.
 2. **Install** the same Wasm tool from a folder and then an archive on a second supported desktop. Show publisher, tool identity, ABI version, requested scope, license, dependencies and exact contents. Distinguish missing, disabled, incompatible, changed and blocked. Reject ambiguous paths, conflicting names and install hooks. A copied setting, signature, repository clone or collection subscription never grants permission.
-3. **Enable** by explicit local selection and activation of the exact project, tool and dependency set. Use the gizmo to edit a nested instance, undo, then make a different edit and save. Import and reimport an asset and verify that a local override and the edited scene survive. Start Play through the standard loader. In the tool's panel, follow a recorded slow sample to the matching addon instance, operation and source when available. Require the in-guest assertions to pass. Independently observe the visible edit, undo, asset and trace in GPUI, and compare with the live session and headless server observations. Verify unchanged stock gameplay operations and imports.
+3. **Enable** by explicit local selection and activation of the exact project, tool and dependency set. Use the gizmo to edit a nested instance, undo, then make a different edit and save. Import and reimport an asset and verify that a local override and the edited scene survive. Start Play through the standard loader. In the tool's panel, follow a recorded slow sample to the matching addon instance, operation and source when available. Require the in-guest assertions to pass. Independently observe the visible edit, undo, asset and trace in the editor, and compare with the live session and headless server observations. Verify unchanged stock gameplay operations and imports.
 4. **Disable** while a task is pending. Stop callbacks, retire tool handles, panels and outstanding requests, and preserve unsaved work and undo history. Verify disabled startup and safe mode. Reenable with saved settings and fresh handles and confirm one callback per action. Test revoked activation, a missing dependency and an incompatible tool ABI. On a second stock installation with no tool installed, open and edit the standard output, recook, export and play. Compare identical saved inputs in preview, client, standalone, listen and dedicated play. Verify editor operations are unavailable in gameplay contexts and editor tool packages are absent from clean and incremental exports, upgrades and joins. Record tool lifecycle and guest assertions separately from authoring and runtime observations. Exercise a representative bundled first-party tool through the same operations, including disable and reenable, and check that its output has the same stock workflow.
 
 **Git exercise.** Use two workstations and verify local edits while offline. Open an untrusted clone without even an automatic status command. Use the approved Git integration and ordinary OS credential storage. Show changed IDs and fields, excluded caches, personal settings, staged state, divergence and unavailable Git, LFS or locking support. Review the effect of branch, discard, merge and restore operations on unsaved files. Preserve a recovery point. Merge different fields, resolve an ambiguous move, recover a discarded binary, cancel a dirty switch and interrupt a remote operation. No automatic force push, destructive rewrite or silent data conversion. External actions have their own confirmation and recovery outside document undo.
@@ -271,7 +284,7 @@ the public editor operations. Each case below is checked under S3.
 - Trigger the same action from a nearby prompt, the moving panel and a menu. Compare the confirmed result and count one dispatch per invocation. Dismiss a modal or remove the target and verify one remaining input context.
 - Multi-edit in the Inspector, compose localized text, move between displays, dock, undock, undo and redo. Preserve pending edits, selection, scale, shortcuts and layout. Provide dock and move commands where dragging is unavailable.
 
-For both UI systems inspect the live accessibility tree with narration enabled. Compare labels, values, focus and state changes with the visible view. Test missing or failed accessibility support, predictable keyboard and controller order, nested modal return, contrast, cues independent of color, reduced motion, RTL, mixed scripts, plurals, IME, grapheme selection, justified text, soft hyphens, clipboard restrictions and missing glyphs. Confirm protected prompts stay reachable.
+For the game and editor independently, inspect the live accessibility tree with narration enabled. Compare labels, values, focus and state changes with the visible view. Test missing or failed accessibility support, predictable keyboard and controller order, nested modal return, contrast, cues independent of color, reduced motion, RTL, mixed scripts, plurals, IME, grapheme selection, justified text, soft hyphens, clipboard restrictions and missing glyphs. Confirm protected prompts stay reachable.
 
 **Iteration trials.** Time clean setup to first movement and warm source save to first observed change. Separate compiler acquisition, build, admission and preview. Compare a handler edit, a schema edit and a failed reload. Try 50 components, a theme switch, 5,000 assets, 10,000 scene objects and reimport during editing. Record first usable frame, stalls, lost focus, unfinished undo and any error without a remedy. These are comparison workloads.
 
@@ -327,10 +340,10 @@ errors and recovery actions in the launcher and the standalone menu. Test
 the same result with controller focus where supported. Capture actual
 narration on each target.
 
-On Linux, qualify the [Unix AccessKit backend](../../engine/bevy/crates/bevy_winit/Cargo.toml#L16)
-for the game. Inspect the resolved `accesskit_unix` feature and test the
+During Linux launch qualification, verify the [Unix AccessKit backend](../../engine/bevy/crates/bevy_winit/Cargo.toml#L16)
+for the game and editor separately. Inspect the resolved `accesskit_unix` feature and test the
 installed accessibility service. Its [workspace feature list](../../Cargo.toml)
-does not explicitly request it. Test GPUI's editor tree independently.
+does not explicitly request it. Record each product's accessibility tree independently.
 A visible label, TTS playback or an accessibility dependency alone cannot
 satisfy this check.
 
@@ -356,7 +369,7 @@ Start from [Bevy's WESL source and compilation route](libraries.md#shader-source
    policy and validate again. For every family test boundary features,
    rejected capabilities, specialized and optimized variants and
    wrong-validator cache entries.
-5. **Compare.** Use the same pinned WESL and assets in clean offline and incremental editor and CLI cooks. Change one shared import and compare invalidated entries, manifests and source-linked errors. Give parser tests, CPU cache concurrency, Linux race instrumentation and physical GPU results distinct verdicts. Perform the Linux CPU cases without requiring Vulkan. Retain separate device checks for every graphical target.
+5. **Compare.** Use the same pinned WESL and assets in clean offline and incremental editor and CLI cooks. Change one shared import and compare invalidated entries, manifests and source-linked errors. Give parser tests, CPU cache concurrency, Linux race instrumentation and physical GPU results distinct verdicts. Defer Linux CPU and race checks to Linux qualification, where they run without Vulkan. Retain separate device checks for every graphical target.
 
 **Source envelope.** Planned rules for shader assets:
 

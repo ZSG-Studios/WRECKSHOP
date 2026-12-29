@@ -85,7 +85,7 @@ function Confirm-LiveProtocolEvidence {
     $stdout = @{}
     $registry = @{}
     foreach ($role in 'Host','A','Incompatible','B') {
-        $stdout[$role] = [IO.File]::ReadAllLines((Join-Path $Context.paths.logs $records[$role].log))
+        $stdout[$role] = @(Get-Content -LiteralPath (Join-Path $Context.paths.logs $records[$role].log) -ErrorAction Stop)
         $projectLines = @($stdout[$role] | Where-Object { $_.StartsWith('movement_project ', [StringComparison]::Ordinal) })
         $protocolLines = @($stdout[$role] | Where-Object { $_.StartsWith('movement_protocol ', [StringComparison]::Ordinal) })
         $schema = if ($role -ceq 'Incompatible') { 2 } else { 1 }
@@ -165,6 +165,20 @@ function Confirm-LiveProtocolEvidence {
     }
     if ($footer.lastTick -ne $lastTick -or $rows[-2].kind -cne 'hostStop' -or $rows[-2].tick -ne $lastTick) {
         throw 'Missing final host stop in protocol capture'
+    }
+
+    $nativeRefusals = @($rows | Where-Object kind -CEQ 'protocolRefused')
+    if ($nativeRefusals.Count -ne 1) { throw 'Missing or duplicate native protocol refusal observation' }
+    $nativeRefusal = $nativeRefusals[0]
+    if (($nativeRefusal.sequence -isnot [int] -and $nativeRefusal.sequence -isnot [long]) -or
+        ($nativeRefusal.tick -isnot [int] -and $nativeRefusal.tick -isnot [long]) -or
+        $nativeRefusal.sequence -ne $Refusal.sequence -or $nativeRefusal.tick -ne $Refusal.tick -or
+        $nativeRefusal.reason -cne $Refusal.reason -or $nativeRefusal.evidenceId -cne $Refusal.evidenceId) {
+        throw 'Native protocol refusal does not match the public receipt'
+    }
+    if ($nativeRefusal.expectedProjectSha256 -cne $CompatibleSha256.ToUpperInvariant() -or
+        $nativeRefusal.observedProjectSha256 -cne $IncompatibleSha256.ToUpperInvariant()) {
+        throw 'Native protocol refusal project identities differ from the schema pins'
     }
 
     $admissionA = @($admitted | Where-Object epoch -EQ $before.epoch)

@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('setup','doctor','list','build','build-client','build-server','build-incompatible-client','play-client','play-server','role-graph','live-normalize','test','addons','check','check-addon','website','layout','consumers','consumers-built','target','abi','world','startup','stale')]
+    [ValidateSet('setup','doctor','list','build','build-client','build-server','build-incompatible-client','build-trial-client','build-trial-server','build-trial-incompatible-client','play-client','play-server','role-graph','live-normalize','live-rejoin-review','test','test-server','addons','check','check-addon','website','layout','consumers','consumers-built','target','abi','world','startup','stale')]
     [string] $Command = 'list',
     [Parameter(Position = 1)]
     [string] $Addon,
@@ -22,7 +22,11 @@ param(
     [ValidateNotNullOrWhiteSpace()][string] $ValidationDirectory,
     [ValidateNotNullOrWhiteSpace()][string] $LogDirectory,
     [ValidateNotNullOrWhiteSpace()][string] $InterruptionReceiptFile,
-    [ValidateNotNullOrWhiteSpace()][string] $PeerExpiryReceiptFile
+    [ValidateNotNullOrWhiteSpace()][string] $PeerExpiryReceiptFile,
+    [ValidateNotNullOrWhiteSpace()][string] $FullDisplayReviewInput,
+    [ValidatePattern('(?-i:\A[0-9a-fA-F]{64}\z)')][string] $FullDisplayReviewInputSha256,
+    [ValidateNotNullOrWhiteSpace()][string] $ReviewInput,
+    [ValidatePattern('(?-i:\A[0-9a-fA-F]{64}\z)')][string] $ReviewInputSha256
 )
 
 $ErrorActionPreference = 'Stop'
@@ -30,13 +34,149 @@ $roleOptionCount = 0
 foreach ($name in 'ServerAddress', 'ConnectionFile', 'Bind', 'SessionDir') {
     if ($PSBoundParameters.ContainsKey($name)) { $roleOptionCount++ }
 }
+if ($Command -ceq 'live-rejoin-review') {
+    if (!$Offline -or $Addon -cnotin 'crash-rejoin-inside-timeout','concurrent-same-player' -or
+        !$ReviewInput -or !$ReviewInputSha256 -or
+        $null -ne [Environment]::GetEnvironmentVariable('WRECKSHOP_VALIDATION_SLOT', 'Process') -or
+        @($PSBoundParameters.Keys | Where-Object {
+            $_ -notin 'Command','Addon','Offline','ReviewInput','ReviewInputSha256'
+        }).Count) {
+        throw 'Use live-rejoin-review <proof-id> -Offline -ReviewInput <file> -ReviewInputSha256 <sha256> in the primary workspace.'
+    }
+    $inputPath = (Resolve-Path -LiteralPath $ReviewInput).ProviderPath
+    $bytes = [IO.File]::ReadAllBytes($inputPath)
+    if ([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)) -cne $ReviewInputSha256.ToUpperInvariant()) {
+        throw 'Closed rejoin review input SHA-256 does not match the reviewer pin.'
+    }
+    $review = [Text.UTF8Encoding]::new($false, $true).GetString($bytes) | ConvertFrom-Json -AsHashtable
+    if ($review -isnot [Collections.IDictionary] -or $review.Count -ne 3 -or
+        'ProofId' -cnotin $review.Keys -or 'Paths' -cnotin $review.Keys -or 'Reviewed' -cnotin $review.Keys -or
+        $review.ProofId -isnot [string] -or $review.ProofId -cne $Addon -or
+        $review.Paths -isnot [Collections.IDictionary] -or !$review.Paths.Count -or
+        $review.Reviewed -isnot [Collections.IDictionary] -or !$review.Reviewed.Count) {
+        throw 'Expected the selected ProofId and explicit nonempty Paths and Reviewed objects.'
+    }
+    $runId = [DateTime]::UtcNow.ToString('yyyy-MM-dd_HH-mm-ss') + '-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
+    $reviewDirectory = Join-Path $PSScriptRoot "../.data/validation/multiplayer/rejoin-review/$Addon/$runId"
+    . "$PSScriptRoot/live/scenarios/rejoin-review.ps1"
+    Invoke-LiveRejoinReview -ProofId $Addon -Paths $review.Paths -Reviewed $review.Reviewed -ReviewDirectory $reviewDirectory |
+        ConvertTo-Json -Depth 32 -WarningAction Stop
+    return
+}
+if ($Command -cne 'live-normalize' -and ($ReviewInput -or $ReviewInputSha256)) { throw 'Review inputs require live-rejoin-review or live-normalize.' }
+function Assert-FullDisplayNormalizationRoute(
+    [string] $ReviewInput, [string] $ReviewInputSha256,
+    [Collections.IDictionary] $Launcher, [Collections.IDictionary] $Receipt, [Collections.IDictionary] $Plan
+) {
+    if ([bool]$ReviewInput -ne [bool]$ReviewInputSha256) {
+        throw 'Supply both the independently reviewed Full display input and its external SHA-256.'
+    }
+    if (!$ReviewInput) {
+        if ($Plan.Contains('FullDisplay') -or $Plan.Contains('D29Exercise') -or $Launcher.Contains('d29StartupBinding')) {
+            throw 'Missing independently reviewed closed Full display intake'
+        }
+        return
+    }
+    if ($Launcher.mode -cne 'Full' -or $Receipt.mode -cne 'Full' -or !$Plan.Contains('FullDisplay') -or
+        $Launcher.Contains('trialHandoff') -or $Receipt.Contains('trialHandoff')) {
+        throw 'Full display review input requires an ordinary annotated Full collection.'
+    }
+}
+
+function ConvertTo-FullDisplayNormalizationReview(
+    [byte[]] $ReviewBytes, [string] $ReviewSha256, [byte[]] $PlanBytes, [Collections.IDictionary] $Launcher
+) {
+    $digest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($ReviewBytes))
+    if ($digest -cne $ReviewSha256.ToUpperInvariant()) { throw 'Full display review input SHA-256 differs from the independent pin.' }
+    $envelope = [Text.UTF8Encoding]::new($false, $true).GetString($ReviewBytes) | ConvertFrom-Json -AsHashtable
+    if ($envelope -isnot [Collections.IDictionary] -or $envelope.Count -ne 2 -or
+        'Plan' -cnotin $envelope.Keys -or 'Application' -cnotin $envelope.Keys) {
+        throw 'Expected independently reviewed Full Plan and Application components.'
+    }
+    $application = $envelope.Application
+    $applicationKeys = 'Request','RequestSha256','ScenarioSha256','AuthorityHeader','Event'
+    if ($application -isnot [Collections.IDictionary] -or $application.Count -ne $applicationKeys.Count -or
+        @($applicationKeys | Where-Object { $_ -cnotin $application.Keys }).Count -or
+        $application.Request -isnot [Collections.IDictionary] -or !$application.Request.Count -or
+        $application.AuthorityHeader -isnot [Collections.IDictionary] -or !$application.AuthorityHeader.Count -or
+        $application.Event -isnot [Collections.IDictionary] -or !$application.Event.Count -or
+        $application.RequestSha256 -isnot [string] -or $application.RequestSha256 -cnotmatch '\A[0-9a-fA-F]{64}\z' -or
+        $application.ScenarioSha256 -isnot [string] -or $application.ScenarioSha256 -cnotmatch '\A[0-9a-fA-F]{64}\z') {
+        throw 'Missing independently reviewed Full Application request, digests, original authority header or event.'
+    }
+    $reviewInput = $envelope.Plan
+    $plan = [Text.UTF8Encoding]::new($false, $true).GetString($PlanBytes) | ConvertFrom-Json -AsHashtable
+    if ($plan -isnot [Collections.IDictionary]) { throw 'Expected a materialized Full display plan.' }
+    $requiredKeys = 'PlanSha256','OriginalPlan','Expected','AnchorSourceTick','AnchorLeadTicks'
+    $split = $plan.Contains('D29Exercise')
+    if ($split) { $requiredKeys += 'ControlExercise' }
+    if ($reviewInput -isnot [Collections.IDictionary] -or $reviewInput.Count -ne $requiredKeys.Count -or
+        @($requiredKeys | Where-Object { $_ -cnotin $reviewInput.Keys }).Count -or
+        $reviewInput.PlanSha256 -isnot [string] -or $reviewInput.PlanSha256 -cnotmatch '\A[0-9A-F]{64}\z' -or
+        $reviewInput.OriginalPlan -isnot [hashtable] -or $reviewInput.OriginalPlan.ContainsKey('FullDisplay') -or
+        $reviewInput.Expected -isnot [hashtable] -or $reviewInput.Expected.Scope -cne 'windows-live') {
+        throw 'Expected independently reviewed Full plan and checkpoint inputs.'
+    }
+    if ($split) {
+        if ($plan.D29Exercise -isnot [string] -or $plan.D29Exercise -cne 'FullDisplay' -or
+            $reviewInput.ControlExercise -isnot [string] -or $reviewInput.ControlExercise -cne 'FullDisplay' -or
+            $reviewInput.OriginalPlan.ContainsKey('D29Exercise')) {
+            throw 'Expected an independently reviewed FullDisplay exercise and its unsplit original plan.'
+        }
+        # These launcher bindings tie the reviewed input to the original startup and closure.
+        # The trace reader still verifies the independent application against the actual journal.
+        $startup = $Launcher.d29StartupBinding
+        $closed = $Launcher.fullDisplayApplication
+        $hostRecords = @($Launcher.processes | Where-Object role -CEQ 'Host')
+        if ($startup -isnot [Collections.IDictionary] -or
+            $startup.Case -isnot [string] -or $startup.Case -cne 'FullDisplay' -or
+            $startup.NativeCaseExpected -isnot [string] -or $startup.NativeCaseExpected -cne 'D29Display' -or
+            $startup.ClaimsOnly -isnot [bool] -or !$startup.ClaimsOnly -or
+            $startup.Run -isnot [long] -or $startup.Session -isnot [long] -or
+            $startup.HostProcess -isnot [long] -or $startup.HostProcess -le 0 -or
+            $startup.Run -ne $Launcher.sessionId -or $startup.Session -ne $Launcher.sessionId -or
+            $hostRecords.Count -ne 1 -or $startup.HostProcess -ne $hostRecords[0].identity -or
+            $closed -isnot [Collections.IDictionary] -or $closed.Count -ne $applicationKeys.Count -or
+            @($applicationKeys | Where-Object { $_ -cnotin $closed.Keys }).Count -or
+            $closed.ScenarioSha256 -isnot [string] -or $closed.RequestSha256 -isnot [string] -or
+            $startup.ScenarioSha256 -isnot [string] -or
+            $closed.ScenarioSha256 -ine $application.ScenarioSha256 -or
+            $startup.ScenarioSha256 -ine $application.ScenarioSha256 -or
+            $closed.RequestSha256 -ine $application.RequestSha256) {
+            throw 'FullDisplay review does not match the original startup and closed application.'
+        }
+    } elseif ($Launcher.Contains('d29StartupBinding') -or $reviewInput.OriginalPlan.ContainsKey('D29Exercise')) {
+        throw 'Legacy Full display review cannot carry a split exercise binding.'
+    }
+    if ($reviewInput.OriginalPlan.AnchorTick -isnot [long] -or $reviewInput.AnchorSourceTick -isnot [long] -or
+        $reviewInput.AnchorLeadTicks -isnot [long] -or $reviewInput.OriginalPlan.AnchorTick -ne $Launcher.anchorTick -or
+        $reviewInput.AnchorSourceTick -ne $Launcher.anchorSourceTick -or $reviewInput.AnchorLeadTicks -ne $Launcher.anchorLeadTicks) {
+        throw 'Closed launcher anchor differs from the independent Full review.'
+    }
+    if ($reviewInput.PlanSha256 -cne [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($PlanBytes))) {
+        throw 'Materialized Full plan bytes differ from the independent plan pin.'
+    }
+    $fullDisplayReview = @{
+        PlanBytes = $PlanBytes; PlanSha256 = $reviewInput.PlanSha256; OriginalPlan = $reviewInput.OriginalPlan
+        Application = $application
+    }
+    if ($split) { $fullDisplayReview.ControlExercise = $reviewInput.ControlExercise }
+    @{
+        Expected = $reviewInput.Expected
+        FullDisplayReview = $fullDisplayReview
+    }
+}
+
+if ($Command -ne 'live-normalize' -and ($FullDisplayReviewInput -or $FullDisplayReviewInputSha256)) {
+    throw 'Full display review inputs require live-normalize.'
+}
 if ($Command -eq 'live-normalize') {
     if ($null -ne [Environment]::GetEnvironmentVariable('WRECKSHOP_VALIDATION_SLOT', 'Process')) {
         throw 'live-normalize requires the primary workspace.'
     }
     if (!$ValidationDirectory -or !$LogDirectory -or
         @($PSBoundParameters.Keys | Where-Object {
-            $_ -notin 'Command','ValidationDirectory','LogDirectory','InterruptionReceiptFile','PeerExpiryReceiptFile'
+            $_ -notin 'Command','ValidationDirectory','LogDirectory','InterruptionReceiptFile','PeerExpiryReceiptFile','FullDisplayReviewInput','FullDisplayReviewInputSha256','ReviewInput','ReviewInputSha256'
         }).Count) {
         throw 'Use live-normalize -ValidationDirectory <directory> -LogDirectory <directory> with optional independent receipt files.'
     }
@@ -49,13 +189,46 @@ if ($Command -eq 'live-normalize') {
         Expected = Import-PowerShellDataFile -LiteralPath "$PSScriptRoot/tests/multiplayer/expected.psd1"
         LogDirectory = $LogDirectory
     }
-    foreach ($name in $validationInputs.Keys) {
+    foreach ($name in 'Launcher','Receipt') {
         $traceInputs[$name] = Get-Content -LiteralPath $validationInputs[$name] -Raw | ConvertFrom-Json -AsHashtable
     }
+    if ($FullDisplayReviewInput -or $ReviewInput) {
+        $planFile = (Resolve-Path -LiteralPath $validationInputs.Plan).ProviderPath
+        $planBytes = [IO.File]::ReadAllBytes($planFile)
+        $traceInputs.Plan = [Text.UTF8Encoding]::new($false, $true).GetString($planBytes) | ConvertFrom-Json -AsHashtable
+        $planDigest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($planBytes))
+    } else {
+        $traceInputs.Plan = Get-Content -LiteralPath $validationInputs.Plan -Raw | ConvertFrom-Json -AsHashtable
+        $planDigest = (Get-FileHash -LiteralPath $validationInputs.Plan).Hash
+    }
     if ($traceInputs.Receipt.launcherSha256 -cne (Get-FileHash -LiteralPath $validationInputs.Launcher).Hash -or
-        $traceInputs.Launcher.materializedPlanSha256 -cne (Get-FileHash -LiteralPath $validationInputs.Plan).Hash -or
+        $traceInputs.Launcher.materializedPlanSha256 -cne $planDigest -or
         $traceInputs.Receipt.materializedPlanSha256 -cne $traceInputs.Launcher.materializedPlanSha256) {
         throw 'Launcher and materialized plan must match the completed collection receipt.'
+    }
+    if ($ReviewInput -or $ReviewInputSha256) {
+        if (!$ReviewInput -or !$ReviewInputSha256 -or $FullDisplayReviewInput -or $FullDisplayReviewInputSha256 -or
+            $InterruptionReceiptFile -or $PeerExpiryReceiptFile -or $traceInputs.Plan.D29Exercise -cne 'AddonDenial') {
+            throw 'Independent AddonDenial review requires its original selected intake only.'
+        }
+        $reviewBytes = [IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $ReviewInput).ProviderPath)
+        if ([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($reviewBytes)) -cne $ReviewInputSha256.ToUpperInvariant()) {
+            throw 'AddonDenial review bytes differ from the independent pin.'
+        }
+        $review = [Text.UTF8Encoding]::new($false, $true).GetString($reviewBytes) | ConvertFrom-Json -AsHashtable
+        . "$PSScriptRoot/live/trace.ps1"
+        . "$PSScriptRoot/live/session/viewer-display.ps1"
+        . "$PSScriptRoot/live/session/full-display-review.ps1"
+        Confirm-LiveAddonDenialEvidence $traceInputs.Launcher $traceInputs.Receipt $traceInputs.Plan $planDigest $review $LogDirectory |
+            ConvertTo-Json -Depth 32 -WarningAction Stop
+        return
+    }
+    Assert-FullDisplayNormalizationRoute $FullDisplayReviewInput $FullDisplayReviewInputSha256 $traceInputs.Launcher $traceInputs.Receipt $traceInputs.Plan
+    if ($FullDisplayReviewInput) {
+        $reviewFile = (Resolve-Path -LiteralPath $FullDisplayReviewInput).ProviderPath
+        $prepared = ConvertTo-FullDisplayNormalizationReview ([IO.File]::ReadAllBytes($reviewFile)) $FullDisplayReviewInputSha256 $planBytes $traceInputs.Launcher
+        $traceInputs.Expected = $prepared.Expected
+        $traceInputs.FullDisplayReview = $prepared.FullDisplayReview
     }
     if ($InterruptionReceiptFile) {
         $traceInputs.InterruptionReceipt = Get-Content -LiteralPath $InterruptionReceiptFile -Raw | ConvertFrom-Json -AsHashtable
@@ -70,7 +243,53 @@ if ($Command -eq 'live-normalize') {
 if ($ValidationDirectory -or $LogDirectory -or $InterruptionReceiptFile -or $PeerExpiryReceiptFile) {
     throw 'Live trace inputs require live-normalize.'
 }
-if ($Command -in 'build-client','build-server','build-incompatible-client','play-client','play-server','role-graph') {
+function Invoke-GameplayTrialRoleBuild(
+    [ValidateSet('client','server','incompatible-client')][string] $Role,
+    [switch] $Offline
+) {
+    $ordinary = Get-LiveRolePaths
+    $trialRoot = Join-Path $ordinary.BuildRoot 'live/gameplay-trial'
+    $target = Join-Path $trialRoot "targets/$Role"
+    $features = switch ($Role) {
+        client { 'client,gameplay-trial' }
+        server { 'server,gameplay-trial' }
+        'incompatible-client' { 'test-incompatible-client,gameplay-trial' }
+    }
+    $destination = switch ($Role) {
+        client { Join-Path $trialRoot 'client/wreckshop.exe' }
+        server { Join-Path $trialRoot 'server/wreckshop.exe' }
+        'incompatible-client' { Join-Path $trialRoot 'client/wreckshop-client-incompatible.exe' }
+    }
+    $flags = @('build', '--locked', '--profile', 'dev', '-p', 'wreckshop', '--bin', 'wreckshop',
+        '--no-default-features', '--features', $features, '--target-dir', $target)
+    if ($Offline) { $flags += '--offline' }
+
+    Invoke-InWorkspace {
+        Assert-LiveRoleTarget
+        if ($Role -eq 'server' -and !(Test-Path -LiteralPath $ordinary.ServerWorker -PathType Leaf)) {
+            throw 'Build the ordinary server and verify its compatible published worker before the trial build.'
+        }
+        $previousBuildDir = [Environment]::GetEnvironmentVariable('CARGO_BUILD_BUILD_DIR', 'Process')
+        try {
+            $env:CARGO_BUILD_BUILD_DIR = $ordinary.BuildRoot
+            Invoke-Cargo "$rust/bin/cargo.exe" $flags
+            if ($LASTEXITCODE) { throw "Gameplay trial $Role build exited $LASTEXITCODE." }
+        } finally {
+            [Environment]::SetEnvironmentVariable('CARGO_BUILD_BUILD_DIR', ($previousBuildDir ?? [NullString]::Value), 'Process')
+        }
+        $program = Join-Path $target 'debug/wreckshop.exe'
+        if ($Role -eq 'server') {
+            if (!(Test-Path -LiteralPath $program -PathType Leaf)) { throw "Cargo did not produce $program." }
+            $worker = Join-Path $trialRoot 'server/wreckshop-worker.exe'
+            Publish-LiveProgram $ordinary.ServerWorker $worker
+            Get-FileHash -LiteralPath $worker
+        }
+        Publish-LiveProgram $program $destination
+        Get-FileHash -LiteralPath $destination
+    }
+}
+
+if ($Command -in 'build-client','build-server','build-incompatible-client','build-trial-client','build-trial-server','build-trial-incompatible-client','play-client','play-server','role-graph') {
     if ($null -ne [Environment]::GetEnvironmentVariable('WRECKSHOP_VALIDATION_SLOT', 'Process')) {
         throw 'Live role commands require the primary workspace build.'
     }
@@ -93,6 +312,11 @@ if ($Command -in 'build-client','build-server','build-incompatible-client','play
     Assert-ValidationMain
     . "$PSScriptRoot/windows/toolchain.ps1"
     . "$PSScriptRoot/live/roles.ps1"
+    if ($Command -in 'build-trial-client','build-trial-server','build-trial-incompatible-client') {
+        $trialRole = $Command.ToLowerInvariant().Substring('build-trial-'.Length)
+        Invoke-GameplayTrialRoleBuild -Role $trialRole -Offline:$Offline
+        return
+    }
     if ($Command -eq 'build-incompatible-client') {
         Invoke-IncompatibleLiveClientBuild
         return
@@ -142,7 +366,118 @@ if ($RunLabel) { $launcherInvocation += @('-RunLabel', $RunLabel) }
 . "$PSScriptRoot/discovery.ps1"
 $inventory = Get-Inventory
 $addonPackages = @($inventory.Packages | Where-Object State -eq 'current')
-if ($Command -eq 'check-addon') {
+$serverCases = @()
+$focusedServer = $false
+if ($Command -eq 'test-server') {
+    if (!$IsWindows -or $null -ne [Environment]::GetEnvironmentVariable('WRECKSHOP_VALIDATION_SLOT', 'Process') -or
+        !$Offline -or $Language -or $Rebuild) {
+        throw 'Use test-server with -Offline on the primary Windows workspace.'
+    }
+    $serverGroups = [ordered]@{
+        timing = @{
+            Parts = [ordered]@{
+                ServerSessionUnitTests = 'server::sessions::stop::tests::'
+                ServerSimulationUnitTests = 'server::simulation::step_control::'
+                WindowsServerFirstFenceTimingUnitTests = 'server::live::timing::tests::'
+                WindowsServerFirstFenceSolveProbeUnitTests = 'server::simulation::solve_probe::tests::'
+            }
+            Expected = 13
+            Sha256 = '16EB9009022843D3BD36BCC37B899477DE3F37A7BF6F2DE610E39A5F2E24E81C'
+        }
+        presentation = @{
+            Parts = [ordered]@{
+                ServerSessionPresentationUnitTests = 'server::sessions::presentation::tests::'
+                ServerAuthorityPresentationUnitTests = 'server::authority::presentation::tests::'
+                ServerLivePresentationUnitTests = 'server::live::observations::'
+                WindowsContactDenialStartupUnitTests = 'runtime::launch::contact_denial_startup::tests::'
+                SharedPeerWireUnitTests = 'shared::diagnostics::wire::peer_wire_tests::'
+                WindowsSharedScriptLoadWireUnitTests = 'shared::diagnostics::wire::script_load_wire_tests::'
+            }
+            Expected = 26
+            Sha256 = '354DD386954B83DA995866202400EE5596A1CE30292429D00DDA90460F8E0567'
+        }
+        lifecycle = @{
+            Parts = @{ WindowsServerControlFileLifecycleUnitTests = 'server::authority::control_files::lifecycle_tests::' }
+            Expected = 4
+            Sha256 = '7ACA9D8CC6828BE0E617CEC40F4B67E276F2AE7143A5E00465C0D6C24D74FB35'
+        }
+        'restoration-job' = @{
+            Parts = @{ WindowsServerRestorationJobUnitTests = 'server::authority::controls::construction::tests::' }
+            Expected = 6
+            Sha256 = 'F80F2B8506FEC632EDA1E52F281AE1E31693DBDFC38E10680F097A396A61AA60'
+        }
+        'restoration-stop' = @{
+            Parts = @{ WindowsServerRestorationStopUnitTests = 'server::live::shutdown_tests::' }
+            Expected = 1
+            Sha256 = '830CF555B1C3F947496825EA87BBC235C41291A8F8895CA8258F4451E1FF44F9'
+        }
+        'restoration-adapter' = @{
+            Parts = @{ WindowsServerRestorationAdapterUnitTests = 'server::authority::controls::restoration::tests::' }
+            Expected = 6
+            Sha256 = '3A2B6579A023ED0446831E8A3EE00BAE6EA18D9D9BD391C261B5656CA2F8332D'
+        }
+        'adapter-timing' = @{
+            Parts = @{ WindowsServerAdapterTimingUnitTests = 'server::authority::controls::adapter_timing_tests::' }
+            Expected = 6
+            Sha256 = 'A059B91DC01C79871E550083E577EC9BADE2F8C9A84DE2B8171F62F5E8989720'
+        }
+        'peer-timing' = @{
+            Parts = @{ WindowsServerPeerTimingUnitTests = 'server::authority::peer_timing::tests::' }
+            Expected = 12
+            Sha256 = '36E7843184FA01326C3F483C95F71254A0D87921BD9B6BF3EBC3CAE935AA77E1'
+        }
+        'native-timing' = @{
+            Parts = @{ WindowsServerNativeTimingUnitTests = 'server::authority::peer_timing::native_tests::' }
+            Expected = 8
+            Sha256 = '913880694E228840224994A937772EF025E5667703B8980A9D44162526219484'
+        }
+        'applied-input' = @{
+            Parts = @{ ServerAuthorityUnitTests = 'server::authority::tests::' }
+            Expected = 31
+            Sha256 = 'DC8A577A087C855B062C9F6F4481E42222C0989159B871688B0F820C384CA15B'
+        }
+    }
+    # One locked Cargo invocation for a reviewed set of named selectors.
+    $focusedServer = $Addon -cmatch '\Afocused\+'
+    $requestedGroups = if ($focusedServer) { $Addon.Substring(8).Split('+') } else { $Addon }
+    $selection = [ordered]@{}
+    foreach ($name in @($requestedGroups)) {
+        if (!$name -or $name -cnotin $serverGroups.Keys -or $selection.Contains($name)) {
+            throw 'Use test-server <selector> or test-server focused+<selector>[+<selector>...] with distinct registered names and -Offline.'
+        }
+        if ($focusedServer -and $name -ceq 'applied-input') {
+            throw 'Use test-server applied-input separately with -Offline.'
+        }
+        $selection[$name] = $null
+    }
+    if (!$selection.Count) { throw 'A server selector is required.' }
+    if ($focusedServer -and @($inventory.Subjects | Where-Object {
+        $_.Id -ceq 'workspace/test-server/focused' -and $_.State -ceq 'current'
+    }).Count -ne 1) { throw 'The focused server receipt subject is not registered exactly once.' }
+    $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($groupName in $serverGroups.Keys) {
+        $group = $serverGroups[$groupName]
+        $present = @($group.Parts.Keys | Where-Object { $inventory.ContainsKey($_) })
+        if (!$present.Count -and !$selection.Contains($groupName)) { continue }
+        $cases = @(foreach ($key in $group.Parts.Keys) {
+            $pattern = '\A' + [regex]::Escape($group.Parts[$key]) + '[A-Za-z0-9_]+\z'
+            foreach ($name in $inventory[$key]) {
+                if ($name -isnot [string] -or $name -cnotmatch $pattern -or !$seen.Add($name)) {
+                    throw "The registered test-server $groupName inventory has a wrong-scope or repeated case."
+                }
+                $name
+            }
+        })
+        if ($cases.Count -ne $group.Expected -or (Get-TextHash ($cases -join [char]10)) -cne $group.Sha256) {
+            throw "The registered test-server $groupName inventory differs from the reviewed case names."
+        }
+        if ($selection.Contains($groupName)) { $selection[$groupName] = $cases }
+    }
+    $serverCases = @(foreach ($name in $selection.Keys) {
+        if (!$selection[$name]) { throw "No test-server cases selected for $name." }
+        $selection[$name]
+    })
+} elseif ($Command -eq 'check-addon') {
     if ($Language -or !$Addon) { throw 'Use check-addon <addon-id> without -Language.' }
     $addonPackages = @($addonPackages | Where-Object Id -ceq $Addon)
     if ($addonPackages.Count -ne 1) { throw "unknown addon $Addon" }
@@ -219,12 +554,24 @@ if ($Command -eq 'doctor') {
     return
 }
 
-function Invoke-CargoRun([string] $Subject, [string[]] $CargoArgs) {
+function Invoke-CargoRun([string] $Subject, [string[]] $CargoArgs, [string[]] $SelectedCases) {
     $cargoArgs += '--locked'
     if ($Offline) { $cargoArgs += '--offline' }
+    if ($SelectedCases) { $cargoArgs += @('--', '--exact', '--test-threads=1') + $SelectedCases }
     $runPaths = Get-RunPaths $Subject
     $receipt = New-RunReceipt $Subject (@('tools/cargo.ps1') + $cargoArgs)
     $receipt.launcherCommand = $launcherInvocation
+    if ($focusedServer) {
+        $receipt.focused = [ordered]@{
+            layer = 'selected Windows server unit tests'
+            selectors = @($selection.Keys)
+            groups = $selection
+            selected = $SelectedCases.Count
+            caseSha256 = Get-TextHash ($SelectedCases -join [char]10)
+            logLimitBytes = 4194304
+            outputExceeded = $false
+        }
+    }
     $receipt.cargoLockSha256 = (Get-FileHash -LiteralPath "$root/Cargo.lock").Hash
     $receipt.workspaceManifestSha256 = (Get-FileHash -LiteralPath "$root/Cargo.toml").Hash
     $testAssetsPath = $runPaths.testing
@@ -232,7 +579,8 @@ function Invoke-CargoRun([string] $Subject, [string[]] $CargoArgs) {
     [void][IO.Directory]::CreateDirectory($runPaths.logs)
     "cargo $($cargoArgs -join ' ')" | Set-Content -LiteralPath $log
     $isWorker = $Subject -eq 'game/runtime/addon-worker/build'
-    $receipt.build.role = if ($isWorker) { 'addon-worker' } else { 'host workspace, default features; no separate server role is built' }
+    $receipt.build.role = if ($SelectedCases) { 'Windows server-only test' }
+        elseif ($isWorker) { 'addon-worker' } else { 'host workspace, default features; no separate server role is built' }
     $receipt.required = 'compiler', 'linker', 'artifacts'
     try {
         # Asking a program for its version starts it.
@@ -242,18 +590,64 @@ function Invoke-CargoRun([string] $Subject, [string[]] $CargoArgs) {
         $receipt.inputPaths = @(if ($isWorker) {
                 Get-BuildInputs; 'game/runtime/addon-worker', 'game/runtime/bindings', 'engine/wasmtime'
             } else { Get-WorkspaceInputs })
+        if ($focusedServer) { $receipt.inputPaths += 'tools/xmake.ps1', 'xmake.lua' }
         $receipt.inputs = Get-InputHashes $root $receipt.inputPaths
-        & "$PSScriptRoot/cargo.ps1" @cargoArgs 2>&1 | Tee-Object -FilePath $log -Append | Out-Host
-        $receipt.exitCode = $LASTEXITCODE
+        if ($focusedServer) {
+            if ($receipt.inputs['Cargo.lock'] -cne $receipt.cargoLockSha256 -or
+                $receipt.inputs['Cargo.toml'] -cne $receipt.workspaceManifestSha256 -or
+                $receipt.inputs['tools/windows/rust.psd1'] -cne $sourceIdentity.rustPinSha256 -or
+                $receipt.inputs['tools/windows/packages.psd1'] -cne $sourceIdentity.toolPinsSha256) {
+                throw 'Selected server input pins changed during preparation.'
+            }
+            $receipt.focused.preparedAt = [DateTime]::UtcNow.ToString('o')
+            $remaining = $receipt.focused.logLimitBytes - (Get-Item -LiteralPath $log).Length
+            # Drain even after the cap. A truncated log can never yield a pass.
+            & "$PSScriptRoot/cargo.ps1" @cargoArgs 2>&1 | ForEach-Object {
+                $line = [string]$_
+                $remaining -= [Text.Encoding]::UTF8.GetByteCount($line) + [Environment]::NewLine.Length
+                if ($remaining -ge 0) { $line } else { $receipt.focused.outputExceeded = $true }
+            } | Add-Content -LiteralPath $log -Encoding utf8
+            $receipt.exitCode = $LASTEXITCODE
+            $receipt.focused.cargoFinishedAt = [DateTime]::UtcNow.ToString('o')
+            $receipt.focused.logSha256 = (Get-FileHash -LiteralPath $log).Hash
+        } else {
+            & "$PSScriptRoot/cargo.ps1" @cargoArgs 2>&1 | Tee-Object -FilePath $log -Append | Out-Host
+            $receipt.exitCode = $LASTEXITCODE
+        }
+        if ($SelectedCases) { $receipt.cargoExitCode = $receipt.exitCode }
         $receipt.result = if ($receipt.exitCode -eq 0) { 'pass' } else { 'fail' }
         if ($cargoArgs[0] -eq 'test') {
             $lines = @(Get-Content -LiteralPath $log)
-            $tests = Compare-CargoTests $lines $inventory
+            $testInventory = if ($SelectedCases) { @{ UnitTests = @{ wreckshop = $SelectedCases }; IgnoredTests = @() } }
+                elseif ($Command -ceq 'test') {
+                    $unitTests = $inventory.UnitTests.Clone()
+                    if ($IsWindows) {
+                        $unitTests.wreckshop = @($unitTests.wreckshop) + @($inventory.WindowsContactDenialStartupUnitTests) +
+                            @($inventory.WindowsClientPeerObservationUnitTests) +
+                            @($inventory.WindowsClientScriptLoadWitnessUnitTests) + @($inventory.WindowsSharedScriptLoadWireUnitTests)
+                    }
+                    $unitTests.wreckshop = @($unitTests.wreckshop) + @($inventory.SharedPeerWireUnitTests)
+                    @{ UnitTests = $unitTests; IgnoredTests = $inventory.IgnoredTests }
+                } else { $inventory }
+            $tests = Compare-CargoTests $lines $testInventory -Selected:([bool]$SelectedCases)
             $receipt.counts = $tests.Counts
             $receipt.skipped = $tests.Skipped
-            $receipt.build.artifacts = Get-TestArtifacts $lines
+            $artifactLines = if ($SelectedCases) { $tests.ArtifactLines } else { $lines }
+            $receipt.build.artifacts = Get-TestArtifacts $artifactLines
             Set-CaseResult $receipt $tests.Problems
-            if ($receipt.result -eq 'pass') { Set-CaseResult $receipt @(Compare-Catalog) }
+            if ($SelectedCases -and ($receipt.build.artifacts -isnot [System.Collections.IDictionary] -or
+                $receipt.build.artifacts.Count -ne 1 -or $receipt.build.artifacts.Values -cnotmatch '\A[0-9A-F]{64}\z')) {
+                Set-CaseResult $receipt 'results: selected server tests require one hashed test binary'
+            }
+            if ($focusedServer) {
+                if ($receipt.focused.outputExceeded) {
+                    Set-CaseResult $receipt 'results: selected server test output exceeded the log limit'
+                } elseif ($receipt.result -eq 'pass') {
+                    $state = Get-ResultState $root $receipt.inputs $receipt.inputPaths
+                    if ($state -cne 'current') { Set-CaseResult $receipt "results: selected server inputs are $state" }
+                }
+            }
+            if (!$SelectedCases -and $receipt.result -eq 'pass') { Set-CaseResult $receipt @(Compare-Catalog) }
         } else {
             $receipt.skipped = @(@{ what = 'tests'; reason = "the $($cargoArgs[0]) command does not run tests" })
             $names = if ($isWorker) { 'wreckshop-worker' } else { 'wreckshop', 'wreckshop-worker' }
@@ -267,7 +661,9 @@ function Invoke-CargoRun([string] $Subject, [string[]] $CargoArgs) {
         $receipt.exitCode = 1
         $receipt.result = 'fail'
         $receipt.error = $_.Exception.Message
-        $receipt.error | Tee-Object -FilePath $log -Append | Out-Host
+        if ($focusedServer) {
+            $receipt.error = $receipt.error.Substring(0, [Math]::Min(512, $receipt.error.Length))
+        } else { $receipt.error | Tee-Object -FilePath $log -Append | Out-Host }
     } finally {
         Write-RunReceipt $runPaths $receipt
     }
@@ -291,6 +687,7 @@ function Set-CaseResult($Receipt, [string[]] $Problems) {
     if (!$Problems) { return }
     $Receipt.result = 'fail'
     $Receipt.exitCode = 1
+    if ($focusedServer) { $Problems = @($Problems | Select-Object -First 4 | ForEach-Object { $_.Substring(0, [Math]::Min(256, $_.Length)) }) }
     $Receipt.error = $Problems -join "`n"
     Write-Host $Receipt.error
 }
@@ -312,7 +709,8 @@ function Invoke-LauncherRetention {
     $diskSampler.State.stop = $true
     try {
         . "$PSScriptRoot/retention.ps1"
-        Invoke-RunRetention -DataRoot $data -Subjects $subjects -Keep $KeepRuns -CurrentRun $runId | Out-Host
+        Invoke-RunRetention -DataRoot $data -Subjects $subjects -Keep $KeepRuns -CurrentRun $runId `
+            -ReportTiming:($Command -eq 'startup') | Out-Host
     } catch [Management.Automation.PipelineStoppedException] {
         throw
     } catch {
@@ -345,6 +743,8 @@ elseif ($scriptRuns.ContainsKey($Command)) { $scriptRuns[$Command].Subject }
 elseif ($Command -eq 'startup') { "$($experience[0].Path)/startup" }
 elseif ($Command -eq 'abi') { 'game/runtime/addon-worker/abi', 'game/runtime/addon-worker/build' + $addonPackages.Path }
 elseif ($Command -eq 'world') { 'game/platform/world' }
+elseif ($focusedServer) { 'workspace/test-server/focused' }
+elseif ($Command -eq 'test-server') { "workspace/test-server/$Addon" }
 else { "workspace/$Command" }
 $runId = New-RunId $startedAt $subjects -Label $RunLabel
 $diskSampler = Start-DiskSampler $root
@@ -357,7 +757,8 @@ $sourceIdentity = [ordered]@{
     diffSha256 = Get-DiffIdentity $root
     hostOs = [Runtime.InteropServices.RuntimeInformation]::OSDescription
     target = $pin.Target
-    features = if ($Steam) { 'default,steam' } else { 'default' }
+    features = if ($Command -eq 'test-server') { 'server, no default features' }
+        elseif ($Steam) { 'default,steam' } else { 'default' }
     freeBytesBefore = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($root)).AvailableFreeSpace
     rustPinSha256 = (Get-FileHash -LiteralPath "$PSScriptRoot/windows/rust.psd1").Hash
     toolPinsSha256 = (Get-FileHash -LiteralPath "$PSScriptRoot/windows/packages.psd1").Hash
@@ -517,7 +918,7 @@ if ($Command -eq 'startup') {
     try {
         $receipt.build.compiler = Get-ToolVersion "$rust/bin/rustc.exe" '--version'
         $receipt.build.linker = Get-ToolVersion "$rust/lib/rustlib/$($pin.Target)/bin/rust-lld.exe" '-flavor', 'gnu', '--version'
-        $receipt.inputPaths = @(Get-WorkspaceInputs; 'tools/tests/startup.ps1', 'tools/tests/ProcessTree.cs')
+        $receipt.inputPaths = @(Get-WorkspaceInputs; 'tools/tests/startup.ps1', 'tools/tests/ProcessTree.cs', 'tools/retention.ps1')
         $receipt.inputs = Get-InputHashes $root $receipt.inputPaths
         $declared = (Read-Manifest $root "$($experience[0].Path)/tests/validation.toml").suite
         if ($declared -cne 'startup') { throw "inventory: unknown suite $declared in $($experience[0].Path)" }
@@ -559,6 +960,13 @@ if ($Command -eq 'website') {
     . "$PSScriptRoot/website/build.ps1"
     try { Invoke-InWorkspace { Build-Website } }
     finally { Invoke-LauncherRetention }
+    return
+}
+
+if ($Command -eq 'test-server') {
+    $serverResult = Invoke-CargoRun $subjects @('test', '-p', 'wreckshop', '--no-default-features', '--features', 'server', '--bin', 'wreckshop') $serverCases
+    if ($serverResult -in 'pass','fail') { Invoke-LauncherRetention }
+    if ($serverResult -ne 'pass') { throw "Server test $Addon $serverResult. See .data/logs/$subjects/$runId." }
     return
 }
 

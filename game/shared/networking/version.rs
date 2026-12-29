@@ -24,6 +24,18 @@ impl ProjectVersion {
     /// Hash the seven definitions in selection::resolve_in order. The final
     /// input names the Wasm already read by the resolver. Use that exact image.
     pub fn from_project(project: &Project) -> Result<Self, String> {
+        Self::with_schema(project, SCHEMA)
+    }
+
+    #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+    pub(crate) fn from_gameplay(
+        project: &Project,
+        selected: &crate::shared::trial::TrialApplication,
+    ) -> Result<Self, String> {
+        Self::with_schema(project, selected.schema())
+    }
+
+    fn with_schema(project: &Project, schema: u32) -> Result<Self, String> {
         let module = project.module.as_ref().ok_or("missing movement module")?;
         let Some((export, definitions)) = project.inputs.split_last() else {
             return Err("missing movement project inputs".into());
@@ -34,7 +46,7 @@ impl ProjectVersion {
 
         let mut hash = Sha256::new();
         hash.update(b"wreckshop.movement\0");
-        hash.update(SCHEMA.to_le_bytes());
+        hash.update(schema.to_le_bytes());
         hash.update(TICK_HZ.to_le_bytes());
         field(&mut hash, project.selection.experience.as_bytes());
         for (index, definition) in definitions.iter().enumerate() {
@@ -46,7 +58,7 @@ impl ProjectVersion {
         field(&mut hash, module.version.as_bytes());
         hash.update(module.digest);
         Ok(Self {
-            schema: SCHEMA,
+            schema,
             digest: hash.finalize().into(),
         })
     }

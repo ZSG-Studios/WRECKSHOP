@@ -175,23 +175,25 @@ pub(super) fn update(
     mut sensor: Single<&mut Visibility, (With<SensorCue>, Without<SharedBody>)>,
 ) {
     let moving = matches!(view.screen, Screen::Movement);
-    **track = if moving {
+    track.set_if_neq(if moving {
         Visibility::Visible
     } else {
         Visibility::Hidden
-    };
+    });
     let (transform, visibility) = &mut *body;
-    **visibility = if moving && view.confirmed.is_some() {
-        transform.translation = view.position_m;
+    visibility.set_if_neq(if moving && view.confirmed.is_some() {
+        if transform.translation != view.position_m {
+            transform.translation = view.position_m;
+        }
         Visibility::Visible
     } else {
         Visibility::Hidden
-    };
-    **sensor = if moving && flash.active() {
+    });
+    sensor.set_if_neq(if moving && flash.active() {
         Visibility::Inherited
     } else {
         Visibility::Hidden
-    };
+    });
 
     let yaw = view.camera_yaw;
     let pitch = view.camera_pitch.clamp(0.05, 1.52);
@@ -201,5 +203,215 @@ pub(super) fn update(
         pitch.sin(),
         yaw.cos() * pitch.cos(),
     );
-    **camera = Transform::from_translation(offset * distance).looking_at(Vec3::ZERO, Vec3::Y);
+    camera
+        .set_if_neq(Transform::from_translation(offset * distance).looking_at(Vec3::ZERO, Vec3::Y));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::shared::networking::ConfirmedState;
+    use bevy::{
+        app::TaskPoolPlugin, asset::AssetPlugin, camera::visibility::VisibilityPlugin,
+        mesh::MeshPlugin, transform::TransformPlugin,
+    };
+    use std::time::Duration;
+
+    #[derive(Default, Resource)]
+    struct Changes {
+        transforms: Vec<Entity>,
+        visibility: Vec<Entity>,
+    }
+
+    fn observe_changes(
+        transforms: Query<Entity, Changed<Transform>>,
+        visibility: Query<Entity, Changed<Visibility>>,
+        mut changes: ResMut<Changes>,
+    ) {
+        changes.transforms = transforms.iter().collect();
+        changes.visibility = visibility.iter().collect();
+    }
+
+    fn assert_changes(app: &App, transforms: &[Entity], visibility: &[Entity]) {
+        let changes = app.world().resource::<Changes>();
+        assert_eq!(changes.transforms.len(), transforms.len(), "transforms");
+        assert_eq!(changes.visibility.len(), visibility.len(), "visibility");
+        for entity in transforms {
+            assert!(changes.transforms.contains(entity), "transform: {entity:?}");
+        }
+        for entity in visibility {
+            assert!(
+                changes.visibility.contains(entity),
+                "visibility: {entity:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn lane_marks_only_real_transform_and_visibility_changes() {
+        let mut app = App::new();
+        app.add_plugins((
+            TaskPoolPlugin::default(),
+            AssetPlugin::default(),
+            MeshPlugin,
+            TransformPlugin,
+            VisibilityPlugin,
+        ))
+        .insert_resource(Time::<Real>::default())
+        .insert_resource(ViewState {
+            screen: Screen::Movement,
+            position_m: Vec3::X,
+            camera_yaw: 0.0,
+            confirmed: Some(ConfirmedState {
+                tick: 10,
+                body_id: 1,
+                position_mm: [1000, 0, 0],
+                owner: None,
+                revision: 1,
+                contacts: 0,
+            }),
+            ..default()
+        })
+        .init_resource::<ContactFlash>()
+        .init_resource::<Changes>()
+        .add_systems(
+            Update,
+            (
+                super::super::hud::update_contact_flash,
+                update,
+                observe_changes,
+            )
+                .chain(),
+        );
+
+        let camera = app
+            .world_mut()
+            .spawn((LaneCamera, Transform::IDENTITY))
+            .id();
+        let track = app
+            .world_mut()
+            .spawn((Track, Transform::IDENTITY, Visibility::Hidden))
+            .id();
+        let sensor = app
+            .world_mut()
+            .spawn((
+                SensorCue,
+                Transform::IDENTITY,
+                Visibility::Hidden,
+                ChildOf(track),
+            ))
+            .id();
+        let body = app
+            .world_mut()
+            .spawn((
+                SharedBody,
+                Transform::from_scale(Vec3::splat(2.0)),
+                Visibility::Hidden,
+            ))
+            .id();
+        let locator = app
+            .world_mut()
+            .spawn((
+                Transform::from_translation(Vec3::Y),
+                Visibility::Inherited,
+                ChildOf(body),
+            ))
+            .id();
+
+        app.update(); // Prime the persistent queries past component additions.
+        app.update();
+        assert_changes(&app, &[], &[]);
+        assert!(app.world().get::<InheritedVisibility>(track).unwrap().get());
+        assert!(
+            !app.world()
+                .get::<InheritedVisibility>(sensor)
+                .unwrap()
+                .get()
+        );
+
+        app.world_mut()
+            .resource_mut::<ViewState>()
+            .confirmed
+            .as_mut()
+            .unwrap()
+            .tick += 1;
+        app.update();
+        assert_changes(&app, &[], &[]);
+
+        // Smallest representable increase from 1 m, without a confirmed-state change.
+        let moved_x = f32::from_bits(1.0_f32.to_bits() + 1);
+        app.world_mut().resource_mut::<ViewState>().position_m.x = moved_x;
+        app.update();
+        assert_changes(&app, &[body], &[]);
+        assert_eq!(
+            app.world().get::<Transform>(body).unwrap().scale,
+            Vec3::splat(2.0)
+        );
+        assert_eq!(
+            app.world()
+                .get::<GlobalTransform>(locator)
+                .unwrap()
+                .translation(),
+            Vec3::new(moved_x, 2.0, 0.0)
+        );
+
+        let old_camera = *app.world().get::<GlobalTransform>(camera).unwrap();
+        app.world_mut().resource_mut::<ViewState>().camera_yaw = 0.25;
+        app.update();
+        assert_changes(&app, &[camera], &[]);
+        let new_camera = app.world().get::<GlobalTransform>(camera).unwrap();
+        assert!(new_camera.translation().x > old_camera.translation().x);
+        assert_ne!(
+            new_camera.compute_transform().rotation,
+            old_camera.compute_transform().rotation
+        );
+
+        app.world_mut().resource_mut::<ViewState>().cue_id = Some(1);
+        app.update();
+        assert_changes(&app, &[], &[sensor]);
+        assert_eq!(
+            app.world().get::<Visibility>(sensor),
+            Some(&Visibility::Inherited)
+        );
+        assert!(
+            app.world()
+                .get::<InheritedVisibility>(sensor)
+                .unwrap()
+                .get()
+        );
+
+        app.world_mut()
+            .resource_mut::<Time<Real>>()
+            .advance_by(Duration::from_secs(1));
+        app.update();
+        assert_changes(&app, &[], &[sensor]);
+        assert!(
+            !app.world()
+                .get::<InheritedVisibility>(sensor)
+                .unwrap()
+                .get()
+        );
+
+        app.world_mut().resource_mut::<ViewState>().confirmed = None;
+        app.update();
+        assert_changes(&app, &[], &[body]);
+        assert!(
+            !app.world()
+                .get::<InheritedVisibility>(locator)
+                .unwrap()
+                .get()
+        );
+        assert_eq!(
+            app.world().get::<Transform>(body).unwrap().translation.x,
+            moved_x
+        );
+
+        app.world_mut().resource_mut::<ViewState>().screen = Screen::Waiting;
+        app.update();
+        assert_changes(&app, &[], &[track]);
+        assert!(!app.world().get::<InheritedVisibility>(track).unwrap().get());
+
+        app.update();
+        assert_changes(&app, &[], &[]);
+    }
 }

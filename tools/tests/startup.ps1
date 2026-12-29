@@ -269,7 +269,7 @@ $cases = [ordered]@{
         Add-Experience $packages 'second' 'blank'
         Assert-PackageRefused $packages 'duplicate package ID blank' }
     'guest-required' = { param($name)
-        Assert-PackageRefused (New-Packages $name) 'experience movement needs addon movement-rust' 'movement' }
+        Assert-PackageRefused (New-Packages $name) 'experience movement needs addon movement-rust, and --startup is guest-free' 'movement' }
     'missing-argument' = { Assert-Refused '--startup', $root 'usage: wreckshop' }
     'unknown-argument' = { Assert-Refused '--startpu', $root, 'blank' 'usage: wreckshop' }
     'catalog-unknown' = { Assert-Refused '--catalog', 'movement-unknown' 'unknown builtin: movement-unknown' }

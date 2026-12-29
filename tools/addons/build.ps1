@@ -49,20 +49,24 @@ function Get-RuntimeModule([string] $Profile) {
 # Compiler and linker that produced one language's guest, as the tools report them.
 function Get-GuestTools([string] $Language) {
     $wasi = "$($paths.wasi)/bin"
-    $clang = Get-ToolVersion "$wasi/clang.exe" '--version'
-    $wasmLd = Get-ToolVersion "$wasi/wasm-ld.exe" '--version'
     $own = 'missing: the linker is built into the compiler and reports no version'
     switch ($Language) {
         'rust' {
             Get-ToolVersion "$rust/bin/rustc.exe" '--version'
             Get-ToolVersion "$rust/lib/rustlib/$($pin.Target)/bin/rust-lld.exe" '-flavor', 'wasm', '--version'
         }
-        { $_ -in 'c', 'cpp', 'luau' } { $clang; $wasmLd }
+        { $_ -in 'c', 'cpp', 'luau' } {
+            Get-ToolVersion "$wasi/clang.exe" '--version'
+            Get-ToolVersion "$wasi/wasm-ld.exe" '--version'
+        }
         'zig' { Get-ToolVersion "$($paths.zig)/zig.exe" 'version'; $own }
         'odin' { Get-ToolVersion "$($paths.odin)/odin.exe" 'version'; $own }
         'c3' { Get-ToolVersion "$($paths.c3)/c3c.exe" '--version'; $own }
         'assemblyscript' { Get-ToolVersion "$($paths.node)/node.exe" "$($paths.asc)/bin/asc.js", '--version'; $own }
-        'csharp' { Get-ToolVersion "$($paths.dotnet)/dotnet.exe" '--version'; $wasmLd }
+        'csharp' {
+            Get-ToolVersion "$($paths.dotnet)/dotnet.exe" '--version'
+            Get-ToolVersion "$wasi/wasm-ld.exe" '--version'
+        }
         default { "missing: no compiler is recorded for $Language"; $own }
     }
 }

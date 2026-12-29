@@ -1,9 +1,7 @@
 //! Bounded, opt-in functional evidence from Bevy's primary-window readback.
 
 use std::{
-    fs::{self, File},
-    io::{BufWriter, Write},
-    path::PathBuf,
+    fs,
     sync::{
         Arc,
         atomic::{AtomicU64, Ordering},
@@ -11,9 +9,9 @@ use std::{
     time::Duration,
 };
 
+use crate::shared::networking::LastConfirmed;
 use bevy::{
     diagnostic::{FrameCount, update_frame_count},
-    image::ImageFormat,
     pbr::SpecializedMaterialPipelineCache,
     prelude::*,
     render::{
@@ -27,7 +25,10 @@ use bevy::{
 };
 
 use super::{
-    super::play::{Screen, ViewState},
+    super::play::{FrameControlSample, FrameControlSampleSet, Screen, ViewState},
+    frame_control::{self, Control, ControlImage, Sample},
+    frame_probe,
+    frame_writer::{FrameCaptureDrain, OrdinaryReadback, Request},
     hud::{ContactFlash, Readout},
     lane::{LaneCamera, LaneFloor, SensorCue, SharedBody},
     observation::contains_mesh,
@@ -120,10 +121,18 @@ pub(super) fn install(app: &mut App) {
         error!("WRECKSHOP_FRAME_DIR needs an existing process directory under .data");
         return;
     };
-    let Some(render) = app.get_sub_app_mut(RenderApp) else {
+    if app.get_sub_app(RenderApp).is_none() {
         error!("WRECKSHOP_FRAME_DIR requested without a render app");
         return;
+    }
+    let writer = match FrameCaptureDrain::start(directory.clone()) {
+        Ok(writer) => writer,
+        Err(error) => {
+            error!("WRECKSHOP_FRAME_DIR could not start the PNG writer: {error}");
+            return;
+        }
     };
+    let render = app.get_sub_app_mut(RenderApp).expect("checked render app");
     let ready = SceneReady::default();
     render
         .insert_resource(ready.clone())
@@ -134,25 +143,77 @@ pub(super) fn install(app: &mut App) {
                 .after(RenderSystems::Render)
                 .before(RenderSystems::Cleanup),
         );
+    let control = frame_control::install(render);
+    let trace_cutoff = control.is_some();
+    if let Some(control) = control {
+        app.insert_resource(control);
+        frame_probe::install(app, directory);
+    }
     app.insert_resource(ready);
+    app.insert_resource(writer);
     app.insert_resource(FrameOutput {
-        directory,
         attempts: [0; 3],
         finished: [false; 3],
         warm: None,
         wait: None,
+        logged_ordinary_yield: false,
+        logged_movement_view_loss: false,
+        cutoff_trace: trace_cutoff.then(CutoffTrace::default),
     })
     .add_systems(First, confirm_extraction)
-    .add_systems(Last, request.after(update_frame_count));
+    .add_systems(
+        Last,
+        (
+            request
+                .after(update_frame_count)
+                .after(FrameControlSampleSet),
+            finish_update,
+        )
+            .chain(),
+    );
 }
 
 #[derive(Resource)]
 struct FrameOutput {
-    directory: PathBuf,
     attempts: [u8; 3],
     finished: [bool; 3],
     warm: Option<Warmup>,
     wait: Option<ReadinessWait>,
+    logged_ordinary_yield: bool,
+    logged_movement_view_loss: bool,
+    cutoff_trace: Option<CutoffTrace>,
+}
+
+#[derive(Default)]
+struct CutoffTrace {
+    blocker: Option<(u32, &'static str)>,
+    scene: Option<(u32, u64)>,
+    last_warm: Option<(u32, Duration)>,
+    movement_request: Option<u32>,
+    movement_raw: Option<u32>,
+}
+
+impl CutoffTrace {
+    fn report(self, frame: u32, extraction: usize, now: Duration, active_warm: bool) {
+        let (blocker_frame, blocker) = self
+            .blocker
+            .map_or((None, "unavailable"), |(f, reason)| (Some(f), reason));
+        let scene_read_frame = self.scene.map(|(f, _)| f);
+        let scene_frame = self
+            .scene
+            .and_then(|(_, bits)| (bits >> FRAME_SHIFT).checked_sub(1));
+        let compiled_mask = self
+            .scene
+            .map(|(_, bits)| bits & ((1 << VISIBLE_SHIFT) - 1));
+        let warm_frame = self.last_warm.map(|(f, _)| f);
+        let warm_elapsed_ns = self
+            .last_warm
+            .map(|(_, began)| now.saturating_sub(began).as_nanos());
+        println!(
+            "client_frame_control_cutoff_readiness bevy_frame={frame} extraction={extraction} blocker={blocker} blocker_frame={blocker_frame:?} scene_read_frame={scene_read_frame:?} scene_frame={scene_frame:?} compiled_mask={compiled_mask:?} warm_frame={warm_frame:?} warm_elapsed_ns={warm_elapsed_ns:?} warm_active={active_warm} movement_request_frame={:?} movement_raw_frame={:?}",
+            self.movement_request, self.movement_raw,
+        );
+    }
 }
 
 struct ReadinessWait {
@@ -162,7 +223,37 @@ struct ReadinessWait {
 }
 
 impl FrameOutput {
-    fn wait_for(&mut self, screen: Screen, reason: &str, now: Duration, frame: u32) {
+    fn note_movement_view_loss(
+        &mut self,
+        frame: u32,
+        reason: &'static str,
+        window: Option<&Window>,
+        camera: Option<&Camera>,
+    ) {
+        self.logged_movement_view_loss = true;
+        let native_extent =
+            window.map(|window| [window.physical_width(), window.physical_height()]);
+        let focused = window.map(|window| window.focused);
+        let camera_active = camera.map(|camera| camera.is_active);
+        let viewport = camera
+            .and_then(Camera::physical_viewport_size)
+            .map(|size| size.to_array());
+        let target_extent = camera
+            .and_then(Camera::physical_target_size)
+            .map(|size| size.to_array());
+        println!(
+            "client_frame_readback_view_loss bevy_frame={frame} reason={reason} native_extent={native_extent:?} focused={focused:?} camera_active={camera_active:?} viewport={viewport:?} target_extent={target_extent:?}"
+        );
+    }
+
+    fn note_blocker(&mut self, frame: u32, reason: &'static str) {
+        if let Some(trace) = &mut self.cutoff_trace {
+            trace.blocker = Some((frame, reason));
+        }
+    }
+
+    fn wait_for(&mut self, screen: Screen, reason: &'static str, now: Duration, frame: u32) {
+        self.note_blocker(frame, reason);
         self.warm = None;
         let index = match screen {
             Screen::Blank => 0,
@@ -201,16 +292,42 @@ struct Warmup {
 }
 
 #[derive(Component)]
-struct RequestedFrame {
-    frame: u32,
-    mode: Screen,
-    tick: Option<u64>,
-    cue: Option<u64>,
-    kind: &'static str,
-    index: usize,
+pub(super) struct RequestedFrame {
+    pub(super) readback: Request,
+    pub(super) control: Option<ControlImage>,
     extracted: bool,
-    extent: [u32; 2],
+    delivered: bool,
     requested_at: Duration,
+}
+
+fn movement_writer_frame(armed: bool, ordinary: Option<OrdinaryReadback>) -> Option<u32> {
+    ordinary
+        .filter(|readback| armed && readback.raw_received)
+        .map(|readback| readback.frame)
+}
+
+fn movement_write_allows_control(writer_frame: Option<u32>, contact_ready: bool) -> bool {
+    writer_frame.is_some() && !contact_ready
+}
+
+fn capture_view(
+    window: Option<(Entity, &Window)>,
+    camera: Option<&Camera>,
+) -> Result<(Entity, [u32; 2], UVec2), &'static str> {
+    let (Some((window, size)), Some(camera)) = (window, camera) else {
+        return Err("primary_window_or_lane_camera_missing");
+    };
+    let extent = [size.physical_width(), size.physical_height()];
+    let Some(viewport) = camera
+        .physical_viewport_size()
+        .filter(|v| v.x > 0 && v.y > 0)
+    else {
+        return Err("camera_viewport_missing");
+    };
+    if !camera.is_active || extent.contains(&0) {
+        return Err("camera_inactive_or_window_empty");
+    }
+    Ok((window, extent, viewport))
 }
 
 fn request(
@@ -218,39 +335,63 @@ fn request(
     frame: Res<FrameCount>,
     time: Res<Time<Real>>,
     view: Res<ViewState>,
+    last_confirmed: Option<Res<LastConfirmed>>,
     flash: Res<ContactFlash>,
     scene: Res<SceneReady>,
     mut output: ResMut<FrameOutput>,
     window: Query<(Entity, &Window), With<PrimaryWindow>>,
     camera: Query<&Camera, With<LaneCamera>>,
     labels: Query<(&Readout, &ComputedNode, &InheritedVisibility)>,
-    pending: Query<(), With<RequestedFrame>>,
+    pending: Query<(&RequestedFrame, Has<Capturing>)>,
+    sample: Option<Res<FrameControlSample>>,
+    mut control: Option<ResMut<Control>>,
+    drain: Res<FrameCaptureDrain>,
 ) {
-    if !pending.is_empty() {
+    let mut writer = drain.ledger();
+    writer.poll();
+    output.finished = writer.finished;
+    let current = sample.and_then(|sample| Sample::current(*sample, frame.0, view.cue_id));
+    let previous = control.as_mut().and_then(|control| control.record(current));
+    let movement_writer = movement_writer_frame(
+        current.is_some() && control.is_some(),
+        writer.ordinary_readback(1),
+    );
+    let pending_readback = pending.iter().any(|(request, capturing)| {
+        !capturing
+            || (request.control.is_none()
+                && !(request.delivered && movement_writer == Some(request.readback.frame)))
+    });
+    let watch_view = view.screen == Screen::Movement
+        && !output.logged_movement_view_loss
+        && writer.ordinary_succeeded(1)
+        && !writer.ordinary_succeeded(2);
+    if pending_readback && !watch_view {
+        output.note_blocker(frame.0, "pending_readback");
+        return;
+    }
+    let native_window = window.single().ok();
+    let lane_camera = camera.single().ok();
+    let available_view = capture_view(native_window, lane_camera);
+    if watch_view && let Err(reason) = available_view {
+        output.note_movement_view_loss(
+            frame.0,
+            reason,
+            native_window.map(|(_, window)| window),
+            lane_camera,
+        );
+    }
+    if pending_readback {
+        output.note_blocker(frame.0, "pending_readback");
         return;
     }
     let now = time.elapsed();
-    let (Ok((window, size)), Ok(camera)) = (window.single(), camera.single()) else {
-        output.wait_for(
-            view.screen,
-            "primary_window_or_lane_camera_missing",
-            now,
-            frame.0,
-        );
-        return;
+    let (window, extent, viewport) = match available_view {
+        Ok(view) => view,
+        Err(reason) => {
+            output.wait_for(view.screen, reason, now, frame.0);
+            return;
+        }
     };
-    let extent = [size.physical_width(), size.physical_height()];
-    let Some(viewport) = camera
-        .physical_viewport_size()
-        .filter(|v| v.x > 0 && v.y > 0)
-    else {
-        output.wait_for(view.screen, "camera_viewport_missing", now, frame.0);
-        return;
-    };
-    if !camera.is_active || extent.contains(&0) {
-        output.wait_for(view.screen, "camera_inactive_or_window_empty", now, frame.0);
-        return;
-    }
     let laid_out = |matches: fn(&Readout) -> bool| {
         labels.iter().any(|(label, layout, visible)| {
             matches(label) && visible.get() && layout.size().x > 0.0 && layout.size().y > 0.0
@@ -258,6 +399,9 @@ fn request(
     };
     let confirmed = view.confirmed.as_ref();
     let ready_bits = scene.0.load(Ordering::Acquire);
+    if let Some(trace) = &mut output.cutoff_trace {
+        trace.scene = Some((frame.0, ready_bits));
+    }
     let recent = (ready_bits >> FRAME_SHIFT)
         .checked_sub(1)
         .is_some_and(|rendered| frame.0.wrapping_sub(rendered as u32) <= 2);
@@ -289,6 +433,10 @@ fn request(
     output.wait = None;
     let key = (view.screen, window, extent, viewport);
     if !output.warm.as_ref().is_some_and(|state| state.key == key) {
+        output.note_blocker(frame.0, "warmup_start");
+        if let Some(trace) = &mut output.cutoff_trace {
+            trace.last_warm = Some((frame.0, now));
+        }
         output.warm = Some(Warmup {
             key,
             frame: frame.0,
@@ -299,41 +447,98 @@ fn request(
     let warm = output.warm.as_ref().expect("matching warmup");
     if frame.0.wrapping_sub(warm.frame) < WARM_FRAMES || now.saturating_sub(warm.began) < WARM_TIME
     {
+        output.note_blocker(frame.0, "warmup_pending");
         return;
     }
     let available = |index: usize| !output.finished[index] && output.attempts[index] < MAX_ATTEMPTS;
-    let (kind, index) = match view.screen {
-        Screen::Blank if available(0) => ("blank", 0),
-        Screen::Movement if available(1) => ("movement", 1),
-        Screen::Movement
-            if available(2)
-                && ready_bits & CUE != 0
-                && view.cue_id.is_some()
-                && flash.active()
-                && laid_out(|label| matches!(label, Readout::Cue)) =>
-        {
-            ("contact", 2)
-        }
-        _ => return,
+    let contact_ready = view.screen == Screen::Movement
+        && available(2)
+        && ready_bits & CUE != 0
+        && view.cue_id.is_some()
+        && flash.active()
+        && laid_out(|label| matches!(label, Readout::Cue));
+    let regular = match view.screen {
+        Screen::Blank if available(0) => Some(("blank", 0)),
+        Screen::Movement if available(1) => Some(("movement", 1)),
+        Screen::Movement if contact_ready => Some(("contact", 2)),
+        _ => None,
     };
-    output.attempts[index] += 1;
-    let attempt = output.attempts[index];
+    let regular = match regular {
+        Some((_, index)) if writer.ordinary_readback(index).is_some() => {
+            if index != 1 || !movement_write_allows_control(movement_writer, contact_ready) {
+                output.note_blocker(frame.0, "ordinary_readback_priority");
+                return;
+            }
+            // The ordinary request already has raw pixels. Keep its writer and priority
+            // over new ordinary work while allowing a control to use this extraction.
+            None
+        }
+        regular => regular,
+    };
+    let (kind, index, image, attempt) = if let Some((kind, index)) = regular {
+        // Sample the app's intended pose before extraction of this exact image.
+        // Interpolation can advance again without another confirmed tick.
+        if view.screen == Screen::Movement
+            && let Some(observation) = last_confirmed.as_ref().and_then(|last| last.0.as_ref())
+            && confirmed == Some(&observation.state)
+        {
+            println!(
+                "client_frame_pose bevy_frame={} epoch={} tick={} body_id={} position_m={:?}",
+                frame.0,
+                observation.epoch,
+                observation.state.tick,
+                observation.state.body_id,
+                view.position_m.to_array(),
+            );
+        }
+        output.note_blocker(frame.0, "ordinary_request_priority");
+        if index == 1
+            && let Some(trace) = &mut output.cutoff_trace
+        {
+            trace.movement_request.get_or_insert(frame.0);
+        }
+        output.attempts[index] += 1;
+        (kind, Some(index), None, output.attempts[index])
+    } else if let Some(image) = control.and_then(|mut control| control.select(previous, current)) {
+        (image.kind(), None, Some(image), 1)
+    } else {
+        output.note_blocker(frame.0, "control_not_selected");
+        return;
+    };
+    if image.is_some()
+        && let Some(ordinary_frame) = movement_writer
+        && !output.logged_ordinary_yield
+    {
+        output.logged_ordinary_yield = true;
+        println!(
+            "client_frame_control_raw_ready ordinary_bevy_frame={ordinary_frame} bevy_frame={} kind={kind}",
+            frame.0,
+        );
+    }
     println!(
         "client_frame_readback_request kind={kind} attempt={attempt} screen={:?} bevy_frame={}",
         view.screen, frame.0
     );
+    let readback = Request {
+        frame: frame.0,
+        kind,
+        mode: view.screen,
+        tick: confirmed.map(|state| state.tick),
+        cue: view.cue_id,
+        extent,
+        ordinary: index,
+        attempt,
+        max_attempts: if index.is_some() { MAX_ATTEMPTS } else { 1 },
+    };
+    writer.register(readback);
     commands
         .spawn((
             Screenshot::window(window),
             RequestedFrame {
-                frame: frame.0,
-                mode: view.screen,
-                tick: confirmed.map(|state| state.tick),
-                cue: view.cue_id,
-                kind,
-                index,
+                readback,
+                control: image,
                 extracted: false,
-                extent,
+                delivered: false,
                 requested_at: now,
             },
         ))
@@ -345,103 +550,108 @@ fn confirm_extraction(
     frame: Res<FrameCount>,
     time: Res<Time<Real>>,
     mut requests: Query<(Entity, &mut RequestedFrame, Has<Capturing>)>,
+    drain: Res<FrameCaptureDrain>,
 ) {
+    let mut writer = drain.ledger();
     for (id, mut request, capturing) in &mut requests {
+        if request.delivered {
+            continue;
+        }
+        let requested = request.readback.frame;
         if request.extracted {
             if time.elapsed().saturating_sub(request.requested_at) >= READBACK_LIMIT {
-                error!(
-                    "client_frame_readback_error kind={} bevy_frame={} readback_timeout",
-                    request.kind, request.frame
-                );
+                writer.fail(requested, "readback_timeout");
                 commands.entity(id).despawn();
             }
             continue;
         }
         // Extraction runs between this frame's Last and the next frame's First.
         // Never let a request fall through to the renderer with a stale frame label.
-        if capturing && request.frame == frame.0 {
+        if capturing && requested == frame.0 {
             request.extracted = true;
         } else {
-            error!(
-                "client_frame_readback_error kind={} bevy_frame={} extraction_not_observed",
-                request.kind, request.frame
-            );
+            writer.fail(requested, "extraction_not_observed");
             commands.entity(id).despawn();
         }
     }
 }
 
 fn save(
-    captured: On<ScreenshotCaptured>,
-    requests: Query<&RequestedFrame>,
+    mut captured: On<ScreenshotCaptured>,
+    mut requests: Query<&mut RequestedFrame>,
     mut output: ResMut<FrameOutput>,
+    drain: Res<FrameCaptureDrain>,
 ) {
-    let Ok(request) = requests.get(captured.entity) else {
+    let Ok(mut request) = requests.get_mut(captured.entity) else {
         return;
     };
-    if !request.extracted {
-        error!("client_frame_readback_error unverified_extraction");
+    if request.delivered {
         return;
     }
-    let image = &captured.image;
-    let path = output.directory.join(format!("{}.png", request.kind));
-    let write_png = || -> Result<(), Box<dyn std::error::Error>> {
-        if [image.width(), image.height()] != request.extent {
-            return Err("readback extent changed from the requested primary window".into());
+    request.delivered = true;
+    let mut writer = drain.ledger();
+    let frame = request.readback.frame;
+    if !request.extracted {
+        writer.fail(frame, "unverified_extraction");
+        return;
+    }
+    writer.receive(frame, std::mem::take(&mut captured.image));
+    if request.readback.ordinary == Some(1)
+        && let Some(trace) = &mut output.cutoff_trace
+        && trace.movement_request == Some(frame)
+        && movement_writer_frame(true, writer.ordinary_readback(1)) == Some(frame)
+    {
+        trace.movement_raw = Some(frame);
+    }
+}
+
+fn finish_update(
+    frame: Res<FrameCount>,
+    time: Res<Time<Real>>,
+    mut output: ResMut<FrameOutput>,
+    control: Option<ResMut<Control>>,
+    drain: Res<FrameCaptureDrain>,
+) {
+    if let Some(mut control) = control
+        && control.end_update(frame.0)
+    {
+        drain.ledger().release_controls();
+        if let Some(trace) = output.cutoff_trace.take()
+            && let Some(extraction) = control.cutoff_extraction()
+        {
+            trace.report(frame.0, extraction, time.elapsed(), output.warm.is_some());
         }
-        let png = ImageFormat::Png
-            .as_image_crate_format()
-            .ok_or("PNG unavailable")?;
-        let pixels = image.clone().try_into_dynamic()?;
-        // Validate RGB, not alpha. A black image with opaque alpha is not evidence.
-        let rgb = pixels.to_rgb8();
-        let [width, height] = request.extent;
-        let mut bright = 0;
-        let mut dark = 0;
-        let mut scene = 0;
-        for (x, y, pixel) in rgb.enumerate_pixels() {
-            let level = pixel.0.into_iter().max().unwrap_or(0);
-            if x < width / 2 && y < height / 2 {
-                bright += u32::from(level >= 120);
-                dark += u32::from(level <= 65);
-            }
-            if x >= width / 3 && x < width / 3 * 2 && y >= height / 3 && y < height / 3 * 2 {
-                let [r, g, b] = pixel.0;
-                scene += u32::from(b >= 45 && b > g && g > r);
-            }
-        }
-        if bright < 16 || dark < 16 || scene < 16 {
-            return Err(format!(
-                "unusable RGB readback: expected HUD contrast and blue floor distinct from clear color (bright={bright}, dark={dark}, floor={scene})"
-            ).into());
-        }
-        let mut file = BufWriter::new(File::create_new(&path)?);
-        pixels.write_to(&mut file, png)?;
-        file.flush()?;
-        Ok(())
-    };
-    match write_png() {
-        Ok(()) => {
-            output.finished[request.index] = true;
-            println!(
-                "client_frame_readback kind={} screen={:?} bevy_frame={} confirmed_tick={:?} cue_id={:?} width={} height={} path={:?}",
-                request.kind,
-                request.mode,
-                request.frame,
-                request.tick,
-                request.cue,
-                image.width(),
-                image.height(),
-                path,
-            );
-        }
-        Err(error) => {
-            // A write that created any bytes cannot be retried at the same path.
-            output.finished[request.index] = path.exists();
-            error!(
-                "client_frame_readback_error kind={} attempt={}/{} bevy_frame={} path={:?} error={error}",
-                request.kind, output.attempts[request.index], MAX_ATTEMPTS, request.frame, path,
-            );
-        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn diagnostic_can_yield_after_ordinary_raw_receipt() {
+        let ready = OrdinaryReadback {
+            frame: 185,
+            raw_received: true,
+        };
+        assert_eq!(movement_writer_frame(true, Some(ready)), Some(185));
+        assert_eq!(movement_writer_frame(false, Some(ready)), None);
+        let writer_frame = movement_writer_frame(true, Some(ready));
+        assert!(movement_write_allows_control(writer_frame, false));
+        assert!(!movement_write_allows_control(writer_frame, true));
+    }
+
+    #[test]
+    fn diagnostic_cannot_yield_before_ordinary_raw_receipt() {
+        let pending = OrdinaryReadback {
+            frame: 185,
+            raw_received: false,
+        };
+        assert_eq!(movement_writer_frame(true, Some(pending)), None);
+        assert_eq!(movement_writer_frame(true, None), None);
+        assert!(!movement_write_allows_control(
+            movement_writer_frame(true, Some(pending)),
+            false,
+        ));
     }
 }
