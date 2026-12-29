@@ -158,10 +158,10 @@ fn exercise(ctx:&Context,id:&str,data:&Path)->Result<V>{
                 fixture(data,DISCOVERY,older,4,false)?;
                 fixture(data,DISCOVERY,newer,1,false)?;
                 retain(ctx,data,&[DISCOVERY],&names[6],1)?;
-                require!(history::latest(data,DISCOVERY)?==newer,"retention hid a newer failure")?;
+                require!(history::latest(data,DISCOVERY)?==newer,"retention hid a newer failure");
                 fixture(data,DISCOVERY,"2025-12-27_12-00-01-other",2,false)?;
                 retain(ctx,data,&[DISCOVERY],&names[6],1)?;
-                require!(history::latest(data,DISCOVERY).is_err(),"retention erased ambiguity")?;
+                require!(history::latest(data,DISCOVERY).is_err(),"retention erased ambiguity");
             }
             Ok(result)
         }

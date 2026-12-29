@@ -10,6 +10,9 @@ function directory(folder)
 end
 
 function digest(text)
+    assert(type(text) == "string", "missing digest input bytes")
+    -- Xmake rejects zero-length byte buffers.
+    if text == "" then return "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855" end
     return hash.sha256(bytes(text)):upper()
 end
 

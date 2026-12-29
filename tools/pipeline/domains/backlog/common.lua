@@ -78,7 +78,15 @@ function engine(ctx)
     local program = assert(env.git, "missing backend Git")
     local function git(args)
         assert(not ctx.cancelled(), "engine snapshot cancelled")
-        local text = env.invoke(env, program, table.join({"-C", ctx.root, "--no-optional-locks"}, args, {"--", "engine"}))
+        local capture = path.join(env.temp, "engine-" .. hash.uuid4() .. ".stdout")
+        -- Read the retained stdout ourselves. The generic process result uses
+        -- an empty placeholder that cannot distinguish a missing read.
+        env.invoke(env, program, table.join({"-C", ctx.root, "--no-optional-locks"}, args, {"--", "engine"}),
+                   {stdout=capture,binary=true})
+        assert(os.isfile(capture) and not os.islink(capture), "missing or linked engine Git capture")
+        local text = io.readfile(capture,{encoding="binary"})
+        assert(type(text) == "string", "failed to read engine Git capture")
+        os.rm(capture)
         return digest(text), text
     end
     local index, entries = git({"ls-files", "-s", "-z"})
