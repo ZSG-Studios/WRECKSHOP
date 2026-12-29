@@ -1,17 +1,36 @@
 function check(ctx, row, work_dir)
     local base = path.join(ctx.root, "tools/pipeline")
     local f = import("domains.verification.discovery.fixture", {rootdir = base, anonymous = true})
-    local evidence = import("domains.verification.discovery.evidence", {rootdir = base, anonymous = true})
-    local abi = import("domains.verification.discovery.abi", {rootdir = base, anonymous = true})
-    local dir = f.checkout(ctx, work_dir, {"sdk/runtimes", "sdk/abi/abi.h", "tools/pipeline/domains/build",
-                                         "tools/pipeline/core", "Cargo.toml", "Cargo.lock", ".cargo", "tools/addons/dotnet"})
+    local keys = import("domains.build.freshness", {rootdir = base, anonymous = true})
+    local files = import("domains.build.files", {rootdir = base, anonymous = true})
+    local inputs,seen = {},{}
+    for _,profile in ipairs({"luau","dotnet"}) do
+        for _,input in ipairs(keys.runtime_inputs(ctx.host,profile)) do
+            if not seen[input] then table.insert(inputs,input); seen[input] = true end
+        end
+    end
+    local dir = f.checkout(ctx,work_dir,inputs)
+    local function markers(names)
+        local result = {}
+        for _,name in ipairs(names) do result[name] = files.digest("fixture/" .. name) end
+        return result
+    end
+    local vm = markers({"wasi","luau","luauc"})
+    local net = markers({"rust","dotnet","monowasi","monosdk","monotargets","wasi"})
+    local function runtime() return keys.runtime(ctx,dir,"luau",vm) end
+    local function managed() return keys.runtime(ctx,dir,"dotnet",net) end
     local header = path.join(dir, "sdk/abi/abi.h")
     local original = io.readfile(header, {encoding = "binary"})
-    local luau, managed = evidence.runtime(dir, "luau"), evidence.runtime(dir, "dotnet")
+    local luau, dotnet = runtime(), managed()
     f.write(header, original .. "// changed")
-    assert(evidence.runtime(dir, "luau") ~= luau, "changed header left Luau key current")
-    assert(evidence.runtime(dir, "dotnet") == managed, "managed key includes unrelated header")
+    assert(runtime() ~= luau, "changed header left Luau key current")
+    assert(managed() == dotnet, "managed key includes unrelated header")
     f.write(header, original)
-    assert(evidence.runtime(dir, "luau") == luau and evidence.runtime(dir, "dotnet") == managed)
+    assert(runtime() == luau and managed() == dotnet)
+    local compiler = net.rust
+    net.rust = files.digest("fixture/changed-rust")
+    assert(managed() ~= dotnet and runtime() == luau, "compiler marker not scoped to the managed runtime")
+    net.rust = compiler
+    assert(managed() == dotnet, "restored tool marker did not restore the key")
     return true
 end

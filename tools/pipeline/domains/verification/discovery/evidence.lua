@@ -86,13 +86,6 @@ function states(dir, rows)
     return result
 end
 
-function runtime(dir, profile)
-    local inputs = {"sdk/runtimes/" .. profile, "tools/pipeline/domains/build", "tools/pipeline/core"}
-    if profile == "dotnet" then f.append(inputs, {"Cargo.toml", "Cargo.lock", ".cargo", "tools/addons/dotnet"})
-    else table.insert(inputs, "sdk/abi/abi.h") end
-    return files.fingerprint(snapshot(dir, inputs))
-end
-
 function publish(dir, receipt)
     if receipt.result == "pass" then
         if receipt.exitCode ~= 0 then receipt.result, receipt.error = "fail", "nonzero or missing exit code" end

@@ -21,4 +21,6 @@ function run(t)
     if not t.refuses(function() t.api.dispatch(request) end, reason) then return false end
     request.HelperSlots, request.FreeHelpers = {one = 1}, nil
     return t.refuses(function() t.api.dispatch(request) end, reason)
+        and t.refuses(function() t.api.plan(f.split, {"one"}, {one = 1}) end, reason)
+        and t.refuses(function() t.api.plan(f.split, {"one"}, {one = 2, two = 1}, {"two"}, 2) end, reason)
 end

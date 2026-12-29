@@ -14,8 +14,8 @@ end
 local function allocation(api, slots, budget)
     local failure = budget == nil and "Invalid helper capacity" or "Invalid or overbooked helper allocation"
     if slots == nil then slots = {} end
-    if not api.is_object(slots) or
-        (budget ~= nil and (not api.is_int(budget) or budget < 0 or budget > 2147483647)) then
+    if budget == nil then budget = 0 end
+    if not api.is_object(slots) or not api.is_int(budget) or budget < 0 or budget > 2147483647 then
         raise(failure)
     end
     local counts = {}
@@ -24,10 +24,8 @@ local function allocation(api, slots, budget)
             not api.is_int(count) or count < 0 or count > 2147483647 then
             raise(failure)
         end
-        if budget ~= nil then
-            if count > budget then raise(failure) end
-            budget = budget - count
-        end
+        if count > budget then raise("Invalid or overbooked helper allocation") end
+        budget = budget - count
         counts[name:lower()] = count
     end
     return counts
@@ -133,9 +131,9 @@ local function match(rows, available, slots, supervisors)
 end
 
 function install(api)
-    function api.plan(work, availableOwners, helperSlots, helperOnlyParents)
+    function api.plan(work, availableOwners, helperSlots, helperOnlyParents, freeHelpers)
         return match(reviewed_work(api, work), list(api, availableOwners),
-            allocation(api, helperSlots), list(api, helperOnlyParents))
+            allocation(api, helperSlots, freeHelpers), list(api, helperOnlyParents))
     end
 
     function api.dispatch(args)

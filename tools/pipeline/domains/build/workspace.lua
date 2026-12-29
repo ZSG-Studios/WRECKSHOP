@@ -63,10 +63,10 @@ local function workspace(ctx,e,entry,work,logs,inventory)
     entry.command,entry.build.features = table.join({"cargo"},args),features
     entry.inputPaths = {"Cargo.toml","Cargo.lock",".cargo","engine","game","tools/addons/dotnet/pack",
         "tools/pipeline/core","tools/pipeline/domains/build","tools/pipeline/backends/"..ctx.host,"tools/tests/expected.json","xmake.lua",
-        "tools/pipeline/domains/daybreak/native"}
+        "tools/pipeline/domains/daybreak/native","addons","experiences"}
     if test then
         table.join2(entry.inputPaths,{"tools/pipeline/domains/verification/discovery/cargo.lua",
-            "tools/pipeline/domains/verification/discovery/fixture.lua","addons","experiences"})
+            "tools/pipeline/domains/verification/discovery/fixture.lua"})
     end
     entry.inputs = e.files.snapshot(ctx.root,entry.inputPaths)
     versions(ctx,e,entry)
@@ -179,7 +179,24 @@ function package_cases(ctx,inventory)
     end
     assert(ctx.command == "test-server" and ctx.host ~= "windows","unexpected native package test")
     local hosts = inventory.NativeServerUnitTestsByHost
-    return {wreckshop=assert(hosts and hosts[ctx.host],"no reviewed server-only test inventory for " .. ctx.host)}
+    local key = assert(hosts and hosts[ctx.host],"no reviewed server-only test inventory for " .. ctx.host)
+    local profile,rows = assert(inventory[key],"missing server-only test profile"),{}
+    -- The two feature builds share the binary name. Include its common
+    -- declarations, then the server groups selected by their actual cfgs.
+    for _,name in ipairs(inventory.UnitTests.wreckshop) do
+        if not name:match("^client::") then
+            assert(name:match("^runtime::") or name:match("^shared::") or name:match("^tests::"),
+                   "unclassified common test " .. name)
+            table.insert(rows,name)
+        end
+    end
+    for _,group in ipairs(profile.groups) do
+        local list = inventory[group]
+        assert(type(list) == "table" and #list > 0,"missing server test group " .. group)
+        table.join2(rows,list)
+    end
+    table.join2(rows,profile.individual)
+    return {wreckshop=rows}
 end
 
 function package_case_names(ctx,inventory)

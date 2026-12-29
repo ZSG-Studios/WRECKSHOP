@@ -24,13 +24,21 @@ fn started<'a>(launcher: &'a V, role: &str, record: &V) -> Result<&'a V> {
         .iter().filter(|r| r["role"] == role);
     let child = rows.next().context("Missing original client process")?;
     let capture = text(record, "native_capture")?;
+    // The closed launcher separates the requested stop from its diagnostics.
+    // Earlier supervisor manifests stored the diagnostics directly in stop.
+    let diagnostics = if launcher["evidenceLayer"] == "launcher-collection" {
+        ensure!(child["stop"] == record["stop_mode"], "Different original stop mode");
+        &child["stopDiagnostics"]
+    } else {
+        &child["stop"]
+    };
     ensure!(rows.next().is_none() && child["directory"] == role && child["capture"] == capture
         && capture.len() == 32 && capture.bytes().all(|c| c.is_ascii_hexdigit())
         && child["attempt"] == record["attempt"] && n(record, "attempt")? > 0
         && child["pid"] == record["pid"] && n(record, "pid")? > 0
         && child["substep"] == "complete" && child["cleanup_failed"] == false
         && child["code"] == 0 && child["outer"] == 0 && record["stop_mode"] == "Clean"
-        && record["stop_requested"] == true && child["stop"] == record["stop"],
+        && record["stop_requested"] == true && diagnostics == &record["stop"],
         "Missing or inconsistent original clean client stop");
     Ok(child)
 }

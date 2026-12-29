@@ -87,13 +87,17 @@ fn log_rows(reader:impl BufRead,control:bool,stderr:bool)->Result<Vec<V>>{
 }
 
 fn image_matches(path:&Path,sha:&V)->bool{
-    fs::read(path).is_ok_and(|bytes|*sha==strict::digest(&bytes))
+    path.symlink_metadata().is_ok_and(|metadata| metadata.file_type().is_file())
+        && fs::read(path).is_ok_and(|bytes|*sha==strict::digest(&bytes))
 }
 
 fn contact_identity(movement:&V, contact:&V)->Result<()>{
     let (before,after)=(&movement["state"],&contact["state"]);
     ensure!(n(before,"epoch")?==n(after,"epoch")? && text(before,"bodyId")?==text(after,"bodyId")?
         && n(before,"tick")?<=n(after,"tick")?, "Contact is not from the same Movement body, epoch and tick order");
+    let movement_sha = text(&movement["pixels"], "sha256")?;
+    let contact_sha = text(&contact["pixels"], "sha256")?;
+    ensure!(movement_sha != contact_sha, "Contact reuses the Movement PNG bytes");
     if movement.get("pf1Frame").is_some() || contact.get("pf1Frame").is_some() {
         ensure!(n(movement,"pf1Frame")?<n(contact,"pf1Frame")?, "Contact PF1 frame did not advance");
     }
@@ -150,7 +154,12 @@ impl Snapshot{
         ensure!(header["kind"]=="capture" && header["schemaVersion"]==1 && header["role"]=="client" &&
             header["runId"]==session && header["sessionId"]==session && header["process"]==process,
             "Client capture header and process receipt disagree");
-        let directory=relative.split('/').fold(testing, |path,part| path.join(part));
+        ensure!(testing.symlink_metadata()?.file_type().is_dir(), "Redirected testing run directory");
+        let mut directory = testing;
+        for part in relative.split('/') {
+            directory.push(part);
+            ensure!(directory.symlink_metadata()?.file_type().is_dir(), "Redirected frame directory");
+        }
         ensure!(directory.ends_with(format!(".data/frames-{stem}")), "Foreign frame directory");
         let mut log=log_rows(BufReader::new(fs::File::open(logs.join(text(&record,"log")?))?),control,false)?;
         if let Some(stderr)=record["stderr"].as_str().filter(|f|control && !f.is_empty()){

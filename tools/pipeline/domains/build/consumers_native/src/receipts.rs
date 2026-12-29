@@ -52,16 +52,23 @@ fn expand(root:&Path,path:&Path,files:&mut BTreeSet<String>)->Result<()>{
     }
     Ok(())
 }
-const TEST_INPUTS:[&str;4]=["tools/pipeline/domains/verification/discovery/cargo.lua",
-    "tools/pipeline/domains/verification/discovery/fixture.lua","addons","experiences"];
+const TEST_INPUTS:[&str;2]=["tools/pipeline/domains/verification/discovery/cargo.lua",
+    "tools/pipeline/domains/verification/discovery/fixture.lua"];
 fn workspace_roots(row:&V,host:&str)->Result<()> {
     let backend=format!("tools/pipeline/backends/{host}");
     let mut paths=vec!["Cargo.toml","Cargo.lock",".cargo","engine","game","tools/addons/dotnet/pack",
         "tools/pipeline/core","tools/pipeline/domains/build",backend.as_str(),"tools/tests/expected.json",
-        "xmake.lua","tools/pipeline/domains/daybreak/native"];
+        "xmake.lua","tools/pipeline/domains/daybreak/native","addons","experiences"];
     match string(&row["subject"])? {
         "workspace/build"=>(),
         "workspace/test"=>paths.extend(TEST_INPUTS),
+        name @ ("workspace/test-worker"|"workspace/test-world"|"workspace/test-server-ungrouped")=>{
+            paths=vec!["Cargo.toml","Cargo.lock",".cargo","game","engine","sdk","addons","experiences",
+                "tools/pipeline/core","tools/pipeline/domains/build"];
+            paths.extend(TEST_INPUTS);
+            paths.extend([backend.as_str(),"tools/tests/expected.json","xmake.lua"]);
+            if name=="workspace/test-server-ungrouped" {paths.push("tools/pipeline/domains/daybreak/native");}
+        },
         "game/runtime/addon-worker/build"=>paths=vec!["Cargo.lock","Cargo.toml",".cargo","game/runtime/addon-worker",
             "game/runtime/bindings","engine/wasmtime","tools/pipeline/core","tools/pipeline/domains/build"],
         name if name.starts_with("workspace/test-server/")=>paths=vec!["Cargo.toml","Cargo.lock",".cargo","game",
@@ -139,7 +146,7 @@ fn workspace_snapshot(ctx:&Context,row:&V,verified_test:Option<&V>)->Result<()> 
     workspace_roots(row,"windows")?;
     if let Some(test)=verified_test {
         // The current test has just hashed the whole build inventory plus these
-        // four test-only roots. Compare every sealed source without reading
+        // two test-only roots. Compare every sealed source without reading
         // the engine tree a second time.
         require!(action=="build"&&test["subject"]=="workspace/test"&&test["platform"]==row["platform"]&&
             ["rustPinSha256","toolPinsSha256"].iter().all(|&k|row["source"][k]==test["source"][k]),
@@ -240,7 +247,7 @@ fn worker_evidence(ctx:&Context,row:&V,subject:&str)->Result<()> {
     let file=ctx.data.join("validation").join(producer).join(run).join("result.json");
     let before=digest(&file)?;
     let worker=read_result(&file,producer,run)?;
-    workspace_roots(&worker,string(&ctx.request["host"])?)?;
+    current_snapshot(ctx,&worker)?;
     let binary=outputs::native_root(ctx)?.join("debug").join(format!("wreckshop-worker{}",string(&ctx.request["suffix"])?));
     let logs=ctx.data.join("logs").join(subject).join(run);
     require!(worker["platform"]==row["platform"]&&worker["command"]==row["command"]&&

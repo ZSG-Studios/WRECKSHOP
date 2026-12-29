@@ -109,7 +109,7 @@ local function reviewed(ctx,flags,subject,mode,opts)
         end
     end
     verify()
-    return {mode=mode,pins=pins,scenario=scenario,verify=verify,
+    return {mode=mode,pins=pins,pinsSha256=digest:upper(),scenario=scenario,verify=verify,
             variant=variant,incompatible=incompatible}
 end
 
@@ -164,6 +164,11 @@ function run(ctx,flags,subject)
     local result, collection = roles.supervise(ctx,process,input,provider,deadline,true)
     assert(result == true,"Missing final session verdict")
     source("after")
-    record.daybreakClosedCollection = collection
+    record.phase = "publish-original-collection"
+    local publisher = import("tools.pipeline.domains.launch.collection",opts)
+    local core = import("tools.pipeline.core.data",opts)
+    local fields,write = publisher.compose(ctx,input,collection,core)
+    for key,value in pairs(fields) do record[key] = value end
+    ctx.write_collection = write
     return result
 end

@@ -91,10 +91,17 @@ fn exercise(id:&str,work:&Path)->Result<V>{
         "viewport-mismatch"=>x["viewport"]=json!("Some([801, 600])"),
         "readback-before-extraction"=>x["line"]=json!(31),
         "crossed-cue"=>{
-            let before=json!({"pf1Frame":107,"state":{"epoch":7,"tick":93,"bodyId":"2"}});
-            let after=json!({"pf1Frame":108,"state":{"epoch":7,"tick":94,"bodyId":"2"}});
+            let before=json!({"pf1Frame":107,"state":{"epoch":7,"tick":93,"bodyId":"2"},
+                "pixels":{"sha256":strict::digest(b"movement")}});
+            let after=json!({"pf1Frame":108,"state":{"epoch":7,"tick":94,"bodyId":"2"},
+                "pixels":{"sha256":strict::digest(b"contact")}});
             contact_identity(&before,&after)?;
-            ensure!(contact_identity(&before,&before).is_err(),"Reused PF1 image sample accepted");
+            let mut wrong_frame=after.clone();
+            wrong_frame["pf1Frame"]=before["pf1Frame"].clone();
+            ensure!(contact_identity(&before,&wrong_frame).is_err(),"Reused PF1 image sample accepted");
+            let mut copied=after.clone();
+            copied["pixels"]=before["pixels"].clone();
+            ensure!(contact_identity(&before,&copied).is_err(),"Copied Movement PNG accepted as Contact");
             for (key,value) in [("epoch",json!(8)),("bodyId",json!("3")),("tick",json!(92))] {
                 let mut wrong=after.clone();
                 wrong["state"][key]=value;

@@ -101,9 +101,15 @@ function run(ctx)
     if not ok then primary = ctx.launch_failure or (ctx.command .. " failed during " .. record.phase) end
     local first = status.publish(primary,record,function(manifest)
         local file = path.join(ctx.work_dir,"launcher.json")
-        data.write(file,manifest)
+        local write = ctx.write_collection or data.write
+        write(file,manifest)
         return hash.sha256(file):upper()
     end,function(receipt)
+        if ctx.write_collection and receipt.launcherSha256 then
+            receipt.subject,receipt.run,receipt.mode = record.subject,record.runId,record.mode
+            receipt.evidenceLayer = record.evidenceLayer
+            receipt.materializedPlan,receipt.materializedPlanSha256 = record.materializedPlan,record.materializedPlanSha256
+        end
         data.write(path.join(ctx.work_dir,"result.json"),receipt)
         return true
     end)
