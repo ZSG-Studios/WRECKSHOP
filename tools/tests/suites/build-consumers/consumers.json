@@ -3069,6 +3069,12 @@
       "Path": "game/server/authority/contact_denial_policy.rs",
       "Disposition": "keep",
       "Note": "Tracks this active source under the existing movement and workspace consumer terms."
+    },
+    {
+      "Id": "D425",
+      "Path": "tools/pipeline/domains/daybreak/contact_review.lua",
+      "Disposition": "keep",
+      "Note": "Registers the published ContactDenial review adapter path."
     }
   ],
   "Excluded": [

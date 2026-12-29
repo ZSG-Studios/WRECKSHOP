@@ -126,7 +126,7 @@ function verify(ctx,review,contact,directory,src,data,dir)
         data.is_object(retained.records),"different retained native contact sources")
     local host=copy(assert(retained.records.Host));local a=assert(retained.records.A)
     assert(host.role=="Host" and host.identity==selection.HostProcess and host.run==selection.Run and host.session==selection.Session and
-        host.directory==path.join(root,"Host") and host.stdout==path.join(root,"Host/stdout.log") and
+        host.directory==path.join(root,"Host") and host.stdout==path.join(root,"Host","stdout.log") and
         host.authority==path.join(root,"Host.trace.jsonl.authority.jsonl") and host.source_file==host.authority and
         host.workerLog==path.join(root,"worker.log") and pending.Authority.Path==host.authority and
         pending.Authority.Sha256==host.sourceSha256 and a.role=="A" and a.identity==pending.A.Registration.Process,
@@ -139,9 +139,10 @@ function verify(ctx,review,contact,directory,src,data,dir)
     for _,row in ipairs(journal.rows) do
         assert(row.originalRef==nil and row.originalRaw==nil,"reserved metadata in native contact source")
         row.originalRef=host.authority..":"..(row.sequence+1);row.originalRaw=lines[row.sequence+1]
-        if row.kind=="admittedPeer" then
-            local key=ids.decimal(row.epoch);assert(not admissions[key],"ambiguous original contact admission");admissions[key]=row
-        end
+
+    end
+    for epoch,row in pairs(journal.admissions) do
+        local key=ids.decimal(epoch);assert(not admissions[key],"ambiguous original contact admission");admissions[key]=row
     end
     host.authority_header,host.authority_end=journal.header,journal.footer
     local actual_obs={data=data,journal=journal.rows,commits=journal.commits,admissions=admissions}
@@ -152,6 +153,12 @@ function verify(ctx,review,contact,directory,src,data,dir)
     for _,ref in ipairs(evidence.Sources) do
         keys(data,ref,"Path Sha256","original contact raw source pin")
         assert(not expected_sources[ref.Path] and src.pin(ref.Sha256),"duplicate original contact raw source")
+        assert(type(ref.Path)=="string" and path.is_absolute(ref.Path),"original contact raw source path missing")
+        if ref.Path~=host.stdout and ref.Path~=host.authority then
+            local leaf=path.filename(ref.Path)
+            assert(path.directory(ref.Path)==root and (leaf=="worker.log" or leaf:match("^worker%.log%.incarnation%-[1-9]%d*$")),
+                "unrelated raw file in original contact evidence")
+        end
         expected_sources[ref.Path]=ref.Sha256;bytes(ref.Path,ref.Sha256)
     end
     assert(expected_sources[host.stdout]==host.stdoutSha256 and expected_sources[host.authority]==host.sourceSha256,
