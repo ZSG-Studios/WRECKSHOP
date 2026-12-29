@@ -35,7 +35,9 @@ and continue through the authorized outcome.
    Verify pickup and record serial reasons and recheck triggers. Follow
    [integration ownership](../../../markdowns/team.md#integration-ownership)
    so each specialist lands its own changes before the parent combines results.
-   MAIN matches manually when the planner is unverified.
+   MAIN matches manually when the planner is unverified. Apply
+   [coordinator-only execution](../../../markdowns/team.md#coordinator-only-execution)
+   to each command. A release needs a separate specialist operator and pickup.
 3. While held, inspect source and retained evidence. MAIN alone watches
    product releases. Apply [review readiness](../../../markdowns/team.md#review-readiness)
    for evidence-only preparation. Keep every actionable repair assigned

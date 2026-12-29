@@ -74,8 +74,9 @@ untouched. Never stage them or depend on their presence for builds or tests.
   retries. Timing targets never override the hold.
 - Follow the [team procedure](markdowns/team.md) for assignments, coordination,
   independent verification, escalation and release. During a swarm MAIN
-  assigns product edits, builds and verification to existing owners unless
-  the user directs MAIN to perform them. Warden may route workflow work only
+  follows [coordinator-only execution](markdowns/team.md#coordinator-only-execution).
+  Specialists own edits, setup, packaging, builds, diagnostics and tests.
+  MAIN releases work and evaluates receipts. Warden may route workflow work only
   within the authorized audit, reservations and messaging scope.
 - MAIN [balances ready repairs](markdowns/team.md#parallel-assignment) at pickup
   and on changed dependencies, including the [Daybreak helpers](markdowns/team-codex.md#daybreak-work-distribution).

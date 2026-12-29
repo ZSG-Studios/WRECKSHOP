@@ -29,6 +29,10 @@ completed review alone cannot establish pickup. Before ending an authorized
 turn, reconcile any newly returned work and account for unstarted slices.
 This procedure runs inside an active turn. It does not wake an idle chat.
 
+Apply [coordinator-only execution](team.md#coordinator-only-execution)
+before dispatch. Watchdog checks ready work and missed pickups for MAIN
+during authorized monitoring. Keep it outside the schedulable worker pool.
+
 ## Role directory
 
 WRECKSHOP has 44 permanent Codex chats, including 32 core roles and three

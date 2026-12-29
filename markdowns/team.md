@@ -32,6 +32,7 @@ verification differ.
 | MAIN | Architecture, scope, integration decisions, queue and acceptance |
 | Voice | Voice-mode planning with the user, decisions and open questions |
 | Warden | Check MAIN, audit and repair authorized workflows, handle assigned Git checkpoints |
+| Watchdog | Flag changed ready work and missed pickups for MAIN during authorized monitoring |
 | Engine | Bevy, Rapier, Wasmtime integration and upstream patches |
 | Shared | Contracts, ABI, schemas, bindings and shared types |
 | Server | Authoritative simulation, server build and operation, game rules, persistence and hosted services |
@@ -127,6 +128,7 @@ live identities. Preserve existing records and reconcile them before resuming.
 | Queue.md | MAIN | Scope, assignments, reservations, blockers and acceptance |
 | Execution/Status.md | MAIN | Latest outcomes, open gates and next actions |
 | Execution/Dispatch.md | MAIN | READY tasks reserved exclusively for Warden delivery |
+| Execution/Watchdog.md | Watchdog | Current intake signals keyed to existing assignments and inputs, plus measured wake times |
 | Execution/Main-health.md | MAIN | UTC check, own goal, Warden state and last check |
 | Warden.md | Warden | UTC pass, elapsed interval, coverage, exceptions, workflow reservations and release, mutual health |
 | Execution/Warden-ledger.md | Warden | Task, observed turn, delivery, pickup or restriction |
@@ -160,6 +162,26 @@ live identities. Preserve existing records and reconcile them before resuming.
    mark affected results SUPERSEDED and verify the integrated revision.
    Warden records workflow verification and release; MAIN alone accepts product
    results and stages. Reuse the same handoff instead of requesting a second report.
+
+### Coordinator-only execution
+
+In a swarm MAIN plans, reserves paths, decides cross-component conflicts,
+dispatches, checks evidence and releases or withdraws batches. MAIN can
+read status, maintain coordination records and run the scheduling helper.
+Only a direct user assignment to MAIN grants an exception for specific
+execution work. A general request to proceed or release testing grants none.
+
+Before releasing each command, record its specialist operator, independent
+reviewer, input revision, outputs and stop condition in the existing queue.
+Toolchains handles setup, Packaging handles packages, Tooling & Builds handles
+builds, and the assigned QA or domain specialist runs validation and live
+sessions. Name a qualified alternate if needed. The operator confirms pickup,
+checks admission, runs and supervises the job and returns the original receipt.
+The responsible specialist integrates repairs through verification.
+MAIN reconciles results and routes the next step. A missing operator or
+unconfirmed pickup leaves that command unstarted. Reassign it without
+self-execution. Preserve an in-flight job under its existing supervisor to
+terminal receipt. Never duplicate or restart it to change ownership.
 
 ### Keep a stage moving
 
@@ -433,7 +455,15 @@ cadence. Reviewers never poll the operator, one another or a future file.
   Do not sleep through a ready handoff or start a second roster scan.
   MAIN reads routine worker results from their records. Do not copy worker
   messages, logs or reports to Warden.
-- **Every 150 seconds** Warden applies the [workflow audit](#workflow-audit)
+- **Every 30 seconds** during authorized Stage One monitoring, Watchdog
+  checks changed queue entries and expected pickups only. Record newly
+  ready unclaimed work or a confirmed missed pickup once per assignment,
+  input, owner and trigger in the intake record. Clear superseded signals.
+  Silence alone is inconclusive. Skip valid waits and running jobs.
+  Watchdog cannot assign writers, message workers or release tests.
+  Pause on a user stop, pause or Stage One acceptance. Record actual
+  intervals separately from requested cadence. Never replay missed ticks.
+- **Every five minutes** Warden applies the [workflow audit](#workflow-audit)
   to changes since the last actual pass. Skip roster scans. Inspect a worker
   only for a specific bottleneck, missed pickup, stall or assigned handoff.
   Record actual UTC times, intervals and gaps. Check once after a delay.
@@ -563,7 +593,11 @@ incomplete cases visible in the combined result.
 
 ### Invocation check
 
-For ordinary and diagnostic releases, finish setup first. Verify the inputs,
+For every swarm command including setup and retries, match the current
+operator and pickup to [coordinator-only execution](#coordinator-only-execution).
+If absent, mismatched or self-assigned by MAIN, record zero starts and
+return the command for assignment. For ordinary and diagnostic releases,
+finish setup first. Verify the inputs,
 permissions, resource ownership and absence of duplicate starts. Immediately
 before each command, even in the same shell, check the queue header,
 active reservations, assignments, user holds and new findings. Reconcile
@@ -662,7 +696,11 @@ cross-chat messaging, test execution or permission to restart paused work.
 
 In an authorized turn MAIN reconciles the full schedule once on pickup,
 recovery or `Reconcile`. Then check changes in both active queue sections,
-the roster, claims and linked jobs. Reconsider changed work, completion,
+the roster, claims and linked jobs. Read changed signals from
+`.data/team/Execution/Watchdog.md` if present. Reconcile each against
+live claims, holds and inputs before routing through the same queue.
+Never wait for a heartbeat or treat a signal as dispatch or pickup.
+Reconsider changed work, completion,
 failed pickup, release and spare capacity immediately and before waiting,
 even when queue text is unchanged. Ignore cosmetic churn. Resolve unknown
 facts from source. Never infer availability from silence.
@@ -834,7 +872,7 @@ automatic stage advance or implicit permission follows from an open issue.
 
 ### Workflow audit
 
-When the user authorizes this duty, Warden uses the existing 150-second
+When the user authorizes this duty, Warden uses the existing five-minute
 pass to review changes across all active teams. Compare the plan with
 queue transitions, assignments, test receipts and elapsed times since the
 last check. Include MAIN and Warden's own overhead. Look for repeated

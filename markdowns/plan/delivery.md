@@ -15,6 +15,8 @@ review. The table assigns no live work. Each specialist
 [integrates its own outputs](../team.md#integration-ownership). Keep one
 writer per output and separate results for each target and role.
 Use [parallel repairs](#parallel-repairs) for assignments and release.
+Follow [coordinator-only execution](../team.md#coordinator-only-execution)
+for each command. MAIN releases the batch and specialists operate it.
 
 Nobody reviews their own result. MAIN names a reviewer who did not do the
 work, including for checks that Testing & Validation leads. Durable records

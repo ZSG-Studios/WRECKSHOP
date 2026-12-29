@@ -2,6 +2,8 @@
 
 Follow the shared [team procedure](team.md). This covers Claude Code sessions
 only. Codex chats use [their own guide](team-codex.md).
+Apply [coordinator-only execution](team.md#coordinator-only-execution) to
+every swarm command, including setup and retries.
 
 Use the existing sessions titled `WRECKSHOP · <role>`. Verify session ID, role,
 current model, working directory and actual Git root before dispatch. Check
