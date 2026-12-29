@@ -1,7 +1,6 @@
 {
   "id": "preparation-ledger-preserves-keys-and-missing-boundary",
   "filter": "client::rendering::frame_probe::tests::preparation_ledger_preserves_keys_and_missing_boundary",
-  "source": "game/client/rendering/frame_probe.rs",
-  "source_hold": "reserved-writer",
+  "source": "game/client/rendering/cases/frame_probe/preparation_ledger_preserves_keys_and_missing_boundary.rs",
   "windows_only": false
 }

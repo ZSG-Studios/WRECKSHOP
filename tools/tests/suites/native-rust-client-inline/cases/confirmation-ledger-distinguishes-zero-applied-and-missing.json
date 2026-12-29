@@ -1,7 +1,6 @@
 {
   "id": "confirmation-ledger-distinguishes-zero-applied-and-missing",
   "filter": "client::rendering::frame_probe::tests::confirmation_ledger_distinguishes_zero_applied_and_missing",
-  "source": "game/client/rendering/frame_probe.rs",
-  "source_hold": "reserved-writer",
+  "source": "game/client/rendering/cases/frame_probe/confirmation_ledger_distinguishes_zero_applied_and_missing.rs",
   "windows_only": false
 }

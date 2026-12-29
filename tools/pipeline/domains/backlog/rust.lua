@@ -293,10 +293,11 @@ function run(ctx,profile,count,binding,extension)
         local pin = row.id .. "=" .. row.filter .. "=" .. row.source
         if inline then
             assert(inline[row.filter] and type(row.windows_only) == "boolean" and
-                   (row.source_hold == "reserved-writer" or row.source_hold == "daybreak") and
+                   (row.source_hold == "reserved-writer" or row.source_hold == "daybreak" or
+                    (profile == "client-inline" and row.source_hold == nil)) and
                    row.id == row.filter:match("([%w_]+)$"):gsub("_","-"),where .. " invalid declaration")
             inline[row.filter] = nil
-            pin = pin .. "=" .. row.source_hold .. "=" .. tostring(row.windows_only)
+            pin = pin .. "=" .. (row.source_hold or "split") .. "=" .. tostring(row.windows_only)
         end
         pins[#pins+1] = pin
     end
