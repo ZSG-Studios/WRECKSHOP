@@ -939,6 +939,14 @@ next independent check while that owner works.
 
 ### Build outputs and release
 
+For the Stage 1 Windows EarlyMovement diagnostic, use **4 GiB available
+physical RAM** (4,294,967,296 bytes) as the prelaunch floor. MAIN includes
+this floor in the release and the operator records the measured available
+bytes immediately before launch. Compare unrounded bytes, allowing equality.
+This replaces the earlier 12 GiB screen. It is neither an installed-memory
+requirement nor a measured peak. Report any separate capacity conflict
+with its evidence. Preserve timing, process, disk and output checks.
+
 Before admitting a job, check available memory, worker capacity and free bytes
 on each output volume against the combined peak and required reserve. Record
 the job's owner, revision, target, writable paths, process and device needs,
