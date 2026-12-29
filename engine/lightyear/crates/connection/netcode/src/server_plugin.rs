@@ -47,11 +47,73 @@ pub(crate) struct NetcodeServerContext {
     pub(crate) disconnections: Vec<(ClientId, Entity)>,
 }
 
+pub use crate::server::{ConnectionTiming, TimeoutObserved};
+
+/// Local clock identity retained only for joining observations from one instance.
+#[derive(Clone)]
+pub struct TimingStamp {
+    generation: Arc<()>,
+    pub update: u64,
+    pub native_seconds: f64,
+    pub real: Option<Time<Real>>,
+}
+
+impl TimingStamp {
+    fn initial() -> Self {
+        Self {
+            generation: Arc::new(()),
+            update: 0,
+            native_seconds: 0.0,
+            real: None,
+        }
+    }
+
+    /// Only adjacent samples on the same continuous clock can extend a bridge.
+    pub fn follows(&self, prior: &Self) -> bool {
+        let (Some(current), Some(previous)) = (self.real, prior.real) else {
+            return false;
+        };
+        let (Some(end), Some(start)) = (current.last_update(), previous.last_update()) else {
+            return false;
+        };
+        Arc::ptr_eq(&self.generation, &prior.generation)
+            && prior.update.checked_add(1) == Some(self.update)
+            && current.first_update().is_some()
+            && current.first_update() == previous.first_update()
+            && end > start
+            && end.checked_duration_since(start) == Some(current.delta())
+            && self.native_seconds.is_finite()
+            && prior.native_seconds.is_finite()
+            && prior.native_seconds >= 0.0
+            && prior.native_seconds + current.delta().as_secs_f64() == self.native_seconds
+    }
+
+    fn capture(&mut self, native: f64, real: Time<Real>) {
+        self.update = self.update.saturating_add(1);
+        self.native_seconds = native;
+        self.real = (self.update != u64::MAX
+            && real.last_update().is_some()
+            && native.is_finite()
+            && native >= 0.0)
+            .then_some(real);
+    }
+}
+
+/// Read after ConnectionSystems::Receive, before another update or reset.
+/// A missed generation, missing sample or nonzero drop count leaves a gap.
+pub struct TimeoutBatch<'a> {
+    pub stamp: &'a TimingStamp,
+    pub events: &'a [TimeoutObserved],
+    pub dropped: usize,
+}
+
 #[derive(Component)]
 #[require(Server)]
 pub struct NetcodeServer {
     pub(crate) inner: crate::server::Server<NetcodeServerContext>,
     server_addr_check: bool,
+    stamp: TimingStamp,
+    observed: crate::server::TimeoutWindow,
 }
 
 // TODO: should be part of the NetcodeServer component
@@ -161,6 +223,8 @@ impl NetcodeServer {
                 .expect("Could not create server netcode");
         Self {
             inner: server,
+            stamp: TimingStamp::initial(),
+            observed: crate::server::TimeoutWindow::new(),
             server_addr_check,
         }
     }
@@ -173,9 +237,27 @@ impl NetcodeServer {
     ///
     /// This is invoked automatically when the server enters [`Stopped`].
     pub fn reset(&mut self) {
+        self.stamp = TimingStamp::initial();
+        self.observed.clear();
         self.inner.reset();
         self.inner.cfg.context.connections.clear();
         self.inner.cfg.context.disconnections.clear();
+    }
+
+    /// Pair an individual native snapshot with its own latest receive update.
+    pub fn connection_timing(&self, entity: Entity) -> Option<(ConnectionTiming, &TimingStamp)> {
+        let timing = self.inner.connection_timing(entity)?;
+        (self.stamp.update != 0 && self.stamp.native_seconds == timing.now_seconds)
+            .then_some((timing, &self.stamp))
+    }
+
+    /// Read-only view. Repeated reads of this update are the same batch.
+    pub fn timeout_observations(&self) -> Option<TimeoutBatch<'_>> {
+        (self.stamp.update != 0).then_some(TimeoutBatch {
+            stamp: &self.stamp,
+            events: &self.observed.events,
+            dropped: self.observed.dropped,
+        })
     }
 }
 
@@ -319,6 +401,13 @@ impl NetcodeServerPlugin {
                         );
                     }
                     netcode_server.inner.update_state(delta.as_secs_f64());
+                    {
+                        let target = &mut *netcode_server;
+                        target.inner.drain_timeout_window(&mut target.observed);
+                        target
+                            .stamp
+                            .capture(target.inner.native_seconds(), *real_time);
+                    }
 
                     // TODO: try to make this parallel!
                     // enable split borrows
@@ -536,6 +625,39 @@ impl Plugin for NetcodeServerPlugin {
         app.add_observer(Self::stop);
         app.add_observer(Self::disconnect);
         app.add_observer(Self::reset_on_stopped);
+    }
+}
+
+#[cfg(test)]
+mod passive_clock_tests {
+    use super::*;
+    use core::time::Duration;
+
+    #[test]
+    fn bridge_requires_actual_adjacent_updates_and_one_instance() {
+        let mut real = Time::<Real>::default();
+        let mut stamp = TimingStamp::initial();
+        stamp.capture(0.0, real);
+        assert!(stamp.real.is_none());
+        real.update_with_instant(real.startup() + Duration::from_secs(1));
+        stamp.capture(7.0, real);
+        let first = stamp.clone();
+        real.update_with_duration(Duration::from_millis(250));
+        stamp.capture(7.25, real);
+        assert!(stamp.follows(&first));
+        assert!(!stamp.follows(&stamp));
+        let mut unrelated = first.clone();
+        unrelated.generation = Arc::new(());
+        assert!(!stamp.follows(&unrelated));
+        let mut drifted = stamp.clone();
+        drifted.native_seconds = 7.5;
+        assert!(!drifted.follows(&first));
+        real.update_with_duration(Duration::from_secs(1));
+        real.update_with_duration(Duration::from_secs(1));
+        let prior = stamp.clone();
+        stamp.capture(8.25, real);
+        assert!(!stamp.follows(&prior));
+        assert!(!stamp.follows(&first));
     }
 }
 

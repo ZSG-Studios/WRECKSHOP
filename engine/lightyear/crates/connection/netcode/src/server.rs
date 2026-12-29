@@ -403,6 +403,74 @@ impl<Ctx> ServerConfig<Ctx> {
     }
 }
 
+/// Native seconds sampled on this server, never application elapsed time.
+#[derive(Clone, Copy, Debug)]
+pub struct ConnectionTiming {
+    pub entity: Entity,
+    pub now_seconds: f64,
+    pub last_receive_seconds: f64,
+    pub timeout_seconds: i32,
+    pub deadline_seconds: f64,
+}
+
+impl ConnectionTiming {
+    fn sample(entity: Entity, now: f64, last: f64, timeout: i32) -> Option<Self> {
+        let deadline = last + f64::from(timeout);
+        if timeout <= 0
+            || !now.is_finite()
+            || !last.is_finite()
+            || last < 0.0
+            || last > now
+            || !deadline.is_finite()
+            || deadline <= last
+        {
+            return None;
+        }
+        Some(Self {
+            entity,
+            now_seconds: now,
+            last_receive_seconds: last,
+            timeout_seconds: timeout,
+            deadline_seconds: deadline,
+        })
+    }
+}
+
+/// Produced only at the existing native timeout decision.
+#[derive(Clone, Copy, Debug)]
+pub struct TimeoutObserved {
+    pub entity: Entity,
+    pub timing: Option<ConnectionTiming>,
+}
+
+pub(crate) struct TimeoutWindow {
+    pub(crate) events: Vec<TimeoutObserved>,
+    pub(crate) dropped: usize,
+}
+
+impl TimeoutWindow {
+    const LIMIT: usize = 32;
+
+    pub(crate) fn new() -> Self {
+        let mut events = Vec::new();
+        let _ = events.try_reserve_exact(Self::LIMIT);
+        Self { events, dropped: 0 }
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.events.clear();
+        self.dropped = 0;
+    }
+
+    fn record(&mut self, event: TimeoutObserved) {
+        if self.events.len() < Self::LIMIT && self.events.len() < self.events.capacity() {
+            self.events.push(event);
+        } else {
+            self.dropped = self.dropped.saturating_add(1);
+        }
+    }
+}
+
 /// The `netcode` server.
 ///
 /// Responsible for accepting connections from clients and communicating with them using the netcode protocol.
@@ -428,6 +496,7 @@ pub struct Server<Ctx = ()> {
     // 3. We split the bytes off, to recover the allocation
     writer: Writer,
     client_errors: Vec<Error>,
+    timeout_window: TimeoutWindow,
 }
 
 impl Server {
@@ -450,6 +519,7 @@ impl Server {
             send_queue: HashMap::default(),
             writer: Writer::with_capacity(MAX_PKT_BUF_SIZE),
             client_errors: vec![],
+            timeout_window: TimeoutWindow::new(),
         };
         Ok(server)
     }
@@ -486,6 +556,7 @@ impl<Ctx> Server<Ctx> {
             send_queue: HashMap::default(),
             writer: Writer::with_capacity(MAX_PKT_BUF_SIZE),
             client_errors: vec![],
+            timeout_window: TimeoutWindow::new(),
         };
         // info!("server started on {}", server.addr());
         Ok(server)
@@ -510,6 +581,7 @@ impl<Ctx> Server<Ctx> {
         self.send_queue.clear();
         self.writer.reset();
         self.client_errors.clear();
+        self.timeout_window.clear();
     }
 }
 
@@ -855,6 +927,15 @@ impl<Ctx> Server<Ctx> {
             if client.timeout.is_positive()
                 && client.last_receive_time + (client.timeout as f64) < self.time
             {
+                self.timeout_window.record(TimeoutObserved {
+                    entity,
+                    timing: ConnectionTiming::sample(
+                        entity,
+                        self.time,
+                        client.last_receive_time,
+                        client.timeout,
+                    ),
+                });
                 debug!("server timed out client {id}");
                 self.on_disconnect(id, entity);
                 self.conn_cache.remove(id);
@@ -983,6 +1064,7 @@ impl<Ctx> Server<Ctx> {
     pub fn update_state(&mut self, delta_ms: f64) {
         self.time += delta_ms;
         self.conn_cache.update(delta_ms);
+        self.timeout_window.clear();
         self.check_for_timeouts();
     }
 
@@ -1169,9 +1251,66 @@ impl<Ctx> Server<Ctx> {
             .count()
     }
 
+    /// Connected entity only. A disabled or unavailable timer has no snapshot.
+    pub fn connection_timing(&self, entity: Entity) -> Option<ConnectionTiming> {
+        let client = self.conn_cache.find_by_entity(&entity)?;
+        if client.entity != entity || !client.is_connected() {
+            return None;
+        }
+        ConnectionTiming::sample(entity, self.time, client.last_receive_time, client.timeout)
+    }
+
+    pub(crate) fn native_seconds(&self) -> f64 {
+        self.time
+    }
+
+    pub(crate) fn drain_timeout_window(&mut self, target: &mut TimeoutWindow) {
+        core::mem::swap(target, &mut self.timeout_window);
+        self.timeout_window.clear();
+    }
+
     /// Gets the entity of a client.
     pub fn client_entity(&self, client_id: ClientId) -> Option<Entity> {
         self.conn_cache.clients.get(&client_id).map(|c| c.entity)
+    }
+}
+
+#[cfg(test)]
+mod passive_timing_tests {
+    use super::*;
+
+    #[test]
+    fn native_seconds_preserve_boundary_and_reject_unknowns() {
+        let sample =
+            |now, last, timeout| ConnectionTiming::sample(Entity::PLACEHOLDER, now, last, timeout);
+        let exact = sample(12.0, 2.0, 10).unwrap();
+        assert_eq!(exact.deadline_seconds, exact.now_seconds);
+        let next = sample(f64::from_bits(12.0_f64.to_bits() + 1), 2.0, 10).unwrap();
+        assert!(next.deadline_seconds < next.now_seconds);
+        assert!(sample(12.0, 2.0, 0).is_none());
+        assert!(sample(12.0, 2.0, -1).is_none());
+        assert!(sample(f64::NAN, 2.0, 10).is_none());
+        assert!(sample(12.0, f64::INFINITY, 10).is_none());
+        assert!(sample(12.0, -1.0, 10).is_none());
+        assert!(sample(12.0, 13.0, 10).is_none());
+        assert!(sample(f64::MAX, f64::MAX, 10).is_none());
+    }
+
+    #[test]
+    fn bounded_window_preserves_missing_and_counts_overflow() {
+        let mut window = TimeoutWindow::new();
+        for _ in 0..33 {
+            window.record(TimeoutObserved {
+                entity: Entity::PLACEHOLDER,
+                timing: None,
+            });
+        }
+        assert_eq!(window.events.len(), 32);
+        assert!(window.events[0].timing.is_none());
+        assert_eq!(window.dropped, 1);
+        window.clear();
+        assert!(window.events.is_empty());
+        assert_eq!(window.dropped, 0);
     }
 }
 
