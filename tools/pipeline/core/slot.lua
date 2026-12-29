@@ -7,6 +7,7 @@ local bytes = import("core.base.bytes", {anonymous=true})
 local actions = {["init-slot"]="init", ["recover-slot"]="recover", ["complete-slot"]="complete",
                  ["slot-consumer"]="consume"}
 local steps = {
+    ["test-live-fixtures"]={"offline"},
     setup={"offline"}, doctor={"offline"}, layout={"offline label keep"}, build={"offline label keep"},
     test={"offline label keep"}, catalog={"offline","optional"}, check={"offline language rebuild label keep"},
     ["check-addon"]={"offline rebuild label keep",true}, startup={"offline label keep",true}
@@ -33,6 +34,9 @@ function validate(command, flags, subject)
         end
     end
     rules.restrict(command, flags, subject, "", rule[1], rule[2] or false)
+    if command == "test-live-fixtures" then
+        assert(flags.offline == true and not subject, "Expected the full offline fixture suite")
+    end
     if command == "startup" then assert(subject == "blank", "Only blank has the startup suite") end
     if flags.label then
         -- Match the run suffix accepted by the native history owner.
@@ -119,6 +123,11 @@ local fields = {
 -- A failed child starts teardown. Check the installed providers and
 -- registration before consumption, then repeat in the actual slot.
 local function suite_selection(ctx, command, subject)
+    if command == "test-live-fixtures" then
+        assert(ctx.host == "windows" and ctx.host_arch == "x86_64" and not subject, "Unsupported fixture slot")
+        import("slot_producers", {rootdir=here, anonymous=true}).registration(ctx.root)
+        return
+    end
     if command ~= "layout" and command ~= "catalog" and command ~= "startup" then return end
     local root = ctx.root
     local inventory = data.read(path.join(root, "tools/tests/expected.json"))

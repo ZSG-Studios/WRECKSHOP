@@ -1,7 +1,6 @@
 {
   "id": "c1-an-epoch-deadline-stops-a-looping-guest",
   "filter": "check::faults::c1_an_epoch_deadline_stops_a_looping_guest",
-  "source": "game/runtime/addon-worker/src/check/faults.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-worker/src/check/cases/faults/c1_an_epoch_deadline_stops_a_looping_guest.rs",
   "windows_only": false
 }

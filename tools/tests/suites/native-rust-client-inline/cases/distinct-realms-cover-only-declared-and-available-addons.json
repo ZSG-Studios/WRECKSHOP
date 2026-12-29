@@ -1,7 +1,6 @@
 {
   "id": "distinct-realms-cover-only-declared-and-available-addons",
   "filter": "runtime::addon_host::tests::distinct_realms_cover_only_declared_and_available_addons",
-  "source": "game/runtime/addon-host/tests.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-host/cases/tests/distinct_realms_cover_only_declared_and_available_addons.rs",
   "windows_only": false
 }

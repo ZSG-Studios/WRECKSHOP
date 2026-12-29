@@ -1,7 +1,6 @@
 {
   "id": "e4-a-rebuilt-guest-starts-fresh",
   "filter": "check::faults::e4_a_rebuilt_guest_starts_fresh",
-  "source": "game/runtime/addon-worker/src/check/faults.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-worker/src/check/cases/faults/e4_a_rebuilt_guest_starts_fresh.rs",
   "windows_only": false
 }

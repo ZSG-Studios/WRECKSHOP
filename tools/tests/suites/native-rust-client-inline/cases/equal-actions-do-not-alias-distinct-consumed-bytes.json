@@ -1,7 +1,6 @@
 {
   "id": "equal-actions-do-not-alias-distinct-consumed-bytes",
   "filter": "client::play::input::load_witness_tests::equal_actions_do_not_alias_distinct_consumed_bytes",
-  "source": "game/client/play/input.rs",
-  "source_hold": "reserved-writer",
+  "source": "game/client/play/cases/input/equal_actions_do_not_alias_distinct_consumed_bytes.rs",
   "windows_only": true
 }

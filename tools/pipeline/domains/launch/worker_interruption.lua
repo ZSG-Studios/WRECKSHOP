@@ -39,13 +39,30 @@ local function read_log(root,joined,leaf)
     return (raw:gsub("^\239\187\191",""))
 end
 
--- The interrupted request must be absent from the complete retained prefix.
+-- A contiguous prefix can still be missing whole final records. The original
+-- Host journal supplies the expected completions before the qualified loss.
+local function expected_prefix(rows,worker,ready,loss,qualification)
+    local expected = {}
+    for _,row in ipairs(rows) do
+        if row.kind == "worker" and row.incarnation == worker.incarnation and
+           row.sequence > ready.sequence and row.sequence < loss.sequence and
+           row.tick < qualification.tick and (row.outcome == "reply" or row.outcome == "fault") then
+            local key = identity.decimal(row.requestId)
+            assert(row.workerPid == worker.pid and not expected[key],"Ambiguous original worker prefix")
+            expected[key] = row
+        end
+    end
+    return expected
+end
+
+local faults = {module=true,trap=true,fuel=true,deadline=true,refused=true,internal=true}
+
 -- The replacement's matching reply must precede its genuine clean footer.
-local function completion(root,joined,data,worker,event,interrupted)
+local function completion(root,joined,data,worker,event,prefix)
     local leaf = worker.incarnation == 1 and "worker.log" or "worker.log.incarnation-" .. identity.decimal(worker.incarnation)
     local rows = src.rows(read_log(root,joined,leaf),data)
     local request,matched = identity.decimal(event.requestId),nil
-    if not interrupted then
+    if not prefix then
         local footer = table.remove(rows)
         assert(footer.kind == "worker_footer" and footer.schemaVersion == 1 and footer.pid == worker.pid and
             footer.incarnation == worker.incarnation and footer.complete == true and footer.droppedRecords == 0 and
@@ -54,15 +71,24 @@ local function completion(root,joined,data,worker,event,interrupted)
     for i,row in ipairs(rows) do
         assert(row.kind == "worker_completion" and row.schemaVersion == 1 and row.sequence == i and
             row.pid == worker.pid and row.incarnation == worker.incarnation and type(row.requestId) == "string" and
-            src.positive(row.requestTick) and (not interrupted or row.requestTick < event.requestTick),
-            "Different or incomplete original worker stream")
-        if row.requestId == request then
-            assert(not interrupted and not matched and row.requestTick == event.requestTick and row.outcome == "reply",
+            src.positive(row.requestTick),"Different or incomplete original worker stream")
+        if prefix then
+            local original = prefix[row.requestId]
+            assert(original and row.requestId ~= request and row.requestTick == original.requestTick and
+                row.requestTick < event.requestTick and
+                ((original.outcome == "reply" and row.outcome == "reply" and
+                    not absent(original.returnedRequestId) and identity.decimal(original.returnedRequestId) == row.requestId and
+                    original.returnedIncarnation == worker.incarnation) or
+                 (original.outcome == "fault" and faults[row.outcome])),
+                "Worker prefix differs from original Host completion")
+            prefix[row.requestId] = nil
+        elseif row.requestId == request then
+            assert(not matched and row.requestTick == event.requestTick and row.outcome == "reply",
                 "Conflicting worker completion at interruption or recovery")
             matched = row
         end
     end
-    assert(#rows > 0 and (interrupted or matched),"Missing worker prefix or replacement reply")
+    assert(#rows > 0 and (matched or (prefix and next(prefix) == nil)),"Missing worker prefix or replacement reply")
 end
 
 function publish(root,joined,host,retained,plan,data)
@@ -128,8 +154,8 @@ function publish(root,joined,host,retained,plan,data)
             not (r.kind == "validatedWorkerReply" and r.incarnation == old.incarnation and r.requestId == q.requestId),
             "Conflicting worker disposition")
     end
-    completion(root,joined,data,old,failed,true)
-    completion(root,joined,data,new,fresh,false)
+    completion(root,joined,data,old,failed,expected_prefix(rows,old,start,loss,q))
+    completion(root,joined,data,new,fresh)
     return {hostProcess=host.identity,authorityLog=host.authority,controlTick=arm.tick,evidenceId=arm.evidenceId,
         process=old.identity,pid=old.pid,incarnation=old.incarnation,requestId=q.requestId,requestTick=q.tick,
         qualificationSequence=q.sequence,exchangeSequence=failed.sequence,lostSequence=loss.sequence,

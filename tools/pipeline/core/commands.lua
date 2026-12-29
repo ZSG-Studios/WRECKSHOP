@@ -111,7 +111,7 @@ local build = {
 }
 local launch = {
     ["play-client"]={"server-address connection-file",true}, ["play-server"]={"bind session-dir",true},
-    run={"steam"}, catalog={"steam","optional"}
+    run={"steam"}, catalog={"steam role review-input-sha256","optional"}
 }
 local cpu = {["role-graph"]=true, ["build-server"]=true, ["build-worker"]=true, ["test-server"]=true,
              ["test-worker"]=true, ["test-world"]=true, ["check-rust-worker"]=true, ["startup-blank"]=true}
@@ -172,7 +172,10 @@ local function invoke(ctx, domain, flags, subject)
     local input_file, digest = ctx.input_file, ctx.input_digest
     if input_file and hash.sha256(input_file) ~= digest then raise("Command input file changed before dispatch") end
     local response = table.pack(module.run(ctx))
-    if input_file and hash.sha256(input_file) ~= digest then raise("Command input file changed during dispatch") end
+    -- Launch rechecks immediately before publishing its terminal result.
+    if domain ~= "launch" and input_file and hash.sha256(input_file) ~= digest then
+        raise("Command input file changed during dispatch")
+    end
     local outcome = response[1]
     -- Non-test providers raise on failure and may return no payload.
     if response.n > 1 or outcome == false or (type(outcome) == "number" and outcome ~= 0) or

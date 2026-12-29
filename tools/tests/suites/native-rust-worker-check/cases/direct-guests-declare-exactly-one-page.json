@@ -1,7 +1,6 @@
 {
   "id": "direct-guests-declare-exactly-one-page",
   "filter": "check::tests::direct_guests_declare_exactly_one_page",
-  "source": "game/runtime/addon-worker/src/check.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-worker/src/cases/check/direct_guests_declare_exactly_one_page.rs",
   "windows_only": false
 }

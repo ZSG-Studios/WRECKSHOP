@@ -1,8 +1,7 @@
 {
   "id": "revocation-between-prepare-and-decide-discards-reply",
   "filter": "server::authority::tests::revocation_between_prepare_and_decide_discards_reply",
-  "source": "game/server/authority/tests.rs",
+  "source": "game/server/authority/cases/tests/revocation_between_prepare_and_decide_discards_reply.rs",
   "group": "applied-input",
-  "source_hold": "daybreak",
   "windows_only": false
 }

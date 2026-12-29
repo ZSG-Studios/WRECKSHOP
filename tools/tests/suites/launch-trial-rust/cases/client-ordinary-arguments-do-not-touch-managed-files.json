@@ -2,5 +2,6 @@
   "id": "client-ordinary-arguments-do-not-touch-managed-files",
   "role": "client",
   "test": "runtime::launch::gameplay_entry::tests::ordinary_arguments_do_not_touch_managed_files",
-  "source": "game/runtime/launch/gameplay_entry.rs"
+  "source": "game/runtime/launch/cases/gameplay_entry/client-ordinary-arguments-do-not-touch-managed-files.rs",
+  "declaration": "game/runtime/launch/gameplay_entry.rs"
 }

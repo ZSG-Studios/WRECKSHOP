@@ -1,7 +1,6 @@
 {
   "id": "d4-exports-and-signatures-must-match-exactly",
   "filter": "check::faults::d4_exports_and_signatures_must_match_exactly",
-  "source": "game/runtime/addon-worker/src/check/faults.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-worker/src/check/cases/faults/d4_exports_and_signatures_must_match_exactly.rs",
   "windows_only": false
 }

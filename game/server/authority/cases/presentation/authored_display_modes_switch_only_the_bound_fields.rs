@@ -1,4 +1,5 @@
-{
+#[test]
+fn authored_display_modes_switch_only_the_bound_fields() {
     let mut view = ViewerPresentation::new(WITHHELD, ViewMode::Visible);
     let position_sample = ConfirmedState {
         tick: 5050,

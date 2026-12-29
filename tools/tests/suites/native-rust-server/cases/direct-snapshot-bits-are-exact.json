@@ -1,8 +1,7 @@
 {
   "id": "direct-snapshot-bits-are-exact",
   "filter": "server::authority::peer_timing::native_tests::direct_snapshot_bits_are_exact",
-  "source": "game/server/authority/peer_timing.rs",
+  "source": "game/server/authority/cases/peer_timing/direct_snapshot_bits_are_exact.rs",
   "group": "native-timing",
-  "source_hold": "daybreak",
   "windows_only": false
 }

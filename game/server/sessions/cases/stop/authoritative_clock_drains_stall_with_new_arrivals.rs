@@ -1,4 +1,5 @@
-{
+#[test]
+fn authoritative_clock_drains_stall_with_new_arrivals() {
     let mut host = open_clock();
     update_clock(&mut host, 1000);
     assert_clock(&host, 8, 52);

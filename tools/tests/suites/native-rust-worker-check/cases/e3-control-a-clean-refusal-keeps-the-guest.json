@@ -1,7 +1,6 @@
 {
   "id": "e3-control-a-clean-refusal-keeps-the-guest",
   "filter": "check::faults::e3_control_a_clean_refusal_keeps_the_guest",
-  "source": "game/runtime/addon-worker/src/check/faults.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-worker/src/check/cases/faults/e3_control_a_clean_refusal_keeps_the_guest.rs",
   "windows_only": false
 }

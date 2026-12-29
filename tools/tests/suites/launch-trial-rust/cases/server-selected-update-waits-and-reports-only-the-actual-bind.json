@@ -2,5 +2,6 @@
   "id": "server-selected-update-waits-and-reports-only-the-actual-bind",
   "role": "server",
   "test": "runtime::launch::gameplay::tests::selected_update_waits_and_reports_only_the_actual_bind",
-  "source": "game/runtime/launch/gameplay.rs"
+  "source": "game/runtime/launch/cases/gameplay/server-selected-update-waits-and-reports-only-the-actual-bind.rs",
+  "declaration": "game/runtime/launch/gameplay.rs"
 }

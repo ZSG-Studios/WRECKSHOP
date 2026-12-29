@@ -1,7 +1,6 @@
 {
   "id": "n7-a-wrong-return-length-ends-the-guest",
   "filter": "check::cases::tests::n7_a_wrong_return_length_ends_the_guest",
-  "source": "game/runtime/addon-worker/src/check/cases.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-worker/src/check/cases/cases/n7_a_wrong_return_length_ends_the_guest.rs",
   "windows_only": false
 }

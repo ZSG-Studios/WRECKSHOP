@@ -2,5 +2,6 @@
   "id": "server-host-binds-exactly-once-after-native-match",
   "role": "server",
   "test": "runtime::launch::gameplay::tests::host_binds_exactly_once_after_native_match",
-  "source": "game/runtime/launch/gameplay.rs"
+  "source": "game/runtime/launch/cases/gameplay/server-host-binds-exactly-once-after-native-match.rs",
+  "declaration": "game/runtime/launch/gameplay.rs"
 }

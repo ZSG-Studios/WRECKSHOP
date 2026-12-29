@@ -1,8 +1,7 @@
 {
   "id": "same-update-checks-current-real-stamp",
   "filter": "server::authority::peer_timing::native_tests::same_update_checks_current_real_stamp",
-  "source": "game/server/authority/peer_timing.rs",
+  "source": "game/server/authority/cases/peer_timing/same_update_checks_current_real_stamp.rs",
   "group": "native-timing",
-  "source_hold": "daybreak",
   "windows_only": false
 }

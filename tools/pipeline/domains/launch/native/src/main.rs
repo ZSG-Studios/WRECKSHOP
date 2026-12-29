@@ -2,6 +2,8 @@
 //! ID to terminate, or a path to an existing receipt.
 mod streams;
 mod lifecycle;
+#[cfg(target_os = "windows")]
+mod contact_clock;
 use lifecycle::Lifecycle;
 use streams::Streams;
 use std::env;
@@ -205,7 +207,7 @@ fn supervise(args: &[String]) -> io::Result<bool> {
     if Instant::now() >= deadline {
         return Err(io::Error::other("expired before native start"));
     }
-    let (mut logs, writers) = match Streams::open(&dir, start, capture) {
+    let (mut logs, writers) = match Streams::open(&dir, start, capture, live) {
         Ok(pair) => pair,
         Err((error, drained)) => {
             let _ = record(&dir, "start-failed.json", &format!(
@@ -213,7 +215,13 @@ fn supervise(args: &[String]) -> io::Result<bool> {
             return Err(error);
         }
     };
-    let mut tree = match platform::Tree::start(&argv, cwd, &dir, deadline, tree_control, writers, parent) {
+    // Pipe readers share this origin and may see output before Tree::start returns.
+    let begin = live.then(|| start.elapsed());
+    let launched = platform::Tree::start(&argv, cwd, &dir, deadline, tree_control, writers, parent);
+    if let Some(begin) = begin {
+        logs.record_native_start(begin, start.elapsed());
+    }
+    let mut tree = match launched {
         Ok(tree) => tree,
         Err(error) => {
             let drained = logs.drain();
@@ -222,8 +230,13 @@ fn supervise(args: &[String]) -> io::Result<bool> {
                 io::ErrorKind::NotFound => "image-unavailable",
                 _ => "native-os-error",
             };
+            let status = if live {
+                format!(r#","capture_status":{}"#, logs.snapshot(None, true))
+            } else {
+                String::new()
+            };
             let _ = record(&dir, "start-failed.json", &format!(
-                r#"{{"schema":1,"kind":"{kind}","drained":{drained},"os_error":{}}}"#, error.raw_os_error().unwrap_or(0)));
+                r#"{{"schema":1,"kind":"{kind}","drained":{drained},"os_error":{}{status}}}"#, error.raw_os_error().unwrap_or(0)));
             return Err(error);
         }
     };
@@ -239,7 +252,7 @@ fn supervise(args: &[String]) -> io::Result<bool> {
     drop(tree);
     let drained = logs.drain();
     let mut cleanup_failed = stopped.is_err() || !drained;
-    let observation = logs.snapshot(process, true);
+    let observation = logs.snapshot(Some(process), true);
     let mut terminal = match result {
         Ok(terminal) => terminal,
         Err(first) => {
@@ -304,6 +317,9 @@ fn main() -> ExitCode {
     let args = env::args().skip(1).collect::<Vec<_>>();
     let result = match args.first().map(String::as_str) {
         Some("control") if args.len() == 3 => control(&args[1], Path::new(&args[2])).map(|()| true),
+        #[cfg(target_os = "windows")]
+        Some("contact-clock") if args.len() == 3 =>
+            contact_clock::observe(Path::new(&args[1]), &args[2]).map(|()| true),
         Some("supervise") => supervise(&args[1..]),
         Some("publish-pins") if args.len() == 3 => publish_pins(&args[1], &args[2]),
         _ => Err(io::Error::other("unknown launch operation")),

@@ -68,13 +68,13 @@ fn unavailable(incarnation: u64) {
 }
 
 pub(super) struct Observation {
-    base: PathBuf,
+    file: File,
+    leaf: String,
     parent_pid: u32,
     parent_birth: u64,
     pid: u32,
     birth: u64,
     incarnation: u64,
-    start_sequence: u64,
 }
 
 impl Observation {
@@ -92,19 +92,30 @@ impl Observation {
         if birth < parent_birth || !(1..=MAX_EXACT_INTEGER).contains(&incarnation) {
             return None;
         }
-        // Buffer the actual birth observation. No disk I/O during worker startup.
-        Some(Self {
-            base: base.to_owned(),
+        let start_sequence = next_sequence()?;
+        let mut path = base.as_os_str().to_owned();
+        path.push(format!(".lifetime-{incarnation}.jsonl"));
+        let path = PathBuf::from(path);
+        let mut observation = Self {
+            leaf: path.file_name()?.to_str()?.to_owned(),
+            file: File::create_new(&path).ok()?,
             parent_pid: process::id(),
             parent_birth,
             pid: child.id(),
             birth,
             incarnation,
-            start_sequence: next_sequence()?,
-        })
+        };
+        // Publish the original handle observation before Ready. Keep the same
+        // file open so retirement only appends to the pre-Bound record.
+        let mut start = observation.identity();
+        start["event"] = json!("started");
+        start["startSequence"] = json!(start_sequence);
+        start["startedRef"] = json!(format!("{}#1", observation.leaf));
+        observation.write_record(&start).ok()?;
+        Some(observation)
     }
 
-    pub(super) fn finish(self, child: &mut Child) {
+    pub(super) fn finish(mut self, child: &mut Child) {
         // Normal shutdown and lost workers both pass here after the supervisor's
         // existing retirement. No wait, recovery decision or inferred status.
         let Some((exited, code, sequence)) = self.exit(child) else {
@@ -125,16 +136,9 @@ impl Observation {
         Some((exited, code, next_sequence()?))
     }
 
-    fn publish(&self, exited: u64, code: i32, exit_sequence: u64) -> io::Result<()> {
-        let mut path = self.base.as_os_str().to_owned();
-        path.push(format!(".lifetime-{}.jsonl", self.incarnation));
-        let path = PathBuf::from(path);
-        let leaf = path
-            .file_name()
-            .and_then(|name| name.to_str())
-            .ok_or_else(|| io::Error::other("unrepresentable lifetime filename"))?;
+    fn identity(&self) -> serde_json::Value {
         // FILETIME values are decimal strings to preserve every 100 ns tick.
-        let identity = json!({
+        json!({
             "schema": 1,
             "sourceId": format!("windows-host-{}-{}", self.parent_pid, self.parent_birth),
             "parentPid": self.parent_pid,
@@ -142,18 +146,29 @@ impl Observation {
             "pid": self.pid,
             "birthId": self.birth.to_string(),
             "incarnation": self.incarnation,
-        });
-        let mut start = identity.clone();
-        start["event"] = json!("started");
-        start["startSequence"] = json!(self.start_sequence);
-        start["startedRef"] = json!(format!("{leaf}#1"));
-        let mut end = identity;
+        })
+    }
+
+    fn publish(&mut self, exited: u64, code: i32, exit_sequence: u64) -> io::Result<()> {
+        let mut end = self.identity();
         end["event"] = json!("exited");
         end["exitSequence"] = json!(exit_sequence);
-        end["exitedRef"] = json!(format!("{leaf}#2"));
+        end["exitedRef"] = json!(format!("{}#2", self.leaf));
         end["exited"] = json!(exited.to_string());
         end["exitCode"] = json!(code);
-        let bytes = format!("{start}\n{end}\n");
-        File::create_new(path)?.write_all(bytes.as_bytes())
+        self.write_record(&end)
+    }
+
+    fn write_record(&mut self, row: &serde_json::Value) -> io::Result<()> {
+        // Assemble the LF-terminated row before the write. A short write
+        // leaves incomplete evidence and must not be followed by another row.
+        let record = format!("{row}\n");
+        if self.file.write(record.as_bytes())? != record.len() {
+            return Err(io::Error::new(
+                io::ErrorKind::WriteZero,
+                "short worker lifetime record write",
+            ));
+        }
+        self.file.flush()
     }
 }

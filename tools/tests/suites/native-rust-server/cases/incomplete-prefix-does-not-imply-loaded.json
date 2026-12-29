@@ -1,8 +1,7 @@
 {
   "id": "incomplete-prefix-does-not-imply-loaded",
   "filter": "server::authority::controls::adapter_timing_tests::incomplete_prefix_does_not_imply_loaded",
-  "source": "game/server/authority/controls.rs",
+  "source": "game/server/authority/cases/controls/incomplete_prefix_does_not_imply_loaded.rs",
   "group": "adapter-timing",
-  "source_hold": "daybreak",
   "windows_only": false
 }

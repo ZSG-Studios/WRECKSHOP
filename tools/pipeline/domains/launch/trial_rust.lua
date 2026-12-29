@@ -11,45 +11,7 @@ local contracts = {
     ["incompatible-client"] = {count = 25, pin = client_pin, features = "test-incompatible-client,gameplay-trial"}
 }
 
-local modules = {
-    ["runtime::launch::gameplay"] = "game/runtime/launch/gameplay.rs",
-    ["runtime::launch::gameplay_entry"] = "game/runtime/launch/gameplay_entry.rs",
-    ["runtime::launch::gameplay_entry::files"] = "game/runtime/launch/gameplay_files.rs",
-    ["runtime::launch::gameplay_entry::fixture"] = "game/runtime/launch/gameplay_fixture.rs",
-    ["runtime::launch::gameplay_entry::native"] = "game/runtime/launch/gameplay_native.rs",
-    ["runtime::launch::gameplay_entry::wire"] = "game/runtime/launch/gameplay_wire.rs",
-    ["shared::networking::gameplay"] = "game/shared/networking/gameplay.rs",
-    ["client::play::input::receipt_tests"] = "game/client/play/input.rs",
-    ["shared::trial::application"] = "game/shared/trial/cases/application/",
-    ["shared::trial::gameplay_input"] = "game/shared/trial/cases/gameplay_input/",
-    ["shared::trial::trial_ledger"] = "game/shared/trial/cases/trial_ledger/",
-    ["server::authority::trial_observer"] = "game/server/authority/cases/trial_observer_tests/",
-    ["server::live::gameplay"] = "game/server/live/cases/gameplay/",
-    ["server::live::trial_application"] = "game/server/live/cases/trial_application/",
-    ["server::live::observations::trial_writer_tests"] = "game/server/live/cases/observations/"
-}
-
-local function source(ctx, spec, label)
-    local prefix, name = spec.test:match("^(.+)::([%w_]+)$")
-    local module = prefix:gsub("::tests$", "")
-    local mapped = assert(modules[module], label .. " has no native source")
-    if mapped:sub(-1) == "/" then mapped = mapped .. name .. ".rs" end
-    local declaration
-    if module == "server::live::observations::trial_writer_tests" then
-        declaration = "game/server/live/observations.rs"
-    end
-    assert(spec.source == mapped and spec.declaration == declaration, label .. " source differs from " .. mapped)
-    local filename = path.join(ctx.root, declaration or mapped)
-    assert(os.isfile(filename) and not os.islink(filename), label .. " missing declaration " .. filename)
-    local text = io.readfile(filename)
-    assert(text:match("%f[%a_]fn%s+" .. name .. "%s*%("), label .. " missing " .. spec.test .. " in " .. filename)
-    if declaration then
-        local include = 'include!("cases/observations/' .. name .. '.rs")'
-        local body = path.join(ctx.root, mapped)
-        assert(text:find(include, 1, true) and os.isfile(body) and not os.islink(body) and os.filesize(body) > 0,
-               label .. " missing included body " .. mapped)
-    end
-end
+local sources = import("trial_rust_sources",{rootdir=os.scriptdir(),anonymous=true})
 
 local function inventory(ctx, data, legacy)
     local inputs = ctx.inputs
@@ -70,7 +32,7 @@ local function inventory(ctx, data, legacy)
     local manifest = data.read(path.join(ctx.suite_dir, "suite.json"))
     assert(manifest.schema == 1 and manifest.name == ctx.name and manifest.coordinator == "run.lua" and
            #manifest.cases == 96, "Invalid launch-trial-rust inventory")
-    local selection, batches, index = {}, {}, 0
+    local selection, batches, index, physical = {}, {}, 0, {}
     for _, role in ipairs(roles) do
         local contract, tests = contracts[role], expected[role]
         assert(data.is_array(tests) and #tests == contract.count and
@@ -94,7 +56,7 @@ local function inventory(ctx, data, legacy)
                 assert(requested and requested.id == id and requested.file == file, label .. " selection differs")
                 local spec = data.read(path.join(ctx.suite_dir, file))
                 assert(spec.id == id and spec.test == test and spec.role == role, label .. " native selector differs")
-                source(ctx, spec, label)
+                sources.check(ctx, spec, label, physical)
                 assert(row.native_source == spec.declaration, label .. " included body has a different declaration")
                 local entry = {id = id, file = file, test = test, source = spec.source, declaration = spec.declaration}
                 table.insert(batch.cases, entry)
@@ -103,8 +65,9 @@ local function inventory(ctx, data, legacy)
         end
         if #batch.cases > 0 then batches[role] = batch end
     end
+    local recheck = ctx.scope == "suite" and sources.inventory(ctx,data,physical)
     assert(not maps.empty(selection), "No exact Rust trial selector matched")
-    return selection, batches
+    return selection, batches, recheck
 end
 
 local function primary(ctx, process)
@@ -201,8 +164,8 @@ function run(ctx)
     local options = {rootdir = ctx.root, anonymous = true}
     local data = import("tools.pipeline.core.data", options)
     local suite = import("tools.pipeline.domains.launch.suite", options)
-    local selection = inventory(ctx, data, false)
-    return suite.run(ctx, 96, function(current, row, spec, case_dir)
+    local selection, _, recheck = inventory(ctx, data, false)
+    local result = suite.run(ctx, 96, function(current, row, spec, case_dir)
         local batch = assert(selection[row.id], "Unregistered Rust trial case")
         local entry = batch.by_name[spec.test]
         assert(entry and spec.role == batch.role and entry.id == row.id and entry.source == spec.source and
@@ -212,6 +175,8 @@ function run(ctx)
                 declaration = entry.declaration, image_sha256 = batch.result.sha256,
                 private_helper_sha256 = batch.result.privateHelperSha256}
     end)
+    if recheck then recheck() end
+    return result
 end
 
 -- Compatibility selection dispatches one exact role and cannot earn a full-suite verdict.

@@ -1,8 +1,7 @@
 {
   "id": "contact-denial-rejects-replacement-attempt-and-zero-scope",
   "filter": "runtime::launch::contact_denial_startup::tests::contact_denial_rejects_replacement_attempt_and_zero_scope",
-  "source": "game/runtime/launch/contact_denial_startup.rs",
+  "source": "game/runtime/launch/cases/contact_denial_startup/server-contact-denial-rejects-replacement-attempt-and-zero-scope.rs",
   "group": "presentation",
-  "source_hold": "daybreak",
   "windows_only": true
 }

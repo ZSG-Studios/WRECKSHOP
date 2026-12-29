@@ -94,32 +94,11 @@ mod tests {
         assert_eq!(actual.tick, wanted.tick);
         assert_eq!(actual.id, wanted.id);
     }
-    #[test]
-    fn only_explicit_player_loses_position() {
-        include!("cases/presentation/only_explicit_player_loses_position.rs")
-    }
-    #[test]
-    fn hidden_contact_preserves_visible_player_state_and_genuine_cue() {
-        include!("cases/presentation/hidden_contact_preserves_visible_player_state_and_genuine_cue.rs")
-    }
-    #[test]
-    fn canonical_observation_is_not_changed_by_projection() {
-        include!("cases/presentation/canonical_observation_is_not_changed_by_projection.rs")
-    }
-    #[test]
-    fn restoring_view_requires_an_actual_current_cue() {
-        include!("cases/presentation/restoring_view_requires_an_actual_current_cue.rs")
-    }
-    #[test]
-    fn ownership_never_retargets_the_bound_viewer() {
-        include!("cases/presentation/ownership_never_retargets_the_bound_viewer.rs")
-    }
-    #[test]
-    fn unselected_ordinary_presentation_is_unchanged() {
-        include!("cases/presentation/unselected_ordinary_presentation_is_unchanged.rs")
-    }
-    #[test]
-    fn authored_display_modes_switch_only_the_bound_fields() {
-        include!("cases/presentation/authored_display_modes_switch_only_the_bound_fields.rs")
-    }
+    include!("cases/presentation/only_explicit_player_loses_position.rs");
+    include!("cases/presentation/hidden_contact_preserves_visible_player_state_and_genuine_cue.rs");
+    include!("cases/presentation/canonical_observation_is_not_changed_by_projection.rs");
+    include!("cases/presentation/restoring_view_requires_an_actual_current_cue.rs");
+    include!("cases/presentation/ownership_never_retargets_the_bound_viewer.rs");
+    include!("cases/presentation/unselected_ordinary_presentation_is_unchanged.rs");
+    include!("cases/presentation/authored_display_modes_switch_only_the_bound_fields.rs");
 }

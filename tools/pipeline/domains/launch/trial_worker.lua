@@ -28,21 +28,19 @@ function bind(data,root,host,source,verify_file)
            host.closed == true and host.code == 0 and host.pid == original.pid and host.capture == original.capture and
            host.startedAt == original.startedAt and host.exitedAt == original.exitedAt and
            host.terminal_sha256:upper() == original.terminalSha256 and
-           (original.birthId == nil or original.birthId == host.birthId) and
-           (original.exitTime == nil or original.exitTime == host.exitTime),
+           original.birthId == host.birthId and original.exitTime == host.exitTime,
            "Selected Worker lacks the original acquired Host")
     local native = lifetimes.read(root,host,data)
     local row = native.processes[1]
     assert(#native.processes == 1 and row.incarnation == 1 and row.exitCode == 0 and row.exitCode == worker.exit and
-           row.parentBirthId == host.birthId and (worker.parentBirthId == nil or worker.parentBirthId == row.parentBirthId) and
-           (worker.exitTime == nil or worker.exitTime == row.exitTime) and
-           (worker.lifetime == nil or common.equal(worker.lifetime,row)) and
+           row.parentBirthId == host.birthId and common.equal(worker.lifetime,row) and
            source.originals[row.sourceLeaf] == row.sha256,
            "Selected trial requires one original pinned clean Worker lifetime")
-    for _,key in ipairs({"pid","birthId","parentPid","incarnation","sourceId","startSequence","exitSequence",
-                         "startedRef","exitedRef","startedAt","exitedAt"}) do
-        assert(worker[key] == row[key],"Selected original Worker differs in " .. key)
-    end
+    local copy = path.join(source.dir,row.sourceLeaf)
+    verify_file(copy,row.sha256)
+    local raw = io.readfile(copy,{encoding="binary"})
+    assert(hash.sha256(bytes.new(raw)):upper() == row.sha256,"Changed selected Worker lifetime copy")
+    disk.worker_lifetime(common,original,worker,source.run,raw,row.sha256,data.decode,data.decode)
     local log = path.join(root,"worker.log")
     local function recheck()
         verify_file(log,worker.sha256)
@@ -51,5 +49,5 @@ function bind(data,root,host,source,verify_file)
     end
     verify_file(log,worker.sha256)
     worker_log(log,worker.sha256,row,data)
-    return common.clone(worker,{lifetime=row,parentBirthId=row.parentBirthId,exitTime=row.exitTime}),recheck
+    return worker,recheck
 end

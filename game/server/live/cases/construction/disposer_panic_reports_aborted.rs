@@ -1,4 +1,5 @@
-{
+#[test]
+fn disposer_panic_reports_aborted() {
     let mut slot = ConstructionSlot::<u8, &'static str>::new().unwrap();
     slot.start(
         Instant::now() + GUARD,

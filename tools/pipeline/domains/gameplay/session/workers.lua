@@ -508,7 +508,8 @@ local function interrupted(s,h,out,entries,byId,receiptFile)
         and event.tick<=h.ticks["worker-interrupted"] and lane and not missing(lane.beforeXMm) and lane.beforeXMm==lane.afterXMm,
         "Unproven worker interruption or committed effect at interrupted tick")
     if s.launcher.command=="live-session" then
-        assert(lane.sequence==observed.interruptedCommitSequence and missing(lane.requestId),
+        assert(lane.sequence==observed.interruptedCommitSequence and lane.sequence>event.sequence
+            and missing(lane.requestId) and missing(lane.committedDirection),
             "Interrupted worker commit differs from its original receipt")
     end
     if receiptFile then
@@ -522,7 +523,7 @@ local function interrupted(s,h,out,entries,byId,receiptFile)
     out.interruptedWorker={status="incomplete-prefix-only",terminalRecordPresent=false,incarnation=q.incarnation,
         qualificationSequence=q.sequence,exchangeSequence=event.sequence,committedPrefix=s.data.array(),
         observedWithoutLaneMotion=s.data.array()}
-    return {observed=observed,old=old,loss=loss,q=q,event=event,key=k}
+    return {observed=observed,old=old,loss=loss,q=q,event=event,key=k,restore=restore}
 end
 
 local function worker_values(row,process)
@@ -584,7 +585,12 @@ local function completion(s,h,out,lost,record,ready,stop,row,seq,isLost)
         and e.tick>h.ticks["worker-interrupted"] and e.tick<=h.ticks["fresh-worker-control"] and commit then
         if s.launcher.command=="live-session" then
             assert(e.requestId==lost.observed.recoveredRequestId and e.requestTick==lost.observed.recoveredRequestTick
-                and lane.sequence==lost.observed.recoveredCommitSequence,"Worker recovery differs from its original receipt")
+                and lane.sequence==lost.observed.recoveredCommitSequence and e.tick>=lost.restore.tick
+                and e.sequence<lane.sequence and lane.sequence<stop.sequence
+                and type(lane.beforeXMm)=="number" and type(lane.afterXMm)=="number"
+                and (lane.committedDirection==1 or lane.committedDirection==-1)
+                and (lane.afterXMm-lane.beforeXMm)*lane.committedDirection>0,
+                "Worker recovery differs from its original receipt")
         end
         out.interruptedWorker.restart={incarnation=inc,process=process,requestId=row.requestId,hostTick=e.tick}
     end

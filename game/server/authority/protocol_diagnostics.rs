@@ -79,56 +79,9 @@ pub(super) fn observed_mismatch(
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn protocol_diagnostic_association_is_exact_and_once() {
-        let ledger = IssuedAttempts::default();
-        assert!(ledger.record(11, 2, 1, "public-candidate"));
-        assert_eq!(ledger.refuse(12, 2), None);
-        assert_eq!(ledger.refuse(11, 1), None);
-        assert_eq!(ledger.refuse(11, 2).as_deref(), Some("public-candidate"));
-        assert_eq!(ledger.refuse(11, 2), None);
-    }
-    #[test]
-    fn protocol_diagnostic_rejects_duplicate_and_invalid_bindings() {
-        let ledger = IssuedAttempts::default();
-        assert!(!ledger.record(0, 2, 1, "ok"));
-        assert!(!ledger.record(1, 2, 1, "../private"));
-        assert!(!ledger.record(1, 3, 1, "ok"));
-        assert!(ledger.record(1, 2, 1, "one"));
-        assert!(!ledger.record(1, 1, 1, "two"));
-        assert!(!ledger.record(2, 2, 1, "two"));
-        assert!(!ledger.record(2, 1, 1, "one"));
-    }
-    #[test]
-    fn protocol_diagnostic_keeps_eight_attempt_bound() {
-        let ledger = IssuedAttempts::default();
-        for player in 1..=2 {
-            for ordinal in 1..=4 {
-                assert!(ledger.record(
-                    player * 10 + u64::from(ordinal),
-                    player,
-                    ordinal,
-                    &format!("id-{player}-{ordinal}")
-                ));
-            }
-        }
-        assert!(!ledger.record(99, 1, 1, "ninth"));
-    }
-    #[test]
-    fn protocol_diagnostic_requires_authenticated_pre_join_mismatch() {
-        assert!(observed_mismatch(true, true, 1, 2, [1; 32], [2; 32]));
-        assert!(observed_mismatch(true, true, 1, 1, [1; 32], [2; 32]));
-        assert!(!observed_mismatch(false, true, 1, 2, [1; 32], [2; 32]));
-        assert!(!observed_mismatch(true, false, 1, 2, [1; 32], [2; 32]));
-        assert!(!observed_mismatch(true, true, 1, 1, [1; 32], [1; 32]));
-        assert!(!observed_mismatch(true, true, 1, 0, [1; 32], [2; 32]));
-        assert!(!observed_mismatch(true, true, 1, 2, [1; 32], [0; 32]));
-    }
-    #[test]
-    fn protocol_diagnostic_does_not_wait_for_issuer_lock() {
-        let ledger = IssuedAttempts::default();
-        assert!(ledger.record(1, 2, 1, "candidate"));
-        let _held = ledger.0.lock().unwrap();
-        assert_eq!(ledger.refuse(1, 2), None);
-    }
+    include!("cases/protocol_diagnostics/protocol_diagnostic_association_is_exact_and_once.rs");
+    include!("cases/protocol_diagnostics/protocol_diagnostic_rejects_duplicate_and_invalid_bindings.rs");
+    include!("cases/protocol_diagnostics/protocol_diagnostic_keeps_eight_attempt_bound.rs");
+    include!("cases/protocol_diagnostics/protocol_diagnostic_requires_authenticated_pre_join_mismatch.rs");
+    include!("cases/protocol_diagnostics/protocol_diagnostic_does_not_wait_for_issuer_lock.rs");
 }

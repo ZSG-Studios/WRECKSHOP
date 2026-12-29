@@ -24,7 +24,7 @@
 -- A unique match in the active Codex or Workflow roster is necessary for
 -- an accountable parent, primary or supervisor. Check the actual thread,
 -- authority and free capacity separately. Resolve parent-unresolved with
--- an eligible permanent integrator, retaining old claims until release.
+-- an eligible permanent coordinator, retaining old claims until release.
 -- Lower-level plan and dispatch functions do not perform roster intake.
 -- With reviewed Delivery authority, api.turn also returns Handoff.Ready
 -- addressed to exact roster threads. Persist Handoff.Ledger before an

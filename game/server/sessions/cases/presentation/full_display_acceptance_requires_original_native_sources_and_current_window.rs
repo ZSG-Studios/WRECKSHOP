@@ -1,4 +1,5 @@
-{
+#[test]
+fn full_display_acceptance_requires_original_native_sources_and_current_window() {
     use crate::shared::diagnostics::{CaptureIdentity, Role};
 
     let id = |value| NonZeroU64::new(value).unwrap();

@@ -1,8 +1,7 @@
 {
   "id": "replacement-motion-keeps-new-raw-actor",
   "filter": "server::authority::tests::replacement_motion_keeps_new_raw_actor",
-  "source": "game/server/authority/tests.rs",
+  "source": "game/server/authority/cases/tests/replacement_motion_keeps_new_raw_actor.rs",
   "group": "applied-input",
-  "source_hold": "daybreak",
   "windows_only": false
 }

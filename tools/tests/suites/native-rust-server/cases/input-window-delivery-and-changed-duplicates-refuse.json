@@ -1,8 +1,7 @@
 {
   "id": "input-window-delivery-and-changed-duplicates-refuse",
   "filter": "server::authority::tests::input_window_delivery_and_changed_duplicates_refuse",
-  "source": "game/server/authority/tests.rs",
+  "source": "game/server/authority/cases/tests/input_window_delivery_and_changed_duplicates_refuse.rs",
   "group": "applied-input",
-  "source_hold": "daybreak",
   "windows_only": false
 }

@@ -51,6 +51,58 @@ local function script_digest(control)
     return files.digest("function main()\n" .. control.body .. "\nend\n")
 end
 
+local function partial_output(stdout,stderr)
+    assert(stdout:gsub("\r\n","\n") == "CASES V1\n" and stderr == "",
+           "Unexpected partial worker capture")
+    return stdout,stderr
+end
+
+-- Ordinary discovery keeps Build's normal process and cleanup path. Only the
+-- private timeout case needs to distinguish a partial transcript from arbitrary
+-- malformed output and an actual deadline from an early start or wait failure.
+function ordinary(ctx,e)
+    local invoke = e.invoke
+    return function(env,program,argv,opt)
+        local dir = opt.curdir
+        local kind = path.filename(dir)
+        local control = controls[kind]
+        assert(env == e and not e.slot and (kind == "slow" or kind == "partial") and
+               dir == path.join(e.root,kind) and opt.timeout == control.timeout and
+               program == path.join(e.root,"xmake" .. e.exe_suffix) and
+               #argv == 2 and argv[1] == "lua" and argv[2] == path.join(dir,"worker.lua") and
+               files.file_hash(argv[2]) == script_digest(control) and
+               files.file_hash(program) == files.file_hash(os.programfile()),
+               "Unexpected ordinary timeout request")
+        local marker = path.join(dir,"entered")
+        absent(marker)
+        assert(ctx.cancelled() == false,"Timeout fixture cancelled")
+        local start,finish,stdout,stderr
+        local options = {}
+        for key,value in pairs(opt) do options[key] = value end
+        options.started = function()
+            opt.started()
+            start = os.mclock()
+        end
+        options.exited = function(code)
+            finish = os.mclock()
+            opt.exited(code)
+        end
+        try {
+            function() stdout,stderr = invoke(env,program,argv,options) end,
+            catch {function(reason)
+                if kind == "slow" and tostring(reason):find("before its deadline",1,true) then
+                    assert(start and not finish and os.mclock()-start >= control.timeout and
+                           files.file_hash(marker) == files.digest("yes"),"Unconfirmed slow worker deadline")
+                end
+                raise("%s",tostring(reason))
+            end}
+        }
+        assert(kind == "partial" and start and finish and finish-start < control.timeout and
+               ctx.cancelled() == false,"Unexpected ordinary timeout completion")
+        return partial_output(stdout,stderr)
+    end
+end
+
 local function previous(e,name,id)
     local dir = path.join(e.root,name)
     local script = path.join(dir,"worker.lua")
@@ -63,9 +115,11 @@ local function previous(e,name,id)
     local reason = name == "slow" and "before its deadline" or "ABI guest case names or order differ"
     assert(child.slot == id.slot and child.step == id.step and child.job == id.job and child.run == id.run and child.control == name and
            record.error:find(reason,1,true) and type(exit.elapsed_ms) == "number" and exit.elapsed_ms >= 0 and
-           ((name == "slow" and exit.elapsed_ms >= controls.slow.timeout and exit.interrupted == true and
+           type(exit.wait_ms) == "number" and exit.wait_ms >= 0 and exit.wait_ms <= exit.elapsed_ms and
+           ((name == "slow" and exit.wait_ms >= controls.slow.timeout and exit.interrupted == true and
              files.file_hash(path.join(dir,"entered")) == files.digest("yes")) or
-            (name == "partial" and exit.exit_code == 0 and exit.interrupted == nil and os.filesize(path.join(logs,"stderr.log")) == 0 and
+            (name == "partial" and exit.wait_ms < controls.partial.timeout and exit.exit_code == 0 and
+             exit.interrupted == nil and os.filesize(path.join(logs,"stderr.log")) == 0 and
              io.readfile(path.join(logs,"stdout.log"),{encoding="binary"}):gsub("\r\n","\n") == "CASES V1\n")) and
            child.timeout == controls[name].timeout and child.program == id.program and
            command.program == "xmake" .. e.exe_suffix and command.executable_sha256 == id.program and
@@ -136,6 +190,9 @@ function bind(ctx,name,argv,label,opt)
     if kind ~= "missing" then absent(path.join(e.root,"missing")) else
         previous(e,"partial",id)
         assert(name == path.join(dir,"missing-worker" .. e.exe_suffix),"Wrong missing executable")
+        check()
+        inputs()
+        absent(path.join(dir,"native-logs"))
         absent(name)
         active()
         return {missing=true}
@@ -146,6 +203,8 @@ function bind(ctx,name,argv,label,opt)
         assert(not used and options.stdout == out and options.stderr == err and options.curdir == dir and
                not options.envs and options.timeout == control.timeout,"Changed timeout capture")
         used = true
+        -- The caller wrote command.json since admission. Rebind the full lease before launch.
+        check()
         inputs()
         assert(not os.islink(path.directory(logs)) and not os.islink(logs),"Linked timeout capture")
         local command = data.read(path.join(logs,"command.json"))
@@ -156,10 +215,12 @@ function bind(ctx,name,argv,label,opt)
         end
         absent(path.join(logs,"started.json"))
         absent(path.join(logs,"exit.json"))
+        absent(path.join(dir,"entered"))
         absent(out)
         absent(err)
         active()
-        local child = process.openv(exe,{"lua",script},{curdir=dir,stdout=out,stderr=err,envs=env})
+        local child = assert(process.openv(exe,{"lua",script},{curdir=dir,stdout=out,stderr=err,envs=env}),
+                             "Timeout worker did not start")
         local done,status,failure,expired
         local start = os.mclock()
         try {
@@ -171,7 +232,9 @@ function bind(ctx,name,argv,label,opt)
                     local remaining = deadline - os.mclock()
                     done,status = child:wait(math.max(0,math.min(100,remaining)))
                     assert(done == 0 or done == 1,"Timeout worker wait failed")
-                    expired = done == 0 and os.mclock() >= deadline
+                    -- A late normal exit is neither an on-time partial result nor a forced stop.
+                    observed.wait_ms = os.mclock() - start
+                    expired = observed.wait_ms >= control.timeout
                 until done == 1 or expired
             end,
             catch {function(reason) failure = tostring(reason) end},
@@ -188,16 +251,13 @@ function bind(ctx,name,argv,label,opt)
         check()
         inputs()
         if expired then
-            assert(kind == "slow" and files.file_hash(path.join(dir,"entered")) == files.digest("yes"),
+            assert(kind == "slow" and observed.interrupted == true and
+                   files.file_hash(path.join(dir,"entered")) == files.digest("yes"),
                    "Unexpected worker deadline")
             raise("Timeout worker did not finish before its deadline")
         end
         assert(status == 0 and kind == "partial","Unexpected timeout worker exit")
-        local stdout = io.readfile(out,{encoding="binary"})
-        assert(stdout:gsub("\r\n","\n") == "CASES V1\n","Unexpected partial worker output")
-        local stderr = io.readfile(err,{encoding="binary"})
-        assert(stderr == "","Unexpected partial worker diagnostics")
-        return stdout,stderr
+        return partial_output(io.readfile(out,{encoding="binary"}),io.readfile(err,{encoding="binary"}))
     end
     return {identity=id,capture=capture,logs=logs}
 end

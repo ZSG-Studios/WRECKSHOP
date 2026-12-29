@@ -7,7 +7,9 @@ description: Use for WRECKSHOP changes, Bevy integration, Wasm SDK work, portabl
 
 Read the [project guide](../../../AGENTS.md) and respect the active user scope.
 For a status question, read the latest relevant handoff and original result.
-State what is implemented, what is proven and what is unknown. Stop there.
+For status alone, answer the requested question and stop there. For action
+requests apply the [follow-through check](../../../markdowns/team.md#follow-through-check)
+and continue through the authorized outcome.
 
 ## Choose the work
 
@@ -30,11 +32,15 @@ State what is implemented, what is proven and what is unknown. Stop there.
    on startup, resume, compaction, each message and handoff. Schedule all
    assignments through that rule. Split independent work immediately and
    use authorized subagents on substantial tasks even under one parent.
-   Verify pickup, record serial reasons and recheck triggers, merge once.
+   Verify pickup and record serial reasons and recheck triggers. Follow
+   [integration ownership](../../../markdowns/team.md#integration-ownership)
+   so each specialist lands its own changes before the parent combines results.
    MAIN matches manually when the planner is unverified.
 3. While held, inspect source and retained evidence. MAIN alone watches
    product releases. Apply [review readiness](../../../markdowns/team.md#review-readiness)
-   and end preparation turns when useful work is done. Warden follows the
+   for evidence-only preparation. Keep every actionable repair assigned
+   through [repair checkoff](../../../markdowns/team.md#repair-checkoff).
+   Reassign incomplete returns in the same pass. Warden follows the
    [authorized audit](../../../markdowns/team.md#workflow-audit).
 4. Every test invocation, including examples, follows the [repair batch rule](../../../markdowns/team.md#repair-batch-rule).
    Check each start separately. Only MAIN can release ordinary verification

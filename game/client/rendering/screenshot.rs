@@ -582,6 +582,8 @@ fn confirm_extraction(
 
 fn save(
     mut captured: On<ScreenshotCaptured>,
+    app_frame: Res<FrameCount>,
+    control: Option<Res<Control>>,
     mut requests: Query<&mut RequestedFrame>,
     mut output: ResMut<FrameOutput>,
     drain: Res<FrameCaptureDrain>,
@@ -595,6 +597,18 @@ fn save(
     request.delivered = true;
     let mut writer = drain.ledger();
     let frame = request.readback.frame;
+    if control.is_some() {
+        // Bevy dispatches ScreenshotCaptured from Update, before FrameCount increments in Last.
+        let callback_bevy_frame = app_frame.0.wrapping_add(1);
+        println!(
+            "client_frame_control_callback kind={} request_bevy_frame={frame} callback_bevy_frame={callback_bevy_frame} attempt={} extracted={} width={} height={}",
+            request.readback.kind,
+            request.readback.attempt,
+            request.extracted,
+            captured.image.width(),
+            captured.image.height(),
+        );
+    }
     if !request.extracted {
         writer.fail(frame, "unverified_extraction");
         return;
@@ -632,30 +646,7 @@ fn finish_update(
 mod tests {
     use super::*;
 
-    #[test]
-    fn diagnostic_can_yield_after_ordinary_raw_receipt() {
-        let ready = OrdinaryReadback {
-            frame: 185,
-            raw_received: true,
-        };
-        assert_eq!(movement_writer_frame(true, Some(ready)), Some(185));
-        assert_eq!(movement_writer_frame(false, Some(ready)), None);
-        let writer_frame = movement_writer_frame(true, Some(ready));
-        assert!(movement_write_allows_control(writer_frame, false));
-        assert!(!movement_write_allows_control(writer_frame, true));
-    }
+    include!("cases/screenshot/diagnostic_can_yield_after_ordinary_raw_receipt.rs");
 
-    #[test]
-    fn diagnostic_cannot_yield_before_ordinary_raw_receipt() {
-        let pending = OrdinaryReadback {
-            frame: 185,
-            raw_received: false,
-        };
-        assert_eq!(movement_writer_frame(true, Some(pending)), None);
-        assert_eq!(movement_writer_frame(true, None), None);
-        assert!(!movement_write_allows_control(
-            movement_writer_frame(true, Some(pending)),
-            false,
-        ));
-    }
+    include!("cases/screenshot/diagnostic_cannot_yield_before_ordinary_raw_receipt.rs");
 }

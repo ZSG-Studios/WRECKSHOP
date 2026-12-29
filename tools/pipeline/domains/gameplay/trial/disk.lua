@@ -84,6 +84,53 @@ local function lines(p,file,role)
     return rows
 end
 
+-- FILETIME values stay decimal strings. Only the whole seconds fit in
+-- the launcher's numeric clock without losing the final seven digits.
+local function utc(token)
+    assert(type(token)=="string" and #token>=18 and #token<=19 and token:match("^[1-9]%d*$"),
+        "Invalid selected process time")
+    local seconds=tonumber(token:sub(1,-8))-11644473600
+    assert(seconds>=0 and seconds<253402300800,"Selected process time out of range")
+    return os.date("!%Y-%m-%dT%H:%M:%S",seconds).."."..token:sub(-7).."Z"
+end
+
+-- The launcher and the independent reader provide their own pinned bytes
+-- and lossless decoders. Neither the Worker log nor the Host journal can
+-- substitute for the original start and exit on the same child handle.
+function worker_lifetime(h,host,w,run,raw,sha,decode_row,identifier)
+    local leaf="worker.log.lifetime-1.jsonl"
+    local r=w.lifetime
+    assert(#raw<=131072 and r.sourceLeaf==leaf and r.sha256==sha,
+        "Selected Worker lifetime source or digest differs")
+    local first,last=raw:match("^([^\r\n]+)\n([^\r\n]+)\n$")
+    assert(first and last,"Expected exactly two complete selected Worker lifetime records")
+    local start,finish=decode_row(first),decode_row(last)
+    assert(host.role=="Host" and host.attempt==1 and host.stop=="Clean" and host.exit==0 and
+        w.role=="Worker" and w.run==run and w.host==host.identity and w.incarnation==1 and w.exit==0 and
+        type(host.pid)=="number" and h.integer(host.pid) and host.pid<=4294967295 and
+        type(w.pid)=="number" and h.integer(w.pid) and w.pid<=4294967295 and w.pid~=host.pid and
+        w.parentPid==host.pid and w.parentBirthId==host.birthId and w.parentStartedAt==host.startedAt,
+        "Selected Worker belongs to a different Host or leg")
+    -- The two GetProcessTimes births may share one FILETIME tick. The
+    -- original parent handle observation and the worker's own order still bind.
+    assert(host.startedAt==utc(host.birthId) and host.exitedAt==utc(host.exitTime) and
+        w.startedAt==utc(w.birthId) and w.exitedAt==utc(w.exitTime) and identifier(w.birthId)==w.identity and
+        host.startedAt<=w.startedAt and w.startedAt<w.exitedAt and w.exitedAt<=host.exitedAt,
+        "Selected Worker birth or exit differs from its original Host lifetime")
+    local origin={schema=1,sourceId="windows-host-"..h.decimal(host.pid).."-"..host.birthId,
+        parentPid=host.pid,parentBirthId=host.birthId,pid=w.pid,birthId=w.birthId,incarnation=1}
+    assert(h.equal(start,h.clone(origin,{event="started",startSequence=1,startedRef=leaf.."#1"})) and
+        h.equal(finish,h.clone(origin,{event="exited",exitSequence=2,exitedRef=leaf.."#2",
+            exited=w.exitTime,exitCode=0})),"Selected Worker native start and exit differ")
+    assert(r.exitCode==finish.exitCode and r.sourceId==start.sourceId and r.startedRef==start.startedRef and
+        r.exitedRef==finish.exitedRef and r.startSequence==start.startSequence and r.exitSequence==finish.exitSequence,
+        "Selected Worker lifetime does not cite the original pair")
+    for _,key in ipairs({"pid","birthId","parentPid","parentBirthId","incarnation","sourceId","startSequence",
+                         "exitSequence","startedRef","exitedRef","startedAt","exitedAt","exitTime"}) do
+        assert(w[key]==r[key],"Selected Worker lifetime differs in "..key)
+    end
+end
+
 function worker_rows(h,worker,rows)
     local footer=rows[#rows]
     if not h.matches(footer,{kind="worker_footer",complete=true}) or footer.sequence~=nil then

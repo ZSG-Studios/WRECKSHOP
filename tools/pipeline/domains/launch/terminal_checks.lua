@@ -41,6 +41,37 @@ local function test_teardown(status,spec)
     assert(status.cleanup_observation(nil,nil) == nil and
         status.cleanup_observation(nil,{complete=true,failures={}}).release == "complete",
         "Missing provider cleanup mistaken for an observed clean exit")
+    local function release_case(accepted,report,first,expected)
+        local context,count = {},0
+        local final = status.teardown(first,{},{},function()
+            return status.release_session(context,function()
+                count = count + 1
+                context.daybreak_release_result = report
+                return accepted
+            end)
+        end)
+        assert(count == 1 and final.failure == expected and final.released == (expected == nil),
+            "Session release disagrees with its original cleanup report")
+    end
+    local failure = "Reviewed image lease disposal failed for session roles"
+    release_case(true,nil,nil,nil)
+    release_case(true,{complete=true,failures={}},nil,nil)
+    release_case(false,{complete=true,failures={}},nil,failure)
+    release_case(true,{complete=false,failures={}},nil,failure)
+    release_case(true,{complete=true,failures={"original worker closure remains unconfirmed"}},
+        "primary failure","primary failure; " .. failure)
+    local finish_called = false
+    local incomplete = status.teardown("primary failure",{{role="A",steps={{
+        reason="role log did not drain",action=function() return false end}}}},{},function() finish_called=true end)
+    assert(finish_called and not incomplete.released and #incomplete.cleaned == 0 and
+        incomplete.failure == "primary failure; role log did not drain","unresolved child mistaken for release")
+    incomplete = status.teardown(nil,{},{{reason="worker still owned",action=function() return false end}},function() end)
+    assert(incomplete.released == false and incomplete.failure == "worker still owned","unresolved worker mistaken for release")
+
+    local primary, disagreement = status.native_failure(0,1,false)
+    assert(primary == "exit 1" and disagreement == "supervisor status differs","native failure hid outer status disagreement")
+    primary, disagreement = status.native_failure(1,1,false)
+    assert(primary == "exit 1" and disagreement == nil,"matching nonzero status reported disagreement")
     assert(table.concat(result.cleaned,"|") == table.concat(spec.cleaned,"|"), "invalid cleanup claim")
     for _, key in ipairs({"Host","A","Host-out","Host-err","A-out","A-err","worker"}) do
         assert(calls[key], "earlier error prevented cleanup of " .. key)

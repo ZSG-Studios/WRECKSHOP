@@ -1,5 +1,5 @@
 -- Work remains flat: the original assignment groups independently claimable
--- rows. Parent identifies the accountable integrator, never a grant of seats.
+-- rows. Parent coordinates the assignment and grants no seats or file rights.
 local function text(value)
     return type(value) == "string" and value ~= "" and not value:find("^%s")
         and not value:find("%s$") and not value:find("%c")
@@ -85,7 +85,7 @@ function assess(api, review, writes, previous, members)
     end
     for key, rows in pairs(indexed) do
         local group = assess_group(api, rows, writes, events, consumed[key], review.Events ~= nil)
-        -- A retired integrator cannot inherit or release a reservation.
+        -- A retired parent cannot inherit or release a reservation.
         -- Existing claims stay protected while MAIN reconciles this group.
         if not group.Hold and not members[group.Parent] then group.Hold = "parent-unresolved" end
         groups[key] = group

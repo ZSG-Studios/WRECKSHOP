@@ -3,10 +3,10 @@
   "name": "native-rust-worker-trace",
   "coordinator": "run.lua",
   "cases": [
-    {"id": "worker-trace-bounds-widest-reply-and-refuses-oversized-format", "file": "cases/worker-trace-bounds-widest-reply-and-refuses-oversized-format.json"},
-    {"id": "worker-trace-preserves-fault-shape-and-drop-footer", "file": "cases/worker-trace-preserves-fault-shape-and-drop-footer.json"},
-    {"id": "worker-trace-preserves-write-error-and-skips-footer", "file": "cases/worker-trace-preserves-write-error-and-skips-footer.json"},
-    {"id": "worker-trace-short-write-leaves-no-suffix-or-footer", "file": "cases/worker-trace-short-write-leaves-no-suffix-or-footer.json"},
-    {"id": "worker-trace-writes-each-exact-row-in-one-call", "file": "cases/worker-trace-writes-each-exact-row-in-one-call.json"}
+    {"id": "worker-trace-bounds-widest-reply-and-refuses-oversized-format", "file": "cases/worker-trace-bounds-widest-reply-and-refuses-oversized-format.json", "native_source": "game/runtime/addon-worker/src/live/trace.rs"},
+    {"id": "worker-trace-preserves-fault-shape-and-drop-footer", "file": "cases/worker-trace-preserves-fault-shape-and-drop-footer.json", "native_source": "game/runtime/addon-worker/src/live/trace.rs"},
+    {"id": "worker-trace-preserves-write-error-and-skips-footer", "file": "cases/worker-trace-preserves-write-error-and-skips-footer.json", "native_source": "game/runtime/addon-worker/src/live/trace.rs"},
+    {"id": "worker-trace-short-write-leaves-no-suffix-or-footer", "file": "cases/worker-trace-short-write-leaves-no-suffix-or-footer.json", "native_source": "game/runtime/addon-worker/src/live/trace.rs"},
+    {"id": "worker-trace-writes-each-exact-row-in-one-call", "file": "cases/worker-trace-writes-each-exact-row-in-one-call.json", "native_source": "game/runtime/addon-worker/src/live/trace.rs"}
   ]
 }

@@ -1,8 +1,7 @@
 {
   "id": "protocol-diagnostic-does-not-wait-for-issuer-lock",
   "filter": "server::authority::protocol_diagnostics::tests::protocol_diagnostic_does_not_wait_for_issuer_lock",
-  "source": "game/server/authority/protocol_diagnostics.rs",
+  "source": "game/server/authority/cases/protocol_diagnostics/protocol_diagnostic_does_not_wait_for_issuer_lock.rs",
   "group": "protocol-diagnostics",
-  "source_hold": "daybreak",
   "windows_only": false
 }

@@ -2,5 +2,6 @@
   "id": "server-setup-callback-emits-only-original-native-fact",
   "role": "server",
   "test": "server::authority::trial_observer::tests::setup_callback_emits_only_original_native_fact",
-  "source": "game/server/authority/cases/trial_observer_tests/setup_callback_emits_only_original_native_fact.rs"
+  "source": "game/server/authority/cases/trial_observer_tests/setup_callback_emits_only_original_native_fact.rs",
+  "declaration": "game/server/authority/trial_observer_tests.rs"
 }

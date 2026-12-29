@@ -2,5 +2,6 @@
   "id": "client-both-roles-register-the-selected-type",
   "role": "client",
   "test": "shared::networking::gameplay::tests::both_roles_register_the_selected_type",
-  "source": "game/shared/networking/gameplay.rs"
+  "source": "game/shared/networking/cases/gameplay/client/both_roles_register_the_selected_type.rs",
+  "declaration": "game/shared/networking/gameplay.rs"
 }

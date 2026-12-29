@@ -3,7 +3,11 @@ local pcall=import("lib.lua.pcall",{anonymous=true})
 local json=import("core.base.json",{anonymous=true})
 local function text(v) return type(v)=="string" and v:match("%S") and #v<=512 end
 local function pin(v) return type(v)=="string" and #v==64 and v:match("^[0-9A-F]+$") end
-local function positive(v) return type(v)=="number" and v>0 and v%1==0 and v<=9007199254740991 end
+local function token(v)
+    if type(v)=="number" and v>0 and v%1==0 and v<=9007199254740991 then return string.format("%.0f",v) end
+    local raw=type(v)=="table" and v[false]
+    if type(raw)=="string" and raw:match("^[1-9]%d*$") and (#raw<20 or #raw==20 and raw<="18446744073709551615") then return raw end
+end
 function prepare_contact(ctx,input,flags,deadline,data)
     assert(ctx.host=="windows" and input.mode=="ContactDenial" and not input.trial and data and
         input.contact and flags["contact-denial-fixture-sha256"]==input.contact.fixture and
@@ -22,17 +26,19 @@ function prepare_contact(ctx,input,flags,deadline,data)
     -- This must be an actual separately observed local scope from the original
     -- supervisor, not issuance or a derived boot/device/process identifier.
     local scope=ctx.contact_scope_observation
-    assert(type(scope)=="table" and scope.Owner==ctx.launch_record and scope.Platform=="Windows" and scope.Clock=="QPC" and
-        positive(scope.Token) and text(scope.ObservationRef) and text(scope.DomainRef) and
+    assert(type(ctx.launch_record)=="table" and type(scope)=="table" and scope.Owner==ctx.launch_record and scope.Platform=="Windows" and scope.Clock=="QPC" and
+        token(scope.Token) and text(scope.ObservationRef) and text(scope.DomainRef) and
         scope.ObservationRef~=review.StartupRef and scope.ObservationRef~=review.SlotReviewRef,
         "original separate supervisor scope observation unavailable before Prepare")
+    local original_token,domain_ref,scope_ref=token(scope.Token),scope.DomainRef,scope.ObservationRef
     local hooks={scope="windows-live-contact-denial"}
     local o,selection,anchor,scenario,script,opening,opening_ref,first_ref,closed_ref
-    local retained_sources={}
+    local retained_sources,wire_requests={},{}
     local function bytes_file(file,raw)
         assert(not os.exists(file) and not os.islink(file),"preserving original ContactDenial source")
         local f=assert(io.open(file,"wb"));local ok=pcall(function() f:write(raw) end)
         local done,result=pcall(f.close,f);assert(ok and done and result==true,"ContactDenial original writer did not close")
+        assert(io.readfile(file,{encoding="binary"})==raw,"original ContactDenial published bytes differ")
         local ref={Path=file,Sha256=hash.sha256(file):upper()};table.insert(retained_sources,ref);return ref
     end
     local function publish(leaf,value)
@@ -42,7 +48,7 @@ function prepare_contact(ctx,input,flags,deadline,data)
     local function unchanged()
         input.verify()
         assert(ctx.contact_scope_observation==scope and scope.Owner==ctx.launch_record and
-            scope.Token==selection.WindowsInstance and scope.DomainRef==selection.QpcDomainRef,
+            token(scope.Token)==original_token and scope.DomainRef==domain_ref and scope.ObservationRef==scope_ref and token(selection.WindowsInstance)==original_token and selection.QpcDomainRef==domain_ref,
             "original ContactDenial scope source replaced")
         for _,ref in ipairs(retained_sources) do assert(hash.sha256(ref.Path):upper()==ref.Sha256,"original ContactDenial retained source changed") end
     end
@@ -51,12 +57,12 @@ function prepare_contact(ctx,input,flags,deadline,data)
         selection={Mode="ContactDenial",Addon="movement-rust",RunId=o.label,Run=o.run,Session=o.run,
             HostProcess=o.captures.Host,PlayerA=review.PlayerA,PlayerB=review.PlayerB,VectorSha256=review.VectorSha256,
             StartupRef=review.StartupRef,OwnerReleaseRef=review.OwnerReleaseRef,SlotReviewRef=review.SlotReviewRef,
-            WindowsInstance=scope.Token,QpcDomainRef=scope.DomainRef}
+            WindowsInstance=data.decode(original_token,"original observed scope token"),QpcDomainRef=domain_ref}
         o.selection=selection;ctx.daybreak_contact_original={Owner=ctx.launch_record,Selection=selection,Scope=scope}
         o.provider.plan={SchemaVersion=1,Mode=input.mode,Subject=o.stock.Subject,Experience="movement",Signals={},Steps={},Scripts={},
             ProtectedControls={},Expected={},BeforeB="contact-a-owned"}
     end
-    local function guard() o.budget();assert(scope==ctx.contact_scope_observation and scope.Owner==ctx.launch_record and scope.Token==selection.WindowsInstance and scope.DomainRef==selection.QpcDomainRef,"original scope source replaced") end
+    local function guard() o.budget();assert(scope==ctx.contact_scope_observation and scope.Owner==ctx.launch_record and token(scope.Token)==original_token and scope.DomainRef==domain_ref and scope.ObservationRef==scope_ref and token(selection.WindowsInstance)==original_token and selection.QpcDomainRef==domain_ref,"original scope source replaced") end
     local function await(ops,read,message)
         local limit=math.min(deadline,os.mclock()+30000)
         while true do
@@ -74,11 +80,18 @@ function prepare_contact(ctx,input,flags,deadline,data)
         local sha=role=="Host" and "-" or scenario.Plan.ClientA.Sha256
         request.envs.WRECKSHOP_CONTACT_DENIAL_SELECTION=table.concat({"1","SupervisedContactDenial",o.label,
             tostring(o.run),tostring(o.run),tostring(o.captures.Host),tostring(o.captures[role]),role,"1",
-            string.format("%.0f",scope.Token),tostring(hostpid),review.VectorSha256,sha},"|")
+            original_token,tostring(hostpid),review.VectorSha256,sha},"|")
         if role=="A" then
             assert(request.launched and request.launched.Script==script.Path and request.launched.ScriptSha256==script.Sha256,
                 "original contact A script substituted")
-        elseif role=="B" then assert(not request.launched.Script,"passive contact B has a script") end
+        elseif role=="B" then assert(not request.launched.Script and o.records.Host.latest_tick<scenario.Plan.FirstOfferTick,"passive contact B script or original first-offer window differs") end
+        wire_requests[role]={request=request,wire=request.envs.WRECKSHOP_CONTACT_DENIAL_SELECTION}
+    end
+    function hooks.confirm_start(role,request)
+        guard();local original=assert(wire_requests[role],"original contact request not retained")
+        assert(original.request==request and request.envs.WRECKSHOP_CONTACT_DENIAL_SELECTION==original.wire,
+            "original contact startup metadata substituted")
+        unchanged();return true
     end
     function hooks.barrier(name,r,ops)
         if name=="host-ready" then
@@ -117,8 +130,13 @@ function prepare_contact(ctx,input,flags,deadline,data)
         return await(ops,function()
             for _,row in ipairs(o.obs.client_rows(r) or {}) do
                 if row.baseline then
+                    assert(row.tick<=scenario.Plan.FirstOfferTick,"original contact baseline missed first authored offer")
                     assert(not r.baselineEpoch or r.baselineEpoch==row.epoch,"contact baseline rebound")
-                    r.baselineEpoch=row.epoch;return row
+                    r.baselineEpoch=row.epoch
+                    ctx.daybreak_contact_original.Baselines=ctx.daybreak_contact_original.Baselines or {}
+                    local prior=ctx.daybreak_contact_original.Baselines[role]
+                    assert(not prior or prior==row,"original contact baseline source replaced")
+                    ctx.daybreak_contact_original.Baselines[role]=row;return row
                 end
             end
         end,"original contact baseline unavailable")
@@ -133,6 +151,58 @@ function prepare_contact(ctx,input,flags,deadline,data)
         await(ops,function() return originals.read(o,"B",false) end,"original passive B assignment unavailable")
         ops.stop("B","Clean");ops.stop("A","Clean");ops.stop("Host","Clean");return true
     end
+    -- Closed original streams can establish cue coverage, never guest read
+    -- refusal/restoration. Preserve the complete inventory even when it fails.
+    local function cue_coverage(closed)
+        local raw=sources.read(closed.Authority.Path,closed.Authority.Sha256,false,67108864)
+        local j=sources.journal(raw,data,selection.Session,selection.HostProcess,true,selection.Run)
+        local t=anchor.AnchorTick
+        local denied,restored=j.commits[t+63],j.commits[t+102]
+        local coverage={RunId=selection.RunId,Run=selection.Run,Session=selection.Session,HostProcess=selection.HostProcess,
+            HostObservationRef=anchor.HostObservationRef,AnchorTick=t,Authority=closed.Authority,
+            EvidenceLayer="original-cue-coverage-only; no-read-verdict",DeniedReadRef=json.purenull,RestoredReadRef=json.purenull,
+            Committed=data.array(),Publications=data.array(),Acknowledgements=data.array(),Clients={},Complete=false}
+        for _,r in ipairs(j.rows) do
+            if r.kind=="committedCue" or r.kind=="publishCue" or r.kind=="validatedWorkerReply" and r.contact~=json.purenull and r.contact~=nil then
+                local item={Sequence=r.sequence,Tick=r.tick,Ref=closed.Authority.Path..":"..(r.sequence+1),Record=r}
+                local list=r.kind=="committedCue" and coverage.Committed or r.kind=="publishCue" and coverage.Publications or coverage.Acknowledgements
+                list[#list+1]=item
+            end
+        end
+        local cue=coverage.Committed[1] and coverage.Committed[1].Record
+        local ack=coverage.Acknowledgements[1] and coverage.Acknowledgements[1].Record
+        local complete=denied and restored and denied.began==true and restored.began==true and denied.sequence~=restored.sequence and
+            denied.snapshot.bodyId==restored.snapshot.bodyId and #coverage.Committed==1 and #coverage.Publications==2 and
+            #coverage.Acknowledgements==1 and cue.tick==t+103 and ack.tick==t+103 and ack.contactAck==true and
+            ack.contact.beginTick==t+102 and ack.contact.bodyId==restored.snapshot.bodyId and ack.contact.cueId==cue.id and
+            restored.sequence<ack.sequence and ack.sequence<cue.sequence
+        for _,role in ipairs({"A","B"}) do
+            local entry=closed[role];local r=entry.Registration
+            local client=sources.client(sources.lines(sources.read(entry.Log.Path,entry.Log.Sha256,false,67108864)),data)
+            local publications=data.array()
+            for _,p in ipairs(coverage.Publications) do if p.Record.peer==r.Peer and p.Record.epoch==r.Epoch then publications[#publications+1]=p end end
+            local delivery=client.cues[1];local publication=publications[1] and publications[1].Record
+            local through,identity_bound=0,true
+            for tick,snapshot in pairs(client.snapshots) do
+                through=math.max(through,tick)
+                if not restored or snapshot.bodyId~=restored.snapshot.bodyId or snapshot.epoch~=r.Epoch then identity_bound=false end
+            end
+            coverage.Clients[role]={Process=r.Process,Peer=r.Peer,Epoch=r.Epoch,Log=entry.Log,Capture=entry.Capture,
+                Cues=data.array(client.cues),Publications=publications,ObservedThrough=through}
+            complete=complete and identity_bound and #client.cues==1 and #publications==1 and delivery.id==cue.id and delivery.tick==t+103 and
+                delivery.deliveredThrough>=t+103 and delivery.deliveredThrough<=scenario.Plan.FinalAuthorityTick and
+                through>=scenario.Plan.FinalAuthorityTick and publication.id==cue.id and publication.tick==t+103 and
+                cue.sequence<publication.sequence and publication.sequence<assert(j.commits[t+103]).sequence
+        end
+        if denied and restored then
+            coverage.BodyId=restored.snapshot.bodyId;coverage.DeniedBeginRef="authority:"..denied.sequence
+            coverage.RestoredBeginRef="authority:"..restored.sequence
+        end
+        coverage.Complete=complete==true
+        local ref=publish("contact-cue-coverage.json",coverage)
+        ctx.daybreak_contact_original.CueCoverage=ref
+        if coverage.Complete then ctx.daybreak_contact_original.CueCoverageRef=ref.Path.."@"..ref.Sha256 end
+    end
     function hooks.complete(rows)
         unchanged();assert(rows.Host and rows.A and rows.B and rows.Host.code==0 and rows.A.code==0 and rows.B.code==0,
             "original contact roles did not close cleanly")
@@ -140,6 +210,21 @@ function prepare_contact(ctx,input,flags,deadline,data)
         assert(a and b and opening,"original contact closed registrations unavailable")
         -- Independent closed reviews are acquired only after actual closure. No
         -- callback or requested selection supplies its own accepted review.
+        local raw_closed={CaptureRef=json.purenull,OriginalDirectory=ctx.work_dir,Authority={Path=o.records.Host.authority,Sha256=o.records.Host.sourceSha256},Script=script,
+            Selection=selection,Anchor=anchor,Opening=opening_ref,Baselines=ctx.daybreak_contact_original.Baselines,Status="pending-independent-closure-review",
+            LifetimeReview=json.purenull,SharedScopeReview=json.purenull,A={},B={}}
+        for _,role in ipairs({"A","B"}) do
+            local r=o.records[role];raw_closed[role]={Registration=(role=="A" and a or b).Registration,
+                Log={Path=r.stdout,Sha256=r.stdoutSha256},Capture={Path=r.capture,Sha256=r.sourceSha256},
+                Terminal={Path=path.join(r.directory,"terminal.json"),Sha256=r.terminalSha256}}
+        end
+        ctx.daybreak_contact_original.Closed=publish("contact-closed-pending.json",raw_closed)
+        cue_coverage(raw_closed)
+        ctx.daybreak_contact_original.ReadEvidence=import("tools.pipeline.domains.daybreak.contact_reads",opt).collect(o,publish)
+        if ctx.observe_contact_closure~=nil then
+            assert(type(ctx.observe_contact_closure)=="function","original contact closure observer is not callable")
+            ctx.observe_contact_closure()
+        end
         local closure=ctx.contact_closed_observation
         assert(type(closure)=="table" and closure.Owner==ctx.launch_record and closure.Selection==selection and
             closure.Opening==opening and data.is_object(closure.Inputs) and data.is_object(closure.Lifetime) and

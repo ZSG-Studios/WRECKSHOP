@@ -2,5 +2,6 @@
   "id": "incompatible-client-receipt-preserves-original-retry-and-unknown-results",
   "role": "incompatible-client",
   "test": "client::play::input::receipt_tests::receipt_preserves_original_retry_and_unknown_results",
-  "source": "game/client/play/input.rs"
+  "source": "game/client/play/cases/input/incompatible-client/receipt_preserves_original_retry_and_unknown_results.rs",
+  "declaration": "game/client/play/input.rs"
 }

@@ -1,8 +1,7 @@
 {
   "id": "pending-bound-is-fail-closed",
   "filter": "server::authority::peer_timing::tests::pending_bound_is_fail_closed",
-  "source": "game/server/authority/peer_timing.rs",
+  "source": "game/server/authority/cases/peer_timing/pending_bound_is_fail_closed.rs",
   "group": "peer-timing",
-  "source_hold": "daybreak",
   "windows_only": false
 }

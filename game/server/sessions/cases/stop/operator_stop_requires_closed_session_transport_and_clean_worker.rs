@@ -1,4 +1,5 @@
-{
+#[test]
+fn operator_stop_requires_closed_session_transport_and_clean_worker() {
     use SessionState::{Closed, Open};
     assert_eq!(complete(Some(true), Some(true), true, Closed), Ok(true));
     assert_eq!(complete(Some(true), Some(true), true, Open), Ok(false));

@@ -2,5 +2,6 @@
   "id": "incompatible-client-independent-native-fact-is-required",
   "role": "incompatible-client",
   "test": "runtime::launch::gameplay_entry::fixture::tests::independent_native_fact_is_required",
-  "source": "game/runtime/launch/gameplay_fixture.rs"
+  "source": "game/runtime/launch/cases/gameplay_fixture/incompatible-client-independent-native-fact-is-required.rs",
+  "declaration": "game/runtime/launch/gameplay_fixture.rs"
 }

@@ -13,7 +13,8 @@ messaging requires separate explicit authorization.
 
 ### Dispatch during an authorized stage
 
-On a worker return, compare the actual delivered files with the requested
+Apply [integration ownership](team.md#integration-ownership) to manual and
+scheduled assignments alike. On a worker return, compare the actual delivered files with the requested
 outcome before releasing its claim. If a checker landed without its producer,
 keep the original issue open and schedule the missing producer immediately.
 In the same active turn, MAIN matches newly ready work against free owners
@@ -45,7 +46,7 @@ checkout, swap projects or create substitute chats for a paused role.
 
 | Team | Role | Primary responsibility |
 | --- | --- | --- |
-| Control | MAIN | Architecture, priorities, owner reservations, integration and final acceptance |
+| Control | MAIN | Architecture, priorities, reservations, cross-component conflicts, test release and acceptance |
 | Control | Voice | Planning with the user and open product decisions. Excluded from worker assignments |
 | Control | Warden | MAIN progress, authorized workflow audits and repairs, assigned Git checkpoints |
 | Workflow | Tooling | Setup, Xmake, launchers, caches and tooling skill repairs |

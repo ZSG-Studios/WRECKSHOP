@@ -1,8 +1,7 @@
 {
   "id": "restoration-timely-ready-retains-exact-owner-and-single-value",
   "filter": "server::authority::controls::restoration::tests::restoration_timely_ready_retains_exact_owner_and_single_value",
-  "source": "game/server/authority/controls.rs",
+  "source": "game/server/authority/cases/controls/restoration_timely_ready_retains_exact_owner_and_single_value.rs",
   "group": "restoration-adapter",
-  "source_hold": "daybreak",
   "windows_only": false
 }

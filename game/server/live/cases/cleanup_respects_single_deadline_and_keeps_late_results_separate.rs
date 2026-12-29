@@ -1,4 +1,5 @@
-{
+#[test]
+fn cleanup_respects_single_deadline_and_keeps_late_results_separate() {
     let start = Instant::now();
     let deadline = start + Duration::from_millis(500);
     let clock = Cell::new(start + Duration::from_millis(499));

@@ -2,5 +2,6 @@
   "id": "server-accepted-window-installs-one-game-after-registration",
   "role": "server",
   "test": "shared::networking::gameplay::tests::accepted_window_installs_one_game_after_registration",
-  "source": "game/shared/networking/gameplay.rs"
+  "source": "game/shared/networking/cases/gameplay/accepted_window_installs_one_game_after_registration.rs",
+  "declaration": "game/shared/networking/gameplay.rs"
 }

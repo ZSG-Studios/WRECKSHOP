@@ -1,4 +1,5 @@
-{
+#[test]
+fn real_hold_preserves_new_arrivals_and_both_solves() {
     let mut app = server_app();
     app.add_message::<WorkerResult>().configure_sets(
         FixedUpdate,

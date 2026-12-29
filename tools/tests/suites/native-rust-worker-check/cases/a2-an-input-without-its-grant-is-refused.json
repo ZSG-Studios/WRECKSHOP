@@ -1,7 +1,6 @@
 {
   "id": "a2-an-input-without-its-grant-is-refused",
   "filter": "check::cases::tests::a2_an_input_without_its_grant_is_refused",
-  "source": "game/runtime/addon-worker/src/check/cases.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-worker/src/check/cases/cases/a2_an_input_without_its_grant_is_refused.rs",
   "windows_only": false
 }

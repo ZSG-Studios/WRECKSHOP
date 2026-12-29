@@ -7,7 +7,11 @@ local function refs(sample)
 end
 local function width(value,kind)
     if type(value)~="string" then return nil end
-    return tonumber(value:match("^"..kind..":(%d+)$"))
+    local digits=value:match("^"..kind..":(%d+)$")
+    if not digits or (#digits>1 and digits:sub(1,1)=="0") then return nil end
+    -- Fixture fields compare against exact Lua numbers. Live wide IDs use the session codec.
+    local n=tonumber(digits)
+    if n and n<=(kind=="u32" and 4294967295 or 9007199254740991) then return n end
 end
 local function clone(t)
     local copy={}
@@ -87,10 +91,12 @@ end
 function native(data,scenario,joined,clients)
     local f,children=joined.Inputs,joined.Lifetime.Children
     local sel,q=scenario.Selection,f.Evidence.QpcOrder
-    local pids={}
+    local pids,processes={},{}
     assert(size(children)==3,"expected the three original ContactDenial children")
     for _,who in ipairs({"Host","A:1","B:1"}) do
-        local pid=children[who].NativePid
+        local pid,process=children[who].NativePid,children[who].Process
+        assert(process and not processes[process],"missing or duplicate logical capture process")
+        processes[process]=true
         assert(type(pid)=="number" and pid>0 and pid%1==0 and pid<=4294967295 and not pids[pid],
             "missing or duplicate native participant PID")
         pids[pid]=true
@@ -167,11 +173,12 @@ function review(m,runs)
         local role=who:sub(1,1)
         local process=who=="Host" and f.Binding.HostProcess or f.Binding.Roles[role].Process
         local source=who=="Host" and f.Anchor.HostObservationRef or f.Evidence.OriginalLines[role].SourceRef
-        if not c or c.Participant~=who or (width(c.NativePid,"u32") or 0)<=0 or pids[c.NativePid]
+        local pid=c and width(c.NativePid,"u32")
+        if not pid or pid==0 or pids[pid] or c.Participant~=who
             or ids[c.Process] or c.Process~=process or c.CaptureRef~=source or instances[c.IncarnationRef:lower()] then
             return "Original presenter child differs: "..who
         end
-        pids[c.NativePid],ids[c.Process],instances[c.IncarnationRef:lower()]=true,true,true
+        pids[pid],ids[c.Process],instances[c.IncarnationRef:lower()]=true,true,true
     end
     f.Evidence=clone(f.Evidence)
     local q=clone(f.Evidence.QpcOrder)

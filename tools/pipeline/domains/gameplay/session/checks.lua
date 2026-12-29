@@ -2,8 +2,15 @@ local replay = {}
 local modules = {["gameplay-movement"]="movement",["gameplay-trace"]="trace",["gameplay-variants"]="variants"}
 
 local function build_reader(ctx,dir,core,data)
-    assert(not os.getenv("WRECKSHOP_VALIDATION_SLOT") and not os.getenv("WRECKSHOP_FIXTURE_TASK")
-        and not os.getenv("WRECKSHOP_FIXTURE_RUN"), "native reader requires primary workspace")
+    assert(not os.getenv("WRECKSHOP_FIXTURE_TASK") and not os.getenv("WRECKSHOP_FIXTURE_RUN"),
+        "native reader does not accept a legacy fixture slot")
+    if ctx.slot then
+        assert(ctx.name == "gameplay-rejoin", "wrong isolated replay producer")
+        local fixtures = import("tools.pipeline.domains.launch.fixtures", {rootdir=ctx.root, anonymous=true})
+        fixtures.isolated_producer_root(ctx)
+    else
+        assert(not os.getenv("WRECKSHOP_VALIDATION_SLOT"), "native reader requires an admitted workspace")
+    end
     local platform = import("platform",{rootdir=core,anonymous=true})
     local host = platform.resolve(ctx.root,ctx.host,ctx.host,ctx.host_arch,ctx.host_arch)
     assert(host.can_execute, "cannot run observed evidence reader on this host")
@@ -11,6 +18,10 @@ local function build_reader(ctx,dir,core,data)
     -- The replay tool runs on the host even when the recorded subject has another target.
     local tool = {root=ctx.root, host=ctx.host, host_arch=ctx.host_arch,target=ctx.host,target_arch=ctx.host_arch,
                   work_dir=ctx.work_dir,offline=true,inputs=ctx.inputs,cancelled=ctx.cancelled,command="build",args={}}
+    if ctx.slot then
+        tool.command, tool.slot, tool.job = ctx.command, ctx.slot, ctx.job
+        tool.data_root, tool.slot_driver = ctx.data_root, ctx.slot_driver
+    end
     local env = build.env(tool)
     local triple = assert(env.target_triple,"missing Rust host triple")
     local output = path.join(ctx.work_dir,"native")

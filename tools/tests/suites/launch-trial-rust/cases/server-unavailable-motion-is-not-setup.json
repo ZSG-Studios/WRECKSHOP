@@ -2,5 +2,6 @@
   "id": "server-unavailable-motion-is-not-setup",
   "role": "server",
   "test": "server::authority::trial_observer::tests::unavailable_motion_is_not_setup",
-  "source": "game/server/authority/cases/trial_observer_tests/unavailable_motion_is_not_setup.rs"
+  "source": "game/server/authority/cases/trial_observer_tests/unavailable_motion_is_not_setup.rs",
+  "declaration": "game/server/authority/trial_observer_tests.rs"
 }

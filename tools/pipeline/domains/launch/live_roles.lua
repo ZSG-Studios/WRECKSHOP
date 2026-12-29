@@ -17,6 +17,7 @@ function supervise(ctx,process,input,provider,deadline,collect)
         rejoin = import("tools.pipeline.domains.launch.rejoin",opts)
         observed = observer.begin(input.variant)
         ctx.rejoinObserved = observed
+        record.rejoinObservations = observer.prefix(observed)
     end
     local contact = input.contact and import("tools.pipeline.domains.launch.contact",opts)
     local extended = input.trial or contact or input.mode == "Full" or input.mode == "Protocol" or input.mode == "RejoinVariant"
@@ -107,7 +108,17 @@ function supervise(ctx,process,input,provider,deadline,collect)
         elseif role == "B" and input.mode == "Protocol" then prior("Incompatible","protocol-local-exit")
         elseif role == "A" and input.mode == "Full" then prior("Blank","blank-local-exit") end
         if trial and role ~= "Host" then assert(host_selection,"Missing selected Host acceptance before client start") end
+        -- Retain the last reached boundary even if the replacement never
+        -- produces a header. This clock cannot be subtracted from native time.
+        local timing
+        if role == "BClean" or role == "BCrash" then
+            timing = {role=role,attempt=attempt,clock="launcher-stopwatch",ticksPerSecond=1000,
+                      requestEntered=os.mclock()}
+            record.replacementTiming = record.replacementTiming or {}
+            record.replacementTiming[role] = timing
+        end
         local request = provider.request(role,attempt)
+        if timing then timing.requestReturned = os.mclock() end
         local verify_trial = trial and trial.prepare_request(input,role,request,host_selection)
         local envs = request.envs
         local name = role == "Host" and "server" or "client"
@@ -142,7 +153,9 @@ function supervise(ctx,process,input,provider,deadline,collect)
             verify_script = status.script_guard(role,attempt,queued_script,request.launched)
             if observed then rejoin.script(observed,role,attempt,queued_script,request.launched) end
             if contact then contact.request(input.contact,role,attempt,queued_script,request.launched) end
+            if timing then timing.confirmEntered = os.mclock() end
             assert(provider.confirm_start(role,attempt,request) == true,"Role admission unavailable")
+            if timing then timing.confirmReturned = os.mclock() end
             if verify_trial then verify_trial() end
             assert(request.argv[1] == queued_image and status.script_argument(request.argv) == queued_script,
                    "Queued role arguments changed during admission")
@@ -155,10 +168,13 @@ function supervise(ctx,process,input,provider,deadline,collect)
         if observed and role == "BClean" and not concurrent then
             observer.sample(observed,"ReplacementStarting",started.B)
         end
+        if timing then timing.startEntered = os.mclock() end
         local handle = process.start(ctx,{argv=request.argv, cwd=request.cwd, envs=envs, dir=dir,
+            replacementTiming=timing,
             verify=verify, deadline=deadline, timeout_ms=math.max(1,math.floor(deadline-os.mclock())),
             allow_failure=true,logs_only=true,stream_status=true,lifecycle=channel,
             frame_control_requested=input.frame_control_requested == true and input.mode == "EarlyMovement" and role == "A"})
+        if timing then timing.startReturned = os.mclock() end
         local child = {role=role, handle=handle, attempt=attempt, verify_script=verify_script}
         active[role],started[role] = child,child
         table.insert(ordered,child)
@@ -188,7 +204,11 @@ function supervise(ctx,process,input,provider,deadline,collect)
         end
         child.may_exit = role == "Incompatible"
         -- Preserve actual acquisition before a cancellation admission refusal.
+        if timing then
+            timing.pid,timing.runningObserved,timing.runningSha256 = child.pid,os.mclock(),handle.attempt.runningSha256
+        end
         assert(provider.started(role,attempt,child.pid,dir) == true,"Unconfirmed role observation")
+        if timing then timing.startConfirmed = os.mclock() end
         if observed then observer.event(observed,"start",child) end
         check()
         if input.mode == "H11" and role == "A" then
@@ -201,12 +221,15 @@ function supervise(ctx,process,input,provider,deadline,collect)
         local child = assert(active[role],"Missing barrier owner")
         record.phase = "verify-role-barrier"
         check()
+        if observed and name == "replacement-attempt" then
+            record.rejoinObservations.frameWaitEntered = os.mclock()
+        end
         local proof = provider.confirm_barrier(name,role,child.attempt,child.pid,child.capture,deadline)
         assert(type(proof) == "table" and proof.name == name and proof.role == role and
                proof.attempt == child.attempt and proof.pid == child.pid and proof.capture == child.capture and
                type(child.capture) == "string" and type(proof.sha256) == "string" and
                #proof.sha256 == 64 and proof.sha256:match("^[0-9A-F]+$"),"Unbound independent role barrier")
-        if contact then contact.barrier(input.contact,proof) end
+        if contact then contact.barrier(input.contact,proof,ctx.work_dir) end
         if trial and name == "supplemental-host-bound" then
             host_selection = trial.host_acceptance(input,proof.selection,child.pid,child.capture,proof.sha256)
         end
@@ -232,6 +255,11 @@ function supervise(ctx,process,input,provider,deadline,collect)
         local child = assert(active[role],"Missing active attempt")
         check()
         record.phase = "request-stop"
+        if observed and role == "B" and mode == "Crash" then
+            record.rejoinObservations.crashStopEntered = os.mclock()
+        end
+        local full = input.mode == "Full" and role == "BClean" and mode == "Crash" and
+            import("tools.pipeline.domains.launch.full_observations",opts)
         if mode == "CleanIfRunning" then
             assert(child.may_exit,"Unreviewed conditional stop")
             local live = child.handle.observe_client("before-cleanup",child.pid)
@@ -248,15 +276,30 @@ function supervise(ctx,process,input,provider,deadline,collect)
                 assert(child.handle.observe_client("crash",child.pid),"Crash was not requested")
             end
         end
-        while not child.handle.poll(50) do check_peers(role) end
+        -- exit.json is published before the supervisor drains its streams.
+        -- Observe the first visible exit, then still require full closure.
+        local attempt = child.handle.attempt
+        if full then full.observe_crash(ctx.work_dir,assert(active.Host),child,data) end
+        while true do
+            local done = child.handle.poll(50)
+            if full and not attempt.crashObservation then
+                full.observe_crash(ctx.work_dir,assert(active.Host),child,data)
+            end
+            if done then break end
+            check_peers(role)
+        end
         local terminal = finish(role)
         assert(terminal.pid == child.pid,"Role identity changed")
+        if full then
+            local mark = assert(attempt.crashObservation,"Missing original B:2 exit")
+            assert(attempt.closed and mark.exitSha256 == attempt.exitSha256 and mark.pid == terminal.pid and
+                mark.capture == child.capture and mark.code == terminal.code,"B:2 exit changed during closure")
+        end
         if observed and role == "B" and mode == "Crash" then
             local exit = child.handle.attempt
             observer.sample(observed,"OriginalExited",child,exit.closed == true and exit.exitSha256 ~= nil,exit.exitSha256)
         end
         check()
-        local attempt = child.handle.attempt
         local evidence
         if mode == "ObservedExit" then
             assert(terminal.simulated_crash == nil and child.handle.child_exit(),"Missing original exit")
@@ -310,6 +353,13 @@ function supervise(ctx,process,input,provider,deadline,collect)
             assert(type(provider.confirm_barrier) == "function","Missing original lifecycle barrier provider")
         end
         local ops = {check=check,deadline=deadline}
+        if input.mode == "Full" then
+            local controls = import("tools.pipeline.domains.launch.control_receipts",opts)
+            record.controlTiming = data.array()
+            function ops.observe_control(step,name,tick,cutoff)
+                return controls.observe(record,step,name,tick,cutoff)
+            end
+        end
         function ops.start(role,attempt) return perform("start",role,attempt,start) end
         function ops.stop(role,mode) return perform("stop",role,mode,stop) end
         function ops.barrier(role,name) return perform("barrier",role,name,barrier) end
@@ -346,9 +396,17 @@ function supervise(ctx,process,input,provider,deadline,collect)
         budget()
     end)
     if not ok then
+        local timings = record.controlTiming
+        local pending = timings and timings[#timings]
+        if pending and pending.phase == "call-entered" then
+            -- An exception was observed. The call has no return tick or time.
+            pending.failureObservedMs = os.mclock()
+            pending.phase = "call-failure-observed"
+        end
         first = first or ctx.launch_failure or ("Session failed during " .. record.phase)
         record.primaryFailure = {phase=record.phase,reason=first}
     end
+    local cleanup_started = os.mclock()
     -- Signal all owned trees before waiting for any one of them.
     local children = {}
     for _, item in ipairs(ordered) do
@@ -372,10 +430,9 @@ function supervise(ctx,process,input,provider,deadline,collect)
             }}})
         end
     end
-    local cleanup_started = os.mclock()
     local final = status.teardown(first,children,{{reason="Worker cleanup incomplete",
         action=function() return provider.drain_workers() == true end}}, function()
-        if provider.release() ~= true then return "session roles" end
+        return status.release_session(ctx,provider.release)
     end)
     record.teardownMs = os.mclock() - cleanup_started
     record.released,record.cleaned = final.released,data.array(final.cleaned)

@@ -2,5 +2,6 @@
   "id": "client-wrong-same-run-host-binding-refuses",
   "role": "client",
   "test": "runtime::launch::gameplay_entry::fixture::tests::wrong_same_run_host_binding_refuses",
-  "source": "game/runtime/launch/gameplay_fixture.rs"
+  "source": "game/runtime/launch/cases/gameplay_fixture/client-wrong-same-run-host-binding-refuses.rs",
+  "declaration": "game/runtime/launch/gameplay_fixture.rs"
 }

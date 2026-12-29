@@ -1,7 +1,6 @@
 {
   "id": "movement-session-stream-boundaries",
   "filter": "runtime::bindings::live::tests::movement_session_stream_boundaries",
-  "source": "game/runtime/bindings/live/tests.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/bindings/live/cases/tests/wreckshop/movement_session_stream_boundaries.rs",
   "windows_only": false
 }

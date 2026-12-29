@@ -2,5 +2,6 @@
   "id": "server-missing-source-keeps-the-ordinary-value",
   "role": "server",
   "test": "server::authority::trial_observer::tests::missing_source_keeps_the_ordinary_value",
-  "source": "game/server/authority/cases/trial_observer_tests/missing_source_keeps_the_ordinary_value.rs"
+  "source": "game/server/authority/cases/trial_observer_tests/missing_source_keeps_the_ordinary_value.rs",
+  "declaration": "game/server/authority/trial_observer_tests.rs"
 }

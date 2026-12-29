@@ -66,6 +66,13 @@ local function compile(ctx, work, prepared)
     local domain = path.join(ctx.root, "tools/pipeline/domains/rendering")
     local manifest = path.join(domain, "native", "Cargo.toml")
     local target = path.join(ctx.root, ".data", "build", "pipeline", "rendering", host.host, host.host_arch)
+    if ctx.slot then
+        local fixtures = import("tools.pipeline.domains.launch.fixtures", {rootdir=ctx.root, anonymous=true})
+        local producer = fixtures.isolated_producer_root(ctx)
+        assert(work == path.join(producer, "rendering") and os.isdir(work) and not os.islink(work),
+               "Wrong isolated rendering work directory")
+        target = path.join(work, "cargo-target")
+    end
     local args = {"build", "--offline", "--locked", "--manifest-path", manifest, "--target-dir", target,
                   "--target", triple, "--message-format=json", "--bin", "wreckshop-rendering"}
     assert(not ctx.cancelled(), "Cancelled before native rendering preparation")

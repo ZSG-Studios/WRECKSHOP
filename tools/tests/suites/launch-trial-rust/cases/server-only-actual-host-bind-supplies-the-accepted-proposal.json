@@ -2,5 +2,6 @@
   "id": "server-only-actual-host-bind-supplies-the-accepted-proposal",
   "role": "server",
   "test": "runtime::launch::gameplay_entry::fixture::tests::only_actual_host_bind_supplies_the_accepted_proposal",
-  "source": "game/runtime/launch/gameplay_fixture.rs"
+  "source": "game/runtime/launch/cases/gameplay_fixture/server-only-actual-host-bind-supplies-the-accepted-proposal.rs",
+  "declaration": "game/runtime/launch/gameplay_fixture.rs"
 }

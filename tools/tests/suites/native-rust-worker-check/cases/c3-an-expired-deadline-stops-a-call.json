@@ -1,7 +1,6 @@
 {
   "id": "c3-an-expired-deadline-stops-a-call",
   "filter": "check::faults::c3_an_expired_deadline_stops_a_call",
-  "source": "game/runtime/addon-worker/src/check/faults.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-worker/src/check/cases/faults/c3_an_expired_deadline_stops_a_call.rs",
   "windows_only": false
 }

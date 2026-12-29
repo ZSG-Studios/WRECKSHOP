@@ -1,7 +1,6 @@
 {
   "id": "accepted-cases-catch-guests-that-refuse-too-much",
   "filter": "check::cases::tests::accepted_cases_catch_guests_that_refuse_too_much",
-  "source": "game/runtime/addon-worker/src/check/cases.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-worker/src/check/cases/cases/accepted_cases_catch_guests_that_refuse_too_much.rs",
   "windows_only": false
 }

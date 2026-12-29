@@ -1,4 +1,5 @@
-{
+#[test]
+fn cold_host_stays_idle_without_live_installation() {
     let mut host = headless();
     let period = Duration::from_nanos(16_666_667);
     let world = host.world_mut();

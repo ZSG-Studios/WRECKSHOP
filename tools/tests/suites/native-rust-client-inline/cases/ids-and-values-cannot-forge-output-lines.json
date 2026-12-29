@@ -1,7 +1,6 @@
 {
   "id": "ids-and-values-cannot-forge-output-lines",
   "filter": "runtime::addon_host::tests::ids_and_values_cannot_forge_output_lines",
-  "source": "game/runtime/addon-host/tests.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-host/cases/tests/ids_and_values_cannot_forge_output_lines.rs",
   "windows_only": false
 }

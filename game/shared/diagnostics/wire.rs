@@ -178,23 +178,30 @@ pub(super) fn end(output: &mut impl Write, attempted: u64, written: u64) -> io::
 }
 
 #[cfg(test)]
+fn encode_test_sample(record: &Record) -> String {
+    let mut output = Vec::new();
+    sample(&mut output, record).unwrap();
+    String::from_utf8(output).unwrap()
+}
+
+#[cfg(test)]
 mod peer_wire_tests {
     use super::*;
-    #[test]
-    fn committed_game_peer_row_preserves_full_width_identity() {
-        include!("cases/wire/committed_game_peer_row_preserves_full_width_identity.rs")
-    }
-    #[test]
-    fn ambiguous_game_peer_row_contains_no_inferred_identity() {
-        include!("cases/wire/ambiguous_game_peer_row_contains_no_inferred_identity.rs")
-    }
+    #[cfg(feature = "client")]
+    include!("cases/wire/committed_game_peer_row_preserves_full_width_identity.rs");
+    #[cfg(feature = "server")]
+    include!("cases/wire/server/committed_game_peer_row_preserves_full_width_identity.rs");
+    #[cfg(feature = "client")]
+    include!("cases/wire/ambiguous_game_peer_row_contains_no_inferred_identity.rs");
+    #[cfg(feature = "server")]
+    include!("cases/wire/server/ambiguous_game_peer_row_contains_no_inferred_identity.rs");
 }
 
 #[cfg(all(test, windows, debug_assertions))]
 mod script_load_wire_tests {
     use super::*;
-    #[test]
-    fn original_script_row_retains_host_digest_and_record_sequence() {
-        include!("cases/wire/original_script_row_retains_host_digest_and_record_sequence.rs")
-    }
+    #[cfg(feature = "client")]
+    include!("cases/wire/original_script_row_retains_host_digest_and_record_sequence.rs");
+    #[cfg(feature = "server")]
+    include!("cases/wire/server/original_script_row_retains_host_digest_and_record_sequence.rs");
 }

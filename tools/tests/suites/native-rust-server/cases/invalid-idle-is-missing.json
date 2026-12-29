@@ -1,8 +1,7 @@
 {
   "id": "invalid-idle-is-missing",
   "filter": "server::authority::peer_timing::tests::invalid_idle_is_missing",
-  "source": "game/server/authority/peer_timing.rs",
+  "source": "game/server/authority/cases/peer_timing/invalid_idle_is_missing.rs",
   "group": "peer-timing",
-  "source_hold": "daybreak",
   "windows_only": false
 }

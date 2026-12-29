@@ -167,17 +167,20 @@ pub(crate) fn take_host_selection(
 #[cfg(feature = "server")]
 impl ContactDenialHostSelection {
     pub(crate) fn arm(self, world: &mut bevy::prelude::World) -> Result<(), String> {
-        use crate::server::authority::{Authority, contact_denial_slots::SlotObservationSelection};
-        // source was matched to this Host before authority installation.
-        let _retained_source = self.source;
-        if !world
-            .get_resource_mut::<Authority>()
-            .ok_or("ContactDenial authority unavailable")?
-            .select_slot_observation(SlotObservationSelection::ContactDenial)
-        {
-            return Err("ContactDenial slot observation already started".into());
-        }
-        Ok(())
+        use crate::server::authority::{
+            contact_denial_policy::{self, ContactDenialScope},
+            contact_denial_slots::SlotObservationSelection,
+        };
+        // The consumed fixed13 source was matched once to this original Host.
+        // Keep its scope in the selected resource; never reparse environment at
+        // a physics tick or infer the case from player/arrival order.
+        let source = self.source;
+        contact_denial_policy::arm(
+            world,
+            ContactDenialScope { run: source.run, session: source.session, host: source.host },
+            SlotObservationSelection::ContactDenial,
+        )
+        .map_err(|_| "ContactDenial original policy/slot setup unavailable".to_owned())
     }
 }
 #[cfg(feature = "client")]
@@ -236,51 +239,28 @@ mod tests {
             }
         )
     }
-    #[test]
-    fn contact_denial_host_bound_to_allocated_capture() {
-        assert!(decode(&wire("Host", 12, 0, 9), 10, 11, 12).is_ok());
-        assert!(decode(&wire("Host", 13, 0, 9), 10, 11, 13).is_err());
-    }
-    #[test]
-    fn contact_denial_client_scope_is_full_width_correlation_only() {
-        let d = decode(&wire("A", 13, 20, u64::MAX), 10, 11, 13).unwrap();
-        assert_eq!(d.scope_token, u64::MAX);
-        assert!(decode(&wire("B", 14, 20, 9), 10, 11, 14).is_ok());
-    }
-    #[test]
-    fn contact_denial_rejects_original_capture_mismatch() {
-        assert!(decode(&wire("A", 13, 20, 9), 10, 11, 99).is_err());
-        assert!(decode(&wire("A", 13, 20, 9), 99, 11, 13).is_err());
-    }
-    #[test]
-    fn contact_denial_rejects_extra_fields_and_unknown_role() {
-        assert!(decode(&(wire("A", 13, 20, 9) + "|extra"), 10, 11, 13).is_err());
-        assert!(decode(&wire("BClean", 13, 20, 9), 10, 11, 13).is_err());
-    }
-    #[test]
-    fn contact_denial_rejects_wrong_vector_and_missing_script() {
-        assert!(
-            decode(
-                &wire("A", 13, 20, 9).replace(VECTOR, &"00".repeat(32)),
-                10,
-                11,
-                13
-            )
-            .is_err()
-        );
-        assert!(
-            decode(
-                &wire("A", 13, 20, 9).replace(&"AB".repeat(32), &"00".repeat(32)),
-                10,
-                11,
-                13
-            )
-            .is_err()
-        );
-    }
-    #[test]
-    fn contact_denial_rejects_replacement_attempt_and_zero_scope() {
-        assert!(decode(&wire("A", 13, 20, 9).replace("|A|1|", "|A|2|"), 10, 11, 13).is_err());
-        assert!(decode(&wire("A", 13, 20, 0), 10, 11, 13).is_err());
-    }
+    #[cfg(any(feature = "client", not(feature = "server")))]
+    include!("cases/contact_denial_startup/contact-denial-host-bound-to-allocated-capture.rs");
+    #[cfg(all(feature = "server", not(feature = "client")))]
+    include!("cases/contact_denial_startup/server-contact-denial-host-bound-to-allocated-capture.rs");
+    #[cfg(any(feature = "client", not(feature = "server")))]
+    include!("cases/contact_denial_startup/contact-denial-client-scope-is-full-width-correlation-only.rs");
+    #[cfg(all(feature = "server", not(feature = "client")))]
+    include!("cases/contact_denial_startup/server-contact-denial-client-scope-is-full-width-correlation-only.rs");
+    #[cfg(any(feature = "client", not(feature = "server")))]
+    include!("cases/contact_denial_startup/contact-denial-rejects-original-capture-mismatch.rs");
+    #[cfg(all(feature = "server", not(feature = "client")))]
+    include!("cases/contact_denial_startup/server-contact-denial-rejects-original-capture-mismatch.rs");
+    #[cfg(any(feature = "client", not(feature = "server")))]
+    include!("cases/contact_denial_startup/contact-denial-rejects-extra-fields-and-unknown-role.rs");
+    #[cfg(all(feature = "server", not(feature = "client")))]
+    include!("cases/contact_denial_startup/server-contact-denial-rejects-extra-fields-and-unknown-role.rs");
+    #[cfg(any(feature = "client", not(feature = "server")))]
+    include!("cases/contact_denial_startup/contact-denial-rejects-wrong-vector-and-missing-script.rs");
+    #[cfg(all(feature = "server", not(feature = "client")))]
+    include!("cases/contact_denial_startup/server-contact-denial-rejects-wrong-vector-and-missing-script.rs");
+    #[cfg(any(feature = "client", not(feature = "server")))]
+    include!("cases/contact_denial_startup/contact-denial-rejects-replacement-attempt-and-zero-scope.rs");
+    #[cfg(all(feature = "server", not(feature = "client")))]
+    include!("cases/contact_denial_startup/server-contact-denial-rejects-replacement-attempt-and-zero-scope.rs");
 }

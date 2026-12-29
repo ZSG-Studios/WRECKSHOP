@@ -1,4 +1,5 @@
-{
+#[test]
+fn headless_authority_solves_each_active_space_once_per_committed_tick() {
     let mut app = headless_app();
     app.add_systems(FixedPreUpdate, check_pre_step)
         .add_systems(FixedPostUpdate, observe_solve.after(RecordTick))

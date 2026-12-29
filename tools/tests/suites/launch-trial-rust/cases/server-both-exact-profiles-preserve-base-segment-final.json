@@ -2,5 +2,6 @@
   "id": "server-both-exact-profiles-preserve-base-segment-final",
   "role": "server",
   "test": "runtime::launch::gameplay_entry::fixture::tests::both_exact_profiles_preserve_base_segment_final",
-  "source": "game/runtime/launch/gameplay_fixture.rs"
+  "source": "game/runtime/launch/cases/gameplay_fixture/server-both-exact-profiles-preserve-base-segment-final.rs",
+  "declaration": "game/runtime/launch/gameplay_fixture.rs"
 }

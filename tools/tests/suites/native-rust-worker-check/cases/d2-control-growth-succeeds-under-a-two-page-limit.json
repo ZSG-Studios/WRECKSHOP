@@ -1,7 +1,6 @@
 {
   "id": "d2-control-growth-succeeds-under-a-two-page-limit",
   "filter": "check::faults::d2_control_growth_succeeds_under_a_two_page_limit",
-  "source": "game/runtime/addon-worker/src/check/faults.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-worker/src/check/cases/faults/d2_control_growth_succeeds_under_a_two_page_limit.rs",
   "windows_only": false
 }

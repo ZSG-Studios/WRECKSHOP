@@ -1,8 +1,7 @@
 {
   "id": "mask-five-matches-independent-v9-wire-positions",
   "filter": "server::authority::tests::mask_five_matches_independent_v9_wire_positions",
-  "source": "game/server/authority/tests.rs",
+  "source": "game/server/authority/cases/tests/mask_five_matches_independent_v9_wire_positions.rs",
   "group": "applied-input",
-  "source_hold": "daybreak",
   "windows_only": false
 }

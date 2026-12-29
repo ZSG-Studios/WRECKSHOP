@@ -50,14 +50,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn accepts_an_empty_wasm_module() {
-        assert!(validate(&b"\0asm\x01\0\0\0"[..], 8).is_ok());
-    }
+    include!("cases/main/accepts_an_empty_wasm_module.rs");
 
-    #[test]
-    fn rejects_invalid_or_oversized_input() {
-        assert!(validate(&b"bad"[..], 8).is_err());
-        assert!(validate(&b"\0asm\x01\0\0\0"[..], 7).is_err());
-    }
+    include!("cases/main/rejects_invalid_or_oversized_input.rs");
 }

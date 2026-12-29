@@ -147,7 +147,7 @@ local function lifetime(s)
         or domain.Run~=sel.Run or domain.Session~=sel.Session or e.BaselineOrderRef~=scope.DomainRef then
         return "distinct observed Windows QPC scope"
     end
-    if domain.VerifiedSameBoot==false then return "contradictory same-boot evidence" end
+    if domain.VerifiedSameBoot~=nil and domain.VerifiedSameBoot~=true then return "contradictory same-boot evidence" end
     local seen={}
     for i,who in ipairs(participants) do
         local child=l.Children[who]
@@ -228,6 +228,7 @@ local function peer(s,i,client,fact)
     if h.runId~=s.Header.runId or h.sessionId~=s.Header.sessionId or h.process~=a.Process or
         not text(client.CaptureRef) or client.CaptureRef~=a.ClientCaptureRef then return "capture association differs" end
     if not text(a.ConnectedRef) or a.ConnectedRef~=client.ConnectedRef then return "Connected reference differs" end
+    if client.CaptureRef:lower()==client.ConnectedRef:lower() then return "capture aliases Connected occurrence" end
     if type(client.PeerRows)~="table" or #client.PeerRows~=1 or type(client.PeerRows[1])~="table" or
         client.PeerRows[1].kind~="gamePeerConnected" then return "one unambiguous original "..role..":1" end
     local row=client.PeerRows[1]

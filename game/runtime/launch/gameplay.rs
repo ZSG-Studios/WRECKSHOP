@@ -296,99 +296,51 @@ mod tests {
         }
     }
 
-    #[test]
-    fn exact_modes_and_window() {
+    fn checked_window(mode: Mode) -> Proposal {
         assert_eq!(Mode::parse("GameplayZero"), Ok(Mode::Zero));
         assert_eq!(Mode::parse("GameplayImpaired"), Ok(Mode::Impaired));
         assert!(Mode::parse("gameplayzero").is_err());
-        let mut plan = proposal(Mode::Zero);
+        let plan = proposal(mode);
         assert!(plan.check_window().is_ok());
-        plan.final_tick -= 1;
-        assert!(plan.check_window().is_err());
-    }
-
-    #[cfg(feature = "server")]
-    #[test]
-    fn host_binds_exactly_once_after_native_match() {
-        for mode in [Mode::Zero, Mode::Impaired] {
-            let plan = proposal(mode);
-            let mut host = HostStartup::unarmed(mode);
-            let mut foreign = plan.source;
-            foreign.source_sequence = NonZeroU64::new(45).unwrap();
-            assert!(host.bind(plan, foreign, 300, 101, |_| panic!()).is_err());
-            assert!(
-                host.bind(plan, plan.source, 300, 400, |_| panic!())
-                    .is_err()
-            );
-            assert!(
-                host.bind(plan, plan.source, 300, 101, |_| Err("refused"))
-                    .is_err()
-            );
-            assert!(host.bound.is_none());
-            let bound = host.bind(plan, plan.source, 300, 101, |_| Ok(())).unwrap();
-            assert_eq!(bound.proposal(), plan);
-            assert!(
-                host.bind(plan, plan.source, 300, 101, |_| panic!())
-                    .is_err()
-            );
-        }
-    }
-
-    #[cfg(feature = "server")]
-    #[test]
-    fn selected_update_waits_and_reports_only_the_actual_bind() {
-        use std::cell::RefCell;
-
-        let plan = proposal(Mode::Zero);
-        let reported = RefCell::new(Vec::new());
-        let attempts = std::cell::Cell::new(0);
-        let mut update = host_selection_update(
-            || {
-                attempts.set(attempts.get() + 1);
-                if attempts.get() == 1 {
-                    return Ok(None);
-                }
-                Ok(Some(ReviewedSelection {
-                    proposal: plan,
-                    retained_source: plan.source,
-                    minimum_anchor_lead: 300,
-                }))
-            },
-            |result| reported.borrow_mut().push(result),
-        );
-        let mut world = World::new();
-        update(&mut world);
-        assert!(reported.borrow().is_empty());
-        update(&mut world);
-        assert_eq!(
-            reported.borrow().as_slice(),
-            &[Err(
-                "Host was not started with an explicit gameplay selection"
-            )]
-        );
-        update(&mut world);
-        assert_eq!(attempts.get(), 2);
+        plan
     }
 
     #[cfg(feature = "client")]
-    #[test]
-    fn selected_client_requires_an_acceptance_from_its_owner() {
+    fn check_missing_host_acceptance() {
         assert!(require_host_acceptance(|| Ok(None)).is_err());
         assert!(require_host_acceptance(|| Err("wrong capture".into())).is_err());
-        let accepted = proposal(Mode::Impaired);
-        assert_eq!(require_host_acceptance(|| Ok(Some(accepted))), Ok(accepted));
     }
 
     #[cfg(feature = "client")]
-    #[test]
-    fn client_requires_matching_host_and_role_script() {
-        let plan = proposal(Mode::Impaired);
+    fn check_role_scripts(plan: Proposal) {
         assert!(check_client(ClientRole::A, true, plan, plan).is_ok());
         assert!(check_client(ClientRole::B, false, plan, plan).is_ok());
         assert!(check_client(ClientRole::A, false, plan, plan).is_err());
         assert!(check_client(ClientRole::B, true, plan, plan).is_err());
-        assert!(check_client(ClientRole::A, true, plan, proposal(Mode::Zero)).is_err());
     }
+
+    #[cfg(all(feature = "client", not(feature = "test-incompatible-client")))]
+    include!("cases/gameplay/client-exact-modes-and-window.rs");
+    #[cfg(feature = "server")]
+    include!("cases/gameplay/server-exact-modes-and-window.rs");
+    #[cfg(feature = "test-incompatible-client")]
+    include!("cases/gameplay/incompatible-client-exact-modes-and-window.rs");
+
+    #[cfg(feature = "server")]
+    include!("cases/gameplay/server-host-binds-exactly-once-after-native-match.rs");
+
+    #[cfg(feature = "server")]
+    include!("cases/gameplay/server-selected-update-waits-and-reports-only-the-actual-bind.rs");
+
+    #[cfg(all(feature = "client", not(feature = "test-incompatible-client")))]
+    include!("cases/gameplay/client-selected-client-requires-an-acceptance-from-its-owner.rs");
+    #[cfg(feature = "test-incompatible-client")]
+    include!("cases/gameplay/incompatible-client-selected-client-requires-an-acceptance-from-its-owner.rs");
+
+    #[cfg(all(feature = "client", not(feature = "test-incompatible-client")))]
+    include!("cases/gameplay/client-client-requires-matching-host-and-role-script.rs");
+    #[cfg(feature = "test-incompatible-client")]
+    include!("cases/gameplay/incompatible-client-client-requires-matching-host-and-role-script.rs");
 }
 
 pub(crate) fn project_version(

@@ -182,7 +182,8 @@ function review(data,selection,anchor,opening,closed)
         local raw=client.baseline
         assert(who.Role==role and who.Attempt==1 and who.Player==selection["Player"..role] and
             base.Participant==role..":1" and base.RunId==selection.RunId and base.Original==true and
-            base.Eligible==true and base.Epoch==raw.epoch and base.Process==who.Process and base.Tick==raw.tick and
+            base.Eligible==true and base.Epoch==raw.epoch and raw.epoch==who.Epoch and
+            base.Process==who.Process and base.Tick==raw.tick and
             who.BaselineTick==raw.tick and raw.tick<=scenario.Plan.FirstOfferTick and b.BodyId==raw.bodyId and
             base.BodyId==ids.decimal(raw.bodyId) and base.Line==raw.line and lines.BaselineLine==raw.line and
             lines.Process==who.Process and lines.Epoch==raw.epoch and type(base.SourceRef)=="string" and

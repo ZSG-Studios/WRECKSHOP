@@ -1,10 +1,12 @@
 -- Join a closed launcher receipt, its reviewed materialized plan and the
 -- original public journals. No fixture inputs or generated pins participate.
 local leaves={Receipt="result.json",Launcher="launcher.json",Plan="materialized-plan.json",
-    Authority="host.trace.jsonl.authority.jsonl",Worker="worker.log",A="client-a.log",B="client-b.log"}
+    Authority="host.trace.jsonl.authority.jsonl",Worker="worker.log",WorkerLifetime="worker.log.lifetime-1.jsonl",
+    A="client-a.log",B="client-b.log"}
 
 local function check_paths(p,s,review)
-    for _,name in ipairs({"Receipt","Launcher","Plan","Authority","Worker","A","B","Manifest","References","Metadata"}) do
+    for _,name in ipairs({"Receipt","Launcher","Plan","Authority","Worker","WorkerLifetime","A","B",
+                           "Manifest","References","Metadata"}) do
         p.evidence.pin(p,s[name],review.Leg.." "..name,leaves[name])
     end
     for key in pairs(leaves) do
@@ -43,11 +45,12 @@ local function timing(p,review,launcher,m,rows,raw,refs)
     assert(h.integer(launcher.anchorSourceTick) and launcher.anchorLeadTicks==2700 and
         launcher.anchorSourceTick==review.LauncherAnchor-2700 and h.matches(fact,{Run=review.Run,Session=review.Run,
         HostProcess=review.Host,WorkerProcess=m.Processes.Worker,Tick=launcher.anchorSourceTick}) and
-        h.integer(fact.SourceSequence),"wrong retained trial anchor")
+        type(fact.SourceSequence)=="number" and h.integer(fact.SourceSequence),"wrong retained trial anchor")
     local lane=rows[fact.SourceSequence+1]
     local off,len=fact.SourceByteOffset,fact.SourceByteLength
     assert(h.matches(lane,{kind="laneCommit",snapshotStatus="observed",tick=fact.Tick,sequence=fact.SourceSequence})
-        and h.integer(off) and h.integer(len) and off<=#raw-len and raw:byte(off)==10
+        and type(off)=="number" and type(len)=="number"
+        and h.integer(off) and h.integer(len) and len>0 and len<=8192 and off<=#raw-len and raw:byte(off)==10
         and raw:find("\n",off+1,true)==off+len,"wrong retained trial row boundary")
     local span=raw:sub(off+1,off+len)
     assert(p.evidence.digest(p,span)==launcher.trialHandoff.retainedRowSha256 and
@@ -78,12 +81,18 @@ local function timing(p,review,launcher,m,rows,raw,refs)
     assert(h.count(seen)==5 and h.count(original)==5,"incomplete original arrival ledger")
 end
 
+local function digest(value)
+    return type(value)=="string" and #value==64 and value:match("^[0-9A-F]+$")
+end
+
 function inspect(p,leg,s)
     local h,ioe=p.common,p.evidence
     local rev=s.Reviewed
     assert(rev.Leg==leg and h.capture_id(rev.Run) and h.capture_id(rev.Host) and type(rev.RunId)=="string"
         and #rev.RunId>0 and h.integer(rev.LauncherAnchor) and rev.LauncherAnchor<=9007199254740991-869,
         "missing reviewed leg, session, Host or anchor")
+    assert(digest(rev.HostAcceptanceSha256) and digest(rev.SelectionSha256),
+        "missing independent Host acceptance or selection digest for "..leg)
     check_paths(p,s,rev)
     local mode,anchor=h.policy(leg).mode,rev.LauncherAnchor
     local plan,receipt,launcher=ioe.document(p,s.Plan),ioe.document(p,s.Receipt),ioe.document(p,s.Launcher)
@@ -91,11 +100,13 @@ function inspect(p,leg,s)
         SegmentTick=anchor+812,FinalTick=anchor+869}),"materialized gameplay plan differs")
     assert(h.matches(receipt,{run=rev.RunId,mode=mode,result="pass",exitCode=0,sessionId=rev.Run,
         evidenceLayer="gameplay-trial-launcher-collection",launcher=leaves.Launcher,launcherSha256=s.Launcher.Sha256,
+        hostAcceptanceSha256=rev.HostAcceptanceSha256,selectionSha256=rev.SelectionSha256,
         materializedPlanSha256=rev.PlanSha256}),"wrong original terminal receipt")
     local pass=launcher.trialHandoff
     assert(h.matches(launcher,{schemaVersion=1,mode=mode,runId=rev.RunId,sessionId=rev.Run,
         anchorTick=anchor,materializedPlanSha256=rev.PlanSha256}) and h.matches(pass,
         {status="host-bound",mode=mode,run=rev.RunId,NormalIdentitySetup=true,DeadlinesMet=true,
+         hostAcceptanceSha256=rev.HostAcceptanceSha256,selectionSha256=rev.SelectionSha256,
          TerminalComplete=true,authorityLog=leaves.Authority,authoritySha256=s.Authority.Sha256}),
         "unbound or incomplete selected launcher")
     local m,refs,meta=ioe.document(p,s.Manifest),ioe.document(p,s.References),ioe.document(p,s.Metadata)
@@ -123,6 +134,12 @@ function inspect(p,leg,s)
                 "launcher worker log or incarnation differs from the reviewed original")
         else assert(record.stop=="Clean","missing clean stop for "..role) end
     end
+    local lifetime=s.WorkerLifetime
+    p.workerLifetimes=p.workerLifetimes or {}
+    assert(not p.workerLifetimes[lifetime.Sha256],"Selected legs reused one native Worker lifetime")
+    p.disk.worker_lifetime(h,records.Authority,records.Worker,rev.Run,ioe.original(p,lifetime),lifetime.Sha256,
+        function(raw) return ioe.row(p,raw) end,h.identifier)
+    p.workerLifetimes[lifetime.Sha256]=leg
     local worker,reason=p.disk.worker_rows(h,meta.Worker,ioe.lines(p,s.Worker,"Worker"))
     assert(worker,reason or "missing complete worker stream")
     local rows,raw=ioe.lines(p,s.Authority,"Authority")
@@ -132,8 +149,13 @@ function inspect(p,leg,s)
         local b=pass.Baselines[role]
         assert(p.data.is_object(b.Record) and p.data.is_object(b.Header) and p.data.is_object(b.Phase),
             "missing selected baseline records "..role)
+        assert(h.equal(b.Record,records[role]) and records[role].attempt==1 and
+            records[role].trace=="client-"..role:lower()..".trace.jsonl",
+            "selected baseline differs from original registration "..role)
     end
     meta.Launcher={NormalIdentitySetup=pass.NormalIdentitySetup,DeadlinesMet=pass.DeadlinesMet,
-        TerminalComplete=pass.TerminalComplete,observedFinish=pass.observedFinish,Baselines=pass.Baselines}
+        TerminalComplete=pass.TerminalComplete,observedFinish=pass.observedFinish,Baselines=pass.Baselines,
+        hostAcceptanceSha256=pass.hostAcceptanceSha256,selectionSha256=pass.selectionSha256,
+        WorkerLifetime=records.Worker.lifetime}
     return {draft=meta,manifest=m,refs=refs,rows=rows,worker=worker,witness=witness}
 end

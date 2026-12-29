@@ -1,8 +1,7 @@
 {
   "id": "duplicate-event-discards-pending",
   "filter": "server::authority::peer_timing::tests::duplicate_event_discards_pending",
-  "source": "game/server/authority/peer_timing.rs",
+  "source": "game/server/authority/cases/peer_timing/duplicate_event_discards_pending.rs",
   "group": "peer-timing",
-  "source_hold": "daybreak",
   "windows_only": false
 }

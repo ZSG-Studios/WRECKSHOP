@@ -1,4 +1,5 @@
-{
+#[test]
+fn full_display_schedules_only_at_the_authored_trigger_with_actual_prior_application() {
     let first = DisplayTransition {
         step: DisplayStep::HidePosition,
         tick: 1251,

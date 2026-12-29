@@ -1,7 +1,6 @@
 {
   "id": "live-project-selects-only-requested-export",
   "filter": "runtime::addon_host::tests::live_project_selects_only_requested_export",
-  "source": "game/runtime/addon-host/tests.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-host/cases/tests/live_project_selects_only_requested_export.rs",
   "windows_only": false
 }

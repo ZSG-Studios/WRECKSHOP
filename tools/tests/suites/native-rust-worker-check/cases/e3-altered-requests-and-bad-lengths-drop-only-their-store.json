@@ -1,7 +1,6 @@
 {
   "id": "e3-altered-requests-and-bad-lengths-drop-only-their-store",
   "filter": "check::faults::e3_altered_requests_and_bad_lengths_drop_only_their_store",
-  "source": "game/runtime/addon-worker/src/check/faults.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-worker/src/check/cases/faults/e3_altered_requests_and_bad_lengths_drop_only_their_store.rs",
   "windows_only": false
 }

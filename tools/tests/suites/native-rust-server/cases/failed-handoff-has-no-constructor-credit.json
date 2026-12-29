@@ -1,8 +1,7 @@
 {
   "id": "failed-handoff-has-no-constructor-credit",
   "filter": "server::authority::controls::adapter_timing_tests::failed_handoff_has_no_constructor_credit",
-  "source": "game/server/authority/controls.rs",
+  "source": "game/server/authority/cases/controls/failed_handoff_has_no_constructor_credit.rs",
   "group": "adapter-timing",
-  "source_hold": "daybreak",
   "windows_only": false
 }

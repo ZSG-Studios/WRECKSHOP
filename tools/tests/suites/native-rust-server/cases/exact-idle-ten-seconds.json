@@ -1,8 +1,7 @@
 {
   "id": "exact-idle-ten-seconds",
   "filter": "server::authority::peer_timing::tests::exact_idle_ten_seconds",
-  "source": "game/server/authority/peer_timing.rs",
+  "source": "game/server/authority/cases/peer_timing/exact_idle_ten_seconds.rs",
   "group": "peer-timing",
-  "source_hold": "daybreak",
   "windows_only": false
 }

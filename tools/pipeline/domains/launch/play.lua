@@ -55,6 +55,33 @@ local function desktop(ctx, env, flags, subject)
     return {argv=args, name=ctx.command, logs_only=ctx.command ~= "catalog"}
 end
 
+local function staged_catalog(ctx, env, flags, subject)
+    local role = flags.role
+    local reviewed = flags["review-input-sha256"]
+    assert(ctx.host == "windows" and ctx.host_arch == "x86_64" and not env.slot and not flags.steam and
+           (role == "server" or role == "client") and subject and type(reviewed) == "string" and
+           #reviewed == 64 and reviewed:match("^%x+$"), "Expected a reviewed Windows movement stage and one catalog role")
+    local manifest = path.absolute(subject,ctx.root)
+    local opts = {rootdir=ctx.root,anonymous=true}
+    local public = import("tools.pipeline.domains.launch.public",opts)
+    local pins = import("tools.pipeline.domains.launch.pins",opts)
+    local staging = import("tools.pipeline.domains.launch.stage",opts)
+    local images,relative = public.images(env),{}
+    for name,image in pairs(images) do relative[name] = path.relative(image,ctx.root):gsub("\\","/") end
+    local function verify()
+        local stage = pins.verify_stage(ctx.root,manifest,relative,public.stage_target(env))
+        assert(stage.ManifestSha256 == reviewed:upper(), "Movement stage differs from its independent pin")
+        local helper = staging.package_identity(ctx,env,images,assert(stage.PrivateHelper,"missing staged helper identity"))
+        return stage,helper
+    end
+    local stage,helper = verify()
+    ctx.launch_record.program = {name=role,sha256=stage.ArtifactSha256[role]}
+    ctx.launch_record.privateHelper = helper
+    ctx.launch_record.stageSha256 = stage.ManifestSha256
+    return {argv={images[role],"--catalog","movement"}, name=role .. "-catalog",
+        verify=verify, timeout_ms=60000, staged_catalog=true}
+end
+
 local function catalog(ctx,env,text,subject)
     assert(text:find("%S"),"Catalog returned no output")
     if env.slot then
@@ -85,10 +112,11 @@ function run(ctx, flags, subject)
     local process = import("tools.pipeline.domains.launch.process",{rootdir=ctx.root,anonymous=true})
     local env = process.environment(ctx)
     local desktop_command = ctx.command == "run" or ctx.command == "catalog"
-    local request = (desktop_command and desktop or role)(ctx,env,flags,subject)
+    local staged = ctx.command == "catalog" and (flags.role or flags["review-input-sha256"])
+    local request = (staged and staged_catalog or desktop_command and desktop or role)(ctx,env,flags,subject)
     request.cwd = ctx.root
     request.dir = path.join(ctx.work_dir,request.name)
-    request.timeout_ms = 86400000
+    request.timeout_ms = request.timeout_ms or 86400000
     local ok, row = pcall(process.run,ctx,request)
     local first
     if not ok then first = ctx.launch_failure or (ctx.command .. " failed during " .. ctx.launch_record.phase) end
@@ -97,6 +125,16 @@ function run(ctx, flags, subject)
     end
     if first then ctx.launch_failure = first; raise("%s",first) end
     ctx.launch_record.phase = "verify-terminal"
-    if ctx.command == "catalog" then catalog(ctx,env,row.stdout,subject) end
+    if request.staged_catalog then
+        local data = import("tools.pipeline.core.data",{rootdir=ctx.root,anonymous=true})
+        local spec = data.read(path.join(ctx.root,"tools/tests/suites/launch-startup/cases/catalog-movement.json"))
+        assert(row.code == 0 and not row.stderr:find("%S") and spec.id == "catalog-movement" and
+               spec.kind == "catalog" and spec.item == "movement" and type(spec.line) == "string" and
+               row.stdout:trim() == spec.line, "Reviewed movement catalog output differs")
+        ctx.launch_record.catalogSha256 = env.files.digest(row.stdout)
+        print("%s",spec.line)
+    elseif ctx.command == "catalog" then
+        catalog(ctx,env,row.stdout,subject)
+    end
     return true
 end

@@ -1,8 +1,7 @@
 {
   "id": "package-request-is-a-ceiling-on-policy-restoration",
   "filter": "server::authority::tests::package_request_is_a_ceiling_on_policy_restoration",
-  "source": "game/server/authority/tests.rs",
+  "source": "game/server/authority/cases/tests/package_request_is_a_ceiling_on_policy_restoration.rs",
   "group": "applied-input",
-  "source_hold": "daybreak",
   "windows_only": false
 }

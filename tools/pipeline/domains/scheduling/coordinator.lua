@@ -42,24 +42,42 @@ function run(root, request, file, digest)
     local function record(n)
         return path.join(dir, "MAIN-delivery-" .. tostring(n) .. ".json")
     end
-    local n = request.Revision
+    local revisions = os.files(path.join(dir, "MAIN-delivery-*.json"))
+    local recover = request.Recover == true
+    if recover then
+        for key in pairs(request) do
+            assert(key == "Stage" or key == "Recover", "Recovery is read-only")
+        end
+        assert(#revisions > 0, "No delivery history to recover")
+    end
+    local n = recover and #revisions or request.Revision
     assert(api.is_int(n) and n >= 0 and n < 2147483647, "Expected schedule revision")
     local nextfile = record(n + 1)
     assert(not os.exists(nextfile) and not os.islink(nextfile), "Stale revision, reconcile before continuing")
     local ledger, parent, saved = nil, "initial", {}
     assert(request.Previous == nil, "Only the saved schedule may supply a checkpoint")
-    assert(continuous(n, os.files(path.join(dir, "MAIN-delivery-*.json"))), "Reconcile missing or later records")
+    assert(continuous(n, revisions), "Reconcile missing or later records")
     if n == 0 then
         assert(request.Parent == "initial" and request.Fresh == true,
                "Recover the existing delivery history")
     else
+        -- A complete set of filenames can still contain records from a
+        -- different history. Follow the stored links from the first import.
         for i = 1, n do
             assert(os.isfile(record(i)) and not os.islink(record(i)), "Incomplete schedule history")
+            saved = data.read(record(i))
+            assert(api.is_object(saved) and saved.Parent == parent and saved.Revision == i
+                   and saved.Stage == stage and saved.Root == root and api.is_object(saved.Ledger)
+                   and api.is_array(saved.ObservedEvents) and api.is_object(saved.Rechecks),
+                   "Schedule history mismatch")
+            parent = api.fingerprint(saved)
         end
-        saved = data.read(record(n))
-        parent = api.fingerprint(saved)
-        assert(parent == request.Parent and saved.Revision == n and saved.Stage == stage
-               and saved.Root == root and api.is_object(saved.Ledger), "Schedule history mismatch")
+        if recover then
+            assert(hash.sha256(file) == digest, "Scheduling input changed")
+            print("%s", json.encode({Revision=n, Parent=parent}, {pure=true, orderkeys=true}))
+            return
+        end
+        assert(parent == request.Parent and request.Fresh ~= true, "Schedule history mismatch")
         ledger = saved.Ledger
     end
     local response
@@ -77,8 +95,12 @@ function run(root, request, file, digest)
                "Reconcile live queue, roster, assignments and delivery authority")
         ledger = response.Handoff.Ledger
     end
+    -- An observation extends the ledger only. A review with new proposals
+    -- deliberately has no settled checkpoint, even if an older turn did.
+    local checkpoint = response.Checkpoint
+    if response.Observed then checkpoint = saved.Checkpoint end
     local snapshot = {Root=root, Stage=stage, Revision=n+1, Parent=parent,
-                      Input=digest, Ledger=ledger, Checkpoint=response.Checkpoint or saved.Checkpoint,
+                      Input=digest, Ledger=ledger, Checkpoint=checkpoint,
                       ObservedEvents=response.ObservedEvents or saved.ObservedEvents,
                       Rechecks=response.Rechecks or saved.Rechecks}
     local pin = api.fingerprint(snapshot)

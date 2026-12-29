@@ -1,8 +1,7 @@
 {
   "id": "retirement-and-admission-points-remain-distinct",
   "filter": "server::authority::peer_timing::native_tests::retirement_and_admission_points_remain_distinct",
-  "source": "game/server/authority/peer_timing.rs",
+  "source": "game/server/authority/cases/peer_timing/retirement_and_admission_points_remain_distinct.rs",
   "group": "native-timing",
-  "source_hold": "daybreak",
   "windows_only": false
 }

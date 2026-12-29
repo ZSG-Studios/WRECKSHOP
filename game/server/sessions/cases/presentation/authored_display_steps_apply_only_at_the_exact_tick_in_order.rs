@@ -1,4 +1,5 @@
-{
+#[test]
+fn authored_display_steps_apply_only_at_the_exact_tick_in_order() {
     let mut binding = selected();
     for (step, tick) in [
         (DisplayStep::HidePosition, 1379),

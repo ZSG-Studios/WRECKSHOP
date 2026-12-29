@@ -1,7 +1,6 @@
 {
   "id": "c5-every-setup-call-has-its-own-fuel",
   "filter": "check::faults::c5_every_setup_call_has_its_own_fuel",
-  "source": "game/runtime/addon-worker/src/check/faults.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-worker/src/check/cases/faults/c5_every_setup_call_has_its_own_fuel.rs",
   "windows_only": false
 }

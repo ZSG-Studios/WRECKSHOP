@@ -1,4 +1,5 @@
-{
+#[test]
+fn cancellation_of_published_value_disposes_once() {
     let (disposed, disposal) = mpsc::channel();
     let mut slot = ConstructionSlot::<u8, &'static str>::new().unwrap();
     slot.start(

@@ -16,6 +16,9 @@ function run(t)
     if #next_turn.Ready ~= 1 or next_turn.Ready[1].Thread ~= "thread-3" then return false end
     local moved = next_turn.Ready[1].Slices[1]
     return moved.Work.Id == "B" and moved.Work.Parent == "two" and moved.Work.Owner == "three"
+        and moved.IntegrationOwner == "three"
+        and next_turn.Ready[1].Message:find("Integration owner: three.", 1, true)
+        and next_turn.Ready[1].Message:find("combined result with two", 1, true)
         and moved.Attempt ~= b.Attempt and next_turn.Status[a.Attempt] == "WORKING"
         and next_turn.Status[b.Attempt] == "MISSED" and #f.turn().Handoff.Ready == 0
 end

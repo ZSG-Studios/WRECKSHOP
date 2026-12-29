@@ -356,19 +356,26 @@ pub(crate) fn take_selected_startup(args: &[OsString]) -> Result<Option<Selected
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn ordinary_arguments_do_not_touch_managed_files() {
-        assert!(take_selected_startup(&[]).unwrap().is_none());
-        assert!(
-            take_selected_startup(&[OsString::from("--catalog")])
-                .unwrap()
-                .is_none()
-        );
+
+    fn assert_ordinary(args: &[OsString]) {
+        assert!(take_selected_startup(args).unwrap().is_none());
     }
-    #[test]
-    fn selected_malformed_or_unknown_mode_cannot_fall_back() {
-        assert!(take_selected_startup(&[OsString::from("--gameplay-fixture")]).is_err());
-        let args = ["--gameplay-fixture", "wrong", "Host", "--", "--catalog"].map(OsString::from);
-        assert!(take_selected_startup(&args).is_err());
+
+    fn assert_refused(args: &[OsString]) {
+        assert!(take_selected_startup(args).is_err());
     }
+
+    #[cfg(all(feature = "client", not(feature = "test-incompatible-client")))]
+    include!("cases/gameplay_entry/client-ordinary-arguments-do-not-touch-managed-files.rs");
+    #[cfg(feature = "server")]
+    include!("cases/gameplay_entry/server-ordinary-arguments-do-not-touch-managed-files.rs");
+    #[cfg(feature = "test-incompatible-client")]
+    include!("cases/gameplay_entry/incompatible-client-ordinary-arguments-do-not-touch-managed-files.rs");
+
+    #[cfg(all(feature = "client", not(feature = "test-incompatible-client")))]
+    include!("cases/gameplay_entry/client-selected-malformed-or-unknown-mode-cannot-fall-back.rs");
+    #[cfg(feature = "server")]
+    include!("cases/gameplay_entry/server-selected-malformed-or-unknown-mode-cannot-fall-back.rs");
+    #[cfg(feature = "test-incompatible-client")]
+    include!("cases/gameplay_entry/incompatible-client-selected-malformed-or-unknown-mode-cannot-fall-back.rs");
 }

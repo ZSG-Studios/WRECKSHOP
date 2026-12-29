@@ -1,7 +1,6 @@
 {
   "id": "links-below-the-package-root-are-refused",
   "filter": "runtime::addon_host::tests::links_below_the_package_root_are_refused",
-  "source": "game/runtime/addon-host/tests.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-host/cases/tests/links_below_the_package_root_are_refused.rs",
   "windows_only": false
 }

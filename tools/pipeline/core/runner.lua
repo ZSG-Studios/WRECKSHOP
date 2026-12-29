@@ -27,19 +27,34 @@ function run_cases(ctx, check)
         local file = path.join(ctx.suite_dir, row.file)
         if stopped(ctx) then raise("Verification cancelled before %s [%s]", label, file) end
         local dir = fresh(ctx.work_dir, row.id)
-        local failure
+        local failure, withdrawn
         ctx.inputs = registry.copy(initial)
         try {
             function()
                 if os.islink(file) or not os.isfile(file) then raise("Missing registered source") end
-                local outcome = table.pack(check(registry.copy(row), file, dir))
+                local selected = registry.copy(row)
+                withdrawn = stopped(ctx)
+                if withdrawn then return end
+                local outcome
+                if ctx.slot and ctx.name == "launch-fixtures" then
+                    outcome = table.pack(ctx.slot_driver.fixture_case(ctx, selected, file, dir, check))
+                else
+                    outcome = table.pack(check(selected, file, dir))
+                end
                 if outcome.n ~= 1 or outcome[1] ~= true then raise("Expected one true case result for %s", label) end
             end,
             catch {function(err) failure = tostring(err) end}
         }
+        if withdrawn then raise("Verification cancelled before %s [%s]", label, file) end
         local record = {suite=ctx.name, scope=ctx.scope, run=ctx.run_id,
                         id=row.id, file=row.file, result=failure and "fail" or "pass"}
-        data.write(path.join(dir, "verification.json"), record)
+        -- Preserve the local outcome. Only the persisted evidence carries the capture flag.
+        local saved = record
+        if ctx.diagnostic then
+            saved = registry.copy(record)
+            saved.diagnostic = true
+        end
+        data.write(path.join(dir, "verification.json"), saved)
         if failure then raise("%s [%s] %s", label, file, failure) end
         table.insert(completed, record)
         if ctx.on_case then ctx.on_case(registry.copy(record)) end
@@ -48,7 +63,7 @@ function run_cases(ctx, check)
     return {suite=ctx.name, scope=ctx.scope, result="pass", cases=completed}
 end
 
-function invoke(ctx)
+local function dispatch(ctx, on_start, producer, pins)
     local plan = {name=ctx.name, scope=ctx.scope, cases=registry.copy(ctx.cases)}
     local run_id = ctx.run_id
     local file = path.join(ctx.suite_dir, "run.lua")
@@ -56,39 +71,68 @@ function invoke(ctx)
         raise("Invalid coordinator %s [%s]", ctx.name, file)
     end
     if stopped(ctx) then raise("Verification cancelled before %s", ctx.name) end
+    if ctx.slot then assert(ctx.scope == "suite", "Expected isolated validation suite") end
+    local function begin()
+        if stopped(ctx) then raise("Verification cancelled before %s", ctx.name) end
+        if on_start then on_start() end
+    end
     if ctx.scope == "role" then
-        local verdict = import("commands", {rootdir=here, anonymous=true}).run_role(ctx)
+        local commands = import("commands", {rootdir=here, anonymous=true})
+        begin()
+        local verdict = commands.run_role(ctx)
         registry.validate(plan, verdict, run_id)
         return verdict
     end
-    local isolated
+    local isolated, complete
     if ctx.slot then
         assert(ctx.slot_driver and ctx.slot_driver.isolated and ctx.data_root and ctx.scope == "suite",
                "Expected isolated validation suite")
-        local subject = ({layout="workspace/discovery", discovery="workspace/discovery",
-                          ["launch-startup"]="experiences/blank/startup"})[ctx.name]
-        local run = path.filename(path.directory(ctx.work_dir))
-        assert(subject and (not ctx.run_id or ctx.run_id == run) and
-               ctx.work_dir == path.join(ctx.data_root, "testing", subject, run, ctx.name),
-               "Wrong isolated suite or claim")
-        ctx.run_id, run_id = run, run
+        if producer then
+            producer()
+        elseif ctx.name == "launch-fixtures" then
+            local fixtures = import("slot_producers", {rootdir=here, anonymous=true})
+            complete = fixtures.bind(ctx, function(child, active, frozen)
+                return dispatch(child, nil, active, frozen)
+            end)
+        else
+            local subject = ({layout="workspace/discovery", discovery="workspace/discovery",
+                              ["launch-startup"]="experiences/blank/startup"})[ctx.name]
+            local run = path.filename(path.directory(ctx.work_dir))
+            assert(subject and (not ctx.run_id or ctx.run_id == run) and
+                   ctx.work_dir == path.join(ctx.data_root, "testing", subject, run, ctx.name),
+                   "Wrong isolated suite or claim")
+            ctx.run_id, run_id = run, run
+        end
         plan.suite_dir = ctx.suite_dir
         local inventory = data.read(path.join(ctx.root, "tools/tests/expected.json"))
         assert(inventory.RegisteredCounts[plan.name] == #plan.cases, "Incomplete isolated suite")
-        isolated = sources.capture(ctx, plan)
+        if producer then
+            sources.check(ctx, plan, pins, "before isolated producer")
+            isolated = pins
+        else
+            isolated = sources.capture(ctx, plan)
+        end
         data.write(path.join(ctx.work_dir, "verification-sources.json"),
-                   {suite=ctx.name, run=run, scope=ctx.scope, sources=isolated})
+                   {suite=ctx.name, run=run_id, scope=ctx.scope, sources=isolated})
     end
     local module = import("run", {rootdir=ctx.suite_dir, anonymous=true, nocache=true})
     if type(module.run) ~= "function" then raise("Missing coordinator run(ctx) in %s", file) end
+    if producer then producer() end
+    begin()
     local result = table.pack(module.run(ctx))
     if result.n ~= 1 then raise("Coordinator %s returned %d values instead of one verdict", file, result.n) end
     registry.validate(plan, result[1], run_id)
     if isolated then
         assert(not stopped(ctx), "Isolated suite cancelled")
         sources.check(ctx, plan, isolated, "during isolated dispatch")
+        if producer then producer() end
+        if complete then complete() end
     end
     return result[1]
+end
+
+function invoke(ctx, on_start)
+    return dispatch(ctx, on_start)
 end
 
 local function input_tables(options, plans)
@@ -129,6 +173,7 @@ function execute(options, plans)
     for _, plan in ipairs(plans) do
         table.insert(entries, {
             run=path.filename(out), selection=#entries+1, suite=plan.name, scope=plan.scope,
+            diagnostic=options.diagnostic == true or nil,
             requested=ids(plan.cases), result="unstarted",
             completed=data.array(), observed=data.array(), sources=sources.capture(options, plan)
         })
@@ -149,15 +194,19 @@ function execute(options, plans)
         function()
             for index, plan in ipairs(plans) do
                 local label = plan.selector or plan.name
+                -- Attribute preparation errors without recording a coordinator start.
+                current = index
                 if stop() then raise("Verification cancelled before %s", label) end
                 local entry = entries[index]
-                current = index
                 sources.check(options, plan, entry.sources, "before dispatch")
-                if stop() then current = nil; raise("Verification cancelled before %s", label) end
+                if stop() then raise("Verification cancelled before %s", label) end
                 local dir = fresh(out, tostring(index) .. "-" .. plan.name)
-                entry.startedUtc, entry.work = timestamp(), path.filename(dir)
-                local previous = index > 1 and entries[index-1].finishedUtc or record.startedUtc
-                assert(entry.startedUtc >= previous, "Verification clock moved backwards before " .. label)
+                local function mark_start()
+                    local previous = index > 1 and entries[index-1].finishedUtc or record.startedUtc
+                    local started = timestamp()
+                    assert(started >= previous, "Verification clock moved backwards before " .. label)
+                    entry.startedUtc, entry.work = started, path.filename(dir)
+                end
                 local function observe(row)
                     if not registry.matches_case(plan, #entry.observed + 1, row, record.run, true) then
                         raise("Conflicting or duplicate progress for %s", label)
@@ -175,7 +224,7 @@ function execute(options, plans)
                     on_case=observe
                 }
                 if plan.name == "launch-trial-rust" then ctx.inputs.Offline = true end
-                local result = invoke(ctx)
+                local result = invoke(ctx, mark_start)
                 if stop() then raise("Verification cancelled during %s", label) end
                 sources.check(options, plan, entry.sources, "while running")
                 registry.validate(plan, result, record.run)
@@ -205,12 +254,27 @@ function execute(options, plans)
             local entry, plan = entries[current], plans[current]
             local file = plan.scope == "case" and plan.cases[1].file or plan.coordinator
             failure = (plan.selector or plan.name) .. " [" .. path.join(plan.suite_dir, file) .. "] " .. failure
-            entry.result, entry.finishedUtc = record.result, timestamp()
-            local file = path.join(out, "selection-" .. current .. ".json")
-            if not os.exists(file) then data.write(file, entry) end
+            if entry.startedUtc then
+                entry.result, entry.finishedUtc = record.result, timestamp()
+                if entry.finishedUtc < entry.startedUtc then
+                    failure = failure .. " (verification clock moved backwards during failure)"
+                end
+                local receipt = path.join(out, "selection-" .. current .. ".json")
+                if not os.exists(receipt) then data.write(receipt, entry) end
+            end
         end
     end
     record.finishedUtc = record.finishedUtc or timestamp()
+    if failure then
+        local last = record.startedUtc
+        for _, entry in ipairs(entries) do
+            if entry.startedUtc and entry.startedUtc > last then last = entry.startedUtc end
+            if entry.finishedUtc and entry.finishedUtc > last then last = entry.finishedUtc end
+        end
+        if record.finishedUtc < last then
+            failure = failure .. " (verification clock moved backwards before failure receipt)"
+        end
+    end
     data.write(path.join(out, "result.json"), record)
     if failure then raise("%s", failure) end
     return record

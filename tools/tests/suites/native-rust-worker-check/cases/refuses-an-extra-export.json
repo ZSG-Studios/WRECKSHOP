@@ -1,7 +1,6 @@
 {
   "id": "refuses-an-extra-export",
   "filter": "check::tests::refuses_an_extra_export",
-  "source": "game/runtime/addon-worker/src/check.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-worker/src/cases/check/refuses_an_extra_export.rs",
   "windows_only": false
 }

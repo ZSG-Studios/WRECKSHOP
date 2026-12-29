@@ -1,8 +1,7 @@
 {
   "id": "disabled-timer-is-unavailable",
   "filter": "server::authority::peer_timing::tests::disabled_timer_is_unavailable",
-  "source": "game/server/authority/peer_timing.rs",
+  "source": "game/server/authority/cases/peer_timing/disabled_timer_is_unavailable.rs",
   "group": "peer-timing",
-  "source_hold": "daybreak",
   "windows_only": false
 }

@@ -804,18 +804,9 @@ fn write_fixed(mut out: impl Write, app: &Batch) -> io::Result<()> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn fixed_phase_reconciles_observed_admission() {
-        include!("cases/frame_probe/fixed_phase_reconciles_observed_admission.rs")
-    }
+    include!("cases/frame_probe/fixed_phase_reconciles_observed_admission.rs");
 
-    #[test]
-    fn preparation_ledger_preserves_keys_and_missing_boundary() {
-        include!("cases/frame_probe/preparation_ledger_preserves_keys_and_missing_boundary.rs")
-    }
+    include!("cases/frame_probe/preparation_ledger_preserves_keys_and_missing_boundary.rs");
 
-    #[test]
-    fn confirmation_ledger_distinguishes_zero_applied_and_missing() {
-        include!("cases/frame_probe/confirmation_ledger_distinguishes_zero_applied_and_missing.rs")
-    }
+    include!("cases/frame_probe/confirmation_ledger_distinguishes_zero_applied_and_missing.rs");
 }

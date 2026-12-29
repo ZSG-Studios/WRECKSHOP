@@ -1,7 +1,6 @@
 {
   "id": "control-an-uncaught-host-panic-ends-its-thread",
   "filter": "unwind::control_an_uncaught_host_panic_ends_its_thread",
-  "source": "game/runtime/addon-worker/src/unwind.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-worker/src/cases/unwind/control_an_uncaught_host_panic_ends_its_thread.rs",
   "windows_only": false
 }

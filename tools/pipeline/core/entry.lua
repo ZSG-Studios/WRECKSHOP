@@ -50,6 +50,10 @@ local function list_suites(root)
         print("%s %s  %s", item.reason:upper(), item.name, item.detail or "no portable registration")
         if item.reason ~= "unported" then invalid = true end
     end
+    local inventory = import("rust_inventory", {rootdir=here, anonymous=true})
+    local issues = inventory.check(root, suites)
+    for _, issue in ipairs(issues) do print("INVALID Rust mapping: %s", issue) end
+    if #issues > 0 then invalid = true end
     local missing_groups = 0
     if server then
         local selection = import("server_selection", {rootdir=here, anonymous=true})

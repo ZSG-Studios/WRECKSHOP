@@ -1,8 +1,7 @@
 {
   "id": "duplicate-still-requires-the-declared-delivery-channel",
   "filter": "server::authority::tests::duplicate_still_requires_the_declared_delivery_channel",
-  "source": "game/server/authority/tests.rs",
+  "source": "game/server/authority/cases/tests/duplicate_still_requires_the_declared_delivery_channel.rs",
   "group": "applied-input",
-  "source_hold": "daybreak",
   "windows_only": false
 }

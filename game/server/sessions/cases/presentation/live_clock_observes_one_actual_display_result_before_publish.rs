@@ -1,4 +1,5 @@
-{
+#[test]
+fn live_clock_observes_one_actual_display_result_before_publish() {
     for applied in [true, false] {
         let mut host = scheduled_host();
         let viewer = NonZeroU64::new(52).unwrap();

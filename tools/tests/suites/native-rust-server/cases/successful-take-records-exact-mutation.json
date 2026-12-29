@@ -1,8 +1,7 @@
 {
   "id": "successful-take-records-exact-mutation",
   "filter": "server::authority::tests::successful_take_records_exact_mutation",
-  "source": "game/server/authority/tests.rs",
+  "source": "game/server/authority/cases/tests/successful_take_records_exact_mutation.rs",
   "group": "applied-input",
-  "source_hold": "daybreak",
   "windows_only": false
 }

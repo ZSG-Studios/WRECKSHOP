@@ -10,6 +10,16 @@ pub(crate) enum SlotObservationSelection {
 }
 
 impl Authority {
+    /// Selected policy setup is earlier than every original registration and
+    /// simulation step. This is not an admission or a new observation proof.
+    pub(super) fn contact_denial_policy_can_arm(&self) -> bool {
+        !self.contact_denial_slots
+            && self.peers.is_empty()
+            && self.players.is_empty()
+            && self.pending.is_none()
+            && self.tick == 0
+    }
+
     /// Called by the supervised case owner before the first registration.
     /// Rejection affects only observation availability, never admission or play.
     pub(crate) fn select_slot_observation(&mut self, _: SlotObservationSelection) -> bool {

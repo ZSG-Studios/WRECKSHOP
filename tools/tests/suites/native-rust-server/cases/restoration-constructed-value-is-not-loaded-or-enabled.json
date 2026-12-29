@@ -1,8 +1,7 @@
 {
   "id": "restoration-constructed-value-is-not-loaded-or-enabled",
   "filter": "server::authority::controls::restoration::tests::restoration_constructed_value_is_not_loaded_or_enabled",
-  "source": "game/server/authority/controls.rs",
+  "source": "game/server/authority/cases/controls/restoration_constructed_value_is_not_loaded_or_enabled.rs",
   "group": "restoration-adapter",
-  "source_hold": "daybreak",
   "windows_only": false
 }

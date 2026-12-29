@@ -11,8 +11,9 @@ checks on matched release artifacts before claiming support for a target.
 
 The lead is the responsible discipline. MAIN coordinates acceptance, Testing
 & Validation checks the evidence and Daybreak owns the applicable defensive
-review. The table assigns no live work. Keep one writer per output, a single
-owner for integration and separate results for each target and role.
+review. The table assigns no live work. Each specialist
+[integrates its own outputs](../team.md#integration-ownership). Keep one
+writer per output and separate results for each target and role.
 Use [parallel repairs](#parallel-repairs) for assignments and release.
 
 Nobody reviews their own result. MAIN names a reviewer who did not do the

@@ -108,39 +108,25 @@ fn vectors() -> Vec<(Frame, Vec<u8>)> {
     ]
 }
 
-#[test]
-fn wire_vectors() {
-    for (frame, expected) in vectors() {
-        let mut bytes = Vec::new();
-        write_frame(&mut bytes, &frame).unwrap();
-        assert_eq!(bytes, expected);
-        let mut input = expected.as_slice();
-        assert_eq!(read_frame(&mut input).unwrap(), frame);
-        assert!(input.is_empty());
-    }
+include!(concat!(
+    "cases/tests/",
+    env!("CARGO_PKG_NAME"),
+    "/wire_vectors.rs"
+));
+
+fn check_joined_read(bytes: &[u8], cut: usize, frame: &Frame) {
+    let mut input = bytes[..cut].chain(&bytes[cut..]);
+    assert_eq!(&read_frame(&mut input).unwrap(), frame);
+    assert_eq!(read_frame(&mut input).unwrap(), Frame::Shutdown);
 }
 
-#[test]
-fn split_and_join() {
-    for (frame, mut bytes) in vectors() {
-        let end = bytes.len();
-        bytes.extend([1, 0, 0, 0, 10]);
-        for cut in 0..=bytes.len() {
-            let mut input = bytes[..cut].chain(&bytes[cut..]);
-            assert_eq!(read_frame(&mut input).unwrap(), frame);
-            assert_eq!(read_frame(&mut input).unwrap(), Frame::Shutdown);
-            if cut < end {
-                assert_eq!(
-                    read_frame(&mut &bytes[..cut]).unwrap_err().kind(),
-                    io::ErrorKind::UnexpectedEof
-                );
-            }
-        }
-    }
-}
+include!(concat!(
+    "cases/tests/",
+    env!("CARGO_PKG_NAME"),
+    "/split_and_join.rs"
+));
 
-#[test]
-fn invalid_frames() {
+fn reject_invalid_encodings() {
     for text in [
         "00000000",
         "01000100",
@@ -154,22 +140,13 @@ fn invalid_frames() {
             io::ErrorKind::InvalidData
         );
     }
-    let mut bytes = Vec::new();
-    let mut chunk = Frame::Chunk {
-        instance: 2,
-        bytes: vec![0; 65527],
-    };
-    write_frame(&mut bytes, &chunk).unwrap();
-    assert_eq!(bytes.len(), 65540);
-    assert_eq!(read_frame(&mut bytes.as_slice()).unwrap(), chunk);
-    if let Frame::Chunk { bytes, .. } = &mut chunk {
-        bytes.push(1);
-    }
-    assert!(write_frame(&mut bytes, &chunk).is_err());
-    for length in [0, 67108865] {
-        assert!(write_frame(&mut Vec::new(), &Frame::Load(Load { length, ..LOAD })).is_err());
-    }
 }
+
+include!(concat!(
+    "cases/tests/",
+    env!("CARGO_PKG_NAME"),
+    "/invalid_frames.rs"
+));
 
 fn loading() -> Session {
     let mut session = Session::new(HELLO);
@@ -211,17 +188,7 @@ const RECEIVE: Frame = Frame::Reply {
     record: REPLY,
 };
 
-#[test]
-fn session_order() {
-    assert!(Session::new(HELLO).host(&SEND).is_err());
-    assert!(
-        Session::new(HELLO)
-            .host(&Frame::Hello(Handshake {
-                build: [0; 32],
-                ..HELLO
-            }))
-            .is_err()
-    );
+fn reject_invalid_load_sequence() {
     assert!(
         loading()
             .worker(&Frame::Loaded {
@@ -251,22 +218,32 @@ fn session_order() {
         })
         .is_err()
     );
-    let mut session = ready();
-    session.host(&SEND).unwrap();
-    session.worker(&RECEIVE).unwrap();
-    session.host(&Frame::Unload { instance: 2 }).unwrap();
-    session.host(&Frame::Shutdown).unwrap();
-    assert!(session.host(&Frame::Hello(HELLO)).is_err());
 }
 
-#[test]
-fn correlation_and_expiry() {
-    let pending = || {
-        let mut s = ready();
-        s.host(&SEND).unwrap();
-        s
-    };
-    assert!(pending().host(&SEND).is_err());
+fn reject_incorrect_handshake() {
+    assert!(
+        Session::new(HELLO)
+            .host(&Frame::Hello(Handshake {
+                build: [0; 32],
+                ..HELLO
+            }))
+            .is_err()
+    );
+}
+
+include!(concat!(
+    "cases/tests/",
+    env!("CARGO_PKG_NAME"),
+    "/session_order.rs"
+));
+
+fn pending() -> Session {
+    let mut s = ready();
+    s.host(&SEND).unwrap();
+    s
+}
+
+fn reject_mismatched_replies() {
     for envelope in [
         Envelope {
             incarnation: 0,
@@ -303,9 +280,9 @@ fn correlation_and_expiry() {
                 .is_err()
         );
     }
-    let mut session = pending();
-    assert!(!session.expire(2, 6));
-    assert!(session.expire(2, 5));
+}
+
+fn send_after_expiry(session: &mut Session) -> Frame {
     let next = Envelope {
         request: 6,
         tick: 8,
@@ -321,15 +298,13 @@ fn correlation_and_expiry() {
         .unwrap();
     let mut reply = REPLY;
     reply[4] = 10;
-    let current = Frame::Reply {
+    Frame::Reply {
         envelope: next,
         record: reply,
-    };
-    session.worker(&current).unwrap();
-    assert!(session.worker(&current).is_err());
-    let mut late = pending();
-    assert!(late.expire(2, 5));
-    assert!(late.worker(&RECEIVE).is_err());
+    }
+}
+
+fn faulted() -> Session {
     let mut failed = pending();
     failed
         .worker(&Frame::Fault {
@@ -338,8 +313,14 @@ fn correlation_and_expiry() {
             reason: FaultReason::Trap,
         })
         .unwrap();
-    assert!(failed.host(&SEND).is_err());
+    failed
 }
+
+include!(concat!(
+    "cases/tests/",
+    env!("CARGO_PKG_NAME"),
+    "/correlation_and_expiry.rs"
+));
 
 // Two ticks on the same loaded instance. The second request carries forward
 // the first step and hit, but no new contact. Module bytes and build identity
@@ -420,15 +401,11 @@ fn worker_frames() -> [Frame; 4] {
     ]
 }
 
-#[test]
-fn movement_session_vectors() {
-    let (to_worker, to_host) = movement_pipes();
+fn exchange_movement_frames(mut requests: &[u8], mut replies: &[u8]) -> (Vec<u8>, Vec<u8>) {
     let mut host = Session::new(HELLO);
     let mut worker = Session::new(HELLO);
     let mut sent = Vec::new();
     let mut returned = Vec::new();
-    let mut requests = to_worker.as_slice();
-    let mut replies = to_host.as_slice();
     let mut responses = worker_frames().into_iter();
     for frame in host_frames() {
         host.host(&frame).unwrap();
@@ -451,28 +428,27 @@ fn movement_session_vectors() {
     }
     assert!(responses.next().is_none());
     assert!(requests.is_empty() && replies.is_empty());
-    assert_eq!(sent, to_worker);
-    assert_eq!(returned, to_host);
+    (sent, returned)
 }
 
-#[test]
-fn movement_session_stream_boundaries() {
-    fn check(bytes: &[u8], frames: &[Frame]) {
-        for cut in 0..=bytes.len() {
-            let (first, second) = bytes.split_at(cut);
-            let mut stream = first.chain(second);
-            for expected in frames {
-                assert_eq!(
-                    &read_frame(&mut stream).unwrap(),
-                    expected,
-                    "split at {cut}"
-                );
-            }
-            let (left, right) = stream.into_inner();
-            assert!(left.is_empty() && right.is_empty(), "split at {cut}");
-        }
+include!(concat!(
+    "cases/tests/",
+    env!("CARGO_PKG_NAME"),
+    "/movement_session_vectors.rs"
+));
+
+fn check_stream_split(bytes: &[u8], frames: &[Frame], cut: usize) {
+    let (first, second) = bytes.split_at(cut);
+    let mut stream = first.chain(second);
+    for expected in frames {
+        assert_eq!(&read_frame(&mut stream).unwrap(), expected, "split at {cut}");
     }
-    let (to_worker, to_host) = movement_pipes();
-    check(&to_worker, &host_frames());
-    check(&to_host, &worker_frames());
+    let (left, right) = stream.into_inner();
+    assert!(left.is_empty() && right.is_empty(), "split at {cut}");
 }
+
+include!(concat!(
+    "cases/tests/",
+    env!("CARGO_PKG_NAME"),
+    "/movement_session_stream_boundaries.rs"
+));

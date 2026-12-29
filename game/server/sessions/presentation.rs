@@ -542,25 +542,13 @@ mod tests {
         Binding::new(NonZeroU64::new(52).unwrap(), NonZeroU64::new(100).unwrap()).unwrap()
     }
 
-    #[test]
-    fn full_display_acceptance_requires_original_native_sources_and_current_window() {
-        include!("cases/presentation/full_display_acceptance_requires_original_native_sources_and_current_window.rs")
-    }
+    include!("cases/presentation/full_display_acceptance_requires_original_native_sources_and_current_window.rs");
 
-    #[test]
-    fn full_display_schedules_only_at_the_authored_trigger_with_actual_prior_application() {
-        include!("cases/presentation/full_display_schedules_only_at_the_authored_trigger_with_actual_prior_application.rs")
-    }
+    include!("cases/presentation/full_display_schedules_only_at_the_authored_trigger_with_actual_prior_application.rs");
 
-    #[test]
-    fn full_display_refuses_different_run_viewer_and_exclusive_fence() {
-        include!("cases/presentation/full_display_refuses_different_run_viewer_and_exclusive_fence.rs")
-    }
+    include!("cases/presentation/full_display_refuses_different_run_viewer_and_exclusive_fence.rs");
 
-    #[test]
-    fn full_display_wake_and_application_survive_a_multi_tick_update() {
-        include!("cases/presentation/full_display_wake_and_application_survive_a_multi_tick_update.rs")
-    }
+    include!("cases/presentation/full_display_wake_and_application_survive_a_multi_tick_update.rs");
 
     fn check_full_display_catch_up(retain_checkpoint: bool) {
         let mut host = scheduled_host();
@@ -655,20 +643,11 @@ mod tests {
         );
     }
 
-    #[test]
-    fn authored_display_steps_apply_only_at_the_exact_tick_in_order() {
-        include!("cases/presentation/authored_display_steps_apply_only_at_the_exact_tick_in_order.rs")
-    }
+    include!("cases/presentation/authored_display_steps_apply_only_at_the_exact_tick_in_order.rs");
 
-    #[test]
-    fn wrong_phase_duplicate_and_exclusive_boundary_are_refused() {
-        include!("cases/presentation/wrong_phase_duplicate_and_exclusive_boundary_are_refused.rs")
-    }
+    include!("cases/presentation/wrong_phase_duplicate_and_exclusive_boundary_are_refused.rs");
 
-    #[test]
-    fn missed_application_is_observed_without_late_application_or_progression() {
-        include!("cases/presentation/missed_application_is_observed_without_late_application_or_progression.rs")
-    }
+    include!("cases/presentation/missed_application_is_observed_without_late_application_or_progression.rs");
 
     #[derive(Resource, Default)]
     struct BeforePublish(Option<(u64, DisplayObservation)>);
@@ -713,13 +692,7 @@ mod tests {
         host.update();
     }
 
-    #[test]
-    fn live_clock_observes_one_actual_display_result_before_publish() {
-        include!("cases/presentation/live_clock_observes_one_actual_display_result_before_publish.rs")
-    }
+    include!("cases/presentation/live_clock_observes_one_actual_display_result_before_publish.rs");
 
-    #[test]
-    fn ordinary_app_has_no_selected_display_resource() {
-        include!("cases/presentation/ordinary_app_has_no_selected_display_resource.rs")
-    }
+    include!("cases/presentation/ordinary_app_has_no_selected_display_resource.rs");
 }

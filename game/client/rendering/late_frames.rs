@@ -18,6 +18,7 @@ use bevy::{
         view::window::{ExtractedWindow, create_surfaces, prepare_windows},
     },
     window::PrimaryWindow,
+    winit::WinitUpdateObservation,
 };
 
 use super::super::play::{
@@ -58,6 +59,8 @@ impl FrameKey {
 struct AppRow {
     bevy: u32,
     key: Option<FrameKey>,
+    runner: WinitUpdateObservation,
+    primary: Option<Entity>,
     first_ns: Option<u128>,
     last_ns: u128,
     window: Option<(bool, [u32; 2])>,
@@ -122,6 +125,7 @@ pub(super) fn install(app: &mut App) {
                     .before(RenderSystems::Cleanup),
             ),
         );
+    app.init_resource::<WinitUpdateObservation>();
     app.insert_resource(AppHistory {
         origin,
         first: None,
@@ -156,7 +160,8 @@ fn app_last(
     frame: Res<FrameCount>,
     sample: Option<Res<FrameControlSample>>,
     capture: Option<Res<Capture>>,
-    window: Query<&Window, With<PrimaryWindow>>,
+    window: Query<(Entity, &Window), With<PrimaryWindow>>,
+    runner: Res<WinitUpdateObservation>,
     mut exits: MessageReader<AppExit>,
     mut history: ResMut<AppHistory>,
 ) {
@@ -168,7 +173,8 @@ fn app_last(
         .filter(|(bevy, _)| *bevy == frame.0)
         .map(|(_, stamp)| stamp);
     let key = FrameKey::current(frame.0, sample.as_deref(), capture.as_deref());
-    let window = window.single().ok().map(|window| {
+    let primary = window.single().ok();
+    let window = primary.map(|(_, window)| {
         (
             window.focused,
             [window.physical_width(), window.physical_height()],
@@ -179,6 +185,8 @@ fn app_last(
         AppRow {
             bevy: frame.0,
             key,
+            runner: *runner,
+            primary: primary.map(|(entity, _)| entity),
             first_ns,
             last_ns,
             window,
@@ -214,6 +222,23 @@ fn app_last(
         eprintln!(
             "client_late_frame bevy={} pf1={pf1:?} epoch={epoch:?} first_ns={:?} last_ns={} focus_extent={:?} extract_ns={extract_ns:?} before_windows_ns={before_windows_ns:?} after_windows_ns={after_windows_ns:?} primary_acquired={primary_acquired:?} render_return_ns={render_return_ns:?}",
             row.bevy, row.first_ns, row.last_ns, row.window,
+        );
+        // Last can only see returns from earlier updates. Join by the recorded
+        // ordinal, never by assuming the immediately preceding frame returned.
+        let elapsed = |at: Instant| at.checked_duration_since(history.origin).map(|d| d.as_nanos());
+        let dispatch = row.runner.entered.map(|_| row.runner.ordinal);
+        let redraw_primary = row
+            .runner
+            .redraw
+            .zip(row.primary)
+            .map(|((window, _), primary)| window == primary);
+        let redraw_ns = row.runner.redraw.and_then(|(_, at)| elapsed(at));
+        let update_ns = row.runner.entered.and_then(elapsed);
+        let returned = row.runner.returned.map(|(ordinal, _)| ordinal);
+        let return_ns = row.runner.returned.and_then(|(_, at)| elapsed(at));
+        eprintln!(
+            "client_late_runner bevy={} pf1={pf1:?} epoch={epoch:?} dispatch={dispatch:?} redraw_primary={redraw_primary:?} redraw_ns={redraw_ns:?} update_ns={update_ns:?} returned_dispatch={returned:?} app_return_ns={return_ns:?}",
+            row.bevy,
         );
     }
 }

@@ -1,8 +1,7 @@
 {
   "id": "competing-control-uses-sequence-before-player-in-both-arrival-orders",
   "filter": "server::authority::tests::competing_control_uses_sequence_before_player_in_both_arrival_orders",
-  "source": "game/server/authority/tests.rs",
+  "source": "game/server/authority/cases/tests/competing_control_uses_sequence_before_player_in_both_arrival_orders.rs",
   "group": "applied-input",
-  "source_hold": "daybreak",
   "windows_only": false
 }

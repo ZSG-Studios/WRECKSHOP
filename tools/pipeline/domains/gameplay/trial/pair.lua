@@ -60,6 +60,9 @@ function leg(p,x,m,refs,leg)
         and capture_id(m.Run) and capture_id(m.Session) and x.Origins.Authority.Capture==m.AuthorityCapture,
         "wrong trial capture binding")
     for _,role in ipairs({"A","B"}) do
+        -- Missing expected keys would otherwise disappear from the Lua table.
+        assert(capture_id(m.Epochs[role]) and capture_id(m.Players[role]) and capture_id(m.Peers[role]),
+            "missing or invalid original recipient identity "..role)
         assert(h.matches(x["Client"..role],{Process=m.Processes[role],Epoch=m.Epochs[role],
            Player=m.Players[role],Peer=m.Peers[role]}),"wrong original recipient identity")
     end

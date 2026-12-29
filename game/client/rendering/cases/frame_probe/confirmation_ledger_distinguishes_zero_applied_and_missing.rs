@@ -1,4 +1,5 @@
-{
+#[test]
+fn confirmation_ledger_distinguishes_zero_applied_and_missing() {
     // Timestamp requests use the same lazy helpers as the ordinary reader.
     let reads = std::cell::Cell::new(0_u64);
     let stamp = || {

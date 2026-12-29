@@ -1,4 +1,5 @@
-{
+#[test]
+fn expiration_discards_late_value() {
     let (entered, observed) = mpsc::channel();
     let (release, gate) = mpsc::channel();
     let (disposed, disposal) = mpsc::channel();

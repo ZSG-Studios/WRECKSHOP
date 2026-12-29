@@ -81,6 +81,23 @@ local function reviewed(ctx,flags,subject,mode,opts)
         assert(not pins.TrialProfile and not pins.TrialMismatchSha256 and not pins.TrialMismatchReleaseSha256,
                "Trial pins require explicit gameplay trial mode")
     end
+    if mode == "ContactDenial" then
+        assert(data.is_object(pins.ContactDenialSetupReview) and pin(pins.ContactDenialSetupSha256) and
+               type(pins.ContactDenialSetupFile) == "string" and #pins.ContactDenialSetupFile > 0 and
+               pins.ContactDenialSetupReview.VectorSha256 == flags["contact-denial-fixture-sha256"],
+               "Missing independent setup pins for the selected ContactDenial fixture")
+    else
+        assert(not pins.ContactDenialSetupReview and not pins.ContactDenialSetupSha256 and not pins.ContactDenialSetupFile,
+               "Contact setup pins require explicit ContactDenial mode")
+    end
+    if mode == "Full" then
+        assert(data.is_object(pins.D29StartupSelection) and pin(pins.D29StartupSelectionSha256) and
+               type(pins.D29StartupSelectionFile) == "string" and #pins.D29StartupSelectionFile > 0,
+               "Missing original Full selection or review input")
+    else
+        assert(not pins.D29StartupSelection and not pins.D29StartupSelectionSha256 and not pins.D29StartupSelectionFile,
+               "Full selection requires original Full mode")
+    end
     local hook = ordinary(flags["connection-hooks"])
     local planner = ordinary(path.join(plan,"materialize.lua"))
     local reader = import("tools.pipeline.domains.launch.pins",opts)
@@ -99,6 +116,31 @@ local function reviewed(ctx,flags,subject,mode,opts)
                "Missing packaged helper or role receipt pins")
         if flags["ordinary-full-fixture-sha256"] then
             assert(pins.ScenarioSha256 == flags["ordinary-full-fixture-sha256"],"Full fixture differs")
+        end
+        if mode == "ContactDenial" then
+            local contact = import("tools.pipeline.domains.launch.contact",opts)
+            local review = contact.setup(ctx.root,{["scenario-file"]=scenario,
+                ["contact-denial-fixture-sha256"]=flags["contact-denial-fixture-sha256"],
+                ["review-input"]=pins.ContactDenialSetupFile,["review-input-sha256"]=pins.ContactDenialSetupSha256},
+                pins.SourceSha256,pins.HookSha256,data)
+            for key,value in pairs(review) do
+                assert(pins.ContactDenialSetupReview[key] == value,"Original contact setup differs at " .. key)
+            end
+            for key in pairs(pins.ContactDenialSetupReview) do
+                assert(review[key] ~= nil,"Unexpected field in pinned contact setup")
+            end
+        end
+        if mode == "Full" then
+            local src = import("tools.pipeline.domains.gameplay.session.sources",opts)
+            local raw = src.read(path.absolute(pins.D29StartupSelectionFile,ctx.root),
+                                 pins.D29StartupSelectionSha256,false,4096)
+            local selection = data.decode(raw,"original Full selection")
+            for key,value in pairs(selection) do
+                assert(pins.D29StartupSelection[key] == value,"Full selection changed at " .. key)
+            end
+            for key in pairs(pins.D29StartupSelection) do
+                assert(selection[key] ~= nil,"Unexpected field in pinned Full selection")
+            end
         end
         if mode == "LaneLimit" then
             local plan_sha,reader_sha = reader.lane_inputs(ctx.root)
@@ -165,6 +207,12 @@ function run(ctx,flags,subject)
             refuse(ctx,"ContactDenial is held pending the original fixture and observation owner release.")
         end
         local contact = import("tools.pipeline.domains.launch.contact",opts)
+        local file = path.absolute(flags["pins-file"],ctx.root)
+        local stageRun = path.directory(file)
+        assert(path.filename(file) == "live.pins.json" and
+               path.directory(stageRun) == path.join(ctx.root,".data/testing/experiences/movement/multiplayer"),
+               "Expected original stage-adjacent contact pins")
+        record.contactStageRun = path.filename(stageRun)
         input.contact = contact.selected(flags["contact-denial-fixture-sha256"],import("tools.pipeline.core.data",opts))
         trial_data = input.contact.data
     elseif input.trial then
@@ -195,9 +243,20 @@ function run(ctx,flags,subject)
     local roles = import("tools.pipeline.domains.launch.live_roles",opts)
     local deadline = os.mclock() + timeout
     record.phase = "approved-session-preparation"
-    local ok, provider = pcall(prepare,ctx,input,flags,deadline,trial_data)
-    if not ok or type(provider) ~= "table" then refuse(ctx,"Approved session preparation failed") end
-    local result, collection, host_selection = roles.supervise(ctx,process,input,provider,deadline,true)
+    local function session()
+        local ok, provider = pcall(prepare,ctx,input,flags,deadline,trial_data)
+        if not ok or type(provider) ~= "table" then refuse(ctx,"Approved session preparation failed") end
+        return roles.supervise(ctx,process,input,provider,deadline,true)
+    end
+    local result, collection, host_selection
+    if input.contact then
+        local clock = import("tools.pipeline.domains.launch.contact_clock",opts)
+        local closure = import("tools.pipeline.domains.launch.contact_closure",opts)
+        closure.bind(ctx,input.contact)
+        result,collection,host_selection = clock.run(ctx,process,deadline,session,input)
+    else
+        result,collection,host_selection = session()
+    end
     assert(result == true,"Missing final session verdict")
     source("after")
     if input.trial then

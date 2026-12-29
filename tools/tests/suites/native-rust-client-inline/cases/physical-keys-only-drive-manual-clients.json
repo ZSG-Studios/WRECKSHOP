@@ -1,7 +1,6 @@
 {
   "id": "physical-keys-only-drive-manual-clients",
   "filter": "client::play::input::tests::physical_keys_only_drive_manual_clients",
-  "source": "game/client/play/input.rs",
-  "source_hold": "reserved-writer",
+  "source": "game/client/play/cases/input/physical_keys_only_drive_manual_clients.rs",
   "windows_only": false
 }

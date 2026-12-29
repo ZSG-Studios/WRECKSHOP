@@ -1,7 +1,6 @@
 {
   "id": "contact-denial-host-bound-to-allocated-capture",
   "filter": "runtime::launch::contact_denial_startup::tests::contact_denial_host_bound_to_allocated_capture",
-  "source": "game/runtime/launch/contact_denial_startup.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/launch/cases/contact_denial_startup/contact-denial-host-bound-to-allocated-capture.rs",
   "windows_only": true
 }

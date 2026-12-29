@@ -1,8 +1,7 @@
 {
   "id": "grants-missing-denied-unknown-refused-addition-waits-for-collect",
   "filter": "server::authority::tests::grants_missing_denied_unknown_refused_addition_waits_for_collect",
-  "source": "game/server/authority/tests.rs",
+  "source": "game/server/authority/cases/tests/grants_missing_denied_unknown_refused_addition_waits_for_collect.rs",
   "group": "applied-input",
-  "source_hold": "daybreak",
   "windows_only": false
 }

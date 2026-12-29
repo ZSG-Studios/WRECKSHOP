@@ -18,8 +18,8 @@ end
 local workers = import("trial_worker", {rootdir=os.scriptdir(),anonymous=true})
 local ids = import("identity", {rootdir=path.join(os.scriptdir(),"../gameplay/session"),anonymous=true})
 local modes = {GameplayZero="zero", GameplayImpaired="impaired"}
-local origins = {"host.trace.jsonl.authority.jsonl", "worker.log", "client-a.log", "client-b.log",
-                 "client-a.trace.jsonl", "client-b.trace.jsonl"}
+local origins = {Authority="host.trace.jsonl.authority.jsonl",Worker="worker.log",
+                 WorkerLifetime="worker.log.lifetime-1.jsonl",A="client-a.log",B="client-b.log"}
 local plan_leaf = "materialized-plan.json"
 local bytes = import("core.base.bytes")
 
@@ -39,8 +39,7 @@ function codec(core)
     return ids.codec(path.join(os.scriptdir(),"../gameplay"),core)
 end
 
--- Projects one closed leg only. The operational launcher has no released
--- selected provider yet. Comparison and independent review occur separately.
+-- Projects one closed leg only. Comparison and independent review occur separately.
 function collect(data, source, root, acquired_host)
     if not source then
         raise("Supplemental gameplay collection is held pending an approved producer and observation route")
@@ -59,7 +58,10 @@ function collect(data, source, root, acquired_host)
     local plan_path = path.join(source.collectionDir,plan_leaf)
     local function originals()
         verify_file(plan_path,source.planSha256)
-        for _,leaf in ipairs(origins) do verify_file(path.join(source.dir,leaf),source.originals[leaf]) end
+        for _,leaf in pairs(origins) do verify_file(path.join(source.dir,leaf),source.originals[leaf]) end
+        for _,leaf in ipairs({"client-a.trace.jsonl","client-b.trace.jsonl"}) do
+            verify_file(path.join(source.dir,leaf),source.originals[leaf])
+        end
     end
     originals()
     local plan = data.read(plan_path)
@@ -71,14 +73,14 @@ function collect(data, source, root, acquired_host)
     local baselines = import("trial_baselines", {rootdir=os.scriptdir(),anonymous=true})
     local observed = authority.closed(data,source,first,final)
     local host, worker = source.records[1].identity, source.worker
-    assert(observed.AuthoritySha256 == source.originals[origins[1]] and
+    assert(observed.AuthoritySha256 == source.originals[origins.Authority] and
            data.is_object(worker) and worker.role == "Worker" and worker.log == "worker.log" and
            (natural(worker.identity) or ids.wide(worker.identity)) and worker.identity ~= host and worker.identity ~= run and
            natural(worker.pid) and worker.exit == 0 and type(worker.exitedAt) == "string" and worker.exitedAt ~= "" and
            worker.sha256 == source.originals["worker.log"] and worker.run == run and worker.host == host and
            worker.parentPid == source.records[1].pid and worker.parentStartedAt == source.records[1].startedAt and
            type(worker.startedAt) == "string" and type(worker.parentStartedAt) == "string" and
-           worker.parentStartedAt < worker.startedAt and worker.startedAt < worker.exitedAt and
+           worker.parentStartedAt <= worker.startedAt and worker.startedAt < worker.exitedAt and
            worker.exitedAt <= source.records[1].exitedAt and
            worker.incarnation == 1 and type(worker.birthId) == "string" and worker.birthId:match("^[1-9]%d*$") and
            type(worker.startedRef) == "string" and worker.startedRef ~= "" and
@@ -100,7 +102,7 @@ function collect(data, source, root, acquired_host)
     local fact = source.retainedFact
     assert(data.is_object(fact) and fact.Run == run and fact.Session == run and fact.HostProcess == host and
            fact.WorkerProcess == worker.identity and fact.Tick == anchor - 2700 and natural(fact.SourceSequence) and
-           natural(fact.SourceByteOffset) and natural(fact.SourceByteLength),
+           natural(fact.SourceByteOffset) and natural(fact.SourceByteLength) and fact.SourceByteLength <= 8192,
            "Missing same-Host selected anchor observation")
     local raw = io.readfile(path.join(source.dir,observed.AuthorityLog),{encoding="binary"})
     local offset, length = fact.SourceByteOffset, fact.SourceByteLength
@@ -155,7 +157,7 @@ end
 function host_acceptance(input, proof, pid, capture, sha)
     assert(type(proof) == "table" and proof.status == "host-bound" and proof.mode == input.mode and
            proof.runId == path.filename(input.trialRoot) and proof.pid == pid and proof.capture == capture and
-           proof.stageSha256 == input.pins.StageManifestSha256 and proof.acceptanceSha256 == sha and
+           proof.stageSha256 == input.pins.StageManifestSha256 and digest(sha) and proof.acceptanceSha256 == sha and
            digest(proof.selectionSha256) and digest(proof.planSha256) and
            (natural(proof.run) or ids.wide(proof.run)) and proof.run == proof.session and
            (natural(proof.host) or ids.wide(proof.host)) and (natural(proof.worker) or ids.wide(proof.worker)) and
@@ -217,6 +219,9 @@ function publish(ctx,input,data,source,host)
     end
     local acquired_host = supervised.Host
     local function verify_terminals()
+        assert(acquired_host and acquired_host.barriers and digest(host.acceptanceSha256) and
+               acquired_host.barriers["supplemental-host-bound"] == host.acceptanceSha256 and
+               digest(host.selectionSha256),"Selected setup differs from the acquired Host barrier")
         for _,original in ipairs(source.records) do
             local match = supervised[original.role]
             assert(match and match.directory == original.role and match.substep == "complete" and
@@ -257,6 +262,17 @@ function publish(ctx,input,data,source,host)
     assert(not ctx.cancelled(),"Selected collection cancelled before result")
     data.write(result_file,{run=host.runId,mode=source.mode,sessionId=host.run,result="pass",exitCode=0,
         evidenceLayer=launcher.evidenceLayer,launcher="launcher.json",launcherSha256=launcher_sha,
+        hostAcceptanceSha256=host.acceptanceSha256,selectionSha256=host.selectionSha256,
         materializedPlan=plan_leaf,materializedPlanSha256=host.planSha256})
-    return {run=host.runId,mode=source.mode,launcherSha256=launcher_sha,resultSha256=hash.sha256(result_file):upper()}
+    -- Report the observed digests separately from the reviewer's per-leg
+    -- Reviewed.HostAcceptanceSha256 and Reviewed.SelectionSha256 assertions.
+    local result_sha = hash.sha256(result_file):upper()
+    local refs = {Receipt={Path=result_file,Sha256=result_sha},Launcher={Path=launcher_file,Sha256=launcher_sha},
+                  Plan={Path=path.join(input.trialRoot,plan_leaf),Sha256=host.planSha256}}
+    for name,leaf in pairs(origins) do
+        refs[name] = {Path=path.join(source.dir,leaf),Sha256=source.originals[leaf]}
+    end
+    return {run=host.runId,mode=source.mode,launcherSha256=launcher_sha,resultSha256=result_sha,
+            hostAcceptanceSha256=host.acceptanceSha256,selectionSha256=host.selectionSha256,
+            Sources={[modes[source.mode]]=refs}}
 end

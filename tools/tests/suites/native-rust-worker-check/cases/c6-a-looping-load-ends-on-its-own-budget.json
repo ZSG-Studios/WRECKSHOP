@@ -1,7 +1,6 @@
 {
   "id": "c6-a-looping-load-ends-on-its-own-budget",
   "filter": "check::faults::c6_a_looping_load_ends_on_its_own_budget",
-  "source": "game/runtime/addon-worker/src/check/faults.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-worker/src/check/cases/faults/c6_a_looping_load_ends_on_its_own_budget.rs",
   "windows_only": false
 }

@@ -1,4 +1,5 @@
-{
+#[test]
+fn fixed_phase_reconciles_observed_admission() {
     let zero = FixedPhase {
         before_ns: 20,
         overstep_ns: 4,

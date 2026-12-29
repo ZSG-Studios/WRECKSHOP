@@ -14,15 +14,16 @@ local definitions = {
 }
 
 local function pointer(s, c, i, step)
+    assert(type(c.receiptPath) == "string" and s.src.positive(c.tick), "Untyped AddonDenial receipt")
     local directory, ordinal = c.receiptPath:match("^([a-z0-9%-]+)/control%-([1-9]%d*)%.json$")
     local suffix = directory and directory:match("^connection%-evidence%-([a-f0-9]+)$")
     assert((directory == "connection-evidence" or (suffix and #suffix == 32)) and ordinal == tostring(i)
         and s.src.pin(c.receiptSha256) and c.evidenceId == c.receiptPath .. "@" .. c.receiptSha256,
         "AddonDenial receipt path or digest differs")
     local host = s.host
-    assert(c.scope == definitions[i][3] and c.nativeEvidenceId == "host-control-"..host.pid.."-"..i.."-"..c.tick
+    assert(c.scope == definitions[i][3] and c.nativeEvidenceId == "host-control-"..identity.decimal(host.pid).."-"..i.."-"..identity.decimal(c.tick)
         and c.role == "Host" and c.attempt == host.attempt and c.process == host.identity and c.serverPid == host.pid
-        and c.requestOrdinal == i and c.beforeTick == step.BeforeTick and s.src.positive(c.tick)
+        and c.requestOrdinal == i and c.beforeTick == step.BeforeTick
         and s.src.positive(c.notBeforeTick) and c.tick >= c.notBeforeTick and c.tick < c.beforeTick
         and c.beforeTick <= s.ticks[c.name], "Unbound or out-of-window AddonDenial receipt " .. c.name)
 end

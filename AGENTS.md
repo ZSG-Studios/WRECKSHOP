@@ -15,6 +15,9 @@ A timer, skill example or free resource never grants permission.
 
 ## Start or resume
 
+- For direct requests, carry out the authorized work and apply the
+  [follow-through check](markdowns/team.md#follow-through-check) before
+  reporting completion. Reuse existing approvals within their scope.
 - Confirm the user's scope and active holds. Read the [WRECKSHOP skill](.agents/skills/wreckshop-workflow/SKILL.md)
   for project work. For status questions read only the relevant current
   records. Do not launch jobs or contact other chats to collect status.
@@ -56,8 +59,10 @@ untouched. Never stage them or depend on their presence for builds or tests.
   authorization for the current task. Never retry a denied send or relay it.
   Monitoring, nudges, refill and persistent goals require explicit scope.
   No automatic schedules.
-- MAIN owns product assignments, integration and stage acceptance. Warden
-  owns workflow audits, skill maintenance and the shared issue register in
+- MAIN coordinates product assignments, resolves cross-component conflicts
+  and authorizes verification and stage acceptance. Each specialist
+  [integrates its own repairs](markdowns/team.md#integration-ownership).
+  Warden owns workflow audits, skill maintenance and the shared issue register in
   a swarm. In solo work maintain that same register. Voice handles planning
   and user decisions outside worker rotation. Never create a second backlog.
 - Use [one schedule](markdowns/team.md#backlog-coverage) for all findings.

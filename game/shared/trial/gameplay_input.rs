@@ -72,4 +72,39 @@ mod tests {
 }
 
 #[cfg(all(test, feature = "client"))]
+fn observe_unavailable_replay(source: &mut super::TrialSource<0>) -> Vec<(Option<AppendKind>, u64)> {
+    use super::{Action, AppendResult, FormedTrialIntent, Recent, TrialRequest};
+    use crate::shared::networking::TrialPayload;
+    let mut recent = Recent::default();
+    let mut seen = Vec::new();
+    for event in 0..2 {
+        let input = InputIntent {
+            epoch: 1,
+            sequence: 2 + u64::from(event),
+            target_tick: 1012 + u64::from(event),
+            action: Action::Move(1),
+        };
+        let formed = FormedTrialIntent::from_result(input, source.form_result(event, input, 996));
+        recent.submit(
+            TrialRequest::Authored(formed),
+            source,
+            |_| panic!("unexpected setup"),
+            |kind, value| {
+                let item = GameplayInput::motion(kind, value.owned_for_append());
+                let route = item.route();
+                let GameplayInput::Motion(_, TrialCarrier::EvidenceUnavailable(intent)) = item
+                else {
+                    panic!("expected lost witness")
+                };
+                seen.push((route, intent.sequence));
+                Some(AppendResult::Appended)
+            },
+        );
+    }
+    seen
+}
+
+#[cfg(all(test, feature = "client", not(feature = "test-incompatible-client")))]
 include!("cases/gameplay_input/unavailable_replay_keeps_actual_route.rs");
+#[cfg(all(test, feature = "test-incompatible-client"))]
+include!("cases/gameplay_input/incompatible-client/unavailable_replay_keeps_actual_route.rs");

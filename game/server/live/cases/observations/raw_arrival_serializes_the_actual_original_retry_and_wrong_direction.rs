@@ -1,4 +1,5 @@
-{
+#[test]
+fn raw_arrival_serializes_the_actual_original_retry_and_wrong_direction() {
     for leg in [Leg::Zero, Leg::Impaired] {
         let mut host = HostTrial::new(leg, 1000).unwrap();
         let input = InputIntent {

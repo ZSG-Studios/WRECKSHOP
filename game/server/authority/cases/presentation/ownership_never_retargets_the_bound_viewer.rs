@@ -1,4 +1,5 @@
-{
+#[test]
+fn ownership_never_retargets_the_bound_viewer() {
     let view = ViewerPresentation::new(WITHHELD, ViewMode::PositionHidden);
     for owner in [Some(VISIBLE), Some(WITHHELD), None] {
         let canonical = ConfirmedState { owner, ..state() };

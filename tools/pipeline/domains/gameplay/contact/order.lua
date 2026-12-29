@@ -2,6 +2,9 @@
 -- No wall clock is substituted for Windows QPC, even on a non-Windows host.
 local function text(x) return type(x)=="string" and x:find("%S") end
 local function same(a,b) return a:lower()==b:lower() end
+local function positive_integer(n)
+    return type(n)=="number" and n>0 and n<=9007199254740991 and n%1==0
+end
 
 function fixture(m)
     local f=m.physics.fixture(m,"numeric",{swap=true})
@@ -38,11 +41,11 @@ end
 local function sample(s, domain, owner, kind)
     if not s or s.Kind~=kind or s.DomainRef~=domain.DomainRef or s.StreamRef~=owner.StreamRef
         or s.Process~=owner.Process or s.Epoch~=owner.Epoch or s.Frequency~=domain.Frequency
-        or not text(s.SampleRef) or type(s.Line)~="number" or s.Line<=0 then
+        or not text(s.SampleRef) or not positive_integer(s.Line) then
         return "Unavailable bound presenter sample: "..kind
     end
-    -- The fixture transports out-of-range native counters as tagged decimal strings.
-    if type(s.Raw)~="number" or s.Raw<=0 or s.Raw>=9223372036854775807 or s.Raw%1~=0 then
+    -- Both adjacent bounds must remain exact in the Lua number domain.
+    if not positive_integer(s.Raw) or s.Raw>9007199254740990 then
         return "Unavailable valid signed QPC interval."
     end
     if s.Lower~=s.Raw-1 or s.Upper~=s.Raw+1 then return "Unavailable exact retained QPC bounds." end
@@ -60,7 +63,7 @@ local function ordered(f,script,digest,first,target)
     local d=q.Domain
     if d.Platform~="Windows" or d.Clock~="QPC" or d.DomainRef~=e.BaselineOrderRef or d.VerifiedSameBoot~=true
         or d.RunId~=f.Anchor.RunId or d.Run~=b.Run or d.Session~=b.Session or d.HostProcess~=b.HostProcess
-        or type(d.Frequency)~="number" or d.Frequency<=0 then return "Unavailable independently verified Windows QPC domain." end
+        or not positive_integer(d.Frequency) then return "Unavailable independently verified Windows QPC domain." end
     if not text(e.SlotReviewRef) then return "Unavailable independent original slot verification." end
     if not text(q.A.StreamRef) or not text(q.B.StreamRef) or same(q.A.StreamRef,q.B.StreamRef) then
         return "Expected distinct retained original A and B streams."
@@ -117,6 +120,11 @@ function native(f,plan)
     local first=plan.FirstOfferTick
     local why,order=ordered(f,plan.ClientA.Bytes,plan.ClientA.Sha256,first,first+plan.InputLeadTicks)
     assert(not why,why)
+    -- Both baseline intervals precede the offer. Retain their outer bounds
+    -- for the launcher's independent reservation check.
+    local q=f.Evidence.QpcOrder
+    order.baselineLower=math.min(q.A.Baseline.Lower,q.B.Baseline.Lower)
+    order.offerUpper=q.A.FirstOffer.Upper
     return order
 end
 

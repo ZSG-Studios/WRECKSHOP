@@ -1,4 +1,5 @@
-{
+#[test]
+fn hidden_contact_preserves_visible_player_state_and_genuine_cue() {
     let view = ViewerPresentation::new(WITHHELD, ViewMode::ContactHidden);
     let canonical = state();
     same(project_state(Some(&view), VISIBLE, canonical), canonical);

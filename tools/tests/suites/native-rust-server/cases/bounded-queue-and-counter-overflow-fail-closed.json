@@ -1,8 +1,7 @@
 {
   "id": "bounded-queue-and-counter-overflow-fail-closed",
   "filter": "server::authority::tests::bounded_queue_and_counter_overflow_fail_closed",
-  "source": "game/server/authority/tests.rs",
+  "source": "game/server/authority/cases/tests/bounded_queue_and_counter_overflow_fail_closed.rs",
   "group": "applied-input",
-  "source_hold": "daybreak",
   "windows_only": false
 }

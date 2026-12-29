@@ -137,6 +137,14 @@ function run(ctx, flags, subject)
     local inputs = dependencies(ctx, flags, pins, data)
     local profile, release
     if trial then profile,release = verify_trial(stage,source) end
+    local contact,full,setup,setup_sha
+    if flags["contact-denial-fixture-sha256"] then
+        contact = import("tools.pipeline.domains.launch.contact",opts)
+        setup,setup_sha = contact.setup(ctx.root,flags,source.SourceSha256,inputs.HookSha256,data)
+    elseif flags["review-input"] then
+        full = import("tools.pipeline.domains.gameplay.plan.full",opts)
+        setup,setup_sha = full.capture_selection(ctx,flags,inputs,source)
+    end
     local latest_source, latest_rows = verify_source("after")
     phase(ctx, "recheck-pin-inputs")
     local current = verify_stage()
@@ -162,6 +170,19 @@ function run(ctx, flags, subject)
         document.TrialMismatchSha256 = release.TrialMismatchSha256
         document.TrialMismatchReleaseSha256 = release.TrialMismatchReleaseSha256
     end
+    if contact then
+        local _,current_sha = contact.setup(ctx.root,flags,latest_source.SourceSha256,latest.HookSha256,data)
+        require_pin(ctx,current_sha == setup_sha,"Original contact setup changed during capture")
+        document.ContactDenialSetupReview = setup
+        document.ContactDenialSetupSha256 = setup_sha
+        document.ContactDenialSetupFile = path.relative(path.absolute(flags["review-input"],ctx.root),ctx.root):gsub("\\","/")
+    elseif full then
+        local _,current_sha = full.capture_selection(ctx,flags,latest,latest_source)
+        require_pin(ctx,current_sha == setup_sha,"Original Full setup changed during capture")
+        document.D29StartupSelection = setup
+        document.D29StartupSelectionSha256 = setup_sha
+        document.D29StartupSelectionFile = path.relative(path.absolute(flags["review-input"],ctx.root),ctx.root):gsub("\\","/")
+    end
     for key, value in pairs(inputs) do document[key] = value end
     -- Retain exactly the ordered path, status, byte count and digest rows used by SourceSha256.
     local text = '{"SourceInputs":' .. rows .. ',' .. json.encode(document, {pure = true}):sub(2) .. "\n"
@@ -174,6 +195,10 @@ function run(ctx, flags, subject)
     local result = env.files.exclusive(claim, function ()
         phase(ctx, "publish-live-pins")
         assert(pins.file_identity(manifest).sha256 == stage.ManifestSha256, "stage changed before publishing pins")
+        if full then
+            local _,current_sha = full.capture_selection(ctx,flags,dependencies(ctx,flags,pins,data),latest_source)
+            require_pin(ctx,current_sha == setup_sha,"Original Full setup changed before publication")
+        end
         packages.package_identity(ctx,env,images,stage.PrivateHelper)
         assert(destination(ctx, manifest) == output, "live pin destination changed")
         local pending = path.join(ctx.work_dir,"pending-pins.json")

@@ -1,4 +1,5 @@
-{
+#[test]
+fn wrong_phase_duplicate_and_exclusive_boundary_are_refused() {
     let mut binding = selected();
     assert!(
         binding

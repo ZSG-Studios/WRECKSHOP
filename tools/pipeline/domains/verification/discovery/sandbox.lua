@@ -4,6 +4,30 @@ local f = import("fixture", {rootdir=os.scriptdir(), anonymous=true})
 local build = import("core.build", {rootdir=here, anonymous=true})
 local data = import("core.data", {rootdir=here, anonymous=true})
 
+local function prepare_timeout(ctx, e)
+    -- Environment resolution can take time. Check again before creating the first case output.
+    if ctx.slot then
+        local lease = import("domains.backlog.timeout_lease", {rootdir=here, anonymous=true})
+        local id, _, check = lease.open({root=ctx.root, name="native-guests", work_dir=e.root,
+                                         cancelled=ctx.cancelled, backlog_env=e})
+        assert(id.job == ctx.job and id.run == ctx.run_id, "Wrong timeout setup owner")
+        check()
+    else
+        local timeout = import("domains.backlog.guest_timeout", {rootdir=here, anonymous=true})
+        e.invoke = timeout.ordinary(ctx, e)
+    end
+    assert(ctx.cancelled() == false, "Timeout setup cancelled")
+    local dir = e.root
+    while #dir > 0 do
+        assert(os.isdir(dir) and not os.islink(dir), "Missing or linked timeout setup directory")
+        local parent = path.directory(dir)
+        if #parent >= #dir then break end
+        dir = parent
+    end
+    local private = path.join(e.root, ".data")
+    assert(not os.exists(private) and not os.islink(private), "Reused timeout setup directory")
+end
+
 function environment(ctx, dir)
     local e = build.env(f.request(ctx))
     if ctx.slot then
@@ -13,6 +37,7 @@ function environment(ctx, dir)
         e.envs.WRECKSHOP_VALIDATION_STEP = assert(os.getenv("WRECKSHOP_VALIDATION_STEP"))
     end
     e.root, e.temp = dir, path.join(dir, ".data/tmp")
+    if ctx.work_dir and dir == path.join(ctx.work_dir, "guest-timeout") then prepare_timeout(ctx, e) end
     os.mkdir(e.temp)
     e.envs.TEMP, e.envs.TMP, e.envs.TMPDIR = e.temp, e.temp, e.temp
     e.envs.XMAKE_GLOBALDIR = path.join(dir, ".data/global")

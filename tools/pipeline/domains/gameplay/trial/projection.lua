@@ -43,7 +43,9 @@ local function parse_client(h,role,client,anchor,oracle,live)
                 settled=true
             else
                 local event=oracle.survive[#outcomes+1]
-                assert(event and n==event+2 and through>=n and tick==anchor+12+event and refusal=="None",
+                local offer=event and offers[event+1]
+                assert(offer and offer.epoch==e and offer.input==n and offer.target==tick and
+                    n==event+2 and through>=n and tick==anchor+12+event and refusal=="None",
                     "unexpected or refused movement outcome")
                 table.insert(outcomes,{sequence=index,tick=tick,input=n,epoch=e,request=request})
             end
@@ -288,6 +290,14 @@ function read(p,x,callbacks,full,body)
     local b=parse_client(h,"B",x.ClientB,t,oracle,p.live)
     for i,offer in ipairs(a.offers) do
         assert(x.EligibilityByTarget[h.decimal(offer.target)]==t+i-5,"missing independent eligibility")
+    end
+    -- The Host cannot observe an original before the confirmation used to author it.
+    for _,arrival in ipairs(streams.RawArrivals) do
+        if arrival.arrivalKind=="original" then
+            local offer=a.offers[arrival.event+1]
+            assert(offer and h.integer(arrival.arrivalTick) and arrival.arrivalTick>=offer.tick,
+                "original arrival predates its authored confirmation")
+        end
     end
     local reason=project_queue(p,x,t,oracle,streams,callbacks,full)
     if reason then return nil,reason end

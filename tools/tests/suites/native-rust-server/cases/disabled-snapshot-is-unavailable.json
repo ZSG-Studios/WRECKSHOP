@@ -1,8 +1,7 @@
 {
   "id": "disabled-snapshot-is-unavailable",
   "filter": "server::authority::peer_timing::native_tests::disabled_snapshot_is_unavailable",
-  "source": "game/server/authority/peer_timing.rs",
+  "source": "game/server/authority/cases/peer_timing/disabled_snapshot_is_unavailable.rs",
   "group": "native-timing",
-  "source_hold": "daybreak",
   "windows_only": false
 }

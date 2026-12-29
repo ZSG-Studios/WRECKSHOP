@@ -1,7 +1,6 @@
 {
   "id": "wire-vectors",
   "filter": "bindings::live::tests::wire_vectors",
-  "source": "game/runtime/bindings/live/tests.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/bindings/live/cases/tests/wreckshop-worker/wire_vectors.rs",
   "windows_only": false
 }

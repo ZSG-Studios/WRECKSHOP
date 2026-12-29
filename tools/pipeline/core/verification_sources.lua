@@ -152,8 +152,18 @@ local function collect(options, plan, files)
         include(files, path.join(pack, "src"), "**.rs")
     elseif plan.name == "layout" then
         local rust = import("domains.verification.layout_rust", {rootdir=pipeline, anonymous=true})
-        for _, spec in ipairs(rust.sources()) do native(files, root, spec.file) end
-        for _, name in ipairs({"daybreak","launch","gameplay/plan","gameplay/trial","rendering","backlog"}) do
+        for _, spec in ipairs(rust.sources()) do
+            native(files, root, spec.file)
+            local parent = assert(spec.file:match("^(.*)/[^/]+$"))
+            local source = io.readfile(path.join(root, spec.file))
+            for line in (source .. "\n"):gmatch("([^\r\n]+)") do
+                local leaf = line:match('^[ \t]*include!%("(cases/[%w_/%-]+%.rs)"%);[ \t]*$')
+                if leaf then native(files, root, parent .. "/" .. leaf) end
+            end
+        end
+        native(files, root, "game/client/play/mod.rs")
+        for _, name in ipairs({"daybreak","launch","gameplay/plan","gameplay/trial",
+            "gameplay/contact","gameplay/session","rendering","backlog"}) do
             local dir = path.join(pipeline, "domains", name)
             include(files, dir, "*.lua")
             include(files, dir, "*.json")
@@ -177,6 +187,13 @@ local function collect(options, plan, files)
         end
         for _, name in ipairs({"notices.rs","driver.rs","slots.rs","unix_driver.rs"}) do
             add(files, path.join(build, "lifecycle-native/src", name))
+        end
+    end
+    if plan.name == "build-consumers" then
+        local inventory = data.read(path.join(dir, "consumers.json"))
+        for _, row in ipairs(inventory.Consumers) do
+            local id = type(row.Id) == "string" and tonumber(row.Id:match("^D(%d+)$"))
+            if id and id >= 338 then native(files, root, row.Path) end
         end
     end
     if plan.name == "launch-preflight" then

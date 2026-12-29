@@ -1,8 +1,7 @@
 {
   "id": "server-file-streams-reject-partial-oversized-and-invalid-frames",
   "filter": "server::authority::control_files::tests::server_file_streams_reject_partial_oversized_and_invalid_frames",
-  "source": "game/server/authority/control_files.rs",
+  "source": "game/server/authority/cases/control_files/server_file_streams_reject_partial_oversized_and_invalid_frames.rs",
   "group": "control-files",
-  "source_hold": "reserved-writer",
   "windows_only": false
 }

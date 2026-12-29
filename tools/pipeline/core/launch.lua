@@ -32,7 +32,8 @@ local function parse(ctx)
         if client or server then
             options.restrict(ctx.command, flags, subject, client and "server-address connection-file" or "bind session-dir", "", true)
         else
-            options.restrict(ctx.command, flags, subject, "", "offline steam", ctx.command == "catalog" and "optional" or false)
+            local optional = ctx.command == "catalog" and "offline steam role review-input-sha256" or "offline steam"
+            options.restrict(ctx.command, flags, subject, "", optional, ctx.command == "catalog" and "optional" or false)
             assert(flags.steam == nil or flags.steam == true, "Expected a switch for --steam")
         end
     else

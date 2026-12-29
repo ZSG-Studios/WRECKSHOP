@@ -78,89 +78,20 @@ mod tests {
         app
     }
 
-    #[test]
-    fn both_roles_register_the_selected_type() {
-        use lightyear::prelude::AppMessageExt;
-        let mut app = role_app();
-        register_selected_messages(&mut app);
-        assert!(app.is_message_registered::<GameplayInput>());
-        assert!(!app.is_message_registered::<InputIntent>());
-    }
+    #[cfg(all(feature = "client", not(feature = "test-incompatible-client")))]
+    include!("cases/gameplay/client/both_roles_register_the_selected_type.rs");
+    #[cfg(feature = "test-incompatible-client")]
+    include!("cases/gameplay/incompatible-client/both_roles_register_the_selected_type.rs");
+    #[cfg(feature = "server")]
+    include!("cases/gameplay/server/both_roles_register_the_selected_type.rs");
 
-    #[test]
-    fn ordinary_registration_stays_separate() {
-        use lightyear::prelude::AppMessageExt;
-        let mut app = role_app();
-        protocol::register(&mut app);
-        assert!(app.is_message_registered::<InputIntent>());
-        assert!(!app.is_message_registered::<GameplayInput>());
-    }
+    #[cfg(all(feature = "client", not(feature = "test-incompatible-client")))]
+    include!("cases/gameplay/client/ordinary_registration_stays_separate.rs");
+    #[cfg(feature = "test-incompatible-client")]
+    include!("cases/gameplay/incompatible-client/ordinary_registration_stays_separate.rs");
+    #[cfg(feature = "server")]
+    include!("cases/gameplay/server/ordinary_registration_stays_separate.rs");
 
     #[cfg(feature = "server")]
-    #[test]
-    fn accepted_window_installs_one_game_after_registration() {
-        use crate::{
-            runtime::launch::gameplay::{AnchorSource, HostStartup, Mode, Proposal},
-            server::live::gameplay::SelectedGame,
-            shared::trial::{TrialApplication, timeline::Leg},
-        };
-        let nz = |n| std::num::NonZeroU64::new(n).unwrap();
-        let source = AnchorSource {
-            run: nz(1),
-            session: nz(2),
-            host_process: nz(3),
-            worker_process: nz(4),
-            tick: nz(100),
-            source_sequence: nz(5),
-        };
-        for (leg, mode, other) in [
-            (Leg::Zero, Mode::Zero, Mode::Impaired),
-            (Leg::Impaired, Mode::Impaired, Mode::Zero),
-        ] {
-            let proposal = Proposal {
-                mode,
-                source,
-                anchor_tick: 500,
-                segment_tick: 1312,
-                final_tick: 1369,
-            };
-            let mut app = App::new();
-            app.add_plugins((
-                MinimalPlugins,
-                TransformPlugin,
-                bevy::state::app::StatesPlugin,
-            ));
-            register_gameplay_host(&mut app, leg).unwrap();
-            assert!(register_gameplay_host(&mut app, leg).is_err());
-            let world = app.world_mut();
-            assert!(!world.contains_resource::<SelectedGame>());
-            let mut wrong = HostStartup::unarmed(other);
-            assert!(
-                wrong
-                    .bind(
-                        Proposal {
-                            mode: other,
-                            ..proposal
-                        },
-                        source,
-                        300,
-                        101,
-                        |b| bind_gameplay_host(world, b)
-                    )
-                    .is_err()
-            );
-            assert!(!world.contains_resource::<SelectedGame>());
-            assert_eq!(world.resource::<TrialApplication>().segment_tick(), None);
-            let mut startup = HostStartup::unarmed(mode);
-            let accepted = startup
-                .bind(proposal, source, 300, 101, |b| bind_gameplay_host(world, b))
-                .unwrap();
-            assert!(world.contains_resource::<SelectedGame>());
-            assert!(bind_gameplay_host(world, accepted).is_err());
-            assert_eq!(
-                world.resource::<TrialApplication>().segment_tick(),
-                Some(1312)
-            );
-        }
-    }
+    include!("cases/gameplay/accepted_window_installs_one_game_after_registration.rs");
 }

@@ -1,7 +1,6 @@
 {
   "id": "unreadable-entries-are-refused-by-name",
   "filter": "runtime::addon_host::tests::unreadable_entries_are_refused_by_name",
-  "source": "game/runtime/addon-host/tests.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-host/cases/tests/unreadable_entries_are_refused_by_name.rs",
   "windows_only": false
 }

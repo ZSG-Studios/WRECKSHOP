@@ -2,5 +2,6 @@
   "id": "client-ordinary-registration-stays-separate",
   "role": "client",
   "test": "shared::networking::gameplay::tests::ordinary_registration_stays_separate",
-  "source": "game/shared/networking/gameplay.rs"
+  "source": "game/shared/networking/cases/gameplay/client/ordinary_registration_stays_separate.rs",
+  "declaration": "game/shared/networking/gameplay.rs"
 }

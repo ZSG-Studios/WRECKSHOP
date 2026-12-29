@@ -2,5 +2,6 @@
   "id": "incompatible-client-ordinary-and-unstaged-workspaces-cannot-select",
   "role": "incompatible-client",
   "test": "runtime::launch::gameplay_entry::files::tests::ordinary_and_unstaged_workspaces_cannot_select",
-  "source": "game/runtime/launch/gameplay_files.rs"
+  "source": "game/runtime/launch/cases/gameplay_files/incompatible-client-ordinary-and-unstaged-workspaces-cannot-select.rs",
+  "declaration": "game/runtime/launch/gameplay_files.rs"
 }

@@ -1,7 +1,6 @@
 {
   "id": "b6-module-input-stops-one-byte-past-64-mib",
   "filter": "check::cases::tests::b6_module_input_stops_one_byte_past_64_mib",
-  "source": "game/runtime/addon-worker/src/check/cases.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-worker/src/check/cases/cases/b6_module_input_stops_one_byte_past_64_mib.rs",
   "windows_only": false
 }

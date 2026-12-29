@@ -1,7 +1,6 @@
 {
   "id": "blank-is-described-from-its-folder-and-never-replaced",
   "filter": "runtime::addon_host::tests::blank_is_described_from_its_folder_and_never_replaced",
-  "source": "game/runtime/addon-host/tests.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-host/cases/tests/blank_is_described_from_its_folder_and_never_replaced.rs",
   "windows_only": false
 }

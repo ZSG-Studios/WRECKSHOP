@@ -1,8 +1,7 @@
 {
   "id": "installer-never-infers-package-requests-from-policy",
   "filter": "server::authority::tests::installer_never_infers_package_requests_from_policy",
-  "source": "game/server/authority/tests.rs",
+  "source": "game/server/authority/cases/tests/installer_never_infers_package_requests_from_policy.rs",
   "group": "applied-input",
-  "source_hold": "daybreak",
   "windows_only": false
 }

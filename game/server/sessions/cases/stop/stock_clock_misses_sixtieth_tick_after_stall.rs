@@ -1,4 +1,5 @@
-{
+#[test]
+fn stock_clock_misses_sixtieth_tick_after_stall() {
     let mut host = App::new();
     host.add_plugins((
         MinimalPlugins,

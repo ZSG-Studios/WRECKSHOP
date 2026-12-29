@@ -59,6 +59,26 @@ fn hold(rows:&[V], original:&[V])->Result<V>{
     Ok(json!({"WaitNs":end-begin,"ResidualNs":residual,"NextAdvanceNs":advance}))
 }
 
+fn adjacent_update_starts(rows: &[V]) -> Result<()> {
+    for pair in rows.windows(2) {
+        let previous = &pair[0];
+        let next = &pair[1];
+        let previous_start = n(previous, "startNs")?;
+        let previous_end = previous_start
+            .checked_add(n(previous, "updateEndOffsetNs")?)
+            .context("H11 previous update end overflow")?;
+        let next_start = n(next, "startNs")?;
+        let interval = n(next, "startIntervalNs")?;
+        ensure!(
+            next_start >= previous_end
+                && interval > 0
+                && next_start.checked_sub(previous_start) == Some(interval),
+            "H11 adjacent update timing differs"
+        );
+    }
+    Ok(())
+}
+
 struct Window<'a> {
     control:&'a V, contexts:&'a V, header:&'a V,
     authority:&'a [V], client:&'a [V],
@@ -132,6 +152,7 @@ impl Window<'_>{
             .context("invalid H11 aligned Open sample")?;
         Ok(json!({
             "Scope": "h11-hold-and-recovery",
+            "AdjacentUpdateStartsVerified": adjacent_update_starts(rows).is_ok(),
             "FirstUpdate": n(first, "update")?,
             "LastUpdate": n(tail, "update")?,
             "CommittedBefore": n(first, "committedBefore")?,
@@ -154,6 +175,14 @@ pub fn public(binding: &V) -> Result<V> {
             && report["AlignedOpenElapsedNs"] == 30_000_000_000_u64
             && report["AlignedPausedElapsedNs"] == 0,
         "H11 hold is not at the authored Open +30-second fence"
+    );
+    ensure!(
+        report["AdjacentUpdateStartsVerified"] == true,
+        "H11 adjacent update timing unavailable or inconsistent"
+    );
+    ensure!(
+        report["Occurrence"]["OriginalPreHoldBaseline"].is_object(),
+        "Original H11 A baseline before the aligned hold is unavailable"
     );
     Ok(report)
 }

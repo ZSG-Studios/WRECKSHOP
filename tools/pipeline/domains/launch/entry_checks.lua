@@ -40,7 +40,7 @@ local function deadline(ctx, status, spec)
     -- clock samples cannot catch a removed or displaced pre-spawn guard.
     local source = io.readfile(path.join(ctx.root, "tools/pipeline/domains/launch/process.lua"))
     local guard = "if%s+request%.deadline%s+then%s+lifecycle%.start_deadline%(" ..
-                  "%s*attempt%s*,%s*start%s*,%s*request%.deadline%s*%)%s*end%s*" ..
+                  "%s*attempt%s*,%s*os%.mclock%s*%(%s*%)%s*,%s*request%.deadline%s*%)%s*end%s*" ..
                   "local%s+[%w_]+%s*=%s*pcall%(%s*function%s*%(%s*%)%s*[%w_]+%s*=%s*process%.openv%s*%("
     assert(source:match(guard), "deadline guard must immediately precede the native supervisor start")
 end

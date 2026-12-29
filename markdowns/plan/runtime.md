@@ -456,7 +456,7 @@ only. The record bytes and meaning stay the same and no old alias remains.
 
 The guest echoes direction, observed X and granted actions, advances a step counter and acknowledges contacts. It does not compute a world pose. The host maps a valid direction to a bounded lane step and owns collision response. For a reproducible first trace try 10 mm per tick at 60 Hz, stopping at the lane ends. Test the limits and both signs. Document the chosen stride in the fixture. Do not add fields to v2 to carry session, tick, target or multi-command data. Correlate them in the host exchange.
 
-**Portable regression to add.** The [worker check](../../game/runtime/addon-worker/src/check.rs) has valid cases for masks 7, 0 and 3. Exercise all eight legal masks. For mask 5 the host grants movement and contact, hides a real position of 750 mm and sends zero in its place. Use EGP Technical §2's vector below. Offsets 24 and 28 are signed and the position and direction swap places in the reply.
+**Portable regression.** The [worker test](../../game/runtime/addon-worker/src/check/cases/cases/a1_each_mask_gets_its_own_reply.rs) exercises [all eight legal masks](../../game/runtime/addon-worker/src/check/cases.rs) and checks that a reply exposing a hidden position is rejected. For mask 5 the host grants movement and contact, hides a real position of 750 mm and sends zero in its place. The worker uses sequence 105 for mask 5. Keep sequence 11 for the separate EGP Technical §2 vector below. Offsets 24 and 28 are signed and the position and direction swap places in the reply.
 
 ```text
 request  48  2  7  3  11  5   0  -1  1  4  1  0

@@ -2,5 +2,6 @@
   "id": "server-missing-refused-and-mismatched-acceptance-never-dispatch",
   "role": "server",
   "test": "runtime::launch::gameplay_entry::fixture::tests::missing_refused_and_mismatched_acceptance_never_dispatch",
-  "source": "game/runtime/launch/gameplay_fixture.rs"
+  "source": "game/runtime/launch/cases/gameplay_fixture/server-missing-refused-and-mismatched-acceptance-never-dispatch.rs",
+  "declaration": "game/runtime/launch/gameplay_fixture.rs"
 }

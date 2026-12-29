@@ -1,7 +1,6 @@
 {
   "id": "b4-the-whole-exchange-buffer-must-fit",
   "filter": "check::cases::tests::b4_the_whole_exchange_buffer_must_fit",
-  "source": "game/runtime/addon-worker/src/check/cases.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-worker/src/check/cases/cases/b4_the_whole_exchange_buffer_must_fit.rs",
   "windows_only": false
 }

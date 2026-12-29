@@ -1,4 +1,10 @@
 function run(t)
+    local review = t.fixture("dispatch_fixtures")
+    review.a.WritePaths = t.api.array()
+    local first_review = review.turn().Handoff.Ready[1]
+    if first_review.Owner ~= "one" or first_review.Slices[1].IntegrationOwner ~= false
+        or not first_review.Message:find("read-only; report findings", 1, true)
+        or first_review.Message:find("Integration owner:", 1, true) then return false end
     local f = t.fixture("dispatch_fixtures")
     f.a.Dispatch.Reviewer = "one "
     if f.turn().Deferred.A ~= "dispatch-scope" then return false end

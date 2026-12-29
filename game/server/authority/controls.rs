@@ -391,119 +391,12 @@ mod restoration {
             slot.stop(current);
             assert!(until(|| slot.cleanup(current)));
         }
-        #[test]
-        fn restoration_pending_returns_without_second_start() {
-            let mut slot = Restoration::new().unwrap();
-            let owner = binding();
-            let current = FakeValue::new();
-            let value = FakeValue::new();
-            let release = gated(&mut slot, owner, value.clone());
-            assert!(matches!(slot.poll(owner, 10), Ok(None)));
-            assert!(slot.start(owner, || Ok(FakeValue::new())).is_err());
-            slot.stop(&current);
-            release.send(()).unwrap();
-            assert!(until(|| slot.cleanup(&current)));
-            assert_eq!(value.stops.load(Ordering::SeqCst), 1);
-            assert_eq!(current.stops.load(Ordering::SeqCst), 0);
-        }
-        #[test]
-        fn restoration_constructed_value_is_not_loaded_or_enabled() {
-            let mut slot = Restoration::new().unwrap();
-            let owner = binding();
-            slot.start(owner, || Ok(FakeValue::new())).unwrap();
-            let value = constructed(&mut slot, owner);
-            assert!(slot.adopted());
-            assert!(!ready_for_activation(true, false, 11, 11));
-            assert!(!ready_for_activation(true, true, 10, 11));
-            closed(&mut slot, &value);
-            assert_eq!(value.stops.load(Ordering::SeqCst), 1);
-        }
-        #[test]
-        fn restoration_timely_ready_retains_exact_owner_and_single_value() {
-            let mut slot = Restoration::new().unwrap();
-            let owner = binding();
-            let value = FakeValue::new();
-            let witness = value.clone();
-            slot.start(owner, move || Ok(value)).unwrap();
-            let value = constructed(&mut slot, owner);
-            assert!(Arc::ptr_eq(&value.stops, &witness.stops));
-            assert!(ready_for_activation(slot.adopted(), true, 11, 11));
-            slot.activated();
-            assert!(!slot.active() && !slot.adopted());
-            assert!(matches!(slot.poll(owner, 11), Err(Refusal::Changed)));
-            // The regular caller now owns the activated value and its ordinary shutdown.
-            value.request_stop();
-            closed(&mut slot, &value);
-            assert_eq!(value.stops.load(Ordering::SeqCst), 1);
-        }
-        #[test]
-        fn restoration_late_result_is_disposed_without_adoption() {
-            let mut slot = Restoration::new().unwrap();
-            let owner = binding();
-            let current = FakeValue::new();
-            let value = FakeValue::new();
-            let release = gated(&mut slot, owner, value.clone());
-            assert!(matches!(slot.poll(owner, 20), Err(Refusal::Expired)));
-            assert!(!slot.adopted());
-            release.send(()).unwrap();
-            closed(&mut slot, &current);
-            assert_eq!(value.stops.load(Ordering::SeqCst), 1);
-            assert_eq!(current.stops.load(Ordering::SeqCst), 0);
-        }
-        #[test]
-        fn restoration_failure_and_stop_wait_for_actual_disposal_exit() {
-            let mut truth = TerminalTruth::default();
-            assert_eq!(truth.observe(None), None);
-            assert_eq!(truth.observe(Some(false)), Some(false));
-            assert_eq!(truth.observe(Some(true)), Some(false));
-            assert_eq!(truth.observe(None), Some(false));
-            let current = FakeValue::new();
-            let owner = binding();
-            let mut failed: Restoration<FakeValue> = Restoration::new().unwrap();
-            failed
-                .start(owner, || {
-                    Err(io::Error::other("inert construction failure"))
-                })
-                .unwrap();
-            assert_eq!(
-                until(|| match failed.poll(owner, 10) {
-                    Err(reason) => Some(reason),
-                    Ok(None) => None,
-                    Ok(Some(_)) => panic!("unexpected inert value"),
-                }),
-                Refusal::Failed
-            );
-            closed(&mut failed, &current);
-            let mut slot = Restoration::new().unwrap();
-            let value = FakeValue::new();
-            value.allow.store(false, Ordering::SeqCst);
-            let _unblock = Unblock(value.allow.clone());
-            let release = gated(&mut slot, binding(), value.clone());
-            slot.stop(&current);
-            release.send(()).unwrap();
-            until(|| (value.stops.load(Ordering::SeqCst) == 1).then_some(()));
-            assert_eq!(slot.cleanup(&current), None);
-            assert!(slot.start(binding(), || Ok(FakeValue::new())).is_err());
-            assert!(matches!(slot.poll(binding(), 10), Err(Refusal::Stopped)));
-            value.allow.store(true, Ordering::SeqCst);
-            assert!(until(|| slot.cleanup(&current)));
-        }
-        #[test]
-        fn restoration_expiry_keeps_possible_prior_change_refusal() {
-            let mut slot = Restoration::new().unwrap();
-            let owner = binding();
-            let current = FakeValue::new();
-            let value = FakeValue::new();
-            let release = gated(&mut slot, owner, value);
-            let reason = slot.poll(owner, owner.before_tick).err().unwrap();
-            assert_eq!(
-                reason.reason(),
-                "control deadline expired; prior changes may have applied"
-            );
-            release.send(()).unwrap();
-            closed(&mut slot, &current);
-            // Policy/grants live outside this state machine. No rollback API exists here.
-        }
+        include!("cases/controls/restoration_pending_returns_without_second_start.rs");
+        include!("cases/controls/restoration_constructed_value_is_not_loaded_or_enabled.rs");
+        include!("cases/controls/restoration_timely_ready_retains_exact_owner_and_single_value.rs");
+        include!("cases/controls/restoration_late_result_is_disposed_without_adoption.rs");
+        include!("cases/controls/restoration_failure_and_stop_wait_for_actual_disposal_exit.rs");
+        include!("cases/controls/restoration_expiry_keeps_possible_prior_change_refusal.rs");
     }
 }
 
@@ -1295,73 +1188,10 @@ mod adapter_timing_tests {
         mpsc,
     };
 
-    #[test]
-    fn absent_sink_is_noop() {
-        BootTrace::record(None, BootPhase::Handoff, None, None, None);
-        let mut attempt = adapter_timing::Attempt::default();
-        assert!(!attempt.first_observation());
-        assert_eq!(attempt.disposal(), None);
-    }
-    #[test]
-    fn incomplete_prefix_does_not_imply_loaded() {
-        let mut attempt = adapter_timing::Attempt::default();
-        attempt.begin(2);
-        attempt.accepted();
-        assert!(attempt.first_observation());
-        assert!(!attempt.first_observation());
-        // This state only gates observation count; it contains no Ready/Loaded flag.
-        assert!(attempt.matches(2));
-        assert!(!attempt.matches(1));
-    }
-    #[test]
-    fn saturated_sink_preserves_result() {
-        let (sender, receiver) = mpsc::sync_channel(1);
-        let drops = Arc::new(AtomicU64::new(0));
-        let trace = BootTrace::new(2, sender, Arc::clone(&drops));
-        let ordinary_result: Result<u8, ()> = Ok(7);
-        BootTrace::record(Some(&trace), BootPhase::Handoff, None, None, None);
-        BootTrace::record(
-            Some(&trace),
-            BootPhase::EnqueueResult,
-            None,
-            None,
-            Some(true),
-        );
-        assert_eq!(ordinary_result, Ok(7));
-        assert_eq!(drops.load(Ordering::Relaxed), 1);
-        assert_eq!(receiver.try_recv().unwrap().phase, BootPhase::Handoff);
-    }
-    #[test]
-    fn failed_handoff_has_no_constructor_credit() {
-        let mut attempt = adapter_timing::Attempt::default();
-        attempt.begin(2);
-        // Do not call accepted when the original start returns Err.
-        assert_eq!(attempt.disposal(), None);
-        assert!(attempt.matches(2));
-    }
-    #[test]
-    fn expiry_keeps_original_boundary() {
-        // Original production strict-expiry coverage remains in restoration::tests;
-        // this checks that telemetry does not replace the activation predicate.
-        assert!(!restoration::ready_for_activation(false, true, 19, 19));
-        assert!(!restoration::ready_for_activation(true, false, 19, 19));
-        assert!(!restoration::ready_for_activation(true, true, 18, 19));
-        assert!(restoration::ready_for_activation(true, true, 19, 19));
-    }
-    #[test]
-    fn adoption_completion_and_disposal_are_distinct() {
-        assert_ne!(
-            RestorationPhase::Adopted,
-            RestorationPhase::EffectiveCompletion
-        );
-        assert_ne!(
-            RestorationPhase::NativeSettled,
-            RestorationPhase::ReplyHandoff
-        );
-        let mut attempt = adapter_timing::Attempt::default();
-        attempt.begin(2);
-        attempt.accepted();
-        assert_eq!(attempt.disposal(), Some(2));
-        assert_eq!(attempt.disposal(), None);
-    }
+    include!("cases/controls/absent_sink_is_noop.rs");
+    include!("cases/controls/incomplete_prefix_does_not_imply_loaded.rs");
+    include!("cases/controls/saturated_sink_preserves_result.rs");
+    include!("cases/controls/failed_handoff_has_no_constructor_credit.rs");
+    include!("cases/controls/expiry_keeps_original_boundary.rs");
+    include!("cases/controls/adoption_completion_and_disposal_are_distinct.rs");
 }

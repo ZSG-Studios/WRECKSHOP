@@ -27,8 +27,9 @@ local function exercise(ctx,spec,work,mode)
             data.write(path.join(request.dir,"streams.json"),{schema=1,capture=role,pid=pid,sequence=1,
                        elapsed_ms=0,final=false,streams=spec.streams})
         end
+        local attempt = {}
         return {
-            attempt={}, poll=function() return false end,
+            attempt=attempt, poll=function() return false end,
             log_status=observe,
             child_exit=function() if early then return {pid=pid,code=17} end end,
             cancel=function()
@@ -38,6 +39,7 @@ local function exercise(ctx,spec,work,mode)
             finish=function(cleanup)
                 table.insert(order,"close-" .. role)
                 if early then
+                    attempt.pid,attempt.code,attempt.closed,attempt.cleanup_failed = pid,17,false,true
                     current.launch_failure = "supervisor cleanup failed"
                     raise("synthetic close failure")
                 end
@@ -48,7 +50,12 @@ local function exercise(ctx,spec,work,mode)
     end
     local provider = {
         images={},request=function() return {} end,
-        started=function() count = count+1; return true end,
+        started=function(role,attempt,pid,dir)
+            assert(#order == 0 and role == (count == 0 and "Host" or "A") and attempt == 1 and
+                   pid == count+1 and dir == path.join(folder,role), "Wrong original acquisition")
+            count = count+1
+            return true
+        end,
         execute=function(controller)
             controller.start("Host",1)
             controller.start("A",1)
@@ -59,17 +66,24 @@ local function exercise(ctx,spec,work,mode)
         release=function() table.insert(order,"release"); return true end
     }
     local ok = pcall(roles.supervise,current,process,input,provider,os.mclock()+60000)
-    assert(not ok and current.launch_record.released == true,"missing controller failure or finalization")
+    local released = mode == "missing" or mode == "lost-log"
+    local record = current.launch_record
+    assert(not ok and record.released == released,"missing controller failure or finalization")
+    assert(count == (mode == "cancel" and 2 or 1),"original acquisition lost or repeated before failure")
     if early then
-        assert(count == 0 and current.launch_failure == spec.early and table.concat(order,",") == "close-Host,workers,release",
-               "early child exit obscured by start callback or cleanup")
+        assert(record.primaryFailure.reason == spec.early and
+               current.launch_failure == spec.early .. "; Role cleanup unresolved for Host" and
+               #record.cleaned == 0 and table.concat(order,",") == "close-Host,workers,release",
+               "early child exit or unresolved cleanup obscured")
     elseif mode == "missing" or mode == "lost-log" then
-        assert(count == 0 and current.launch_failure == "Host log capture failed" and
+        assert(record.primaryFailure.reason == "Host log capture failed" and
+               current.launch_failure == record.primaryFailure.reason and table.concat(record.cleaned,",") == "Host" and
                table.concat(order,",") == "signal-Host,close-Host,workers,release",
-               "Missing observation reached the provider or skipped cleanup")
+               "missing log failure or Host cleanup")
     else
-        assert(count == 2 and current.launch_failure == spec.cancel and table.concat(order,",") == table.concat(spec.order,",")
-               and table.concat(current.launch_record.cleaned,",") == "Host","cleanup order or primary cancellation differs")
+        assert(record.primaryFailure.reason == "Live session cancelled" and current.launch_failure == spec.cancel and
+               table.concat(order,",") == table.concat(spec.order,",") and table.concat(record.cleaned,",") == "Host",
+               "cleanup order or primary cancellation differs")
     end
 end
 

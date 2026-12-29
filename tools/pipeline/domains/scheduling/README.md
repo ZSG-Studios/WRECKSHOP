@@ -10,7 +10,7 @@ writes the queue, starts a test or grants permission.
 
 Use `xmake ws --inputs=<private-request.json> schedule` in the primary checkout.
 Keep inputs and output private under the existing Stage One execution directory.
-MAIN is the sole writer. Each request contains `Stage: 1`, `Revision`, `Parent`
+MAIN is the sole writer. Each update contains `Stage: 1`, `Revision`, `Parent`
 and exactly one of `Review` or `Event`. For a reconciled first import only,
 use revision zero, parent `initial`, `Fresh: true` and the complete verified
 delivery history in `Review.Delivery.Ledger`. Include the cumulative
@@ -22,13 +22,26 @@ stores a numbered snapshot alongside MAIN's existing handoff before returning
 After checking authority and current reservations, MAIN delivers only new
 envelopes through the app. Submit each real observation below as an Event
 request. On completion refresh claims and availability and submit the changed
-Review immediately. On interrupted output inspect the newest saved snapshot,
-use its canonical API fingerprint as Parent, and reconcile actual delivery
-before continuing. Never reconstruct a missing revision by resending.
+Review immediately. A proposal clears the prior settled checkpoint. The
+ledger and cumulative event history survive that change.
+
+After interrupted output, submit only `{"Stage":1,"Recover":true}` through
+the same command. It checks the numbered history and each parent link,
+then returns the current Revision and Parent without writing or offering
+messages. Compare them with any retained receipt and inspect the latest
+snapshot against actual deliveries, pickups and releases. A consistent
+chain alone cannot identify a missing tail. Reconcile discrepancies before
+continuing. Never reconstruct a missing revision by resending.
 The command does not start a chat. For authorized local helpers, delegate
 in the parent turn and include their claims in the review without a chat send.
 
 ## Prepare one handoff per parent
+
+Each ready slice reports `IntegrationOwner` from the actual writer allocation,
+including after rematching. It is `false` for read-only work. The parent
+combines results across slices. File release alone does not establish
+integration. Confirm the installed change under the
+[ownership rule](../../../../markdowns/team.md#integration-ownership).
 
 Supply the usual [review](queue_handoff.lua) from the current checkout.
 Omit `previous` after a restart or format change. Reconcile the same

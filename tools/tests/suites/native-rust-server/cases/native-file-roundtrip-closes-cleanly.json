@@ -1,8 +1,7 @@
 {
   "id": "native-file-roundtrip-closes-cleanly",
   "filter": "server::authority::control_files::lifecycle_tests::native_file_roundtrip_closes_cleanly",
-  "source": "game/server/authority/control_file_lifecycle_tests.rs",
+  "source": "game/server/authority/cases/control_file_lifecycle_tests/native_file_roundtrip_closes_cleanly.rs",
   "group": "lifecycle",
-  "source_hold": "daybreak",
   "windows_only": true
 }

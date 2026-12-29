@@ -1,8 +1,7 @@
 {
   "id": "restoration-pending-returns-without-second-start",
   "filter": "server::authority::controls::restoration::tests::restoration_pending_returns_without_second_start",
-  "source": "game/server/authority/controls.rs",
+  "source": "game/server/authority/cases/controls/restoration_pending_returns_without_second_start.rs",
   "group": "restoration-adapter",
-  "source_hold": "daybreak",
   "windows_only": false
 }

@@ -446,6 +446,10 @@ pub(crate) fn selected_command(request: &Value) -> Result<&str> {
     let argv = request["argv"].as_array().ok_or("missing selected command")?.iter()
         .map(|v| v.as_str().ok_or("invalid argument")).collect::<std::result::Result<Vec<_>,_>>()?;
     let command = validate_arguments(&argv)?;
+    if command == "test-live-fixtures" {
+        require(cfg!(all(windows, target_arch = "x86_64")) && request["offline"] == true,
+            "selected fixtures require offline Windows x64")?;
+    }
     if matches!(command,"build"|"test") {
         require(request["offline"] == true,"selected workspace packaging requires offline mode")?;
     }
@@ -453,6 +457,9 @@ pub(crate) fn selected_command(request: &Value) -> Result<&str> {
 }
 
 pub fn validate_arguments<'a>(args: &[&'a str]) -> Result<&'a str> {
+    if args == ["--offline", "test-live-fixtures"] {
+        return Ok(args[1]);
+    }
     let mut positional = vec![];
     let mut iter = args.iter().copied();
     while let Some(arg) = iter.next() {

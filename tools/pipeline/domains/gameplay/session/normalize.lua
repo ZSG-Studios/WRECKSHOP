@@ -19,6 +19,7 @@ local function intake(ctx,flags,directory,src,data)
     if l.command=="live-session" then
         assert(l.schema==1 and l.result=="pass" and l.released==true and
             l.evidenceLayer=="launcher-collection" and data.is_object(l.logSha256) and
+            l.logDirectory=="logs" and s.logs==path.join(path.absolute(directory),"logs") and
             r.sessionId==l.sessionId and
             l.materializedPlan=="materialized-plan.json" and r.materializedPlan==l.materializedPlan,
             "missing closed portable launcher sources")
@@ -32,12 +33,16 @@ local function intake(ctx,flags,directory,src,data)
         type(l.runId)=="string" and l.runId:match("^[%w][%w._%-]*$") and #l.runId<=128,
         "missing matching completed launcher collection and plan")
     if flags["review-input"] then
-        assert(p.D29Exercise=="AddonDenial" and not flags["interruption-receipt"] and not flags["peer-expiry-receipt"]
+        assert(p.D29Exercise=="AddonDenial" and l.fullDisplayApplicationPins==nil
+            and not flags["interruption-receipt"] and not flags["peer-expiry-receipt"]
             and not flags["full-display-review-input"],"separate original AddonDenial intake required")
     elseif flags["full-display-review-input"] then
         assert(l.mode=="Full" and r.mode=="Full" and data.is_object(p.FullDisplay) and
             (p.D29Exercise==nil or p.D29Exercise=="FullDisplay") and l.trialHandoff==nil and r.trialHandoff==nil,
             "ordinary annotated Full required")
+        if p.D29Exercise=="FullDisplay" and p.Mode=="Full" then
+            assert(data.is_object(l.fullDisplayApplicationPins),"missing closed Full native application byte pins")
+        end
     else
         assert(p.FullDisplay==nil and p.D29Exercise==nil and l.d29StartupBinding==nil,
             "missing independently reviewed closed display intake")
@@ -65,7 +70,12 @@ local function public(s,src,name,header)
         name:sub(-1)~=".","invalid public log name")
     local file=src.basename(s.logs,name)
     assert(os.isfile(file) and not os.islink(file) and os.filesize(file)<=67108864,"missing or oversized observation")
-    local raw,sha=src.read(file,nil,header)
+    local expected
+    if s.logSha256 then
+        expected=s.logSha256[name]
+        assert(src.pin(expected),"missing original launcher log pin")
+    end
+    local raw,sha=src.read(file,expected,header)
     assert(not s.files[file],"reused public observation")
     s.files[file]=sha
     assert(raw:sub(-1)=="\n","incomplete observation line")

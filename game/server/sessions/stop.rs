@@ -229,38 +229,17 @@ mod tests {
         host
     }
 
-    #[test]
-    fn cold_host_stays_idle_without_live_installation() {
-        include!("cases/stop/cold_host_stays_idle_without_live_installation.rs")
-    }
+    include!("cases/stop/cold_host_stays_idle_without_live_installation.rs");
 
-    #[test]
-    fn headless_host_catches_up_without_losing_ticks_and_closes_once() {
-        include!("cases/stop/headless_host_catches_up_without_losing_ticks_and_closes_once.rs")
-    }
+    include!("cases/stop/headless_host_catches_up_without_losing_ticks_and_closes_once.rs");
 
-    #[test]
-    fn authoritative_clock_admits_irregular_minute() {
-        include!("cases/stop/authoritative_clock_admits_irregular_minute.rs")
-    }
+    include!("cases/stop/authoritative_clock_admits_irregular_minute.rs");
 
-    #[test]
-    fn authoritative_clock_drains_stall_with_new_arrivals() {
-        include!("cases/stop/authoritative_clock_drains_stall_with_new_arrivals.rs")
-    }
+    include!("cases/stop/authoritative_clock_drains_stall_with_new_arrivals.rs");
 
-    #[test]
-    fn stock_clock_misses_sixtieth_tick_after_stall() {
-        include!("cases/stop/stock_clock_misses_sixtieth_tick_after_stall.rs")
-    }
+    include!("cases/stop/stock_clock_misses_sixtieth_tick_after_stall.rs");
 
-    #[test]
-    fn solo_pause_preserves_fraction_and_shared_clock_refuses_pause() {
-        include!("cases/stop/solo_pause_preserves_fraction_and_shared_clock_refuses_pause.rs")
-    }
+    include!("cases/stop/solo_pause_preserves_fraction_and_shared_clock_refuses_pause.rs");
 
-    #[test]
-    fn operator_stop_requires_closed_session_transport_and_clean_worker() {
-        include!("cases/stop/operator_stop_requires_closed_session_transport_and_clean_worker.rs")
-    }
+    include!("cases/stop/operator_stop_requires_closed_session_transport_and_clean_worker.rs");
 }

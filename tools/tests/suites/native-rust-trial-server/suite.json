@@ -3,13 +3,13 @@
   "name": "native-rust-trial-server",
   "coordinator": "run.lua",
   "cases": [
-    {"id": "impaired-release-order-and-copies-use-one-queue", "file": "cases/impaired-release-order-and-copies-use-one-queue.json"},
-    {"id": "setup-has-one-native-callback-and-no-motion-stamp", "file": "cases/setup-has-one-native-callback-and-no-motion-stamp.json"},
-    {"id": "zero-keeps-unavailable-motion-and-releases-once-at-source", "file": "cases/zero-keeps-unavailable-motion-and-releases-once-at-source.json"},
-    {"id": "actual-retry-is-never-parked-as-an-authored-original", "file": "cases/actual-retry-is-never-parked-as-an-authored-original.json"},
-    {"id": "independently-authored-motion-keeps-the-route-with-no-observation", "file": "cases/independently-authored-motion-keeps-the-route-with-no-observation.json"},
-    {"id": "setup-invokes-the-ordinary-callback-once-without-trial-observation", "file": "cases/setup-invokes-the-ordinary-callback-once-without-trial-observation.json"},
-    {"id": "missing-observation-does-not-suppress-authored-release", "file": "cases/missing-observation-does-not-suppress-authored-release.json"},
-    {"id": "unavailable-raw-keeps-actual-owned-input-and-callback", "file": "cases/unavailable-raw-keeps-actual-owned-input-and-callback.json"}
+    {"id": "impaired-release-order-and-copies-use-one-queue", "file": "cases/impaired-release-order-and-copies-use-one-queue.json", "native_source": "game/server/live/gameplay.rs"},
+    {"id": "setup-has-one-native-callback-and-no-motion-stamp", "file": "cases/setup-has-one-native-callback-and-no-motion-stamp.json", "native_source": "game/server/live/gameplay.rs"},
+    {"id": "zero-keeps-unavailable-motion-and-releases-once-at-source", "file": "cases/zero-keeps-unavailable-motion-and-releases-once-at-source.json", "native_source": "game/server/live/gameplay.rs"},
+    {"id": "actual-retry-is-never-parked-as-an-authored-original", "file": "cases/actual-retry-is-never-parked-as-an-authored-original.json", "native_source": "game/server/live/trial_application.rs"},
+    {"id": "independently-authored-motion-keeps-the-route-with-no-observation", "file": "cases/independently-authored-motion-keeps-the-route-with-no-observation.json", "native_source": "game/server/live/trial_application.rs"},
+    {"id": "setup-invokes-the-ordinary-callback-once-without-trial-observation", "file": "cases/setup-invokes-the-ordinary-callback-once-without-trial-observation.json", "native_source": "game/server/live/trial_application.rs"},
+    {"id": "missing-observation-does-not-suppress-authored-release", "file": "cases/missing-observation-does-not-suppress-authored-release.json", "native_source": "game/server/live/trial_fixture.rs"},
+    {"id": "unavailable-raw-keeps-actual-owned-input-and-callback", "file": "cases/unavailable-raw-keeps-actual-owned-input-and-callback.json", "native_source": "game/server/live/trial_fixture.rs"}
   ]
 }

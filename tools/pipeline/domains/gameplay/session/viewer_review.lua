@@ -112,9 +112,11 @@ function open(v,ctx,flags,dir)
             and startup.Run==v.session and startup.Session==v.session and startup.HostProcess==v.host and
             startup.ScenarioSha256:upper()==app.ScenarioSha256 and closed.RequestSha256:upper()==app.RequestSha256
             and closed.ScenarioSha256:upper()==app.ScenarioSha256,"wrong selected Full startup or closure")
-        import("plan.full",{rootdir=dir,anonymous=true}).verify_closed(ctx,s,original,src)
+        local full=import("plan.full",{rootdir=dir,anonymous=true})
+        full.verify_closed(ctx,s,original,src)
         if plan.Mode=="Full" then
-            assert(import("session.viewer_application",{rootdir=dir,anonymous=true}).verify(s,app))
+            full.read_closed_application(s,app,assert(l.fullDisplayApplicationPins,
+                "Missing original Full application source pins"))
         end
         for _,key in ipairs({"Request","Event","AuthorityHeader"}) do
             assert(equal(v,closed[key],app[key]),"closed Full application differs in "..key)

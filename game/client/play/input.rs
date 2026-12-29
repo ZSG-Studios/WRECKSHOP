@@ -5,7 +5,7 @@ use crate::shared::trial::{
     AppendKind, AppendResult, FormationRef, ObservationError, TrialLedger, TrialRequest,
     append_setup, append_trial_original,
 };
-use bevy::{prelude::*, window::PrimaryWindow};
+use bevy::{diagnostic::FrameCount, prelude::*, window::PrimaryWindow};
 use std::{collections::VecDeque, path::Path};
 
 const MANUAL_LEAD_TICKS: u64 = 6;
@@ -169,103 +169,18 @@ fn axis(keys: &ButtonInput<KeyCode>, negative: KeyCode, positive: KeyCode) -> i8
 mod tests {
     use super::*;
 
-    #[test]
-    fn physical_keys_only_drive_manual_clients() {
-        for (movement, supervised, scripted) in [
-            (true, true, false),
-            (true, false, true),
-            (true, true, true),
-            (true, false, false),
-            (false, true, false),
-            (false, false, false),
-        ] {
-            let mut app = App::new();
-            let script = scripted.then(|| {
-                Script(
-                    VecDeque::new(),
-                    #[cfg(all(windows, debug_assertions))]
-                    None,
-                )
-            });
-            let mut time = Time::<Real>::default();
-            time.advance_by(std::time::Duration::from_millis(16));
-            app.insert_resource(time)
-                .insert_resource(ViewState {
-                    screen: if movement {
-                        Screen::Movement
-                    } else {
-                        Screen::Blank
-                    },
-                    ..default()
-                })
-                .insert_resource(Controls::new(movement, supervised, script))
-                .init_resource::<ButtonInput<KeyCode>>()
-                .add_message::<ViewAction>()
-                .add_systems(Update, collect);
-            app.world_mut().spawn((
-                Window {
-                    focused: true,
-                    ..default()
-                },
-                PrimaryWindow,
-            ));
-            let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
-            for key in [
-                KeyCode::Enter,
-                KeyCode::KeyJ,
-                KeyCode::KeyO,
-                KeyCode::Space,
-                KeyCode::KeyD,
-            ] {
-                keys.press(key);
-            }
-            app.update();
-            let actions = app
-                .world_mut()
-                .resource_mut::<Messages<ViewAction>>()
-                .drain()
-                .collect::<Vec<_>>();
-            if !movement && supervised {
-                assert!(actions.is_empty());
-            } else if !movement {
-                assert!(matches!(
-                    actions.as_slice(),
-                    [
-                        ViewAction::Begin,
-                        ViewAction::Orbit { .. },
-                        ViewAction::Zoom(_)
-                    ]
-                ));
-            } else if supervised || scripted {
-                assert!(matches!(actions.as_slice(), [ViewAction::Begin]));
-            } else {
-                assert!(matches!(
-                    actions.as_slice(),
-                    [
-                        ViewAction::Begin,
-                        ViewAction::Orbit { .. },
-                        ViewAction::Zoom(_),
-                        ViewAction::Take,
-                        ViewAction::Move(1)
-                    ]
-                ));
-            }
-            app.world_mut()
-                .resource_mut::<ButtonInput<KeyCode>>()
-                .press(KeyCode::Escape);
-            app.update();
-            let actions = app
-                .world_mut()
-                .resource_mut::<Messages<ViewAction>>()
-                .drain()
-                .collect::<Vec<_>>();
-            if supervised || scripted {
-                assert!(actions.is_empty());
-            } else {
-                assert!(matches!(actions.as_slice(), [ViewAction::Quit]));
-            }
-        }
-    }
+    include!("cases/input/physical_keys_only_drive_manual_clients.rs");
+}
+
+pub(super) struct ScriptDispatchSample {
+    epoch: u64,
+    confirmed_tick: u64,
+    bevy_frame: Option<u32>,
+}
+
+struct ScriptDispatchObservation<'a> {
+    previous: &'a mut Option<ScriptDispatchSample>,
+    bevy_frame: Option<u32>,
 }
 
 pub(super) fn dispatch(
@@ -274,7 +189,8 @@ pub(super) fn dispatch(
     mut view: ResMut<ViewState>,
     mut session: ResMut<Session>,
     mut messages: MessageWriter<InputIntent>,
-    mut previous_script_dispatch: Local<Option<(u64, u64)>>,
+    mut previous_script_dispatch: Local<Option<ScriptDispatchSample>>,
+    frame: Option<Res<FrameCount>>,
     #[cfg(target_os = "windows")] mut order: Option<ResMut<super::presenter_order::PresenterOrder>>,
     mut exit: MessageWriter<AppExit>,
     leave: Res<Leave>,
@@ -288,7 +204,11 @@ pub(super) fn dispatch(
         &mut exit,
         &leave,
         capture.as_deref_mut(),
-        Some(&mut *previous_script_dispatch),
+        Some(ScriptDispatchObservation {
+            previous: &mut previous_script_dispatch,
+            // FrameCount advances in Last, after this Update.
+            bevy_frame: frame.map(|frame| frame.0.wrapping_add(1)),
+        }),
         |after_tick, confirmed_tick, intent| {
             #[cfg(not(target_os = "windows"))]
             let _ = (after_tick, confirmed_tick);
@@ -413,7 +333,7 @@ fn dispatch_actions(
     exit: &mut MessageWriter<AppExit>,
     leave: &Leave,
     mut capture: Option<&mut Capture>,
-    previous_script_dispatch: Option<&mut Option<(u64, u64)>>,
+    dispatch_observation: Option<ScriptDispatchObservation<'_>>,
     mut queue: impl FnMut(Option<u64>, u64, InputIntent),
 ) {
     if leave.begun() {
@@ -477,11 +397,19 @@ fn dispatch_actions(
     if view.screen != Screen::Movement {
         return;
     }
-    let observe_miss = previous_script_dispatch.is_some();
-    let previous_confirmed = previous_script_dispatch
-        .and_then(|previous| previous.replace((epoch, tick)))
-        .filter(|(previous_epoch, _)| *previous_epoch == epoch)
-        .map(|(_, previous_tick)| previous_tick);
+    let observe_miss = dispatch_observation.is_some();
+    let bevy_frame = dispatch_observation
+        .as_ref()
+        .and_then(|observation| observation.bevy_frame);
+    let previous = dispatch_observation
+        .and_then(|observation| {
+            observation.previous.replace(ScriptDispatchSample {
+                epoch,
+                confirmed_tick: tick,
+                bevy_frame,
+            })
+        })
+        .filter(|previous| previous.epoch == epoch);
     while script.0.front().is_some_and(|row| row.after_tick <= tick) {
         let row = script.0.pop_front().expect("ready script row");
         if row.target_tick <= tick {
@@ -490,12 +418,14 @@ fn dispatch_actions(
                 row.target_tick
             );
             if observe_miss {
+                let previous_confirmed = previous.as_ref().map(|sample| sample.confirmed_tick);
+                let previous_bevy_frame = previous.as_ref().and_then(|sample| sample.bevy_frame);
                 let pf1_frame = capture
                     .as_deref()
                     .and_then(Capture::clock_sample)
                     .map(|(frame, _)| frame);
                 eprintln!(
-                    "client_input_script_miss epoch={epoch} after_tick={} target_tick={} previous_confirmed={previous_confirmed:?} confirmed_tick={tick} pf1_frame={pf1_frame:?}",
+                    "client_input_script_miss epoch={epoch} after_tick={} target_tick={} previous_confirmed={previous_confirmed:?} confirmed_tick={tick} pf1_frame={pf1_frame:?} previous_bevy_frame={previous_bevy_frame:?} bevy_frame={bevy_frame:?}",
                     row.after_tick, row.target_tick,
                 );
             }
@@ -656,8 +586,18 @@ mod receipt_tests {
     use super::*;
     use crate::shared::trial::Recent;
 
-    #[test]
-    fn receipt_preserves_original_retry_and_unknown_results() {
+    fn check_occurrences(lines: &[&str]) {
+        assert_eq!(
+            lines[0],
+            "client_trial_occurrence event=0 epoch=7 sequence=2 target_tick=112 formation_ref=1 occurrence_ref=1 kind=original completion_ordinal=Some(1) result=appended"
+        );
+        assert!(lines[1].ends_with(
+            "formation_ref=1 occurrence_ref=2 kind=retry completion_ordinal=None result=unknown"
+        ));
+        assert!(lines[2].ends_with("formation_ref=2 occurrence_ref=3 kind=original completion_ordinal=Some(2) result=not_appended"));
+    }
+
+    fn authored_receipt_text() -> String {
         let mut trial = TrialFormation::new(100, true);
         let receipt = trial.arm_receipt();
         let mut recent = Recent::default();
@@ -686,73 +626,33 @@ mod receipt_tests {
         drop(trial);
         let mut output = Vec::new();
         receipt.write(&mut output, true, Some(true)).unwrap();
-        let text = String::from_utf8(output).unwrap();
-        let lines: Vec<_> = text.lines().collect();
-        assert_eq!(lines.len(), 4);
-        assert_eq!(
-            lines[0],
-            "client_trial_occurrence event=0 epoch=7 sequence=2 target_tick=112 formation_ref=1 occurrence_ref=1 kind=original completion_ordinal=Some(1) result=appended"
-        );
-        assert!(lines[1].ends_with(
-            "formation_ref=1 occurrence_ref=2 kind=retry completion_ordinal=None result=unknown"
-        ));
-        assert!(lines[2].ends_with("formation_ref=2 occurrence_ref=3 kind=original completion_ordinal=Some(2) result=not_appended"));
-        assert!(
-            lines[3]
-                .contains("pending=1 not_appended=1 missing_formations=3 unsubmitted_originals=0")
-        );
-        assert!(lines[3].ends_with("locally_accounted=false"));
+        String::from_utf8(output).unwrap()
     }
 
-    #[test]
-    fn receipt_distinguishes_passive_from_missing_ledger() {
+    #[cfg(all(feature = "client", not(feature = "test-incompatible-client")))]
+    include!("cases/input/client/receipt_preserves_original_retry_and_unknown_results.rs");
+    #[cfg(feature = "test-incompatible-client")]
+    include!("cases/input/incompatible-client/receipt_preserves_original_retry_and_unknown_results.rs");
+
+    fn passive_receipt_text() -> String {
         let mut trial = TrialFormation::new(100, false);
         let receipt = trial.arm_receipt();
         drop(trial);
         let mut output = Vec::new();
         receipt.write(&mut output, true, Some(true)).unwrap();
-        let text = String::from_utf8(output).unwrap();
-        assert_eq!(text.lines().count(), 1);
-        assert!(text.contains("mode=passive ledger=observed app_exit_ok=true pf1_closed=Some(true) formations=0 occurrences=0"));
-        assert!(text.trim_end().ends_with("locally_accounted=true"));
-
-        let mut trial = TrialFormation::new(100, true);
-        let receipt = trial.arm_receipt();
-        let mut output = Vec::new();
-        receipt.write(&mut output, false, None).unwrap();
-        assert_eq!(String::from_utf8(output).unwrap(), "client_trial_source_end segment_tick=100 mode=authored ledger=unavailable app_exit_ok=false pf1_closed=None
-");
+        String::from_utf8(output).unwrap()
     }
+
+    #[cfg(all(feature = "client", not(feature = "test-incompatible-client")))]
+    include!("cases/input/client/receipt_distinguishes_passive_from_missing_ledger.rs");
+    #[cfg(feature = "test-incompatible-client")]
+    include!("cases/input/incompatible-client/receipt_distinguishes_passive_from_missing_ledger.rs");
 }
 
 #[cfg(all(test, windows, debug_assertions))]
 mod load_witness_tests {
     use super::*;
-    #[test]
-    fn selected_success_digest_is_consumed_source() {
-        use sha2::{Digest, Sha256};
-        let source = "1 2 take\n2 3 right\n";
-        let parsed = Script::parse_observed_source(source).unwrap();
-        let expected: [u8; 32] = Sha256::digest(source.as_bytes()).into();
-        assert_eq!(parsed.parsed_source_digest(), Some(expected));
-    }
-    #[test]
-    fn failed_or_unobserved_source_has_no_load_witness() {
-        assert!(Script::parse_observed_source("not a script").is_err());
-        assert!(Script::parse_observed_source("").is_err());
-        assert_eq!(
-            Script::parse_source("1 2 take\n")
-                .unwrap()
-                .parsed_source_digest(),
-            None
-        );
-    }
-    #[test]
-    fn equal_actions_do_not_alias_distinct_consumed_bytes() {
-        let a = Script::parse_observed_source("1 2 take\n").unwrap();
-        let b = Script::parse_observed_source("1 2 take # retained comment\n").unwrap();
-        assert_eq!(a.0.len(), b.0.len());
-        assert_eq!(a.0[0].target_tick, b.0[0].target_tick);
-        assert_ne!(a.parsed_source_digest(), b.parsed_source_digest());
-    }
+    include!("cases/input/selected_success_digest_is_consumed_source.rs");
+    include!("cases/input/failed_or_unobserved_source_has_no_load_witness.rs");
+    include!("cases/input/equal_actions_do_not_alias_distinct_consumed_bytes.rs");
 }

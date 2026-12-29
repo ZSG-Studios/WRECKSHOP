@@ -1,8 +1,7 @@
 {
   "id": "protocol-diagnostic-keeps-eight-attempt-bound",
   "filter": "server::authority::protocol_diagnostics::tests::protocol_diagnostic_keeps_eight_attempt_bound",
-  "source": "game/server/authority/protocol_diagnostics.rs",
+  "source": "game/server/authority/cases/protocol_diagnostics/protocol_diagnostic_keeps_eight_attempt_bound.rs",
   "group": "protocol-diagnostics",
-  "source_hold": "daybreak",
   "windows_only": false
 }

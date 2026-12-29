@@ -1139,10 +1139,7 @@ mod shutdown_tests {
     use super::*;
     use std::cell::Cell;
 
-    #[test]
-    fn cleanup_respects_single_deadline_and_keeps_late_results_separate() {
-        include!("cases/cleanup_respects_single_deadline_and_keeps_late_results_separate.rs")
-    }
+    include!("cases/cleanup_respects_single_deadline_and_keeps_late_results_separate.rs");
 }
 
 fn check_boot(

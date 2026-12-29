@@ -1,4 +1,5 @@
-{
+#[test]
+fn constructor_failure_is_delivered_once() {
     let mut slot = ConstructionSlot::new().unwrap();
     slot.start(
         Instant::now() + GUARD,

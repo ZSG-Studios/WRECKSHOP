@@ -105,6 +105,20 @@ impl Pf1 {
             "PF1 applied confirmation does not precede its frame record");
         Ok(frame)
     }
+
+    fn uninterrupted(&self, start: u64, end: u64, epoch: u64) -> Result<()> {
+        ensure!(epoch > 0 && end.checked_sub(start).is_some_and(|span| span < self.frames.len() as u64),
+            "Original Movement frame interval unavailable");
+        let mut previous = None;
+        for id in start..=end {
+            let frame = self.frames.get(&id).context("Missing original Movement PF1 frame")?;
+            let tick = n(frame, "confirmedTick")?;
+            ensure!(n(frame, "epoch")? == epoch && previous.is_none_or(|prior| prior <= tick),
+                "Original Movement epoch or confirmation continuity differs at PF1 frame {id}");
+            previous = Some(tick);
+        }
+        Ok(())
+    }
 }
 
 struct Evidence<'a> {
@@ -314,14 +328,26 @@ impl Evidence<'_> {
                 }
             }
         }
-        let warm = earlier.values().flatten().filter(|scene| {
-            scene["screen"] == "Movement" && n(scene, "line").is_ok_and(|line| line < extraction)
-                && ["epoch", "confirmed_tick"].iter().all(|key| {
-                    text(scene, key).and_then(option).is_ok_and(|value| value.is_some())
-                })
-        }).count();
-        ensure!(n(stall, "extractionOrdinal")? > 120 && warm >= 120,
+        let epoch = n(stall, "epoch")?;
+        let mut warm = BTreeSet::new();
+        for scene in earlier.values().flatten() {
+            if scene["screen"] != "Movement" || scene["pf1_status"] != "queued"
+                || n(scene, "line")? >= extraction || option(text(scene, "epoch")?)? != Some(epoch) {
+                continue;
+            }
+            let (Some(id), Some(tick)) = (option(text(scene, "pf1_frame")?)?, option(text(scene, "confirmed_tick")?)?) else {
+                continue;
+            };
+            if id < pf1 && self.pf1.frames.get(&id).is_some_and(|frame| {
+                frame["epoch"].as_u64() == Some(epoch) && frame["confirmedTick"].as_u64() == Some(tick)
+            }) {
+                warm.insert(id);
+            }
+        }
+        ensure!(n(stall, "extractionOrdinal")? > 120 && warm.len() >= 120,
             "Hold did not follow the required Movement warmup");
+        let first = *warm.iter().rev().nth(119).context("Missing original Movement warmup")?;
+        self.pf1.uninterrupted(first, pf1, epoch)?;
 
         let begin = one(self.log, HOLD, |r| r["phase"] == "begin")?;
         let end = one(self.log, HOLD, |r| r["phase"] == "end")?;
@@ -426,6 +452,7 @@ impl Evidence<'_> {
             && stall["epoch"] == first["epoch"] && n(second, "extractionOrdinal")? <= 360,
             "Adjacent pair occurs outside the required Movement order or extraction window");
         let baseline = self.sample(first_frame.checked_sub(1).context("Missing baseline frame")?)?;
+        self.pf1.uninterrupted(n(&stall, "pf1Frame")?, n(second, "pf1Frame")?, n(&stall, "epoch")?)?;
         consecutive(&baseline, first)?;
         consecutive(first, second)?;
         for sample in [first, second] {

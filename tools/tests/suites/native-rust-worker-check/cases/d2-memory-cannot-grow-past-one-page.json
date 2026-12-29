@@ -1,7 +1,6 @@
 {
   "id": "d2-memory-cannot-grow-past-one-page",
   "filter": "check::faults::d2_memory_cannot_grow_past_one_page",
-  "source": "game/runtime/addon-worker/src/check/faults.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-worker/src/check/cases/faults/d2_memory_cannot_grow_past_one_page.rs",
   "windows_only": false
 }

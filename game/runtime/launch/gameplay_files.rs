@@ -158,23 +158,34 @@ fn workspace_at(
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn exact_staged_run_and_mode_are_required() {
-        let good = Path::new(
+    use crate::runtime::launch::gameplay::Mode;
+
+    fn staged_run() -> &'static Path {
+        Path::new(
             r"D:\Synthetic\WRECKSHOP\.data\testing\experiences\movement\multiplayer\2026-12-29_02-00-00-gameplay-zero\stage\movement",
-        );
-        assert!(workspace_at(good, crate::runtime::launch::gameplay::Mode::Zero).is_ok());
-        assert!(workspace_at(good, crate::runtime::launch::gameplay::Mode::Impaired).is_err());
+        )
     }
-    #[test]
-    fn ordinary_and_unstaged_workspaces_cannot_select() {
-        assert!(
-            workspace_at(
-                Path::new(r"D:\Synthetic\WRECKSHOP"),
-                crate::runtime::launch::gameplay::Mode::Zero
-            )
-            .is_err()
-        );
-        assert!(workspace_at(Path::new(r"D:\Synthetic\WRECKSHOP\.data\testing\elsewhere\2026-12-29_02-00-00-gameplay-zero\stage\movement"),crate::runtime::launch::gameplay::Mode::Zero).is_err());
+
+    fn ordinary_and_unstaged_runs() -> [&'static Path; 2] {
+        [
+            Path::new(r"D:\Synthetic\WRECKSHOP"),
+            Path::new(
+                r"D:\Synthetic\WRECKSHOP\.data\testing\elsewhere\2026-12-29_02-00-00-gameplay-zero\stage\movement",
+            ),
+        ]
     }
+
+    #[cfg(all(feature = "client", not(feature = "test-incompatible-client")))]
+    include!("cases/gameplay_files/client-exact-staged-run-and-mode-are-required.rs");
+    #[cfg(feature = "server")]
+    include!("cases/gameplay_files/server-exact-staged-run-and-mode-are-required.rs");
+    #[cfg(feature = "test-incompatible-client")]
+    include!("cases/gameplay_files/incompatible-client-exact-staged-run-and-mode-are-required.rs");
+
+    #[cfg(all(feature = "client", not(feature = "test-incompatible-client")))]
+    include!("cases/gameplay_files/client-ordinary-and-unstaged-workspaces-cannot-select.rs");
+    #[cfg(feature = "server")]
+    include!("cases/gameplay_files/server-ordinary-and-unstaged-workspaces-cannot-select.rs");
+    #[cfg(feature = "test-incompatible-client")]
+    include!("cases/gameplay_files/incompatible-client-ordinary-and-unstaged-workspaces-cannot-select.rs");
 }

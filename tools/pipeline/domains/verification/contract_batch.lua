@@ -36,6 +36,7 @@ local function _records(f, options, plans, spec)
             local saved = f.data.read(record)
             if not entry.startedUtc or not entry.finishedUtc or not entry.work or
                saved.run ~= final.run or saved.selection ~= i or entry.run ~= final.run or entry.selection ~= i or
+               saved.startedUtc ~= entry.startedUtc or saved.finishedUtc ~= entry.finishedUtc or
                entry.startedUtc < final.startedUtc or entry.finishedUtc < entry.startedUtc or entry.finishedUtc > final.finishedUtc or
                saved.result ~= state or saved.suite ~= plan.name or saved.scope ~= plan.scope then
                 raise("Missing or mismatched selection receipt for " .. plan.selector)
@@ -92,12 +93,60 @@ function check(f, spec)
     if spec.mode == "normal" then
         f.runner.execute(options, plans)
     elseif reasons[spec.mode] then
-        f.fixtures.expect_error(function() f.runner.execute(options, plans) end, reasons[spec.mode])
+        local reason = f.fixtures.expect_error(function() f.runner.execute(options, plans) end, reasons[spec.mode])
+        if spec.mode == "pre-cancel" then
+            local source = path.join(plans[1].suite_dir, plans[1].cases[1].file)
+            assert(reason:find("alpha/first [" .. source .. "]", 1, true), "Missing initial cancellation source")
+        end
     else
         raise("Unknown batch fixture mode")
     end
     f.fixtures.visits(f, "coordinators.txt", spec.visits)
     _records(f, options, plans, spec)
+    if spec.mode == "pre-cancel" then
+        -- Withdraw after directory preparation, before the coordinator owns a start.
+        local pending = f.fixtures.options(f, "before-coordinator", _inputs("normal"))
+        pending.cancelled = function()
+            return f.ctx.cancelled() or os.isdir(path.join(pending.work_dir, "1-alpha")) == true
+        end
+        local reason = f.fixtures.expect_error(function() f.runner.execute(pending, plans) end,
+            {"cancelled before alpha"})
+        local source = path.join(plans[1].suite_dir, plans[1].cases[1].file)
+        assert(reason:find("alpha/first [" .. source .. "]", 1, true), "Missing prestart selection or source")
+        _records(f, pending, plans, spec)
+        f.fixtures.visits(f, "coordinators.txt", {})
+
+        -- This time the coordinator runs, but its first case never starts.
+        local active = f.fixtures.options(f, "before-case", _inputs("normal"))
+        local dir = path.join(active.work_dir, "1-alpha", "first")
+        active.diagnostic = true
+        active.cancelled = function() return f.ctx.cancelled() or os.isdir(dir) == true end
+        f.fixtures.expect_error(function() f.runner.execute(active, plans) end, {"cancelled before alpha/first"})
+        _records(f, active, plans, {overall="cancelled", states={"cancelled","unstarted"}})
+        local cancelled = f.data.read(path.join(active.work_dir, "selection-1.json"))
+        assert(cancelled.diagnostic == true and #cancelled.observed == 0, "Incorrect withdrawn case evidence")
+        f.fixtures.visits(f, "coordinators.txt", {"alpha/first"})
+        f.fixtures.visits(f, "cases.txt", {})
+        assert(os.isdir(dir) and not os.exists(path.join(dir, "verification.json")),
+               "Withdrawn case acquired a verdict")
+    elseif spec.id == "batch-partial-verdict" then
+        local capture = f.fixtures.options(f, "diagnostic-partial", _inputs(spec.mode))
+        capture.diagnostic = true
+        f.fixtures.expect_error(function() f.runner.execute(capture, plans) end, {"synthetic coordinator refusal"})
+        local function read(...)
+            return f.data.read(path.join(capture.work_dir, ...))
+        end
+        local final, first, second = read("result.json"), read("selection-1.json"), read("selection-2.json")
+        local row = read("1-alpha", "second", "verification.json")
+        assert(final.diagnostic == true and final.result == "fail" and first.diagnostic == true
+               and first.result == "diagnostic" and second.diagnostic == true and second.result == "fail"
+               and row.diagnostic == true and row.result == "pass" and row.id == "second"
+               and final.selections[3].result == "unstarted" and not final.selections[3].startedUtc
+               and not os.exists(path.join(capture.work_dir, "selection-3.json")),
+               "Lost diagnostic context or credited an unstarted selection")
+        f.fixtures.visits(f, "coordinators.txt", {"alpha/second","beta","alpha/second","beta"})
+        f.fixtures.visits(f, "cases.txt", {"second","second"})
+    end
     if spec.mode == "cancel-after-alpha" then
         -- A hold can arrive during the post-case source recheck. Keep the
         -- existing case evidence without publishing a passing selection.

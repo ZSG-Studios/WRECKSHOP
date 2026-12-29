@@ -1,8 +1,7 @@
 {
   "id": "different-player-admission-preserves-existing-owner",
   "filter": "server::authority::tests::different_player_admission_preserves_existing_owner",
-  "source": "game/server/authority/tests.rs",
+  "source": "game/server/authority/cases/tests/different_player_admission_preserves_existing_owner.rs",
   "group": "applied-input",
-  "source_hold": "daybreak",
   "windows_only": false
 }

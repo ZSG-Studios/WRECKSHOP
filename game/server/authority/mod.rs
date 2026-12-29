@@ -14,6 +14,10 @@ pub(super) mod controls;
 pub(in crate::server) use controls::poll_restoration_stop;
 #[cfg(all(windows, debug_assertions))]
 pub(crate) mod contact_denial_slots;
+#[cfg(all(windows, debug_assertions))]
+pub(crate) mod contact_denial_policy;
+#[cfg(all(windows, debug_assertions))]
+mod contact_read_observer;
 mod edges;
 pub(super) mod issuer;
 pub(super) mod peer_timing;

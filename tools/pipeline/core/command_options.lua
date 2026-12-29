@@ -8,7 +8,8 @@ local live = {
     ["live-pin-verify"] = {"commit source-sha256", "", false},
     ["live-project-identity"] = {"", "protocol-sha256 trial-mode trial-mismatch-sha256"},
     ["live-pin-capture"] = {"commit source-sha256 scenario-file connection-hooks hook-sha256 protocol-sha256",
-        "trial-mode trial-profile-sha256 trial-mismatch-release trial-mismatch-release-sha256"},
+        "trial-mode trial-profile-sha256 trial-mismatch-release trial-mismatch-release-sha256 " ..
+        "contact-denial-fixture-sha256 review-input review-input-sha256"},
     ["live-normalize"] = {"log-directory", "interruption-receipt peer-expiry-receipt " ..
         "full-display-review-input full-display-review-input-sha256 review-input review-input-sha256"},
     ["live-rejoin-review"] = {"offline review-input review-input-sha256"},
@@ -198,6 +199,10 @@ function check_live(command, flags, subject)
         if flags["ordinary-full-fixture-sha256"] and mode ~= "Full" then raise("Explicit --mode=Full required") end
     elseif command == "live-pin-capture" then
         coupled(flags, trial ~= nil, "trial-profile-sha256 trial-mismatch-release trial-mismatch-release-sha256")
+        local contact = flags["contact-denial-fixture-sha256"] ~= nil
+        local reviewed = flags["review-input"] ~= nil or flags["review-input-sha256"] ~= nil
+        coupled(flags, contact or reviewed, "review-input review-input-sha256")
+        if trial and (contact or reviewed) then raise("Separate ordinary setup and gameplay trial pins required") end
     elseif command == "live-project-identity" and flags["trial-mismatch-sha256"] and not trial then
         raise("Trial mismatch requires --trial-mode")
     elseif command == "live-normalize" then

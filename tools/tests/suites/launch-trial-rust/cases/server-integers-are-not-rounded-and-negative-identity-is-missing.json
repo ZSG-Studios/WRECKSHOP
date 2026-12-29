@@ -2,5 +2,6 @@
   "id": "server-integers-are-not-rounded-and-negative-identity-is-missing",
   "role": "server",
   "test": "runtime::launch::gameplay_entry::native::tests::integers_are_not_rounded_and_negative_identity_is_missing",
-  "source": "game/runtime/launch/gameplay_native.rs"
+  "source": "game/runtime/launch/cases/gameplay_native/server-integers-are-not-rounded-and-negative-identity-is-missing.rs",
+  "declaration": "game/runtime/launch/gameplay_native.rs"
 }

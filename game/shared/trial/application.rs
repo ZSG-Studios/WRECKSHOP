@@ -80,7 +80,19 @@ pub(crate) fn register_trial(
 mod tests {
     use super::*;
 
+    fn app_with_trial(leg: Leg) -> App {
+        let mut app = App::new();
+        assert!(!app.world().contains_resource::<TrialApplication>());
+        register_trial(&mut app, leg, 1000).unwrap();
+        app
+    }
+
+    #[cfg(all(feature = "client", not(feature = "test-incompatible-client")))]
     include!("cases/application/explicit_legs_bind_selected_version_and_segment_once.rs");
+    #[cfg(feature = "test-incompatible-client")]
+    include!("cases/application/incompatible-client/explicit_legs_bind_selected_version_and_segment_once.rs");
+    #[cfg(feature = "server")]
+    include!("cases/application/server/explicit_legs_bind_selected_version_and_segment_once.rs");
 
     include!("cases/application/incomplete_segment_leaves_app_unselected.rs");
 }

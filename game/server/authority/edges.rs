@@ -49,6 +49,8 @@ struct Edges {
     // First published tick per attempt; no historical cue on join/rejoin.
     baselines: HashMap<Entity, u64>,
     prepared: Option<Prepared>,
+    #[cfg(all(windows, debug_assertions))]
+    contact_read: Option<super::contact_read_observer::ContactReadObservation>,
     settled: Vec<Settled>,
     contacts: VecDeque<(u64, u64)>,
     next_contact: u64,
@@ -198,7 +200,10 @@ fn collect(
     tick: Res<Tick>,
     status: Res<WorkerStatus>,
     lane: Option<Res<Lane>>,
-    policy: Res<SessionPolicy>,
+    #[cfg(all(windows, debug_assertions))] (mut policy, mut contact_case): (
+        ResMut<SessionPolicy>, Option<ResMut<super::contact_denial_policy::ContactDenialPolicy>>,
+    ),
+    #[cfg(not(all(windows, debug_assertions)))] policy: Res<SessionPolicy>,
     mut authority: ResMut<Authority>,
     mut edges: ResMut<Edges>,
     #[cfg(not(all(debug_assertions, feature = "gameplay-trial")))] mut inputs: MessageReader<
@@ -262,6 +267,13 @@ fn collect(
     }
     // A native resource change is the ordinary policy path; direct host callers
     // can also use set_policy for an immediate between-phase revocation.
+    #[cfg(all(windows, debug_assertions))]
+    if contact_case.as_deref_mut().is_some_and(|case| case.before_collect(&mut authority, &mut policy, tick.current()).is_err()) {
+        stop(&mut edges, &mut authority, &mut next);
+        inputs.clear();
+        return;
+    }
+
     if authority.next_policy.0 != policy.0 & authority.requested
         && authority.set_policy(*policy).is_err()
     {
@@ -536,6 +548,7 @@ fn collect(
 
 fn prepare(
     mut local: Option<ResMut<super::controls::LocalControls>>,
+    #[cfg(all(windows, debug_assertions))] contact_case: Option<Res<super::contact_denial_policy::ContactDenialPolicy>>,
     links: Links,
     status: Res<WorkerStatus>,
     lane: Res<Lane>,
@@ -592,6 +605,15 @@ fn prepare(
             envelope: prepared.envelope,
             record: prepared.record,
         });
+        #[cfg(all(windows, debug_assertions))]
+        {
+            edges.contact_read = contact_case.as_deref().and_then(|case| {
+                if case.denied_begin_tick() != Some(sample.tick) && case.second_begin_tick() != Some(sample.tick) { return None; }
+                super::contact_read_observer::ContactReadObservation::prepared(
+                    case.scope(), &prepared, sample, BODY_ID, authority.peers.get(&peer)?.id.player,
+                    edges.contacts.front().is_some_and(|(begin, _)| *begin == sample.tick))
+            });
+        }
         edges.prepared = Some(prepared);
     }
 }
@@ -620,6 +642,8 @@ fn decide(
     let first = replies.next();
     let extra = replies.count();
     let prepared = edges.prepared.take();
+    #[cfg(all(windows, debug_assertions))]
+    let contact_read = edges.contact_read.take();
     let prepared_peer = prepared.as_ref().map(|value| value.peer);
     let mut request_id = 0;
     let mut refusal = Some(Refusal::Expired);
@@ -675,6 +699,12 @@ fn decide(
                         stop(&mut edges, &mut authority, &mut next);
                         return;
                     }
+                    #[cfg(all(windows, debug_assertions))]
+                    if let (Some(observed), Some(pid)) = (contact_read, result.result.worker_pid)
+                        && status.pid == Some(pid) {
+                        observed.validated(&prepared, result.result.envelope, reply, &commit, pid);
+                    }
+
                     request_id = commit.request;
                     refusal = None;
                     let direction = match commit.direction {
@@ -805,6 +835,7 @@ fn publish(
     tick: Res<Tick>,
     links: Links,
     authority: Res<Authority>,
+    #[cfg(all(windows, debug_assertions))] mut contact_case: Option<ResMut<super::contact_denial_policy::ContactDenialPolicy>>,
     presentation: Option<Res<super::presentation::ViewerPresentation>>,
     mut edges: ResMut<Edges>,
     mut samples: MessageReader<LaneSample>,
@@ -823,6 +854,12 @@ fn publish(
         next.set(SessionState::Closed);
         return;
     };
+    #[cfg(all(windows, debug_assertions))]
+    if contact_case.as_deref_mut().is_some_and(|case| case.on_sample(sample, authority.policy).is_err()) {
+        edges.faulted = true;
+        next.set(SessionState::Closed);
+        return;
+    }
     edges.sample = Some(sample);
     let canonical = ConfirmedState {
         tick: sample.tick,

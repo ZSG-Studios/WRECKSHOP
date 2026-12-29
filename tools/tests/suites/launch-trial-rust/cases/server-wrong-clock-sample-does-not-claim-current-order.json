@@ -2,5 +2,6 @@
   "id": "server-wrong-clock-sample-does-not-claim-current-order",
   "role": "server",
   "test": "server::authority::trial_observer::tests::wrong_clock_sample_does_not_claim_current_order",
-  "source": "game/server/authority/cases/trial_observer_tests/wrong_clock_sample_does_not_claim_current_order.rs"
+  "source": "game/server/authority/cases/trial_observer_tests/wrong_clock_sample_does_not_claim_current_order.rs",
+  "declaration": "game/server/authority/trial_observer_tests.rs"
 }

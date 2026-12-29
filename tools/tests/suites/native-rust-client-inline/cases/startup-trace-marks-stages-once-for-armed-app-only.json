@@ -1,7 +1,6 @@
 {
   "id": "startup-trace-marks-stages-once-for-armed-app-only",
   "filter": "client::startup_tests::startup_trace_marks_stages_once_for_armed_app_only",
-  "source": "game/client/mod.rs",
-  "source_hold": "reserved-writer",
+  "source": "game/client/cases/mod/startup_trace_marks_stages_once_for_armed_app_only.rs",
   "windows_only": false
 }

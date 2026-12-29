@@ -1,7 +1,6 @@
 {
   "id": "refuses-a-guest-with-other-export-names",
   "filter": "check::tests::refuses_a_guest_with_other_export_names",
-  "source": "game/runtime/addon-worker/src/check.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-worker/src/cases/check/refuses_a_guest_with_other_export_names.rs",
   "windows_only": false
 }

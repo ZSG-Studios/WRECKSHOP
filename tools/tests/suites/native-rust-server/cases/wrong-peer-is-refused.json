@@ -1,8 +1,7 @@
 {
   "id": "wrong-peer-is-refused",
   "filter": "server::authority::peer_timing::tests::wrong_peer_is_refused",
-  "source": "game/server/authority/peer_timing.rs",
+  "source": "game/server/authority/cases/peer_timing/wrong_peer_is_refused.rs",
   "group": "peer-timing",
-  "source_hold": "daybreak",
   "windows_only": false
 }

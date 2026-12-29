@@ -1,4 +1,5 @@
-{
+#[test]
+fn preparation_ledger_preserves_keys_and_missing_boundary() {
     let batch = Batch {
         stream: "render",
         start: 204,

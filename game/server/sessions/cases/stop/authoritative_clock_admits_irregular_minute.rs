@@ -1,4 +1,5 @@
-{
+#[test]
+fn authoritative_clock_admits_irregular_minute() {
     let mut host = open_clock();
     // Each independent group is exactly 100 ms and owes six ticks.
     for group in 1..=600 {

@@ -1,7 +1,6 @@
 {
   "id": "the-list-holds-every-case-once-and-in-order",
   "filter": "check::cases::tests::the_list_holds_every_case_once_and_in_order",
-  "source": "game/runtime/addon-worker/src/check/cases.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-worker/src/check/cases/cases/the_list_holds_every_case_once_and_in_order.rs",
   "windows_only": false
 }

@@ -54,6 +54,15 @@ local function bind(ctx,e)
     local args = module(ctx,"core.slot").arguments(raw)
     assert(#args == #request.argv and table.concat(args,"\0") == table.concat(request.argv,"\0"),
            "wrong arguments for the active validation step")
+    if ctx.command == "test-live-fixtures" then
+        local started = path.join(ledger, active.log .. ".started.json")
+        local finished = path.join(ledger, active.log .. ".finished.json")
+        local cancelled = ctx.cancelled
+        ctx.cancelled = function()
+            return cancelled() or os.exists(finished) or os.islink(finished)
+                or not os.isfile(started) or os.islink(started) or reader.read(started).step ~= step
+        end
+    end
     local workspace = ctx.command == "build" or ctx.command == "test"
     if workspace then
         e.private_slot = module(ctx,"domains.build.slot_private").bind(ctx,e,request,step,function()
@@ -140,6 +149,43 @@ local function suites(ctx,e)
     return proof.close(ctx,claim,record)
 end
 
+local function fixtures(ctx,e)
+    assert(ctx.offline and not ctx.subject and ctx.host == "windows" and ctx.host_arch == "x86_64",
+           "Expected selected offline fixture suite")
+    local manifest = module(ctx,"core.slot_producers").registration(ctx.root)
+    local work = e.files.unique(path.join(e.data,"testing/multiplayer/launch-fixtures"))
+    local dir = path.join(work,"launch-fixtures")
+    assert(not os.exists(dir) and not os.islink(dir), "Reused fixture suite directory")
+    e.files.directory(dir)
+    local child = task(ctx,dir)
+    local run, step = path.filename(work), os.getenv("WRECKSHOP_VALIDATION_STEP")
+    child.name, child.scope, child.run_id = manifest.name,"suite",run
+    child.suite_dir, child.cases, child.coordinator = manifest.suite_dir,manifest.cases,manifest.coordinator
+    local driver = table.copy(ctx.slot_driver)
+    child.slot_driver = driver
+    driver.fixture_lease = function(parent)
+        assert(parent == child and parent.slot_driver == driver and parent.work_dir == dir and
+               parent.run_id == run and parent.cancelled == ctx.cancelled and not ctx.cancelled() and
+               step == e.envs.WRECKSHOP_VALIDATION_STEP and step == os.getenv("WRECKSHOP_VALIDATION_STEP"),
+               "Inactive fixture suite claim")
+        return step
+    end
+    local result, failure
+    try {
+        function()
+            result = module(ctx,"core.runner").invoke(child)
+            driver.fixture_lease(child)
+        end,
+        catch {function(err) failure = tostring(err) end}
+    }
+    driver.fixture_lease, driver.fixture_case, driver.fixture_cargo, driver.invoke_fixture = nil, nil, nil, nil
+    if failure then raise("%s", failure) end
+    assert(result.result == "pass" and #result.cases == 8, "Incomplete isolated launch fixtures")
+    e.files.write_record(path.join(work,"result.json"),{run=run,slot=ctx.slot,job=ctx.job,step=step,
+                         command=ctx.command,offline=true,suite=result.suite,cases=result.cases,result=result.result})
+    return true
+end
+
 local function catalog(ctx,e)
     local dir = e.files.unique(path.join(e.data,"testing/catalog"))
     local child = task(ctx,dir)
@@ -177,6 +223,8 @@ function run(ctx)
         result = module(ctx,"domains.build.guests").run(ctx,e)
     elseif ctx.command == "layout" or ctx.command == "startup" then
         result = suites(ctx,e)
+    elseif ctx.command == "test-live-fixtures" then
+        result = fixtures(ctx,e)
     elseif ctx.command == "catalog" then
         result = catalog(ctx,e)
     else raise("unsupported slot consumer") end

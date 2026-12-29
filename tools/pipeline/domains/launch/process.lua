@@ -139,6 +139,29 @@ function start(ctx, request)
         table.insert(ctx.launch_record.processes,attempt)
     end
     local capture = hash.uuid4():gsub("%-",""):lower()
+    if request.replacementTiming then request.replacementTiming.capture = capture end
+    local function replacement_snapshot(marker,source)
+        local timing = request.replacementTiming
+        if not timing then return end
+        local live = marker.capture_status
+        if type(live) ~= "table" or live.capture ~= capture or live.pid ~= marker.pid or
+           (timing.pid and live.pid ~= timing.pid) or live.clock ~= "supervisor-instant" then return end
+        local function ns(v)
+            if type(v) == "number" and v % 1 == 0 and v >= 0 and v <= 9007199254740991 then return v end
+        end
+        local begin,finish = ns(live.native_start_begin_ns),ns(live.native_start_end_ns)
+        if not begin or not finish or begin > finish then return end
+        local native = {clock=live.clock,source=source,capture=capture,pid=live.pid,
+            startBeginNs=begin,startEndNs=finish}
+        if type(live.streams) == "table" then
+            for _,stream in ipairs(live.streams) do
+                if type(stream) == "table" and (stream.name == "stdout" or stream.name == "stderr") then
+                    native[stream.name.."FirstReadNs"] = ns(stream.first_read_ns)
+                end
+            end
+        end
+        timing.supervisor = native
+    end
     local args = {"supervise",dir,cwd,tostring(ms),tostring(os.getpid()),capture}
     local binding = client_control.bind(ctx,request,attempt,data,capture)
     if request.control then
@@ -211,10 +234,12 @@ function start(ctx, request)
     attempt.capture = capture
     attempt.substep = "start-supervisor"
     if ctx.launch_record then ctx.launch_record.phase = attempt.substep end
-    if request.deadline then lifecycle.start_deadline(attempt, start, request.deadline) end
+    local options = {curdir=ctx.root,envs=child_env(e,request),
+        stdout=path.join(dir,"supervisor.log"),stderr=path.join(dir,"supervisor.err")}
+    assert(not cancelled(ctx), "cancelled before native supervisor start")
+    if request.deadline then lifecycle.start_deadline(attempt, os.mclock(), request.deadline) end
     local ok = pcall(function()
-        proc = process.openv(image,args,{curdir=ctx.root,envs=child_env(e,request),
-            stdout=path.join(dir,"supervisor.log"),stderr=path.join(dir,"supervisor.err")})
+        proc = process.openv(image,args,options)
     end)
     if not ok or not proc then reject(ctx,"native supervisor failed to start",dir) end
     attempt.frameControlRequested = request.frame_control_requested
@@ -317,6 +342,7 @@ function start(ctx, request)
             local failed = path.join(dir,"start-failed.json")
             if os.isfile(failed) then
                 local info = data.read(failed)
+                replacement_snapshot(info,"start-failed.json")
                 attempt.start = lifecycle.start_category("native-start",info.kind,info.os_error)
                 kind = attempt.start.kind
                 if info.drained ~= true then kind = kind .. ", log drain failed" end
@@ -324,6 +350,7 @@ function start(ctx, request)
             if os.isfile(path.join(dir,"unresolved-child.json")) then kind = kind .. ", suspended child unresolved" end
             if os.isfile(path.join(dir,"observation-failed.json")) then
                 local failed = data.read(path.join(dir,"observation-failed.json"))
+                replacement_snapshot(failed,"observation-failed.json")
                 if failed.capture_status and failed.capture_status.capture == capture and
                    failed.capture_status.pid == failed.pid then
                     for _,stream in ipairs(failed.capture_status.streams) do
@@ -339,6 +366,7 @@ function start(ctx, request)
             and row.started >= 1 and row.started % 1 == 0 and data.is_array(row.remaining) and type(row.held) == "boolean" and
             type(row.pid) == "number" and row.pid > 0, "incomplete terminal observation")
         attempt.pid, attempt.code, attempt.terminal_sha256 = row.pid, row.code, hash.sha256(terminal)
+        replacement_snapshot(row,"terminal.json")
         attempt.substep = "verify-terminal"
         attempt.cleanup_failed = attempt.cleanup_failed or row.cleanup_failed ~= false
         local running_file = path.join(dir,"running.json")
@@ -369,11 +397,12 @@ function start(ctx, request)
             attempt.substep = "cancelled-and-cleaned"
             return row
         end
-        local problem = lifecycle.native_failure(status,row.code,request.allow_failure)
-        if problem and row.code ~= 0 and (exited or drained) then table.insert(reason,problem) end
+        local problem, disagreement = lifecycle.native_failure(status,row.code,request.allow_failure)
+        if problem and row.code ~= 0 and (exited or drained or request.allow_failure) then table.insert(reason,problem) end
         if not drained then table.insert(reason,"log capture or final drain failed") end
         if row.cancelled ~= false or (not cleanup_only and cancelled(ctx)) then table.insert(reason,"cancelled") end
         if problem and row.code == 0 then table.insert(reason,problem) end
+        if disagreement then table.insert(reason,disagreement) end
         if not observed then table.insert(reason,"supervisor observation failed") end
         if row.cleanup_failed ~= false then table.insert(reason,"cleanup failure") end
         if request.observe_tree and row.accounting_complete ~= true then table.insert(reason,"incomplete lifetime process count") end

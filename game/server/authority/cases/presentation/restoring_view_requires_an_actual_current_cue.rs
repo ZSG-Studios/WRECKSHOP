@@ -1,4 +1,5 @@
-{
+#[test]
+fn restoring_view_requires_an_actual_current_cue() {
     let mut view = ViewerPresentation::new(WITHHELD, ViewMode::ContactHidden);
     assert!(project_cue(Some(&view), WITHHELD, Some(cue())).is_none());
     view.set_mode(ViewMode::Visible);

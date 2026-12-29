@@ -2,5 +2,6 @@
   "id": "server-exact-modes-and-window",
   "role": "server",
   "test": "runtime::launch::gameplay::tests::exact_modes_and_window",
-  "source": "game/runtime/launch/gameplay.rs"
+  "source": "game/runtime/launch/cases/gameplay/server-exact-modes-and-window.rs",
+  "declaration": "game/runtime/launch/gameplay.rs"
 }

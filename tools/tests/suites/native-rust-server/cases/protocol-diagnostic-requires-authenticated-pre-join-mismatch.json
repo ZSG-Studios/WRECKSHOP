@@ -1,8 +1,7 @@
 {
   "id": "protocol-diagnostic-requires-authenticated-pre-join-mismatch",
   "filter": "server::authority::protocol_diagnostics::tests::protocol_diagnostic_requires_authenticated_pre_join_mismatch",
-  "source": "game/server/authority/protocol_diagnostics.rs",
+  "source": "game/server/authority/cases/protocol_diagnostics/protocol_diagnostic_requires_authenticated_pre_join_mismatch.rs",
   "group": "protocol-diagnostics",
-  "source_hold": "daybreak",
   "windows_only": false
 }

@@ -1,4 +1,5 @@
-{
+#[test]
+fn solo_pause_preserves_fraction_and_shared_clock_refuses_pause() {
     let mut solo = open_clock();
     solo.init_resource::<SoloClock>();
     update_clock(&mut solo, 10);

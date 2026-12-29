@@ -1,8 +1,7 @@
 {
   "id": "native-equality-does-not-prove-timeout",
   "filter": "server::authority::peer_timing::tests::native_equality_does_not_prove_timeout",
-  "source": "game/server/authority/peer_timing.rs",
+  "source": "game/server/authority/cases/peer_timing/native_equality_does_not_prove_timeout.rs",
   "group": "peer-timing",
-  "source_hold": "daybreak",
   "windows_only": false
 }

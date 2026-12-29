@@ -150,6 +150,42 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
     local function budget()
         assert(not ctx.cancelled() and os.mclock()<deadline,"original session cancelled or deadline elapsed")
     end
+    -- Cached original observations only. No read, scan, receipt request or
+    -- native-clock inference is introduced on these diagnostic paths.
+    local function observed_host()
+        local host=records.Host
+        local row=host and host.latest_tick and obs.commits[host.latest_tick]
+        if not row or obs.journal[row.sequence]~=row or row.tick~=host.latest_tick or
+            row.originalRef~=host.authority..":"..(row.sequence+1) then return json.purenull end
+        local source=path.relative(host.authority,ctx.work_dir):gsub("\\","/")
+        return {tick=row.tick,sequence=row.sequence,line=row.sequence+1,source=source,ref=source..":"..(row.sequence+1),
+            retainedRawSha256=obs.digest(row.originalRaw),rawEncoding="cached originalRaw without line terminator",
+            status="original-retained-lane-commit; sample-time-unavailable"}
+    end
+    local function observed_actor(role)
+        local r=records[role];if not r then return json.purenull end
+        local original=original_attempts[role] and original_attempts[role].source
+        return {role=role,attempt=r.attempt,pid=r.pid,capture=r.native_capture,identity=r.identity,
+            acquisition=original and {source=original.directory.."/running.json",sha256=original.runningSha256 or json.purenull,
+                capture=original.capture,pid=original.pid or json.purenull} or json.purenull}
+    end
+    local function cutoff_observed(name,role,cutoff,comparison,sample,category)
+        -- Diagnostic failure must never replace the original failure outcome.
+        pcall(function()
+            local record=ctx.launch_record;if type(record)~="table" then return end
+            record.daybreakDiagnostics=record.daybreakDiagnostics or core.array({})
+            local row={schemaVersion=1,category=category or "registered-cutoff",clock="xmake-os.mclock-ms",failureObservedMs=os.mclock(),
+                mode=input.mode,runId=label,run=run,session=run,name=name,requestedRole=role,cutoff=cutoff,comparison=comparison,
+                actor=observed_actor(role),host=observed_actor("Host"),hostObservation=observed_host()}
+            if sample and type(sample.originalRef)=="string" then
+                local prefix=ctx.work_dir..path.sep();local ref=json.purenull
+                if sample.originalRef:sub(1,#prefix)==prefix then ref=sample.originalRef:sub(#prefix+1):gsub("\\","/") end
+                row.trigger={tick=sample.tick,line=sample.line or sample.sequence and sample.sequence+1,
+                    ref=ref,process=sample.process or json.purenull}
+            end
+            table.insert(record.daybreakDiagnostics,row)
+        end)
+    end
     local function scan()
         local host=records.Host
         if host then obs.authority(host);obs.stdout(host) end
@@ -251,6 +287,10 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
                 end
             end
             local player=role=="A" and "A" or "B"
+            pcall(function()
+                if ctx.launch_record then ctx.launch_record.daybreakIssueObservation={schemaVersion=1,mode=input.mode,runId=label,run=run,session=run,
+                    role=role,attempt=attempt,status="requested; not-acquired",host=observed_actor("Host"),sample=observed_host()} end
+            end)
             local ticket,issued_ref=connection.issue(player,attempt)
             issue_reference=issued_ref
             argv={image,"--join",stock.Experience,endpoint,ticket};cwd=path.join(stage,"movement")
@@ -292,6 +332,7 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
         if request.launched and request.launched.Script then
             assert(hash.sha256(request.launched.Script):upper()==request.launched.ScriptSha256,"original script changed before admission")
         end
+        if special and special.confirm_start then assert(special.confirm_start(role,request)==true,"selected original admission changed") end
         return true
     end
     local function original_launch_attempt(role,attempt,pid,directory,capture,closed)
@@ -346,12 +387,12 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
                 if signal.SourceRole=="Host" then
                     local selected=obs.commits[signal.Tick]
                     if selected then rows={selected}
-                    elseif r.latest_tick and r.latest_tick>signal.Tick then raise("original Host passed registered cutoff: %s",name) end
+                    elseif r.latest_tick and r.latest_tick>signal.Tick then cutoff_observed(name,signal.SourceRole,signal.Tick,"observed > registered");raise("original Host passed registered cutoff: %s",name) end
                 else rows=obs.client_rows(r) end
                 if rows then
                     for _,sample in ipairs(rows) do
                         local limit=signal.Kind=="FirstBaseline" and signal.ByTick or signal.Tick
-                        if sample.tick>limit then raise("original observation passed its registered cutoff: %s",name) end
+                        if sample.tick>limit then cutoff_observed(name,signal.SourceRole,limit,"observed > registered",sample);raise("original observation passed its registered cutoff: %s",name) end
                         local selected=signal.Kind=="FirstBaseline" and sample.baseline or sample.tick==signal.Tick
                         if selected then
                             if signal.Kind=="FirstBaseline" then assert(not r.baselineEpoch and sample.epoch,"ambiguous original first baseline");r.baselineEpoch=sample.epoch
@@ -363,6 +404,7 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
             end
             os.sleep(25)
         end
+        cutoff_observed(name,signal.SourceRole,signal.ByTick or signal.Tick or json.purenull,"wait ended without required original observation",nil,"observation-wait-exhausted")
         raise("original registered phase was not observed: %s",name)
     end
     local barrier_count,barrier_lines=0,{}
@@ -370,7 +412,9 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
         budget();local r=assert(records[role])
         if special then
             assert(r.attempt==attempt and r.pid==pid and r.native_capture==capture and limit==deadline,"original selected barrier context differs")
-            return special.barrier(name,r,assert(provider.ops))
+            local projected=special.barrier(name,r,assert(provider.ops))
+            if projected then return projected end
+            assert(name=="host-ready","selected original barrier unavailable")
         end
         local signal=provider.plan and (provider.plan.Signals[name] or provider.runtime_signals[name])
         if (name=="protocol-host-after" or name=="protocol-a-after") and not signal then
@@ -413,13 +457,16 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
         elseif signal.Kind=="ReplacementFrame" or signal.Kind=="NativeBeforeExpiry" then
             while not sample do
                 budget();provider.ops.check();scan()
+                if records.Host.latest_tick and records.Host.latest_tick>signal.ByTick then cutoff_observed(name,role,signal.ByTick,"inclusive ByTick exceeded") end
                 assert(records.Host.latest_tick<=signal.ByTick,"original replacement evidence missed Host cutoff")
                 if signal.Kind=="ReplacementFrame" then
                     sample=rejoin.frame(records.B,records.BClean,obs,visual,core,signal.ByTick)
                 else
                     sample=rejoin.replacement(records.B,records.BClean,obs,assert(phases["replacement-attempt"]),signal.ByTick)
                 end
-                assert(os.mclock()<until_time,"original replacement source observation missing")
+                local within_original_wait=os.mclock()<until_time
+                if not within_original_wait then cutoff_observed(name,role,signal.ByTick,"wait ended without required original observation",nil,"observation-wait-exhausted") end
+                assert(within_original_wait,"original replacement source observation missing")
                 if not sample then os.sleep(25) end
             end
             phases[name]=sample
@@ -606,7 +653,7 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
             local remaining={};for i=3,#projected do table.insert(remaining,projected[i]) end
             return session_order.execute(remaining,ops,function(row)
                 budget();scan();provider.current_step=row.source
-                if row.source.BeforeTick then assert(records.Host.latest_tick<row.source.BeforeTick,"original stop cutoff elapsed") end
+                if row.source.BeforeTick then if records.Host.latest_tick and records.Host.latest_tick>=row.source.BeforeTick then cutoff_observed(row.value or row.kind,row.role,row.source.BeforeTick,"exclusive BeforeTick reached") end;assert(records.Host.latest_tick<row.source.BeforeTick,"original stop cutoff elapsed") end
                 if input.mode=="RejoinVariant" and row.kind=="start" and row.role=="BClean" then
                     if input.variant=="crash-rejoin-inside-timeout" then
                         assert(finished.B and records.B.stop and records.B.stop.verdict=="crash-exit" and row.source.After=="observed-crash-exit",
@@ -618,9 +665,9 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
                 wait_signal(row.value,assert(provider.plan.Signals[row.value]),ops);return true
             end)
         end
-        for _,step in ipairs(provider.plan.Steps) do
+        for step_number,step in ipairs(provider.plan.Steps) do
             budget();scan();provider.current_step=step
-            if step.BeforeTick then assert(records.Host.latest_tick<step.BeforeTick,"original Full operation cutoff elapsed") end
+            if step.BeforeTick then if records.Host.latest_tick and records.Host.latest_tick>=step.BeforeTick then cutoff_observed(step.Control or step.Signal or step.Action,step.Role,step.BeforeTick,"exclusive BeforeTick reached") end;assert(records.Host.latest_tick<step.BeforeTick,"original Full operation cutoff elapsed") end
             if step.Action=="Start" then if step.Role~="Host" then ops.start(step.Role,step.Attempt or 1) end
             elseif step.Action=="Wait" then
                 local signal=assert(provider.plan.Signals[step.Signal])
@@ -629,7 +676,20 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
                     step.Signal=="b-clean-away" or step.Signal=="b-clean-rejoin" or step.Signal=="b-holds-before-crash" or step.Signal=="b-crash-away" or step.Signal=="b-crash-rejoin") then
                     ops.barrier(step.Role,step.Signal)
                 else wait_signal(step.Signal,signal,ops) end
-                if input.mode=="Full" and step.Signal=="b-first-join" and input.d29.Case=="FullDisplay" then assert(full_owner.submit()) end
+                if input.mode=="Full" and step.Signal=="b-first-join" and input.d29.Case=="FullDisplay" then
+                    -- Client stdout may precede the complete original Host line.
+                    local until_time=math.min(deadline,os.mclock()+30000)
+                    while true do
+                        budget();ops.check();scan()
+                        assert(records.Host.latest_tick and records.Host.latest_tick<provider.plan.AnchorTick+1214,
+                            "original Full publication missed B cutoff")
+                        assert(os.mclock()<until_time,"original Full admission/base publication unavailable")
+                        if obs.admissions[records.A.baselineEpoch] and obs.admissions[records.B.baselineEpoch] and
+                            obs.commits[provider.plan.AnchorSourceTick] then break end
+                        os.sleep(25)
+                    end
+                    assert(full_owner.submit())
+                end
                 if input.mode=="OfflineLocal" and step.Signal=="offline-settled" then
                     local until_time=math.min(deadline,os.mclock()+30000)
                     while not (outcomes.inputs(records.A,phases["offline-a-baseline"],provider.plan,obs,false) and
@@ -643,7 +703,16 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
                 end
             elseif step.Action=="Control" then
                 assert(input.mode=="Full" and step.Role=="Host" and step.Provider=="Daybreak","unselected original control")
+                local original_control
+                pcall(function()
+                    original_control={schemaVersion=1,step=step_number,control=step.Control,host=observed_actor("Host"),
+                        sample=observed_host(),sampleStatus="last-retained-before-call; not-failure-tick",phase="caller-boundary-entered",phaseScope="provider-call-and-observation-callback"}
+                    if ctx.launch_record then ctx.launch_record.daybreakControlObservation=original_control end
+                end)
+                local returned=ops.observe_control(step_number,step.Control,records.Host.latest_tick,step.BeforeTick)
                 local receipt=connection.control(step.Control,step.BeforeTick,records.Host,input.d29.Case)
+                returned(records.Host.latest_tick)
+                if original_control then original_control.phase="caller-boundary-returned" end
                 assert(receipt and receipt.Control==step.Control,"original control reply missing");table.insert(control_receipts,receipt)
             elseif step.Action=="Stop" then ops.stop(step.Role,step.Mode)
             else raise("unregistered original plan operation") end
@@ -662,8 +731,11 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
             full_owner.read_closed(rows)
             if input.d29.Case=="FullDisplay" then
                 local application=import("tools.pipeline.domains.gameplay.session.viewer_application",opt)
-                provider.fullDisplayApplication=application.retained({data=obs.data,files={},plan=provider.plan,
-                    paths={Plan=path.join(ctx.work_dir,"materialized-plan.json")},journal={header=records.Host.authority_header,rows=obs.journal}},full_owner.requestSha256)
+                provider.fullDisplayApplicationState={data=obs.data,files=full_owner.files,application_files=full_owner.application_files,
+                    plan=provider.plan,paths={Plan=path.join(ctx.work_dir,"materialized-plan.json")},
+                    journal={header=records.Host.authority_header,rows=obs.journal}}
+                provider.fullDisplayApplication=application.retained(provider.fullDisplayApplicationState,full_owner.requestSha256,full_owner.resultSha256)
+                provider.fullDisplayApplicationPins=full_public.application_pins(provider.fullDisplayApplicationState,provider.fullDisplayApplication)
             end
             provider.outcomes=full_owner.verify(input.full_oracle)
             provider.worker_sources=full_owner.workers(worker_starts,worker_stops,control_receipts)
@@ -723,7 +795,7 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
         obs.data.write(path.join(ctx.work_dir,"daybreak-collection.json"),{schemaVersion=1,scope=provider.scope,runId=label,sessionId=run,
             mode=input.mode,planSha256=hash.sha256(path.join(ctx.work_dir,"materialized-plan.json")):upper(),
             status="original-collection-only; independent-closed-review-required",LifetimeReview=json.purenull,SharedScopeReview=json.purenull,
-            d29StartupBinding=provider.d29StartupBinding,fullDisplayApplication=provider.fullDisplayApplication,fullReviewPlan=provider.fullReviewPlan,
+            d29StartupBinding=provider.d29StartupBinding,fullDisplayApplication=provider.fullDisplayApplication,fullDisplayApplicationPins=provider.fullDisplayApplicationPins,fullReviewPlan=provider.fullReviewPlan,
             contact=provider.contactOriginals,phases=phases,records=records,workerOccurrences=worker_occurrences,workerStarts=worker_starts,workerStops=worker_stops,controls=control_receipts,workerSources=provider.worker_sources,workerHost=provider.workerHost,unobservedWorkerAttempts=provider.unobservedWorkerAttempts,workerLifetimes=provider.workerLifetimes,workerLifetimeSources=provider.workerLifetimeSources,
             qualifiedWorkerLifetimes=provider.qualifiedWorkerLifetimes,rejoinObservations=provider.rejoinObservations,rejoinSource=provider.rejoinSource,outcomes=provider.outcomes,runtimeSignals=provider.runtime_signals,requestedLabel=flags.label})
         if ctx.launch_record then
@@ -731,8 +803,6 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
             ctx.launch_record.daybreakEvidence={path=path.relative(file,ctx.work_dir):gsub("\\","/"),
                 sha256=hash.sha256(file):upper(),status="collection-only; independent-closed-review-required",
                 LifetimeReview=json.purenull,SharedScopeReview=json.purenull}
-        if special then return special.closed(closed) end
-        return closed
         end
         verified=true
         return true
@@ -766,7 +836,7 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
             phases=phases,controls=control_receipts,workerSources=provider.worker_sources,
             workerHost=provider.workerHost,unobservedWorkerAttempts=provider.unobservedWorkerAttempts,workerLifetimes=provider.workerLifetimes,workerLifetimeSources=provider.workerLifetimeSources,qualifiedWorkerLifetimes=provider.qualifiedWorkerLifetimes,
             variant=input.variant,variantRegistrySha256=flags["variant-registry-sha256"],rejoinObservations=provider.rejoinObservations,rejoinSource=provider.rejoinSource,d29StartupBinding=provider.d29StartupBinding,
-            fullDisplayApplication=provider.fullDisplayApplication,fullReviewPlan=provider.fullReviewPlan,
+            fullDisplayApplication=provider.fullDisplayApplication,fullDisplayApplicationPins=provider.fullDisplayApplicationPins,fullReviewPlan=provider.fullReviewPlan,
             LifetimeReview=json.purenull,SharedScopeReview=json.purenull}
         if special then return special.closed(closed) end
         return closed
@@ -797,6 +867,7 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
         attempt("original private connection cleanup unresolved",connection.release)
         ctx.daybreak_release_result={complete=#failures==0,failures=failures}
         assert(#failures==0,table.concat(failures,"; "))
+        if special and special.released then assert(special.released()==true,"selected source release incomplete") end
         return true
     end
     return provider

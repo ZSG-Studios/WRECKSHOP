@@ -1,8 +1,7 @@
 {
   "id": "server-file-frames-keep-closed-operations-and-original-limits",
   "filter": "server::authority::control_files::tests::server_file_frames_keep_closed_operations_and_original_limits",
-  "source": "game/server/authority/control_files.rs",
+  "source": "game/server/authority/cases/control_files/server_file_frames_keep_closed_operations_and_original_limits.rs",
   "group": "control-files",
-  "source_hold": "reserved-writer",
   "windows_only": false
 }

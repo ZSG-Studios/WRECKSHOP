@@ -1,4 +1,5 @@
-{
+#[test]
+fn startup_probe_refusal_cleans_up_without_touching_pending_body() {
     let mut blocked = idle_authority();
     let world = blocked.world_mut();
     let context_2d = two_d::active_default(world).unwrap();

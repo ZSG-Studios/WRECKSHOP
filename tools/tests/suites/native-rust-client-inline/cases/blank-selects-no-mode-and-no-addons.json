@@ -1,7 +1,6 @@
 {
   "id": "blank-selects-no-mode-and-no-addons",
   "filter": "runtime::addon_host::tests::blank_selects_no_mode_and_no_addons",
-  "source": "game/runtime/addon-host/tests.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-host/cases/tests/blank_selects_no_mode_and_no_addons.rs",
   "windows_only": false
 }

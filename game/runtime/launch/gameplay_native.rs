@@ -181,23 +181,21 @@ pub(super) fn verify(
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn partial_nested_brace_and_duplicate_key_refuse() {
-        assert!(object(br#"{"snapshot":{"bodyId":1}"#).is_err());
-        assert!(object(br#"{"tick":1,"tick":2}"#).is_err());
+
+    use crate::runtime::launch::gameplay::AnchorSource;
+    use std::num::NonZeroU64;
+
+    fn assert_invalid_object(bytes: &[u8]) {
+        assert!(object(bytes).is_err());
     }
-    #[test]
-    fn integers_are_not_rounded_and_negative_identity_is_missing() {
-        let o = object(br#"{"id":9007199254740993,"negative":-1}"#).unwrap();
-        assert_eq!(number(&o, "id"), Some(9007199254740993));
-        assert_eq!(number(&o, "negative"), None);
+
+    fn identity_fields() -> BTreeMap<String, V> {
+        object(br#"{"id":9007199254740993,"negative":-1}"#).unwrap()
     }
-    #[test]
-    fn complete_same_host_native_row_matches_but_wrong_sequence_refuses() {
-        use crate::runtime::launch::gameplay::AnchorSource;
-        use std::num::NonZeroU64;
+
+    fn matched_native_row() -> (&'static [u8], &'static [u8], AnchorSource) {
         let nz = |v| NonZeroU64::new(v).unwrap();
-        let mut source = AnchorSource {
+        let source = AnchorSource {
             run: nz(1),
             session: nz(2),
             host_process: nz(3),
@@ -207,9 +205,29 @@ mod tests {
         };
         let header =
             br#"{"kind":"authorityCapture","schemaVersion":1,"runId":1,"sessionId":2,"process":3}"#;
-        let row=br#"{"kind":"laneCommit","sequence":5,"tick":10,"snapshot":{"bodyId":1,"positionMm":[0,0,0]},"snapshotStatus":"observed"}"#;
+        let row = br#"{"kind":"laneCommit","sequence":5,"tick":10,"snapshot":{"bodyId":1,"positionMm":[0,0,0]},"snapshotStatus":"observed"}"#;
         assert!(verify(header, row, source).is_ok());
-        source.source_sequence = nz(6);
-        assert!(verify(header, row, source).is_err());
+        (header, row, source)
     }
+
+    #[cfg(all(feature = "client", not(feature = "test-incompatible-client")))]
+    include!("cases/gameplay_native/client-partial-nested-brace-and-duplicate-key-refuse.rs");
+    #[cfg(feature = "server")]
+    include!("cases/gameplay_native/server-partial-nested-brace-and-duplicate-key-refuse.rs");
+    #[cfg(feature = "test-incompatible-client")]
+    include!("cases/gameplay_native/incompatible-client-partial-nested-brace-and-duplicate-key-refuse.rs");
+
+    #[cfg(all(feature = "client", not(feature = "test-incompatible-client")))]
+    include!("cases/gameplay_native/client-integers-are-not-rounded-and-negative-identity-is-missing.rs");
+    #[cfg(feature = "server")]
+    include!("cases/gameplay_native/server-integers-are-not-rounded-and-negative-identity-is-missing.rs");
+    #[cfg(feature = "test-incompatible-client")]
+    include!("cases/gameplay_native/incompatible-client-integers-are-not-rounded-and-negative-identity-is-missing.rs");
+
+    #[cfg(all(feature = "client", not(feature = "test-incompatible-client")))]
+    include!("cases/gameplay_native/client-complete-same-host-native-row-matches-but-wrong-sequence-refuses.rs");
+    #[cfg(feature = "server")]
+    include!("cases/gameplay_native/server-complete-same-host-native-row-matches-but-wrong-sequence-refuses.rs");
+    #[cfg(feature = "test-incompatible-client")]
+    include!("cases/gameplay_native/incompatible-client-complete-same-host-native-row-matches-but-wrong-sequence-refuses.rs");
 }

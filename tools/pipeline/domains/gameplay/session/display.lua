@@ -1,13 +1,15 @@
 local identity=import("identity",{rootdir=os.scriptdir(),anonymous=true})
 -- D29 binds the original Full plan, even when movement resumed earlier
 -- in a smaller, independently selected per-viewer execution plan.
-local function positive(n) return identity.wide(n) or (type(n)=="number" and n%1==0 and n>0) end
+local max_tick=9007199254740991
+local function tick(n) return type(n)=="number" and n%1==0 and n>0 and n<=max_tick end
+local function positive(n) return identity.wide(n) or tick(n) end
 
 function bind(original,execution,records,launcher,journal,materializer,map)
     if #original.Steps~=46 or original.FullDisplay~=nil or original.D29Exercise~=nil or
         #original.ProtectedControls~=10 then return "complete unannotated Full movement plan" end
     local anchor=launcher.anchorTick
-    if not positive(anchor) or not positive(launcher.anchorSourceTick) or not positive(launcher.anchorLeadTicks) or
+    if not tick(anchor) or anchor>max_tick-1469 or not tick(launcher.anchorSourceTick) or not tick(launcher.anchorLeadTicks) or
         launcher.anchorLeadTicks<2700 or anchor-launcher.anchorSourceTick~=launcher.anchorLeadTicks or
         original.AnchorTick~=anchor or execution.AnchorTick~=anchor then return "D29 anchor differs" end
     local schedule={SchemaVersion=1,AnchorTick=anchor,Requests={}}
@@ -42,7 +44,9 @@ function bind(original,execution,records,launcher,journal,materializer,map)
         local r=records[role]
         if not r or not positive(r.identity) or r.role~=role or r.attempt~=1 then return role.." original process" end
     end
-    return "pass"
+    local a,b=records.A.identity,records.B.identity
+    if a==b or a==h.process or b==h.process then return "D29 original process alias" end
+    return "pass",rows[source],rows[settings]
 end
 
 function restore(ctx,flags,state,src,trace,dir)
@@ -54,7 +58,7 @@ function restore(ctx,flags,state,src,trace,dir)
     local map=state.data.read(path.join(dir,"plan/display.json"))
     assert(plan.ControlExercise=="FullDisplay" and plan.PlanSha256==state.pins.Plan and
         plan.AnchorSourceTick==state.launcher.anchorSourceTick and plan.AnchorLeadTicks==state.launcher.anchorLeadTicks)
-    local result=bind(plan.OriginalPlan,state.plan,state.records,state.launcher,state.journal,materializer,map)
+    local result,base,settings=bind(plan.OriginalPlan,state.plan,state.records,state.launcher,state.journal,materializer,map)
     assert(result=="pass",result)
     local target=anchor+1280
     local restored,motion
@@ -64,12 +68,23 @@ function restore(ctx,flags,state,src,trace,dir)
         if r.control=="grants-restored" then assert(not restored); restored=r end
     end
     assert(restored and restored.scope=="nativeHostOperation" and restored.receiptOrdinal==3 and
-        restored.armedTick>anchor+1214 and restored.armedTick<target,"missing split Full movement restoration")
+        restored.hostProcess==state.records.Host.identity and src.pin(restored.receiptSha256) and
+        tick(restored.armedTick) and restored.armedTick>anchor+1214 and restored.armedTick<target,"missing split Full movement restoration")
     for _,row in ipairs(trace.appliedLaneInputs) do
         if row.tick==target then assert(not motion,"duplicate restoration effect"); motion=row end
     end
     local b=state.clients.B.binding
-    assert(motion and motion.peer==b.peer and motion.epoch==b.epoch and motion.player==b.player and
+    assert(settings.result=="accepted" and settings.viewer==b.player and settings.bPeer==b.peer and
+        settings.bEpoch==b.epoch and settings.anchorTick==anchor and settings.anchorSourceSequence==base.sequence and
+        tick(settings.tick) and settings.tick<anchor+1240,"restoration differs from the original display settings")
+    local body=base.snapshot.bodyId
+    local commit=state.journal.commits[target]
+    local prior=state.journal.commits[target-1]
+    assert(trace.bodyId==identity.decimal(body) and motion and state.journal.rows[motion.sequence]==motion and
+        motion.bodyId==body and commit and prior and commit.sequence==motion.commitRef and
+        prior.snapshot.bodyId==body and commit.snapshot.bodyId==body,
+        "restoration effect differs from the selected original display body")
+    assert(motion.peer==b.peer and motion.epoch==b.epoch and motion.player==b.player and
         motion.action=="right" and motion.beforeXMm==-90 and motion.afterXMm==-80,"missing original B motion after restoration")
     return {ControlReceiptOrdinal=restored.receiptOrdinal,ControlReceiptSha256=restored.receiptSha256,
         ArmedTick=restored.armedTick,AppliedTick=target,AppliedSequence=motion.sequence,

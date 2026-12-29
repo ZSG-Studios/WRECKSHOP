@@ -17,7 +17,7 @@ function package_identity(ctx,env,images,expected)
     return {sha256=client.sha256,client=client.receiptSha256,server=server.receiptSha256}
 end
 
-local function owned_run(root, subject)
+local function owned_run(root, subject, allow_missing)
     local run = path.absolute(subject, root)
     local name = path.filename(run)
     local tail = name:match("^%d%d%d%d%-%d%d%-%d%d_%d%d%-%d%d%-%d%d(.*)$")
@@ -25,11 +25,12 @@ local function owned_run(root, subject)
     assert(tail and (tail == "" or (tail:match("^%-[a-z0-9][a-z0-9%-]*$") and
            not tail:find("--", 1, true) and tail:sub(-1) ~= "-")), "invalid multiplayer run name")
     local relative = ".data/testing/" .. subject_root .. "/" .. name
-    assert(run == path.join(root, relative), "supply an existing owned primary multiplayer run")
+    assert(run == path.join(root, relative), "supply an owned primary multiplayer run")
     local current = root
     for segment in relative:gmatch("[^/]+") do
         current = path.join(current, segment)
-        assert(os.isdir(current) and not os.islink(current), "missing or linked multiplayer run directory")
+        assert(not os.islink(current) and (os.isdir(current) or (allow_missing and not os.exists(current))),
+               "missing, linked or non-directory multiplayer run path")
     end
     return run, name
 end
@@ -97,7 +98,7 @@ function run(ctx, flags, subject)
     local expected = flags["guest-sha256"]
     assert(type(expected) == "string" and #expected == 64 and expected:match("^%x+$"),
            "supply the verified guest SHA-256")
-    local run_dir, name = owned_run(ctx.root, subject)
+    local run_dir, name = owned_run(ctx.root, subject, ctx.host == "windows")
     local stage = path.join(run_dir, "stage")
     fresh(stage)
     assert(not ctx.cancelled(), "cancelled before staging")
@@ -128,6 +129,11 @@ function run(ctx, flags, subject)
         if trial then manifest.trial = routing.stage_fields(trial) end
         assert(routing.check_stage(manifest, trial))
         assert(not ctx.cancelled(), "cancelled before writing stage")
+        phase("allocate-stage-run")
+        assert(owned_run(ctx.root, subject, ctx.host == "windows") == run_dir)
+        env.files.directory(run_dir)
+        assert(owned_run(ctx.root, subject) == run_dir)
+        fresh(stage)
         phase("copy-stage-inputs")
         local pending = path.join(run_dir, "stage-pending-" .. hash.uuid4():gsub("%-", ""):lower())
         fresh(pending)

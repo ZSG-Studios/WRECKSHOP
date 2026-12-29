@@ -140,7 +140,8 @@ live identities. Preserve existing records and reconcile them before resuming.
    revision and local changes, prerequisites, allowed files and outputs,
    risk decision, command or
    check, expected result, reviewer and stop condition. Reserve write paths
-   before dispatch. Name the integration writer and the owner of the final test.
+   before dispatch. Each specialist integrates its reserved paths under
+   [integration ownership](#integration-ownership). Name the final test owner.
    Give shared declarations one writer. Review producers, consumers and
    registration together against the integrated source.
 2. Start independent work together when authorized. Prepare tests, review and
@@ -324,14 +325,73 @@ current gate. Stage 0 ends before live movement.
   or start the next one after the recorded acceptance. A local queue alone
   cannot start work or grant permission.
 
+### Integration ownership
+
+The assigned specialist owns implementation and integration on its
+reserved paths, including changes prepared by its helpers. Record the
+installed source and independent review against the original issue.
+On release of a temporary conflict, return the edit to that specialist.
+Do not transfer a routine patch to MAIN for application.
+
+For a change spanning components, reserve each side to its qualified
+owner in parallel. Daybreak integrates its permitted provider changes.
+The consumer owner integrates the matching caller and checks the contract
+with Daybreak. The parent coordinates the combined result. Reviewers
+without write reservations remain read-only.
+
+MAIN resolves genuine ownership conflicts, checks integration evidence
+and releases eligible tests. Where another writer must take over, record
+the reason, exact paths, successor and observed release before transfer.
+Keep the original owner accountable for confirming the integrated result.
+MAIN edits product files only on explicit user direction.
+
 ## Completion notices
+
+### Follow-through check
+
+1. Read the latest instruction against the original requested outcome.
+   Act on direct requests. Answer questions directly. Respect a narrowed
+   scope or stop. Reuse consent for the same action and destination.
+2. Use the existing handoff to check each requested outcome against the
+   actual work. Distinguish assigned, started, proposed, integrated and
+   verified. Confirm changes in the owning files. A count of registered
+   cases cannot establish separate implementations or passing behavior.
+3. Before replying, finish any remaining authorized step within reach.
+   Apply confirmed corrections and follow the repair checkoff below.
+   If blocked, name the exact dependency and restart point. Ask only for
+   a missing decision or permission that actually prevents progress.
+4. Lead with the answer requested. Report changed outcomes once, group
+   concurrent completions and omit completed history from remaining-work
+   answers. Never infer a defect count from review labels, or automatic
+   pickup from manual dispatch. Correct inaccurate claims explicitly.
+
+### Repair checkoff
+
+Each active repair keeps its named owner until the change is integrated
+and checked off against the original defect. Use the existing schedule
+and owner handoff. Record the exact changed inputs, independent review,
+required verification and outcome. A proposal, partial patch, finished
+chat or successful dispatch never closes the repair. Keep source readiness
+separate from a verified fix and stage acceptance.
+
+While authorized, continue directly from diagnosis through implementation,
+integration and review. If another writer owns the path, prepare a separate
+patch and name the integrator and release trigger immediately. On any
+incomplete return, MAIN resumes the responsible worker or assigns the
+released remainder to a qualified replacement in the same scheduling pass.
+Reconcile existing claims before dispatch. Keep an external dependency
+open with its owner and trigger, and work on other ready items in parallel.
+Only verification waits for the batch release. Preserve user stops and
+mandatory holds. Review readiness below governs evidence-only work.
+
+### Reporting results
 
 Use MAIN's existing observations. For each finished turn, match the
 assignment to its final reply and evidence before reusing the owner.
 Check the previous turn even when the same chat already started another.
 Record its outcome and any remaining step in the existing local handoff.
-Report the chat name, what changed and what passed or failed at the first
-available user update. Group simultaneous finishes with one line per chat.
+Report the chat name, what changed and what passed or failed once in
+the next relevant update. Follow the user's requested scope and brevity.
 Distinguish finished reviews and proposed patches from integrated fixes.
 
 Keep the last reported assignment and turn in that handoff. On resume,
@@ -645,7 +705,9 @@ Each `Work` row carries a [parallel decision](../tools/pipeline/domains/scheduli
 in `Parallel`. Keep the original `Assignment` and accountable `Parent` stable.
 The exact parent name must appear in `EligibleOwners` on at least one row
 of the assignment.
-Choose a qualified integrator. This field grants no seat or permission.
+Choose a qualified parent to coordinate the combined result. The assigned
+writer integrates each slice under [integration ownership](#integration-ownership).
+This field grants no seat or permission.
 Use `Mode = "slice"` for at least two rows with distinct `Deliverable` names
 and disjoint write paths. Retain claimed and completed siblings in the review.
 For one indivisible or constrained row use `atomic` or `serial` with a concrete
@@ -701,8 +763,8 @@ actual start and return separately. Reconcile uncertain delivery before
 another offer. Never replay a saved message. Start the assigned primary
 and helper slices together, including helper-only assignments. Bind each
 slice to one writer and exact paths within the parent's reservation.
-The parent retains ownership and integration. Record actual starts,
-failed starts and returns in that same
+The parent consolidates results from the assigned writers. Record actual
+starts, failed starts and returns in that same
 handoff. Reconsider freed capacity on completion or failure within authorized
 refill scope. Return one combined result through the parent. Preserve
 independent review and the test hold. No helper may release a run.

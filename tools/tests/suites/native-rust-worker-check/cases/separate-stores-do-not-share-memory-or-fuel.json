@@ -1,7 +1,6 @@
 {
   "id": "separate-stores-do-not-share-memory-or-fuel",
   "filter": "check::tests::separate_stores_do_not_share_memory_or_fuel",
-  "source": "game/runtime/addon-worker/src/check.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-worker/src/cases/check/separate_stores_do_not_share_memory_or_fuel.rs",
   "windows_only": false
 }

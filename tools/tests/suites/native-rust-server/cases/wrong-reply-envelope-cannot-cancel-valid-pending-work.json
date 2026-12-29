@@ -1,8 +1,7 @@
 {
   "id": "wrong-reply-envelope-cannot-cancel-valid-pending-work",
   "filter": "server::authority::tests::wrong_reply_envelope_cannot_cancel_valid_pending_work",
-  "source": "game/server/authority/tests.rs",
+  "source": "game/server/authority/cases/tests/wrong_reply_envelope_cannot_cancel_valid_pending_work.rs",
   "group": "applied-input",
-  "source_hold": "daybreak",
   "windows_only": false
 }

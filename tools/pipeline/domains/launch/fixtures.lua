@@ -17,7 +17,85 @@ local producers = {
 local native = {["rendering-display"]=true, ["rendering-performance"]=true,
                 ["rendering-physics"]=true, ["gameplay-rejoin"]=true}
 
+local function ordinary_directory(parent, leaf)
+    local dir = path.join(parent, leaf)
+    assert(os.isdir(dir) and not os.islink(dir), "Missing or linked fixture directory " .. dir)
+    return dir
+end
+
+local function run_identity(ctx)
+    local pattern = ctx.slot and "^[%w_%-]+$" or "^[%w%-]+$"
+    assert(type(ctx.run_id) == "string" and ctx.run_id:match(pattern),
+           "Missing verification run identity")
+end
+
+local function isolated_suite_root(ctx)
+    run_identity(ctx)
+    local driver = ctx.slot_driver
+    assert(type(ctx.slot) == "string" and #ctx.slot <= 24 and ctx.slot:match("^[a-z][a-z0-9%-]*$")
+           and ctx.job and driver and driver.task == "ws-slot" and driver.isolated == true
+           and type(driver.invoke_fixture) == "function" and ctx.cancelled() == false,
+           "Missing active launch-fixtures slot admission")
+    local parent = ordinary_directory(ctx.root, ".data")
+    parent = ordinary_directory(parent, "tmp")
+    parent = ordinary_directory(parent, "validation-" .. ctx.slot)
+    assert(ctx.data_root == parent and os.getenv("WRECKSHOP_VALIDATION_DATA") == parent
+           and os.getenv("WRECKSHOP_VALIDATION_SLOT") == ctx.slot
+           and os.getenv("WRECKSHOP_VALIDATION_JOB") == ctx.job,
+           "Wrong launch-fixtures slot ownership")
+    for _, leaf in ipairs({"testing", "multiplayer", "launch-fixtures", ctx.run_id, "launch-fixtures"}) do
+        parent = ordinary_directory(parent, leaf)
+    end
+    return parent
+end
+
+local function suite_root(ctx)
+    if ctx.slot then
+        local root = isolated_suite_root(ctx)
+        assert(ctx.scope == "suite" and ctx.work_dir == root, "Wrong isolated launch-fixtures suite root")
+        return root
+    end
+    run_identity(ctx)
+    local parent = ordinary_directory(ctx.root, ".data")
+    parent = ordinary_directory(parent, "validation")
+    parent = ordinary_directory(parent, "verification")
+    parent = ordinary_directory(parent, ctx.run_id)
+    local leaf = path.filename(ctx.work_dir)
+    assert(leaf:match("^[1-9]%d*%-launch%-fixtures$") and ctx.work_dir == path.join(parent, leaf),
+           "Wrong launch-fixtures verification root")
+    return ordinary_directory(parent, leaf)
+end
+
+-- The child retains the active slot. Producer-local tools may use only the
+-- nested output directory whose group and ordinal select that exact suite.
+function isolated_producer_root(ctx)
+    local root = isolated_suite_root(ctx)
+    local parent = path.directory(ctx.work_dir)
+    local group, ordinal = path.filename(parent), path.filename(ctx.work_dir)
+    for _, route in ipairs(producers) do
+        if route[1] == group then
+            for i = 2, #route do
+                if ordinal == tostring(i - 1) and route[i][1] == ctx.name then
+                    assert(ctx.scope == "suite" and #ctx.cases == route[i][2]
+                           and parent == ordinary_directory(root, group)
+                           and ctx.work_dir == ordinary_directory(parent, ordinal),
+                           "Wrong isolated fixture producer root")
+                    return ctx.work_dir
+                end
+            end
+        end
+    end
+    error("Undeclared isolated fixture producer " .. ctx.name)
+end
+
+local function read_receipt(data, folder, leaf)
+    local file = path.join(folder, leaf)
+    assert(os.isfile(file) and not os.islink(file), "Missing or linked fixture receipt " .. file)
+    return data.read(file)
+end
+
 function inventory(ctx)
+    suite_root(ctx)
     local registry = import("tools.pipeline.core.registry", {rootdir=ctx.root, anonymous=true})
     local manifest = registry.read(ctx.suite_dir)
     local backend = import("tools.pipeline.backends." .. ctx.host .. ".launch",{rootdir=ctx.root,anonymous=true})
@@ -99,6 +177,8 @@ local function invoke(ctx, plan, runner, registry, data, sources)
     assert(ctx.cancelled() == false, "cancelled before " .. plan.name)
     sources.check(ctx, plan, plan.sources, "before nested dispatch")
     local work = plan.work_dir
+    local parent = ordinary_directory(suite_root(ctx), path.filename(path.directory(work)))
+    assert(path.directory(work) == parent and ctx.cancelled() == false, "Wrong nested producer parent")
     assert(not os.exists(work) and not os.islink(work), "Reused producer directory")
     os.mkdir(work)
     assert(os.isdir(work) and not os.islink(work), "Invalid producer directory")
@@ -107,8 +187,16 @@ local function invoke(ctx, plan, runner, registry, data, sources)
     child.name, child.suite_dir, child.coordinator = plan.name, plan.suite_dir, plan.coordinator
     child.cases, child.scope, child.work_dir = registry.copy(plan.cases), plan.scope, work
     child.inputs, child.on_case = native[plan.name] and registry.copy(ctx.inputs) or {}, nil
-    local verdict = runner.invoke(child)
+    local verdict
+    if ctx.slot then
+        isolated_producer_root(child)
+        verdict = ctx.slot_driver.invoke_fixture(ctx, child)
+    else
+        verdict = runner.invoke(child)
+    end
     assert(ctx.cancelled() == false, "cancelled after " .. plan.name)
+    parent = ordinary_directory(suite_root(ctx), path.filename(path.directory(work)))
+    assert(work == ordinary_directory(parent, path.filename(work)), "Wrong nested producer root " .. plan.name)
     for i, row in ipairs(verdict.cases) do
         assert(row.id == plan.cases[i].id and row.file == plan.cases[i].file,
                plan.name .. " returned an out-of-order verdict at " .. i)
@@ -117,26 +205,31 @@ local function invoke(ctx, plan, runner, registry, data, sources)
     return verdict
 end
 
-local function receipt(data, plan, row)
+local function receipt(ctx, data, plan, row)
     local name, id = plan.name, row.id
     local file = path.join(plan.suite_dir, row.file)
     local spec = data.read(file)
     local rendering = name:match("^rendering%-")
-    local folder = rendering and path.join(plan.work_dir, "rendering", id) or path.join(plan.work_dir, id)
-    assert(os.isdir(folder) and not os.islink(folder) and spec.id == id, name .. "/" .. id .. " invalid case evidence")
-    local result = data.read(path.join(folder, rendering and "result.json" or "verification.json"))
-    assert(result.id == id and result.file == row.file and result.result == "pass", name .. "/" .. id .. " missing pass")
+    local parent = rendering and ordinary_directory(plan.work_dir, "rendering") or plan.work_dir
+    local folder = ordinary_directory(parent, id)
+    assert(spec.id == id, name .. "/" .. id .. " invalid case evidence")
+    local result = read_receipt(data, folder, rendering and "result.json" or "verification.json")
+    assert(result.suite == name and result.scope == "suite" and result.id == id
+           and result.file == row.file and result.result == "pass", name .. "/" .. id .. " missing pass")
     if rendering then
         local json = import("core.base.json", {anonymous=true})
-        assert(result.suite == name and result.scope == "suite" and result.source == spec.source
+        assert(result.source == spec.source
                and result.evidence ~= nil and result.evidence ~= json.purenull and result.evidence ~= false
                and result.caseSha256 == hash.sha256(file):upper(), name .. "/" .. id .. " missing native evidence")
-    elseif name:match("^gameplay%-") then
-        local input = data.read(path.join(folder, "gameplay-input.json"))
+    else
+        assert(result.run == ctx.run_id, name .. "/" .. id .. " wrong verification run")
+    end
+    if name:match("^gameplay%-") then
+        local input = read_receipt(data, folder, "gameplay-input.json")
         assert(input.suite == name and input.scope == "suite" and input.id == id and input.file == row.file
                and input.sha256 == hash.sha256(file), name .. "/" .. id .. " mismatched fixture evidence")
         if name == "gameplay-observations" or name == "gameplay-impairment" then
-            local simulation = data.read(path.join(folder, "simulation.json"))
+            local simulation = read_receipt(data, folder, "simulation.json")
             assert(simulation.caseId == id and simulation.caseSha256 == input.sha256:upper()
                    and simulation.refusal == spec.refusal, name .. "/" .. id .. " mismatched simulation evidence")
             if not spec.refusal then
@@ -149,11 +242,11 @@ local function receipt(data, plan, row)
                 end
             end
         elseif name == "gameplay-movement" then
-            local movement = data.read(path.join(folder, "movement.json"))
+            local movement = read_receipt(data, folder, "movement.json")
             assert(movement.id == id and movement.kind == "offline-fixture" and movement.mode == spec.mode
                    and movement.result == spec.expect, name .. "/" .. id .. " mismatched movement evidence")
         elseif name == "gameplay-rejoin" then
-            local observed = data.read(path.join(folder, "observed.json"))
+            local observed = read_receipt(data, folder, "observed.json")
             assert(observed.suite == name and observed.id == id and observed.layer == "offline-replay"
                    and observed.observed == spec.expect, name .. "/" .. id .. " missing replay observation")
         end
@@ -166,9 +259,7 @@ end
 local function bridge(ctx, data, folder, label)
     local dir = path.join(ctx.root, "tools/pipeline/domains/gameplay/plan")
     local m = import("materialize", {rootdir=dir, anonymous=true})
-    local observed_file = path.join(folder, "observed.json")
-    assert(os.isfile(observed_file), "gameplay-full-plan must retain PK39 observed.json and original plan/review bytes")
-    local observed = data.read(observed_file)
+    local observed = read_receipt(data, folder, "observed.json")
     assert(observed.suite == "gameplay-full-plan" and observed.scope == "suite"
            and observed.id == "closed-review-preserves-script-pins" and observed.observed == "pass",
            "Missing original PK39 bridge verdict")
@@ -246,7 +337,7 @@ end
 local function collect(ctx, report, plan, verdict, expected, data, labels)
     local name = plan.name
     for index, row in ipairs(verdict.cases) do
-        local spec, folder = receipt(data, plan, row)
+        local spec, folder = receipt(ctx, data, plan, row)
         local wanted = expected.rows[index]
         if name:match("^rendering%-") then
             assert(spec.selector == (wanted.selector or row.id), "Native selector differs for " .. row.id)
@@ -299,6 +390,8 @@ local function collect(ctx, report, plan, verdict, expected, data, labels)
 end
 
 function check(ctx, row, spec, case_dir)
+    local root = suite_root(ctx)
+    assert(case_dir == ordinary_directory(root, row.id), "Wrong launch-fixtures case root")
     local options = {rootdir=path.join(ctx.root, "tools/pipeline/core"), anonymous=true}
     local registry = import("registry", options)
     local runner = import("runner", options)
@@ -321,5 +414,12 @@ function check(ctx, row, spec, case_dir)
                     ["trace-verdicts"]=0, ["performance-and-h11-rows"]=59, ["impairment-row-order"]=16,
                     ["pins-run-summary"]=1, ["rejoin-plans-and-receipts"]=10}
     assert(#report.rows == counts[row.id], "Incomplete fixture transcript for " .. row.id)
+    if row.id == "observations-and-projection-rows" or row.id == "trace-verdicts" then
+        local observation = row.id == "observations-and-projection-rows"
+        assert(#report.positive == (observation and 2 or 7) and #report.negative == (observation and 14 or 49),
+               "Incomplete structured fixture verdict for " .. row.id)
+    end
+    assert(case_dir == ordinary_directory(suite_root(ctx), row.id) and ctx.cancelled() == false,
+           "Fixture case root or lease changed")
     return report
 end

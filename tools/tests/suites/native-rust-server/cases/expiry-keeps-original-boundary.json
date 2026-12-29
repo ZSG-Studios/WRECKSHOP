@@ -1,8 +1,7 @@
 {
   "id": "expiry-keeps-original-boundary",
   "filter": "server::authority::controls::adapter_timing_tests::expiry_keeps_original_boundary",
-  "source": "game/server/authority/controls.rs",
+  "source": "game/server/authority/cases/controls/expiry_keeps_original_boundary.rs",
   "group": "adapter-timing",
-  "source_hold": "daybreak",
   "windows_only": false
 }

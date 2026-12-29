@@ -1,4 +1,5 @@
-{
+#[test]
+fn startup_probe_captures_zero_fence_and_first_solve() {
     let mut unarmed = server_app();
     unarmed.finish();
     unarmed.cleanup();

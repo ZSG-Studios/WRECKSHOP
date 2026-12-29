@@ -76,20 +76,8 @@ fn observe(
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn original_connected_identity_is_observed_once() {
-        include!("cases/peer_observation/original_connected_identity_is_observed_once.rs")
-    }
-    #[test]
-    fn same_entity_reconnection_is_not_an_original_occurrence() {
-        include!("cases/peer_observation/same_entity_reconnection_is_not_an_original_occurrence.rs")
-    }
-    #[test]
-    fn changed_entity_or_identity_is_unavailable() {
-        include!("cases/peer_observation/changed_entity_or_identity_is_unavailable.rs")
-    }
-    #[test]
-    fn full_width_public_identity_and_conflict_are_bounded() {
-        include!("cases/peer_observation/full_width_public_identity_and_conflict_are_bounded.rs")
-    }
+    include!("cases/peer_observation/original_connected_identity_is_observed_once.rs");
+    include!("cases/peer_observation/same_entity_reconnection_is_not_an_original_occurrence.rs");
+    include!("cases/peer_observation/changed_entity_or_identity_is_unavailable.rs");
+    include!("cases/peer_observation/full_width_public_identity_and_conflict_are_bounded.rs");
 }

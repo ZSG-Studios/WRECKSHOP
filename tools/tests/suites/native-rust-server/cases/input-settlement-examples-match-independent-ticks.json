@@ -1,8 +1,7 @@
 {
   "id": "input-settlement-examples-match-independent-ticks",
   "filter": "server::authority::tests::input_settlement_examples_match_independent_ticks",
-  "source": "game/server/authority/tests.rs",
+  "source": "game/server/authority/cases/tests/input_settlement_examples_match_independent_ticks.rs",
   "group": "applied-input",
-  "source_hold": "daybreak",
   "windows_only": false
 }

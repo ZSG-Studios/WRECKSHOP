@@ -118,6 +118,9 @@ function compose(ctx,input,l,roles,retained,plan,data)
         Frame=tonumber(drawn.frame),BaselineTick=base.tick,BaselineLine=base.line,ExtractionLine=drawn.extractionLine,
         ReadbackLine=drawn.readbackLine,EvidenceId="replacement-frame-"..drawn.frame.."-line-"..drawn.readbackLine}
     local observed=observer.project(state,proof,l.runId,l.sessionId,roles,frame,new.barriers["replacement-attempt"])
+    local timing=assert(ctx.launch_record.replacementTiming.BClean,"missing replacement acquisition")
+    local terminal=sources.read(path.join(ctx.work_dir,"BClean","terminal.json"),new.terminal_sha256:upper())
+    observed.Acquisition=observer.acquisition(state,new,timing,data.decode(terminal,"replacement terminal"))
     local events,order=history(state,roles,frame,native,proof,phases,data)
     local function publish(name,value)
         local file=path.join(ctx.work_dir,name)

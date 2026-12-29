@@ -28,21 +28,25 @@ end
 
 -- Daybreak selects the authored map by its historical identity. Its JSON
 -- projection has a separate byte pin. The launch scenario is the actual JSON.
-function selection(input,flags,frozen)
-    local pins=input.pins
-    local r=pins.D29StartupSelection
-    local explicit=flags["ordinary-full-fixture-sha256"]
-    assert(input.mode=="Full" and not flags["contact-denial-fixture-sha256"] and
-        shape(r,"SchemaVersion Case ScenarioSha256 MapSha256 SourceSha256 HookSha256 ReviewRef") and
-        r.SchemaVersion==1 and type(r.ReviewRef)=="string" and r.ReviewRef:match("%S") and #r.ReviewRef<=256,"missing reviewed D29 selection")
-    assert((r.Case=="FullDisplay" and explicit==r.ScenarioSha256) or
-        (r.Case=="AddonDenial" and explicit==nil),"original D29 selection and explicit startup differ")
+local function reviewed_selection(r,pins,frozen)
+    assert(shape(r,"SchemaVersion Case ScenarioSha256 MapSha256 SourceSha256 HookSha256 ReviewRef") and
+        r.SchemaVersion==1 and (r.Case=="FullDisplay" or r.Case=="AddonDenial") and
+        type(r.ReviewRef)=="string" and r.ReviewRef:match("%S") and #r.ReviewRef<=256,"missing reviewed D29 selection")
     for _,key in ipairs({"ScenarioSha256","SourceSha256","HookSha256"}) do
         assert(pin(r[key]) and r[key]==pins[key],"D29 reviewed input differs at "..key)
     end
     assert((pins.ConnectionHooksSha256==nil or pins.ConnectionHooksSha256==r.HookSha256) and
         r.ScenarioSha256==frozen.StockDigest:upper() and pin(r.MapSha256) and
         r.MapSha256==frozen.LegacyMapSha256,"Full scenario, map or hook differs")
+end
+
+function selection(input,flags,frozen)
+    assert(input.mode=="Full" and not flags["contact-denial-fixture-sha256"],"expected an ordinary Full selection")
+    local r=input.pins.D29StartupSelection
+    reviewed_selection(r,input.pins,frozen)
+    local explicit=flags["ordinary-full-fixture-sha256"]
+    assert((r.Case=="FullDisplay" and explicit==r.ScenarioSha256) or
+        (r.Case=="AddonDenial" and explicit==nil),"original D29 selection and explicit startup differ")
     return {Case=r.Case,ScenarioSha256=r.ScenarioSha256,SourceSha256=r.SourceSha256,
             MapSha256=r.MapSha256,HookSha256=r.HookSha256,ReviewRef=r.ReviewRef,ClaimsOnly=true}
 end
@@ -78,15 +82,17 @@ end
 
 local function source_data(ctx,files)
     local data=import("tools.pipeline.core.data",{rootdir=ctx.root,anonymous=true})
-    local pins=data.read(path.join(dir,"pins.json"))
+    local src=import("sources",{rootdir=path.join(dir,"../session"),anonymous=true})
     local function read(name,digest)
-        local file=path.join(dir,name)
-        assert(not os.islink(file) and hash.sha256(file):upper()==digest:upper(),"original Full input changed")
-        local value=data.read(file)
-        assert(hash.sha256(file):upper()==digest:upper(),"changed during Full read")
-        if files then files[file]=digest:upper() end
-        return value
+        local file=path.absolute(path.join(dir,name))
+        local raw,sha=src.read(file,digest and digest:upper())
+        if files then
+            assert(not files[file] or files[file]==sha,"changed original Full input")
+            files[file]=sha
+        end
+        return data.decode(raw,file)
     end
+    local pins=read("pins.json")
     local stock=read("stock.json",pins.StockDigest)
     local map=read("display.json",pins.DisplayDigest)
     local expected=read("../compare/checkpoints.json",pins.OracleDigest)
@@ -102,6 +108,22 @@ local function source_data(ctx,files)
     end
     assert(delivered==44 and begins==3)
     return stock,map,expected,pins,data
+end
+
+-- Capture the exact externally reviewed record. The live selector still
+-- independently requires the display opt-in or explicit reviewed denial.
+function capture_selection(ctx,flags,inputs,source)
+    assert(not flags["trial-mode"] and not flags["contact-denial-fixture-sha256"] and
+        path.absolute(flags["scenario-file"],ctx.root)==path.join(dir,"stock.json"),
+        "Full review requires the original ordinary stock scenario")
+    local _,_,_,frozen,data=source_data(ctx)
+    local src=import("sources",{rootdir=path.join(dir,"../session"),anonymous=true})
+    local file=path.absolute(flags["review-input"],ctx.root)
+    local raw,sha=src.read(file,flags["review-input-sha256"]:upper(),false,4096)
+    local review=data.decode(raw,file)
+    reviewed_selection(review,{ScenarioSha256=inputs.ScenarioSha256,HookSha256=inputs.HookSha256,
+        SourceSha256=source.SourceSha256},frozen)
+    return review,sha
 end
 
 -- The protected provider remains the sole writer of scenario-inputs and
@@ -199,10 +221,68 @@ function verify_closed(ctx,state,original,src)
             original.Mode==nil and original.OriginalSteps==nil,"legacy scenario cannot label a portable plan")
     else
         assert(startup.ScenarioSha256==pins.StockDigest:upper() and
+            (state.launcher.command~="live-session" or startup.ScenarioSha256==state.launcher.scenarioSha256) and
             state.plan.AnchorSourceTick==state.launcher.anchorSourceTick and
             state.plan.AnchorLeadTicks==state.launcher.anchorLeadTicks,"changed portable Full source")
         local authored=check_plan(ctx,stock,map,state.plan,state.paths.Plan,startup.Case,state.files,src)
         assert(m.same(original,authored),"reviewed original differs from unprojected Full plan")
     end
     return stock
+end
+
+
+-- Take the byte digests from the producer's original, successful native
+-- readback. A later consumer cannot use a pin computed from a fresh read.
+function application_pins(state,application)
+    local root=path.directory(state.paths.Plan)
+    local result={}
+    for key,leaf in pairs({RequestSha256="full-request-source.json",ResultSha256="full-native-return.json"}) do
+        local file=path.join(root,leaf)
+        local digest=state.application_files and state.application_files[file]
+        assert(pin(digest) and state.files[file]==digest and
+            not os.islink(file) and hash.sha256(file):upper()==digest,"Changed or missing original Full application source")
+        result[key]=digest
+    end
+    assert(result.RequestSha256==application.RequestSha256,"Different original Full request bytes")
+    return result
+end
+
+-- Compare the transported application with the actual native return and the
+-- closed original Host journal. The independent review envelope stays separate.
+function read_closed_application(state,expected,pins)
+    local startup,plan=state.launcher.d29StartupBinding,state.plan
+    local host,client=state.records.Host,state.records.B
+    assert(plan.Mode=="Full" and plan.D29Exercise=="FullDisplay" and startup.ClaimsOnly==true and
+        startup.Case=="FullDisplay" and startup.NativeCaseExpected=="D29Display" and
+        startup.Run==state.launcher.sessionId and startup.Session==state.launcher.sessionId and
+        startup.HostProcess==host.identity and pin(startup.ScenarioSha256) and
+        startup.ScenarioSha256==state.launcher.scenarioSha256 and expected.ScenarioSha256==startup.ScenarioSha256,
+        "Different original Full display startup")
+    assert(shape(pins,"RequestSha256 ResultSha256") and pin(pins.RequestSha256) and pin(pins.ResultSha256) and
+        pins.RequestSha256==expected.RequestSha256,"Missing or different original Full application pins")
+    local opts={rootdir=path.join(dir,"../session"),anonymous=true}
+    local native=import("viewer_application",opts)
+    local actual=native.retained(state,pins.RequestSha256,pins.ResultSha256)
+    assert(m.same(actual,expected),"Transported Full application differs from closed native sources")
+    local request,event,journal=actual.Request,actual.Event,state.journal
+    local admission=journal.admissions[client.baselineEpoch]
+    local base=journal.commits[state.launcher.anchorSourceTick]
+    assert(admission and base and admission.sequence==request.admission.sequence and
+        admission.tick==request.admission.tick and admission.player==request.admission.player and
+        admission.peer==request.admission.peer and admission.epoch==request.admission.epoch and
+        base.sequence==request.anchorSource.sequence and base.tick==request.anchorSource.tick and
+        base.sequence<admission.sequence and plan.AnchorTick==request.expected.anchor and
+        plan.AnchorTick==state.launcher.anchorTick,"Different original Full application anchor or B admission")
+    local count=0
+    for _,row in ipairs(journal.rows) do
+        if row.kind=="viewerDisplaySettings" then
+            assert(row.sequence==event.sequence,"Repeated Full settings application")
+            count=count+1
+        end
+    end
+    assert(count==1,"Missing original Full settings application")
+
+    local result=application_pins(state,actual)
+    assert(m.same(pins,result),"Original Full request or native return bytes differ from the launcher")
+    return actual,result
 end

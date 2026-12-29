@@ -4,7 +4,7 @@ use crate::{new_file, record};
 use std::fs::File;
 use std::io::{self, PipeReader, PipeWriter, Read, Write};
 use std::path::Path;
-use std::sync::{Arc, atomic::{AtomicBool, AtomicU64, Ordering}};
+use std::sync::{Arc, OnceLock, atomic::{AtomicBool, AtomicU64, Ordering}};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
@@ -12,14 +12,17 @@ struct Reader {
     name: &'static str,
     worker: Option<JoinHandle<io::Result<()>>>,
     bytes: Arc<AtomicU64>,
+    first_read: Arc<OnceLock<Duration>>,
     eof: Arc<AtomicBool>,
     state: &'static str,
 }
 
 impl Reader {
-    fn start(name: &'static str, mut source: PipeReader, mut file: File) -> io::Result<Self> {
+    fn start(name: &'static str, mut source: PipeReader, mut file: File, mut origin: Option<Instant>) -> io::Result<Self> {
         let bytes = Arc::new(AtomicU64::new(0));
         let count = Arc::clone(&bytes);
+        let first_read = Arc::new(OnceLock::new());
+        let observed = Arc::clone(&first_read);
         let eof = Arc::new(AtomicBool::new(false));
         let closed = Arc::clone(&eof);
         let worker = thread::Builder::new().name(name.into()).spawn(move || {
@@ -30,6 +33,10 @@ impl Reader {
                     result => result?,
                 };
                 if n == 0 { break; }
+                // Receiver visibility precedes the log write, which may itself fail.
+                if let Some(start) = origin.take() {
+                    let _ = observed.set(start.elapsed());
+                }
                 file.write_all(&buffer[..n])?;
                 count.fetch_add(n as u64, Ordering::Release);
             }
@@ -41,7 +48,7 @@ impl Reader {
             }
             Ok(())
         })?;
-        Ok(Self { name, worker: Some(worker), bytes, eof, state: "open" })
+        Ok(Self { name, worker: Some(worker), bytes, first_read, eof, state: "open" })
     }
 
     fn update(&mut self) {
@@ -54,28 +61,32 @@ impl Reader {
 
     fn json(&self) -> String {
         let state = if self.state == "open" && self.eof.load(Ordering::Acquire) { "flushing" } else { self.state };
-        format!(r#"{{"name":"{}","state":"{}","bytes":{}}}"#,
-            self.name, state, self.bytes.load(Ordering::Acquire))
+        let bytes = self.bytes.load(Ordering::Acquire);
+        let first = self.first_read.get()
+            .map(|at| format!(r#","first_read_ns":{}"#, at.as_nanos())).unwrap_or_default();
+        format!(r#"{{"name":"{}","state":"{state}","bytes":{bytes}{first}}}"#, self.name)
     }
 }
 
 pub struct Streams {
     readers: [Reader; 2],
     start: Instant,
+    native_start: Option<(Duration, Duration)>,
     published: Option<Instant>,
     sequence: u64,
     capture: String,
 }
 
 impl Streams {
-    pub fn open(dir: &Path, start: Instant, capture: &str) -> Result<(Self, [PipeWriter; 2]), (io::Error, bool)> {
+    pub fn open(dir: &Path, start: Instant, capture: &str, live: bool) -> Result<(Self, [PipeWriter; 2]), (io::Error, bool)> {
         let no_readers = |error| (error, true);
         let out = new_file(&dir.join("stdout.log")).map_err(no_readers)?;
         let err = new_file(&dir.join("stderr.log")).map_err(no_readers)?;
         let (stdout, out_writer) = io::pipe().map_err(no_readers)?;
         let (stderr, err_writer) = io::pipe().map_err(no_readers)?;
-        let mut first = Reader::start("stdout", stdout, out).map_err(no_readers)?;
-        let second = match Reader::start("stderr", stderr, err) {
+        let origin = live.then_some(start);
+        let mut first = Reader::start("stdout", stdout, out, origin).map_err(no_readers)?;
+        let second = match Reader::start("stderr", stderr, err, origin) {
             Ok(reader) => reader,
             Err(error) => {
                 drop((out_writer, err_writer));
@@ -88,8 +99,12 @@ impl Streams {
             }
         };
         let readers = [first, second];
-        Ok((Self { readers, start, published: None, sequence: 0, capture: capture.into() },
+        Ok((Self { readers, start, native_start: None, published: None, sequence: 0, capture: capture.into() },
             [out_writer, err_writer]))
+    }
+
+    pub fn record_native_start(&mut self, begin: Duration, end: Duration) {
+        self.native_start = Some((begin, end));
     }
 
     pub fn update(&mut self) {
@@ -114,12 +129,19 @@ impl Streams {
         }
     }
 
-    pub fn snapshot(&mut self, pid: u32, final_state: bool) -> String {
+    pub fn snapshot(&mut self, pid: Option<u32>, final_state: bool) -> String {
         self.sequence += 1;
-        format!(concat!(r#"{{"schema":1,"capture":"{}","pid":{},"sequence":{},"elapsed_ms":{},"#,
+        // A failed Tree::start need not return a PID. Its capture is still unique.
+        let pid = pid.map(|id| format!(r#","pid":{id}"#)).unwrap_or_default();
+        let timing = self.native_start.map(|(begin, end)| format!(
+            r#","clock":"supervisor-instant","native_start_begin_ns":{},"native_start_end_ns":{}"#,
+            begin.as_nanos(), end.as_nanos())).unwrap_or_default();
+        let stdout = self.readers[0].json();
+        let stderr = self.readers[1].json();
+        format!(concat!(r#"{{"schema":1,"capture":"{}"{},"sequence":{},"elapsed_ms":{}{},"#,
             r#""final":{},"streams":[{},{}]}}"#),
-            self.capture, pid, self.sequence, self.start.elapsed().as_millis(), final_state,
-            self.readers[0].json(), self.readers[1].json())
+            self.capture, pid, self.sequence, self.start.elapsed().as_millis(), timing, final_state,
+            stdout, stderr)
     }
 
     // Keep one replaceable observation for the active role. The terminal
@@ -128,7 +150,7 @@ impl Streams {
         if !self.failed() && self.published.is_some_and(|at| at.elapsed() < Duration::from_millis(200)) {
             return Ok(());
         }
-        let body = self.snapshot(pid, false);
+        let body = self.snapshot(Some(pid), false);
         if self.published.is_none() {
             record(dir, "streams.json", &body)?;
         } else {

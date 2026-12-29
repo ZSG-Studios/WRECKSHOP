@@ -2,5 +2,6 @@
   "id": "server-identical-unwitnessed-retry-is-immediate-and-original-uses-slot",
   "role": "server",
   "test": "server::live::gameplay::tests::identical_unwitnessed_retry_is_immediate_and_original_uses_slot",
-  "source": "game/server/live/cases/gameplay/identical_unwitnessed_retry_is_immediate_and_original_uses_slot.rs"
+  "source": "game/server/live/cases/gameplay/identical_unwitnessed_retry_is_immediate_and_original_uses_slot.rs",
+  "declaration": "game/server/live/gameplay.rs"
 }

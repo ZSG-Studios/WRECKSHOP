@@ -544,8 +544,5 @@ mod step_control {
         })
     }
 
-    #[test]
-    fn headless_authority_solves_each_active_space_once_per_committed_tick() {
-        include!("cases/headless_authority_solves_each_active_space_once_per_committed_tick.rs")
-    }
+    include!("cases/headless_authority_solves_each_active_space_once_per_committed_tick.rs");
 }

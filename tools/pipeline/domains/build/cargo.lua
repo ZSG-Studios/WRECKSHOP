@@ -30,7 +30,10 @@ end
 function arguments(e,argv,options)
     assert(#argv > 0, "missing Cargo operation")
     local inspected,finish
-    if e.slot and argv[1] == "metadata" then
+    if e.slot and e.command == "test-live-fixtures" then
+        assert(e.slot_driver and e.slot_driver.fixture_cargo, "Missing active fixture producer")
+        inspected,finish = e.slot_driver.fixture_cargo(e,argv,options)
+    elseif e.slot and argv[1] == "metadata" then
         assert(e.command == "layout" and e.slot_driver and e.slot_driver.metadata,
                "selected metadata requires an active layout case")
         inspected,finish = e.slot_driver.metadata(e,argv,options)

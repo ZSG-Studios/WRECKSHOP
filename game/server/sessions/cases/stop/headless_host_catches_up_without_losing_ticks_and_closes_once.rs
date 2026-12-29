@@ -1,4 +1,5 @@
-{
+#[test]
+fn headless_host_catches_up_without_losing_ticks_and_closes_once() {
     let mut host = headless();
     host.world_mut()
         .resource_mut::<NextState<SessionState>>()

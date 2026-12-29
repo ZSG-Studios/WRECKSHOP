@@ -1,7 +1,6 @@
 {
   "id": "movement-resolves-both-realms-and-all-language-variants",
   "filter": "runtime::addon_host::tests::movement_resolves_both_realms_and_all_language_variants",
-  "source": "game/runtime/addon-host/tests.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-host/cases/tests/movement_resolves_both_realms_and_all_language_variants.rs",
   "windows_only": false
 }

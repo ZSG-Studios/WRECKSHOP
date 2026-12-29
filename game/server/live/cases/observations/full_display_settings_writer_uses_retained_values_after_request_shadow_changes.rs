@@ -1,4 +1,5 @@
-{
+#[test]
+fn full_display_settings_writer_uses_retained_values_after_request_shadow_changes() {
     use super::{FullDisplayRequest, FullDisplaySettings, FullDisplaySource};
     let id = |value| std::num::NonZeroU64::new(value).unwrap();
     let retained = FullDisplaySettings {

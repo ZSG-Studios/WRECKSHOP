@@ -107,7 +107,13 @@ local function publish_logs(root,joined)
     for _,file in ipairs(os.files(path.join(root,"worker.log*"))) do
         local name = path.filename(file)
         if name == "worker.log" or name:match("^worker%.log%.incarnation%-[1-9]%d*$") then
-            copy(file,name,nil,"Worker")
+            local source = path.join(root,name)
+            local existing = leaves[source]
+            if existing then
+                assert(existing.role == "Worker" and existing.name == name,"Conflicting original worker log")
+            else
+                copy(source,name,nil,"Worker")
+            end
         end
     end
     return leaves
@@ -162,6 +168,7 @@ function compose(ctx,input,closed,core)
         sourceSha256=input.pins.SourceSha256,stageManifestSha256=input.pins.StageManifestSha256,
         scenarioSha256=input.pins.ScenarioSha256,pinsSha256=input.pinsSha256,artifacts=input.pins.ArtifactSha256,
         d29StartupBinding=retained.d29StartupBinding,fullDisplayApplication=retained.fullDisplayApplication,
+        fullDisplayApplicationPins=retained.fullDisplayApplicationPins,
         fullReviewPlan=retained.fullReviewPlan,controls=data.array(retained.controls),
         LifetimeReview=retained.LifetimeReview,SharedScopeReview=retained.SharedScopeReview,
         processes=data.array(),operations=data.array(),roleIdentities={}}
@@ -198,6 +205,10 @@ function compose(ctx,input,closed,core)
     local leaves = publish_logs(root,joined)
     joined.phases = phases(data,retained.phases,leaves,roles)
     if input.mode == "Full" then
+        local observations = import("tools.pipeline.domains.launch.full_observations",opts)
+        observations.publish(root,joined,roles,closed,retained,materialized,data)
+        local controls = import("tools.pipeline.domains.launch.control_receipts",opts)
+        joined.controls = controls.publish(root,record,joined,roles.Host,materialized,data)
         local interruption = import("tools.pipeline.domains.launch.worker_interruption",opts)
         joined.workerInterruption = interruption.publish(root,joined,roles.Host,retained,materialized,data)
         for _,source in ipairs({record,closed,retained}) do
@@ -210,7 +221,7 @@ function compose(ctx,input,closed,core)
         end
     elseif input.mode == "ContactDenial" then
         local contact = import("tools.pipeline.domains.launch.contact",opts)
-        contact.compose(input.contact,joined,roles,retained,data)
+        contact.compose(input.contact,joined,roles,retained,data,record)
     elseif input.mode == "RejoinVariant" then
         local rejoin = import("tools.pipeline.domains.launch.rejoin",opts)
         rejoin.compose(ctx,input,joined,roles,retained,materialized,data)

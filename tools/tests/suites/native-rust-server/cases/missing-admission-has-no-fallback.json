@@ -1,8 +1,7 @@
 {
   "id": "missing-admission-has-no-fallback",
   "filter": "server::authority::peer_timing::native_tests::missing_admission_has_no_fallback",
-  "source": "game/server/authority/peer_timing.rs",
+  "source": "game/server/authority/cases/peer_timing/missing_admission_has_no_fallback.rs",
   "group": "native-timing",
-  "source_hold": "daybreak",
   "windows_only": false
 }

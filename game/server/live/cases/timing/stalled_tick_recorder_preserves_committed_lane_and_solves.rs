@@ -1,4 +1,5 @@
-{
+#[test]
+fn stalled_tick_recorder_preserves_committed_lane_and_solves() {
     use crate::shared::diagnostics::tests::{check_pressure_capture, start_stalled_writer};
 
     let baseline = run_pressure_lane(None, || {});

@@ -533,23 +533,13 @@ mod tests {
     use bevy::time::TimeUpdateStrategy;
 
     #[cfg(target_os = "windows")]
-    #[test]
-    #[should_panic(expected = "H11 requires a positive whole second")]
-    fn rejects_origin_without_a_committed_tick() {
-        include!("cases/timing/rejects_origin_without_a_committed_tick.rs")
-    }
+    include!("cases/timing/rejects_origin_without_a_committed_tick.rs");
 
     #[cfg(target_os = "windows")]
-    #[test]
-    fn real_hold_preserves_new_arrivals_and_both_solves() {
-        include!("cases/timing/real_hold_preserves_new_arrivals_and_both_solves.rs")
-    }
+    include!("cases/timing/real_hold_preserves_new_arrivals_and_both_solves.rs");
 
     #[cfg(target_os = "windows")]
-    #[test]
-    fn stalled_tick_recorder_preserves_committed_lane_and_solves() {
-        include!("cases/timing/stalled_tick_recorder_preserves_committed_lane_and_solves.rs")
-    }
+    include!("cases/timing/stalled_tick_recorder_preserves_committed_lane_and_solves.rs");
 
     #[cfg(target_os = "windows")]
     fn assert_pressure_capture_refusals(output: &str) {
@@ -808,10 +798,7 @@ mod tests {
         assert_eq!(before.x_metres, after.x_metres);
     }
 
-    #[test]
-    fn startup_probe_captures_zero_fence_and_first_solve() {
-        include!("cases/timing/startup_probe_captures_zero_fence_and_first_solve.rs")
-    }
+    include!("cases/timing/startup_probe_captures_zero_fence_and_first_solve.rs");
 }
 
 // A designated validation run uses real, already elapsed Instants. No route,

@@ -1,7 +1,6 @@
 {
   "id": "d3-a-direct-guest-imports-nothing",
   "filter": "check::faults::d3_a_direct_guest_imports_nothing",
-  "source": "game/runtime/addon-worker/src/check/faults.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-worker/src/check/cases/faults/d3_a_direct_guest_imports_nothing.rs",
   "windows_only": false
 }

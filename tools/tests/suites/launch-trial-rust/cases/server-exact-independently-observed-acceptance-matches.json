@@ -2,5 +2,6 @@
   "id": "server-exact-independently-observed-acceptance-matches",
   "role": "server",
   "test": "runtime::launch::gameplay_entry::fixture::tests::exact_independently_observed_acceptance_matches",
-  "source": "game/runtime/launch/gameplay_fixture.rs"
+  "source": "game/runtime/launch/cases/gameplay_fixture/server-exact-independently-observed-acceptance-matches.rs",
+  "declaration": "game/runtime/launch/gameplay_fixture.rs"
 }

@@ -147,6 +147,14 @@ fn cargo_cases(inventory:&V,role:&str,host:&str)->Result<BTreeSet<String>>{
     Ok(names)
 }
 
+fn workspace_cargo_command(action:&str,features:&V)->Result<V>{
+    match string(features)? {
+        "default"=>Ok(json!(["cargo",action,"--workspace","--locked","--offline"])),
+        "default,steam"=>Ok(json!(["cargo",action,"--workspace","--features","wreckshop/steam","--locked","--offline"])),
+        _=>Err("unknown workspace features".into())
+    }
+}
+
 fn cargo_receipt(ctx:&Context,row:&V)->Result<()>{
     let (role,package)=match string(&row["subject"])? {
         "workspace/test"=>("test",None),
@@ -179,8 +187,14 @@ fn cargo_receipt(ctx:&Context,row:&V)->Result<()>{
             cargo.as_array_mut().ok_or("invalid Cargo command")?.extend([json!("--no-default-features"),json!("--features"),json!("server")]);
         }
         let launcher=array(&row["command"])?;
-        require!(launcher.len()>=4&&launcher[0]=="xmake"&&launcher[1]=="ws"&&launcher[2]==role&&
-            launcher[launcher.len()-1]=="--offline"&&row["stage"]==role&&row["cargoCommand"]==cargo&&
+        // Windows package routes accept no selector or command-specific options.
+        let launcher_matches=if host=="windows" {
+            row["command"]==json!(["xmake","ws",role,"--offline"])
+        }else{
+            launcher.len()>=4&&launcher[0]=="xmake"&&launcher[1]=="ws"&&launcher[2]==role&&
+                launcher[launcher.len()-1]=="--offline"
+        };
+        require!(launcher_matches&&row["stage"]==role&&row["cargoCommand"]==cargo&&
             build["features"]==(if server {"server, no default features"} else {"default"})&&
             build["linkerSha256"]==digest(Path::new(string(&ctx.request["linker"])?))?,
             "changed package command or linker for {role}");
@@ -188,11 +202,7 @@ fn cargo_receipt(ctx:&Context,row:&V)->Result<()>{
         require!(row["cases"]==json!(names)&&row["caseSha256"]==sha(names.join("\n")),"changed package case selection");
         output.join(target).join("debug/deps")
     }else{
-        let command=match string(&build["features"])? {
-            "default"=>json!(["cargo","test","--workspace","--locked","--offline"]),
-            "default,steam"=>json!(["cargo","test","--workspace","--features","wreckshop/steam","--locked","--offline"]),
-            _=>return Err("unknown workspace test features".into())
-        };
+        let command=workspace_cargo_command("test",&build["features"])?;
         require!(row["command"]==command&&row["stage"]=="catalog","changed or incomplete workspace test command");
         output.join("debug/deps")
     };
@@ -215,6 +225,13 @@ fn current_inputs(ctx:&Context,row:&V)->Result<()>{
     if subject.starts_with("workspace/test-server/") {outputs::harnesses(ctx,row)?;}
     if subject=="website/build" {outputs::website(ctx,row)?;}
     if matches!(row["subject"].as_str(),Some("workspace/build"|"game/runtime/addon-worker/build")){
+        if subject=="workspace/build"&&ctx.request["host"]=="windows" {
+            let build=&row["build"];
+            require!(row["schema"]==1&&row["offline"]==true&&row["stage"]=="build"&&
+                build["role"]=="build"&&build["target"]==row["platform"]&&
+                row["command"]==workspace_cargo_command("build",&build["features"])?,
+                "changed or incomplete Windows workspace build command");
+        }
         let folder=outputs::native_root(ctx)?.join("debug");
         let programs:&[&str]=if subject=="workspace/build" {&["wreckshop","wreckshop-worker","wreckshop-dotnet-pack"]}else{&["wreckshop-worker"]};
         for &name in programs{

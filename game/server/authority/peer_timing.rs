@@ -201,101 +201,18 @@ mod tests {
         cache.begin_batch(true);
         cache
     }
-    #[test]
-    fn exact_idle_ten_seconds() {
-        assert_eq!(native_idle_millis(12.0, 2.0), Some(10000));
-    }
-    #[test]
-    fn predecessor_idle_does_not_round_up() {
-        assert_eq!(
-            native_idle_millis(f64::from_bits(12_f64.to_bits() - 1), 2.0),
-            Some(9999)
-        );
-    }
-    #[test]
-    fn invalid_idle_is_missing() {
-        assert_eq!(native_idle_millis(f64::NAN, 1.0), None);
-        assert_eq!(native_idle_millis(1.0, 2.0), None);
-        assert_eq!(native_idle_millis(0.0, 0.0), Some(0));
-    }
-    #[test]
-    fn native_equality_does_not_prove_timeout() {
-        let mut value = sample();
-        value.now_seconds = value.deadline_seconds;
-        assert!(!valid_timeout(&value));
-    }
-    #[test]
-    fn disabled_timer_is_unavailable() {
-        let mut value = sample();
-        value.timeout_seconds = 0;
-        assert!(!valid_timeout(&value));
-    }
-    #[test]
-    fn rewritten_deadline_is_refused() {
-        let mut value = sample();
-        value.deadline_seconds = f64::from_bits(value.deadline_seconds.to_bits() + 1);
-        assert!(!valid_timeout(&value));
-    }
-    #[test]
-    fn wrong_peer_is_refused() {
-        let mut cache = cache();
-        let mut event = event();
-        event.timing.as_mut().unwrap().entity = World::new().spawn_empty().id();
-        cache.event(&event, id(), 12.0);
-        assert!(cache.take(Entity::PLACEHOLDER, id()).is_none());
-    }
-    #[test]
-    fn wrong_old_generation_is_refused() {
-        let mut cache = cache();
-        cache.event(&event(), id(), 12.0);
-        let mut other = id();
-        other.generation = 2;
-        assert!(cache.take(Entity::PLACEHOLDER, other).is_none());
-    }
-    #[test]
-    fn batch_loss_discards_pending() {
-        let mut cache = cache();
-        cache.event(&event(), id(), 12.0);
-        cache.begin_batch(false);
-        assert!(cache.take(Entity::PLACEHOLDER, id()).is_none());
-    }
-    #[test]
-    fn pending_bound_is_fail_closed() {
-        let mut cache = cache();
-        let mut world = World::new();
-        for _ in 0..=super::super::MAX_PEERS {
-            let peer = world.spawn_empty().id();
-            let mut value = sample();
-            value.entity = peer;
-            cache.event(
-                &TimeoutObserved {
-                    entity: peer,
-                    timing: Some(value),
-                },
-                id(),
-                12.0,
-            );
-        }
-        assert!(cache.unavailable);
-        assert!(cache.pending.is_empty());
-    }
-    #[test]
-    fn timeout_is_consumed_once() {
-        let mut cache = cache();
-        cache.event(&event(), id(), 12.0);
-        let proof = cache.take(Entity::PLACEHOLDER, id()).unwrap();
-        assert_eq!(proof.timeout_seconds, 10);
-        assert_eq!(proof.idle_milliseconds, Some(11000));
-        assert!(cache.take(Entity::PLACEHOLDER, id()).is_none());
-    }
-    #[test]
-    fn duplicate_event_discards_pending() {
-        let mut cache = cache();
-        cache.event(&event(), id(), 12.0);
-        cache.event(&event(), id(), 12.0);
-        assert!(cache.unavailable);
-        assert!(cache.pending.is_empty());
-    }
+    include!("cases/peer_timing/exact_idle_ten_seconds.rs");
+    include!("cases/peer_timing/predecessor_idle_does_not_round_up.rs");
+    include!("cases/peer_timing/invalid_idle_is_missing.rs");
+    include!("cases/peer_timing/native_equality_does_not_prove_timeout.rs");
+    include!("cases/peer_timing/disabled_timer_is_unavailable.rs");
+    include!("cases/peer_timing/rewritten_deadline_is_refused.rs");
+    include!("cases/peer_timing/wrong_peer_is_refused.rs");
+    include!("cases/peer_timing/wrong_old_generation_is_refused.rs");
+    include!("cases/peer_timing/batch_loss_discards_pending.rs");
+    include!("cases/peer_timing/pending_bound_is_fail_closed.rs");
+    include!("cases/peer_timing/timeout_is_consumed_once.rs");
+    include!("cases/peer_timing/duplicate_event_discards_pending.rs");
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -439,80 +356,14 @@ mod native_tests {
             epoch: 1,
         }
     }
-    #[test]
-    fn direct_snapshot_bits_are_exact() {
-        let sample = active();
-        let reading = checked_reading(&sample, clock()).unwrap();
-        assert_eq!(reading.deadline, sample.deadline_seconds.to_bits());
-        assert_eq!(reading.point, sample.now_seconds.to_bits());
-    }
-    #[test]
-    fn disabled_snapshot_is_unavailable() {
-        let mut sample = active();
-        sample.timeout_seconds = 0;
-        assert!(checked_reading(&sample, clock()).is_none());
-    }
-    #[test]
-    fn same_update_checks_current_real_stamp() {
-        let mut real = Time::<Real>::default();
-        assert!(!same_real_pair(&real, &real));
-        let start = real.startup();
-        real.update_with_instant(start);
-        let recorded = real;
-        assert!(same_real_pair(&real, &recorded));
-        real.update_with_instant(start + std::time::Duration::from_millis(1));
-        assert!(!same_real_pair(&real, &recorded));
-    }
-    #[test]
-    fn native_clock_epoch_changes_after_gap() {
-        let mut window = ClockWindow::default();
-        window.observe(Entity::PLACEHOLDER, false);
-        window.observe(Entity::PLACEHOLDER, true);
-        let first = window.current.unwrap();
-        window.observe(Entity::PLACEHOLDER, false);
-        assert!(window.current.is_none());
-        window.observe(Entity::PLACEHOLDER, true);
-        assert_ne!(window.current.unwrap(), first);
-    }
-    #[test]
-    fn retirement_and_admission_points_remain_distinct() {
-        let first = checked_reading(&active(), clock()).unwrap();
-        let mut sample = active();
-        sample.now_seconds = 3.0;
-        let second = checked_reading(&sample, clock()).unwrap();
-        assert_ne!(first.point, second.point);
-        assert_eq!(first.clock, second.clock);
-    }
-    #[test]
-    fn missing_admission_has_no_fallback() {
-        let join = NativeJoin {
-            old_peer: 1,
-            old_epoch: 1,
-            new_peer: 2,
-            new_epoch: 2,
-            player: 1,
-        };
-        let mut refs = NativeRefs::default();
-        refs.record(join, 3);
-        assert_eq!(refs.take(None), None);
-        assert_eq!(refs.take(Some(join)), Some(3));
-        assert_eq!(refs.take(Some(join)), None);
-    }
-    #[test]
-    fn deadline_equality_is_not_before() {
-        let mut sample = active();
-        sample.now_seconds = sample.deadline_seconds;
-        let reading = checked_reading(&sample, clock()).unwrap();
-        assert!(!(reading.point < reading.deadline));
-    }
-    #[test]
-    fn changed_endpoint_is_not_reconstructed() {
-        let mut sample = active();
-        sample.now_seconds = f64::from_bits(sample.deadline_seconds.to_bits() - 1);
-        let reading = checked_reading(&sample, clock()).unwrap();
-        assert_eq!(reading.point, sample.now_seconds.to_bits());
-        assert_ne!(reading.point, reading.deadline);
-    }
+    include!("cases/peer_timing/direct_snapshot_bits_are_exact.rs");
+    include!("cases/peer_timing/disabled_snapshot_is_unavailable.rs");
+    include!("cases/peer_timing/same_update_checks_current_real_stamp.rs");
+    include!("cases/peer_timing/native_clock_epoch_changes_after_gap.rs");
+    include!("cases/peer_timing/retirement_and_admission_points_remain_distinct.rs");
+    include!("cases/peer_timing/missing_admission_has_no_fallback.rs");
+    include!("cases/peer_timing/deadline_equality_is_not_before.rs");
+    include!("cases/peer_timing/changed_endpoint_is_not_reconstructed.rs");
 }
 #[derive(Default)]
 pub(in crate::server) struct NativeRefs {

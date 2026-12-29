@@ -1,7 +1,6 @@
 {
   "id": "c2-zero-fuel-stops-a-warm-call",
   "filter": "check::faults::c2_zero_fuel_stops_a_warm_call",
-  "source": "game/runtime/addon-worker/src/check/faults.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-worker/src/check/cases/faults/c2_zero_fuel_stops_a_warm_call.rs",
   "windows_only": false
 }

@@ -1,4 +1,5 @@
-{
+#[test]
+fn single_slot_stays_pending_and_claims_once() {
     let (entered, observed) = mpsc::channel();
     let (release, gate) = mpsc::channel();
     let mut slot = ConstructionSlot::new().unwrap();

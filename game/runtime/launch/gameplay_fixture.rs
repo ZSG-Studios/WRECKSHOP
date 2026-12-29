@@ -296,144 +296,107 @@ mod tests {
             },
         )
     }
-    #[test]
-    fn independent_native_fact_is_required() {
-        let (scope, mut native, record) = fixture();
-        native.byte_offset += 1;
-        assert_eq!(admit(record, scope, native), Err(Refusal::InvalidSelection));
-    }
-    #[test]
-    fn wrong_same_run_host_binding_refuses() {
-        let (mut scope, native, record) = fixture();
-        scope.identity.host_process = NonZeroU64::new(9).unwrap();
-        assert_eq!(admit(record, scope, native), Err(Refusal::InvalidSelection));
-    }
-    #[test]
-    fn both_exact_profiles_preserve_base_segment_final() {
+
+    fn exact_profiles() -> [(SelectionRecord, Scope, NativeFact); 2] {
         let (scope, native, record) = fixture();
-        assert_eq!(admit(record, scope, native), Ok(record));
         let mut other = record;
         other.scope.project_schema = 3;
         other.proposal.mode = Mode::Impaired;
-        assert_eq!(admit(other, other.scope, native), Ok(other));
+        [(record, scope, native), (other, other.scope, native)]
     }
-    #[test]
-    fn wrong_lead_passive_role_or_window_refuses() {
+
+    fn invalid_selections() -> (Scope, NativeFact, [SelectionRecord; 3]) {
         let (scope, native, record) = fixture();
-        let mut wrong = record;
-        wrong.minimum_lead = 300;
-        assert!(admit(wrong, scope, native).is_err());
-        wrong = record;
-        wrong.scope.passive_b = false;
-        assert!(admit(wrong, scope, native).is_err());
-        wrong = record;
-        wrong.proposal.final_tick += 1;
-        assert!(admit(wrong, scope, native).is_err());
+        let mut lead = record;
+        lead.minimum_lead = 300;
+        let mut active_b = record;
+        active_b.scope.passive_b = false;
+        let mut window = record;
+        window.proposal.final_tick += 1;
+        (scope, native, [lead, active_b, window])
     }
-    #[test]
-    fn missing_refused_and_mismatched_acceptance_never_dispatch() {
+
+    fn refused_and_mismatched_receipts() -> (Scope, Proposal, ReceiptRecord, ReceiptRecord) {
         let (scope, _, record) = fixture();
-        assert!(accepted(None, scope, record.proposal).is_err());
-        let receipt = ReceiptRecord {
+        let refused = ReceiptRecord {
             schema: 1,
             scope,
             value: ResultValue::HostRefused,
         };
-        assert_eq!(
-            accepted(Some(receipt), scope, record.proposal),
-            Err(Refusal::HostRefused)
-        );
         let mut wrong = record.proposal;
         wrong.anchor_tick += 1;
-        assert!(
-            accepted(
-                Some(ReceiptRecord {
-                    value: ResultValue::Accepted(wrong),
-                    ..receipt
-                }),
-                scope,
-                record.proposal
-            )
-            .is_err()
-        );
+        let mismatched = ReceiptRecord {
+            value: ResultValue::Accepted(wrong),
+            ..refused
+        };
+        (scope, record.proposal, refused, mismatched)
     }
-    #[test]
-    fn exact_independently_observed_acceptance_matches() {
+
+    fn matching_receipt() -> (Scope, Proposal, ReceiptRecord) {
         let (scope, _, record) = fixture();
         let receipt = ReceiptRecord {
             schema: 1,
             scope,
             value: ResultValue::Accepted(record.proposal),
         };
-        assert_eq!(
-            accepted(Some(receipt), scope, record.proposal),
-            Ok(record.proposal)
-        );
+        (scope, record.proposal, receipt)
     }
+
+    #[cfg(all(feature = "client", not(feature = "test-incompatible-client")))]
+    include!("cases/gameplay_fixture/client-independent-native-fact-is-required.rs");
     #[cfg(feature = "server")]
-    #[test]
-    fn absent_then_one_selection_is_nonblocking_and_single_use() {
-        let (scope, native, record) = fixture();
-        let host = HostCallbacks::new(scope);
-        let mut next = host.next_selection();
-        assert!(next().unwrap().is_none());
-        host.supply(record, native).unwrap();
-        assert!(host.supply(record, native).is_err());
-        assert_eq!(next().unwrap().unwrap().proposal, record.proposal);
-        assert!(next().is_err());
-    }
+    include!("cases/gameplay_fixture/server-independent-native-fact-is-required.rs");
+    #[cfg(feature = "test-incompatible-client")]
+    include!("cases/gameplay_fixture/incompatible-client-independent-native-fact-is-required.rs");
+
+    #[cfg(all(feature = "client", not(feature = "test-incompatible-client")))]
+    include!("cases/gameplay_fixture/client-wrong-same-run-host-binding-refuses.rs");
     #[cfg(feature = "server")]
-    #[test]
-    fn actual_refusal_publishes_once_without_raw_error() {
-        let (scope, native, record) = fixture();
-        let host = HostCallbacks::new(scope);
-        host.supply(record, native).unwrap();
-        host.publisher()(Err("synthetic refusal"));
-        assert_eq!(host.observed().unwrap().value, ResultValue::HostRefused);
-        host.publisher()(Err("second synthetic refusal"));
-        assert_eq!(host.observed().unwrap().value, ResultValue::HostRefused);
-    }
-    #[test]
-    fn incompatible_edition_is_not_the_impaired_schema() {
-        let (scope, native, record) = fixture();
-        let mut bad = record;
-        bad.scope.project_schema = 4;
-        bad.proposal.mode = Mode::Impaired;
-        assert!(admit(bad, bad.scope, native).is_err());
-        assert_eq!(scope.project_schema, 3);
-    }
+    include!("cases/gameplay_fixture/server-wrong-same-run-host-binding-refuses.rs");
+    #[cfg(feature = "test-incompatible-client")]
+    include!("cases/gameplay_fixture/incompatible-client-wrong-same-run-host-binding-refuses.rs");
+
+    #[cfg(all(feature = "client", not(feature = "test-incompatible-client")))]
+    include!("cases/gameplay_fixture/client-both-exact-profiles-preserve-base-segment-final.rs");
     #[cfg(feature = "server")]
-    #[test]
-    fn only_actual_host_bind_supplies_the_accepted_proposal() {
-        use crate::runtime::launch::gameplay::HostStartup;
-        let (scope, native, record) = fixture();
-        let core = HostCallbacks::new(scope);
-        core.supply(record, native).unwrap();
-        let selection = core.next_selection()().unwrap().unwrap();
-        let mut host = HostStartup::unarmed(Mode::Zero);
-        let actual = host
-            .bind(
-                selection.proposal,
-                selection.retained_source,
-                selection.minimum_anchor_lead,
-                10,
-                |_| Ok(()),
-            )
-            .unwrap();
-        core.publisher()(Ok(actual));
-        assert_eq!(
-            core.observed().unwrap().value,
-            ResultValue::Accepted(actual.proposal())
-        );
-        assert!(
-            host.bind(
-                selection.proposal,
-                selection.retained_source,
-                selection.minimum_anchor_lead,
-                10,
-                |_| Ok(())
-            )
-            .is_err()
-        );
-    }
+    include!("cases/gameplay_fixture/server-both-exact-profiles-preserve-base-segment-final.rs");
+    #[cfg(feature = "test-incompatible-client")]
+    include!("cases/gameplay_fixture/incompatible-client-both-exact-profiles-preserve-base-segment-final.rs");
+
+    #[cfg(all(feature = "client", not(feature = "test-incompatible-client")))]
+    include!("cases/gameplay_fixture/client-wrong-lead-passive-role-or-window-refuses.rs");
+    #[cfg(feature = "server")]
+    include!("cases/gameplay_fixture/server-wrong-lead-passive-role-or-window-refuses.rs");
+    #[cfg(feature = "test-incompatible-client")]
+    include!("cases/gameplay_fixture/incompatible-client-wrong-lead-passive-role-or-window-refuses.rs");
+
+    #[cfg(all(feature = "client", not(feature = "test-incompatible-client")))]
+    include!("cases/gameplay_fixture/client-missing-refused-and-mismatched-acceptance-never-dispatch.rs");
+    #[cfg(feature = "server")]
+    include!("cases/gameplay_fixture/server-missing-refused-and-mismatched-acceptance-never-dispatch.rs");
+    #[cfg(feature = "test-incompatible-client")]
+    include!("cases/gameplay_fixture/incompatible-client-missing-refused-and-mismatched-acceptance-never-dispatch.rs");
+
+    #[cfg(all(feature = "client", not(feature = "test-incompatible-client")))]
+    include!("cases/gameplay_fixture/client-exact-independently-observed-acceptance-matches.rs");
+    #[cfg(feature = "server")]
+    include!("cases/gameplay_fixture/server-exact-independently-observed-acceptance-matches.rs");
+    #[cfg(feature = "test-incompatible-client")]
+    include!("cases/gameplay_fixture/incompatible-client-exact-independently-observed-acceptance-matches.rs");
+
+    #[cfg(feature = "server")]
+    include!("cases/gameplay_fixture/server-absent-then-one-selection-is-nonblocking-and-single-use.rs");
+
+    #[cfg(feature = "server")]
+    include!("cases/gameplay_fixture/server-actual-refusal-publishes-once-without-raw-error.rs");
+
+    #[cfg(all(feature = "client", not(feature = "test-incompatible-client")))]
+    include!("cases/gameplay_fixture/client-incompatible-edition-is-not-the-impaired-schema.rs");
+    #[cfg(feature = "server")]
+    include!("cases/gameplay_fixture/server-incompatible-edition-is-not-the-impaired-schema.rs");
+    #[cfg(feature = "test-incompatible-client")]
+    include!("cases/gameplay_fixture/incompatible-client-incompatible-edition-is-not-the-impaired-schema.rs");
+
+    #[cfg(feature = "server")]
+    include!("cases/gameplay_fixture/server-only-actual-host-bind-supplies-the-accepted-proposal.rs");
 }

@@ -138,25 +138,7 @@ fn run(id: &str, case: Case) -> io::Result<()> {
     );
     if pass { Ok(()) } else { Err(refused()) }
 }
-#[test]
-fn native_file_ready_closes_cleanly() -> io::Result<()> {
-    run("native_file_ready_closes_cleanly", Case::Clean)
-}
-#[test]
-fn native_file_roundtrip_closes_cleanly() -> io::Result<()> {
-    run("native_file_roundtrip_closes_cleanly", Case::Roundtrip)
-}
-#[test]
-fn native_file_missing_request_refuses_and_closes() -> io::Result<()> {
-    run(
-        "native_file_missing_request_refuses_and_closes",
-        Case::Missing,
-    )
-}
-#[test]
-fn native_file_owned_abort_is_bounded_and_not_clean() -> io::Result<()> {
-    run(
-        "native_file_owned_abort_is_bounded_and_not_clean",
-        Case::Abort,
-    )
-}
+include!("cases/control_file_lifecycle_tests/native_file_ready_closes_cleanly.rs");
+include!("cases/control_file_lifecycle_tests/native_file_roundtrip_closes_cleanly.rs");
+include!("cases/control_file_lifecycle_tests/native_file_missing_request_refuses_and_closes.rs");
+include!("cases/control_file_lifecycle_tests/native_file_owned_abort_is_bounded_and_not_clean.rs");

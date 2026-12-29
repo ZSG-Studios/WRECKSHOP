@@ -154,11 +154,14 @@ A family name grants no capacity or authority.
   `source` against the [Rust coordinator](../tools/pipeline/domains/backlog/rust.lua)
   and the actual harness. The [worker trace case](../tools/tests/suites/native-rust-worker-trace/cases/worker-trace-bounds-widest-reply-and-refuses-oversized-format.json)
   points to a separate Rust file. The [client input case](../tools/tests/suites/native-rust-client-inline/cases/physical-keys-only-drive-manual-clients.json)
-  selects a test inside `game/client/play/input.rs`. Respect `source_hold`
-  for reserved writers and Daybreak. A physical split also requires moving
-  the test body, preserving module wiring, exact selector, role, feature and
-  host conditions, and updating its source binding. Report declarations,
-  physical splits and observed harness results separately.
+  selects its [own test file](../game/client/play/cases/input/physical_keys_only_drive_manual_clients.rs).
+  The [suite manifest](../tools/tests/suites/native-rust-client-inline/suite.json)
+  records [the parent module](../game/client/play/input.rs) in `native_source`.
+  Keep the `native-rust-client-inline` suite name for compatibility.
+  Respect writer reservations and Daybreak ownership. When moving a test,
+  preserve its module scope, exact selector, role, feature and host conditions.
+  Update both source bindings. Report declarations, physical splits and
+  observed harness results separately.
 - Test Infrastructure and Testing & Validation reconcile Cargo with
   [game](../game/), [world](../game/shared/world/tests/), the
   [worker](../game/runtime/addon-worker/) and its CLI test. Individual

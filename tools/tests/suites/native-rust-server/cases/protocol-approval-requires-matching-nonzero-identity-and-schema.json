@@ -1,8 +1,7 @@
 {
   "id": "protocol-approval-requires-matching-nonzero-identity-and-schema",
   "filter": "server::authority::tests::protocol_approval_requires_matching_nonzero_identity_and_schema",
-  "source": "game/server/authority/tests.rs",
+  "source": "game/server/authority/cases/tests/protocol_approval_requires_matching_nonzero_identity_and_schema.rs",
   "group": "applied-input",
-  "source_hold": "daybreak",
   "windows_only": false
 }

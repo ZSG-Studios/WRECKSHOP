@@ -1,8 +1,7 @@
 {
   "id": "deadline-equality-is-not-before",
   "filter": "server::authority::peer_timing::native_tests::deadline_equality_is_not_before",
-  "source": "game/server/authority/peer_timing.rs",
+  "source": "game/server/authority/cases/peer_timing/deadline_equality_is_not_before.rs",
   "group": "native-timing",
-  "source_hold": "daybreak",
   "windows_only": false
 }

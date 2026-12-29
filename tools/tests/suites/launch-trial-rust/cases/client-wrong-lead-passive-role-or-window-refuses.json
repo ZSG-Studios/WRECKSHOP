@@ -2,5 +2,6 @@
   "id": "client-wrong-lead-passive-role-or-window-refuses",
   "role": "client",
   "test": "runtime::launch::gameplay_entry::fixture::tests::wrong_lead_passive_role_or_window_refuses",
-  "source": "game/runtime/launch/gameplay_fixture.rs"
+  "source": "game/runtime/launch/cases/gameplay_fixture/client-wrong-lead-passive-role-or-window-refuses.rs",
+  "declaration": "game/runtime/launch/gameplay_fixture.rs"
 }

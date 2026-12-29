@@ -316,8 +316,5 @@ mod tests {
         app
     }
 
-    #[test]
-    fn startup_probe_refusal_cleans_up_without_touching_pending_body() {
-        include!("cases/solve_probe/startup_probe_refusal_cleans_up_without_touching_pending_body.rs")
-    }
+    include!("cases/solve_probe/startup_probe_refusal_cleans_up_without_touching_pending_body.rs");
 }

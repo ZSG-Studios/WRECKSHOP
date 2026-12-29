@@ -2547,6 +2547,528 @@
       "Path": "tools/tests/world.ps1",
       "Disposition": "keep",
       "Note": "Pins the addon catalog in world receipts."
+    },
+    {
+      "Id": "D338",
+      "Path": "game/client/play/cases/input/physical_keys_only_drive_manual_clients.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D339",
+      "Path": "game/client/rendering/cases/screenshot/diagnostic_can_yield_after_ordinary_raw_receipt.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D340",
+      "Path": "game/client/rendering/cases/screenshot/diagnostic_cannot_yield_before_ordinary_raw_receipt.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D341",
+      "Path": "game/runtime/addon-host/cases/tests/addon_lists_must_match_in_every_realm.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D342",
+      "Path": "game/runtime/addon-host/cases/tests/blank_is_described_from_its_folder_and_never_replaced.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D343",
+      "Path": "game/runtime/addon-host/cases/tests/catalog_lists_the_ten_frozen_lines.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D344",
+      "Path": "game/runtime/addon-host/cases/tests/definition_files_stop_at_the_size_limit.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D345",
+      "Path": "game/runtime/addon-host/cases/tests/distinct_realms_cover_only_declared_and_available_addons.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D346",
+      "Path": "game/runtime/addon-host/cases/tests/empty_and_unknown_modes_never_become_none.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D347",
+      "Path": "game/runtime/addon-host/cases/tests/folder_and_embedded_movement_definitions_agree.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D348",
+      "Path": "game/runtime/addon-host/cases/tests/ids_and_values_cannot_forge_output_lines.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D349",
+      "Path": "game/runtime/addon-host/cases/tests/inconsistent_packages_are_refused_by_name.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D350",
+      "Path": "game/runtime/addon-host/cases/tests/links_below_the_package_root_are_refused.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D351",
+      "Path": "game/runtime/addon-host/cases/tests/live_project_requires_both_realms_and_exact_rust_dependency.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D352",
+      "Path": "game/runtime/addon-host/cases/tests/live_project_selects_only_requested_export.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D353",
+      "Path": "game/runtime/addon-host/cases/tests/movement_resolves_both_realms_and_all_language_variants.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D354",
+      "Path": "game/runtime/addon-host/cases/tests/opened_catalog_answers_blank_from_itself.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D355",
+      "Path": "game/runtime/addon-host/cases/tests/unreadable_entries_are_refused_by_name.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D356",
+      "Path": "game/runtime/addon-worker/src/cases/check/refuses_a_guest_with_other_export_names.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D357",
+      "Path": "game/runtime/addon-worker/src/cases/check/rejects_excess_memory_and_incomplete_exchange_buffers.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D358",
+      "Path": "game/runtime/addon-worker/src/cases/check/the_command_checks_the_managed_counters.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D359",
+      "Path": "game/runtime/addon-worker/src/cases/unwind/guest_stack_overflow_stops_its_guest_and_the_peer_answers.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D360",
+      "Path": "game/runtime/addon-worker/src/check/cases/cases/b4_the_whole_exchange_buffer_must_fit.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D361",
+      "Path": "game/runtime/addon-worker/src/check/cases/cases/records_have_the_exact_little_endian_bytes.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D362",
+      "Path": "game/runtime/addon-worker/src/check/cases/faults/c4_looping_setup_code_is_bounded.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D363",
+      "Path": "game/runtime/addon-worker/src/check/cases/faults/c5_a_warm_call_gets_the_gameplay_fuel_only.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D364",
+      "Path": "game/runtime/addon-worker/src/check/cases/faults/c5_every_setup_call_has_its_own_fuel.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D365",
+      "Path": "game/runtime/addon-worker/src/check/cases/faults/c6_a_looping_load_ends_on_its_own_budget.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D366",
+      "Path": "game/runtime/addon-worker/src/check/cases/faults/d2_csharp_memory_grows_to_its_limit_and_no_further.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D367",
+      "Path": "game/runtime/addon-worker/src/check/cases/faults/d2_memory_cannot_grow_past_one_page.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D368",
+      "Path": "game/runtime/addon-worker/src/check/cases/faults/d4_exports_and_signatures_must_match_exactly.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D369",
+      "Path": "game/runtime/addon-worker/src/check/cases/faults/e1_control_a_kept_store_carries_on_after_a_trap.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D370",
+      "Path": "game/runtime/addon-worker/tests/cases/cli/a_failed_check_ends_the_worker_with_an_error.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D371",
+      "Path": "game/runtime/bindings/live/cases/tests/wreckshop-worker/movement_session_stream_boundaries.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D372",
+      "Path": "game/runtime/bindings/live/cases/tests/wreckshop-worker/movement_session_vectors.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D373",
+      "Path": "game/runtime/bindings/live/cases/tests/wreckshop/movement_session_stream_boundaries.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D374",
+      "Path": "game/runtime/bindings/live/cases/tests/wreckshop/movement_session_vectors.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D375",
+      "Path": "game/runtime/launch/cases/gameplay_entry/client-ordinary-arguments-do-not-touch-managed-files.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D376",
+      "Path": "game/runtime/launch/cases/gameplay_entry/client-selected-malformed-or-unknown-mode-cannot-fall-back.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D377",
+      "Path": "game/runtime/launch/cases/gameplay_entry/incompatible-client-ordinary-arguments-do-not-touch-managed-files.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D378",
+      "Path": "game/runtime/launch/cases/gameplay_entry/incompatible-client-selected-malformed-or-unknown-mode-cannot-fall-back.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D379",
+      "Path": "game/runtime/launch/cases/gameplay_entry/server-ordinary-arguments-do-not-touch-managed-files.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D380",
+      "Path": "game/runtime/launch/cases/gameplay_entry/server-selected-malformed-or-unknown-mode-cannot-fall-back.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D381",
+      "Path": "game/server/authority/cases/tests/control_is_stable_order_and_missing_movement_is_neutral.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D382",
+      "Path": "game/server/authority/cases/tests/duplicate_commit_and_second_prepare_do_not_repeat_movement.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D383",
+      "Path": "game/server/authority/cases/tests/input_settlement_examples_match_independent_ticks.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D384",
+      "Path": "game/server/authority/cases/tests/installer_never_infers_package_requests_from_policy.rs",
+      "Disposition": "keep",
+      "Note": "Retains the split Rust regression case in the active consumer inventory."
+    },
+    {
+      "Id": "D385",
+      "Path": "tools/pipeline/core/slot_fixture.lua",
+      "Disposition": "keep",
+      "Note": "Tracks this active source under the existing movement and workspace consumer terms."
+    },
+    {
+      "Id": "D386",
+      "Path": "tools/pipeline/domains/backlog/guest_timeout.lua",
+      "Disposition": "keep",
+      "Note": "Tracks this active source under the existing movement and workspace consumer terms."
+    },
+    {
+      "Id": "D387",
+      "Path": "tools/pipeline/domains/backlog/refusal.lua",
+      "Disposition": "keep",
+      "Note": "Tracks this active source under the existing movement and workspace consumer terms."
+    },
+    {
+      "Id": "D388",
+      "Path": "tools/pipeline/domains/daybreak/connection.lua",
+      "Disposition": "keep",
+      "Note": "Tracks this active source under the existing movement and workspace consumer terms."
+    },
+    {
+      "Id": "D389",
+      "Path": "tools/pipeline/domains/daybreak/contact_startup.lua",
+      "Disposition": "keep",
+      "Note": "Tracks this active source under the existing movement and workspace consumer terms."
+    },
+    {
+      "Id": "D390",
+      "Path": "tools/pipeline/domains/daybreak/frames.lua",
+      "Disposition": "keep",
+      "Note": "Tracks this active source under the existing movement and workspace consumer terms."
+    },
+    {
+      "Id": "D391",
+      "Path": "tools/pipeline/domains/daybreak/launch.lua",
+      "Disposition": "keep",
+      "Note": "Tracks this active source under the existing movement and workspace consumer terms."
+    },
+    {
+      "Id": "D392",
+      "Path": "tools/pipeline/domains/daybreak/outcomes.lua",
+      "Disposition": "keep",
+      "Note": "Tracks this active source under the existing movement and workspace consumer terms."
+    },
+    {
+      "Id": "D393",
+      "Path": "tools/pipeline/domains/daybreak/plan.lua",
+      "Disposition": "keep",
+      "Note": "Tracks this active source under the existing movement and workspace consumer terms."
+    },
+    {
+      "Id": "D394",
+      "Path": "tools/pipeline/domains/daybreak/rejoin.lua",
+      "Disposition": "keep",
+      "Note": "Tracks this active source under the existing movement and workspace consumer terms."
+    },
+    {
+      "Id": "D395",
+      "Path": "tools/pipeline/domains/daybreak/trial_startup.lua",
+      "Disposition": "keep",
+      "Note": "Tracks this active source under the existing movement and workspace consumer terms."
+    },
+    {
+      "Id": "D396",
+      "Path": "tools/pipeline/domains/daybreak/worker_completion.lua",
+      "Disposition": "keep",
+      "Note": "Tracks this active source under the existing movement and workspace consumer terms."
+    },
+    {
+      "Id": "D397",
+      "Path": "tools/pipeline/domains/gameplay/contact/plan.lua",
+      "Disposition": "keep",
+      "Note": "Tracks this active source under the existing movement and workspace consumer terms."
+    },
+    {
+      "Id": "D398",
+      "Path": "tools/pipeline/domains/gameplay/plan/full.lua",
+      "Disposition": "keep",
+      "Note": "Tracks this active source under the existing movement and workspace consumer terms."
+    },
+    {
+      "Id": "D399",
+      "Path": "tools/pipeline/domains/gameplay/session/review.lua",
+      "Disposition": "keep",
+      "Note": "Tracks this active source under the existing movement and workspace consumer terms."
+    },
+    {
+      "Id": "D400",
+      "Path": "tools/pipeline/domains/launch/README.md",
+      "Disposition": "keep",
+      "Note": "Documents active movement or portable fixture inputs."
+    },
+    {
+      "Id": "D401",
+      "Path": "tools/pipeline/domains/launch/contact.lua",
+      "Disposition": "keep",
+      "Note": "Composes the public ContactDenial evidence and closure."
+    },
+    {
+      "Id": "D402",
+      "Path": "tools/pipeline/domains/launch/contact_clock.lua",
+      "Disposition": "keep",
+      "Note": "Projects public ContactDenial process and clock observations."
+    },
+    {
+      "Id": "D403",
+      "Path": "tools/pipeline/domains/launch/contact_inputs.lua",
+      "Disposition": "keep",
+      "Note": "Projects the reviewed ContactDenial inputs."
+    },
+    {
+      "Id": "D404",
+      "Path": "tools/pipeline/domains/launch/contact_lifetimes.lua",
+      "Disposition": "keep",
+      "Note": "Joins original ContactDenial child lifetime observations."
+    },
+    {
+      "Id": "D405",
+      "Path": "tools/pipeline/domains/launch/control_receipts.lua",
+      "Disposition": "keep",
+      "Note": "Projects public Full control timing and receipts."
+    },
+    {
+      "Id": "D406",
+      "Path": "tools/pipeline/domains/launch/full_observations.lua",
+      "Disposition": "keep",
+      "Note": "Joins original Full observations and crash-prefix evidence."
+    },
+    {
+      "Id": "D407",
+      "Path": "tools/pipeline/domains/launch/live_roles.lua",
+      "Disposition": "keep",
+      "Note": "Tracks this active source under the existing movement and workspace consumer terms."
+    },
+    {
+      "Id": "D408",
+      "Path": "tools/pipeline/domains/launch/native/src/contact_clock.rs",
+      "Disposition": "keep",
+      "Note": "Records the selected Windows contact clock observations."
+    },
+    {
+      "Id": "D409",
+      "Path": "tools/pipeline/domains/launch/native/src/lifecycle.rs",
+      "Disposition": "keep",
+      "Note": "Tracks this active source under the existing movement and workspace consumer terms."
+    },
+    {
+      "Id": "D410",
+      "Path": "tools/pipeline/domains/launch/role_checks.lua",
+      "Disposition": "keep",
+      "Note": "Tracks this active source under the existing movement and workspace consumer terms."
+    },
+    {
+      "Id": "D411",
+      "Path": "tools/pipeline/domains/launch/role_order.lua",
+      "Disposition": "keep",
+      "Note": "Tracks this active source under the existing movement and workspace consumer terms."
+    },
+    {
+      "Id": "D412",
+      "Path": "tools/pipeline/domains/launch/session.lua",
+      "Disposition": "keep",
+      "Note": "Tracks this active source under the existing movement and workspace consumer terms."
+    },
+    {
+      "Id": "D413",
+      "Path": "tools/pipeline/domains/launch/trial_session.lua",
+      "Disposition": "keep",
+      "Note": "Tracks this active source under the existing movement and workspace consumer terms."
+    },
+    {
+      "Id": "D414",
+      "Path": "tools/pipeline/domains/launch/worker_lifetimes.lua",
+      "Disposition": "keep",
+      "Note": "Reads the retained owned-worker lifetime observations."
+    },
+    {
+      "Id": "D415",
+      "Path": "tools/pipeline/domains/launch/workspace.lua",
+      "Disposition": "keep",
+      "Note": "Tracks this active source under the existing movement and workspace consumer terms."
+    },
+    {
+      "Id": "D416",
+      "Path": "tools/pipeline/domains/rendering/native/src/frames/collection.rs",
+      "Disposition": "keep",
+      "Note": "Tracks this active source under the existing movement and workspace consumer terms."
+    },
+    {
+      "Id": "D417",
+      "Path": "tools/tests/suites/README.md",
+      "Disposition": "keep",
+      "Note": "Documents active movement or portable fixture inputs."
+    },
+    {
+      "Id": "D418",
+      "Path": "tools/pipeline/core/rust_inventory.lua",
+      "Disposition": "keep",
+      "Note": "Lists the exact Rust test inventory without running the selected coordinator."
+    },
+    {
+      "Id": "D419",
+      "Path": "tools/pipeline/domains/backlog/rust_source.lua",
+      "Disposition": "keep",
+      "Note": "Checks registration against the original compiled Rust test item."
+    },
+    {
+      "Id": "D420",
+      "Path": "tools/pipeline/domains/launch/trial_rust_sources.lua",
+      "Disposition": "keep",
+      "Note": "Binds the selected trial declarations to their original Rust modules."
+    },
+    {
+      "Id": "D421",
+      "Path": "game/runtime/supervisor/lifetime.rs",
+      "Disposition": "keep",
+      "Note": "Records public observations of the native supervisor's owned worker lifetime."
+    },
+    {
+      "Id": "D422",
+      "Path": "tools/pipeline/domains/launch/contact_closure.lua",
+      "Disposition": "keep",
+      "Note": "Joins the public ContactDenial closure evidence."
+    },
+    {
+      "Id": "D423",
+      "Path": "tools/pipeline/domains/gameplay/contact/normalize.lua",
+      "Disposition": "keep",
+      "Note": "Reads the closed public ContactDenial movement evidence."
+    },
+    {
+      "Id": "D424",
+      "Path": "game/server/authority/contact_denial_policy.rs",
+      "Disposition": "keep",
+      "Note": "Tracks this active source under the existing movement and workspace consumer terms."
     }
   ],
   "Excluded": [

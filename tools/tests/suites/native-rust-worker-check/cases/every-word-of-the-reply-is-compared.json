@@ -1,7 +1,6 @@
 {
   "id": "every-word-of-the-reply-is-compared",
   "filter": "check::cases::tests::every_word_of_the_reply_is_compared",
-  "source": "game/runtime/addon-worker/src/check/cases.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-worker/src/check/cases/cases/every_word_of_the_reply_is_compared.rs",
   "windows_only": false
 }

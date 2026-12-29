@@ -6,10 +6,10 @@ end
 
 local profiles = {
     client={features={"client"}},
-    ["client-inline"]={features={"client"},inline=true},
-    ["worker-check"]={package="wreckshop-worker",name="wreckshop-worker",features={},inline=true,
+    ["client-inline"]={features={"client"}},
+    ["worker-check"]={package="wreckshop-worker",name="wreckshop-worker",features={},
         source="game/runtime/addon-worker/src/main.rs",short="src/main.rs",total=81},
-    ["worker-cli"]={package="wreckshop-worker",name="cli",kind="test",features={},inline=true,
+    ["worker-cli"]={package="wreckshop-worker",name="cli",kind="test",features={},
         source="game/runtime/addon-worker/tests/cli.rs",short="tests/cli.rs",total=1},
     server={features={"server"}},
     ["trial-client"]={features={"client","gameplay-trial"}},
@@ -22,21 +22,9 @@ local profiles = {
         source="game/shared/world/tests/world.rs",short="tests/world.rs",total=21}
 }
 
--- Existing product modules stay intact under their source reservations. A
--- declarative case owns only a pinned filter, runner target and source path.
-local function inline_declaration(ctx,row)
-    local file = path.join(ctx.root,row.source)
-    local name = row.filter:match("([%w_]+)$")
-    assert(os.isfile(file) and not os.islink(file),"Missing or linked native source " .. row.source)
-    local signature = "#%[test%]%s+fn%s+" .. name .. "%s*%(%s*%)%s*"
-    if row.group == "lifecycle" then signature = signature .. "%->%s*io::Result<%(%)>%s*" end
-    local text = io.readfile(file)
-    local _,finish = text:find(signature .. "{")
-    assert(finish and not text:find(signature .. "{",finish+1),
-           "Missing or repeated native test " .. row.filter .. " [" .. row.source .. "]")
-end
-
-local function inline_inventory(ctx,common,profile)
+-- The compatibility suite names are stable across physical case moves.
+-- Cross-check their selector sets against the original target inventories.
+local function supplemental_inventory(ctx,common,profile)
     local reference = common.read_json(path.join(ctx.root,"tools/tests/expected.json"))
     local all = reference.UnitTests
     local filters = {}
@@ -81,24 +69,6 @@ local function inline_inventory(ctx,common,profile)
         return filters,{path=relative,digest=before}
     end
     return filters
-end
-
-local function check_source(ctx, spec)
-    local name = spec.filter:match("([%w_]+)$")
-    local owner, suffix = spec.source:match("^(game.-)/cases/(.+)$")
-    local stem = suffix and suffix:match("^([%w_]+)/") or "mod"
-    assert(name and owner and spec.id == name:gsub("_","-") and
-           (suffix == name .. ".rs" or suffix == stem .. "/" .. name .. ".rs"), "Wrong native source name")
-    local file = path.join(ctx.root,spec.source)
-    local parent = path.join(ctx.root,owner,stem .. ".rs")
-    assert(os.isfile(file) and not os.islink(file) and os.isfile(parent) and not os.islink(parent),
-           "Missing or linked Rust case " .. spec.source)
-    local body, coordinator = io.readfile(file),io.readfile(parent)
-    local include = 'include!%(%s*"cases/' .. suffix:gsub("%.","%%.") .. '"%s*%)'
-    local decl = "fn%s+" .. name .. "%s*%(%s*%)%s*{"
-    assert(coordinator:find(include) and (body:find("#%[test%]%s+" .. decl)
-        or (body:match("^%s*{") and coordinator:find(decl .. "%s*" .. include))),
-        "Missing selector or included body " .. spec.filter .. " in " .. spec.source)
 end
 
 local function artifact(ctx, common, config, output, triple, stdout, stderr, records)
@@ -184,9 +154,8 @@ function run_batch(ctx, records, profile, sibling)
     local spec = assert(profiles[profile],"Unknown native role")
     assert(#records > 0,"Empty native test selection")
     common.host(ctx)
-    local server
     if profile == "server" then
-        server = import("server_contract",{rootdir=path.join(ctx.root,"tools/pipeline/domains/backlog"),anonymous=true})
+        local server = import("server_contract",{rootdir=path.join(ctx.root,"tools/pipeline/domains/backlog"),anonymous=true})
         server.selected(ctx,common,records)
     end
     if not common.backend(ctx).capabilities().windows_diagnostics then
@@ -212,21 +181,18 @@ function run_batch(ctx, records, profile, sibling)
         flags = table.join(flags,{"--no-default-features","--features",table.concat(spec.features,",")})
     end
     flags = table.join(flags,{"--","--exact","--test-threads=1"})
+    local sources = import("rust_source",{rootdir=path.join(ctx.root,"tools/pipeline/domains/backlog"),anonymous=true})
     local refs, ids, selected = {}, {}, {}
     for _, row in ipairs(records) do
         local label = ctx.name .. "/" .. row.id .. " [" .. row.source .. "]"
         assert(not ctx.cancelled() and not ids[row.id],label .. " cancelled or duplicate")
-        if row.source_hold then
-            assert(server or spec.inline,"Unexpected inline Rust source " .. label)
-            inline_declaration(ctx,row)
-        else
-            check_source(ctx,row)
-        end
+        local parent = sources.check(ctx,row,profile)
         ids[row.id] = true
         table.insert(refs,label)
         table.insert(flags,row.filter)
         selected[#selected+1] = {id=row.id, file=row.file, filter=row.filter, source=row.source,
-                                 source_hold=row.source_hold, group=row.group, windows_only=row.windows_only,
+                                 declaration=parent, declaration_sha256=common.sha256(path.join(ctx.root,parent)),
+                                 group=row.group, windows_only=row.windows_only,
                                  sha256=common.sha256(path.join(ctx.root,row.source))}
     end
     local paths = {"Cargo.toml","Cargo.lock",".cargo","game","addons","experiences","tools/pipeline/core",
@@ -278,37 +244,39 @@ function run(ctx,profile,count,binding,extension)
     local manifest = common.read_json(path.join(ctx.suite_dir,"suite.json"))
     assert(manifest.schema == 1 and manifest.name == ctx.name and manifest.coordinator == "run.lua" and
            #manifest.cases == count and #ctx.cases == (ctx.scope == "suite" and count or 1),"Native case count differs")
-    local expected, pins, selected = {}, {}, {}
-    local inline,sibling = inline_inventory(ctx,common,profile)
+    local expected, pins, selected, physical = {}, {}, {}, {}
+    local required,sibling = supplemental_inventory(ctx,common,profile)
+    local sources = import("rust_source",{rootdir=path.join(ctx.root,"tools/pipeline/domains/backlog"),anonymous=true})
     for _, entry in ipairs(manifest.cases) do
         local where = ctx.name .. "/" .. entry.id .. " [" .. entry.file .. "]"
         assert(not ctx.cancelled() and not expected[entry.id] and entry.file == "cases/" .. entry.id .. ".json",where)
         local row = common.read_json(path.join(ctx.suite_dir,entry.file))
-        assert(row.id == entry.id and type(row.filter)=="string" and type(row.source)=="string",where)
+        assert(row.id == entry.id and type(row.filter)=="string" and type(row.source)=="string" and
+               not physical[row.source] and entry.native_source == sources.parent(row.source),where)
+        physical[row.source] = true
         for key in pairs(row) do
             assert(key == "id" or key == "filter" or key == "source" or
-                   (inline and (key == "source_hold" or key == "windows_only")),where)
+                   (required and key == "windows_only"),where)
         end
         row.file,expected[entry.id] = entry.file,row
         local pin = row.id .. "=" .. row.filter .. "=" .. row.source
-        if inline then
-            assert(inline[row.filter] and type(row.windows_only) == "boolean" and
-                   (row.source_hold == "reserved-writer" or row.source_hold == "daybreak" or
-                    (profile == "client-inline" and row.source_hold == nil)) and
+        if required then
+            assert(required[row.filter] and type(row.windows_only) == "boolean" and
                    row.id == row.filter:match("([%w_]+)$"):gsub("_","-"),where .. " invalid declaration")
-            inline[row.filter] = nil
-            pin = pin .. "=" .. (row.source_hold or "split") .. "=" .. tostring(row.windows_only)
+            required[row.filter] = nil
+            pin = pin .. "=split=" .. tostring(row.windows_only)
         end
         pins[#pins+1] = pin
     end
-    assert(not inline or table.empty(inline),ctx.name .. " omitted a frozen declaration")
+    assert(not required or table.empty(required),ctx.name .. " omitted a frozen declaration")
     local original = count - (extension and extension.count or 0)
     assert(original > 0 and common.digest(table.concat(pins,"\n",1,original)) == binding and
            (not extension or common.digest(table.concat(pins,"\n",original+1,count)) == extension.digest),
            ctx.name .. " ordered Rust selectors or sources changed")
     for i, entry in ipairs(ctx.cases) do
         local row = expected[entry.id]
-        assert(row and row.file == entry.file and (ctx.scope == "case" or manifest.cases[i].id == row.id),
+        assert(row and row.file == entry.file and entry.native_source == sources.parent(row.source) and
+               (ctx.scope == "case" or manifest.cases[i].id == row.id),
                ctx.name .. "/" .. entry.id .. " displaced or repeated")
         selected[i], expected[entry.id] = row,nil
     end

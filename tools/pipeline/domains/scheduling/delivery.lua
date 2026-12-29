@@ -174,7 +174,7 @@ local function target(api, delivery, members, owner)
         and text(entry.BeforeTurn) and text(entry.Thread) and entry.Thread == members[owner]
 end
 
--- Filter only the offers. The accountable integrator, actual claims, paths,
+-- Filter only the offers. The coordinating parent, actual claims, paths,
 -- prerequisite checks and net allocation budget still use the full review.
 function eligible(api, review, members, ready, handoff, excluded, deferred)
     local result = {}
@@ -234,10 +234,20 @@ function prepare(api, review, plan, ready, handoff)
             if handoff.Ledger[key] then raise("Duplicate delivery attempt for %s", id) end
             handoff.Ledger[key] = {Work=work, Events=api.array()}
             handoff.Status[key] = "READY"
-            table.insert(envelope.Slices, {Attempt=key, Work=api.clone(work)})
+            table.insert(envelope.Slices, {Attempt=key, Work=api.clone(work),
+                IntegrationOwner=#work.WritePaths > 0 and work.Owner or false})
+            -- Derive integration responsibility from the actual allocation.
+            -- Parent coordinates the combined result, never inherits file rights.
+            local integration = "read-only; report findings to " .. work.Parent
+            if #work.WritePaths > 0 then
+                integration = "Integration owner: " .. work.Owner ..
+                    ". Land the change on the reserved paths and verify the installed source." ..
+                    " A patch alone is incomplete. Report any conflicting writer and release trigger." ..
+                    " Coordinate the combined result with " .. work.Parent
+            end
             table.insert(lines, table.concat({
                 helper and "Helper" or "Primary", id, work.Assignment, work.Objective,
-                "integrate with " .. work.Parent, "inputs " .. work.InputPin,
+                integration, "inputs " .. work.InputPin,
                 "writes " .. (#work.WritePaths == 0 and "none" or table.concat(work.WritePaths, ", ")),
                 "requires " .. (#work.Requires == 0 and "none" or table.concat(work.Requires, ", ")),
                 "review " .. work.Reviewer, "stop " .. work.Stop, "record " .. work.Record, "attempt " .. key

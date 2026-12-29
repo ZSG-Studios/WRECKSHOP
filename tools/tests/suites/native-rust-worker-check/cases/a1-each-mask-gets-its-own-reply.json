@@ -1,7 +1,6 @@
 {
   "id": "a1-each-mask-gets-its-own-reply",
   "filter": "check::cases::tests::a1_each_mask_gets_its_own_reply",
-  "source": "game/runtime/addon-worker/src/check/cases.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-worker/src/check/cases/cases/a1_each_mask_gets_its_own_reply.rs",
   "windows_only": false
 }

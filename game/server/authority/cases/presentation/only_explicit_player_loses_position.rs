@@ -1,4 +1,5 @@
-{
+#[test]
+fn only_explicit_player_loses_position() {
     let view = ViewerPresentation::new(WITHHELD, ViewMode::PositionHidden);
     let canonical = ConfirmedState {
         tick: 5050,

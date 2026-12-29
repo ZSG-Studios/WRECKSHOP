@@ -1,4 +1,4 @@
--- The 40 extracted Rust cases and 83 inline declarations are independent pins.
+-- The 40 original and 83 supplemental selectors are pinned independently.
 -- Group selectors and individual requests share the same server-only harness.
 function run(ctx)
     local domain = path.join(ctx.root,"tools/pipeline/domains/backlog")
@@ -11,12 +11,14 @@ function run(ctx)
     for key,value in pairs(ctx.inputs) do
         assert(tools.option(key,value,ctx),"Invalid native server input " .. tostring(key))
     end
+    local sources = import("rust_source",{rootdir=domain,anonymous=true})
     local rows = {}
     for i,entry in ipairs(ctx.cases) do
         assert(not ctx.cancelled() and entry.id:match("^[a-z0-9%-]+$") and entry.file == "cases/" .. entry.id .. ".json",
                ctx.name .. "/" .. entry.id .. " cancelled or misplaced")
         local row = tools.read_json(path.join(ctx.suite_dir,entry.file))
-        assert(row.id == entry.id,ctx.name .. "/" .. entry.id .. " wrong filter source")
+        assert(row.id == entry.id and entry.native_source == sources.parent(row.source),
+               ctx.name .. "/" .. entry.id .. " wrong filter source")
         row.file,rows[i] = entry.file,row
     end
     return {suite=ctx.name,scope=ctx.scope,result="pass",cases=rust.run_batch(ctx,rows,"server")}

@@ -1,7 +1,6 @@
 {
   "id": "n2-a-reply-that-claims-every-action-fails-for-seven-masks",
   "filter": "check::cases::tests::n2_a_reply_that_claims_every_action_fails_for_seven_masks",
-  "source": "game/runtime/addon-worker/src/check/cases.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-worker/src/check/cases/cases/n2_a_reply_that_claims_every_action_fails_for_seven_masks.rs",
   "windows_only": false
 }

@@ -1,7 +1,6 @@
 {
   "id": "invalid-frames",
   "filter": "bindings::live::tests::invalid_frames",
-  "source": "game/runtime/bindings/live/tests.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/bindings/live/cases/tests/wreckshop-worker/invalid_frames.rs",
   "windows_only": false
 }

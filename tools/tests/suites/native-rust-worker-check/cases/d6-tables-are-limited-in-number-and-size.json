@@ -1,7 +1,6 @@
 {
   "id": "d6-tables-are-limited-in-number-and-size",
   "filter": "check::faults::d6_tables_are_limited_in_number_and_size",
-  "source": "game/runtime/addon-worker/src/check/faults.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-worker/src/check/cases/faults/d6_tables_are_limited_in_number_and_size.rs",
   "windows_only": false
 }

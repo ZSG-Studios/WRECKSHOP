@@ -55,7 +55,7 @@ function retirement(name,plan,records,sample,obs)
 end
 function open(ctx,input,core,obs,records,phases,run,host,label,io_owner)
     local plan,request,request_sha,result
-    local obj={}
+    local obj={files={},application_files={}}
     function obj.bind(p) assert(not plan and p.D29Exercise==input.d29.Case,"original Full plan differs");plan=p end
     function obj.submit()
         assert(plan and input.d29.Case=="FullDisplay" and not request and phases["b-first-join"],"Full request not in original B phase")
@@ -78,6 +78,8 @@ function open(ctx,input,core,obs,records,phases,run,host,label,io_owner)
         local file=path.join(ctx.work_dir,"full-request-source.json");obs.data.write(file,request)
         local raw=io.readfile(file,{encoding="binary"});assert(#raw<=4096,"original Full request oversized")
         request_sha=obs.digest(raw);assert(io_owner.submit(raw));obj.request=request;obj.requestSha256=request_sha;obj.source_file=file
+        assert(hash.sha256(file):upper()==request_sha,"original submitted Full request bytes changed")
+        obj.files[file]=request_sha;obj.application_files[file]=request_sha
         return true
     end
     function obj.read_closed(rows)
@@ -96,7 +98,13 @@ function open(ctx,input,core,obs,records,phases,run,host,label,io_owner)
             event.sequence>request.admission.sequence and event.sequence>request.anchor_source.sequence and
             event.tick>=request.admission.tick and event.tick<request.expected.trigger_ticks[1],
             "Full native return is not its original same-source retained event")
-        obs.data.write(path.join(ctx.work_dir,"full-native-return.json"),result)
+        local result_file=path.join(ctx.work_dir,"full-native-return.json")
+        obs.data.write(result_file,result)
+        -- Pins originate at this actual producer publication, not at later decode.
+        local result_sha=obs.digest(io.readfile(result_file,{encoding="binary"}))
+        assert(hash.sha256(result_file):upper()==result_sha,"original Full return publication changed")
+        obj.resultSha256=result_sha;obj.result_file=result_file
+        obj.files[result_file]=result_sha;obj.application_files[result_file]=result_sha
         assert(result.outcome and result.outcome.kind=="Ok" and result.outcome.reason==nil and event.result=="accepted" and event.reason==nil and
             equal(result.outcome.accepted,request.expected) and obs.decimal(event.viewer)==obs.decimal(request.expected.viewer_b) and
             obs.decimal(event.bPeer)==obs.decimal(request.admission.peer) and obs.decimal(event.bEpoch)==obs.decimal(request.admission.epoch) and

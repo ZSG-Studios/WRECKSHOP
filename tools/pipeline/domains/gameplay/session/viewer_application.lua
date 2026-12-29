@@ -50,7 +50,7 @@ end
 
 -- The closing owner supplies the original lossless journal and run directory.
 -- An independent reviewer still has to pin and compare the published envelope.
-function retained(state,request_sha)
+function retained(state,request_sha,result_sha)
     assert(state.plan.D29Exercise=="FullDisplay" and state.plan.Mode=="Full" and src.pin(request_sha),
         "missing portable display application input")
     local function read(name,pin)
@@ -63,7 +63,7 @@ function retained(state,request_sha)
         return state.data.decode(raw,name),sha
     end
     local wire,source=read("full-request-source.json",request_sha)
-    local result=read("full-native-return.json")
+    local result=read("full-native-return.json",result_sha)
     local row=assert(state.journal.rows[result.sequence],"no corresponding display journal event")
     return project(wire,source,result,state.journal.header,row)
 end

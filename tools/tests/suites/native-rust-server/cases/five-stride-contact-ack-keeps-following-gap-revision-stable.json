@@ -1,8 +1,7 @@
 {
   "id": "five-stride-contact-ack-keeps-following-gap-revision-stable",
   "filter": "server::authority::tests::five_stride_contact_ack_keeps_following_gap_revision_stable",
-  "source": "game/server/authority/tests.rs",
+  "source": "game/server/authority/cases/tests/five_stride_contact_ack_keeps_following_gap_revision_stable.rs",
   "group": "applied-input",
-  "source_hold": "daybreak",
   "windows_only": false
 }

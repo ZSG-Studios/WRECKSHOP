@@ -1,7 +1,6 @@
 {
   "id": "selected-success-digest-is-consumed-source",
   "filter": "client::play::input::load_witness_tests::selected_success_digest_is_consumed_source",
-  "source": "game/client/play/input.rs",
-  "source_hold": "reserved-writer",
+  "source": "game/client/play/cases/input/selected_success_digest_is_consumed_source.rs",
   "windows_only": true
 }

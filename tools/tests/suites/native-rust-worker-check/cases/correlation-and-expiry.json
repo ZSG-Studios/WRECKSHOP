@@ -1,7 +1,6 @@
 {
   "id": "correlation-and-expiry",
   "filter": "bindings::live::tests::correlation_and_expiry",
-  "source": "game/runtime/bindings/live/tests.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/bindings/live/cases/tests/wreckshop-worker/correlation_and_expiry.rs",
   "windows_only": false
 }

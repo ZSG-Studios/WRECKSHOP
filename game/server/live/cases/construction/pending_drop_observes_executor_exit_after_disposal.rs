@@ -1,4 +1,5 @@
-{
+#[test]
+fn pending_drop_observes_executor_exit_after_disposal() {
     let (entered, observed) = mpsc::channel();
     let (release, gate) = mpsc::channel();
     let (disposing, disposal) = mpsc::channel();

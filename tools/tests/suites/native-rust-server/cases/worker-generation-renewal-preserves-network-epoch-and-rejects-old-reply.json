@@ -1,8 +1,7 @@
 {
   "id": "worker-generation-renewal-preserves-network-epoch-and-rejects-old-reply",
   "filter": "server::authority::tests::worker_generation_renewal_preserves_network_epoch_and_rejects_old_reply",
-  "source": "game/server/authority/tests.rs",
+  "source": "game/server/authority/cases/tests/worker_generation_renewal_preserves_network_epoch_and_rejects_old_reply.rs",
   "group": "applied-input",
-  "source_hold": "daybreak",
   "windows_only": false
 }

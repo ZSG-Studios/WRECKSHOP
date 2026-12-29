@@ -18,14 +18,97 @@ local parts = {
     ["applied-input"] = {"ServerAuthorityUnitTests"}
 }
 
+-- Preserve the existing declaration rules after expanding each individual test.
+local function case_source(ctx, file, source, role)
+    local parent = assert(file:match("^(.*)/[^/]+$"))
+    local lines, included, previous = {}, {}, ""
+    for line in (source .. "\n"):gmatch("([^\n]*)\n") do
+        local indent, relative = line:match('^([ \t]*)include!%("([^"]+)"%);[ \t]*$')
+        if relative and relative:sub(1, 6) == "cases/" then
+            assert(relative:match("^cases/[%w_/%-]+%.rs$") and not relative:find("//", 1, true),
+                "Invalid Rust case path in " .. file)
+            assert(not included[relative], "Repeated Rust case path in " .. file .. ": " .. relative)
+            included[relative] = true
+            local body = ctx.layout.source(ctx, parent .. "/" .. relative)
+            local selected = true
+            if file == "game/runtime/launch/contact_denial_startup.rs" then
+                local server = relative:match("^cases/contact_denial_startup/server%-") ~= nil
+                local expected_role = server and "server" or "client"
+                local gate = server and '#[cfg(all(feature = "server", not(feature = "client")))]'
+                    or '#[cfg(any(feature = "client", not(feature = "server")))]'
+                local name = assert(body:match("#%[test%]%s+fn%s+(contact_denial_[%w_]+)%s*%("),
+                                    "Expected a ContactDenial test in " .. relative)
+                local prefix = "cases/contact_denial_startup/" .. (server and "server-" or "")
+                assert(relative == prefix .. name:gsub("_", "-") .. ".rs" and previous == indent .. gate,
+                       "Wrong ContactDenial role, name or gate for " .. relative)
+                selected = expected_role == role
+            elseif file == "game/server/live/timing.rs" and relative:match("^cases/timing/") then
+                local windows = indent .. '#[cfg(target_os = "windows")]'
+                local panic_case = "cases/timing/rejects_origin_without_a_committed_tick.rs"
+                if relative == "cases/timing/startup_probe_captures_zero_fence_and_first_solve.rs" then
+                    assert(not previous:match("^%s*#%[cfg"), "Portable timing case gained a platform gate")
+                else
+                    assert(relative == panic_case or
+                        relative == "cases/timing/real_hold_preserves_new_arrivals_and_both_solves.rs" or
+                        relative == "cases/timing/stalled_tick_recorder_preserves_committed_lane_and_solves.rs",
+                        "Unexpected first-fence timing case path " .. relative)
+                    assert(previous == windows, "Missing Windows timing gate for " .. relative)
+                end
+                if relative == panic_case then
+                    ctx.layout.contains(body, '#[test]\n#[should_panic(expected = "H11 requires a positive whole second")]', relative)
+                end
+            elseif role then
+                local expected_role = relative:match("^cases/wire/server/") and "server" or "client"
+                local expected_prefix = expected_role == "server" and "cases/wire/server/" or "cases/wire/"
+                assert(relative:match("^" .. expected_prefix .. "[%w_]+%.rs$") and
+                    previous == indent .. '#[cfg(feature = "' .. expected_role .. '")]',
+                    "Wrong role for shared wire source " .. relative)
+                selected = expected_role == role
+            end
+            if selected then
+                for body_line in (body .. "\n"):gmatch("([^\n]*)\n") do
+                    table.insert(lines, indent .. body_line)
+                end
+            end
+        else
+            table.insert(lines, line)
+        end
+        previous = line
+    end
+    return table.concat(lines, "\n")
+end
+
+local function check_roles(ctx, wire)
+    local l = ctx.layout
+    l.contains(wire, "#[cfg(test)]\nmod peer_wire_tests {", "shared portable peer wire")
+    l.contains(wire, "#[cfg(all(test, windows, debug_assertions))]\nmod script_load_wire_tests {",
+        "shared Windows script wire")
+    local peer = "game/client/play/mod.rs"
+    l.contains(l.source(ctx, peer), "#[cfg(all(windows, debug_assertions))]\nmod peer_observation;", peer)
+    local input = "game/client/play/input.rs"
+    l.contains(l.source(ctx, input), "#[cfg(all(test, windows, debug_assertions))]\nmod load_witness_tests {", input)
+    local startup = "game/runtime/launch/mod.rs"
+    l.contains(l.source(ctx, startup), "#[cfg(all(windows, debug_assertions))]\npub(crate) mod contact_denial_startup;", startup)
+end
+
 function check(ctx, row, work_dir)
     local rust = import("domains.verification.layout_rust", {rootdir = path.join(ctx.root, "tools/pipeline"), anonymous = true})
     rust.controls()
     local wanted, selected, prefixes = {}, {}, {}
     for _, spec in ipairs(rust.sources()) do
-        local cases, problem = rust.declarations(ctx.layout.source(ctx, spec.file), spec)
-        if not cases then raise("%s", problem) end
-        ctx.layout.same(ctx.inventory[spec.inventory], cases, spec.file)
+        local source = ctx.layout.source(ctx, spec.file)
+        local roles = {false}
+        if spec.file == "game/shared/diagnostics/wire.rs" then
+            check_roles(ctx, source)
+            roles = {"client", "server"}
+        elseif spec.file == "game/runtime/launch/contact_denial_startup.rs" then
+            roles = {"client", "server"}
+        end
+        for _, role in ipairs(roles) do
+            local cases, problem = rust.declarations(case_source(ctx, spec.file, source, role), spec)
+            if not cases then raise("%s", problem) end
+            ctx.layout.same(ctx.inventory[spec.inventory], cases, spec.file .. (role and " (" .. role .. ")" or ""))
+        end
         prefixes[spec.inventory] = spec.module .. "::"
         if spec.module:match("^server::") then
             table.insert(wanted, spec.inventory .. "=" .. spec.module)

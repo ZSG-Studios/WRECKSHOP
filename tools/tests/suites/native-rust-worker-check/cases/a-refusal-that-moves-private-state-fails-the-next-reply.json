@@ -1,7 +1,6 @@
 {
   "id": "a-refusal-that-moves-private-state-fails-the-next-reply",
   "filter": "check::cases::tests::a_refusal_that_moves_private_state_fails_the_next_reply",
-  "source": "game/runtime/addon-worker/src/check/cases.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-worker/src/check/cases/cases/a_refusal_that_moves_private_state_fails_the_next_reply.rs",
   "windows_only": false
 }

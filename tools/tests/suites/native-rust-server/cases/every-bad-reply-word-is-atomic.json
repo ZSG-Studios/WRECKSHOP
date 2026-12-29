@@ -1,8 +1,7 @@
 {
   "id": "every-bad-reply-word-is-atomic",
   "filter": "server::authority::tests::every_bad_reply_word_is_atomic",
-  "source": "game/server/authority/tests.rs",
+  "source": "game/server/authority/cases/tests/every_bad_reply_word_is_atomic.rs",
   "group": "applied-input",
-  "source_hold": "daybreak",
   "windows_only": false
 }

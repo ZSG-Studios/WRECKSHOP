@@ -1,7 +1,6 @@
 {
   "id": "b2-a-refusal-leaves-every-byte-unchanged",
   "filter": "check::cases::tests::b2_a_refusal_leaves_every_byte_unchanged",
-  "source": "game/runtime/addon-worker/src/check/cases.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-worker/src/check/cases/cases/b2_a_refusal_leaves_every_byte_unchanged.rs",
   "windows_only": false
 }

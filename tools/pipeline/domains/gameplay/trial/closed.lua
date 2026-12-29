@@ -2,7 +2,7 @@
 local function baseline(p,x,m,role)
     local h,who=p.common,x["Client"..role]
     local evidence=x.Launcher.Baselines[role]
-    local b,shown,index={},nil,{}
+    local b,shown,latest={},false,nil
     for line,text in ipairs(who.Lines) do
         if text:match("^client_observation ") then
             local v=h.view(text,h.identifier)
@@ -11,14 +11,15 @@ local function baseline(p,x,m,role)
                 b=v
                 b.line=line
             end
-            index[v.tick]=v.bodyId
+            latest=v
         elseif text:match("^client_view ") then
             local epoch,tick,body=text:match("^client_view phase=movement local_us=%d+ epoch=(%d+) tick=(%d+) body_id=(%d+)$")
-            assert(epoch and not shown and h.identifier(epoch)==who.Epoch,"invalid movement view "..role)
-            shown={tick=tonumber(tick),body=h.identifier(body)}
+            assert(epoch and not shown and h.identifier(epoch)==who.Epoch and
+                latest and latest.tick==tonumber(tick) and latest.bodyId==h.identifier(body),"invalid movement view "..role)
+            shown=true
         end
     end
-    assert(b.line and shown and index[shown.tick]==shown.body,"missing movement view or baseline "..role)
+    assert(b.line and shown,"missing movement view or baseline "..role)
     local log=x.OriginalLogs[role]
     assert(h.matches(evidence.Record,{role=role,attempt=1,identity=who.Process,log=log,baselineEpoch=who.Epoch})
         and h.matches(evidence.Header,{kind="capture",schemaVersion=1,role="client",runId=who.Run,
@@ -90,7 +91,7 @@ local function compare(p,docs)
         for _,role in ipairs({"A","B"}) do
             local who=x["Client"..role]
             for _,key in ipairs({"Player","Peer","Epoch","Process"}) do
-                assert(h.integer(who[key]),"invalid recipient "..role.." "..key)
+                assert(h.capture_id(who[key]),"invalid recipient "..role.." "..key)
             end
         end
         assert(p.data.is_object(r.Collected.CallbackLinks),"missing independent callback links")

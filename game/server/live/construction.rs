@@ -268,34 +268,16 @@ mod tests {
         })
     }
 
-    #[test]
-    fn single_slot_stays_pending_and_claims_once() {
-        include!("cases/construction/single_slot_stays_pending_and_claims_once.rs")
-    }
+    include!("cases/construction/single_slot_stays_pending_and_claims_once.rs");
 
-    #[test]
-    fn constructor_failure_is_delivered_once() {
-        include!("cases/construction/constructor_failure_is_delivered_once.rs")
-    }
+    include!("cases/construction/constructor_failure_is_delivered_once.rs");
 
-    #[test]
-    fn expiration_discards_late_value() {
-        include!("cases/construction/expiration_discards_late_value.rs")
-    }
+    include!("cases/construction/expiration_discards_late_value.rs");
 
-    #[test]
-    fn cancellation_of_published_value_disposes_once() {
-        include!("cases/construction/cancellation_of_published_value_disposes_once.rs")
-    }
+    include!("cases/construction/cancellation_of_published_value_disposes_once.rs");
 
-    #[test]
-    fn pending_drop_observes_executor_exit_after_disposal() {
-        include!("cases/construction/pending_drop_observes_executor_exit_after_disposal.rs")
-    }
+    include!("cases/construction/pending_drop_observes_executor_exit_after_disposal.rs");
 
     #[cfg(panic = "unwind")]
-    #[test]
-    fn disposer_panic_reports_aborted() {
-        include!("cases/construction/disposer_panic_reports_aborted.rs")
-    }
+    include!("cases/construction/disposer_panic_reports_aborted.rs");
 }

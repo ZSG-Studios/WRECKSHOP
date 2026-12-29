@@ -1,7 +1,6 @@
 {
   "id": "session-order",
   "filter": "runtime::bindings::live::tests::session_order",
-  "source": "game/runtime/bindings/live/tests.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/bindings/live/cases/tests/wreckshop/session_order.rs",
   "windows_only": false
 }

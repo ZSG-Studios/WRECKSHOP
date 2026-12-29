@@ -1,8 +1,7 @@
 {
   "id": "protocol-diagnostic-association-is-exact-and-once",
   "filter": "server::authority::protocol_diagnostics::tests::protocol_diagnostic_association_is_exact_and_once",
-  "source": "game/server/authority/protocol_diagnostics.rs",
+  "source": "game/server/authority/cases/protocol_diagnostics/protocol_diagnostic_association_is_exact_and_once.rs",
   "group": "protocol-diagnostics",
-  "source_hold": "daybreak",
   "windows_only": false
 }

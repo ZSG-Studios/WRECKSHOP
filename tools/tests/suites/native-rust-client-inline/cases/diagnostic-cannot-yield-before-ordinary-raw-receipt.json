@@ -1,7 +1,6 @@
 {
   "id": "diagnostic-cannot-yield-before-ordinary-raw-receipt",
   "filter": "client::rendering::screenshot::tests::diagnostic_cannot_yield_before_ordinary_raw_receipt",
-  "source": "game/client/rendering/screenshot.rs",
-  "source_hold": "reserved-writer",
+  "source": "game/client/rendering/cases/screenshot/diagnostic_cannot_yield_before_ordinary_raw_receipt.rs",
   "windows_only": false
 }

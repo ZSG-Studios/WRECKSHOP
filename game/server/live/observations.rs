@@ -1003,17 +1003,11 @@ mod trial_writer_tests {
     };
     use bevy::prelude::Entity;
 
-    #[test]
-    fn raw_arrival_serializes_the_actual_original_retry_and_wrong_direction() {
-        include!("cases/observations/raw_arrival_serializes_the_actual_original_retry_and_wrong_direction.rs")
-    }
+    include!("cases/observations/raw_arrival_serializes_the_actual_original_retry_and_wrong_direction.rs");
 }
 
 #[cfg(test)]
-#[test]
-fn full_display_settings_writer_uses_retained_values_after_request_shadow_changes() {
-    include!("cases/observations/full_display_settings_writer_uses_retained_values_after_request_shadow_changes.rs")
-}
+include!("cases/observations/full_display_settings_writer_uses_retained_values_after_request_shadow_changes.rs");
 
 fn row(writer: &mut impl Write, row: Sequenced) -> io::Result<()> {
     write!(writer, "{{\"sequence\":{}", row.sequence)?;

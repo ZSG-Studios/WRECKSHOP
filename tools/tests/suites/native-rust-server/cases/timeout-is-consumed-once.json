@@ -1,8 +1,7 @@
 {
   "id": "timeout-is-consumed-once",
   "filter": "server::authority::peer_timing::tests::timeout_is_consumed_once",
-  "source": "game/server/authority/peer_timing.rs",
+  "source": "game/server/authority/cases/peer_timing/timeout_is_consumed_once.rs",
   "group": "peer-timing",
-  "source_hold": "daybreak",
   "windows_only": false
 }

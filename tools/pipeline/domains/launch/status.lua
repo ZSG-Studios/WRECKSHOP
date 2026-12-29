@@ -18,8 +18,9 @@ end
 
 function native_failure(outer, inner, expected_refusal)
     if not integer(inner) then return "native status unavailable" end
-    if inner ~= 0 and not expected_refusal then return "exit " .. tostring(inner) end
-    if not integer(outer) or outer ~= (inner == 0 and 0 or 1) then return "supervisor status differs" end
+    local disagreement = (not integer(outer) or outer ~= (inner == 0 and 0 or 1)) and "supervisor status differs" or nil
+    if inner ~= 0 and not expected_refusal then return "exit " .. tostring(inner), disagreement end
+    return disagreement
 end
 
 function role_failure(message)
@@ -231,19 +232,27 @@ function cleanup_observation(preparation,release)
     if not table.empty(report) then return report end
 end
 
+function release_session(ctx,release)
+    -- The provider publishes its optional report during release.
+    if release() ~= true then return "session roles" end
+    local report = cleanup_observation(nil,ctx.daybreak_release_result)
+    if report and report.release ~= "complete" then return "session roles" end
+end
+
 function teardown(first, children, workers, release)
-    local observed = {}
+    local observed, children_closed = {}, true
     for index=#children,1,-1 do
         local child = children[index]
         local complete
         first, complete = cleanup(first, child.steps)
-        if complete then table.insert(observed, child.role) end
+        if complete then table.insert(observed, child.role) else children_closed = false end
     end
-    first = cleanup(first, workers)
+    local workers_closed
+    first, workers_closed = cleanup(first, workers)
     local ok, fault = pcall(release)
     if not ok then first = append(first,"Process or image finalization did not complete")
     elseif fault then first = append(first,"Reviewed image lease disposal failed for " .. fault) end
-    return {failure=first, cleaned=observed, released=ok and not fault}
+    return {failure=first, cleaned=observed, released=children_closed and workers_closed and ok and not fault}
 end
 
 function publish(first, manifest, write_manifest, write_receipt)

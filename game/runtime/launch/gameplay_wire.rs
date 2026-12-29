@@ -132,20 +132,83 @@ pub(super) fn receipt(record: Record) -> ReceiptRecord {
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn wrong_magic_reserved_status_and_zero_identity_refuse() {
-        let mut b = [0; 512];
-        assert!(decode(&b, false).is_err());
-        b[..8].copy_from_slice(b"WSGTSEL1");
-        assert!(decode(&b, false).is_err());
-        b[511] = 1;
-        assert!(decode(&b, false).is_err());
+
+    // Literal wire offsets keep the fixture independent of the production writer.
+    fn selection_bytes() -> [u8; SIZE] {
+        fn words(bytes: &mut [u8; SIZE], start: usize, values: &[u64]) {
+            for (index, value) in values.iter().enumerate() {
+                let offset = start + index * 8;
+                bytes[offset..offset + 8].copy_from_slice(&value.to_le_bytes());
+            }
+        }
+
+        let mut bytes = [0; 512];
+        bytes[..8].copy_from_slice(b"WSGTSEL1");
+        words(&mut bytes, 8, &[1, 3, 0]); // schema, project schema, Zero
+        words(&mut bytes, 32, &[1, 2, 3, 4]); // run, session, host, worker
+        for (index, digest) in bytes[64..256].chunks_exact_mut(32).enumerate() {
+            digest.fill((index + 1) as u8);
+        }
+        words(&mut bytes, 256, &[1]); // passive B
+        let source = [1, 2, 3, 4, 10, 5];
+        words(&mut bytes, 264, &source);
+        words(&mut bytes, 312, &[3000, 3812, 3869]); // anchor, segment, final
+        words(&mut bytes, 336, &source);
+        words(&mut bytes, 384, &[40, 80]); // retained row offset and length
+        bytes[400..432].fill(7);
+        words(&mut bytes, 432, &[2700, 0]); // minimum lead, selection status
+        bytes
     }
-    #[test]
-    fn native_integer_decoding_is_exact_above_json_float_range() {
-        let mut b = [0; 512];
-        let value = 9_007_199_254_740_993u64;
-        b[0..8].copy_from_slice(&value.to_le_bytes());
-        assert_eq!(u64_at(&b, &mut 0), value);
+
+    fn check_empty_records() {
+        let mut bytes = [0; 512];
+        let framing = Some("gameplay record framing differs");
+        assert_eq!(decode(&bytes, false).err().as_deref(), framing);
+        bytes[..8].copy_from_slice(b"WSGTSEL1");
+        assert_eq!(decode(&bytes, false).err().as_deref(), Some("zero gameplay identity"));
+        bytes[511] = 1;
+        assert_eq!(decode(&bytes, false).err().as_deref(), framing);
     }
+
+    fn reject_changed_byte(mut bytes: [u8; SIZE], offset: usize, value: u8, reason: &str) {
+        assert_ne!(bytes[offset], value);
+        bytes[offset] = value;
+        assert_eq!(decode(&bytes, false).err().as_deref(), Some(reason), "byte {offset}");
+    }
+
+    fn check_result_statuses(mut bytes: [u8; SIZE]) {
+        bytes[..8].copy_from_slice(b"WSGTRES1");
+        for status in 1_u64..=3 {
+            bytes[440..448].copy_from_slice(&status.to_le_bytes());
+            assert_eq!(decode(&bytes, true).unwrap().status, status);
+        }
+        for status in [0, 4, u64::MAX] {
+            bytes[440..448].copy_from_slice(&status.to_le_bytes());
+            assert_eq!(
+                decode(&bytes, true).err().as_deref(),
+                Some("gameplay result status differs"),
+                "result status {status}"
+            );
+        }
+    }
+
+    fn decode_integer(value: u64) -> u64 {
+        let mut bytes = [0; 512];
+        bytes[0..8].copy_from_slice(&value.to_le_bytes());
+        u64_at(&bytes, &mut 0)
+    }
+
+    #[cfg(all(feature = "client", not(feature = "test-incompatible-client")))]
+    include!("cases/gameplay_wire/client-wrong-magic-reserved-status-and-zero-identity-refuse.rs");
+    #[cfg(feature = "server")]
+    include!("cases/gameplay_wire/server-wrong-magic-reserved-status-and-zero-identity-refuse.rs");
+    #[cfg(feature = "test-incompatible-client")]
+    include!("cases/gameplay_wire/incompatible-client-wrong-magic-reserved-status-and-zero-identity-refuse.rs");
+
+    #[cfg(all(feature = "client", not(feature = "test-incompatible-client")))]
+    include!("cases/gameplay_wire/client-native-integer-decoding-is-exact-above-json-float-range.rs");
+    #[cfg(feature = "server")]
+    include!("cases/gameplay_wire/server-native-integer-decoding-is-exact-above-json-float-range.rs");
+    #[cfg(feature = "test-incompatible-client")]
+    include!("cases/gameplay_wire/incompatible-client-native-integer-decoding-is-exact-above-json-float-range.rs");
 }

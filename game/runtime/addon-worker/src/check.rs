@@ -142,102 +142,17 @@ mod tests {
 
     const DECLINED: &str = "V1: valid request declined";
 
-    #[test]
-    fn the_command_runs_the_cases_for_a_direct_guest() {
-        let test = "direct";
-        assert_eq!(command(test, "direct", CORRECT), None);
-        assert_eq!(
-            command(test, "direct", &declining(CORRECT)).as_deref(),
-            Some(DECLINED)
-        );
-    }
+    include!("cases/check/the_command_runs_the_cases_for_a_direct_guest.rs");
 
-    #[test]
-    fn the_command_runs_the_cases_for_a_script_guest() {
-        let test = "script";
-        let guest = with_exports(SCRIPT);
-        assert_eq!(command(test, "luau", &guest), None);
-        assert_eq!(
-            command(test, "luau", &declining(&guest)).as_deref(),
-            Some(DECLINED)
-        );
-    }
+    include!("cases/check/the_command_runs_the_cases_for_a_script_guest.rs");
 
-    #[test]
-    fn the_command_checks_the_managed_counters() {
-        let test = "managed";
-        // 51 ticks are the 16 accepted requests and the 35 recoveries.
-        let correct = managed(51, 1, 0xffff);
-        assert_eq!(command(test, "dotnet", &correct), None);
-        assert_eq!(
-            command(test, "dotnet", &declining(&correct)).as_deref(),
-            Some(DECLINED)
-        );
-        for (wat, reason) in [
-            (
-                managed(50, 1, 0xffff),
-                "wreck_managed_ticks: expected 0x33, got 0x32",
-            ),
-            (
-                managed(51, 0, 0xffff),
-                "wreck_managed_proof: expected 0x1, got 0x0",
-            ),
-            (
-                managed(51, 1, 0x7fff),
-                "wreck_managed_features: expected 0xffff, got 0x7fff",
-            ),
-        ] {
-            assert_eq!(command(test, "dotnet", &wat).as_deref(), Some(reason));
-        }
-    }
+    include!("cases/check/the_command_checks_the_managed_counters.rs");
 
-    /// Every required export is present, so only the extra one can refuse it.
-    #[test]
-    fn refuses_an_extra_export() {
-        let runtime = Runtime::new().unwrap();
-        let extra = with_exports(r#"(func (export "other_buffer"))"#);
-        match refusal(&runtime, &extra, Profile::Direct) {
-            Some(OpenError::Admission(AdmissionError::Exports {
-                missing,
-                unexpected,
-            })) => {
-                assert!(missing.is_empty());
-                assert_eq!(unexpected, ["other_buffer"]);
-            }
-            other => panic!("expected the extra export to be refused, got {other:?}"),
-        }
-    }
+    include!("cases/check/refuses_an_extra_export.rs");
 
-    #[test]
-    fn direct_guests_cannot_import_host_functions() {
-        let runtime = Runtime::new().unwrap();
-        let wat = r#"(module
-            (import "wasi_snapshot_preview1" "fd_close" (func (param i32) (result i32))))"#;
-        assert_eq!(
-            refusal(&runtime, wat, Profile::Direct),
-            Some(OpenError::Admission(AdmissionError::Import(
-                "wasi_snapshot_preview1.fd_close".to_owned()
-            )))
-        );
-        assert!(imports_admitted(refusal(&runtime, wat, Profile::Luau)));
-    }
+    include!("cases/check/direct_guests_cannot_import_host_functions.rs");
 
-    #[test]
-    fn runtime_imports_are_limited_to_the_selected_profile() {
-        let runtime = Runtime::new().unwrap();
-        let wat = r#"(module
-            (import "wasi_snapshot_preview1" "environ_get" (func (param i32 i32) (result i32))))"#;
-        assert!(imports_refused(
-            refusal(&runtime, wat, Profile::Luau),
-            "environ_get"
-        ));
-        assert!(imports_admitted(refusal(&runtime, wat, Profile::Dotnet)));
-        let other = r#"(module (import "env" "other" (func)))"#;
-        assert!(imports_refused(
-            refusal(&runtime, other, Profile::Dotnet),
-            "other"
-        ));
-    }
+    include!("cases/check/runtime_imports_are_limited_to_the_selected_profile.rs");
 
     /// A direct guest with these memory limits and export names.
     fn named(memory: &str, [buffer, exchange]: [&str; 2]) -> String {
@@ -251,77 +166,11 @@ mod tests {
 
     const NAMES: [&str; 2] = ["wreck_buffer", "wreck_exchange"];
 
-    #[test]
-    fn refuses_a_guest_with_other_export_names() {
-        let runtime = Runtime::new().unwrap();
-        let refused = |memory, names| refusal(&runtime, &named(memory, names), Profile::Direct);
-        assert_eq!(refused("1 1", NAMES), None);
-        // The name comes first, so an old guest with more memory reports it too.
-        for (memory, names, absent) in [
-            ("1 1", ["old_buffer", "old_exchange"], "wreck_buffer"),
-            ("1 1", ["wreck_buffer", "old_exchange"], "wreck_exchange"),
-            ("17", ["old_buffer", "old_exchange"], "wreck_buffer"),
-        ] {
-            let refusal = refused(memory, names);
-            assert!(
-                matches!(
-                    &refusal,
-                    Some(OpenError::Admission(AdmissionError::Exports { missing, .. }))
-                        if missing.iter().any(|name| name == absent)
-                ),
-                "expected {absent} to be missing, got {refusal:?}"
-            );
-        }
-    }
+    include!("cases/check/refuses_a_guest_with_other_export_names.rs");
 
-    #[test]
-    fn direct_guests_declare_exactly_one_page() {
-        let runtime = Runtime::new().unwrap();
-        for memory in ["0 1", "1", "1 2", "2 2", "17"] {
-            let refusal = refusal(&runtime, &named(memory, NAMES), Profile::Direct);
-            assert!(
-                matches!(
-                    refusal,
-                    Some(OpenError::Admission(AdmissionError::Memory { .. }))
-                ),
-                "{memory}: {refusal:?}"
-            );
-        }
-    }
+    include!("cases/check/direct_guests_declare_exactly_one_page.rs");
 
-    #[test]
-    fn rejects_excess_memory_and_incomplete_exchange_buffers() {
-        let runtime = Runtime::new().unwrap();
-        let large = direct("", r#"(memory (export "memory") 65 65)"#, DIRECT_FUNCTIONS);
-        assert_eq!(
-            refusal(&runtime, &large, Profile::Direct),
-            Some(OpenError::Admission(AdmissionError::Memory {
-                minimum: 65,
-                maximum: Some(65)
-            }))
-        );
-        let buffer_at = |offset: u32| {
-            let functions = format!(
-                r#"(func (export "wreck_buffer") (result i32) i32.const {offset})
-                (func (export "wreck_exchange") (param i32) (result i32) i32.const 0)"#
-            );
-            direct("", r#"(memory (export "memory") 1 1)"#, &functions)
-        };
-        assert_eq!(
-            refusal(&runtime, &buffer_at(65473), Profile::Direct),
-            Some(OpenError::InvalidBuffer)
-        );
-        assert_eq!(refusal(&runtime, &buffer_at(65472), Profile::Direct), None);
-    }
+    include!("cases/check/rejects_excess_memory_and_incomplete_exchange_buffers.rs");
 
-    #[test]
-    fn separate_stores_do_not_share_memory_or_fuel() {
-        let runtime = Runtime::new().unwrap();
-        let module = compile(&runtime, GUEST);
-        let a = accept(open(&runtime, &module), 3, 1);
-        let a = accept(a, 3, 2);
-        let b = accept(open(&runtime, &module), 3, 1);
-        assert_eq!(fault(a, 2), Fault::Trap(Trap::OutOfFuel));
-        accept(b, 3, 2);
-    }
+    include!("cases/check/separate_stores_do_not_share_memory_or_fuel.rs");
 }

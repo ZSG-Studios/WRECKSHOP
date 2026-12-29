@@ -1,8 +1,7 @@
 {
   "id": "refused-input-has-no-applied-origin",
   "filter": "server::authority::tests::refused_input_has_no_applied_origin",
-  "source": "game/server/authority/tests.rs",
+  "source": "game/server/authority/cases/tests/refused_input_has_no_applied_origin.rs",
   "group": "applied-input",
-  "source_hold": "daybreak",
   "windows_only": false
 }

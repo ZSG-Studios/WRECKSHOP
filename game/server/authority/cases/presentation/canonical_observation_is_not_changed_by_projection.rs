@@ -1,4 +1,5 @@
-{
+#[test]
+fn canonical_observation_is_not_changed_by_projection() {
     let canonical = state();
     for mode in [
         ViewMode::Visible,

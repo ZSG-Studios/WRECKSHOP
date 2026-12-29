@@ -56,16 +56,25 @@ fn occurrence(rows:&[V], window:&Window, client_text:&str, log:&str, w:&V, bound
     ensure!(markers.next().is_none() && u["update"]==c["StallUpdate"],"Expected one QPC bracket on the designated original H11 update");
     let f=window.client.iter().find(|v|v["kind"]=="frame" && v["frame"]==c["ClientFrame"]).context("missing PF1")?;
     ensure!(n(f,"sequence")?==n(w,"FrameSequence")?,"Wrong frame sequence");
+    let epoch=n(f,"epoch")?;
+    ensure!(epoch>0,"Original H11 client epoch unavailable");
+    let mut first_confirmation=None;
     let mut prior=None;
     let mut published=0;
     for line in client_text.lines(){
         let item=strict::parse(line)?;
         if item["sequence"]==f["sequence"] {break;}
-        if item["kind"]=="frame" { published=n(&item,"frame")?; }
+        if item["kind"]=="frame" {
+            published=n(&item,"frame")?;
+            ensure!(item["epoch"].as_u64()==Some(epoch) || (prior.is_none() && item["epoch"].is_null()),
+                "Original H11 client epoch was interrupted");
+        }
         if item["kind"]=="link" && item["phase"]=="clientConfirmed" {
             // Update applies confirmations before Last publishes that frame.
             // A valid prior confirmation may remain visible on later frames.
             ensure!(n(&item,"frame")?>published,"Confirmation follows its closed PF1 frame");
+            ensure!(n(&item,"epoch")?==epoch,"Unmatched confirmation");
+            if first_confirmation.is_none() { first_confirmation=Some(item.clone()); }
             prior=Some(item);
         }
     }
@@ -96,7 +105,18 @@ fn occurrence(rows:&[V], window:&Window, client_text:&str, log:&str, w:&V, bound
     ensure!(confirm<=sample && begin<sample && sample<resume && sample<=extract,
         "PF1 outside observed hold or reversed client observations");
     carry(window.client,&prior,f,confirm,sample)?;
-    Ok(json!({"ConfirmationInside":confirm>begin && confirm<resume,"ExtractionInside":extract<resume}))
+    let baseline=regex::Regex::new(r"^client_observation local_us=[0-9]+ epoch=([0-9]+) tick=([0-9]+) body_id=[0-9]+ .* baseline=true$")?;
+    let mut baselines=log.lines().enumerate().filter_map(|(line,row)|baseline.captures(row).map(|m|(line,m)));
+    let original_baseline=if let (Some((line, row)), None, Some(link)) =
+        (baselines.next(),baselines.next(),first_confirmation) {
+        let tick=n(&link,"tick")?;
+        let qpc=qpc(&link,"h11Qpc")?;
+        if line < index && row[1].parse::<u64>()?==epoch && row[2].parse::<u64>()?==tick && qpc < begin {
+            json!({"Line":line+1,"Epoch":epoch,"Tick":tick,"ConfirmationSequence":link["sequence"],"Qpc":qpc})
+        } else { V::Null }
+    } else { V::Null };
+    Ok(json!({"ConfirmationInside":confirm>begin && confirm<resume,"ExtractionInside":extract<resume,
+        "OriginalPreHoldBaseline":original_baseline}))
 }
 
 pub(super) fn closed(bytes:&[u8], pin:&str, window:&Window, correlation:Option<(&str,&str,&V,&V)>)->Result<V>{

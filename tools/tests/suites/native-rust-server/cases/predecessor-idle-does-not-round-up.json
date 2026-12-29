@@ -1,8 +1,7 @@
 {
   "id": "predecessor-idle-does-not-round-up",
   "filter": "server::authority::peer_timing::tests::predecessor_idle_does_not_round_up",
-  "source": "game/server/authority/peer_timing.rs",
+  "source": "game/server/authority/cases/peer_timing/predecessor_idle_does_not_round_up.rs",
   "group": "peer-timing",
-  "source_hold": "daybreak",
   "windows_only": false
 }

@@ -1,4 +1,5 @@
-{
+#[test]
+fn full_display_refuses_different_run_viewer_and_exclusive_fence() {
     let mut host = scheduled_host();
     update_clock(&mut host, 17);
     let id = |n| NonZeroU64::new(n).unwrap();

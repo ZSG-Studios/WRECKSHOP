@@ -1,7 +1,6 @@
 {
   "id": "each-refusal-catches-a-gap-that-no-other-case-catches",
   "filter": "check::cases::tests::each_refusal_catches_a_gap_that_no_other_case_catches",
-  "source": "game/runtime/addon-worker/src/check/cases.rs",
-  "source_hold": "daybreak",
+  "source": "game/runtime/addon-worker/src/check/cases/cases/each_refusal_catches_a_gap_that_no_other_case_catches.rs",
   "windows_only": false
 }

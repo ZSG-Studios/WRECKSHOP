@@ -1,8 +1,7 @@
 {
   "id": "server-file-responses-require-exact-ready-id-and-complete-bytes",
   "filter": "server::authority::control_files::tests::server_file_responses_require_exact_ready_id_and_complete_bytes",
-  "source": "game/server/authority/control_files.rs",
+  "source": "game/server/authority/cases/control_files/server_file_responses_require_exact_ready_id_and_complete_bytes.rs",
   "group": "control-files",
-  "source_hold": "reserved-writer",
   "windows_only": false
 }
