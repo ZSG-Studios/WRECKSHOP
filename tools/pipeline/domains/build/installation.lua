@@ -55,7 +55,7 @@ end
 
 local function ensure(e,folder,marker,installer)
     local parent = path.directory(folder)
-    while #parent >= #e.data do
+    while parent and #parent >= #e.data do
         assert(not os.islink(parent), "linked installation parent " .. parent)
         parent = path.directory(parent)
     end

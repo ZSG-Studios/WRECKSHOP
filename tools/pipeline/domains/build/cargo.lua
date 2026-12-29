@@ -22,7 +22,7 @@ local function config(e)
             end
         end
         local parent = path.directory(dir)
-        if parent == dir or #parent >= #dir then break end
+        if not parent or parent == dir or #parent >= #dir then break end
         dir = parent
     end
 end
