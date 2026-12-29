@@ -2,17 +2,24 @@
 
 # WRECKSHOP
 
-**A multiplayer game platform built with Rust and Bevy.** Creators assemble
-games from reusable WebAssembly addons. Sandbox, the first planned construction
-game, will use the same public SDK as community projects.
+**A multiplayer game platform in development with Rust and Bevy.** Creators
+assemble games from reusable WebAssembly addons. Sandbox, the first planned
+construction game, will use the same public SDK as community projects.
 
-[Supported languages](#supported-addon-languages) · [Project board](#project-board) · [Editor](#the-wreckshop-editor) · [Platform](#building-games-on-wreckshop) · [Windows setup](#windows-x64) · [Creator guide](documents/guides/check-an-addon.md) · [Contribute](CONTRIBUTING.md)
+**Current focus — two players, one shared object.** The [movement experience](experiences/movement/README.md)
+selects a Rust addon. A headless server runs the addon in a separate worker
+and two graphical clients take turns moving the same physics body.
+[Stage 1 verification](markdowns/plan/acceptance.md#stage-1-completion) is
+still open, including what each player sees and how a player rejoins.
+
+[Languages](#supported-addon-languages) · [Project board](#project-board) · [Editor](#the-wreckshop-editor) · [Platform](#building-games-on-wreckshop) · [Windows setup](#windows-x64) · [Named tests](#select-a-test) · [Creator guide](documents/guides/check-an-addon.md) · [Contribute](CONTRIBUTING.md)
 
 ## Supported addon languages
 
-All nine languages have a runnable movement example for the isolated worker.
-The [first multiplayer session](experiences/movement/README.md) uses Rust.
-Live multiplayer support across all nine is a Stage 3 milestone.
+Each language has a [registered movement example](tools/tests/suites/native-guests/suite.json).
+The [Stage 0 Windows results](markdowns/plan/results/0B-REF.md) cover isolated
+worker runs on the revisions listed there. Verification of the portable
+pipeline is ongoing. Live multiplayer across all nine is a Stage 3 milestone.
 
 | Execution in the worker | Movement examples |
 | :--- | :--- |
@@ -32,7 +39,7 @@ in each of the nine languages. Stage 2 feature work follows that checkpoint.
 | :--- | :--- | :--- |
 | **0 · Foundation** | Done | [Start a blank experience](markdowns/plan/results/CORE-00.md) without Sandbox and [run movement](markdowns/plan/results/0B-REF.md) in an isolated worker on Windows. |
 | **1 · First playable** | **In progress** | [Connect two players](markdowns/plan/acceptance.md#first-playable-decision) to one server. Verify shared control, collisions, late joins and recovery after disconnects. |
-| **2 · Build together** | Next | Build, wire and save a working gate with another player. Test undo, Blender import and the [editor viewport](markdowns/plan/editor.md#viewport-trial). |
+| **2 · Build together** | After SDK foundation | Build, wire and save a working gate with another player. Test undo, Blender import and the [editor viewport](markdowns/plan/editor.md#viewport-trial). |
 | **3 · Open the platform** | Planned | Run live addons in all nine languages. Reuse tools across games, switch experiences and share a map. |
 | **4 · Operate worlds** | Planned | Test persistent saves, server discovery, moderation and voice. Recover from interrupted updates and host transfers. |
 | **5 · Qualify launch** | Planned | Verify the packaged game, editor, server and SDK on Windows and Linux. Publish measured performance limits. |
@@ -90,18 +97,23 @@ These capabilities are on the [roadmap](markdowns/plan/README.md#delivery-order)
 
 ## Windows x64
 
-Windows x64 is the first verification target. Linux and Apple silicon macOS
-each need separate qualification. The [workspace task](xmake.lua) uses
-`xmake ws [options] command [subject]`. Lua coordinates the work, JSON
-carries shared inputs and Rust supplies native helpers. Each host has
-its own backend. Blender automation uses Blender's Python.
+Windows x64 is the first verification target. The [host backends](tools/pipeline/backends)
+also include Linux x64 and Apple silicon macOS. Both await native qualification.
+The [workspace task](xmake.lua) takes `xmake ws [options] command [subject]`.
+[Lua](tools/pipeline/core/entry.lua) routes commands, JSON carries shared inputs
+and Rust supplies native helpers. Blender automation uses Blender's Python.
 
 Start in a full Git checkout with Git for Windows and an independently
 verified Xmake 3.1.3 outside the directory setup will populate. Follow the
 [host prerequisites and archive pins](tools/pipeline/domains/build/README.md#bootstrap).
-Use `xmake ws test-list` to find registered tests without installing a
-guest SDK or Cargo. Keep workspace installations and caches in `.data/`.
-Legacy bootstrap scripts are for rollback only.
+For this shell only, set `XMAKE_GLOBALDIR` and `XMAKE_CONFIGDIR` to the
+absolute paths of `.data/cache/xmake` and `.data/build/xmake` in the
+checkout. Restore previous values when finished. Legacy bootstrap scripts
+are for rollback only.
+
+To explore the checkout before installing Cargo or a guest SDK, use
+`xmake ws list` for addon languages and `xmake ws test-list` for registered
+suites, case IDs and source files. Listing runs no cases.
 
 For offline work, stage the verified archives in `.data/cache/downloads/`
 and the locked Cargo registry and Git dependencies in `.data/cache/cargo/`.
@@ -117,34 +129,50 @@ xmake ws --offline build
 xmake ws --offline test
 ```
 
-The locked workspace build and native tests require matching
-[private-files helper evidence](tools/pipeline/domains/build/README.md#handoffs).
-For an isolated validation job use the [slot lifecycle](markdowns/organization.md#validation-scope-and-recovery).
-See the [testing guide](markdowns/testing.md) for case selection and evidence.
+`build` compiles the locked workspace. `test` runs workspace tests and checks
+the catalog. Registered suites have their own selectors below. For isolated
+jobs follow the [slot lifecycle](markdowns/organization.md#validation-scope-and-recovery)
+and [workspace helper requirements](tools/pipeline/domains/build/README.md#selected-workspace-build-and-test).
 
 ### Try the movement example
 
 ```text
 xmake ws --offline catalog movement
-xmake ws --offline check-addon movement-rust
+xmake ws --offline test-case native-guests/rust-shared-abi-v2
 ```
 
-The first command should show which packages the experience selects.
-The second should run the Rust addon in isolation. With prepared inputs,
-the registered selection is `xmake ws --offline test-case native-guests/rust-shared-abi-v2`.
-See the [walkthrough](documents/guides/check-an-addon.md)
-for expected output. The live session also needs a server and two clients.
+The [expected catalog entry](tools/tests/suites/launch-startup/cases/catalog-movement.json)
+names `movement-rust` for both client and server. The second command selects
+one [Rust worker case](tools/tests/suites/native-guests/cases/rust-shared-abi-v2.json).
+Follow the [walkthrough](documents/guides/check-an-addon.md) to inspect its
+51 exchanges and the final run result. This check runs without a multiplayer session.
+
+### Select a test
+
+Use exact names from `xmake ws test-list`. Registered tests require
+`--offline`, a matching host and target, and the [suite's inputs](tools/tests/suites/README.md#inputs-and-target).
+
+| Scope | Example |
+| --- | --- |
+| One case that checks rejection of a duplicate entry | `xmake ws --offline test-case discovery/duplicate-qualification-row` |
+| A complete suite | `xmake ws --offline test-suite layout` |
+| Two suites in order | `xmake ws --offline test-batch layout,discovery` |
+
+Open the directory printed as `Verification records` under
+`.data/validation/verification/`. Its `result.json` records the verdict for
+the requested scope. A passing case leaves the rest of its suite unverified.
+See the [testing guide](markdowns/testing.md) for case selection and evidence.
 
 <details>
 <summary>More developer commands</summary>
 
 | Task | Command |
 | --- | --- |
-| List addon languages, tools and profiles | `xmake ws list` |
-| Check the repository layout | `xmake ws --offline test-suite layout` |
-| Launch the local application | `xmake ws run` |
+| Build the client or headless server | `xmake ws --offline build-client` or `xmake ws --offline build-server` |
+| Launch the local application | `xmake ws --offline run` |
 | List catalog entries | `xmake ws --offline catalog` |
 | Check all movement examples | `xmake ws --offline check` |
+| Build and check one addon by package ID | `xmake ws --offline check-addon movement-rust` |
 | Prepare the C# worker and packer | `xmake ws --offline prepare-csharp` |
 | Check the C# addon | `xmake ws --offline check-addon movement-csharp` |
 | Label a run and limit completed history | `xmake ws --offline --label=physics-fix --keep=5 check-addon movement-rust` |
@@ -157,7 +185,7 @@ A smaller retention limit can remove older results immediately. Read the
 ## Find your way around
 
 - **Platform** — [Startup](game/main.rs), [client](game/client), [server](game/server), [shared systems](game/shared) and [runtime](game/runtime).
-- **Creators** — [Addon examples](addons), [experiences](experiences), [SDK](sdk), [guides](documents/README.md) and [visual direction](markdowns/brand/README.md).
+- **Creators** — [Addon examples](addons), [experiences](experiences), [SDK](sdk), [guides](documents/guides/) and [visual direction](markdowns/brand/README.md).
 - **Development** — [Engine sources](engine), [upstream versions](markdowns/upstreams.md), [build tasks](xmake.lua), [documentation site](website/README.md) and [project layout](markdowns/organization.md).
 
 ## Licenses
