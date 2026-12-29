@@ -2,7 +2,7 @@
 
 Bevy, Rapier, Lightyear, Bevy Replicon, Bevy Steamworks and Wasmtime are squashed Git subtrees. The imported files and local patches are ordinary commits in WRECKSHOP. Each import records its exact upstream SHA in a `git-subtree-split` trailer.
 
-Wasmtime now lives at `engine/wasmtime`. Until that path has a subtree record, the [upstream reader](../tools/pipeline/domains/build/upstream.lua) reads the pin from the original import history. Git's `subtree merge --squash` looks up the current prefix independently.
+The [upstream reader](../tools/pipeline/domains/build/upstream.lua) uses the current subtree prefixes. The reviewed Bevy split is `46d71dcabb9d3f95c3ad6531ca5c3f1d2af0a37a` and the Wasmtime split is `85de7f208d80ddbce37ae7457bd836ed88af250c`. Consumer verification remains pending.
 
 ## Review updates
 
@@ -66,21 +66,20 @@ for rollback limits.
 
 ## Local patches
 
-Each row is a local change on top of an import, checked against Git on
-27 December 2026. Commits made before a folder move appear under the old path.
+Each row records a local change on top of an import. Commits made before a folder move appear under the old path.
 
 | Path | Commit | Reason | Remove when |
 | --- | --- | --- | --- |
 | `engine/bevy`: root manifest and the 21 crate manifests listed under `[patch.crates-io]`, except `bevy` itself | `a5c0ad98` | Label the crates `0.20.1+wreckshop` so plugin ranges such as `^0.20` accept the local source. A `0.20.0-dev` prerelease does not match. | The pin is an upstream release that satisfies every plugin range. |
 | `engine/bevy`: `benches` and the `bevy_math`, `bevy_mesh`, `bevy_reflect` and `bevy_render` manifests | `a5c0ad98` | Keep `glam` 0.33, shared with Rapier, and the matching `hexasphere` 19. This reverses upstream change `098a4bfb`. | Rapier and the pinned Bevy use the same newer `glam`. |
-| `engine/bevy/crates/bevy_render/src/lib.rs` | Pending separate local commit, Observe successful render clock sends | An opt-in render resource exposes the exact sent instant and ordinal for comparison with the client real clock. Render CPU boundaries cannot identify the selected sample. | Upstream exposes equivalent successful-send attribution or the supervised diagnostic is retired. |
-| `engine/bevy/crates/bevy_winit/src` – `lib.rs` and `state.rs` | Pending separate local commit, Observe Winit update boundaries | Opt-in dispatch and return timestamps let the supervised client separate the prior update's tail from the interval to the next observed redraw callback that drove an update. | Upstream exposes equivalent callback and update timings or the supervised diagnostic is retired. |
+| `engine/bevy/crates/bevy_render/src/lib.rs` | `54aec31e` | An opt-in render resource exposes the exact sent instant and ordinal for comparison with the client real clock. Render CPU boundaries cannot identify the selected sample. | Upstream exposes equivalent successful-send attribution or the supervised diagnostic is retired. |
+| `engine/bevy/crates/bevy_winit/src` – `lib.rs` and `state.rs` | `c5ad710f` | Opt-in dispatch and return timestamps let the supervised client separate the prior update's tail from the interval to the next observed redraw callback that drove an update. | Upstream exposes equivalent callback and update timings or the supervised diagnostic is retired. |
 | `engine/bevy/crates/bevy_dylib` | `786f69c5` | Link only the application layer through the Windows development DLL, since the full engine exceeds the PE export limit. | The full DLL links on Windows or `dev-dynamic-linking` is dropped. |
 | `engine/bevy/crates/bevy_tasks/src`: `task_pool.rs`, `executor.rs`, `thread_executor.rs` | `ba872a9c`, `cf10db72`, `11172687` | Add `TaskPool::is_idle` and `TaskPool::thread_tasks`, so a finished session can prove that it left no task in Bevy's executors, neither in a pool nor tied to one thread. The executors are private, and only its own thread can read a local one. At each Bevy upgrade, search `bevy_tasks/src` for `.spawn(`, `spawn_many` and new executors, since a new way to start a task would not be counted. | Upstream reports whether a pool or a thread has unfinished tasks. |
 | `engine/rapier/bindings/bevy_rapier/src/plugin/plugin.rs` | `f4968d20` | Order physics around Bevy's current transform propagation system. | The Rapier pin targets the pinned Bevy API. |
 | `engine/bevy_replicon/src`: `server.rs`, `server/allow_disabling.rs`, `server/replication_query.rs`, `shared/message/server_event.rs` | `11c39280` | Adapt query access and event triggers to the pinned Bevy. Adds a conflict regression test for diagnosis. | The Replicon pin targets the pinned Bevy API and WRECKSHOP's replication path passes its conflict regression. |
 | `engine/lightyear/crates`: seven files in frame interpolation, sync, deterministic replication, interpolation and prediction | `2ffe6b54` | Register system parameter access through the current Bevy API. | The Lightyear pin targets the pinned Bevy API. |
-| `engine/lightyear/crates/connection/netcode/src/server.rs` and `server_plugin.rs` in the same directory | Pending separate local commit — `Expose passive Lightyear server timing for rejoin diagnostics` | WS-022. The time a consumer sees a disconnect cannot establish when the retiring peer was last active or when the server observed a timeout. Expose a read-only clock snapshot and typed timeout observations. | The pinned upstream exposes both times on the same clock, identifies resets and lost observations, and passes the WRECKSHOP rejoin regression through that API. |
+| `engine/lightyear/crates/connection/netcode/src/server.rs` and `server_plugin.rs` in the same directory | `668d0c1e` | WS-022. The time a consumer sees a disconnect cannot establish when the retiring peer was last active or when the server observed a timeout. Expose a read-only clock snapshot and typed timeout observations. | The pinned upstream exposes both times on the same clock, identifies resets and lost observations, and passes the WRECKSHOP rejoin regression through that API. |
 | `engine/lightyear/crates/tests`: the manifest and six source files | `f08d2b23` | Make Avian and Leafwing optional so the integration tests build without them. `avian2d` 0.8.0 and `leafwing-input-manager` 0.22.0 do not compile against the pinned Bevy. `lightyear_benches` and `lightyear_benches_divan` turn the default features off, so they now build without physics and their numbers cannot be compared with upstream's. This corrects the commit message's "upstream behaviour is unchanged". | Releases of both compile against the pinned Bevy. |
 | `engine/bevy_steamworks/Cargo.toml` | `66932cb2` | Use the local Bevy 0.20 crates instead of 0.19. | An upstream release supports the pinned Bevy. The path redirect may still be needed. |
 | `engine/wasmtime`: two `.gitmodules` files and three conformance suite references under `tests/` | `2eed6686` | Omit external test data the worker does not build. | A scoped diagnostic needs the omitted data and its approved inputs are available. |
@@ -99,12 +98,12 @@ regression it covers. Keep any targeted upstream diagnostic evidence separate.
 full clone. These commits are the current imports.
 
 ```text
-git diff --stat b65a52c2: HEAD:engine/bevy
+git diff --stat cb44f284: HEAD:engine/bevy
 git diff --stat 921f7f91: HEAD:engine/rapier
 git diff --stat 63da1b7a: HEAD:engine/lightyear
 git diff --stat 42316d69: HEAD:engine/bevy_replicon
 git diff --stat 4b14a3c4: HEAD:engine/bevy_steamworks
-git diff --stat fc498a2a: HEAD:engine/wasmtime
+git diff --stat 450f3f6d: HEAD:engine/wasmtime
 ```
 
 After an update, replace that line's commit with the new squash commit, whose
@@ -172,7 +171,7 @@ session, overlay and Workshop operations separately from compile checks.
 
 ## Merge a reviewed commit
 
-**First Wasmtime update.** Before merging, use `git log --format=full --grep='^git-subtree-dir: engine/wasmtime/*$'` to check the current prefix. If its history is missing, establish and review a subtree record for `engine/wasmtime` tied to the original import before applying any upstream changes. Verify the original split against `libraries/wasmtime` history and compare the vendored tree before and after recording the new prefix to confirm it retains all local patches. Record the pre-update revision as the recovery point, then review the target revision and resulting lockfile.
+The first Wasmtime update connected the new prefix to the original import `fc498a2a` at split `2984ebe33cde25d67ea118063785fd101690c13b`. The metadata merge `74febe6a` retained the exact local tree, including the excluded test references.
 
 Start from clean local `main` at the recorded recovery revision. Use
 `git subtree merge --squash --prefix=<reviewed-path> <reviewed-tip>` with
