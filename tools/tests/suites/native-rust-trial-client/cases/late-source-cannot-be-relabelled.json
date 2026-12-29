@@ -1,0 +1,5 @@
+{
+  "id": "late-source-cannot-be-relabelled",
+  "filter": "shared::trial::trial_ledger::tests::late_source_cannot_be_relabelled",
+  "source": "game/shared/trial/cases/trial_ledger/late_source_cannot_be_relabelled.rs"
+}

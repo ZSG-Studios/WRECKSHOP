@@ -1,0 +1,279 @@
+{
+  "schema": 1,
+  "name": "rendering-physics",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "shared-ticks-carry-and-recovery",
+      "file": "cases/shared-ticks-carry-and-recovery.json"
+    },
+    {
+      "id": "missing-injection",
+      "file": "cases/missing-injection.json"
+    },
+    {
+      "id": "foreign-client-frame",
+      "file": "cases/foreign-client-frame.json"
+    },
+    {
+      "id": "timeline-count",
+      "file": "cases/timeline-count.json"
+    },
+    {
+      "id": "false-tick-debt",
+      "file": "cases/false-tick-debt.json"
+    },
+    {
+      "id": "solo-pause-carry",
+      "file": "cases/solo-pause-carry.json"
+    },
+    {
+      "id": "solo-pause-fixed-work",
+      "file": "cases/solo-pause-fixed-work.json"
+    },
+    {
+      "id": "solo-carry-mismatch",
+      "file": "cases/solo-carry-mismatch.json"
+    },
+    {
+      "id": "writer-gap-invalidation",
+      "file": "cases/writer-gap-invalidation.json"
+    },
+    {
+      "id": "absent-pressure-gap",
+      "file": "cases/absent-pressure-gap.json"
+    },
+    {
+      "id": "intermediate-tick-debt",
+      "file": "cases/intermediate-tick-debt.json"
+    },
+    {
+      "id": "adjacent-timeline-offset",
+      "file": "cases/adjacent-timeline-offset.json"
+    },
+    {
+      "id": "adjacent-overstep",
+      "file": "cases/adjacent-overstep.json"
+    },
+    {
+      "id": "fixed-phase-order",
+      "file": "cases/fixed-phase-order.json"
+    },
+    {
+      "id": "missing-3d-solve",
+      "file": "cases/missing-3d-solve.json"
+    },
+    {
+      "id": "unexpected-recovery-pause",
+      "file": "cases/unexpected-recovery-pause.json"
+    },
+    {
+      "id": "foreign-capture-identity",
+      "file": "cases/foreign-capture-identity.json"
+    },
+    {
+      "id": "false-solo-endpoint-debt",
+      "file": "cases/false-solo-endpoint-debt.json"
+    },
+    {
+      "id": "responsive-client-during-hold",
+      "file": "cases/responsive-client-during-hold.json"
+    },
+    {
+      "id": "delayed-confirmation",
+      "file": "cases/delayed-confirmation.json"
+    },
+    {
+      "id": "dropped-render-association",
+      "file": "cases/dropped-render-association.json"
+    },
+    {
+      "id": "cached-translation",
+      "file": "cases/cached-translation.json"
+    },
+    {
+      "id": "substituted-probe",
+      "file": "cases/substituted-probe.json"
+    },
+    {
+      "id": "hold-residual-and-arrival",
+      "file": "cases/hold-residual-and-arrival.json"
+    },
+    {
+      "id": "missing-hold",
+      "file": "cases/missing-hold.json"
+    },
+    {
+      "id": "shifted-hold",
+      "file": "cases/shifted-hold.json"
+    },
+    {
+      "id": "duplicate-hold",
+      "file": "cases/duplicate-hold.json"
+    },
+    {
+      "id": "foreign-hold-source",
+      "file": "cases/foreign-hold-source.json"
+    },
+    {
+      "id": "early-hold-stamp",
+      "file": "cases/early-hold-stamp.json"
+    },
+    {
+      "id": "short-hold",
+      "file": "cases/short-hold.json"
+    },
+    {
+      "id": "resume-after-update",
+      "file": "cases/resume-after-update.json"
+    },
+    {
+      "id": "missing-hold-residual",
+      "file": "cases/missing-hold-residual.json"
+    },
+    {
+      "id": "wrapped-anchor",
+      "file": "cases/wrapped-anchor.json"
+    },
+    {
+      "id": "closed-recovery",
+      "file": "cases/closed-recovery.json"
+    },
+    {
+      "id": "changed-original-pin",
+      "file": "cases/changed-original-pin.json"
+    },
+    {
+      "id": "duplicate-hold-after-recovery",
+      "file": "cases/duplicate-hold-after-recovery.json"
+    },
+    {
+      "id": "late-fixed-resume",
+      "file": "cases/late-fixed-resume.json"
+    },
+    {
+      "id": "send-before-fixed",
+      "file": "cases/send-before-fixed.json"
+    },
+    {
+      "id": "extra-solve",
+      "file": "cases/extra-solve.json"
+    },
+    {
+      "id": "unarmed-solve-probes",
+      "file": "cases/unarmed-solve-probes.json"
+    },
+    {
+      "id": "underfilled-debt",
+      "file": "cases/underfilled-debt.json"
+    },
+    {
+      "id": "hold-inside",
+      "file": "cases/hold-inside.json"
+    },
+    {
+      "id": "hold-earlier-confirmation",
+      "file": "cases/hold-earlier-confirmation.json"
+    },
+    {
+      "id": "hold-later-extraction",
+      "file": "cases/hold-later-extraction.json"
+    },
+    {
+      "id": "hold-foreign-client-source",
+      "file": "cases/hold-foreign-client-source.json"
+    },
+    {
+      "id": "hold-foreign-qpc-domain",
+      "file": "cases/hold-foreign-qpc-domain.json"
+    },
+    {
+      "id": "hold-missing-owner-binding",
+      "file": "cases/hold-missing-owner-binding.json"
+    },
+    {
+      "id": "hold-absent-frame-stamp",
+      "file": "cases/hold-absent-frame-stamp.json"
+    },
+    {
+      "id": "hold-frame-after-resume",
+      "file": "cases/hold-frame-after-resume.json"
+    },
+    {
+      "id": "hold-different-extraction-key",
+      "file": "cases/hold-different-extraction-key.json"
+    },
+    {
+      "id": "hold-different-selected-frame-sequence",
+      "file": "cases/hold-different-selected-frame-sequence.json"
+    },
+    {
+      "id": "hold-different-selected-confirmation-sequence",
+      "file": "cases/hold-different-selected-confirmation-sequence.json"
+    },
+    {
+      "id": "hold-array-wrapped-confirmation-tick",
+      "file": "cases/hold-array-wrapped-confirmation-tick.json"
+    },
+    {
+      "id": "hold-duplicate-qpc-bracket-outside-recovery",
+      "file": "cases/hold-duplicate-qpc-bracket-outside-recovery.json"
+    },
+    {
+      "id": "hold-wrong-current-process",
+      "file": "cases/hold-wrong-current-process.json"
+    },
+    {
+      "id": "hold-confirmation-from-future-frame",
+      "file": "cases/hold-confirmation-from-future-frame.json"
+    },
+    {
+      "id": "hold-wrong-extraction-screen",
+      "file": "cases/hold-wrong-extraction-screen.json"
+    },
+    {
+      "id": "hold-confirmation-after-paused-host-commit",
+      "file": "cases/hold-confirmation-after-paused-host-commit.json"
+    },
+    {
+      "id": "stationary-2d-interior-visit",
+      "file": "cases/stationary-2d-interior-visit.json"
+    },
+    {
+      "id": "stationary-3d-interior-visit",
+      "file": "cases/stationary-3d-interior-visit.json"
+    },
+    {
+      "id": "interior-timeline-displaced",
+      "file": "cases/interior-timeline-displaced.json"
+    },
+    {
+      "id": "interior-tick-missing",
+      "file": "cases/interior-tick-missing.json"
+    },
+    {
+      "id": "interior-tick-duplicate",
+      "file": "cases/interior-tick-duplicate.json"
+    },
+    {
+      "id": "extraction-epoch-mismatch",
+      "file": "cases/extraction-epoch-mismatch.json"
+    },
+    {
+      "id": "extraction-pf1-mismatch",
+      "file": "cases/extraction-pf1-mismatch.json"
+    },
+    {
+      "id": "original-capture-loss",
+      "file": "cases/original-capture-loss.json"
+    },
+    {
+      "id": "zero-visit-boundary",
+      "file": "cases/zero-visit-boundary.json"
+    },
+    {
+      "id": "resume-after-receive",
+      "file": "cases/resume-after-receive.json"
+    }
+  ]
+}

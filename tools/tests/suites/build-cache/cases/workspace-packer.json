@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "id": "workspace-packer",
+  "source": "tools/pipeline/domains/build/workspace.lua",
+  "required": "wreckshop-dotnet-pack"
+}

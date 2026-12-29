@@ -1,0 +1,5 @@
+{
+  "id": "impaired-timeline-keeps-the-drop-inversion-and-ordered-tie",
+  "filter": "shared::trial::timeline::tests::impaired_timeline_keeps_the_drop_inversion_and_ordered_tie",
+  "source": "game/shared/trial/cases/timeline/impaired_timeline_keeps_the_drop_inversion_and_ordered_tie.rs"
+}

@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "compile-changed-compiler",
+  "family": "tools",
+  "action": "compiler",
+  "commands": [
+    [
+      "build"
+    ]
+  ],
+  "expected": [
+    "changed bin/rustc.exe",
+    "extra bin/foreign.dll"
+  ]
+}

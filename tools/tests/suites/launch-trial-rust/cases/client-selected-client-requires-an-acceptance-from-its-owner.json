@@ -1,0 +1,6 @@
+{
+  "id": "client-selected-client-requires-an-acceptance-from-its-owner",
+  "role": "client",
+  "test": "runtime::launch::gameplay::tests::selected_client_requires_an_acceptance_from_its_owner",
+  "source": "game/runtime/launch/gameplay.rs"
+}

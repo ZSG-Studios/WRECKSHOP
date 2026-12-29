@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "id": "fault-11-done-with-readme",
+  "changes": [
+    [
+      "set",
+      "/Adapters/6/Replacement",
+      "README.md"
+    ],
+    [
+      "remove",
+      "/Adapters/6/Result"
+    ],
+    [
+      "set",
+      "/Adapters/7/Replacement",
+      "README.md"
+    ],
+    [
+      "remove",
+      "/Adapters/7/Result"
+    ]
+  ],
+  "expect": [
+    "adapter:tools/addons/dotnet/pack.mjs",
+    "no-result:tools/addons/dotnet/pack.mjs",
+    "adapter:tools/addons/dotnet/validate.mjs",
+    "no-result:tools/addons/dotnet/validate.mjs"
+  ]
+}

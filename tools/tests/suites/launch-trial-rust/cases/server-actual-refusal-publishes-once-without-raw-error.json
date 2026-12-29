@@ -1,0 +1,6 @@
+{
+  "id": "server-actual-refusal-publishes-once-without-raw-error",
+  "role": "server",
+  "test": "runtime::launch::gameplay_entry::fixture::tests::actual_refusal_publishes_once_without_raw_error",
+  "source": "game/runtime/launch/gameplay_fixture.rs"
+}

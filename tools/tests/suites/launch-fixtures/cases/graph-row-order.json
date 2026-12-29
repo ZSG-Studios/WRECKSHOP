@@ -1,0 +1,24 @@
+{
+  "id": "graph-row-order",
+  "siblings": [
+    {
+      "name": "launch-graph",
+      "rows": [
+        {"id":"graphs-and-type-only-origins"},
+        {"id":"proc-macro-rows-and-origins"},
+        {"id":"proc-macro-malformed-row"},
+        {"id":"proc-macro-vendored-origin-refused"},
+        {"id":"empty-graph"},
+        {"id":"truncated-depth"},
+        {"id":"forbidden-closure"},
+        {"id":"client-control-missing"},
+        {"id":"registry-bevy-refused"},
+        {"id":"opposite-role-refused"},
+        {"id":"missing-protocol-feature"},
+        {"id":"protocol-match"},
+        {"id":"protocol-mismatch"},
+        {"id":"protocol-missing"}
+      ]
+    }
+  ]
+}

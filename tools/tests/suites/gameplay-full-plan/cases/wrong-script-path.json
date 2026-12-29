@@ -1,0 +1,9 @@
+{
+  "id": "wrong-script-path",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/wrong-script-path.ps1",
+  "phase": "materialize",
+  "change": [
+    "alias-script"
+  ],
+  "expect": "script reference"
+}

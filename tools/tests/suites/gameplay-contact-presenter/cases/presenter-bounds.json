@@ -1,0 +1,13 @@
+{
+  "id": "presenter-bounds",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/presenter-bounds.ps1",
+  "mode": "presenter",
+  "refuse": "Unavailable exact retained QPC bounds.",
+  "changes": [
+    {
+      "path": "A.receipt.baseline.counter.lower",
+      "op": "set",
+      "value": 98
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "id": "client-receipt-distinguishes-passive-from-missing-ledger",
+  "role": "client",
+  "test": "client::play::input::receipt_tests::receipt_distinguishes_passive_from_missing_ledger",
+  "source": "game/client/play/input.rs"
+}

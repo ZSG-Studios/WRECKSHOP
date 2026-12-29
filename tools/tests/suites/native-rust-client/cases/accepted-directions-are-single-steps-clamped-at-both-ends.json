@@ -1,0 +1,5 @@
+{
+  "id": "accepted-directions-are-single-steps-clamped-at-both-ends",
+  "filter": "shared::physics::lane::tests::accepted_directions_are_single_steps_clamped_at_both_ends",
+  "source": "game/shared/physics/lane/cases/tests/accepted_directions_are_single_steps_clamped_at_both_ends.rs"
+}

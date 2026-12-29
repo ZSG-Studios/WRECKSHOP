@@ -1,0 +1,10 @@
+{
+  "id": "zero-missing-commit-at-finish",
+  "source": "tools/tests/suites/gameplay-trial-terminal/cases/zero-missing-commit-at-finish.ps1",
+  "family": "terminal",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "missing-commit-at-finish",
+  "expected": "unavailable",
+  "finalTick": 1057
+}

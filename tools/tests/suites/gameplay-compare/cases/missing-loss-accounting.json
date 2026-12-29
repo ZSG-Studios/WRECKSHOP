@@ -1,0 +1,11 @@
+{
+  "id": "missing-loss-accounting",
+  "source": "tools/tests/suites/gameplay-compare/cases/missing-loss-accounting.ps1",
+  "change": [
+    "delete",
+    "droppedRecords"
+  ],
+  "expect": "Missing or dropped trace records",
+  "authority": 25,
+  "recipients": 44
+}

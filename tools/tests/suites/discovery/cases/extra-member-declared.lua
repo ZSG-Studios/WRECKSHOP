@@ -1,0 +1,12 @@
+function check(ctx, row, work_dir)
+    local base = path.join(ctx.root, "tools/pipeline")
+    local f = import("domains.verification.discovery.fixture", {rootdir = base, anonymous = true})
+    local meta = import("domains.verification.discovery.metadata", {rootdir = base, anonymous = true})
+    local inventory = f.load(ctx)
+    local dir = meta.workspace(ctx, work_dir)
+    f.expect(meta.members(ctx, dir, inventory), {})
+    meta.extra(dir, "game/extra", "extra")
+    f.replace(path.join(dir, "Cargo.toml"), '"game/runtime/addon-worker",', '"game/runtime/addon-worker", "game/extra",')
+    table.insert(inventory.Members, {Path = "game/extra", Name = "extra", State = "current"})
+    return f.expect(meta.members(ctx, dir, inventory), {})
+end

@@ -1,0 +1,17 @@
+{
+  "id": "incompatible-client-image",
+  "input": {
+    "Rows": [
+      {
+        "Name": "wreckshop-client-incompatible.exe",
+        "ProcessId": 900002,
+        "ExecutablePath": "project-private",
+        "CommandLine": "COMMAND-PRIVATE"
+      }
+    ],
+    "InventoryComplete": true,
+    "CurrentProcessId": 900001,
+    "ProjectRoot": "PROJECT-PRIVATE"
+  },
+  "expected": "conflict"
+}

@@ -1,0 +1,9 @@
+{
+  "id": "presenter-original-pair",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/presenter-original-pair.ps1",
+  "mode": "presenter",
+  "expect": {
+    "bootstrap": 101,
+    "offer": 102
+  }
+}

@@ -271,6 +271,200 @@
         @{ Id = 'D141'; Path = 'tools/tests/multiplayer/runner-cases.ps1'; Disposition = 'keep'; Note = 'Exercises the registered movement fixture runners.' }
         @{ Id = 'D142'; Path = 'tools/tests/multiplayer/supplemental-gameplay-vectors.psd1'; Disposition = 'keep'; Note = 'Declares supplemental gameplay movement inputs and expected values.' }
         @{ Id = 'D143'; Path = 'tools/tests/multiplayer/trial-closure-cases.ps1'; Disposition = 'keep'; Note = 'Checks closed movement trial receipts.' }
+        @{ Id = 'D144'; Path = 'tools/tests/abi.ps1'; Disposition = 'keep'; Note = 'Checks the movement v2 suite and guest module and payload identities.' }
+        @{ Id = 'D145'; Path = 'game/client/rendering/late_frames.rs'; Disposition = 'keep'; Note = 'Records the EarlyMovement render boundary.' }
+        @{ Id = 'D146'; Path = 'tools/addons/dotnet/pack/src/tests/check/refuses_a_missing_export.rs'; Disposition = 'keep'; Note = 'Checks the managed tick export.' }
+        @{ Id = 'D147'; Path = 'tools/addons/dotnet/pack/src/tests/check/refuses_a_wrong_export_signature.rs'; Disposition = 'keep'; Note = 'Checks the buffer export signature.' }
+        @{ Id = 'D148'; Path = 'tools/live/h11-functional.ps1'; Disposition = 'keep'; Note = 'Reads the Movement frame identity for H11.' }
+        @{ Id = 'D149'; Path = 'tools/tests/multiplayer/compare.ps1'; Disposition = 'keep'; Note = 'Ranks the movement denial.' }
+        @{ Id = 'D150'; Path = 'tools/tests/multiplayer/fixture-slot.ps1'; Disposition = 'keep'; Note = 'Pins the early movement observation code.' }
+        @{ Id = 'D151'; Path = 'tools/tests/suites/build-cache/cases/guest-tool-failure.ps1'; Disposition = 'keep'; Note = 'Exercises build-cache fixture references.' }
+        @{ Id = 'D152'; Path = 'tools/tests/suites/build-cache/cases/managed-packer-inputs.ps1'; Disposition = 'keep'; Note = 'Exercises build-cache fixture references.' }
+        @{ Id = 'D153'; Path = 'tools/tests/suites/build-cache/cases/runtime-rename.ps1'; Disposition = 'keep'; Note = 'Exercises build-cache fixture references.' }
+        @{ Id = 'D154'; Path = 'tools/tests/suites/build-cache/cases/steam-catalog.ps1'; Disposition = 'keep'; Note = 'Exercises build-cache fixture references.' }
+        @{ Id = 'D155'; Path = 'tools/tests/suites/build-cache/fixtures.ps1'; Disposition = 'keep'; Note = 'Uses fixture names in build-cache.' }
+        @{ Id = 'D156'; Path = 'tools/tests/suites/build-cache/run.ps1'; Disposition = 'keep'; Note = 'Uses fixture names in build-cache.' }
+        @{ Id = 'D157'; Path = 'tools/tests/suites/build-consumers-built/cases/artifacts-current.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers-built fixture references.' }
+        @{ Id = 'D158'; Path = 'tools/tests/suites/build-consumers-built/cases/exports-built.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers-built fixture references.' }
+        @{ Id = 'D159'; Path = 'tools/tests/suites/build-consumers-built/cases/startup-catalog.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers-built fixture references.' }
+        @{ Id = 'D160'; Path = 'tools/tests/suites/build-consumers-built/cases/startup-worker.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers-built fixture references.' }
+        @{ Id = 'D161'; Path = 'tools/tests/suites/build-consumers-built/cases/validator-refuses.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers-built fixture references.' }
+        @{ Id = 'D162'; Path = 'tools/tests/suites/build-consumers-built/fixtures.ps1'; Disposition = 'keep'; Note = 'Uses fixture names in build-consumers-built.' }
+        @{ Id = 'D163'; Path = 'tools/tests/suites/build-consumers-built/run.ps1'; Disposition = 'keep'; Note = 'Uses fixture names in build-consumers-built.' }
+        @{ Id = 'D164'; Path = 'tools/tests/suites/build-consumers/cases/adapter-api-empty.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers fixture references.' }
+        @{ Id = 'D165'; Path = 'tools/tests/suites/build-consumers/cases/adapter-decision-empty.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers fixture references.' }
+        @{ Id = 'D166'; Path = 'tools/tests/suites/build-consumers/cases/adapter-new-file.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers fixture references.' }
+        @{ Id = 'D167'; Path = 'tools/tests/suites/build-consumers/cases/adapter-old-kept.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers fixture references.' }
+        @{ Id = 'D168'; Path = 'tools/tests/suites/build-consumers/cases/adapter-removed-early.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers fixture references.' }
+        @{ Id = 'D169'; Path = 'tools/tests/suites/build-consumers/cases/built-export-extra.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers fixture references.' }
+        @{ Id = 'D170'; Path = 'tools/tests/suites/build-consumers/cases/commented-anchor.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers fixture references.' }
+        @{ Id = 'D171'; Path = 'tools/tests/suites/build-consumers/cases/consumer-new-file.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers fixture references.' }
+        @{ Id = 'D172'; Path = 'tools/tests/suites/build-consumers/cases/export-added.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers fixture references.' }
+        @{ Id = 'D173'; Path = 'tools/tests/suites/build-consumers/cases/export-renamed.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers fixture references.' }
+        @{ Id = 'D174'; Path = 'tools/tests/suites/build-consumers/cases/fault-01-bundle-tag.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers fixture references.' }
+        @{ Id = 'D175'; Path = 'tools/tests/suites/build-consumers/cases/fault-02-managed-names.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers fixture references.' }
+        @{ Id = 'D176'; Path = 'tools/tests/suites/build-consumers/cases/fault-03-abi-constant.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers fixture references.' }
+        @{ Id = 'D177'; Path = 'tools/tests/suites/build-consumers/cases/fault-04-script-export.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers fixture references.' }
+        @{ Id = 'D178'; Path = 'tools/tests/suites/build-consumers/cases/fault-05-worker-flag.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers fixture references.' }
+        @{ Id = 'D179'; Path = 'tools/tests/suites/build-consumers/cases/fault-06-generic-consumer.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers fixture references.' }
+        @{ Id = 'D180'; Path = 'tools/tests/suites/build-consumers/cases/fault-07-reader-in-addons.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers fixture references.' }
+        @{ Id = 'D181'; Path = 'tools/tests/suites/build-consumers/cases/fault-10-rewrite-kept.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers fixture references.' }
+        @{ Id = 'D182'; Path = 'tools/tests/suites/build-consumers/cases/fault-11-done-with-readme.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers fixture references.' }
+        @{ Id = 'D183'; Path = 'tools/tests/suites/build-consumers/cases/fault-12-rewrite-owner.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers fixture references.' }
+        @{ Id = 'D184'; Path = 'tools/tests/suites/build-consumers/cases/fault-14-shim-to-rewrite.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers fixture references.' }
+        @{ Id = 'D185'; Path = 'tools/tests/suites/build-consumers/cases/fault-15-bridge-method.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers fixture references.' }
+        @{ Id = 'D186'; Path = 'tools/tests/suites/build-consumers/cases/fault-18-unprefixed-export.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers fixture references.' }
+        @{ Id = 'D187'; Path = 'tools/tests/suites/build-consumers/cases/fault-19-retired-export.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers fixture references.' }
+        @{ Id = 'D188'; Path = 'tools/tests/suites/build-consumers/cases/fault-20-no-memory.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers fixture references.' }
+        @{ Id = 'D189'; Path = 'tools/tests/suites/build-consumers/cases/fixture-unowned-file.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers fixture references.' }
+        @{ Id = 'D190'; Path = 'tools/tests/suites/build-consumers/cases/open-work.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers fixture references.' }
+        @{ Id = 'D191'; Path = 'tools/tests/suites/build-consumers/cases/retired-consumer-back.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers fixture references.' }
+        @{ Id = 'D192'; Path = 'tools/tests/suites/build-consumers/cases/retired-consumer-named.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers fixture references.' }
+        @{ Id = 'D193'; Path = 'tools/tests/suites/build-consumers/cases/retired-language-target.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers fixture references.' }
+        @{ Id = 'D194'; Path = 'tools/tests/suites/build-consumers/cases/retired-name.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers fixture references.' }
+        @{ Id = 'D195'; Path = 'tools/tests/suites/build-consumers/cases/revision-setting-commented.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers fixture references.' }
+        @{ Id = 'D196'; Path = 'tools/tests/suites/build-consumers/cases/scope-narrowed.ps1'; Disposition = 'keep'; Note = 'Exercises build-consumers fixture references.' }
+        @{ Id = 'D197'; Path = 'tools/tests/suites/build-consumers/fixtures.ps1'; Disposition = 'keep'; Note = 'Uses fixture names in build-consumers.' }
+        @{ Id = 'D198'; Path = 'tools/tests/suites/build-dotnet-pack/inventory.ps1'; Disposition = 'keep'; Note = 'Uses fixture names in build-dotnet-pack.' }
+        @{ Id = 'D199'; Path = 'tools/tests/suites/build-dotnet-pack/run.ps1'; Disposition = 'keep'; Note = 'Uses fixture names in build-dotnet-pack.' }
+        @{ Id = 'D200'; Path = 'tools/tests/suites/build-linux-cpu/cases/check-rust-worker.ps1'; Disposition = 'keep'; Note = 'Exercises build-linux-cpu fixture references.' }
+        @{ Id = 'D201'; Path = 'tools/tests/suites/build-linux-cpu/cases/startup-blank.ps1'; Disposition = 'keep'; Note = 'Exercises build-linux-cpu fixture references.' }
+        @{ Id = 'D202'; Path = 'tools/tests/suites/build-run-history/fixtures.ps1'; Disposition = 'keep'; Note = 'Uses movement subjects in run history controls.' }
+        @{ Id = 'D203'; Path = 'tools/tests/suites/build-target/cases/csharp-outside-files.ps1'; Disposition = 'keep'; Note = 'Exercises build-target fixture references.' }
+        @{ Id = 'D204'; Path = 'tools/tests/suites/build-target/fixtures.ps1'; Disposition = 'keep'; Note = 'Uses fixture names in build-target.' }
+        @{ Id = 'D205'; Path = 'tools/tests/suites/build-target/rust-starts.ps1'; Disposition = 'keep'; Note = 'Uses fixture names in build-target.' }
+        @{ Id = 'D206'; Path = 'tools/tests/suites/build-website/cases/rust-guide.ps1'; Disposition = 'keep'; Note = 'Exercises build-website fixture references.' }
+        @{ Id = 'D207'; Path = 'tools/tests/suites/discovery/cases/abi-case-extra.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D208'; Path = 'tools/tests/suites/discovery/cases/abi-case-missing.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D209'; Path = 'tools/tests/suites/discovery/cases/abi-case-reordered.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D210'; Path = 'tools/tests/suites/discovery/cases/abi-case-repeated.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D211'; Path = 'tools/tests/suites/discovery/cases/abi-expected-run.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D212'; Path = 'tools/tests/suites/discovery/cases/abi-guest-failed.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D213'; Path = 'tools/tests/suites/discovery/cases/abi-guest-not-run.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D214'; Path = 'tools/tests/suites/discovery/cases/abi-list-missing.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D215'; Path = 'tools/tests/suites/discovery/cases/abi-totals-changed.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D216'; Path = 'tools/tests/suites/discovery/cases/catalog-nonzero-exit.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D217'; Path = 'tools/tests/suites/discovery/cases/changed-experience.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D218'; Path = 'tools/tests/suites/discovery/cases/changed-package-input.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D219'; Path = 'tools/tests/suites/discovery/cases/changed-shared-input.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D220'; Path = 'tools/tests/suites/discovery/cases/check-missing-target.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D221'; Path = 'tools/tests/suites/discovery/cases/duplicate-case.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D222'; Path = 'tools/tests/suites/discovery/cases/duplicate-package.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D223'; Path = 'tools/tests/suites/discovery/cases/duplicate-record.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D224'; Path = 'tools/tests/suites/discovery/cases/experience-both-suites.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D225'; Path = 'tools/tests/suites/discovery/cases/experience-no-suite.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D226'; Path = 'tools/tests/suites/discovery/cases/guest-timeout.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D227'; Path = 'tools/tests/suites/discovery/cases/nested-checkout.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D228'; Path = 'tools/tests/suites/discovery/cases/omitted-language.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D229'; Path = 'tools/tests/suites/discovery/cases/package-moved-declared.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D230'; Path = 'tools/tests/suites/discovery/cases/package-moved-undeclared.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D231'; Path = 'tools/tests/suites/discovery/cases/pending-member-early.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D232'; Path = 'tools/tests/suites/discovery/cases/receipt-refused-startup.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D233'; Path = 'tools/tests/suites/discovery/cases/removed-language.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D234'; Path = 'tools/tests/suites/discovery/cases/runtime-key-refresh.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D235'; Path = 'tools/tests/suites/discovery/cases/second-suite-declared.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D236'; Path = 'tools/tests/suites/discovery/cases/second-suite-undeclared.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D237'; Path = 'tools/tests/suites/discovery/cases/stage1-fixture-case-drift.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D238'; Path = 'tools/tests/suites/discovery/cases/stale-report.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D239'; Path = 'tools/tests/suites/discovery/cases/unknown-addon-cli.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D240'; Path = 'tools/tests/suites/discovery/cases/unknown-package-language.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D241'; Path = 'tools/tests/suites/discovery/cases/unknown-suite.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D242'; Path = 'tools/tests/suites/discovery/cases/unreadable-manifest.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D243'; Path = 'tools/tests/suites/discovery/cases/unrelated-change.ps1'; Disposition = 'keep'; Note = 'Exercises discovery fixture references.' }
+        @{ Id = 'D244'; Path = 'tools/tests/suites/discovery/helpers.ps1'; Disposition = 'keep'; Note = 'Uses fixture names in discovery.' }
+        @{ Id = 'D245'; Path = 'tools/tests/suites/discovery/run.ps1'; Disposition = 'keep'; Note = 'Uses fixture names in discovery.' }
+        @{ Id = 'D246'; Path = 'tools/tests/suites/gameplay-common.ps1'; Disposition = 'keep'; Note = 'Uses fixture names in gameplay-common.ps1.' }
+        @{ Id = 'D247'; Path = 'tools/tests/suites/gameplay-compare/cases/stale-movement-revision.ps1'; Disposition = 'keep'; Note = 'Exercises gameplay-compare fixture references.' }
+        @{ Id = 'D248'; Path = 'tools/tests/suites/gameplay-compare/fixtures.ps1'; Disposition = 'keep'; Note = 'Uses fixture names in gameplay-compare.' }
+        @{ Id = 'D249'; Path = 'tools/tests/suites/gameplay-compare/suite.psd1'; Disposition = 'keep'; Note = 'Declares gameplay-compare cases.' }
+        @{ Id = 'D250'; Path = 'tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-original-a-before-passive-b.ps1'; Disposition = 'keep'; Note = 'Exercises gameplay-contact-lifecycle fixture references.' }
+        @{ Id = 'D251'; Path = 'tools/tests/suites/gameplay-d29/cases/full-display-exact-projection.ps1'; Disposition = 'keep'; Note = 'Exercises gameplay-d29 fixture references.' }
+        @{ Id = 'D252'; Path = 'tools/tests/suites/gameplay-d29/fixtures.ps1'; Disposition = 'keep'; Note = 'Uses fixture names in gameplay-d29.' }
+        @{ Id = 'D253'; Path = 'tools/tests/suites/gameplay-full-plan/cases/early-movement-refuses-full-review.ps1'; Disposition = 'keep'; Note = 'Exercises gameplay-full-plan fixture references.' }
+        @{ Id = 'D254'; Path = 'tools/tests/suites/gameplay-full-plan/receipt.ps1'; Disposition = 'keep'; Note = 'Uses fixture names in gameplay-full-plan.' }
+        @{ Id = 'D255'; Path = 'tools/tests/suites/gameplay-full-plan/suite.psd1'; Disposition = 'keep'; Note = 'Declares gameplay-full-plan cases.' }
+        @{ Id = 'D256'; Path = 'tools/tests/suites/gameplay-movement/cases/early-dwell-disagreement.ps1'; Disposition = 'keep'; Note = 'Exercises gameplay-movement fixture references.' }
+        @{ Id = 'D257'; Path = 'tools/tests/suites/gameplay-movement/cases/early-entry-disagreement.ps1'; Disposition = 'keep'; Note = 'Exercises gameplay-movement fixture references.' }
+        @{ Id = 'D258'; Path = 'tools/tests/suites/gameplay-movement/cases/first-return-after-take.ps1'; Disposition = 'keep'; Note = 'Exercises gameplay-movement fixture references.' }
+        @{ Id = 'D259'; Path = 'tools/tests/suites/gameplay-movement/cases/first-return-different-body.ps1'; Disposition = 'keep'; Note = 'Exercises gameplay-movement fixture references.' }
+        @{ Id = 'D260'; Path = 'tools/tests/suites/gameplay-movement/cases/first-return-duplicate-motion.ps1'; Disposition = 'keep'; Note = 'Exercises gameplay-movement fixture references.' }
+        @{ Id = 'D261'; Path = 'tools/tests/suites/gameplay-movement/cases/first-return-no-retirement.ps1'; Disposition = 'keep'; Note = 'Exercises gameplay-movement fixture references.' }
+        @{ Id = 'D262'; Path = 'tools/tests/suites/gameplay-movement/cases/first-return-stale-owner.ps1'; Disposition = 'keep'; Note = 'Exercises gameplay-movement fixture references.' }
+        @{ Id = 'D263'; Path = 'tools/tests/suites/gameplay-movement/cases/five-movement-checkpoints.ps1'; Disposition = 'keep'; Note = 'Exercises gameplay-movement fixture references.' }
+        @{ Id = 'D264'; Path = 'tools/tests/suites/gameplay-movement/cases/lane-wrong-outward.ps1'; Disposition = 'keep'; Note = 'Exercises gameplay-movement fixture references.' }
+        @{ Id = 'D265'; Path = 'tools/tests/suites/gameplay-movement/cases/lane-wrong-snapshot.ps1'; Disposition = 'keep'; Note = 'Exercises gameplay-movement fixture references.' }
+        @{ Id = 'D266'; Path = 'tools/tests/suites/gameplay-movement/cases/protocol-movement-checkpoints.ps1'; Disposition = 'keep'; Note = 'Exercises gameplay-movement fixture references.' }
+        @{ Id = 'D267'; Path = 'tools/tests/suites/gameplay-movement/fixtures.ps1'; Disposition = 'keep'; Note = 'Uses fixture names in gameplay-movement.' }
+        @{ Id = 'D268'; Path = 'tools/tests/suites/gameplay-movement/suite.psd1'; Disposition = 'keep'; Note = 'Declares gameplay-movement cases.' }
+        @{ Id = 'D269'; Path = 'tools/tests/suites/gameplay-rejoin/cases/latest-confirmation-at-dispatch.ps1'; Disposition = 'keep'; Note = 'Exercises gameplay-rejoin fixture references.' }
+        @{ Id = 'D270'; Path = 'tools/tests/suites/gameplay-rejoin/cases/stale-motion-generation.ps1'; Disposition = 'keep'; Note = 'Exercises gameplay-rejoin fixture references.' }
+        @{ Id = 'D271'; Path = 'tools/tests/suites/gameplay-rejoin/fixtures.ps1'; Disposition = 'keep'; Note = 'Uses fixture names in gameplay-rejoin.' }
+        @{ Id = 'D272'; Path = 'tools/tests/suites/gameplay-replacement/fixtures.ps1'; Disposition = 'keep'; Note = 'Uses fixture names in gameplay-replacement.' }
+        @{ Id = 'D273'; Path = 'tools/tests/suites/gameplay-trace/cases/missing-view-observation.ps1'; Disposition = 'keep'; Note = 'Exercises gameplay-trace fixture references.' }
+        @{ Id = 'D274'; Path = 'tools/tests/suites/gameplay-trace/fixtures.ps1'; Disposition = 'keep'; Note = 'Uses fixture names in gameplay-trace.' }
+        @{ Id = 'D275'; Path = 'tools/tests/suites/gameplay-trial-baselines/fixture.ps1'; Disposition = 'keep'; Note = 'Uses fixture names in gameplay-trial-baselines.' }
+        @{ Id = 'D276'; Path = 'tools/tests/suites/launch-fixtures/cases/observations-and-projection-rows.ps1'; Disposition = 'keep'; Note = 'Exercises launch-fixtures fixture references.' }
+        @{ Id = 'D277'; Path = 'tools/tests/suites/launch-pins/cases/changed-module.ps1'; Disposition = 'keep'; Note = 'Exercises launch-pins fixture references.' }
+        @{ Id = 'D278'; Path = 'tools/tests/suites/launch-pins/cases/changed-staged-byte.ps1'; Disposition = 'keep'; Note = 'Exercises launch-pins fixture references.' }
+        @{ Id = 'D279'; Path = 'tools/tests/suites/launch-pins/cases/diagnostic-identity.ps1'; Disposition = 'keep'; Note = 'Exercises launch-pins fixture references.' }
+        @{ Id = 'D280'; Path = 'tools/tests/suites/launch-pins/cases/diagnostic-requires-stage.ps1'; Disposition = 'keep'; Note = 'Exercises launch-pins fixture references.' }
+        @{ Id = 'D281'; Path = 'tools/tests/suites/launch-pins/cases/raw-definition-bytes.ps1'; Disposition = 'keep'; Note = 'Exercises launch-pins fixture references.' }
+        @{ Id = 'D282'; Path = 'tools/tests/suites/launch-pins/cases/stock-identity.ps1'; Disposition = 'keep'; Note = 'Exercises launch-pins fixture references.' }
+        @{ Id = 'D283'; Path = 'tools/tests/suites/launch-pins/cases/unsupported-schema.ps1'; Disposition = 'keep'; Note = 'Exercises launch-pins fixture references.' }
+        @{ Id = 'D284'; Path = 'tools/tests/suites/launch-pins/stage.ps1'; Disposition = 'keep'; Note = 'Uses fixture names in launch-pins.' }
+        @{ Id = 'D285'; Path = 'tools/tests/suites/launch-startup/cases/absent-addon.ps1'; Disposition = 'keep'; Note = 'Exercises launch-startup fixture references.' }
+        @{ Id = 'D286'; Path = 'tools/tests/suites/launch-startup/cases/catalog-blank-elsewhere.ps1'; Disposition = 'keep'; Note = 'Exercises launch-startup fixture references.' }
+        @{ Id = 'D287'; Path = 'tools/tests/suites/launch-startup/cases/catalog-changed.ps1'; Disposition = 'keep'; Note = 'Exercises launch-startup fixture references.' }
+        @{ Id = 'D288'; Path = 'tools/tests/suites/launch-startup/cases/catalog-movement-assemblyscript.ps1'; Disposition = 'keep'; Note = 'Exercises launch-startup fixture references.' }
+        @{ Id = 'D289'; Path = 'tools/tests/suites/launch-startup/cases/catalog-movement-c.ps1'; Disposition = 'keep'; Note = 'Exercises launch-startup fixture references.' }
+        @{ Id = 'D290'; Path = 'tools/tests/suites/launch-startup/cases/catalog-movement-c3.ps1'; Disposition = 'keep'; Note = 'Exercises launch-startup fixture references.' }
+        @{ Id = 'D291'; Path = 'tools/tests/suites/launch-startup/cases/catalog-movement-cpp.ps1'; Disposition = 'keep'; Note = 'Exercises launch-startup fixture references.' }
+        @{ Id = 'D292'; Path = 'tools/tests/suites/launch-startup/cases/catalog-movement-csharp.ps1'; Disposition = 'keep'; Note = 'Exercises launch-startup fixture references.' }
+        @{ Id = 'D293'; Path = 'tools/tests/suites/launch-startup/cases/catalog-movement-luau.ps1'; Disposition = 'keep'; Note = 'Exercises launch-startup fixture references.' }
+        @{ Id = 'D294'; Path = 'tools/tests/suites/launch-startup/cases/catalog-movement-odin.ps1'; Disposition = 'keep'; Note = 'Exercises launch-startup fixture references.' }
+        @{ Id = 'D295'; Path = 'tools/tests/suites/launch-startup/cases/catalog-movement-rust.ps1'; Disposition = 'keep'; Note = 'Exercises launch-startup fixture references.' }
+        @{ Id = 'D296'; Path = 'tools/tests/suites/launch-startup/cases/catalog-movement-zig.ps1'; Disposition = 'keep'; Note = 'Exercises launch-startup fixture references.' }
+        @{ Id = 'D297'; Path = 'tools/tests/suites/launch-startup/cases/catalog-movement.ps1'; Disposition = 'keep'; Note = 'Exercises launch-startup fixture references.' }
+        @{ Id = 'D298'; Path = 'tools/tests/suites/launch-startup/cases/catalog-unknown.ps1'; Disposition = 'keep'; Note = 'Exercises launch-startup fixture references.' }
+        @{ Id = 'D299'; Path = 'tools/tests/suites/launch-startup/cases/fallback-movement.ps1'; Disposition = 'keep'; Note = 'Exercises launch-startup fixture references.' }
+        @{ Id = 'D300'; Path = 'tools/tests/suites/launch-startup/cases/guest-required.ps1'; Disposition = 'keep'; Note = 'Exercises launch-startup fixture references.' }
+        @{ Id = 'D301'; Path = 'tools/tests/suites/launch-startup/cases/linked-package.ps1'; Disposition = 'keep'; Note = 'Exercises launch-startup fixture references.' }
+        @{ Id = 'D302'; Path = 'tools/tests/suites/launch-startup/cases/manifest-at-limit.ps1'; Disposition = 'keep'; Note = 'Exercises launch-startup fixture references.' }
+        @{ Id = 'D303'; Path = 'tools/tests/suites/launch-startup/cases/manifest-oversized.ps1'; Disposition = 'keep'; Note = 'Exercises launch-startup fixture references.' }
+        @{ Id = 'D304'; Path = 'tools/tests/suites/launch-startup/cases/missing-mode.ps1'; Disposition = 'keep'; Note = 'Exercises launch-startup fixture references.' }
+        @{ Id = 'D305'; Path = 'tools/tests/suites/launch-startup/cases/missing-profile.ps1'; Disposition = 'keep'; Note = 'Exercises launch-startup fixture references.' }
+        @{ Id = 'D306'; Path = 'tools/tests/suites/launch-startup/cases/mode-mismatch.ps1'; Disposition = 'keep'; Note = 'Exercises launch-startup fixture references.' }
+        @{ Id = 'D307'; Path = 'tools/tests/suites/launch-startup/cases/reserved-id.ps1'; Disposition = 'keep'; Note = 'Exercises launch-startup fixture references.' }
+        @{ Id = 'D308'; Path = 'tools/tests/suites/launch-startup/cases/undeclared-addon.ps1'; Disposition = 'keep'; Note = 'Exercises launch-startup fixture references.' }
+        @{ Id = 'D309'; Path = 'tools/tests/suites/launch-startup/cases/unused-addon.ps1'; Disposition = 'keep'; Note = 'Exercises launch-startup fixture references.' }
+        @{ Id = 'D310'; Path = 'tools/tests/suites/launch-startup/cases/wrong-realm.ps1'; Disposition = 'keep'; Note = 'Exercises launch-startup fixture references.' }
+        @{ Id = 'D311'; Path = 'tools/tests/suites/launch-startup/helpers.ps1'; Disposition = 'keep'; Note = 'Uses fixture names in launch-startup.' }
+        @{ Id = 'D312'; Path = 'tools/tests/suites/launch-startup/run.ps1'; Disposition = 'keep'; Note = 'Uses fixture names in launch-startup.' }
+        @{ Id = 'D313'; Path = 'tools/tests/suites/launch-startup/suite.psd1'; Disposition = 'keep'; Note = 'Declares launch-startup cases.' }
+        @{ Id = 'D314'; Path = 'tools/tests/suites/launch-trial-closure/baselines.ps1'; Disposition = 'keep'; Note = 'Uses fixture names in launch-trial-closure.' }
+        @{ Id = 'D315'; Path = 'tools/tests/suites/layout/cases/addon-toolchain.ps1'; Disposition = 'keep'; Note = 'Exercises layout fixture references.' }
+        @{ Id = 'D316'; Path = 'tools/tests/suites/layout/cases/fixture-sdk-links.ps1'; Disposition = 'keep'; Note = 'Exercises layout fixture references.' }
+        @{ Id = 'D317'; Path = 'tools/tests/suites/layout/cases/language-catalog.ps1'; Disposition = 'keep'; Note = 'Exercises layout fixture references.' }
+        @{ Id = 'D318'; Path = 'tools/tests/suites/layout/cases/platform-entry-points.ps1'; Disposition = 'keep'; Note = 'Exercises layout fixture references.' }
+        @{ Id = 'D319'; Path = 'tools/tests/suites/native-abi/cases/guest-terminal.ps1'; Disposition = 'keep'; Note = 'Exercises native-abi fixture references.' }
+        @{ Id = 'D320'; Path = 'tools/tests/suites/native-abi/evidence.ps1'; Disposition = 'keep'; Note = 'Uses fixture names in native-abi.' }
+        @{ Id = 'D321'; Path = 'tools/tests/suites/native-abi/replay.ps1'; Disposition = 'keep'; Note = 'Uses fixture names in native-abi.' }
+        @{ Id = 'D322'; Path = 'tools/tests/suites/rendering-frame-evidence/cases/request-before-extraction.ps1'; Disposition = 'keep'; Note = 'Exercises rendering-frame-evidence fixture references.' }
+        @{ Id = 'D323'; Path = 'tools/tests/suites/rendering-frame-evidence/cases/wrong-request-kind.ps1'; Disposition = 'keep'; Note = 'Exercises rendering-frame-evidence fixture references.' }
+        @{ Id = 'D324'; Path = 'tools/tests/suites/rendering-frame-evidence/fixtures.ps1'; Disposition = 'keep'; Note = 'Uses fixture names in rendering-frame-evidence.' }
+        @{ Id = 'D325'; Path = 'tools/tests/suites/rendering-frames/cases/contact-after-movement.ps1'; Disposition = 'keep'; Note = 'Exercises rendering-frames fixture references.' }
+        @{ Id = 'D326'; Path = 'tools/tests/suites/rendering-frames/cases/held-frame-pair.ps1'; Disposition = 'keep'; Note = 'Exercises rendering-frames fixture references.' }
+        @{ Id = 'D327'; Path = 'tools/tests/suites/rendering-frames/cases/movement-window.ps1'; Disposition = 'keep'; Note = 'Exercises rendering-frames fixture references.' }
+        @{ Id = 'D328'; Path = 'tools/tests/suites/rendering-frames/control.ps1'; Disposition = 'keep'; Note = 'Uses fixture names in rendering-frames.' }
+        @{ Id = 'D329'; Path = 'tools/tests/suites/rendering-frames/readback.ps1'; Disposition = 'keep'; Note = 'Uses fixture names in rendering-frames.' }
+        @{ Id = 'D330'; Path = 'tools/tests/suites/rendering-frames/README.md'; Disposition = 'keep'; Note = 'Uses fixture names in rendering-frames.' }
+        @{ Id = 'D331'; Path = 'tools/tests/suites/rendering-frames/review.ps1'; Disposition = 'keep'; Note = 'Uses fixture names in rendering-frames.' }
+        @{ Id = 'D332'; Path = 'tools/tests/suites/rendering-frames/run.ps1'; Disposition = 'keep'; Note = 'Uses fixture names in rendering-frames.' }
+        @{ Id = 'D333'; Path = 'tools/tests/suites/rendering-frames/snapshot.ps1'; Disposition = 'keep'; Note = 'Uses fixture names in rendering-frames.' }
+        @{ Id = 'D334'; Path = 'tools/tests/suites/rendering-frames/suite.psd1'; Disposition = 'keep'; Note = 'Declares rendering-frames cases.' }
+        @{ Id = 'D335'; Path = 'tools/tests/suites/rendering-physics/cases/hold-wrong-extraction-screen.ps1'; Disposition = 'keep'; Note = 'Exercises rendering-physics fixture references.' }
+        @{ Id = 'D336'; Path = 'tools/tests/suites/rendering-physics/occurrence.ps1'; Disposition = 'keep'; Note = 'Uses fixture names in rendering-physics.' }
+        @{ Id = 'D337'; Path = 'tools/tests/world.ps1'; Disposition = 'keep'; Note = 'Pins the addon catalog in world receipts.' }
     )
 
     # Matches the search but consumes nothing.

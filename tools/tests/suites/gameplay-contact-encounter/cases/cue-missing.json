@@ -1,0 +1,13 @@
+{
+  "id": "cue-missing",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/cue-missing.ps1",
+  "mode": "cue",
+  "refuse": "Incomplete delivery",
+  "changes": [
+    {
+      "path": "Clients.B.Rows",
+      "op": "drop",
+      "index": 3
+    }
+  ]
+}

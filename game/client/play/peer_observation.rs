@@ -78,30 +78,18 @@ mod tests {
     use super::*;
     #[test]
     fn original_connected_identity_is_observed_once() {
-        let mut s = OriginalOccurrence::default();
-        assert_eq!(s.observe((9, 42), true), Decision::First);
-        assert_eq!(s.observe((9, 42), false), Decision::None);
+        include!("cases/peer_observation/original_connected_identity_is_observed_once.rs")
     }
     #[test]
     fn same_entity_reconnection_is_not_an_original_occurrence() {
-        let mut s = OriginalOccurrence::default();
-        s.observe((9, 42), true);
-        assert_eq!(s.observe((9, 42), true), Decision::Ambiguous);
+        include!("cases/peer_observation/same_entity_reconnection_is_not_an_original_occurrence.rs")
     }
     #[test]
     fn changed_entity_or_identity_is_unavailable() {
-        for pair in [(10, 42), (9, 43)] {
-            let mut s = OriginalOccurrence::default();
-            s.observe((9, 42), true);
-            assert_eq!(s.observe(pair, false), Decision::Ambiguous);
-        }
+        include!("cases/peer_observation/changed_entity_or_identity_is_unavailable.rs")
     }
     #[test]
     fn full_width_public_identity_and_conflict_are_bounded() {
-        let mut s = OriginalOccurrence::default();
-        assert_eq!(s.observe((u64::MAX, u64::MAX), true), Decision::First);
-        assert_eq!(s.conflict(), Decision::Ambiguous);
-        assert_eq!(s.conflict(), Decision::None);
-        assert_eq!(s.observe((1, 1), true), Decision::None);
+        include!("cases/peer_observation/full_width_public_identity_and_conflict_are_bounded.rs")
     }
 }

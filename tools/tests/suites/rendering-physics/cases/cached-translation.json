@@ -1,0 +1,10 @@
+{
+  "id": "cached-translation",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "cached-translation",
+  "label": "PASS cached substep without actual translation",
+  "refusal": "not one fixed integration",
+  "fixture": "window",
+  "intervalNs": 16666667,
+  "tick": 59
+}

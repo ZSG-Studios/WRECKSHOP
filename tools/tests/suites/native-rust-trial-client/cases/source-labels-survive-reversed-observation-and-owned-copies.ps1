@@ -1,0 +1,1 @@
+Select-NativeRustTest 'shared::trial::tests::source_labels_survive_reversed_observation_and_owned_copies' 'game/shared/trial/cases/tests/source_labels_survive_reversed_observation_and_owned_copies.rs' 'supplemental'

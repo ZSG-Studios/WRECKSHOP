@@ -1,0 +1,12 @@
+{
+  "id": "stale-baseline-owner",
+  "source": "tools/tests/suites/gameplay-rejoin/cases/stale-baseline-owner.ps1",
+  "mode": "evidence",
+  "change": [
+    "owner",
+    8
+  ],
+  "proof": "concurrent-same-player",
+  "expect": "Replacement baseline disagrees or replayed a cue",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/rejoin.rs"
+}

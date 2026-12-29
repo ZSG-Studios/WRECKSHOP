@@ -1,0 +1,11 @@
+{
+  "id": "native-validator-authority-change",
+  "source": "tools/tests/suites/gameplay-trace/cases/native-validator-authority-change.ps1",
+  "reader": "control",
+  "interrupted": false,
+  "change": [
+    "revision",
+    5
+  ],
+  "expect": "Authority changed"
+}

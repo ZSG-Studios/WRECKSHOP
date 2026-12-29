@@ -1,0 +1,7 @@
+{
+  "id": "w20-detach-without-a-parent-is-refused",
+  "code": "0A-W20",
+  "profile": "world-integration",
+  "filter": "w20_detach_without_a_parent_is_refused",
+  "source": "game/shared/world/tests/cases/world/w20_detach_without_a_parent_is_refused.rs"
+}

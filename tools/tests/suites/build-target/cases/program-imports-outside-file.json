@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "program-imports-outside-file",
+  "family": "image",
+  "offsets": [
+    208,
+    304,
+    524
+  ],
+  "value": 36864,
+  "expected": [
+    [
+      "b.dll:damaged",
+      "b.dll:unknown"
+    ],
+    [
+      "b.dll:damaged"
+    ]
+  ]
+}

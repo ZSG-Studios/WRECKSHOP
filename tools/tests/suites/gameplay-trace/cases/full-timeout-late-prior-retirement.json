@@ -1,0 +1,11 @@
+{
+  "id": "full-timeout-late-prior-retirement",
+  "source": "tools/tests/suites/gameplay-trace/cases/full-timeout-late-prior-retirement.ps1",
+  "reader": "expiry",
+  "interrupted": false,
+  "change": [
+    "priorRetirement",
+    "late"
+  ],
+  "expect": "native admission or prior retirement order"
+}

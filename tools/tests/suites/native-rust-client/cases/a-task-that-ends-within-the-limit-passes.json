@@ -1,0 +1,5 @@
+{
+  "id": "a-task-that-ends-within-the-limit-passes",
+  "filter": "runtime::startup::tests::a_task_that_ends_within_the_limit_passes",
+  "source": "game/runtime/cases/startup/a_task_that_ends_within_the_limit_passes.rs"
+}

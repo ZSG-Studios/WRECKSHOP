@@ -1,0 +1,10 @@
+{
+  "id": "unarmed-solve-probes",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "unarmed-solve-probes",
+  "label": "PASS unarmed update with cached samples",
+  "refusal": "solve probes unavailable",
+  "fixture": "window",
+  "intervalNs": 16666667,
+  "tick": 59
+}

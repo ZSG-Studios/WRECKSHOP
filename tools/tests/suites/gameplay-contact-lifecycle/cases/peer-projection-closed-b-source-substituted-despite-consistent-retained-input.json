@@ -1,0 +1,19 @@
+{
+  "id": "peer-projection-closed-b-source-substituted-despite-consistent-retained-input",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/peer-projection-closed-b-source-substituted-despite-consistent-retained-input.ps1",
+  "phase": "closed",
+  "mode": "peer",
+  "refuse": "original presenter capture references",
+  "changes": [
+    {
+      "path": "Clients.B.CaptureRef",
+      "op": "set",
+      "value": "toy-replacement-b"
+    },
+    {
+      "path": "Registration.B.ClientCaptureRef",
+      "op": "set",
+      "value": "toy-replacement-b"
+    }
+  ]
+}

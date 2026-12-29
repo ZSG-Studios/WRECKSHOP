@@ -1,0 +1,7 @@
+{
+  "id": "server-raw-arrival-serializes-the-actual-original-retry-and-wrong-direction",
+  "role": "server",
+  "test": "server::live::observations::trial_writer_tests::raw_arrival_serializes_the_actual_original_retry_and_wrong_direction",
+  "source": "game/server/live/cases/observations/raw_arrival_serializes_the_actual_original_retry_and_wrong_direction.rs",
+  "declaration": "game/server/live/observations.rs"
+}

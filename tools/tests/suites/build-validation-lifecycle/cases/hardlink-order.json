@@ -1,0 +1,5 @@
+{
+  "schema": 1,
+  "id": "hardlink-order",
+  "expect": "inventory checks every file and sibling regardless of traversal order"
+}

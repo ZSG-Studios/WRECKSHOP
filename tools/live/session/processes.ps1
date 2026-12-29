@@ -14,6 +14,14 @@ function Set-LiveOrdinaryFullChildSelection {
 
 
 
+function Assert-LiveRoleStartDeadline($Context, $Launch) {
+    if ($Context.clock.Elapsed.TotalSeconds -ge $Context.timeoutSeconds) {
+        $Launch.substep = 'verify-session-deadline'
+        $Launch.reason = 'session-deadline-expired'
+        throw 'Session deadline expired'
+    }
+}
+
 function Start-LiveRole($Context, [string] $Role, [int] $Attempt, [string[]] $Arguments, [string] $WorkingDirectory) {
     $timing = [ordered]@{entryMilliseconds=$Context.clock.ElapsedMilliseconds}
     $launch = @{role=$Role; attempt=$Attempt; substep='verify-role-image'; timing=$timing}
@@ -124,12 +132,16 @@ function Start-LiveRole($Context, [string] $Role, [int] $Attempt, [string[]] $Ar
             $streams.Add([IO.FileStream]::new((Join-Path $Context.paths.logs $name),
                 [IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::Read,1))
         }
+        Assert-LiveRoleStartDeadline $Context $launch
         $launch.substep = 'start-native-process'
         $timing.nativeStartStartedMilliseconds = $Context.clock.ElapsedMilliseconds
         try { $process = [Diagnostics.Process]::Start($info) }
         finally { $timing.nativeStartFinishedMilliseconds = $Context.clock.ElapsedMilliseconds }
     } catch {
-        foreach ($stream in $streams) { $stream.Dispose() }
+        foreach ($stream in $streams) {
+            try { $stream.Dispose() }
+            catch { $launch.logDisposalFailed = $true }
+        }
         throw
     }
     $child = @{ process=$process; record=$record; streams=$streams; pumps=@(); cursors=@() }
@@ -187,6 +199,24 @@ function Find-LiveWorker($Context) {
         }})
         $process = $null
     } finally { if ($process) { $process.Dispose() } }
+}
+
+# Only fixed launcher messages may cross the public role failure boundary.
+function Test-LiveRoleFailureMessage([string] $Message) {
+    if ($Message -cnotmatch '\A(?:Host|Blank|A|B|BClean|BCrash|Incompatible) (.+)\z') { return $false }
+    $reason = $Matches[1]
+    if ($reason -cmatch '\Aexited early with code (-?[0-9]{1,10})\z') {
+        $code = 0
+        return [int]::TryParse($Matches[1], [ref]$code)
+    }
+    return $reason -cin @(
+        'log capture failed', 'has no active attempt', 'exited before the requested Clean', 'exited before the requested Crash',
+        'quit marker appeared before the stop request', 'needs an independently observed baseline before clean leave',
+        'stop deadline elapsed before pixel evidence',
+        'did not stop within its deadline', 'stop logs did not drain', 'did not produce a distinct crash exit',
+        'did not finish its ordinary stop', 'local exit diagnostic missing or ambiguous',
+        'leave request does not match the observed epoch', 'disconnect did not follow the matching leave request'
+    )
 }
 
 function Set-LiveLaunchFailureKind($Launch, [Exception] $Exception) {
@@ -281,6 +311,20 @@ function Stop-LiveRole($Context, [string] $Role, [string] $Mode, [long] $BeforeT
     $Context.active.Remove($Role)
 }
 
+# Report only observed release. The original owner still verifies and closes the images.
+function Complete-LiveRoleTeardown($Context) {
+    try {
+        $failures = @(Close-LiveProcessesAndImages $Context)
+    } catch {
+        if ($Context.imageVerification) { $Context.imageVerification.released = $false }
+        return 'Process or image finalization did not complete'
+    }
+    if ($Context.imageVerification -and ($failures -cmatch '^Reviewed image lease disposal failed for ')) {
+        $Context.imageVerification.released = $false
+    }
+    $failures
+}
+
 function Close-LiveProcesses($Context) {
     $errors = [Collections.Generic.List[string]]::new()
     $children = $Context.children.ToArray()
@@ -308,11 +352,24 @@ function Close-LiveProcesses($Context) {
     [void](Save-LiveContactDenialInnerTerminalDrain $Context $child $nativeTerminalObserved $originalDrainObserved)
         } catch { Set-LiveContactSupervisorUnavailable $Context; Set-LiveInnerObservationUnknown $Context 'existing-role-finalization-failed' $child; $errors.Add("Could not finalize $($child.record.role) process or logs") }
         finally {
-            foreach ($cursor in $child.cursors) { $cursor.reader.Dispose() }
-            foreach ($stream in $child.streams) { $stream.Dispose() }
-            $process.Dispose()
-            [void](Save-LiveContactDenialInnerCleanup $Context $child)
-            [void](Add-LiveContactSupervisorObservedEdge $Context 'Cleanup' $child)
+            $priorErrors = $errors.Count
+            foreach ($cursor in $child.cursors) {
+                try { $cursor.reader.Dispose() }
+                catch { $errors.Add("Could not dispose $($child.record.role) log reader") }
+            }
+            foreach ($stream in $child.streams) {
+                try { $stream.Dispose() }
+                catch { $errors.Add("Could not dispose $($child.record.role) log stream") }
+            }
+            try { $process.Dispose() }
+            catch { $errors.Add("Could not dispose $($child.record.role) process") }
+            if ($errors.Count -eq $priorErrors) {
+                [void](Save-LiveContactDenialInnerCleanup $Context $child)
+                [void](Add-LiveContactSupervisorObservedEdge $Context 'Cleanup' $child)
+            } else {
+                Set-LiveContactSupervisorUnavailable $Context
+                Set-LiveInnerObservationUnknown $Context 'existing-role-finalization-failed' $child
+            }
         }
     }
     foreach ($worker in $Context.workers) {
@@ -331,7 +388,10 @@ function Close-LiveProcesses($Context) {
             $substep = 'read-worker-exit'
             Save-LiveProcessExit $Context $worker $errors
         } catch { $errors.Add("Worker PID $($worker.record.pid) teardown failed at $substep") }
-        finally { $worker.process.Dispose() }
+        finally {
+            try { $worker.process.Dispose() }
+            catch { $errors.Add("Could not dispose worker PID $($worker.record.pid)") }
+        }
     }
     $errors.ToArray()
 }
@@ -414,7 +474,7 @@ function Start-LiveSessionClient($Context, [string] $Role, [string] $Player, [in
         if ($Context.hookContext -is [hashtable]) {
             $hadChildPerformance=$Context.hookContext.ContainsKey('_childPerformance')
             if ($hadChildPerformance) { $priorChildPerformance=$Context.hookContext['_childPerformance'] }
-            $childPerformance=@{clock=$Context.clock;issueEnteredTicks=$null;attempted=0L;dropped=0L;unavailable=$false;rows=[Collections.Generic.List[object]]::new();gapClock=$Context.clock;gapAttempted=0L;gapDropped=0L;gapUnavailable=$false;gapLastTicks=$null;gapRows=[Collections.Generic.List[object]]::new()}
+            $childPerformance=@{clock=$Context.clock;issueEnteredTicks=$null;attempted=0L;dropped=0L;unavailable=$false;rows=[Collections.Generic.List[object]]::new();gapClock=$Context.clock;gapAttempted=0L;gapDropped=0L;gapUnavailable=$false;gapLastTicks=$null;gapRows=[Collections.Generic.List[object]]::new();backendAttempted=0L;backendDropped=0L;backendUnavailable=$false;backendRows=[Collections.Generic.List[object]]::new()}
             $Context.hookContext['_childPerformance']=$childPerformance
             $childPerformanceAttached=$true
         }
@@ -434,6 +494,12 @@ function Start-LiveSessionClient($Context, [string] $Role, [string] $Player, [in
     finally {
         $preparation.issueExitedTicks = $Context.clock.ElapsedTicks
         $issue.finishedUtc = [DateTime]::UtcNow.ToString('o')
+        try {
+            if ($childPerformance) {
+                if ($childPerformance.backendAttempted -gt $childPerformance.attempted -or $childPerformance.backendRows.Count -gt $childPerformance.attempted) { throw 'Anonymous body accounting unavailable' }
+                $issue.backendBodyPerformance=[ordered]@{schemaVersion=1;clock='private-child-stopwatch';attemptedRows=$childPerformance.attempted;droppedRows=($childPerformance.attempted-$childPerformance.backendRows.Count);unavailable=($childPerformance.backendUnavailable -or $childPerformance.backendAttempted -ne $childPerformance.attempted);rows=@($childPerformance.backendRows.ToArray())}
+            } else { $issue.backendBodyPerformance=@{schemaVersion=1;unavailable=$true} }
+        } catch { $issue.backendBodyPerformance=@{schemaVersion=1;unavailable=$true} }
         try {
             if ($childPerformance) {
                 $issue.childPerformance=[ordered]@{schemaVersion=2;clock='launcher-stopwatch';ticksPerSecond=[Diagnostics.Stopwatch]::Frequency;issueEnteredTicks=$preparation.issueEnteredTicks;issueExitedTicks=$preparation.issueExitedTicks;attemptedChildren=$childPerformance.attempted;droppedChildren=$childPerformance.dropped;unavailable=$childPerformance.unavailable;rows=@($childPerformance.rows.ToArray())}

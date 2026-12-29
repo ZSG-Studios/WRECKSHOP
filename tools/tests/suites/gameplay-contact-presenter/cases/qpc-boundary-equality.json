@@ -1,0 +1,23 @@
+{
+  "id": "qpc-boundary-equality",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/qpc-boundary-equality.ps1",
+  "mode": "qpc",
+  "refuse": "Unavailable strict baseline-before-offer QPC separation.",
+  "changes": [
+    {
+      "path": "Evidence.QpcOrder.B.Baseline.Raw",
+      "op": "set",
+      "value": 101
+    },
+    {
+      "path": "Evidence.QpcOrder.B.Baseline.Lower",
+      "op": "set",
+      "value": 100
+    },
+    {
+      "path": "Evidence.QpcOrder.B.Baseline.Upper",
+      "op": "set",
+      "value": 102
+    }
+  ]
+}

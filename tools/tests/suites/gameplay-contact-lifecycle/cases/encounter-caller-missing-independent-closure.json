@@ -1,0 +1,13 @@
+{
+  "id": "encounter-caller-missing-independent-closure",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/encounter-caller-missing-independent-closure.ps1",
+  "phase": "closed",
+  "mode": "caller",
+  "refuse": "closed launcher lifetime",
+  "changes": [
+    {
+      "path": "Closure.Lifetime",
+      "op": "erase"
+    }
+  ]
+}

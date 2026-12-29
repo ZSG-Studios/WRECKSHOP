@@ -1,0 +1,11 @@
+{
+  "id": "impaired-repeated",
+  "source": "tools/tests/suites/gameplay-trial-joint/cases/impaired-repeated.ps1",
+  "family": "joint",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "repeated",
+  "expected": "Repeated selected Host finish",
+  "finalTick": 2057,
+  "copies": 2
+}

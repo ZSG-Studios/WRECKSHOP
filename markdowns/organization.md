@@ -4,6 +4,9 @@ Use the same folder order for every build, test and validation run. Choose the
 subject first, then the run. For addons, choose the language before the addon
 type. Record dependency checks under the WRECKSHOP feature that uses them.
 
+For agent work, apply the [repair batch rule](team.md#repair-batch-rule)
+at each separate test start. The command sequences below show order only.
+
 ## Engine source layout
 
 Use the same subject names across source, tools, tests, documentation and
@@ -73,7 +76,11 @@ experiences/<id>/
   shared/profile.toml
   server/profile.toml
 xmake.lua               Workspace task entry point
-tools/                  Shared launchers and subject-specific builders
+tools/
+  pipeline/core/        Shared Xmake Lua routing and platform identity
+  pipeline/backends/    Windows, Linux and macOS host bindings
+  pipeline/domains/     Named domain modules, native tools and pipeline data
+  tests/suites/         JSON manifests, Lua coordinators and individual cases
 markdowns/              Internal design, organization, setup and procedures
   plan/                 Platform roadmap, source audit and acceptance criteria
 documents/              Public Markdown pages and task guides
@@ -119,7 +126,7 @@ operation and each addon their own independent tests. See the
 See the [SDK overview](../sdk/README.md) and [language guide](../sdk/languages/README.md)
 for addon development. Keep the platform independent of any particular mode.
 Choose a language from
-the [compiler catalog](../tools/addons/catalog.psd1), then a stable lowercase
+the [compiler catalog](../tools/pipeline/domains/build/catalog.json), then a stable lowercase
 type such as `movement`. Use kebab-case for multiword package IDs. The CLI
 continues to accept `movement-rust` for [addons/rust/movement](../addons/rust/movement).
 One implementation can serve both realms. Add realm-specific source only
@@ -189,9 +196,9 @@ Allocate the run name once per invocation
 and propagate it to each subject. Give retries fresh folders. Never overwrite a previous run or infer success from
 the newest timestamp. Create directories only when used.
 
-**Claim each name atomically.** The [run helper](../tools/runs.ps1) creates a
-claim file under `.data/tmp/run-claims/` that fails if it already exists, and
-the loser takes the next suffix. Retention removes claims older than a day.
+**Claim each name atomically.** Use [Build's history module](../tools/pipeline/domains/build/history.lua)
+to claim the run across its subjects before publishing receipts. Preserve
+the claim and all active evidence through the last consumer.
 
 Use `--label=physics-fix` to get a name such as
 `2026-12-27_14-02-31-physics-fix`. Use 1–40 lowercase ASCII
@@ -215,17 +222,15 @@ does not pin a run. Record lasting decisions and essential acceptance results
 outside disposable local history, under [durable results](#durable-results).
 
 **Subjects.** Retention trims only the subjects and packages that
-[expected.psd1](../tools/tests/expected.psd1) marks current. A new producer is
+[the expected inventory](../tools/tests/expected.json) marks current. A new producer is
 complete once it is listed there and its runs are trimmed. Unknown and pending
 subjects stay untouched.
 
-A direct `tools/cargo.ps1 test` call writes a testing folder with no receipt,
-so retention never removes it. Use the launcher for recorded tests.
-
-Use [the launcher](../tools/xmake.ps1) for automatic history management.
-The [retention helper](../tools/retention.ps1) reports runs and folders
-removed and items skipped. Run `.\tools\tests\run-history.ps1` to check the
-policy against disposable fixtures without altering existing history.
+A direct Cargo call can leave scratch output without a receipt. Preserve
+that output. Use the [workspace task](skills/tooling.md#bootstrap-and-transition)
+for recorded runs. Review retention results and exercise the
+[history cases](../tools/tests/suites/build-run-history/)
+on disposable fixtures. Preserve failed runs and all active reservations.
 
 ## Durable results
 
@@ -255,7 +260,7 @@ readable after its `.data/` run is gone.
 | Website | `website/build` | Static site build and guide checks |
 | Workspace | `workspace/<suite>` | Combined Cargo, addon matrix or integration summary |
 
-Use stable lowercase IDs. All nine languages have separate paths. Use the [catalog](../tools/addons/catalog.psd1) IDs
+Use stable lowercase IDs. All nine languages have separate paths. Use the [catalog](../tools/pipeline/domains/build/catalog.json) IDs
 `rust`, `c`, `cpp`, `zig`, `odin`, `c3`, `assemblyscript`, `csharp` and `luau`.
 Resolve aliases before creating directories.
 For the existing `movement-rust` package the language is `rust` and the type
@@ -292,16 +297,16 @@ these directories surviving.
 
 ## Implementation and acceptance
 
-The [run helpers](../tools/runs.ps1) provide the common paths for workspace,
+Use the [shared build domain](../tools/pipeline/domains/build/) for workspace,
 worker and addon commands. Keep old CLI selectors working. For changes to the
 layout, check one addon, a full matrix and a retry. Include a checkout path
 with spaces, an empty output root and two concurrent launches in the same
 millisecond, which must end with two complete runs. Confirm that earlier
 evidence survives.
 
-Apply the same helper to new
-producers, including future live experience checks. Keep the [launcher
-guide](wasm.md#current-launcher-outputs) aligned with verified behavior.
+Follow the same path and receipt rules for new producers, including live
+experience checks. Keep the [launcher guide](wasm.md#current-launcher-outputs)
+aligned with verified behavior.
 
 Each result records subject, run ID, UTC start and finish, source and input
 identity, command, exit status, counts, skipped cases, relevant hashes and
@@ -334,6 +339,12 @@ executes none. Exit code 0 alone is not a pass.
 
 ### Stage 0 runs
 
+The table maps original checks to workspace selectors. Check the
+[owning route](testing.md#first-party-ownership-map) before use. A
+compatibility name alone cannot establish that its port is complete.
+Treat aliases and their product receipts as required behavior pending
+parity proof. Keep the original acceptance record separate.
+
 Tooling & Builds adds each planned selector, subject and receipt before the
 check that needs it. The lead runs the check and writes its
 [durable result](#durable-results). `run-history` and `upstream` write no
@@ -341,13 +352,13 @@ receipt.
 
 | Check | Lead | Run subject | Command |
 | --- | --- | --- | --- |
-| N0 | Tooling & Builds | `workspace/baseline` (planned) | Existing `doctor`, `upstream`, `layout`, `build`, `test` and `check` through `.\tools\xmake.ps1` |
-| N0-REG | Testing & Validation | `workspace/discovery` | `.\tools\xmake.ps1 layout` |
-| Windows LLVM target | Tooling & Builds | `workspace/target` | `.\tools\xmake.ps1 target`, after a build |
-| R0 | Testing & Validation | `workspace/consumers` | `.\tools\xmake.ps1 consumers`, `.\tools\xmake.ps1 consumers-built` |
-| 0A | Engine | `game/platform/world` | `.\tools\xmake.ps1 world`, building with `-p wreckshop-world` alone |
-| CORE-00 | Addons & Experiences | `experiences/blank/startup` | `.\tools\xmake.ps1 startup blank` |
-| 0B-REF, Stage 0 Rust subset | Shared | `game/runtime/addon-worker/abi` | `.\tools\xmake.ps1 abi` |
+| N0 | Tooling & Builds | `workspace/baseline` (planned) | Existing `doctor`, `upstream`, `layout`, `build`, `test` and `check` through `xmake ws` |
+| N0-REG | Testing & Validation | `workspace/discovery` | `xmake ws --offline test-suite layout` and `xmake ws --offline test-suite discovery` with the original receipt obligations |
+| Windows LLVM target | Tooling & Builds | `workspace/target` | `xmake ws --offline test-suite build-target` after a build, retaining the required target receipt |
+| R0 | Testing & Validation | `workspace/consumers-built`, `workspace/consumers` | [Run the built checks before the consumer review](#reproduce-r0-after-clearing-local-data) |
+| 0A | Engine | `game/platform/world` | `xmake ws --offline test-suite native-world`, building with `-p wreckshop-world` alone |
+| CORE-00 | Addons & Experiences | `experiences/blank/startup` | `xmake ws --offline test-suite launch-startup` with [startup inputs](testing.md#inputs-to-preserve) prepared under the release |
+| 0B-REF, Stage 0 Rust subset | Shared | `game/runtime/addon-worker/abi` | `xmake ws --offline test-suite native-abi` with original full worker obligations |
 
 N0 needs no new runner. Until its subject exists, record the existing runs'
 IDs in `markdowns/plan/results/N0.md`. A workspace build merges features, so
@@ -361,82 +372,118 @@ ignored root `old/`, read-only and optional. Comparisons live in
 
 ### Validation scope and recovery
 
-Before initialization, save the reviewed scope to
-`.data/tmp/validation-lifecycle/<label>.scope.json`. Set `slot`, `job`,
-`phase`, `mode` (`preview` or `apply`), owned `roots` and any `retain` paths.
-Use the uppercase SHA-256 of that file for the scope digest.
-After all consumers exit, unset `WRECKSHOP_VALIDATION_SLOT` and run
-`.\tools\xmake.ps1 --recover-slot=<label> --scope-sha256=<original-digest>`.
-Recovery preserves unresolved reservations for reconciliation.
+On Windows x64, begin in the primary `main` checkout with the reviewed
+[Build installation and locked caches](../tools/pipeline/domains/build/README.md#bootstrap).
+The [controller](../tools/pipeline/domains/build/lifecycle_bridge.lua)
+uses the primary toolchain to build its locked Rust helper offline.
+The selected child uses the checked workspace Xmake image. Keep the
+independent bootstrap outside the installation it populates. An isolated
+data root can start empty even though the controller needs these inputs.
+
+Use `xmake ws --offline --inputs=<file.json> validation-lifecycle` from
+the primary context. Supply a separate JSON object for each action with
+`action`, `slot` and the fields below. See the [isolated interface](../tools/tests/suites/README.md#isolated-validation)
+and [step checks](../tools/pipeline/core/slot.lua). Never set or clear
+child variables to enter a slot or bypass a refusal. Only the controller
+can start `ws-slot`. Its restricted `ws-slot-fixture` child serves copies
+under the selected layout step. Neither task accepts arbitrary work.
+
+| Action | Additional fields | Required evidence |
+| --- | --- | --- |
+| `init` | `job`, `phase`, `peak`, `floor`, `scopeSha` | Stable job key, exact peak and free-space floor in bytes, approved scope digest and fresh registration |
+| `consume` | `job`, `argv`, optional boolean `last` | Matching ticket, running step, isolated workspace, log and completed result. Use `"last":true` only for the final consumer. |
+| `recover` | `scopeSha` | Original approved scope and confirmed exit of every consumer of an interrupted, unfinished slot |
+| `complete` | `scopeSha`, `planSha` | Matching scope and separately reviewed, unchanged cleanup plan for the unfinished slot |
+
+Before allocation save the reviewed scope in
+`.data/tmp/validation-lifecycle/<slot>.scope.json`. Bind `slot`, `job`,
+`phase`, cleanup `mode`, owned `roots` and `retain` exclusions to its exact
+bytes. Use uppercase SHA-256 digests. For workspace build and test include
+the independently reviewed [privateHelper object](../tools/pipeline/domains/build/README.md#selected-workspace-build-and-test)
+before signing off the scope. It binds the owner, ticket, phase, image,
+target, sources, Cargo inputs, compiler and linker. Only `empty` and
+`cache-only` allow that pair. Build publishes the helper and provenance.
+Test must verify that successful step and stage its image beside the
+harness. Never compile a substitute in test or borrow a primary image.
+
+A final or failed consumer starts teardown. Preserve the original outcome,
+terminal record, logs, plan and retained evidence. Choose the
+[cleanup approval policy](../tools/pipeline/domains/build/README.md#cleanup-approval)
+before allocation. Use `"mode":"apply","requirePlanApproval":true` when
+separate plan review is required. Only explicit advance authorization
+allows automatic cleanup of a fresh plan under the same lock. A saved
+plan or interrupted teardown always needs separate review before removal.
+For `awaiting-plan-approval`, retain the reservation until independent
+review releases the exact plan. Only then use `complete` with the original
+`scopeSha` and approved `planSha`. A proposed digest grants no authority.
+Preview cannot remove files. Never edit the approved scope or recover a
+finished slot. Reconcile unfinished ownership and capacity under
+[build outputs and release](team.md#build-outputs-and-release).
 
 ### Clean setup on main
 
-Run the [Windows baseline](plan/audit.md#build-readiness) in an isolated
-data directory on the same `main` checkout. Start with the slot variable
-unset. Use a new lowercase label each time. Initialization writes a
-registration under `.data/tmp/validation-<label>/` and refuses reuse.
+Follow [build admission](team.md#build-capacity-and-acceptance) before
+allocation and the [invocation check](team.md#invocation-check) before
+each step. Use a fresh lowercase slot name for each phase. Initialization
+registers `.data/tmp/validation-<slot>/`. Account for outstanding
+reservations, combined peak bytes, free-space floor and output conflicts.
+Keep the revision, phase, seed inventory, step identities and receipts.
+A fixture result never authorizes allocation.
 
-Follow [build admission](team.md#build-capacity-and-acceptance) before each
-allocation. A label isolates job data. There is no fixed number of builds
-or global wait for functional checks. Reconcile existing owners and outputs,
-including outstanding reservations. Check combined peak bytes, the required
-free-space floor and actual writer conflicts. Reuse compatible warm outputs
-or recover unused data when needed. Never bypass admission with a direct build.
+For the [Windows baseline](plan/audit.md#build-readiness), submit each
+admitted step separately as an argument array, for example
+`["--offline","catalog","movement-rust"]` or
+`["--offline","startup","blank"]`. The selected driver runs offline
+and takes no external suite inputs. Preserve the required order of
+`setup`, `doctor`, `layout` (including discovery), `build`, `test`,
+`catalog`, `check` and full `startup blank`. Save cold evidence before
+the warm `build`, `test` and `check`. A selected `check-addon` can
+isolate one package while the full matrix remains required.
 
-In a dedicated shell set `WRECKSHOP_VALIDATION_JOB` to the stable job key,
-`WRECKSHOP_VALIDATION_SCOPE_SHA256` to the reviewed cleanup scope digest,
-`WRECKSHOP_VALIDATION_PEAK_BYTES` to the expected peak and
-`WRECKSHOP_VALIDATION_FLOOR_BYTES` to the minimum free space to preserve.
+- An `empty` registration supplies no downloads. Offline setup needs
+  staged archives. Keep a clean first-download obligation open until an
+  authorized route can perform it. A primary `--fetch setup` run cannot
+  qualify the isolated baseline.
+- For `cache-only`, stage only pinned downloads and the locked Cargo
+  registry, archive and Git inputs under the registered cache. Preserve
+  their relative paths. Never seed installed tools or built outputs.
+- For `missing-archive`, use another fresh registration. Retain the
+  Xmake archive and omit one required tool archive. Require the offline
+  refusal to identify that archive. Preserve the failure and teardown
+  evidence. Never treat another missing prerequisite as the control.
 
-```powershell
-.\tools\xmake.ps1 --init-slot=clean01 --phase=empty
-try {
-    $env:WRECKSHOP_VALIDATION_SLOT = 'clean01'
-    .\tools\xmake.ps1 setup
-    .\tools\xmake.ps1 doctor
-    .\tools\xmake.ps1 layout
-    .\tools\xmake.ps1 build
-    .\tools\xmake.ps1 test
-    .\tools\xmake.ps1 catalog
-    .\tools\xmake.ps1 check
-    .\tools\xmake.ps1 startup blank
-    # Record cold evidence before the warm pass. Save required receipts before teardown.
-    .\tools\xmake.ps1 --offline build
-    .\tools\xmake.ps1 --offline test
-    .\tools\xmake.ps1 --offline --last-consumer check
-} finally {
-    Remove-Item Env:WRECKSHOP_VALIDATION_SLOT -ErrorAction SilentlyContinue
-}
-```
+Stop on a failed prerequisite or changed authority. Use the primary
+workspace separately for target and consumer checks.
 
-Record the revision, phase, seed inventory and run IDs. Retain required
-evidence in the reviewed scope. Use `--last-consumer` only on each slot's
-final command. Clearing the environment alone does not release capacity.
-After interruption, verify all users have exited and follow the recovery
-procedure in [build admission](team.md#build-capacity-and-acceptance).
+### Native Unix slots
 
-For `--phase=cache-only`, allocate a different label and seed
-only the pinned tool downloads and the locked Cargo crate archives and
-registry index under its `cache/`. Preserve the paths below `cache/`.
-Pass `--offline` before each command, starting with setup and doctor.
-Run `layout` without options after offline setup installs Xmake. For `--phase=missing-archive`,
-seed a third slot without one required tool archive, keeping Xmake present.
-Offline setup must fail and name the missing archive. Never borrow an
-installation, compiled output or receipt from another run. Use the ordinary
-launcher outside the slot for target and consumer checks.
+The [Build capability check](../tools/pipeline/domains/build/slot_unix.lua)
+limits Linux x64 and Apple silicon macOS to offline `setup` and `doctor`
+consumers. Check the [host dispatch](../tools/pipeline/core/slot_host.lua)
+and the installed controller before allocation. Native qualification remains
+pending. The Windows baseline and helper approval do not transfer.
+
+Follow [Build's Unix scope and seed requirements](../tools/pipeline/domains/build/README.md#selected-unix-installation).
+The scope uses `slotTools` and excludes `privateHelper`. Match `Linker`
+and `LinkerSha256` in the parent inputs for `init` and `consume`. On macOS
+also match the reviewed `sdkRoot` in `SDKROOT`. Keep child overrides empty.
+Doctor and warm setup require the original successful setup in that slot.
+Preserve its installation records and step receipts. Use the same admission,
+retention and teardown rules above.
 
 ### Reproduce R0 after clearing local data
 
-From the checkout root, run the [Windows setup and doctor](../README.md#windows-x64).
-After the reference hashes have been recorded, rebuild the current products
-and check them in the same checkout. Use the default features.
+From the checkout root, follow the [Windows setup](../README.md#windows-x64).
+After recording reference hashes, rebuild the current products with the
+default features in that checkout. Use the reviewed implementation of each
+workspace command, retaining the matching attempt and artifact identities.
 
-```powershell
-.\tools\xmake.ps1 build
-.\tools\xmake.ps1 target
-.\tools\xmake.ps1 --rebuild check
-.\tools\xmake.ps1 consumers-built
-.\tools\xmake.ps1 consumers
+```text
+xmake ws --offline build
+xmake ws --offline test-suite build-target
+xmake ws --offline --rebuild check
+xmake ws --offline consumers-built
+xmake ws --offline consumers
 ```
 
 Stop on a failed prerequisite. Open R0 work keeps the last command blocked.

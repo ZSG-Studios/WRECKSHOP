@@ -1,0 +1,5 @@
+{
+  "id": "impaired-release-order-and-copies-use-one-queue",
+  "filter": "server::live::gameplay::tests::impaired_release_order_and_copies_use_one_queue",
+  "source": "game/server/live/cases/gameplay/impaired_release_order_and_copies_use_one_queue.rs"
+}

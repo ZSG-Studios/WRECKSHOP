@@ -1,0 +1,7 @@
+{
+  "id": "definition-reads-stop-one-byte-past-the-limit",
+  "filter": "runtime::addon_host::tests::definition_reads_stop_one_byte_past_the_limit",
+  "source": "game/runtime/addon-host/tests.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

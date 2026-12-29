@@ -1,0 +1,5 @@
+{
+  "id": "disposer-panic-reports-aborted",
+  "filter": "server::authority::controls::construction::tests::disposer_panic_reports_aborted",
+  "source": "game/server/live/cases/construction/disposer_panic_reports_aborted.rs"
+}

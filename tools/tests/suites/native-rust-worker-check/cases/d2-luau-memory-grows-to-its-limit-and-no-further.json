@@ -1,0 +1,7 @@
+{
+  "id": "d2-luau-memory-grows-to-its-limit-and-no-further",
+  "filter": "check::faults::d2_luau_memory_grows_to_its_limit_and_no_further",
+  "source": "game/runtime/addon-worker/src/check/faults.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

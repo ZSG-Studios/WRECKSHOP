@@ -1,0 +1,13 @@
+{
+  "id": "scenario-same-token-wrong-qpc-domain",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-same-token-wrong-qpc-domain.ps1",
+  "mode": "scenario",
+  "refuse": "distinct observed Windows QPC scope",
+  "changes": [
+    {
+      "path": "Closure.SharedScope.DomainRef",
+      "op": "set",
+      "value": "foreign-domain"
+    }
+  ]
+}

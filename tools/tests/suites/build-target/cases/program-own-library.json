@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": "program-own-library",
+  "family": "image",
+  "library": "bevy_dylib.dll",
+  "steps": [
+    "absent",
+    "good",
+    "bad"
+  ],
+  "expected": [
+    [
+      "a.exe:lacks-bevy_dylib.dll"
+    ],
+    [],
+    [
+      "bevy_dylib.dll:imports-msvcrt.dll",
+      "bevy_dylib.dll:missing-ucrt",
+      "bevy_dylib.dll:flags-8140"
+    ]
+  ]
+}

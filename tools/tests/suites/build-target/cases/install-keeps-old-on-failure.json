@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "install-keeps-old-on-failure",
+  "family": "tools",
+  "old": "old.exe",
+  "faults": [
+    "installer",
+    "publication",
+    "busy writer"
+  ]
+}

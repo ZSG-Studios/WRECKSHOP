@@ -1,0 +1,11 @@
+{
+  "id": "missing-peer-expiry",
+  "source": "tools/tests/suites/gameplay-trace/cases/missing-peer-expiry.ps1",
+  "reader": "worker",
+  "interrupted": false,
+  "change": [
+    "requiresExpiry",
+    true
+  ],
+  "expect": "Missing observed old-peer expiry"
+}

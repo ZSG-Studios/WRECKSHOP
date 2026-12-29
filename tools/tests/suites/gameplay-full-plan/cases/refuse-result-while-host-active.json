@@ -1,0 +1,9 @@
+{
+  "id": "refuse-result-while-host-active",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/refuse-result-while-host-active.ps1",
+  "phase": "closure",
+  "change": [
+    "host-active"
+  ],
+  "expect": "original closed Host"
+}

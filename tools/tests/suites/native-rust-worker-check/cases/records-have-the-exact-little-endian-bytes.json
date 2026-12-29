@@ -1,0 +1,7 @@
+{
+  "id": "records-have-the-exact-little-endian-bytes",
+  "filter": "check::cases::tests::records_have_the_exact_little_endian_bytes",
+  "source": "game/runtime/addon-worker/src/check/cases.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

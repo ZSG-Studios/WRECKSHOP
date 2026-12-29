@@ -1,0 +1,14 @@
+{
+  "id": "restored-three-row-projection",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/restored-three-row-projection.ps1",
+  "mode": "cue",
+  "expect": {
+    "contact": 3,
+    "publish": [
+      5,
+      6
+    ],
+    "commit": 4,
+    "begin": 2
+  }
+}

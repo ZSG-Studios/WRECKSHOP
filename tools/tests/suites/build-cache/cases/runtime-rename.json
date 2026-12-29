@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "id": "runtime-rename",
+  "source": "sdk/runtimes/luau/adapter.cpp",
+  "rename": "adapter.cpp.old"
+}

@@ -1,0 +1,1 @@
+Select-NativeRustTest 'client::rendering::frame_control::tests::hold_completion_preserves_strict_pair_eligibility' 'game/client/rendering/cases/frame_control/hold_completion_preserves_strict_pair_eligibility.rs' 'wreckshop'

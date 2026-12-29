@@ -1,0 +1,13 @@
+{
+  "id": "presenter-unexpected-b",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/presenter-unexpected-b.ps1",
+  "mode": "presenter",
+  "refuse": "Unexpected B script or offer.",
+  "changes": [
+    {
+      "path": "B.receipt.first_offer",
+      "op": "copy",
+      "source": "A.receipt.first_offer"
+    }
+  ]
+}

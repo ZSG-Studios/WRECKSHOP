@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "name": "gameplay-variants",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "immediate-after-crash",
+      "file": "cases/immediate-after-crash.json"
+    },
+    {
+      "id": "concurrent-original-exits",
+      "file": "cases/concurrent-original-exits.json"
+    },
+    {
+      "id": "concurrent-original-cleans",
+      "file": "cases/concurrent-original-cleans.json"
+    },
+    {
+      "id": "late-presentation",
+      "file": "cases/late-presentation.json"
+    },
+    {
+      "id": "expired-replacement",
+      "file": "cases/expired-replacement.json"
+    },
+    {
+      "id": "missing-producer",
+      "file": "cases/missing-producer.json"
+    },
+    {
+      "id": "wrong-presentation-process",
+      "file": "cases/wrong-presentation-process.json"
+    },
+    {
+      "id": "wrong-registry-pin",
+      "file": "cases/wrong-registry-pin.json"
+    },
+    {
+      "id": "live-original-after-frame",
+      "file": "cases/live-original-after-frame.json"
+    },
+    {
+      "id": "crash-exit-before-replacement",
+      "file": "cases/crash-exit-before-replacement.json"
+    },
+    {
+      "id": "observer-missing-overlap",
+      "file": "cases/observer-missing-overlap.json"
+    },
+    {
+      "id": "observer-reversed-events",
+      "file": "cases/observer-reversed-events.json"
+    },
+    {
+      "id": "observer-equal-observation-times",
+      "file": "cases/observer-equal-observation-times.json"
+    },
+    {
+      "id": "observer-foreign-process",
+      "file": "cases/observer-foreign-process.json"
+    },
+    {
+      "id": "observer-foreign-frame",
+      "file": "cases/observer-foreign-frame.json"
+    },
+    {
+      "id": "observer-already-exited",
+      "file": "cases/observer-already-exited.json"
+    },
+    {
+      "id": "observer-unknown-lifetime",
+      "file": "cases/observer-unknown-lifetime.json"
+    },
+    {
+      "id": "observer-missing-crash-exit",
+      "file": "cases/observer-missing-crash-exit.json"
+    },
+    {
+      "id": "observer-reversed-crash-start",
+      "file": "cases/observer-reversed-crash-start.json"
+    }
+  ]
+}

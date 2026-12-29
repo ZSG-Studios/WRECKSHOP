@@ -1,0 +1,8 @@
+{
+  "id": "native-validator-copies-and-unchanged-state",
+  "source": "tools/tests/suites/gameplay-trace/cases/native-validator-copies-and-unchanged-state.ps1",
+  "reader": "control",
+  "interrupted": false,
+  "change": [],
+  "expect": "pass"
+}

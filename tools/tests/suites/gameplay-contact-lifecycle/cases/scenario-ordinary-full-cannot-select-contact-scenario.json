@@ -1,0 +1,13 @@
+{
+  "id": "scenario-ordinary-full-cannot-select-contact-scenario",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-ordinary-full-cannot-select-contact-scenario.ps1",
+  "mode": "scenario",
+  "refuse": "explicitly reviewed original",
+  "changes": [
+    {
+      "path": "Selection.Mode",
+      "op": "set",
+      "value": "Full"
+    }
+  ]
+}

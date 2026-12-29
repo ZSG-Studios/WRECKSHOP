@@ -1,0 +1,6 @@
+{
+  "id": "coordinator-duplicate-verdict",
+  "check": "coordinator",
+  "selector": "alpha/first",
+  "mode": "duplicate"
+}

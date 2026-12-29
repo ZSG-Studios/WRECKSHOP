@@ -1,0 +1,13 @@
+{
+  "id": "presenter-wrong-slot",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/presenter-wrong-slot.ps1",
+  "mode": "presenter",
+  "refuse": "Unavailable original slot or stream binding: B",
+  "changes": [
+    {
+      "path": "Inputs.Evidence.QpcOrder.B.Slot",
+      "op": "set",
+      "value": 1
+    }
+  ]
+}

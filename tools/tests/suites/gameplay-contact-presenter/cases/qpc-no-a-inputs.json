@@ -1,0 +1,13 @@
+{
+  "id": "qpc-no-a-inputs",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/qpc-no-a-inputs.ps1",
+  "mode": "qpc",
+  "refuse": "Original A input inventory differs from the contact script.",
+  "changes": [
+    {
+      "path": "Evidence.QpcOrder.A.ObservedInputCount",
+      "op": "set",
+      "value": 0
+    }
+  ]
+}

@@ -1,0 +1,119 @@
+{
+  "schema": 1,
+  "name": "gameplay-replacement",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "concurrent-matched-observations",
+      "file": "cases/concurrent-matched-observations.json"
+    },
+    {
+      "id": "readback-before-complete-authority-row",
+      "file": "cases/readback-before-complete-authority-row.json"
+    },
+    {
+      "id": "immediate-replacement-after-append",
+      "file": "cases/immediate-replacement-after-append.json"
+    },
+    {
+      "id": "extraction-only",
+      "file": "cases/extraction-only.json"
+    },
+    {
+      "id": "missing-observed-expiry",
+      "file": "cases/missing-observed-expiry.json"
+    },
+    {
+      "id": "client-process-mismatch",
+      "file": "cases/client-process-mismatch.json"
+    },
+    {
+      "id": "host-session-mismatch",
+      "file": "cases/host-session-mismatch.json"
+    },
+    {
+      "id": "unrelated-readback-frame",
+      "file": "cases/unrelated-readback-frame.json"
+    },
+    {
+      "id": "replacement-epoch-mismatch",
+      "file": "cases/replacement-epoch-mismatch.json"
+    },
+    {
+      "id": "deadline-equality",
+      "file": "cases/deadline-equality.json"
+    },
+    {
+      "id": "before-retirement",
+      "file": "cases/before-retirement.json"
+    },
+    {
+      "id": "wrong-player",
+      "file": "cases/wrong-player.json"
+    },
+    {
+      "id": "timeout-is-not-replacement",
+      "file": "cases/timeout-is-not-replacement.json"
+    },
+    {
+      "id": "dropped-authority-row",
+      "file": "cases/dropped-authority-row.json"
+    },
+    {
+      "id": "unqualified-authority-footer",
+      "file": "cases/unqualified-authority-footer.json"
+    },
+    {
+      "id": "native-proof-after-footer",
+      "file": "cases/native-proof-after-footer.json"
+    },
+    {
+      "id": "missing-retirement-point",
+      "file": "cases/missing-retirement-point.json"
+    },
+    {
+      "id": "missing-admission-point",
+      "file": "cases/missing-admission-point.json"
+    },
+    {
+      "id": "legacy-expiry-substitution",
+      "file": "cases/legacy-expiry-substitution.json"
+    },
+    {
+      "id": "wrong-retirement-reference",
+      "file": "cases/wrong-retirement-reference.json"
+    },
+    {
+      "id": "foreign-clock-epoch",
+      "file": "cases/foreign-clock-epoch.json"
+    },
+    {
+      "id": "disabled-timer",
+      "file": "cases/disabled-timer.json"
+    },
+    {
+      "id": "retirement-at-deadline",
+      "file": "cases/retirement-at-deadline.json"
+    },
+    {
+      "id": "timing-accepted",
+      "file": "cases/timing-accepted.json"
+    },
+    {
+      "id": "timing-missing-frame",
+      "file": "cases/timing-missing-frame.json"
+    },
+    {
+      "id": "timing-malformed-sequence",
+      "file": "cases/timing-malformed-sequence.json"
+    },
+    {
+      "id": "timing-missing-header",
+      "file": "cases/timing-missing-header.json"
+    },
+    {
+      "id": "timing-header-only",
+      "file": "cases/timing-header-only.json"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "id": "incomplete-ticks-text",
+  "source": "tools/pipeline/domains/rendering/native/src/display.rs",
+  "selector": "incomplete-ticks-text",
+  "label": "PASS: text incomplete tick count",
+  "pointer": "/footer/incompleteTicks",
+  "replacement": "0",
+  "refusal": "Invalid observation integer for Full display authority incompleteTicks"
+}

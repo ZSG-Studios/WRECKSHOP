@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "name": "gameplay-d29",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "full-display-exact-projection",
+      "file": "cases/full-display-exact-projection.json"
+    },
+    {
+      "id": "full-display-case-binding",
+      "file": "cases/full-display-case-binding.json"
+    },
+    {
+      "id": "addon-denial-exact-projection",
+      "file": "cases/addon-denial-exact-projection.json"
+    },
+    {
+      "id": "addon-denial-case-binding",
+      "file": "cases/addon-denial-case-binding.json"
+    },
+    {
+      "id": "stock-and-map-are-distinct",
+      "file": "cases/stock-and-map-are-distinct.json"
+    }
+  ]
+}

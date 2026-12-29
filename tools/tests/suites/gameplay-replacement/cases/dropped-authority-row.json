@@ -1,0 +1,11 @@
+{
+  "id": "dropped-authority-row",
+  "source": "tools/tests/suites/gameplay-replacement/cases/dropped-authority-row.ps1",
+  "change": [
+    "/host/3/sequence",
+    4
+  ],
+  "expect": "sequence gap",
+  "events": "unchecked",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/replacement.rs"
+}

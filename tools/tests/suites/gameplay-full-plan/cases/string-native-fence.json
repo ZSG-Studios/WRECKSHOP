@@ -1,0 +1,11 @@
+{
+  "id": "string-native-fence",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/string-native-fence.ps1",
+  "phase": "settings",
+  "change": [
+    "set",
+    "journal.Rows.1.fences.1",
+    "4280"
+  ],
+  "expect": "display settings fences"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "late-result-for-another-host",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/late-result-for-another-host.ps1",
+  "phase": "closure",
+  "change": [
+    "set",
+    "envelope.Application.AuthorityHeader.process",
+    101
+  ],
+  "expect": "original Host capture"
+}

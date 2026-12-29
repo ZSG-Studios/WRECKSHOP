@@ -1,0 +1,11 @@
+{
+  "id": "full-timeout-wrong-launched-a-ordinal",
+  "source": "tools/tests/suites/gameplay-trace/cases/full-timeout-wrong-launched-a-ordinal.ps1",
+  "reader": "expiry",
+  "interrupted": false,
+  "change": [
+    "firstA",
+    2
+  ],
+  "expect": "native admission or prior retirement order"
+}

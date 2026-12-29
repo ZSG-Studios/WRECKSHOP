@@ -1,0 +1,8 @@
+{
+  "id": "native-file-missing-request-refuses-and-closes",
+  "filter": "server::authority::control_files::lifecycle_tests::native_file_missing_request_refuses_and_closes",
+  "source": "game/server/authority/control_file_lifecycle_tests.rs",
+  "group": "lifecycle",
+  "source_hold": "daybreak",
+  "windows_only": true
+}

@@ -1,0 +1,13 @@
+{
+  "id": "reject-wrapped-report",
+  "source": "tools/tests/suites/gameplay-simulator/cases/reject-wrapped-report.ps1",
+  "domain": "simulator",
+  "operation": "reader",
+  "command": "self-test",
+  "profile": "seeded",
+  "oracle": "qa4.json",
+  "exitCode": 0,
+  "mutation": "wrap-report",
+  "refusal": "Simulator self-test did not produce one JSON object.",
+  "native_source": "tools/tests/multiplayer/simulator/main.rs"
+}

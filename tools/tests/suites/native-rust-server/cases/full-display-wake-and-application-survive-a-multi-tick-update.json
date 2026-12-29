@@ -1,0 +1,5 @@
+{
+  "id": "full-display-wake-and-application-survive-a-multi-tick-update",
+  "filter": "server::sessions::presentation::tests::full_display_wake_and_application_survive_a_multi_tick_update",
+  "source": "game/server/sessions/cases/presentation/full_display_wake_and_application_survive_a_multi_tick_update.rs"
+}

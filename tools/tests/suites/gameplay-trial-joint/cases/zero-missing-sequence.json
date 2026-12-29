@@ -1,0 +1,15 @@
+{
+  "id": "zero-missing-sequence",
+  "source": "tools/tests/suites/gameplay-trial-joint/cases/zero-missing-sequence.ps1",
+  "family": "joint",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "missing-sequence",
+  "expected": "Malformed or mismatched selected Host finish",
+  "finalTick": 1057,
+  "edits": [
+    {
+      "field": "sequence"
+    }
+  ]
+}

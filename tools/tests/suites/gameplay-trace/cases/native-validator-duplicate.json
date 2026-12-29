@@ -1,0 +1,11 @@
+{
+  "id": "native-validator-duplicate",
+  "source": "tools/tests/suites/gameplay-trace/cases/native-validator-duplicate.ps1",
+  "reader": "control",
+  "interrupted": false,
+  "change": [
+    "lines",
+    "duplicate"
+  ],
+  "expect": "Duplicate or out-of-window"
+}

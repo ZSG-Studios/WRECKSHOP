@@ -1,0 +1,7 @@
+{
+  "id": "w03-cycle-changes-nothing",
+  "code": "0A-W03",
+  "profile": "world-integration",
+  "filter": "w03_cycle_changes_nothing",
+  "source": "game/shared/world/tests/cases/world/w03_cycle_changes_nothing.rs"
+}

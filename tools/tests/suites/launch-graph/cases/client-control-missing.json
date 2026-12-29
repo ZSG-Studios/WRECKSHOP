@@ -1,0 +1,4 @@
+{
+    "id": "client-control-missing",
+    "refuse": "Client negative did not name bevy_render"
+}

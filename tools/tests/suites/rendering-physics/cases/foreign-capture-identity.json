@@ -1,0 +1,10 @@
+{
+  "id": "foreign-capture-identity",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "foreign-capture-identity",
+  "label": "PASS foreign capture with same frame and tick",
+  "refusal": "cross-role producer identities differ",
+  "fixture": "window",
+  "intervalNs": 1000000000,
+  "tick": 67
+}

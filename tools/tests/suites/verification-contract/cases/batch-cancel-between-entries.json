@@ -1,0 +1,19 @@
+{
+  "id": "batch-cancel-between-entries",
+  "check": "batch",
+  "selectors": [
+    "alpha/second",
+    "beta",
+    "alpha/first"
+  ],
+  "mode": "cancel-after-alpha",
+  "overall": "cancelled",
+  "states": [
+    "pass",
+    "unstarted",
+    "unstarted"
+  ],
+  "visits": [
+    "alpha/second"
+  ]
+}

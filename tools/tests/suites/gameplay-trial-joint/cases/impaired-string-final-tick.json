@@ -1,0 +1,16 @@
+{
+  "id": "impaired-string-final-tick",
+  "source": "tools/tests/suites/gameplay-trial-joint/cases/impaired-string-final-tick.ps1",
+  "family": "joint",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "string-final-tick",
+  "expected": "Malformed or mismatched selected Host finish",
+  "finalTick": 2057,
+  "edits": [
+    {
+      "field": "finalTick",
+      "to": "2057"
+    }
+  ]
+}

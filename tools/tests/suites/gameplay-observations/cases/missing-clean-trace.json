@@ -1,0 +1,14 @@
+{
+  "id": "missing-clean-trace",
+  "source": "tools/tests/suites/gameplay-observations/cases/missing-clean-trace.ps1",
+  "domain": "observations",
+  "fixture": "observations.json",
+  "mutation": {
+    "action": "remove",
+    "path": [
+      "clients",
+      3
+    ]
+  },
+  "refusal": "Missing frozen recipient samples or client traces"
+}

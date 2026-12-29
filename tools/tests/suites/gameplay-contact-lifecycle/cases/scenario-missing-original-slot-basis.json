@@ -1,0 +1,12 @@
+{
+  "id": "scenario-missing-original-slot-basis",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-missing-original-slot-basis.ps1",
+  "mode": "scenario",
+  "refuse": "SlotReviewRef",
+  "changes": [
+    {
+      "path": "Selection.SlotReviewRef",
+      "op": "erase"
+    }
+  ]
+}

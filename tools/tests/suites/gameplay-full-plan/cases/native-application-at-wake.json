@@ -1,0 +1,10 @@
+{
+  "id": "native-application-at-wake",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/native-application-at-wake.ps1",
+  "phase": "closure",
+  "change": [
+    "apply-at",
+    4240
+  ],
+  "expect": "wake window"
+}

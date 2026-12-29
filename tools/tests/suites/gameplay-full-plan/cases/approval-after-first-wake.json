@@ -1,0 +1,10 @@
+{
+  "id": "approval-after-first-wake",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/approval-after-first-wake.ps1",
+  "phase": "settings",
+  "change": [
+    "apply-at",
+    4240
+  ],
+  "expect": "wake window"
+}

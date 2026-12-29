@@ -1,0 +1,6 @@
+{
+  "id": "client-both-exact-profiles-preserve-base-segment-final",
+  "role": "client",
+  "test": "runtime::launch::gameplay_entry::fixture::tests::both_exact_profiles_preserve_base_segment_final",
+  "source": "game/runtime/launch/gameplay_fixture.rs"
+}

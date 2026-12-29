@@ -1,0 +1,20 @@
+{
+  "id": "zero-unfinished",
+  "source": "tools/tests/suites/gameplay-trial-joint/cases/zero-unfinished.ps1",
+  "family": "joint",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "unfinished",
+  "expected": "unavailable",
+  "finalTick": 1057,
+  "edits": [
+    {
+      "field": "tick",
+      "to": 1056
+    },
+    {
+      "field": "result",
+      "to": "unfinished"
+    }
+  ]
+}

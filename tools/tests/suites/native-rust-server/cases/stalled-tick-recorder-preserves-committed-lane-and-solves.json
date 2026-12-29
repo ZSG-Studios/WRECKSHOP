@@ -1,0 +1,5 @@
+{
+  "id": "stalled-tick-recorder-preserves-committed-lane-and-solves",
+  "filter": "server::live::timing::tests::stalled_tick_recorder_preserves_committed_lane_and_solves",
+  "source": "game/server/live/cases/timing/stalled_tick_recorder_preserves_committed_lane_and_solves.rs"
+}

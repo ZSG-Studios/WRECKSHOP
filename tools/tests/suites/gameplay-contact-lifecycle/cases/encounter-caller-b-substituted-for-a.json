@@ -1,0 +1,14 @@
+{
+  "id": "encounter-caller-b-substituted-for-a",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/encounter-caller-b-substituted-for-a.ps1",
+  "phase": "early",
+  "mode": "caller",
+  "refuse": "capture association differs",
+  "changes": [
+    {
+      "path": "prefixClient",
+      "op": "copy",
+      "source": "Clients.B"
+    }
+  ]
+}

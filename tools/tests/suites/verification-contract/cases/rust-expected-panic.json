@@ -1,0 +1,17 @@
+{
+  "id": "rust-expected-panic",
+  "check": "rust",
+  "module": "timing::tests",
+  "panic": "rejects_origin",
+  "baseline": [
+    "    #[test]",
+    "    #[should_panic(expected = \"timing failure\")]",
+    "    fn rejects_origin() {}",
+    "    #[test]",
+    "    fn accepts_origin() {}"
+  ],
+  "expected": [
+    "timing::tests::rejects_origin",
+    "timing::tests::accepts_origin"
+  ]
+}

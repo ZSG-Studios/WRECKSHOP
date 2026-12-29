@@ -1,0 +1,6 @@
+{
+  "id": "server-accepted-window-installs-one-game-after-registration",
+  "role": "server",
+  "test": "shared::networking::gameplay::tests::accepted_window_installs_one_game_after_registration",
+  "source": "game/shared/networking/gameplay.rs"
+}

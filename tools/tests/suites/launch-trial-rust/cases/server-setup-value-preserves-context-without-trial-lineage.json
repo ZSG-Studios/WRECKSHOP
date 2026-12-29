@@ -1,0 +1,6 @@
+{
+  "id": "server-setup-value-preserves-context-without-trial-lineage",
+  "role": "server",
+  "test": "server::authority::trial_observer::tests::setup_value_preserves_context_without_trial_lineage",
+  "source": "game/server/authority/cases/trial_observer_tests/setup_value_preserves_context_without_trial_lineage.rs"
+}

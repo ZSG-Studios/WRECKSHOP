@@ -1,0 +1,9 @@
+{
+  "id": "wrong-independently-supplied-review-digest",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/wrong-independently-supplied-review-digest.ps1",
+  "phase": "bridge",
+  "change": [
+    "bad-envelope-pin"
+  ],
+  "expect": "differs from the independent pin"
+}

@@ -1,0 +1,7 @@
+{
+  "id": "protocol-movement-checkpoints",
+  "source": "tools/tests/suites/gameplay-movement/cases/protocol-movement-checkpoints.ps1",
+  "mode": "Protocol",
+  "change": [],
+  "expect": "pass"
+}

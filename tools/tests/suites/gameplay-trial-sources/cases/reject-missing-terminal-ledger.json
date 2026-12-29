@@ -1,0 +1,13 @@
+{
+  "id": "reject-missing-terminal-ledger",
+  "source": "tools/tests/suites/gameplay-trial-sources/cases/reject-missing-terminal-ledger.ps1",
+  "family": "sources",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "reject-missing-terminal-ledger",
+  "expected": "unavailable",
+  "lines": [
+    "unrelated retained line",
+    "client_trial_occurrence event=0 epoch=4 sequence=2 target_tick=1012 formation_ref=1 occurrence_ref=11 kind=original completion_ordinal=Some(1) result=appended"
+  ]
+}

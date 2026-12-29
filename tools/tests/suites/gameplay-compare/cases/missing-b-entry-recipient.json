@@ -1,0 +1,12 @@
+{
+  "id": "missing-b-entry-recipient",
+  "source": "tools/tests/suites/gameplay-compare/cases/missing-b-entry-recipient.ps1",
+  "change": [
+    "remove",
+    "b-entry",
+    "B"
+  ],
+  "expect": "Missing recipient b-entry/B:1",
+  "authority": 25,
+  "recipients": 44
+}

@@ -280,6 +280,7 @@ enum WriterMessage {
         attempt: u64,
         phase: &'static str,
         incarnation: Option<u64>,
+        worker_pid: Option<u32>,
         success: Option<bool>,
         at_ns: Option<u64>,
         observed_tick: Option<u64>,
@@ -458,9 +459,6 @@ impl Sink {
         u64::try_from(elapsed.as_nanos()).ok()
     }
 
-    pub(super) fn last_sequence(&self) -> u64 {
-        self.attempted
-    }
     pub(super) fn record(&mut self, observation: Observation) {
         let _ = self.record_with_ref(observation);
     }
@@ -659,6 +657,7 @@ impl Sink {
                 attempt: sample.attempt,
                 phase: boot_phase_name(sample.phase),
                 incarnation: sample.incarnation,
+                worker_pid: sample.pid,
                 success: sample.success,
                 at_ns,
                 observed_tick: None,
@@ -715,6 +714,7 @@ impl Sink {
             attempt,
             phase: phase.wire_name(),
             incarnation: None,
+            worker_pid: None,
             success,
             at_ns,
             observed_tick: tick,
@@ -1005,190 +1005,14 @@ mod trial_writer_tests {
 
     #[test]
     fn raw_arrival_serializes_the_actual_original_retry_and_wrong_direction() {
-        for leg in [Leg::Zero, Leg::Impaired] {
-            let mut host = HostTrial::new(leg, 1000).unwrap();
-            let input = InputIntent {
-                epoch: 2,
-                sequence: 3,
-                target_tick: 1012,
-                action: Action::Move(1),
-            };
-            let mut ledger = TrialLedger::new();
-            let root = ledger.form_result(0, input, 996).unwrap();
-            for (index, (carrier, label, kind)) in [
-                (
-                    ledger.begin(input, Some(root), AppendKind::Original),
-                    "right",
-                    "\"arrivalKind\":\"original\"",
-                ),
-                (
-                    ledger.begin(input, Some(root), AppendKind::Retry),
-                    "right",
-                    "\"arrivalKind\":\"retry\"",
-                ),
-                (
-                    TrialCarrier::EvidenceUnavailable(InputIntent {
-                        action: Action::Move(-1),
-                        ..input
-                    }),
-                    "left",
-                    "\"arrivalKind\":null",
-                ),
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                let mut bytes = Vec::new();
-                let ordinal = u64::try_from(index + 1).unwrap();
-                let observed = *carrier.intent();
-                let raw = host.record_raw(
-                    LocalAction {
-                        carrier,
-                        context: OrdinaryContext {
-                            peer: Entity::from_bits(1),
-                            reliable: false,
-                        },
-                    },
-                    std::num::NonZeroU64::new(ordinal),
-                    1000,
-                    Some(7),
-                    None,
-                    &mut |fact| {
-                        let AuthorityFact::GameplayTrial(fact) = fact else {
-                            panic!("expected trial fact")
-                        };
-                        row(
-                            &mut bytes,
-                            Sequenced {
-                                sequence: ordinal,
-                                observation: Observation::GameplayTrial(fact),
-                            },
-                        )
-                        .unwrap();
-                    },
-                );
-                assert_eq!(*raw.ordinary_value().carrier.intent(), observed);
-                let json = String::from_utf8(bytes).unwrap();
-                assert_eq!(json.lines().count(), 1);
-                assert_eq!(json.matches("\"action\":").count(), 1);
-                assert!(json.contains(&format!("\"action\":\"{label}\"")));
-                assert!(json.contains(kind));
-                assert!(json.contains("\"eventKind\":\"rawArrival\""));
-            }
-
-            let mut bytes = Vec::new();
-            let pair = super::super::TrialSourcePair {
-                formation: std::num::NonZeroU64::new(11).unwrap(),
-                occurrence: std::num::NonZeroU64::new(12).unwrap(),
-            };
-            let fact = GameplayTrialFact {
-                leg: match leg {
-                    Leg::Zero => TrialLeg::Zero,
-                    Leg::Impaired => TrialLeg::Impaired,
-                },
-                stamp: None,
-                observation: TrialObservation::RetryDisposition {
-                    input: TrialInput {
-                        event: super::super::TrialEvent::E0,
-                        pair,
-                        peer: Entity::from_bits(1),
-                        player: 7,
-                        epoch: 2,
-                        input_sequence: 3,
-                        target_tick: 1012,
-                        action: Action::Move(-1),
-                    },
-                    arrival_ordinal: 13,
-                    original_arrival_ordinal: 10,
-                    disposition_tick: 1001,
-                    disposition: TrialDisposition::ExcludedRetry,
-                },
-            };
-            row(
-                &mut bytes,
-                Sequenced {
-                    sequence: 4,
-                    observation: Observation::GameplayTrial(fact),
-                },
-            )
-            .unwrap();
-            let json = String::from_utf8(bytes).unwrap();
-            for field in [
-                "\"eventKind\":\"retryDisposition\"",
-                "\"action\":\"left\"",
-                "\"formationRef\":11",
-                "\"occurrenceRef\":12",
-                "\"arrivalOrdinal\":13",
-                "\"originalArrivalOrdinal\":10",
-            ] {
-                assert!(json.contains(field), "{json}");
-            }
-            assert_eq!(json.matches("\"action\":").count(), 1);
-        }
+        include!("cases/observations/raw_arrival_serializes_the_actual_original_retry_and_wrong_direction.rs")
     }
 }
 
 #[cfg(test)]
 #[test]
 fn full_display_settings_writer_uses_retained_values_after_request_shadow_changes() {
-    use super::{FullDisplayRequest, FullDisplaySettings, FullDisplaySource};
-    let id = |value| std::num::NonZeroU64::new(value).unwrap();
-    let retained = FullDisplaySettings {
-        run: "11".into(),
-        session: "12".into(),
-        host: id(13),
-        viewer_b: id(52),
-        anchor: id(2800),
-        fences: [4080, 4160, 4240],
-        trigger_ticks: [4040, 4120, 4200],
-    };
-    let mut shadow = retained.clone();
-    shadow.viewer_b = id(99);
-    shadow.anchor = id(100);
-    let request = FullDisplayRequest {
-        expected: shadow,
-        source_sha256: [7; 32],
-        scenario_sha256: [8; 32],
-        admission: FullDisplaySource::Admission {
-            sequence: 27,
-            tick: 3800,
-            peer: 19,
-            epoch: 2,
-            player: 52,
-        },
-        anchor_source: FullDisplaySource::Commit {
-            sequence: 3,
-            tick: 100,
-        },
-    };
-    let mut bytes = Vec::new();
-    row(
-        &mut bytes,
-        Sequenced {
-            sequence: 42,
-            observation: Observation::ViewerDisplaySettings {
-                tick: 4000,
-                request,
-                accepted: Some(retained),
-                refusal: None,
-            },
-        },
-    )
-    .unwrap();
-    let json = String::from_utf8(bytes).unwrap();
-    for field in [
-        "\"sequence\":42",
-        "\"result\":\"accepted\"",
-        "\"viewer\":52",
-        "\"anchorTick\":2800",
-        "\"bPeer\":19",
-        "\"bEpoch\":2",
-        "\"admissionSequence\":27",
-    ] {
-        assert!(json.contains(field), "{json}");
-    }
-    assert!(!json.contains("\"viewer\":99"));
-    assert!(!json.contains("\"anchorTick\":100"));
+    include!("cases/observations/full_display_settings_writer_uses_retained_values_after_request_shadow_changes.rs")
 }
 
 fn row(writer: &mut impl Write, row: Sequenced) -> io::Result<()> {
@@ -1983,6 +1807,7 @@ fn write(
                 attempt,
                 phase,
                 incarnation,
+                worker_pid,
                 success,
                 at_ns,
                 observed_tick,
@@ -1992,11 +1817,12 @@ fn write(
                 if let Some(output) = boot.output(identity) {
                     let status = writeln!(
                         output,
-                        "{{\"kind\":\"hostBootTiming\",\"bootOrdinal\":{ordinal},\"attempt\":{attempt},\"phase\":\"{phase}\",\"elapsedNs\":{},\"observedTick\":{},\"drainTick\":{},\"incarnation\":{},\"success\":{},\"sourceDropsObserved\":{source_drops}}}",
+                        "{{\"kind\":\"hostBootTiming\",\"bootOrdinal\":{ordinal},\"attempt\":{attempt},\"phase\":\"{phase}\",\"elapsedNs\":{},\"observedTick\":{},\"drainTick\":{},\"incarnation\":{},\"workerPid\":{},\"success\":{},\"sourceDropsObserved\":{source_drops}}}",
                         optional(at_ns),
                         optional(observed_tick),
                         optional(drain_tick),
                         optional(incarnation),
+                        optional(worker_pid),
                         optional(success)
                     ).and_then(|()| output.flush());
                     if status.is_ok() {

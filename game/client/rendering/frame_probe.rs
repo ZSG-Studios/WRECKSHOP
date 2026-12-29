@@ -26,7 +26,14 @@ const WINDOW: u32 = 384;
 const COLUMNS: &str = "stream\tbevy_frame\tpf1_frame\tapp_first_ns\tapp_last_ns\textract_ns\tbefore_windows_ns\tafter_windows_ns\tbefore_render_set_ns\tafter_render_set_ns";
 
 #[derive(Clone, Copy)]
+enum Clock {
+    App { prior: Option<u64>, current: u64 },
+    Render { ordinal: u64, sent: u64 },
+}
+
+#[derive(Clone, Copy)]
 struct Row {
+    clock: Option<Clock>,
     bevy: u32,
     pf1: u64,
     marks: [Option<u64>; 7],
@@ -156,6 +163,7 @@ pub(in crate::client) struct AppMarks {
     record: Recorder,
     first: Option<(u32, u64)>,
     fixed: Option<FixedPhase>,
+    clock: Option<Clock>,
     confirmations: ConfirmationPhase,
 }
 
@@ -288,6 +296,7 @@ pub(super) fn install(app: &mut App, directory: PathBuf) {
         stream,
     };
     render
+        .init_resource::<bevy::render::RenderTimeObservation>()
         .insert_resource(RenderMarks {
             record: recorder("render"),
             pending: None,
@@ -324,6 +333,7 @@ pub(super) fn install(app: &mut App, directory: PathBuf) {
         record: recorder("app"),
         first: None,
         fixed: None,
+        clock: None,
         confirmations: ConfirmationPhase::default(),
     })
     .add_systems(First, app_first)
@@ -343,6 +353,7 @@ pub(super) fn install(app: &mut App, directory: PathBuf) {
 }
 
 fn app_first(frame: Res<FrameCount>, mut marks: ResMut<AppMarks>) {
+    marks.clock = None;
     marks.fixed = None;
     marks.confirmations = ConfirmationPhase::default();
     if marks.record.tx.is_some() {
@@ -357,6 +368,8 @@ fn before_fixed(
     fixed: Res<Time<Fixed>>,
     virtual_time: Res<Time<Virtual>>,
     real_time: Res<Time<Real>>,
+    strategy: Res<bevy::time::TimeUpdateStrategy>,
+    mut previous: Local<Option<u64>>,
     mut marks: ResMut<AppMarks>,
 ) {
     if marks.first.is_some() && marks.record.tx.is_some() {
@@ -371,6 +384,16 @@ fn before_fixed(
             first_visit_ns: None,
             after: None,
         });
+        let current = real_time
+            .last_update()
+            .filter(|_| matches!(*strategy, bevy::time::TimeUpdateStrategy::Automatic))
+            .and_then(|instant| instant.checked_duration_since(marks.record.shared.origin))
+            .and_then(|elapsed| u64::try_from(elapsed.as_nanos()).ok());
+        marks.clock = current.map(|current| Clock::App {
+            prior: *previous,
+            current,
+        });
+        *previous = current;
     }
 }
 
@@ -413,7 +436,9 @@ fn app_last(
                 .fixed
                 .filter(|phase| phase.reconciles(sample.fixed_visits, end));
             let confirmations = Some((marks.confirmations, sample.applied_samples));
+            let clock = marks.clock;
             marks.record.push(Row {
+                clock,
                 bevy: frame.0,
                 pf1: sample.pf1_frame,
                 marks: [Some(first), Some(end), None, None, None, None, None],
@@ -430,13 +455,34 @@ fn app_last(
 fn extract(
     frame: Extract<Res<FrameCount>>,
     sample: Extract<Option<Res<FrameControlSample>>>,
+    observation: Res<bevy::render::RenderTimeObservation>,
+    mut previous: Local<Option<(u32, u64)>>,
     mut marks: ResMut<RenderMarks>,
 ) {
+    // The previous update has completed send_time before this extract. Do not
+    // bind a skipped render, stale observation or missing row to another frame.
+    let last = observation.last_send();
+    let origin = marks.record.shared.origin;
+    if let Some((key, expected)) = *previous
+        && let Some((ordinal, instant)) = last
+        && ordinal == expected
+        && let Some(row) = marks.record.rows.last_mut()
+        && row.bevy == key
+        && let Some(elapsed) = instant.checked_duration_since(origin)
+        && let Ok(sent) = u64::try_from(elapsed.as_nanos())
+    {
+        row.clock = Some(Clock::Render { ordinal, sent });
+    }
+    *previous = marks
+        .record
+        .in_window(frame.0)
+        .then(|| (frame.0, last.map_or(1, |(ordinal, _)| ordinal + 1)));
     // An extract without its later render brackets remains missing from the batch.
     marks.pending = sample
         .as_ref()
         .filter(|sample| valid_sample(sample, frame.0) && marks.record.in_window(frame.0))
         .map(|sample| Row {
+            clock: None,
             bevy: frame.0,
             pf1: sample.pf1_frame,
             marks: [
@@ -527,7 +573,66 @@ fn write_probe(path: PathBuf, first: Batch, second: Batch) -> io::Result<()> {
         path.with_file_name("frame-confirmation.tsv"),
     )?);
     write_confirmations(&mut out, app)?;
+    out.flush()?;
+    let mut out = BufWriter::new(File::create_new(path.with_file_name("frame-clock.tsv"))?);
+    write_clock(&mut out, app, render)?;
     out.flush()
+}
+
+// Classify automatic clock samples only inside complete send coverage. The
+// last render has no following extract and cannot supply this window's app.
+fn write_clock(mut out: impl Write, app: &Batch, render: &Batch) -> io::Result<()> {
+    writeln!(out, "# frame-clock-v1\twindow={WINDOW}\tanchor={}", app.start)?;
+    writeln!(
+        out,
+        "stream\tbevy_frame\tpf1_frame\tinstant_ns\trelation\tsend_ordinal"
+    )?;
+    let mut sends = Vec::new();
+    for row in &render.rows {
+        write!(out, "render\t{}\t{}\t", row.bevy, row.pf1)?;
+        if let Some(Clock::Render { ordinal, sent }) = row.clock {
+            sends.push((ordinal, sent));
+            writeln!(out, "{sent}\tsent\t{ordinal}")?;
+        } else {
+            writeln!(out, "\tunresolved\t")?;
+        }
+    }
+    let ordered = sends.windows(2).all(|w| w[0].1 <= w[1].1 && w[0].0 < w[1].0);
+    for row in &app.rows {
+        let (prior, current) = match row.clock {
+            Some(Clock::App { prior, current }) => (prior, Some(current)),
+            _ => (None, None),
+        };
+        for (key, sample) in [("prior", prior), ("current", current)] {
+            write!(out, "{key}\t{}\t{}\t", row.bevy, row.pf1)?;
+            if let Some(ns) = sample {
+                write!(out, "{ns}")?;
+                let i = sends.partition_point(|&(_, sent)| sent < ns);
+                if ordered && i > 0 && i < sends.len() && sends[i - 1].0 + 1 == sends[i].0 {
+                    let (ordinal, sent) = sends[i];
+                    if ns < sent {
+                        writeln!(out, "\tfallback\t")?;
+                        continue;
+                    }
+                    // A timestamp match is not a receiver branch observation.
+                    if sends
+                        .get(i + 1)
+                        .is_some_and(|&(next, later)| next == ordinal + 1 && later > ns)
+                    {
+                        writeln!(out, "\tmatch\t{ordinal}")?;
+                        continue;
+                    }
+                }
+            }
+            writeln!(out, "\tunresolved\t")?;
+        }
+    }
+    writeln!(
+        out,
+        "# end\tapp={}\trender={}",
+        app.rows.len(),
+        render.rows.len()
+    )
 }
 
 fn write_confirmations(mut out: impl Write, app: &Batch) -> io::Result<()> {
@@ -728,6 +833,7 @@ mod tests {
             start: 204,
             rows: vec![
                 Row {
+                    clock: None,
                     bevy: 204,
                     pf1: 301,
                     marks: [Some(18), Some(23), None, None, None, None, None],
@@ -737,6 +843,7 @@ mod tests {
                     confirmations: None,
                 },
                 Row {
+                    clock: None,
                     bevy: 205,
                     pf1: 302,
                     marks: [Some(24), Some(30), None, None, None, None, None],
@@ -781,6 +888,7 @@ mod tests {
             stream: "render",
             start: 204,
             rows: vec![Row {
+                clock: None,
                 bevy: 204,
                 pf1: 301,
                 marks: [None; 7],
@@ -854,6 +962,7 @@ mod tests {
             ..default()
         };
         let row = |bevy, confirmations| Row {
+            clock: None,
             bevy,
             pf1: u64::from(bevy),
             marks: [None; 7],

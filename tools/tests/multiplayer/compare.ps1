@@ -55,6 +55,15 @@ function Compare-LiveObservation([System.Collections.IDictionary] $Trace) {
         throw 'Missing authority or recipient arrays'
     }
 
+    # Independent Full oracle in mm, derived from the accepted ten-millimetre steps.
+    $xBySample = @{
+        'a-baseline'=-100; 'a-entry'=10; 'a-held-inside'=10; 'a-exit'=100; 'b-first-join'=100
+        'b-entry'=-10; 'b-exit'=-100; 'contention-a'=-110; 'contention-b'=-90; 'repeated-input'=-90
+        'addon-disabled'=-90; 'movement-denied'=-90; 'position-hidden'=-80; 'contact-hidden'=-60
+        'grants-restored'=100; 'expired-generation'=100; 'bad-second-command'=100; 'bad-worker-reply'=100
+        'worker-interrupted'=100; 'fresh-worker-control'=110; 'b-clean-away'=120; 'b-clean-rejoin'=120
+        'b-holds-before-crash'=130; 'b-crash-away'=140; 'b-crash-rejoin'=140
+    }
     $samples = @{}
     foreach ($sample in $expected.Samples) { $samples[$sample.Id] = $sample }
     $observed = @{}
@@ -87,6 +96,10 @@ function Compare-LiveObservation([System.Collections.IDictionary] $Trace) {
         if ($hostRow.sample -cne $where -or $hostRow.owner -cne $sample.Owner) {
             throw "$where authority sample or owner mismatch"
         }
+        if (!$xBySample.ContainsKey($where) -or $hostRow.positionMm[0] -ne $xBySample[$where] -or
+            $hostRow.positionMm[1] -ne 0 -or $hostRow.positionMm[2] -ne 0) {
+            throw "$where authority position differs from the authored lane"
+        }
         if ($hostRow.cueIds.Count -ne $sample.Begins) { throw "$where unexpected authority contact cues" }
         foreach ($cue in $hostRow.cueIds) {
             if (!$allCues.Add($cue)) { throw "$where duplicate authority cue $cue" }
@@ -99,6 +112,9 @@ function Compare-LiveObservation([System.Collections.IDictionary] $Trace) {
                 throw "$where authority tick, revision or contact progression mismatch"
             }
             $same = ($hostRow.positionMm -join ',') -ceq ($previous.positionMm -join ',')
+            if (!$same -and $hostRow.revision -eq $previous.revision) {
+                throw "$where changed position without revising the body"
+            }
             if (($sample.Motion -ceq 'still' -and !$same) -or
                 ($sample.Motion -ceq 'move' -and $same) -or
                 ($sample.Motion -ceq 'right' -and $hostRow.positionMm[0] -le $previous.positionMm[0]) -or

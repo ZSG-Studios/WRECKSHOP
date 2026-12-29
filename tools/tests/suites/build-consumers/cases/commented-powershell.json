@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "commented-powershell",
+  "source": "$a = $x[0]#gone1\n$b = \"x\"#gone2\n$c = 1 +#gone3\n&#gone4\nf\n\"$(1 <#gone5#>)\"\n$d = '#kept1'\n$e = \"#kept2\"\na#kept3",
+  "absent": "gone",
+  "kept": [
+    "kept1",
+    "kept2",
+    "kept3"
+  ]
+}

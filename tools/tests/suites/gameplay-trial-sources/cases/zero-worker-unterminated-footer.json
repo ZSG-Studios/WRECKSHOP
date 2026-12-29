@@ -1,0 +1,10 @@
+{
+  "id": "zero-worker-unterminated-footer",
+  "source": "tools/tests/suites/gameplay-trial-sources/cases/zero-worker-unterminated-footer.ps1",
+  "family": "sources",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "worker-unterminated-footer",
+  "expected": "Incomplete observation log line",
+  "completions": 5
+}

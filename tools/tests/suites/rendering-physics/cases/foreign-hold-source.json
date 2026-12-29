@@ -1,0 +1,10 @@
+{
+  "id": "foreign-hold-source",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "foreign-hold-source",
+  "label": "PASS borrowed hold from foreign original recorder",
+  "refusal": "cross-role producer identities differ",
+  "fixture": "window",
+  "intervalNs": 16666667,
+  "tick": 59
+}

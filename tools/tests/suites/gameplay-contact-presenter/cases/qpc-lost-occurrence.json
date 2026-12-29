@@ -1,0 +1,13 @@
+{
+  "id": "qpc-lost-occurrence",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/qpc-lost-occurrence.ps1",
+  "mode": "qpc",
+  "refuse": "Unavailable complete original presenter evidence: B",
+  "changes": [
+    {
+      "path": "Evidence.QpcOrder.B.Lost",
+      "op": "set",
+      "value": 1
+    }
+  ]
+}

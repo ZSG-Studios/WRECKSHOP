@@ -1,0 +1,11 @@
+{
+  "id": "wrong-worker-tick",
+  "source": "tools/tests/suites/gameplay-trace/cases/wrong-worker-tick.ps1",
+  "reader": "worker",
+  "interrupted": false,
+  "change": [
+    "requestTick",
+    2
+  ],
+  "expect": "tick correlation mismatch"
+}

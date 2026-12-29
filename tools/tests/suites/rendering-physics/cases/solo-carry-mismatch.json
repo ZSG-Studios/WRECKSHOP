@@ -1,0 +1,10 @@
+{
+  "id": "solo-carry-mismatch",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "solo-carry-mismatch",
+  "label": "PASS changed solo carry",
+  "refusal": "absolute clock or fixed overstep",
+  "fixture": "solo",
+  "intervalNs": 1000000000,
+  "tick": 67
+}

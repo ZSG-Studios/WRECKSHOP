@@ -1,0 +1,11 @@
+{
+  "id": "displaced-annotated-checkpoint-with-matching-raw-digest",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/displaced-annotated-checkpoint-with-matching-raw-digest.ps1",
+  "phase": "materialize",
+  "change": [
+    "repin",
+    "Signals.position-hidden.Tick",
+    4295
+  ],
+  "expect": "independently reconstructed plan differs"
+}

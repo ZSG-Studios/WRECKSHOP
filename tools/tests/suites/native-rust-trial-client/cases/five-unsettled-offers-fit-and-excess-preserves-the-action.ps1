@@ -1,0 +1,1 @@
+Select-NativeRustTest 'shared::trial::tests::five_unsettled_offers_fit_and_excess_preserves_the_action' 'game/shared/trial/cases/tests/five_unsettled_offers_fit_and_excess_preserves_the_action.rs' 'supplemental'

@@ -1,0 +1,9 @@
+{
+  "id": "dispatch-injected-verdict",
+  "check": "dispatch",
+  "selector": "alpha",
+  "mode": "inject",
+  "visits": [
+    "first"
+  ]
+}

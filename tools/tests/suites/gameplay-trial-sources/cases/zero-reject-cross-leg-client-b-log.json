@@ -1,0 +1,14 @@
+{
+  "id": "zero-reject-cross-leg-client-b-log",
+  "source": "tools/tests/suites/gameplay-trial-sources/cases/zero-reject-cross-leg-client-b-log.ps1",
+  "family": "sources",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "reject-cross-leg-client-b-log",
+  "expected": "zero B original pin mismatch",
+  "substitute": [
+    "B",
+    "impaired",
+    "B"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "readiness-conflicting-publications",
+  "source": "tools/pipeline/domains/rendering/native/src/display.rs",
+  "selector": "readiness-conflicting-publications",
+  "label": "PASS matching and contradictory B publications",
+  "ticks": [
+    4755
+  ],
+  "watchdog": 10,
+  "waits": 0,
+  "refusal": "Contradictory Full display"
+}

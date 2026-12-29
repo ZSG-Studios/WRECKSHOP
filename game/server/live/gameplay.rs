@@ -373,142 +373,17 @@ mod tests {
         }
     }
 
-    #[test]
-    fn terminal_requires_the_committed_final_record_and_is_single_shot() {
-        let mut game = selected(Leg::Zero);
-        assert!(game.terminal(T + 56, false, true).is_none());
-        assert!(matches!(
-            game.terminal(T + 57, false, true),
-            Some(Observation::GameplayTrialEnd {
-                result: TrialEndResult::Unfinished,
-                ..
-            })
-        ));
-        assert!(game.terminal(T + 57, false, true).is_none());
-        assert!(game.terminal(T + 58, true, false).is_none());
-
-        let mut early = selected(Leg::Impaired);
-        assert!(matches!(
-            early.terminal(T + 56, true, false),
-            Some(Observation::GameplayTrialEnd {
-                result: TrialEndResult::Unfinished,
-                ..
-            })
-        ));
-        let mut missing = selected(Leg::Impaired);
-        assert!(matches!(
-            missing.terminal(T + 57, false, false),
-            Some(Observation::GameplayTrialEnd {
-                result: TrialEndResult::Lost,
-                ..
-            })
-        ));
-    }
+    include!("cases/gameplay/terminal_requires_the_committed_final_record_and_is_single_shot.rs");
 
     fn decoded(value: GameplayInput, reliable: bool) -> Decoded {
         (Entity::from_bits(1), value, reliable).into()
     }
 
-    #[test]
-    fn setup_has_one_native_callback_and_no_motion_stamp() {
-        let mut selected = selected(Leg::Zero);
-        let mut inputs = Messages::default();
-        let take = InputIntent {
-            action: Action::Take,
-            sequence: 1,
-            ..input(0)
-        };
-        inputs.write(decoded(GameplayInput::Setup(take), true));
-        selected.apply(&mut inputs, T - 1, T - 2, |_| panic!(), |_| panic!());
-        let call = selected.pop().unwrap();
-        assert_eq!(call.ordinary().input, take);
-        assert!(call.ordinary().reliable);
-        assert!(matches!(
-            selected.collected(&call, T - 1, None),
-            AuthorityFact::HostInputCollected { .. }
-        ));
-        assert!(selected.pop().is_none());
-        assert_eq!((selected.order, selected.raw), (0, 0));
-    }
+    include!("cases/gameplay/setup_has_one_native_callback_and_no_motion_stamp.rs");
 
-    #[test]
-    fn zero_keeps_unavailable_motion_and_releases_once_at_source() {
-        let mut selected = selected(Leg::Zero);
-        let mut inputs = Messages::default();
-        inputs.write(decoded(
-            GameplayInput::Motion(
-                AppendKind::Original,
-                TrialCarrier::EvidenceUnavailable(input(0)),
-            ),
-            false,
-        ));
-        selected.apply(&mut inputs, T - 1, T - 2, |_| None, |_| {});
-        assert!(selected.pop().is_none());
-        selected.apply(&mut inputs, T, T - 1, |_| panic!(), |_| {});
-        let call = selected.pop().unwrap();
-        assert_eq!(call.ordinary().input, input(0));
-        assert!(matches!(
-            selected.collected(&call, T, None),
-            AuthorityFact::GameplayTrialCollected(_)
-        ));
-        assert!(selected.pop().is_none());
-        assert!(selected.finish(T + 57, |_, _, _| panic!()).is_err());
-    }
+    include!("cases/gameplay/zero_keeps_unavailable_motion_and_releases_once_at_source.rs");
 
-    #[test]
-    fn impaired_release_order_and_copies_use_one_queue() {
-        let mut game = selected(Leg::Impaired);
-        let mut inputs = Messages::default();
-        let mut source = TrialLedger::new();
-        let mut released = Vec::new();
-        let events = [
-            EventId::E0,
-            EventId::E1,
-            EventId::E2,
-            EventId::E3,
-            EventId::E4,
-        ];
-        for offset in 0..=57u64 {
-            let tick = T + offset;
-            let event = events.get(offset as usize).copied();
-            if let Some(id) = event {
-                let i = id.source_offset();
-                let value = input(i);
-                let root = source.form_result(i, value, tick - 4).unwrap();
-                let actual = source.begin(value, Some(root), AppendKind::Original);
-                inputs.write(decoded(
-                    GameplayInput::Motion(AppendKind::Original, actual),
-                    false,
-                ));
-            }
-            game.apply(&mut inputs, tick, tick - 1, |_| Some(7), |_| {});
-            while let Some(call) = game.pop() {
-                released.push((offset, call.ordinary().input.sequence));
-            }
-        }
-        assert_eq!(released, [(5, 3), (5, 5), (6, 3), (7, 2), (8, 2), (13, 6)]);
-        assert_eq!(game.raw, 5);
-        // No Collect or outcome observed, so this cannot prove closure.
-        assert!(game.finish(T + 57, |_, _, _| panic!()).is_err());
-    }
+    include!("cases/gameplay/impaired_release_order_and_copies_use_one_queue.rs");
 
-    #[test]
-    fn identical_unwitnessed_retry_is_immediate_and_original_uses_slot() {
-        let mut game = selected(Leg::Zero);
-        let mut inputs = Messages::default();
-        for kind in [AppendKind::Original, AppendKind::Retry] {
-            inputs.write(decoded(
-                GameplayInput::Motion(kind, TrialCarrier::EvidenceUnavailable(input(0))),
-                false,
-            ));
-        }
-        game.apply(&mut inputs, T - 1, T - 2, |_| None, |_| {});
-        assert_eq!(game.pop().unwrap().ordinary().input, input(0));
-        assert!(game.pop().is_none());
-        game.apply(&mut inputs, T, T - 1, |_| panic!(), |_| {});
-        assert_eq!(game.pop().unwrap().ordinary().input, input(0));
-        assert!(game.pop().is_none());
-        assert_eq!(game.raw, 2);
-        assert!(game.finish(T + 57, |_, _, _| panic!()).is_err());
-    }
+    include!("cases/gameplay/identical_unwitnessed_retry_is_immediate_and_original_uses_slot.rs");
 }

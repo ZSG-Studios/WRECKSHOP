@@ -1,0 +1,12 @@
+{
+  "id": "scenario-b-cannot-precede-original-a-assignment",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-b-cannot-precede-original-a-assignment.ps1",
+  "mode": "scenario",
+  "refuse": "genuine original A assignment",
+  "changes": [
+    {
+      "path": "OriginalA",
+      "op": "erase"
+    }
+  ]
+}

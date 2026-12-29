@@ -1,0 +1,14 @@
+{
+  "id": "zero-missing-b-registration",
+  "source": "tools/tests/suites/gameplay-trial-baselines/cases/zero-missing-b-registration.ps1",
+  "family": "baselines",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "missing-b-registration",
+  "expected": "Missing B registration",
+  "edits": [
+    {
+      "field": "B.record"
+    }
+  ]
+}

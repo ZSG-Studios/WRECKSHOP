@@ -1,0 +1,5 @@
+{
+  "id": "five-unsettled-offers-fit-and-excess-preserves-the-action",
+  "filter": "shared::trial::tests::five_unsettled_offers_fit_and_excess_preserves_the_action",
+  "source": "game/shared/trial/cases/tests/five_unsettled_offers_fit_and_excess_preserves_the_action.rs"
+}

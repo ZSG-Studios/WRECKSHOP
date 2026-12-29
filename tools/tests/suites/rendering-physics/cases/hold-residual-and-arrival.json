@@ -1,0 +1,10 @@
+{
+  "id": "hold-residual-and-arrival",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "hold-residual-and-arrival",
+  "label": "PASS distinct Sink wait and driver durations preserve residual and new arrival",
+  "refusal": null,
+  "fixture": "window",
+  "intervalNs": 16666667,
+  "tick": 59
+}

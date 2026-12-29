@@ -1,0 +1,11 @@
+{
+  "id": "native-row-missing-from-closed-journal",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/native-row-missing-from-closed-journal.ps1",
+  "phase": "closure",
+  "change": [
+    "set",
+    "journal.Rows.6.kind",
+    "laneCommit"
+  ],
+  "expect": "Missing or duplicate"
+}

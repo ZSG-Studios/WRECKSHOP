@@ -1,0 +1,7 @@
+{
+  "id": "e1-a-trap-drops-only-the-faulted-store",
+  "filter": "check::faults::e1_a_trap_drops_only_the_faulted_store",
+  "source": "game/runtime/addon-worker/src/check/faults.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

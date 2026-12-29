@@ -1,0 +1,8 @@
+{
+  "id": "staged-motion-and-counter-plan-rejects-second-part-without-partial-commit",
+  "filter": "server::authority::tests::staged_motion_and_counter_plan_rejects_second_part_without_partial_commit",
+  "source": "game/server/authority/tests.rs",
+  "group": "applied-input",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

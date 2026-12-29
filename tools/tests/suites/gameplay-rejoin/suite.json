@@ -1,0 +1,167 @@
+{
+  "schema": 1,
+  "name": "gameplay-rejoin",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "admission-at-deadline",
+      "file": "cases/admission-at-deadline.json"
+    },
+    {
+      "id": "timeout-instead-of-replacement",
+      "file": "cases/timeout-instead-of-replacement.json"
+    },
+    {
+      "id": "clean-exit-in-crash-proof",
+      "file": "cases/clean-exit-in-crash-proof.json"
+    },
+    {
+      "id": "overlap-after-exit",
+      "file": "cases/overlap-after-exit.json"
+    },
+    {
+      "id": "attempt-after-exit",
+      "file": "cases/attempt-after-exit.json"
+    },
+    {
+      "id": "reused-original-process",
+      "file": "cases/reused-original-process.json"
+    },
+    {
+      "id": "changed-replacement-player",
+      "file": "cases/changed-replacement-player.json"
+    },
+    {
+      "id": "foreign-retirement-host",
+      "file": "cases/foreign-retirement-host.json"
+    },
+    {
+      "id": "late-retirement-sequence",
+      "file": "cases/late-retirement-sequence.json"
+    },
+    {
+      "id": "historical-baseline-cue",
+      "file": "cases/historical-baseline-cue.json"
+    },
+    {
+      "id": "stale-baseline-owner",
+      "file": "cases/stale-baseline-owner.json"
+    },
+    {
+      "id": "gap-in-motion-window",
+      "file": "cases/gap-in-motion-window.json"
+    },
+    {
+      "id": "duplicate-generation-effect",
+      "file": "cases/duplicate-generation-effect.json"
+    },
+    {
+      "id": "stale-motion-generation",
+      "file": "cases/stale-motion-generation.json"
+    },
+    {
+      "id": "wrong-snapshot-schema",
+      "file": "cases/wrong-snapshot-schema.json"
+    },
+    {
+      "id": "foreign-native-process",
+      "file": "cases/foreign-native-process.json"
+    },
+    {
+      "id": "substituted-retirement-ref",
+      "file": "cases/substituted-retirement-ref.json"
+    },
+    {
+      "id": "absent-native-point",
+      "file": "cases/absent-native-point.json"
+    },
+    {
+      "id": "substituted-deadline-bits",
+      "file": "cases/substituted-deadline-bits.json"
+    },
+    {
+      "id": "foreign-clock-epoch",
+      "file": "cases/foreign-clock-epoch.json"
+    },
+    {
+      "id": "changed-native-admission-tick",
+      "file": "cases/changed-native-admission-tick.json"
+    },
+    {
+      "id": "both-events-at-deadline",
+      "file": "cases/both-events-at-deadline.json"
+    },
+    {
+      "id": "crash-rejoin-inside-timeout",
+      "file": "cases/crash-rejoin-inside-timeout.json"
+    },
+    {
+      "id": "concurrent-same-player",
+      "file": "cases/concurrent-same-player.json"
+    },
+    {
+      "id": "latest-confirmation-at-dispatch",
+      "file": "cases/latest-confirmation-at-dispatch.json"
+    },
+    {
+      "id": "physical-begin-before-cue",
+      "file": "cases/physical-begin-before-cue.json"
+    },
+    {
+      "id": "first-eligible-confirmation",
+      "file": "cases/first-eligible-confirmation.json"
+    },
+    {
+      "id": "last-confirmation-before-target",
+      "file": "cases/last-confirmation-before-target.json"
+    },
+    {
+      "id": "before-first-eligible-confirmation",
+      "file": "cases/before-first-eligible-confirmation.json"
+    },
+    {
+      "id": "confirmed-at-target",
+      "file": "cases/confirmed-at-target.json"
+    },
+    {
+      "id": "confirmed-after-target",
+      "file": "cases/confirmed-after-target.json"
+    },
+    {
+      "id": "missing-replacement-motion",
+      "file": "cases/missing-replacement-motion.json"
+    },
+    {
+      "id": "receipt-complete-crash",
+      "file": "cases/receipt-complete-crash.json"
+    },
+    {
+      "id": "receipt-complete-concurrent",
+      "file": "cases/receipt-complete-concurrent.json"
+    },
+    {
+      "id": "receipt-incomplete-collection",
+      "file": "cases/receipt-incomplete-collection.json"
+    },
+    {
+      "id": "receipt-changed-terminal-bytes",
+      "file": "cases/receipt-changed-terminal-bytes.json"
+    },
+    {
+      "id": "receipt-wrong-collection-journal-pin",
+      "file": "cases/receipt-wrong-collection-journal-pin.json"
+    },
+    {
+      "id": "receipt-wrong-normalized-run",
+      "file": "cases/receipt-wrong-normalized-run.json"
+    },
+    {
+      "id": "receipt-replayed-cue",
+      "file": "cases/receipt-replayed-cue.json"
+    },
+    {
+      "id": "receipt-wrong-recipient-owner",
+      "file": "cases/receipt-wrong-recipient-owner.json"
+    }
+  ]
+}

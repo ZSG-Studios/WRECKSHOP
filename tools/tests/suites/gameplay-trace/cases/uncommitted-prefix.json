@@ -1,0 +1,11 @@
+{
+  "id": "uncommitted-prefix",
+  "source": "tools/tests/suites/gameplay-trace/cases/uncommitted-prefix.ps1",
+  "reader": "worker",
+  "interrupted": true,
+  "change": [
+    "prefix",
+    "trap"
+  ],
+  "expect": "Unproven pre-interruption committed prefix"
+}

@@ -1,0 +1,7 @@
+{
+  "id": "w22-reparent-event-names-child-and-parent",
+  "code": "0A-W22",
+  "profile": "world-integration",
+  "filter": "w22_reparent_event_names_child_and_parent",
+  "source": "game/shared/world/tests/cases/world/w22_reparent_event_names_child_and_parent.rs"
+}

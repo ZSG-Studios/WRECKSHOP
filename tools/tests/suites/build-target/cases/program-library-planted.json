@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "id": "program-library-planted",
+  "family": "image",
+  "library": "version.dll",
+  "expected": [
+    "version.dll:unknown"
+  ]
+}

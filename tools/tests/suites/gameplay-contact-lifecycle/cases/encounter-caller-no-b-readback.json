@@ -1,0 +1,13 @@
+{
+  "id": "encounter-caller-no-b-readback",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/encounter-caller-no-b-readback.ps1",
+  "phase": "closed",
+  "mode": "caller",
+  "refuse": "Both original completed",
+  "changes": [
+    {
+      "path": "Closure.B",
+      "op": "erase"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "retired-consumer-named",
+  "reject": [
+    "movement-javascript",
+    "movement-TypeScript",
+    "QuickJS",
+    "rquickjs",
+    "libquickjs-sys"
+  ],
+  "accept": [
+    "typescript",
+    "quickjson"
+  ]
+}

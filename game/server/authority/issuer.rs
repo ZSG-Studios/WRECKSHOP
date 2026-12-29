@@ -210,68 +210,11 @@ fn invalid() -> io::Error {
     io::Error::other("private issuer operation refused")
 }
 
-// Reuse the exact DB1 protected current-user backend, with the same 4 KiB and
+// Use the pinned native current-user backend, with the same 4 KiB and
 // ten-second bound. This runs outside Bevy and never on the fixed tick thread.
-#[cfg(windows)]
 fn operation(path: &Path, mode: &str, bytes: &[u8]) -> io::Result<Vec<u8>> {
-    use std::os::windows::{fs::MetadataExt, process::CommandExt};
-    if !path.is_absolute()
-        || path
-            .components()
-            .any(|part| matches!(part, std::path::Component::ParentDir))
-    {
-        return Err(invalid());
-    }
-    let mut ancestors: Vec<_> = path.ancestors().collect();
-    ancestors.reverse();
-    for ancestor in ancestors {
-        if mode == "write" && ancestor == path {
-            continue;
-        }
-        let metadata = std::fs::symlink_metadata(ancestor)?;
-        if metadata.file_attributes() & 0x400 != 0 || metadata.file_type().is_symlink() {
-            return Err(invalid());
-        }
-    }
-    let executable = PathBuf::from(std::env::var_os("SystemRoot").ok_or_else(invalid)?)
-        .join("System32/WindowsPowerShell/v1.0/powershell.exe");
-    let mut child = Command::new(executable)
-        .args([
-            "-NoProfile",
-            "-NonInteractive",
-            "-Command",
-            include_str!("../../shared/networking/connection/private-files.ps1"),
-        ])
-        .env("WRECKSHOP_PRIVATE_PATH", path)
-        .env("WRECKSHOP_PRIVATE_MODE", mode)
-        .creation_flags(0x08000000)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()?;
-    if let Some(mut input) = child.stdin.take() {
-        input.write_all(bytes)?;
-    }
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while child.try_wait()?.is_none() {
-        if Instant::now() >= deadline {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(invalid());
-        }
-        thread::sleep(Duration::from_millis(10));
-    }
-    let output = child.wait_with_output()?;
-    if !output.status.success() || output.stdout.len() > 4096 {
-        return Err(invalid());
-    }
-    Ok(output.stdout)
+    crate::shared::networking::connection::private_process::operation(path, mode, bytes)
 }
-#[cfg(not(windows))]
-fn operation(_: &Path, _: &str, _: &[u8]) -> io::Result<Vec<u8>> {
-    Err(invalid())
-}
-
 pub(in crate::server) fn read_policy(path: &Path) -> Result<String, String> {
     let bytes = read_private(path).map_err(|_| "private session policy refused")?;
     String::from_utf8(bytes).map_err(|_| "session policy is not UTF-8".into())

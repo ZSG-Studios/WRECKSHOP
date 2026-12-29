@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "id": "labeled-collisions",
+  "expect": {
+    "next": "2025-12-27_12-07-00_02-history-check"
+  }
+}

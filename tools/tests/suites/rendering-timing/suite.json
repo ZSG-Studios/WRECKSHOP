@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "name": "rendering-timing",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "authority-timing",
+      "file": "cases/authority-timing.json"
+    },
+    {
+      "id": "client-timing",
+      "file": "cases/client-timing.json"
+    }
+  ]
+}

@@ -34,29 +34,32 @@ for movement, reading X and contact respectively.
 
 ## Check the guest and identify the live roles
 
-From the workspace root on Windows, with the pinned setup available, use
-Xmake to build and check this one guest in the standalone worker:
+From the repository root after [Windows setup](../../markdowns/wasm.md),
+use the workspace task to check just this guest in the standalone worker.
 
-```powershell
-.\tools\xmake.ps1 check-addon movement-rust
+```text
+xmake ws --offline test-case native-guests/rust-shared-abi-v2
 ```
 
 The command builds the selected Rust fixture and runs the worker's
-`movement-abi-v2` check. Its workspace export is
-`.data/exports/addons/rust/movement/addon.wasm`. Keep that receipt and module
-hash for staging. This check supplies standalone guest evidence. LIVE-01
+`movement-abi-v2` check. Preserve its [per-case receipt](../../markdowns/wasm.md#current-launcher-outputs)
+and module hash. The separate package export at
+`.data/exports/addons/rust/movement/addon.wasm` requires its own matching
+build and staging evidence. This check supplies standalone guest evidence. LIVE-01
 requires separate role builds and live observations.
 
-For an authorized live run, `build-client` publishes the default client
-at `.data/build/live/client/wreckshop.exe`. `build-server` builds with
-`--no-default-features --features server` and publishes the headless host and
+Before an authorized live run confirm the selected backend preserves the
+Windows publication contract. `build-client` must publish the default client
+at `.data/build/live/client/wreckshop.exe`. `build-server` must build with
+`--no-default-features --features server` and publish the headless host and
 its worker at `.data/build/live/server/wreckshop.exe` and
 `.data/build/live/server/wreckshop-worker.exe`. The development binaries
 accept `--host movement <bind> <session-dir>` and
 `--join movement <server> <connection-file>` for their matching roles.
-The [staging task](../../tools/live/stage.ps1) binds all three role image
-hashes, the profile bytes and the checked module hash. The [role launcher](../../tools/live/roles.ps1)
-defines the artifact paths.
+The Windows staging route must bind all three role image hashes, the
+profile bytes and the checked module hash. Use the [launch domain](../../tools/pipeline/domains/launch/)
+and actual stage receipt to identify the approved artifacts. Keep legacy
+stage evidence separate when the launcher changes.
 
 For Lightyear, retain each role's `movement_protocol` line with the tick
 rate and message and channel hashes. Record the registration comparison
@@ -113,11 +116,11 @@ must yield no entry or exit for the same crossing.
    for the remaining controls and [diagnostics plan](../../markdowns/plan/diagnostics.md#frame-and-tick-recorder)
    for capture requirements.
 
-The [scripted checkpoint schedule](../../tools/live/scenarios/first-playable.psd1)
-samples after the movement bursts. The [ABI reference vectors](../../tools/tests/multiplayer/movement-vectors.psd1)
+The [scripted checkpoint schedule](../../tools/pipeline/domains/gameplay/plan/stock.json)
+samples after the movement bursts. The [legacy ABI reference vectors](../../tools/tests/multiplayer/movement-vectors.psd1)
 also use −70 mm for an inside sample and +80 mm for an outside sample. Those
 are separate reference positions from the scripted +10 mm and +100 mm
-checkpoints. The [recipient comparison schedule](../../tools/tests/multiplayer/expected.psd1)
+checkpoints. The [recipient comparison schedule](../../tools/pipeline/domains/gameplay/compare/checkpoints.json)
 uses named checkpoints and cue deltas. The exact physics edge tick still
 comes from the authority's Rapier observation.
 

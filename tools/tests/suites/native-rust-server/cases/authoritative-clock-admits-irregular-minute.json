@@ -1,0 +1,5 @@
+{
+  "id": "authoritative-clock-admits-irregular-minute",
+  "filter": "server::sessions::stop::tests::authoritative_clock_admits_irregular_minute",
+  "source": "game/server/sessions/cases/stop/authoritative_clock_admits_irregular_minute.rs"
+}

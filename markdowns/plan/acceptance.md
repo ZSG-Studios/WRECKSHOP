@@ -9,7 +9,8 @@ the first trial through functional qualification. A successful trial qualifies
 only the path exercised. Repeat every applicable mandatory case on the final
 artifacts. The [fixture index](coverage/fixtures.md)
 supplies additional required cases. Six [WRECKSHOP checks](#wreckshop-checks)
-are kept apart from the 57 EGP IDs. **All new runtime and release proofs remain pending.**
+are kept apart from the 57 EGP IDs. Use the [results](results/) for
+reviewed outcomes at their recorded revisions. A plan entry confers no pass.
 
 ## Core game independence
 
@@ -71,10 +72,14 @@ Stage 1 requires the [world and worker prerequisites](runtime.md#before-the-firs
 - Removing movement permission or disabling the addon stops input-driven motion. An expired nonzero generation, bad second command and interrupted worker each leave no partial effect. Other work continues. Recovery and a fresh control succeed.
 - Start A alone and commit movement before B first joins. Verify B receives the current position, owner and counters. Disconnect B, move again and require a fresh baseline on reconnect with no duplicate cues. Compare each recipient’s expected and actual observations at matching confirmed ticks.
 
+For the Stage 1 [gameplay and simulator checks](runtime.md#first-playable-session),
+record normal gameplay, disrupted gameplay and simulator readiness separately
+([D-31](decisions.md)). Full transport qualification remains at R4.
+
 This is an early subset of N2, R4 and PLAY-02. The construction yard, full SDK, Workshop and scale workloads have their own decisions.
 
-**Run layout.** The [multiplayer runner](../../tools/live/session.ps1)
-uses `experiences/movement/multiplayer` and a single UTC run name.
+**Run layout.** Require the [workspace multiplayer runner](../skills/tooling.md)
+to use `experiences/movement/multiplayer` and a single UTC run name.
 Keep `host.log`, `worker.log`, `client-a.log` and `client-b.log` together
 under `.data/logs/`. Mirror the subject and run under `.data/testing/` for
 scratch and `.data/validation/` for `result.json` and the tick comparison.

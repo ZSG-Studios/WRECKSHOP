@@ -1,0 +1,13 @@
+{
+  "id": "qpc-displaced-physical-offer-line",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/qpc-displaced-physical-offer-line.ps1",
+  "mode": "qpc",
+  "refuse": "Unavailable matching original physical A offer.",
+  "changes": [
+    {
+      "path": "Evidence.OriginalLines.A.FirstOffer.Line",
+      "op": "set",
+      "value": 4
+    }
+  ]
+}

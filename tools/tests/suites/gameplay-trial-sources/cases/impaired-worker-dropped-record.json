@@ -1,0 +1,11 @@
+{
+  "id": "impaired-worker-dropped-record",
+  "source": "tools/tests/suites/gameplay-trial-sources/cases/impaired-worker-dropped-record.ps1",
+  "family": "sources",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "worker-dropped-record",
+  "expected": "Incomplete producer accounting",
+  "dropped": 1,
+  "completions": 5
+}

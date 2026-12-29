@@ -1,0 +1,15 @@
+{
+  "id": "batch-cancel-before-first",
+  "check": "batch",
+  "selectors": [
+    "alpha/first",
+    "beta"
+  ],
+  "mode": "pre-cancel",
+  "overall": "cancelled",
+  "states": [
+    "unstarted",
+    "unstarted"
+  ],
+  "visits": []
+}

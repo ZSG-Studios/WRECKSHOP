@@ -1,0 +1,7 @@
+{
+  "id": "retained-launcher-changed-after-pin",
+  "kind": "descriptor",
+  "leg": "zero",
+  "change": "append-space",
+  "refuse": "Independent selected launcher file pin differs"
+}

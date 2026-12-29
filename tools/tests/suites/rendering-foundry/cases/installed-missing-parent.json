@@ -1,0 +1,6 @@
+{
+  "id": "installed-missing-parent",
+  "source": "tools/foundry/blender/tests/installed_cases/missing_parent.py",
+  "selector": "installed-missing-parent",
+  "phase": "installed"
+}

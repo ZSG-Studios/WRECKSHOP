@@ -1,0 +1,11 @@
+{
+  "id": "closed-split-binding",
+  "source": "tools/pipeline/domains/rendering/native/src/display.rs",
+  "selector": "closed-split-binding",
+  "label": "PASS closed display binds original 46 steps and retains 44 execution steps",
+  "anchor": 4000,
+  "stockSteps": 46,
+  "stockControls": 10,
+  "executionSteps": 44,
+  "executionControls": 8
+}

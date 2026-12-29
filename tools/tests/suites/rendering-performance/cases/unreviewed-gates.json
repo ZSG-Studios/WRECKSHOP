@@ -1,0 +1,11 @@
+{
+  "id": "unreviewed-gates",
+  "source": "tools/pipeline/domains/rendering/native/src/performance.rs",
+  "selector": "unreviewed",
+  "expected": {
+    "authority": "Unavailable",
+    "client": "Unavailable",
+    "authorityReason": "Independent prerequisite evidence missing: gatesFrozen.",
+    "clientReason": "Independent prerequisite evidence missing: gatesFrozen."
+  }
+}

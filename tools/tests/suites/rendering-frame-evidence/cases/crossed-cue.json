@@ -1,0 +1,7 @@
+{
+  "id": "crossed-cue",
+  "source": "tools/pipeline/domains/rendering/native/src/frames/fixtures.rs",
+  "selector": "crossed-cue",
+  "label": "PASS frame mixed cue",
+  "refusal": "Readback and extraction disagree"
+}

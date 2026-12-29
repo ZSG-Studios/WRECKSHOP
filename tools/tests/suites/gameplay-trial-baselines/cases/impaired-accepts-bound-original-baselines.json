@@ -1,0 +1,10 @@
+{
+  "id": "impaired-accepts-bound-original-baselines",
+  "source": "tools/tests/suites/gameplay-trial-baselines/cases/impaired-accepts-bound-original-baselines.ps1",
+  "family": "baselines",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "accepts-bound-original-baselines",
+  "expected": "pass",
+  "edits": []
+}

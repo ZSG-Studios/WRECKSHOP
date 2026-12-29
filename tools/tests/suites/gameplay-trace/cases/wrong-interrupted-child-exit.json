@@ -1,0 +1,11 @@
+{
+  "id": "wrong-interrupted-child-exit",
+  "source": "tools/tests/suites/gameplay-trace/cases/wrong-interrupted-child-exit.ps1",
+  "reader": "worker",
+  "interrupted": true,
+  "change": [
+    "exit",
+    8
+  ],
+  "expect": "loss or replacement lifecycle differs from sidecar"
+}

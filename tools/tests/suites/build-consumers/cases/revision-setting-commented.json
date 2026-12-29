@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "id": "revision-setting-commented",
+  "file": "tools/pipeline/domains/backlog/managed.lua",
+  "setting": "\"-p:IncludeSourceRevisionInInformationalVersion=false\"",
+  "invalid": [
+    "--[[\n $setting\n ]]",
+    "--[=[\n $setting\n ]=]",
+    "-- $setting",
+    "\"-p:IncludeSourceRevisionInInformationalVersion=true\""
+  ]
+}

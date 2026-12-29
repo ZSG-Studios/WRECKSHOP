@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "id": "files-skips-a-link",
+  "native": "files::tests::skips_a_link",
+  "source": "tools/addons/dotnet/pack/src/tests/files/skips_a_link.rs"
+}

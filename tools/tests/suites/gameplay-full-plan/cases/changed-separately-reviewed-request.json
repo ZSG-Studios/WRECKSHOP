@@ -1,0 +1,11 @@
+{
+  "id": "changed-separately-reviewed-request",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/changed-separately-reviewed-request.ps1",
+  "phase": "settings",
+  "change": [
+    "set",
+    "envelope.Application.Request.admission.epoch",
+    3
+  ],
+  "expect": "original B and anchor sources"
+}

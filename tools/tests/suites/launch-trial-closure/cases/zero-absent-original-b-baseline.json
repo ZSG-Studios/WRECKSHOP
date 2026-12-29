@@ -1,0 +1,7 @@
+{
+  "id": "zero-absent-original-b-baseline",
+  "kind": "descriptor",
+  "leg": "zero",
+  "change": "omit-B",
+  "refuse": "lacks the B baseline projection"
+}

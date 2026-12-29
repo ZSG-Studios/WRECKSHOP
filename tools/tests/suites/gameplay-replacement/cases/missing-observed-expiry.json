@@ -1,0 +1,10 @@
+{
+  "id": "missing-observed-expiry",
+  "source": "tools/tests/suites/gameplay-replacement/cases/missing-observed-expiry.ps1",
+  "change": [
+    "no-deadline"
+  ],
+  "expect": "presentation",
+  "events": "unchecked",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/replacement.rs"
+}

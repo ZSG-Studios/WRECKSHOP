@@ -1,0 +1,7 @@
+{
+  "id": "impaired-typed-terminal-flag",
+  "kind": "descriptor",
+  "leg": "impaired",
+  "change": "string-terminal",
+  "refuse": "lacks true TerminalComplete"
+}

@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "fault-16-wasi-import",
+  "changes": [
+    [
+      "replace",
+      "game/runtime/addon-worker/src/guest/wasi.rs",
+      "\"fd_tell\",",
+      ""
+    ]
+  ],
+  "expect": [
+    "dotnet:fd_tell"
+  ]
+}

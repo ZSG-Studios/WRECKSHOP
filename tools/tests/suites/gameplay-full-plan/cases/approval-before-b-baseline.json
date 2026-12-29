@@ -1,0 +1,11 @@
+{
+  "id": "approval-before-b-baseline",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/approval-before-b-baseline.ps1",
+  "phase": "settings",
+  "change": [
+    "set",
+    "binding.baseline",
+    7
+  ],
+  "expect": "after original B baseline"
+}

@@ -1,0 +1,6 @@
+{
+  "id": "duplicate-case-file",
+  "check": "manifest",
+  "field": "second.file",
+  "value": "cases/first.json"
+}

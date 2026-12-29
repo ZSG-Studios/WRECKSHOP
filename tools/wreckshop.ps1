@@ -396,6 +396,16 @@ if ($Command -eq 'test-server') {
             Expected = 26
             Sha256 = '354DD386954B83DA995866202400EE5596A1CE30292429D00DDA90460F8E0567'
         }
+        'protocol-diagnostics' = @{
+            Parts = @{ ServerProtocolDiagnosticUnitTests = 'server::authority::protocol_diagnostics::tests::' }
+            Expected = 5
+            Sha256 = '97BB69D9409F67600EF2CD6E8F189C1553D15455F06D5DEB4AC2698330FF42E8'
+        }
+        'control-files' = @{
+            Parts = @{ ServerControlFileUnitTests = 'server::authority::control_files::tests::' }
+            Expected = 5
+            Sha256 = '24DEB840557CF0CBF620233EF7257C7530C92E6BC6C995E761F0D16F32026E23'
+        }
         lifecycle = @{
             Parts = @{ WindowsServerControlFileLifecycleUnitTests = 'server::authority::control_files::lifecycle_tests::' }
             Expected = 4
@@ -451,6 +461,9 @@ if ($Command -eq 'test-server') {
         $selection[$name] = $null
     }
     if (!$selection.Count) { throw 'A server selector is required.' }
+    if (!$focusedServer -and @($inventory.Subjects | Where-Object {
+        $_.Id -ceq "workspace/test-server/$Addon" -and $_.State -ceq 'current'
+    }).Count -ne 1) { throw 'The selected server receipt subject is not registered exactly once.' }
     if ($focusedServer -and @($inventory.Subjects | Where-Object {
         $_.Id -ceq 'workspace/test-server/focused' -and $_.State -ceq 'current'
     }).Count -ne 1) { throw 'The focused server receipt subject is not registered exactly once.' }
@@ -580,7 +593,9 @@ function Invoke-CargoRun([string] $Subject, [string[]] $CargoArgs, [string[]] $S
     "cargo $($cargoArgs -join ' ')" | Set-Content -LiteralPath $log
     $isWorker = $Subject -eq 'game/runtime/addon-worker/build'
     $receipt.build.role = if ($SelectedCases) { 'Windows server-only test' }
-        elseif ($isWorker) { 'addon-worker' } else { 'host workspace, default features; no separate server role is built' }
+        elseif ($isWorker) { 'addon-worker' }
+        elseif ($Steam) { 'host workspace, default and Steam features; no separate server role is built' }
+        else { 'host workspace, default features; no separate server role is built' }
     $receipt.required = 'compiler', 'linker', 'artifacts'
     try {
         # Asking a program for its version starts it.
@@ -650,7 +665,7 @@ function Invoke-CargoRun([string] $Subject, [string[]] $CargoArgs, [string[]] $S
             if (!$SelectedCases -and $receipt.result -eq 'pass') { Set-CaseResult $receipt @(Compare-Catalog) }
         } else {
             $receipt.skipped = @(@{ what = 'tests'; reason = "the $($cargoArgs[0]) command does not run tests" })
-            $names = if ($isWorker) { 'wreckshop-worker' } else { 'wreckshop', 'wreckshop-worker' }
+            $names = if ($isWorker) { 'wreckshop-worker' } else { 'wreckshop', 'wreckshop-worker', 'wreckshop-dotnet-pack' }
             $artifacts = [ordered]@{}
             foreach ($name in $names) { $artifacts[$name] = Get-ArtifactHash "$data/build/debug/$name.exe" }
             $receipt.build.artifacts = $artifacts
@@ -695,6 +710,7 @@ function Set-CaseResult($Receipt, [string[]] $Problems) {
 # The offline catalog must print exactly the frozen lines.
 function Compare-Catalog {
     $cargo = @('run', '--quiet', '--locked', '-p', 'wreckshop')
+    if ($Steam) { $cargo += '--features', 'steam' }
     if ($Offline) { $cargo += '--offline' }
     # PowerShell drops a bare -- when it calls a script, so it goes in the array.
     $cargo += '--', '--catalog'
@@ -726,6 +742,11 @@ if ($isAddonRun) {
     # A language the catalog lacks stays expected, so its package fails instead of vanishing.
     $requested = if ($Language) { @($targets.Id) } else { @($inventory.Languages) }
     $addonPackages = @($addonPackages | Where-Object { $_.Language -in $requested })
+}
+if (!$Addon -and $Command -in 'check', 'abi') {
+    $selectedLanguages = if ($Language) { @($targets.Id) } else { @() }
+    $selectionProblems = @(Compare-MovementSelection $addonPackages $selectedLanguages)
+    if ($selectionProblems) { throw ($selectionProblems -join [Environment]::NewLine) }
 }
 # Commands that run source checks and their controls; each prints PASS or FAIL per control.
 $scriptRuns = @{
@@ -789,7 +810,9 @@ if ($scriptRuns.ContainsKey($Command)) {
         $receipt.inputPaths = @(if ($Command -eq 'target') { Get-TargetInputs $root } else { Get-LayoutInputs $inventory })
         if ($Command -eq 'consumers') {
             . "$PSScriptRoot/consumers.ps1"
-            $receipt.inputPaths += 'README.md', 'AGENTS.md', 'CLAUDE.md', 'THIRD-PARTY-NOTICES.md', 'documents', 'editor', 'website', 'markdowns'
+            $required = @($receipt.inputPaths) + @('README.md', 'AGENTS.md', 'CLAUDE.md',
+                'THIRD-PARTY-NOTICES.md', 'documents', 'editor', 'markdowns')
+            $receipt.inputPaths = @(Get-CheckoutInputs $root $required)
             # Open work keeps the result from reading as an R0 pass.
             $open = @(Get-OpenWork (Get-ConsumerList))
             $receipt.r0 = $open ? 'incomplete' : 'complete'
@@ -851,20 +874,35 @@ if ($Command -eq 'abi') {
         if ((Invoke-CargoRun $subjects[1] @('build', '-p', 'wreckshop-worker')) -ne 'pass') { throw 'The worker build failed.' }
         $worker = Get-ArtifactHash "$data/build/debug/wreckshop-worker.exe"
         $children = @(Invoke-InWorkspace { Build-Addons -Packages $addonPackages -Targets $targets -Inventory $inventory -Verify })
+        $childProblems = @(Compare-Cases @($addonPackages.Id) @($children | ForEach-Object { $_.addon }))
         # Read what each guest left on disk instead of trusting the list just returned.
         $guests = foreach ($addonPackage in $addonPackages) {
             $runPaths = Get-RunPaths $addonPackage.Path
             $child = "$($runPaths.validation)/result.json"
             $guest = [ordered]@{ addon = $addonPackage.Id; result = 'not run' }
-            if ($addonPackage.Id -cin $children.addon -and (Test-Path -LiteralPath $child -PathType Leaf)) {
-                $result = Get-Content -LiteralPath $child -Raw | ConvertFrom-Json
+            $matchesForGuest = @($children | Where-Object { $_.addon -is [string] -and $_.addon -ceq $addonPackage.Id })
+            if ($matchesForGuest.Count -eq 1 -and (Test-Path -LiteralPath $child -PathType Leaf)) {
+                $result = Get-Content -LiteralPath $child -Raw | ConvertFrom-Json -NoEnumerate
+                if ($result -isnot [pscustomobject] -or $result.result -isnot [string]) { throw "results: $($addonPackage.Id) invalid child result" }
+                $guest.entered = ($result.counts.started -is [long] -and $result.counts.started -eq 1)
+                if ($result.result -ceq 'pass') {
+                    $target = @($targets | Where-Object Id -ceq $addonPackage.Language)
+                    if ($target.Count -ne 1) { throw "results: $($addonPackage.Id) expected one compiler target" }
+                    $relative = Get-RunRelativePath $matrixPaths.validation $child
+                    Assert-AbiChild $receipt $addonPackage $target[0] $matchesForGuest[0] $result $runPaths $relative $worker
+                }
                 $guest.result = $result.result
                 $guest.error = $result.error
                 $guest.profile = $result.profile
                 $guest.receipt = Get-RunRelativePath $matrixPaths.validation $child
                 $guest.moduleSha256 = $result.moduleSha256
                 $guest.artifactSha256 = $result.artifactSha256
-                $guest.log = @(Get-Content -LiteralPath "$($runPaths.logs)/test.log" -ErrorAction SilentlyContinue)
+                $guest.workerSha256 = $result.workerSha256
+                $guest.testLogSha256 = $result.testLogSha256
+                $guestLog = "$($runPaths.logs)/test.log"
+                $guest.log = @(if ($result.result -ceq 'pass') {
+                    Read-GuestWorkerLog $addonPackage.Id $guestLog $result.testLogSha256
+                } else { Get-Content -LiteralPath $guestLog -ErrorAction SilentlyContinue })
             }
             $guest
         }
@@ -879,7 +917,8 @@ if ($Command -eq 'abi') {
         $artifacts['wreckshop-worker'] = $worker
         $receipt.build.artifacts = $artifacts
         $receipt.result = if ($receipt.exitCode) { 'fail' } else { 'pass' }
-        Set-CaseResult $receipt @(Compare-AbiRun $inventory $guests $lines $receipt | Where-Object { $_ })
+        $abiProblems = @(Compare-AbiRun $inventory $guests $lines $receipt | Where-Object { $_ })
+        Set-CaseResult $receipt @(($childProblems + $abiProblems) | Select-Object -Unique)
         foreach ($guest in $guests) { $guest.Remove('log') }
         $receipt.guests = @($guests)
     } catch [Management.Automation.PipelineStoppedException], [OperationCanceledException] {

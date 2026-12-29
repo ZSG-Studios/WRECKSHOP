@@ -1,0 +1,16 @@
+{
+  "id": "zero-late-finished",
+  "source": "tools/tests/suites/gameplay-trial-joint/cases/zero-late-finished.ps1",
+  "family": "joint",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "late-finished",
+  "expected": "Selected Host finish tick differs",
+  "finalTick": 1057,
+  "edits": [
+    {
+      "field": "tick",
+      "to": 1058
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "fault-12-rewrite-owner",
+  "changes": [
+    [
+      "set",
+      "/Adapters/6/Owner",
+      "Nobody"
+    ]
+  ],
+  "expect": [
+    "adapter:tools/addons/dotnet/pack.mjs"
+  ]
+}

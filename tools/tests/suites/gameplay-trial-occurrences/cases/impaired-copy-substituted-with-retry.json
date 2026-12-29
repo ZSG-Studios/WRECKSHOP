@@ -1,0 +1,15 @@
+{
+  "id": "impaired-copy-substituted-with-retry",
+  "source": "tools/tests/suites/gameplay-trial-occurrences/cases/impaired-copy-substituted-with-retry.ps1",
+  "family": "occurrences",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "copy-substituted-with-retry",
+  "expected": "Collected release or copy lost its original observed occurrence",
+  "observed": {
+    "occurrences": 6,
+    "copies": 2,
+    "knownNotAppended": 1
+  },
+  "occurrenceRef": 31
+}

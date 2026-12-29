@@ -1,0 +1,11 @@
+{
+  "id": "request-cannot-be-submitted-at-first-wake",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/request-cannot-be-submitted-at-first-wake.ps1",
+  "phase": "closure",
+  "change": [
+    "set",
+    "start",
+    4240
+  ],
+  "expect": "original wake window"
+}

@@ -1,0 +1,9 @@
+{
+  "id": "dispatch-focused",
+  "check": "dispatch",
+  "selector": "alpha/second",
+  "mode": "sibling-throws",
+  "visits": [
+    "second"
+  ]
+}

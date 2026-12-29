@@ -1,0 +1,1 @@
+Select-NativeRustTest 'server::sessions::stop::tests::authoritative_clock_drains_stall_with_new_arrivals' 'game/server/sessions/cases/stop/authoritative_clock_drains_stall_with_new_arrivals.rs' 'ServerSessionUnitTests'

@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "name": "gameplay-impairment",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "identity",
+      "file": "cases/identity.json"
+    },
+    {
+      "id": "delay",
+      "file": "cases/delay.json"
+    },
+    {
+      "id": "loss",
+      "file": "cases/loss.json"
+    },
+    {
+      "id": "jitter",
+      "file": "cases/jitter.json"
+    },
+    {
+      "id": "duplicate",
+      "file": "cases/duplicate.json"
+    },
+    {
+      "id": "reorder",
+      "file": "cases/reorder.json"
+    },
+    {
+      "id": "combined",
+      "file": "cases/combined.json"
+    },
+    {
+      "id": "all-lost",
+      "file": "cases/all-lost.json"
+    },
+    {
+      "id": "repeat-and-loss-ledger",
+      "file": "cases/repeat-and-loss-ledger.json"
+    },
+    {
+      "id": "consumer-delivery",
+      "file": "cases/consumer-delivery.json"
+    },
+    {
+      "id": "empty",
+      "file": "cases/empty.json"
+    },
+    {
+      "id": "duplicate-input-id",
+      "file": "cases/duplicate-input-id.json"
+    },
+    {
+      "id": "invalid-input-id",
+      "file": "cases/invalid-input-id.json"
+    },
+    {
+      "id": "invalid-seed",
+      "file": "cases/invalid-seed.json"
+    },
+    {
+      "id": "invalid-threshold",
+      "file": "cases/invalid-threshold.json"
+    },
+    {
+      "id": "negative-delay",
+      "file": "cases/negative-delay.json"
+    }
+  ]
+}

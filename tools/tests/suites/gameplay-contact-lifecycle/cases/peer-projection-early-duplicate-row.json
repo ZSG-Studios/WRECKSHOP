@@ -1,0 +1,14 @@
+{
+  "id": "peer-projection-early-duplicate-row",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/peer-projection-early-duplicate-row.ps1",
+  "phase": "early",
+  "mode": "peer",
+  "refuse": "one unambiguous original A:1",
+  "changes": [
+    {
+      "path": "Clients.A.PeerRows",
+      "op": "duplicate",
+      "index": 1
+    }
+  ]
+}

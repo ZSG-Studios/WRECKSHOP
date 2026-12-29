@@ -1,0 +1,7 @@
+{
+  "id": "zero-typed-terminal-flag",
+  "kind": "descriptor",
+  "leg": "zero",
+  "change": "string-terminal",
+  "refuse": "lacks true TerminalComplete"
+}

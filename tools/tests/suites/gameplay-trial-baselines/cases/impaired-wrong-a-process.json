@@ -1,0 +1,15 @@
+{
+  "id": "impaired-wrong-a-process",
+  "source": "tools/tests/suites/gameplay-trial-baselines/cases/impaired-wrong-a-process.ps1",
+  "family": "baselines",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "wrong-a-process",
+  "expected": "A checkpoint process",
+  "edits": [
+    {
+      "field": "A.header.process",
+      "to": 84
+    }
+  ]
+}

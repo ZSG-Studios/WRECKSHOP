@@ -1,0 +1,10 @@
+{
+  "id": "impaired-positive-descriptor",
+  "kind": "descriptor",
+  "leg": "impaired",
+  "expect": {
+    "TerminalComplete": true,
+    "FinalTick": 2057,
+    "role": "B"
+  }
+}

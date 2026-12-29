@@ -1,0 +1,8 @@
+{
+  "id": "unused-inputs",
+  "check": "unused",
+  "selector": "verification-contract/select-ordered-batch",
+  "inputs": {
+    "Count": 0
+  }
+}

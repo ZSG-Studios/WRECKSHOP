@@ -1,0 +1,7 @@
+{
+  "id": "movement-session-stream-boundaries",
+  "filter": "runtime::bindings::live::tests::movement_session_stream_boundaries",
+  "source": "game/runtime/bindings/live/tests.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

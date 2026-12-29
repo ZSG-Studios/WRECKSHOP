@@ -1,0 +1,18 @@
+{
+  "id": "batch-prior-source-change",
+  "check": "batch",
+  "selectors": [
+    "alpha/first",
+    "beta"
+  ],
+  "mode": "change-prior",
+  "overall": "fail",
+  "states": [
+    "pass",
+    "pass"
+  ],
+  "visits": [
+    "alpha/first",
+    "beta"
+  ]
+}

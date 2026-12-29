@@ -1,0 +1,7 @@
+{
+  "id": "the-command-checks-the-managed-counters",
+  "filter": "check::tests::the_command_checks_the_managed_counters",
+  "source": "game/runtime/addon-worker/src/check.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

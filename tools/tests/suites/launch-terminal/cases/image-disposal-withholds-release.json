@@ -1,0 +1,10 @@
+{
+  "id": "image-disposal-withholds-release",
+  "release": "client",
+  "expected": "Reviewed image lease disposal failed for client",
+  "cleaned": [
+    "A",
+    "Host"
+  ],
+  "released": false
+}

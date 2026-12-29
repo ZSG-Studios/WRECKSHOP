@@ -1,0 +1,12 @@
+{
+  "id": "scenario-missing-genuine-presenter-receipt",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-missing-genuine-presenter-receipt.ps1",
+  "mode": "scenario",
+  "refuse": "B capture unavailable",
+  "changes": [
+    {
+      "path": "Closure.B.receipt",
+      "op": "erase"
+    }
+  ]
+}

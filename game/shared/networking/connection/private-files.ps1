@@ -1,4 +1,14 @@
 $ErrorActionPreference='Stop'
+# Optional numeric observation of this existing child body, not a new operation or clock-domain proof.
+$privateBodyClock=$null
+try {
+ if($env:WRECKSHOP_PRIVATE_BODY_OBSERVER -ceq '1' -and
+    (($env:WRECKSHOP_PRIVATE_MODE -ceq 'write-read' -and [IO.Path]::GetFileName($env:WRECKSHOP_PRIVATE_PATH) -cmatch '\Aissue-[1-8]\.request\z') -or
+     ($env:WRECKSHOP_PRIVATE_MODE -ceq 'read' -and [IO.Path]::GetFileName($env:WRECKSHOP_PRIVATE_PATH) -cmatch '\Aissued-[1-8]\.token\z'))){
+  $privateBodyClock=[Diagnostics.Stopwatch]::StartNew()
+ }
+} catch {}
+try {
 $p=$env:WRECKSHOP_PRIVATE_PATH
 $mode=$env:WRECKSHOP_PRIVATE_MODE
 $sid=[Security.Principal.WindowsIdentity]::GetCurrent().User
@@ -68,3 +78,15 @@ if($mode -eq 'directory') {
  Check-Private ([IO.Path]::GetDirectoryName($p));Check-Private $p
  [IO.File]::Delete($p)
 } else {throw 'unsupported'}
+
+} finally {
+ if($privateBodyClock){
+  try {
+   $privateBodyClock.Stop()
+   $bodyTicks=$privateBodyClock.ElapsedTicks.ToString([Globalization.CultureInfo]::InvariantCulture)
+   $bodyFrequency=[Diagnostics.Stopwatch]::Frequency.ToString([Globalization.CultureInfo]::InvariantCulture)
+   [Console]::Error.WriteLine('WS_PRIVATE_BODY_V1|'+$bodyTicks+'|'+$bodyFrequency)
+  } catch { # Optional observation cannot change the original result or failure.
+  }
+ }
+}

@@ -1,0 +1,8 @@
+{
+  "id": "catalog-unknown",
+  "kind": "catalog",
+  "item": "movement-unknown",
+  "refuse": [
+    "unknown builtin: movement-unknown"
+  ]
+}

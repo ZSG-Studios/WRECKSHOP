@@ -1,0 +1,10 @@
+{
+  "id": "adjacent-timeline-offset",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "adjacent-timeline-offset",
+  "label": "PASS adjacent timeline offset",
+  "refusal": "updates are discontinuous",
+  "fixture": "window",
+  "intervalNs": 1000000000,
+  "tick": 67
+}

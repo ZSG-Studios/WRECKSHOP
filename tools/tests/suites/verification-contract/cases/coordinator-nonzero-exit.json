@@ -1,0 +1,6 @@
+{
+  "id": "coordinator-nonzero-exit",
+  "check": "coordinator",
+  "selector": "alpha/first",
+  "mode": "nonzero"
+}

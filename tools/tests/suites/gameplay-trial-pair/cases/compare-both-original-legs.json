@@ -1,0 +1,25 @@
+{
+  "id": "compare-both-original-legs",
+  "source": "tools/tests/suites/gameplay-trial-pair/cases/compare-both-original-legs.ps1",
+  "family": "pair",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "compare-both-original-legs",
+  "expected": "pass",
+  "pair": [
+    {
+      "leg": "impaired",
+      "effects": 4,
+      "samples": 58,
+      "cue": 2017,
+      "final": 2057
+    },
+    {
+      "leg": "zero",
+      "effects": 5,
+      "samples": 58,
+      "cue": 1016,
+      "final": 1057
+    }
+  ]
+}

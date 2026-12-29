@@ -1,0 +1,12 @@
+{
+  "id": "hold-foreign-client-source",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "hold-foreign-client-source",
+  "label": "PASS foreign client source",
+  "refusal": "Foreign source",
+  "fixture": "occurrence",
+  "intervalNs": 16666667,
+  "tick": 59,
+  "confirmationInside": true,
+  "extractionInside": true
+}

@@ -1,0 +1,12 @@
+{
+  "id": "hold-array-wrapped-confirmation-tick",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "hold-array-wrapped-confirmation-tick",
+  "label": "PASS array-wrapped confirmation tick",
+  "refusal": "unsigned integer for confirmationTick",
+  "fixture": "occurrence",
+  "intervalNs": 16666667,
+  "tick": 59,
+  "confirmationInside": true,
+  "extractionInside": true
+}

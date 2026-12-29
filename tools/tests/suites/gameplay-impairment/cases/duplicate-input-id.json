@@ -1,0 +1,14 @@
+{
+  "id": "duplicate-input-id",
+  "source": "tools/tests/suites/gameplay-impairment/cases/duplicate-input-id.ps1",
+  "domain": "impairment",
+  "operation": "refuse",
+  "events": [
+    "e0",
+    "e0"
+  ],
+  "policy": {
+    "seed": 1
+  },
+  "refusal": "Event IDs must be unique opaque synthetic IDs"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "readiness-read-overrun",
+  "source": "tools/pipeline/domains/rendering/native/src/display.rs",
+  "selector": "readiness-read-overrun",
+  "label": "PASS expired during complete read",
+  "ticks": [
+    5239,
+    5240
+  ],
+  "watchdog": 10,
+  "waits": 0,
+  "refusal": "unavailable before the original wake"
+}

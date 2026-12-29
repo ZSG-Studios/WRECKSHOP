@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": "fault-01-bundle-tag",
+  "changes": [
+    [
+      "replace",
+      "sdk/runtimes/dotnet/reactor.c",
+      "\"WRKD\"",
+      "\"AAAA\""
+    ],
+    [
+      "replace",
+      "tools/addons/dotnet/pack/src/bundle.rs",
+      "b\"WRKD\"",
+      "b\"BBBB\""
+    ]
+  ],
+  "expect": [
+    "anchor:bundle tag check",
+    "anchor:bundle tag writer"
+  ]
+}

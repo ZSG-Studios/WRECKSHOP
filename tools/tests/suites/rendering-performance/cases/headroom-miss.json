@@ -1,0 +1,11 @@
+{
+  "id": "headroom-miss",
+  "source": "tools/pipeline/domains/rendering/native/src/performance.rs",
+  "selector": "headroomMiss",
+  "expected": {
+    "authority": "Pass",
+    "client": "Pass",
+    "authorityReason": "Stage 1 server timing gates met.",
+    "clientReason": "Stage 1 client timing gates met."
+  }
+}

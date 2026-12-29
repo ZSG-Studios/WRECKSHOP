@@ -1,0 +1,7 @@
+{
+  "id": "untyped-recipient-exit",
+  "kind": "authority",
+  "leg": "zero",
+  "change": "string-exit-B",
+  "refuse": "all three owned clean exits"
+}

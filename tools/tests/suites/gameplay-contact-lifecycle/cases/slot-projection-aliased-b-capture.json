@@ -1,0 +1,14 @@
+{
+  "id": "slot-projection-aliased-b-capture",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/slot-projection-aliased-b-capture.ps1",
+  "phase": "closed",
+  "mode": "slot",
+  "refuse": "aliases an original",
+  "changes": [
+    {
+      "path": "Registration.B.Process",
+      "op": "copy",
+      "source": "Registration.A.Process"
+    }
+  ]
+}

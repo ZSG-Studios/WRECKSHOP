@@ -1,0 +1,7 @@
+{
+  "id": "w18-detach-from-a-zero-scale-parent-is-refused",
+  "code": "0A-W18",
+  "profile": "world-integration",
+  "filter": "w18_detach_from_a_zero_scale_parent_is_refused",
+  "source": "game/shared/world/tests/cases/world/w18_detach_from_a_zero_scale_parent_is_refused.rs"
+}

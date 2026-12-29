@@ -1,0 +1,10 @@
+{
+  "id": "impaired-worker-midstream-footer",
+  "source": "tools/tests/suites/gameplay-trial-sources/cases/impaired-worker-midstream-footer.ps1",
+  "family": "sources",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "worker-midstream-footer",
+  "expected": "Missing complete final worker footer",
+  "completions": 5
+}

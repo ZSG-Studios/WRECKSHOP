@@ -1,0 +1,10 @@
+{
+  "id": "text-completion",
+  "input": {
+    "Rows": [],
+    "InventoryComplete": "false",
+    "CurrentProcessId": 900001,
+    "ProjectRoot": "PROJECT-PRIVATE"
+  },
+  "expected": "inventory-error"
+}

@@ -1,0 +1,8 @@
+{
+  "id": "late-reply-and-worker-restart-do-not-commit",
+  "filter": "server::authority::tests::late_reply_and_worker_restart_do_not_commit",
+  "source": "game/server/authority/tests.rs",
+  "group": "applied-input",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

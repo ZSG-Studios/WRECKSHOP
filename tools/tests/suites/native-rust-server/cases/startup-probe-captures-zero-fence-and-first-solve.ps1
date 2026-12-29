@@ -1,0 +1,1 @@
+Select-NativeRustTest 'server::live::timing::tests::startup_probe_captures_zero_fence_and_first_solve' 'game/server/live/cases/timing/startup_probe_captures_zero_fence_and_first_solve.rs' 'WindowsServerFirstFenceTimingUnitTests'

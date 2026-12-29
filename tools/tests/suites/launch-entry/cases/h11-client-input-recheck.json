@@ -1,0 +1,13 @@
+{
+  "id": "h11-client-input-recheck",
+  "scope": "windows-live-h11",
+  "script": "original-input",
+  "participant": "A",
+  "attempt": 1,
+  "otherScope": "windows-live",
+  "otherParticipant": "B",
+  "changed": "changed-input",
+  "changedReason": "H11 original client input changed",
+  "identityReason": "H11 original A identity differs",
+  "scopeReason": "wrong H11 collection scope"
+}

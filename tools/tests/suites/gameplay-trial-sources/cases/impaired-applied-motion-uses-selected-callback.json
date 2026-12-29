@@ -1,0 +1,10 @@
+{
+  "id": "impaired-applied-motion-uses-selected-callback",
+  "source": "tools/tests/suites/gameplay-trial-sources/cases/impaired-applied-motion-uses-selected-callback.ps1",
+  "family": "sources",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "applied-motion-uses-selected-callback",
+  "expected": "pass",
+  "count": 4
+}

@@ -1,0 +1,7 @@
+{
+  "id": "p4-four-workers-descending",
+  "code": "0A-P4",
+  "source": "game/shared/world/examples/world-probe.rs",
+  "workers": 4,
+  "order": "descending"
+}

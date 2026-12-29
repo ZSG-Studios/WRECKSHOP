@@ -1,10 +1,10 @@
 #Requires -Version 7.2
 # Dot-source beside the pinned public evidence readers. Never launches a role.
 $sh29Reader = Join-Path $PSScriptRoot '../paired-comparison/compare.ps1'
-if ((Get-FileHash -LiteralPath $sh29Reader).Hash -cne '83B1D8D6D062A3DE8C3A5E15D6FECD3D2A6977CF51871794F67F4A5B9DE008F2') { throw 'EV50 reader drift' }
+if ((Get-FileHash -LiteralPath $sh29Reader).Hash -cne '2798124B679A41F5BB916484F054A890115181984A14BF65FA64936B12A471EC') { throw 'EV50 reader drift' }
 . $sh29Reader
 $sh29Projection = Join-Path $PSScriptRoot '../trace-readback/reader.ps1'
-Assert-EV47CodePin $sh29Projection '0AC74BA207EE7954D013F7A11D62A6A552959847D5A916912C0F55301FB3CC9C'
+Assert-EV47CodePin $sh29Projection '53A29FAE9934EEF1D190A931A88C2E3348E4EC97E6A77483D825F503BA313F24'
 . $sh29Projection
 $sh29Comparison=Join-Path $PSScriptRoot '../checkpoints/compare.ps1'
 Assert-EV47CodePin $sh29Comparison 'DBD1A8D529B7B51982DA4D8AD00AA20536DFBD4A7FE7EE77AA9D17C6F46D3979'

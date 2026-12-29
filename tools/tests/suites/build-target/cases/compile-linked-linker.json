@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "compile-linked-linker",
+  "family": "tools",
+  "action": "linker-link",
+  "commands": [
+    [
+      "build"
+    ]
+  ],
+  "expected": [
+    "link lib/rustlib"
+  ]
+}

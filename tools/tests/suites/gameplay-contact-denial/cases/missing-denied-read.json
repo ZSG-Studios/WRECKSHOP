@@ -1,0 +1,12 @@
+{
+  "id": "missing-denied-read",
+  "source": "tools/tests/suites/gameplay-contact-denial/cases/missing-denied-read.ps1",
+  "mode": "witness",
+  "refuse": "Missing external DeniedReadRef",
+  "changes": [
+    {
+      "path": "Evidence.DeniedReadRef",
+      "op": "erase"
+    }
+  ]
+}

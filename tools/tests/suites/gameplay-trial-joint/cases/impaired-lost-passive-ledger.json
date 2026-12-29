@@ -1,0 +1,11 @@
+{
+  "id": "impaired-lost-passive-ledger",
+  "source": "tools/tests/suites/gameplay-trial-joint/cases/impaired-lost-passive-ledger.ps1",
+  "family": "joint",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "lost-passive-ledger",
+  "expected": "unavailable",
+  "finalTick": 2057,
+  "terminal": "client_trial_source_end segment_tick=2000 mode=passive ledger=unavailable app_exit_ok=true pf1_closed=Some(true)"
+}

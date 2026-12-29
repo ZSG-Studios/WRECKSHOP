@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "default-retention",
+  "expect": {
+    "removed": 2,
+    "folders": 6,
+    "skipped": 0,
+    "claims": 0
+  }
+}

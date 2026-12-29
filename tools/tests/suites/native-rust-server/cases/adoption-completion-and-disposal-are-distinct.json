@@ -1,0 +1,8 @@
+{
+  "id": "adoption-completion-and-disposal-are-distinct",
+  "filter": "server::authority::controls::adapter_timing_tests::adoption_completion_and_disposal_are_distinct",
+  "source": "game/server/authority/controls.rs",
+  "group": "adapter-timing",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

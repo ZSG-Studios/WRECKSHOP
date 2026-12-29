@@ -1,0 +1,5 @@
+{
+  "id": "canonical-observation-is-not-changed-by-projection",
+  "filter": "server::authority::presentation::tests::canonical_observation_is_not_changed_by_projection",
+  "source": "game/server/authority/cases/presentation/canonical_observation_is_not_changed_by_projection.rs"
+}

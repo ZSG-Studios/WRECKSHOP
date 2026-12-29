@@ -1,0 +1,9 @@
+{
+  "id": "reject-second-closed-read",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/reject-second-closed-read.ps1",
+  "phase": "closure",
+  "change": [
+    "read-twice"
+  ],
+  "expect": "closure was already checked"
+}

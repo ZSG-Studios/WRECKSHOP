@@ -1,0 +1,13 @@
+{
+  "id": "slot-projection-missing-retained-witness",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/slot-projection-missing-retained-witness.ps1",
+  "phase": "early",
+  "mode": "slot",
+  "refuse": "SlotWitnessRef",
+  "changes": [
+    {
+      "path": "Registration.A.SlotWitnessRef",
+      "op": "erase"
+    }
+  ]
+}

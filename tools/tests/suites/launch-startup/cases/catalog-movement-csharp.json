@@ -1,0 +1,6 @@
+{
+  "id": "catalog-movement-csharp",
+  "kind": "catalog",
+  "item": "movement-csharp",
+  "line": "addon movement-csharp 0.1.0 | client and server: addons/csharp/movement/shared/src"
+}

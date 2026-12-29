@@ -1,0 +1,6 @@
+{
+  "id": "server-ordinary-registration-stays-separate",
+  "role": "server",
+  "test": "shared::networking::gameplay::tests::ordinary_registration_stays_separate",
+  "source": "game/shared/networking/gameplay.rs"
+}

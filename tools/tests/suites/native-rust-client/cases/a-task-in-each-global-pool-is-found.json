@@ -1,0 +1,5 @@
+{
+  "id": "a-task-in-each-global-pool-is-found",
+  "filter": "runtime::startup::tests::a_task_in_each_global_pool_is_found",
+  "source": "game/runtime/cases/startup/a_task_in_each_global_pool_is_found.rs"
+}

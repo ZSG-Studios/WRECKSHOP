@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "id": "scenario-case-incomplete",
+  "variants": [
+    {
+      "changes": [
+        [
+          "set",
+          "/Scenarios/6/Setup",
+          " "
+        ]
+      ],
+      "expect": [
+        "scenarios",
+        "invalid:R4-IMPAIRMENT-02:Setup"
+      ]
+    },
+    {
+      "changes": [
+        [
+          "set",
+          "/Scenarios/6/Action",
+          " "
+        ]
+      ],
+      "expect": [
+        "scenarios",
+        "invalid:R4-IMPAIRMENT-02:Action"
+      ]
+    },
+    {
+      "changes": [
+        [
+          "set",
+          "/Scenarios/6/Expect",
+          " "
+        ]
+      ],
+      "expect": [
+        "scenarios",
+        "invalid:R4-IMPAIRMENT-02:Expect"
+      ]
+    },
+    {
+      "changes": [
+        [
+          "set",
+          "/Scenarios/6/MustFail",
+          " "
+        ]
+      ],
+      "expect": [
+        "scenarios",
+        "invalid:R4-IMPAIRMENT-02:MustFail"
+      ]
+    },
+    {
+      "changes": [
+        [
+          "set",
+          "/Scenarios/6/Owner",
+          " "
+        ]
+      ],
+      "expect": [
+        "scenarios",
+        "invalid:R4-IMPAIRMENT-02:Owner"
+      ]
+    },
+    {
+      "changes": [
+        [
+          "set",
+          "/Scenarios/6/Stage",
+          2
+        ]
+      ],
+      "expect": [
+        "scenarios",
+        "invalid:R4-IMPAIRMENT-02:Stage"
+      ]
+    }
+  ]
+}

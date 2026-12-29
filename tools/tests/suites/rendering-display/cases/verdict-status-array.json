@@ -1,0 +1,11 @@
+{
+  "id": "verdict-status-array",
+  "source": "tools/pipeline/domains/rendering/native/src/display.rs",
+  "selector": "verdict-status-array",
+  "label": "PASS: array acquired verdict",
+  "pointer": "/event/status",
+  "replacement": [
+    "accepted"
+  ],
+  "refusal": "not accepted"
+}

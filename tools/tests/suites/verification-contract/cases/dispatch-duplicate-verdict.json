@@ -1,0 +1,10 @@
+{
+  "id": "dispatch-duplicate-verdict",
+  "check": "dispatch",
+  "selector": "alpha",
+  "mode": "duplicate",
+  "visits": [
+    "first",
+    "second"
+  ]
+}

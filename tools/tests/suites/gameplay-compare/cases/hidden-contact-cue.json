@@ -1,0 +1,16 @@
+{
+  "id": "hidden-contact-cue",
+  "source": "tools/tests/suites/gameplay-compare/cases/hidden-contact-cue.ps1",
+  "change": [
+    "set",
+    "contact-hidden",
+    "B",
+    "cueIds",
+    [
+      "third"
+    ]
+  ],
+  "expect": "contact-hidden/B:1 cue mismatch",
+  "authority": 25,
+  "recipients": 44
+}

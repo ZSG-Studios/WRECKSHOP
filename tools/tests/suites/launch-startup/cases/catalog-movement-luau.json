@@ -1,0 +1,6 @@
+{
+  "id": "catalog-movement-luau",
+  "kind": "catalog",
+  "item": "movement-luau",
+  "line": "addon movement-luau 0.1.0 | client and server: addons/luau/movement/shared/src"
+}

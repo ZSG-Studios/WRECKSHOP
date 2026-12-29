@@ -1,0 +1,23 @@
+{
+  "id": "conflict-then-incomplete",
+  "input": {
+    "Rows": [
+      {
+        "Name": "rustc.exe",
+        "ProcessId": 900002,
+        "ExecutablePath": "project-private-extra\\tool",
+        "CommandLine": "COMMAND-PRIVATE"
+      },
+      {
+        "Name": "xmake.exe",
+        "ProcessId": 900002,
+        "ExecutablePath": "OUTSIDE-PRIVATE",
+        "CommandLine": ""
+      }
+    ],
+    "InventoryComplete": true,
+    "CurrentProcessId": 900001,
+    "ProjectRoot": "PROJECT-PRIVATE"
+  },
+  "expected": "missing-CommandLine"
+}

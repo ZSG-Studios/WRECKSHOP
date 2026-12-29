@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "installed-names",
+  "family": "source",
+  "folders": [
+    "tools/rust",
+    "tools/bin",
+    "cache/downloads"
+  ],
+  "expected": []
+}

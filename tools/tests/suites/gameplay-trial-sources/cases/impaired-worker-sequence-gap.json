@@ -1,0 +1,11 @@
+{
+  "id": "impaired-worker-sequence-gap",
+  "source": "tools/tests/suites/gameplay-trial-sources/cases/impaired-worker-sequence-gap.ps1",
+  "family": "sources",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "worker-sequence-gap",
+  "expected": "Missing or repeated producer sequence",
+  "sequence": 2,
+  "completions": 5
+}

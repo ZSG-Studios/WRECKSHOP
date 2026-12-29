@@ -1,0 +1,12 @@
+{
+  "id": "scenario-original-a-terminal-missing",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-original-a-terminal-missing.ps1",
+  "mode": "scenario",
+  "refuse": "original A:1 TerminalRef",
+  "changes": [
+    {
+      "path": "Closure.Lifetime.Children.A:1.TerminalRef",
+      "op": "erase"
+    }
+  ]
+}

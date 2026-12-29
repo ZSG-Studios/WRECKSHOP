@@ -1,0 +1,14 @@
+{
+  "id": "composed-original-contact-encounter",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/composed-original-contact-encounter.ps1",
+  "mode": "numeric",
+  "expect": {
+    "contact": 45,
+    "publish": [
+      47,
+      48
+    ],
+    "commit": 46,
+    "begin": 44
+  }
+}

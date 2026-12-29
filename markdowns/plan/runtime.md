@@ -121,7 +121,7 @@ rendering, windowing and audio, and both Rapier bindings enable
 
 - **Manifest, Engine.** Keep one `wreckshop` package with `client` (default)
   and `server` features. Build each role separately and publish each to
-  [its own location](../../tools/live/roles.ps1). Reuse compatible Cargo
+  [its own location](audit.md#role-builds). Reuse compatible Cargo
   intermediates. Turn off workspace defaults for Bevy and both Rapier bindings and
   name each role's features. Bevy's `default_platform` collection includes
   `bevy_winit`, so the server lists individual features instead.

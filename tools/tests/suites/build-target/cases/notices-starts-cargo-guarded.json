@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "notices-starts-cargo-guarded",
+  "family": "cargo",
+  "commands": [
+    [
+      "metadata",
+      "--all-features"
+    ],
+    [
+      "tree",
+      "--workspace"
+    ]
+  ],
+  "removed": [
+    "RUSTFLAGS",
+    "CARGO_ENCODED_RUSTFLAGS",
+    "RUSTC_WRAPPER",
+    "CARGO_BUILD_TARGET",
+    "CARGO_REGISTRY_TOKEN",
+    "GITHUB_TOKEN"
+  ]
+}

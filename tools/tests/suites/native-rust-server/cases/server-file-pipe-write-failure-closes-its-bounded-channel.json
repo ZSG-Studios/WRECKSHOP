@@ -1,0 +1,8 @@
+{
+  "id": "server-file-pipe-write-failure-closes-its-bounded-channel",
+  "filter": "server::authority::control_files::tests::server_file_pipe_write_failure_closes_its_bounded_channel",
+  "source": "game/server/authority/control_files.rs",
+  "group": "control-files",
+  "source_hold": "reserved-writer",
+  "windows_only": false
+}

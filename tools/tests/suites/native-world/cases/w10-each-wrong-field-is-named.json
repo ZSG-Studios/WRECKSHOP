@@ -1,0 +1,7 @@
+{
+  "id": "w10-each-wrong-field-is-named",
+  "code": "0A-W10",
+  "profile": "world-lib",
+  "filter": "registry::tests::w10_each_wrong_field_is_named",
+  "source": "game/shared/world/src/cases/registry/w10_each_wrong_field_is_named.rs"
+}

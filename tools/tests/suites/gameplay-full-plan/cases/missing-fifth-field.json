@@ -1,0 +1,10 @@
+{
+  "id": "missing-fifth-field",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/missing-fifth-field.ps1",
+  "phase": "bridge",
+  "change": [
+    "remove",
+    "envelope.Plan.AnchorLeadTicks"
+  ],
+  "expect": "Expected independently reviewed Full plan"
+}

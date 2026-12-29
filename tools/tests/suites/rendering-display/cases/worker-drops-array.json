@@ -1,0 +1,11 @@
+{
+  "id": "worker-drops-array",
+  "source": "tools/pipeline/domains/rendering/native/src/display.rs",
+  "selector": "worker-drops-array",
+  "label": "PASS: array worker drop count",
+  "pointer": "/footer/workerTelemetryDrops",
+  "replacement": [
+    0
+  ],
+  "refusal": "Invalid observation integer for Full display authority workerTelemetryDrops"
+}

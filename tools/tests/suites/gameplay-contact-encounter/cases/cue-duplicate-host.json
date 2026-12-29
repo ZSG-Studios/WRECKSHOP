@@ -1,0 +1,18 @@
+{
+  "id": "cue-duplicate-host",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/cue-duplicate-host.ps1",
+  "mode": "cue",
+  "refuse": "Expected one Host cue",
+  "changes": [
+    {
+      "path": "Journal.Rows",
+      "op": "append",
+      "value": {
+        "sequence": 8,
+        "kind": "committedCue",
+        "tick": 1103,
+        "id": 51
+      }
+    }
+  ]
+}

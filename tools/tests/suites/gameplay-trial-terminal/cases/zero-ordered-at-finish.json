@@ -1,0 +1,10 @@
+{
+  "id": "zero-ordered-at-finish",
+  "source": "tools/tests/suites/gameplay-trial-terminal/cases/zero-ordered-at-finish.ps1",
+  "family": "terminal",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "ordered-at-finish",
+  "expected": "bound",
+  "finalTick": 1057
+}

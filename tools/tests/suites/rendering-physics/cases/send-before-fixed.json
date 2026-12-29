@@ -1,0 +1,10 @@
+{
+  "id": "send-before-fixed",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "send-before-fixed",
+  "label": "PASS send before fixed completion",
+  "refusal": "H11 update phase order reversed",
+  "fixture": "window",
+  "intervalNs": 16666667,
+  "tick": 59
+}

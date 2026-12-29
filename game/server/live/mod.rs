@@ -1141,59 +1141,7 @@ mod shutdown_tests {
 
     #[test]
     fn cleanup_respects_single_deadline_and_keeps_late_results_separate() {
-        let start = Instant::now();
-        let deadline = start + Duration::from_millis(500);
-        let clock = Cell::new(start + Duration::from_millis(499));
-        let mut polls = Vec::new();
-        let result = finish_worker_shutdown(
-            deadline,
-            true,
-            CleanupStatus::Pending,
-            CleanupStatus::Pending,
-            || clock.get(),
-            |wait| {
-                assert_eq!(wait, Duration::from_millis(1));
-                clock.set(deadline + Duration::from_millis(1));
-            },
-            |restoration| {
-                polls.push(restoration);
-                if restoration {
-                    (clock.get() > deadline).then_some(true)
-                } else {
-                    Some(true)
-                }
-            },
-        );
-        assert_eq!(polls, [false, true]);
-        assert_eq!(
-            result,
-            (CleanupStatus::InTime(true), CleanupStatus::Pending)
-        );
-        assert_eq!(result.1.in_time(), None);
-
-        clock.set(start + Duration::from_millis(499));
-        let result = finish_worker_shutdown(
-            deadline,
-            true,
-            CleanupStatus::Pending,
-            CleanupStatus::Pending,
-            || clock.get(),
-            |_| panic!("a terminal pair must not sleep"),
-            |restoration| {
-                if restoration {
-                    clock.set(deadline);
-                    Some(true)
-                } else {
-                    Some(false)
-                }
-            },
-        );
-        assert_eq!(
-            result,
-            (CleanupStatus::InTime(false), CleanupStatus::Late(true))
-        );
-        assert_eq!(result.0.in_time(), Some(false));
-        assert_eq!(result.1.in_time(), None);
+        include!("cases/cleanup_respects_single_deadline_and_keeps_late_results_separate.rs")
     }
 }
 
@@ -1207,14 +1155,15 @@ fn check_boot(
     if boot.online {
         return;
     }
-    if started.contains(boot.endpoint) && worker.incarnation().is_some() {
-        boot.online = true;
-        next.set(SessionState::Open);
-    } else if Instant::now() >= boot.deadline {
+    let ready = started.contains(boot.endpoint) && worker.incarnation().is_some();
+    if Instant::now() >= boot.deadline {
         eprintln!(
             "live host did not reach transport and worker readiness before its startup deadline"
         );
         exit.write(AppExit::error());
+    } else if ready {
+        boot.online = true;
+        next.set(SessionState::Open);
     }
 }
 
@@ -1595,12 +1544,13 @@ fn record_authority_facts(
                     elapsed_ns: sink.elapsed_ns(observed_at),
                     old_expiry_ns: old_expiry.and_then(|expiry| sink.elapsed_ns(expiry)),
                 };
-                sink.record(Observation::NativeRetiredPeer {
+                if let Some(sequence) = sink.record_with_ref(Observation::NativeRetiredPeer {
                     retirement,
                     timing,
                     reading,
-                });
-                native_refs.record(join, sink.last_sequence());
+                }) {
+                    native_refs.record(join, sequence);
+                }
             }
             AuthorityFact::NativePeerActivated {
                 peer,

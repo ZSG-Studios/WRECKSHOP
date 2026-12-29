@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "record-missing-folder",
+  "family": "tools",
+  "action": "missing",
+  "file": "",
+  "expected": [
+    "missing folder"
+  ]
+}

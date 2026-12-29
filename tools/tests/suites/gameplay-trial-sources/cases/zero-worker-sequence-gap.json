@@ -1,0 +1,11 @@
+{
+  "id": "zero-worker-sequence-gap",
+  "source": "tools/tests/suites/gameplay-trial-sources/cases/zero-worker-sequence-gap.ps1",
+  "family": "sources",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "worker-sequence-gap",
+  "expected": "Missing or repeated producer sequence",
+  "sequence": 2,
+  "completions": 5
+}

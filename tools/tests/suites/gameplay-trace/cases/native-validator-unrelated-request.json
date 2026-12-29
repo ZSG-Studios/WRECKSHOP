@@ -1,0 +1,11 @@
+{
+  "id": "native-validator-unrelated-request",
+  "source": "tools/tests/suites/gameplay-trace/cases/native-validator-unrelated-request.ps1",
+  "reader": "control",
+  "interrupted": false,
+  "change": [
+    "request",
+    99
+  ],
+  "expect": "lacks its ordinary worker exchange counterpart"
+}

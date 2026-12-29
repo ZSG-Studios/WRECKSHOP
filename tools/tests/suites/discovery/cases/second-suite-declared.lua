@@ -1,0 +1,20 @@
+function check(ctx, row, work_dir)
+    local base = path.join(ctx.root, "tools/pipeline")
+    local f = import("domains.verification.discovery.fixture", {rootdir = base, anonymous = true})
+    local inv = import("domains.verification.discovery.inventory", {rootdir = base, anonymous = true})
+    local inventory = f.load(ctx)
+    local dir = f.checkout(ctx, work_dir, {"addons", "experiences"})
+    f.expect(inv.packages(dir, inventory), {})
+    local dest = path.join(dir, "addons/rust/probe")
+    f.copy(path.join(dir, "addons/rust/movement"), dest)
+    f.replace(path.join(dest, "addon.toml"), "movement-rust", "probe-rust")
+    f.replace(path.join(dest, "tests/validation.toml"), "movement-abi-v2", "probe-v1")
+    local record = f.find(f.load(ctx).Packages, "movement-rust")
+    record.Id, record.Path, record.Suite = "probe-rust", "addons/rust/probe", "probe-v1"
+    table.insert(inventory.Packages, record)
+    local extra = {Id = "probe-v1", State = "current", Runner = "worker", Cases = {"probe"}}
+    table.insert(inventory.Suites, extra)
+    assert(inv.worker_suite(f.find(inventory.Suites, "movement-abi-v2")), "movement fixture missing")
+    assert(not inv.worker_suite(extra), "probe incorrectly authorized as movement worker")
+    return f.expect(inv.packages(dir, inventory), {})
+end

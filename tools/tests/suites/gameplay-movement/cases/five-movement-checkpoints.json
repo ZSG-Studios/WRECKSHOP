@@ -1,0 +1,7 @@
+{
+  "id": "five-movement-checkpoints",
+  "source": "tools/tests/suites/gameplay-movement/cases/five-movement-checkpoints.ps1",
+  "mode": "EarlyMovement",
+  "change": [],
+  "expect": "pass"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "native-validator-arming-only",
+  "source": "tools/tests/suites/gameplay-trace/cases/native-validator-arming-only.ps1",
+  "reader": "control",
+  "interrupted": false,
+  "change": [
+    "lines",
+    "none"
+  ],
+  "expect": "Missing actual host validator fixture outcome"
+}

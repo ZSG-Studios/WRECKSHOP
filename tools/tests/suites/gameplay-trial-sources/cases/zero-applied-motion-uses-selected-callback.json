@@ -1,0 +1,10 @@
+{
+  "id": "zero-applied-motion-uses-selected-callback",
+  "source": "tools/tests/suites/gameplay-trial-sources/cases/zero-applied-motion-uses-selected-callback.ps1",
+  "family": "sources",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "applied-motion-uses-selected-callback",
+  "expected": "pass",
+  "count": 5
+}

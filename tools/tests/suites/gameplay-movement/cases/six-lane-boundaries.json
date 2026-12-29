@@ -1,0 +1,7 @@
+{
+  "id": "six-lane-boundaries",
+  "source": "tools/tests/suites/gameplay-movement/cases/six-lane-boundaries.ps1",
+  "mode": "LaneLimit",
+  "change": [],
+  "expect": "pass"
+}

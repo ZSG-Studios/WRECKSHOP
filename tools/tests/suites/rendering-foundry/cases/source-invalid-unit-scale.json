@@ -1,0 +1,7 @@
+{
+  "id": "source-invalid-unit-scale",
+  "source": "tools/foundry/validation/source_cases/invalid_unit_scale.py",
+  "selector": "source-invalid-unit-scale",
+  "phase": "operator",
+  "fixture": "wheel-chock"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "presenter-extra-baseline",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/presenter-extra-baseline.ps1",
+  "mode": "presenter",
+  "refuse": "Unavailable complete original presenter evidence: B",
+  "changes": [
+    {
+      "path": "B.receipt.additional_baselines",
+      "op": "set",
+      "value": "u64:1"
+    }
+  ]
+}

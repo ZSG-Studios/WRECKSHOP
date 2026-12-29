@@ -1,0 +1,12 @@
+{
+  "id": "hold-different-selected-confirmation-sequence",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "hold-different-selected-confirmation-sequence",
+  "label": "PASS different selected confirmation sequence",
+  "refusal": "Unmatched confirmation",
+  "fixture": "occurrence",
+  "intervalNs": 16666667,
+  "tick": 59,
+  "confirmationInside": true,
+  "extractionInside": true
+}

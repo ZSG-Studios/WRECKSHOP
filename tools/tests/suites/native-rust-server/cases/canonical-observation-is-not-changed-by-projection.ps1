@@ -1,0 +1,1 @@
+Select-NativeRustTest 'server::authority::presentation::tests::canonical_observation_is_not_changed_by_projection' 'game/server/authority/cases/presentation/canonical_observation_is_not_changed_by_projection.rs' 'ServerAuthorityPresentationUnitTests'

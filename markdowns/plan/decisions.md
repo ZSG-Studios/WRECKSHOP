@@ -6,7 +6,11 @@ Zachary made these choices. An answer settles the choice. The linked checks
 still have to prove it. Voice takes any new question to Zachary and MAIN
 records the answer here with its date, then updates the linked section.
 
-No question is open.
+For unresolved choices, use the [team procedure](../team.md#set-up-a-session).
+The [tooling decision of 29 December 2026](audit.md#build-readiness) clarifies
+D-25. Prepare all three desktop backends together. Windows x64 remains the
+first verification target. Linux x64 and Apple silicon macOS execution stay
+deferred to their respective qualification windows.
 
 ## Answered
 

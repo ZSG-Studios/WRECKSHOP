@@ -1,0 +1,10 @@
+{
+  "id": "zero-premature-at-finish",
+  "source": "tools/tests/suites/gameplay-trial-terminal/cases/zero-premature-at-finish.ps1",
+  "family": "terminal",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "premature-at-finish",
+  "expected": "Selected final lane commit shape or order differs",
+  "finalTick": 1057
+}

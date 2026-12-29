@@ -1,0 +1,7 @@
+{
+  "id": "focused-scalar-row",
+  "check": "verdict",
+  "selector": "alpha/second",
+  "field": "cases",
+  "mutation": "unwrap"
+}

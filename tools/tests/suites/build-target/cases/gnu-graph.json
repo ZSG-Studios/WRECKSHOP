@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "gnu-graph",
+  "family": "source",
+  "graph": [
+    "winit v0.30.13",
+    "windows_x86_64_gnu v0.52.6"
+  ],
+  "expected": [
+    "missing windows_x86_64_gnullvm",
+    "windows_x86_64_gnu"
+  ]
+}

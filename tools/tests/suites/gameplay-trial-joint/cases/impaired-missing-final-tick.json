@@ -1,0 +1,15 @@
+{
+  "id": "impaired-missing-final-tick",
+  "source": "tools/tests/suites/gameplay-trial-joint/cases/impaired-missing-final-tick.ps1",
+  "family": "joint",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "missing-final-tick",
+  "expected": "Malformed or mismatched selected Host finish",
+  "finalTick": 2057,
+  "edits": [
+    {
+      "field": "finalTick"
+    }
+  ]
+}

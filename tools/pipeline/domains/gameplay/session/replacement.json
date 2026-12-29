@@ -1,0 +1,84 @@
+{
+  "header": {
+    "kind": "capture",
+    "schemaVersion": 1,
+    "runId": 77,
+    "sessionId": 77,
+    "process": 103,
+    "role": "client"
+  },
+  "host": [
+    {
+      "kind": "authorityCapture",
+      "schemaVersion": 1,
+      "runId": 77,
+      "sessionId": 77,
+      "process": 101
+    },
+    {
+      "kind": "admittedPeer",
+      "sequence": 1,
+      "tick": 5,
+      "peer": 501,
+      "epoch": 19,
+      "player": 40,
+      "elapsedNs": 20,
+      "clockInstance": 4,
+      "clockEpoch": 5,
+      "nativePoint": {
+        "kind": "event-point",
+        "bits": "4010000000000000",
+        "clockInstance": 4,
+        "clockEpoch": 5,
+        "retirementRef": null
+      }
+    },
+    {
+      "kind": "retiredPeer",
+      "sequence": 2,
+      "tick": 80,
+      "peer": 501,
+      "epoch": 19,
+      "player": 40,
+      "reason": "replacement",
+      "elapsedNs": 700,
+      "oldExpiryNs": null,
+      "nativeSnapshot": {
+        "kind": "in-force-at-retirement",
+        "timerState": "active",
+        "deadlineBits": "4024000000000000",
+        "clockInstance": 4,
+        "clockEpoch": 5
+      },
+      "nativePoint": {
+        "kind": "event-point",
+        "bits": "4022000000000000",
+        "clockInstance": 4,
+        "clockEpoch": 5
+      }
+    },
+    {
+      "kind": "admittedPeer",
+      "sequence": 3,
+      "tick": 81,
+      "peer": 502,
+      "epoch": 21,
+      "player": 40,
+      "elapsedNs": 750,
+      "clockInstance": 4,
+      "clockEpoch": 5,
+      "nativePoint": {
+        "kind": "event-point",
+        "bits": "4023FFFFFFFFFFFF",
+        "clockInstance": 4,
+        "clockEpoch": 5,
+        "retirementRef": 2
+      }
+    }
+  ],
+  "client": [
+    "client_observation local_us=10 epoch=21 tick=81 body_id=9 position_mm=[10, 0, 0] owner=Some(40) revision=3 contacts=1 baseline=true",
+    "client_render_extraction bevy_frame=42 screen=Movement epoch=Some(21) confirmed_tick=Some(81) owner=Some(40) cue_id=None viewport=Some([800, 600]) camera_m=Some([0.0, 1.0, 2.0]) camera_xyzw=Some([0.0, 0.0, 0.0, 1.0]) visible_body_m=Some([0.01, 0.0, 0.0]) visible_sensor_cue=false",
+    "client_frame_readback kind=movement screen=Movement bevy_frame=42 confirmed_tick=Some(81) cue_id=None width=800 height=600 path=\"fixture/movement.png\""
+  ]
+}

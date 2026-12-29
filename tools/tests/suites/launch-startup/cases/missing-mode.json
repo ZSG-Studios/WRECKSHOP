@@ -1,0 +1,10 @@
+{
+  "id": "missing-mode",
+  "kind": "startup",
+  "experience": "blank",
+  "omit_mode": true,
+  "refuse": [
+    "experiences/blank/experience.toml",
+    "missing field `game_mode`"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "cue-unlinked",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/cue-unlinked.ps1",
+  "mode": "cue",
+  "refuse": "Expected one Host contact",
+  "changes": [
+    {
+      "path": "Journal.Rows.3.contact",
+      "op": "erase"
+    }
+  ]
+}

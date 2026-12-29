@@ -1,0 +1,11 @@
+function check(ctx, row, work_dir)
+    local base = path.join(ctx.root, "tools/pipeline")
+    local f = import("domains.verification.discovery.fixture", {rootdir = base, anonymous = true})
+    local meta = import("domains.verification.discovery.metadata", {rootdir = base, anonymous = true})
+    local inventory = f.load(ctx)
+    local dir = f.checkout(ctx, work_dir, {"tools/pipeline/backends/windows/packages.json", "tools/pipeline/backends/windows/rust.json"})
+    f.expect(meta.pins(dir, inventory), {})
+    local packages = path.join(dir, "tools/pipeline/backends/windows/packages.json")
+    f.replace(packages, '"xmake"', '"quickjs": {"Directory": "quickjs/old"}, "xmake"')
+    return f.expect(meta.pins(dir, inventory), {"inventory: unexpected pin quickjs in tools/pipeline/backends/windows/packages.json"})
+end

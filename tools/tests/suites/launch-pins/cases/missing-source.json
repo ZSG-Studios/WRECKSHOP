@@ -1,0 +1,6 @@
+{
+    "id": "missing-source",
+    "status": "?? game/missing.rs",
+    "terminated": true,
+    "refuse": "Cannot find path"
+}

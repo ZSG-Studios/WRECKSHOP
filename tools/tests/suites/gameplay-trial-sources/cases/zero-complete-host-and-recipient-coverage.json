@@ -1,0 +1,10 @@
+{
+  "id": "zero-complete-host-and-recipient-coverage",
+  "source": "tools/tests/suites/gameplay-trial-sources/cases/zero-complete-host-and-recipient-coverage.ps1",
+  "family": "sources",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "complete-host-and-recipient-coverage",
+  "expected": "pass",
+  "samples": 58
+}

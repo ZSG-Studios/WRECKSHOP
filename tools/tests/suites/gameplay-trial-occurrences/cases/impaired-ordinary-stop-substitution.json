@@ -1,0 +1,15 @@
+{
+  "id": "impaired-ordinary-stop-substitution",
+  "source": "tools/tests/suites/gameplay-trial-occurrences/cases/impaired-ordinary-stop-substitution.ps1",
+  "family": "occurrences",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "ordinary-stop-substitution",
+  "expected": "unavailable: No original selected Host finish row",
+  "observed": {
+    "occurrences": 6,
+    "copies": 2,
+    "knownNotAppended": 1
+  },
+  "sequenceOffset": 1
+}

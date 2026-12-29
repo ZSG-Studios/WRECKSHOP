@@ -1,0 +1,11 @@
+{
+  "id": "legacy-expiry-substitution",
+  "source": "tools/tests/suites/gameplay-replacement/cases/legacy-expiry-substitution.ps1",
+  "change": [
+    "/host/2/oldExpiryNs",
+    750
+  ],
+  "expect": "before expiry",
+  "events": "unchecked",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/replacement.rs"
+}

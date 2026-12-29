@@ -1,0 +1,11 @@
+{
+  "id": "client-process-mismatch",
+  "source": "tools/tests/suites/gameplay-replacement/cases/client-process-mismatch.ps1",
+  "change": [
+    "/header/process",
+    104
+  ],
+  "expect": "producer identity mismatch",
+  "events": "unchecked",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/replacement.rs"
+}

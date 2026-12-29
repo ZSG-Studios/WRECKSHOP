@@ -1,0 +1,7 @@
+{
+  "id": "camera-zero-quaternion",
+  "source": "tools/pipeline/domains/rendering/native/src/frames/fixtures.rs",
+  "selector": "camera-zero-quaternion",
+  "label": "PASS frame zero orientation",
+  "refusal": "Zero camera quaternion"
+}

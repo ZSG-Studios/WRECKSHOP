@@ -1,0 +1,14 @@
+{
+  "id": "slot-projection-changed-closed-b-row-with-preserved-occurrence-witness",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/slot-projection-changed-closed-b-row-with-preserved-occurrence-witness.ps1",
+  "phase": "closed",
+  "mode": "slot",
+  "refuse": "slot witness occurrence differs for B:1",
+  "changes": [
+    {
+      "path": "Rows.2.tick",
+      "op": "set",
+      "value": 696
+    }
+  ]
+}

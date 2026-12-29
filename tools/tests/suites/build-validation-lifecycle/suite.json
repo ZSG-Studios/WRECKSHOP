@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "name": "build-validation-lifecycle",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "template-filenames",
+      "file": "cases/template-filenames.json"
+    },
+    {
+      "id": "malformed-recovery",
+      "file": "cases/malformed-recovery.json"
+    },
+    {
+      "id": "reserved-labels",
+      "file": "cases/reserved-labels.json"
+    },
+    {
+      "id": "disjoint-allocations",
+      "file": "cases/disjoint-allocations.json"
+    },
+    {
+      "id": "last-consumer",
+      "file": "cases/last-consumer.json"
+    },
+    {
+      "id": "caller-module-path",
+      "file": "cases/caller-module-path.json"
+    },
+    {
+      "id": "early-setup-failure",
+      "file": "cases/early-setup-failure.json"
+    },
+    {
+      "id": "interrupted-recovery",
+      "file": "cases/interrupted-recovery.json"
+    },
+    {
+      "id": "preview-retention",
+      "file": "cases/preview-retention.json"
+    },
+    {
+      "id": "linked-exclusions",
+      "file": "cases/linked-exclusions.json"
+    },
+    {
+      "id": "metadata-inventory",
+      "file": "cases/metadata-inventory.json"
+    },
+    {
+      "id": "capacity-budget",
+      "file": "cases/capacity-budget.json"
+    },
+    {
+      "id": "retained-failure",
+      "file": "cases/retained-failure.json"
+    },
+    {
+      "id": "concurrent-duplicate",
+      "file": "cases/concurrent-duplicate.json"
+    },
+    {
+      "id": "hardlink-order",
+      "file": "cases/hardlink-order.json"
+    },
+    {
+      "id": "admission-recheck",
+      "file": "cases/admission-recheck.json"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "id": "wrong-final-offset",
+  "mode": "GameplayZero",
+  "run": "2026-12-29_00-00-00-gameplay-zero",
+  "fields": {
+    "finalOffset": 56
+  },
+  "refuse": "Gameplay trial stage identity differs from its selected mode."
+}

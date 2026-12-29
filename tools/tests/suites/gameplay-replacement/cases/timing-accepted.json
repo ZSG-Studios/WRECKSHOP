@@ -1,0 +1,8 @@
+{
+  "id": "timing-accepted",
+  "source": "tools/tests/suites/gameplay-replacement/cases/timing-accepted.ps1",
+  "change": [],
+  "expect": "pass",
+  "events": "headerRead|baselineRead|frameJoined",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/replacement.rs"
+}

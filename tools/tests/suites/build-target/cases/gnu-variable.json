@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "id": "gnu-variable",
+  "family": "source",
+  "file": "workspace.lua",
+  "setting": "CC_x86_64_pc_windows_gnullvm",
+  "violations": 1
+}

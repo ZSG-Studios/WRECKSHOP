@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "name": "build-linux-cpu",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "role-graph",
+      "file": "cases/role-graph.json"
+    },
+    {
+      "id": "check-rust-worker",
+      "file": "cases/check-rust-worker.json"
+    },
+    {
+      "id": "startup-blank",
+      "file": "cases/startup-blank.json"
+    }
+  ]
+}

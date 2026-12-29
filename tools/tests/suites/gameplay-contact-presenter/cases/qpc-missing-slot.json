@@ -1,0 +1,12 @@
+{
+  "id": "qpc-missing-slot",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/qpc-missing-slot.ps1",
+  "mode": "qpc",
+  "refuse": "Unavailable independent original slot verification.",
+  "changes": [
+    {
+      "path": "Evidence.SlotReviewRef",
+      "op": "erase"
+    }
+  ]
+}

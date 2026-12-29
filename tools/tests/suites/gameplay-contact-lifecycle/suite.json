@@ -1,0 +1,571 @@
+{
+  "schema": 1,
+  "name": "gameplay-contact-lifecycle",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "scenario-original-a-before-passive-b",
+      "file": "cases/scenario-original-a-before-passive-b.json"
+    },
+    {
+      "id": "scenario-closed-presenter-separate-guest-hold",
+      "file": "cases/scenario-closed-presenter-separate-guest-hold.json"
+    },
+    {
+      "id": "scenario-distinct-pids-and-wide-captures",
+      "file": "cases/scenario-distinct-pids-and-wide-captures.json"
+    },
+    {
+      "id": "scenario-missing-host-pid",
+      "file": "cases/scenario-missing-host-pid.json"
+    },
+    {
+      "id": "scenario-wrong-b-pid",
+      "file": "cases/scenario-wrong-b-pid.json"
+    },
+    {
+      "id": "scenario-wrong-host-pid",
+      "file": "cases/scenario-wrong-host-pid.json"
+    },
+    {
+      "id": "scenario-pid-wrong-width",
+      "file": "cases/scenario-pid-wrong-width.json"
+    },
+    {
+      "id": "scenario-capture-wrong-width",
+      "file": "cases/scenario-capture-wrong-width.json"
+    },
+    {
+      "id": "scenario-missing-a-capture",
+      "file": "cases/scenario-missing-a-capture.json"
+    },
+    {
+      "id": "scenario-duplicate-pid",
+      "file": "cases/scenario-duplicate-pid.json"
+    },
+    {
+      "id": "scenario-zero-host-pid",
+      "file": "cases/scenario-zero-host-pid.json"
+    },
+    {
+      "id": "scenario-swapped-pids",
+      "file": "cases/scenario-swapped-pids.json"
+    },
+    {
+      "id": "scenario-swapped-captures",
+      "file": "cases/scenario-swapped-captures.json"
+    },
+    {
+      "id": "scenario-replacement-b-with-same-pid",
+      "file": "cases/scenario-replacement-b-with-same-pid.json"
+    },
+    {
+      "id": "scenario-ordinary-full-cannot-select-contact-scenario",
+      "file": "cases/scenario-ordinary-full-cannot-select-contact-scenario.json"
+    },
+    {
+      "id": "scenario-selected-trial-cannot-select-contact-scenario",
+      "file": "cases/scenario-selected-trial-cannot-select-contact-scenario.json"
+    },
+    {
+      "id": "scenario-missing-approved-original-startup",
+      "file": "cases/scenario-missing-approved-original-startup.json"
+    },
+    {
+      "id": "scenario-missing-explicit-owner-release",
+      "file": "cases/scenario-missing-explicit-owner-release.json"
+    },
+    {
+      "id": "scenario-missing-original-slot-basis",
+      "file": "cases/scenario-missing-original-slot-basis.json"
+    },
+    {
+      "id": "scenario-missing-independent-qpc-domain",
+      "file": "cases/scenario-missing-independent-qpc-domain.json"
+    },
+    {
+      "id": "scenario-insufficient-original-anchor-lead",
+      "file": "cases/scenario-insufficient-original-anchor-lead.json"
+    },
+    {
+      "id": "scenario-b-cannot-precede-original-a-assignment",
+      "file": "cases/scenario-b-cannot-precede-original-a-assignment.json"
+    },
+    {
+      "id": "scenario-substituted-a-script",
+      "file": "cases/scenario-substituted-a-script.json"
+    },
+    {
+      "id": "scenario-changed-closed-anchor",
+      "file": "cases/scenario-changed-closed-anchor.json"
+    },
+    {
+      "id": "scenario-missing-genuine-closed-capture",
+      "file": "cases/scenario-missing-genuine-closed-capture.json"
+    },
+    {
+      "id": "scenario-missing-genuine-presenter-receipt",
+      "file": "cases/scenario-missing-genuine-presenter-receipt.json"
+    },
+    {
+      "id": "scenario-boolean-alone-has-no-lifetime",
+      "file": "cases/scenario-boolean-alone-has-no-lifetime.json"
+    },
+    {
+      "id": "scenario-missing-actual-shared-scope",
+      "file": "cases/scenario-missing-actual-shared-scope.json"
+    },
+    {
+      "id": "scenario-launcher-continuity-missing",
+      "file": "cases/scenario-launcher-continuity-missing.json"
+    },
+    {
+      "id": "scenario-launcher-closure-does-not-match",
+      "file": "cases/scenario-launcher-closure-does-not-match.json"
+    },
+    {
+      "id": "scenario-local-windows-scope-not-independently-observed",
+      "file": "cases/scenario-local-windows-scope-not-independently-observed.json"
+    },
+    {
+      "id": "scenario-reused-token-crossing-scope",
+      "file": "cases/scenario-reused-token-crossing-scope.json"
+    },
+    {
+      "id": "scenario-same-token-stale-run",
+      "file": "cases/scenario-same-token-stale-run.json"
+    },
+    {
+      "id": "scenario-token-not-typed-unsigned",
+      "file": "cases/scenario-token-not-typed-unsigned.json"
+    },
+    {
+      "id": "scenario-replacement-token",
+      "file": "cases/scenario-replacement-token.json"
+    },
+    {
+      "id": "scenario-zero-observed-token",
+      "file": "cases/scenario-zero-observed-token.json"
+    },
+    {
+      "id": "scenario-same-token-wrong-qpc-domain",
+      "file": "cases/scenario-same-token-wrong-qpc-domain.json"
+    },
+    {
+      "id": "scenario-retained-qpc-domain-wrong-host",
+      "file": "cases/scenario-retained-qpc-domain-wrong-host.json"
+    },
+    {
+      "id": "scenario-contradictory-same-boot",
+      "file": "cases/scenario-contradictory-same-boot.json"
+    },
+    {
+      "id": "scenario-original-b-missing",
+      "file": "cases/scenario-original-b-missing.json"
+    },
+    {
+      "id": "scenario-different-launcher-owner",
+      "file": "cases/scenario-different-launcher-owner.json"
+    },
+    {
+      "id": "scenario-process-replaced",
+      "file": "cases/scenario-process-replaced.json"
+    },
+    {
+      "id": "scenario-scope-missing-the-retained-original-b-capture",
+      "file": "cases/scenario-scope-missing-the-retained-original-b-capture.json"
+    },
+    {
+      "id": "scenario-native-incarnation-aliases-a",
+      "file": "cases/scenario-native-incarnation-aliases-a.json"
+    },
+    {
+      "id": "scenario-native-host-startup-missing",
+      "file": "cases/scenario-native-host-startup-missing.json"
+    },
+    {
+      "id": "scenario-original-a-terminal-missing",
+      "file": "cases/scenario-original-a-terminal-missing.json"
+    },
+    {
+      "id": "scenario-original-b-drain-missing",
+      "file": "cases/scenario-original-b-drain-missing.json"
+    },
+    {
+      "id": "scenario-platform-array",
+      "file": "cases/scenario-platform-array.json"
+    },
+    {
+      "id": "scenario-clock-array",
+      "file": "cases/scenario-clock-array.json"
+    },
+    {
+      "id": "scenario-run-id-array",
+      "file": "cases/scenario-run-id-array.json"
+    },
+    {
+      "id": "scenario-participant-array",
+      "file": "cases/scenario-participant-array.json"
+    },
+    {
+      "id": "scenario-launcher-closure-reference-array",
+      "file": "cases/scenario-launcher-closure-reference-array.json"
+    },
+    {
+      "id": "scenario-same-scope-reference-array",
+      "file": "cases/scenario-same-scope-reference-array.json"
+    },
+    {
+      "id": "scenario-mixed-role-capture-reference-array",
+      "file": "cases/scenario-mixed-role-capture-reference-array.json"
+    },
+    {
+      "id": "scenario-single-host-capture-map-array",
+      "file": "cases/scenario-single-host-capture-map-array.json"
+    },
+    {
+      "id": "scenario-original-b-stream-reference-array",
+      "file": "cases/scenario-original-b-stream-reference-array.json"
+    },
+    {
+      "id": "scenario-original-host-reference-array",
+      "file": "cases/scenario-original-host-reference-array.json"
+    },
+    {
+      "id": "scenario-domain-platform-array",
+      "file": "cases/scenario-domain-platform-array.json"
+    },
+    {
+      "id": "scenario-domain-clock-array",
+      "file": "cases/scenario-domain-clock-array.json"
+    },
+    {
+      "id": "scenario-domain-run-id-array",
+      "file": "cases/scenario-domain-run-id-array.json"
+    },
+    {
+      "id": "scenario-original-baseline-order-reference-array",
+      "file": "cases/scenario-original-baseline-order-reference-array.json"
+    },
+    {
+      "id": "scenario-child-launcher-reference-array",
+      "file": "cases/scenario-child-launcher-reference-array.json"
+    },
+    {
+      "id": "scenario-child-capture-reference-array",
+      "file": "cases/scenario-child-capture-reference-array.json"
+    },
+    {
+      "id": "scenario-domain-reference-array",
+      "file": "cases/scenario-domain-reference-array.json"
+    },
+    {
+      "id": "scenario-scope-reference-whitespace",
+      "file": "cases/scenario-scope-reference-whitespace.json"
+    },
+    {
+      "id": "scenario-selected-mode-array",
+      "file": "cases/scenario-selected-mode-array.json"
+    },
+    {
+      "id": "scenario-original-a-participant-array",
+      "file": "cases/scenario-original-a-participant-array.json"
+    },
+    {
+      "id": "scenario-original-a-script-reference-array",
+      "file": "cases/scenario-original-a-script-reference-array.json"
+    },
+    {
+      "id": "scenario-cross-domain-presenter",
+      "file": "cases/scenario-cross-domain-presenter.json"
+    },
+    {
+      "id": "slot-projection-original-prefix-and-closed-pair",
+      "file": "cases/slot-projection-original-prefix-and-closed-pair.json"
+    },
+    {
+      "id": "slot-projection-native-width",
+      "file": "cases/slot-projection-native-width.json"
+    },
+    {
+      "id": "slot-projection-missing-a-slot",
+      "file": "cases/slot-projection-missing-a-slot.json"
+    },
+    {
+      "id": "slot-projection-duplicate-a-slot",
+      "file": "cases/slot-projection-duplicate-a-slot.json"
+    },
+    {
+      "id": "slot-projection-foreign-host-header",
+      "file": "cases/slot-projection-foreign-host-header.json"
+    },
+    {
+      "id": "slot-projection-replacement-a-epoch",
+      "file": "cases/slot-projection-replacement-a-epoch.json"
+    },
+    {
+      "id": "slot-projection-unlinked-a-capture",
+      "file": "cases/slot-projection-unlinked-a-capture.json"
+    },
+    {
+      "id": "slot-projection-missing-retained-witness",
+      "file": "cases/slot-projection-missing-retained-witness.json"
+    },
+    {
+      "id": "slot-projection-stale-a-tick",
+      "file": "cases/slot-projection-stale-a-tick.json"
+    },
+    {
+      "id": "slot-projection-text-tick",
+      "file": "cases/slot-projection-text-tick.json"
+    },
+    {
+      "id": "slot-projection-missing-independently-retained-sequence",
+      "file": "cases/slot-projection-missing-independently-retained-sequence.json"
+    },
+    {
+      "id": "slot-projection-missing-independently-retained-tick",
+      "file": "cases/slot-projection-missing-independently-retained-tick.json"
+    },
+    {
+      "id": "slot-projection-wrapped-independently-retained-sequence",
+      "file": "cases/slot-projection-wrapped-independently-retained-sequence.json"
+    },
+    {
+      "id": "slot-projection-narrowed-independently-retained-tick",
+      "file": "cases/slot-projection-narrowed-independently-retained-tick.json"
+    },
+    {
+      "id": "slot-projection-negative-independently-retained-tick",
+      "file": "cases/slot-projection-negative-independently-retained-tick.json"
+    },
+    {
+      "id": "slot-projection-unchanged-witness-with-native-sequence-40-to-41",
+      "file": "cases/slot-projection-unchanged-witness-with-native-sequence-40-to-41.json"
+    },
+    {
+      "id": "slot-projection-unchanged-witness-with-native-tick-increment-above-2-53",
+      "file": "cases/slot-projection-unchanged-witness-with-native-tick-increment-above-2-53.json"
+    },
+    {
+      "id": "slot-projection-changed-closed-a-row-with-preserved-occurrence-witness",
+      "file": "cases/slot-projection-changed-closed-a-row-with-preserved-occurrence-witness.json"
+    },
+    {
+      "id": "slot-projection-changed-closed-b-row-with-preserved-occurrence-witness",
+      "file": "cases/slot-projection-changed-closed-b-row-with-preserved-occurrence-witness.json"
+    },
+    {
+      "id": "slot-projection-missing-independent-closed-b-sequence",
+      "file": "cases/slot-projection-missing-independent-closed-b-sequence.json"
+    },
+    {
+      "id": "slot-projection-wrong-loaded-script",
+      "file": "cases/slot-projection-wrong-loaded-script.json"
+    },
+    {
+      "id": "slot-projection-closed-a-slot-row-changed",
+      "file": "cases/slot-projection-closed-a-slot-row-changed.json"
+    },
+    {
+      "id": "slot-projection-aliased-b-capture",
+      "file": "cases/slot-projection-aliased-b-capture.json"
+    },
+    {
+      "id": "slot-projection-a-baseline-before-original-slot",
+      "file": "cases/slot-projection-a-baseline-before-original-slot.json"
+    },
+    {
+      "id": "slot-projection-b-baseline-before-original-slot",
+      "file": "cases/slot-projection-b-baseline-before-original-slot.json"
+    },
+    {
+      "id": "slot-projection-replacement-b-not-the-closed-original",
+      "file": "cases/slot-projection-replacement-b-not-the-closed-original.json"
+    },
+    {
+      "id": "peer-projection-original-prefix-and-closed-pair",
+      "file": "cases/peer-projection-original-prefix-and-closed-pair.json"
+    },
+    {
+      "id": "peer-projection-early-missing-row",
+      "file": "cases/peer-projection-early-missing-row.json"
+    },
+    {
+      "id": "peer-projection-early-duplicate-row",
+      "file": "cases/peer-projection-early-duplicate-row.json"
+    },
+    {
+      "id": "peer-projection-early-ambiguous-alone",
+      "file": "cases/peer-projection-early-ambiguous-alone.json"
+    },
+    {
+      "id": "peer-projection-wrong-client-role",
+      "file": "cases/peer-projection-wrong-client-role.json"
+    },
+    {
+      "id": "peer-projection-cross-run",
+      "file": "cases/peer-projection-cross-run.json"
+    },
+    {
+      "id": "peer-projection-cross-session",
+      "file": "cases/peer-projection-cross-session.json"
+    },
+    {
+      "id": "peer-projection-foreign-process",
+      "file": "cases/peer-projection-foreign-process.json"
+    },
+    {
+      "id": "peer-projection-foreign-stream",
+      "file": "cases/peer-projection-foreign-stream.json"
+    },
+    {
+      "id": "peer-projection-missing-independent-ref",
+      "file": "cases/peer-projection-missing-independent-ref.json"
+    },
+    {
+      "id": "peer-projection-missing-independent-occurrence",
+      "file": "cases/peer-projection-missing-independent-occurrence.json"
+    },
+    {
+      "id": "peer-projection-same-reference-substituted-sequence",
+      "file": "cases/peer-projection-same-reference-substituted-sequence.json"
+    },
+    {
+      "id": "peer-projection-same-reference-substituted-elapsed",
+      "file": "cases/peer-projection-same-reference-substituted-elapsed.json"
+    },
+    {
+      "id": "peer-projection-wrapped-local-entity",
+      "file": "cases/peer-projection-wrapped-local-entity.json"
+    },
+    {
+      "id": "peer-projection-narrowed-local-id",
+      "file": "cases/peer-projection-narrowed-local-id.json"
+    },
+    {
+      "id": "peer-projection-adjacent-wide-remote-id",
+      "file": "cases/peer-projection-adjacent-wide-remote-id.json"
+    },
+    {
+      "id": "peer-projection-missing-remote-id",
+      "file": "cases/peer-projection-missing-remote-id.json"
+    },
+    {
+      "id": "peer-projection-early-a-replaced-host-slot",
+      "file": "cases/peer-projection-early-a-replaced-host-slot.json"
+    },
+    {
+      "id": "peer-projection-late-a-ambiguity",
+      "file": "cases/peer-projection-late-a-ambiguity.json"
+    },
+    {
+      "id": "peer-projection-late-b-ambiguity",
+      "file": "cases/peer-projection-late-b-ambiguity.json"
+    },
+    {
+      "id": "peer-projection-closed-a-occurrence-substituted-despite-consistent-retained-input",
+      "file": "cases/peer-projection-closed-a-occurrence-substituted-despite-consistent-retained-input.json"
+    },
+    {
+      "id": "peer-projection-closed-b-source-substituted-despite-consistent-retained-input",
+      "file": "cases/peer-projection-closed-b-source-substituted-despite-consistent-retained-input.json"
+    },
+    {
+      "id": "peer-projection-closed-b-reused-a-remote-identity",
+      "file": "cases/peer-projection-closed-b-reused-a-remote-identity.json"
+    },
+    {
+      "id": "peer-projection-closed-b-reused-witness-alias",
+      "file": "cases/peer-projection-closed-b-reused-witness-alias.json"
+    },
+    {
+      "id": "peer-projection-closed-b-slot-tick-substitution",
+      "file": "cases/peer-projection-closed-b-slot-tick-substitution.json"
+    },
+    {
+      "id": "peer-projection-wrapped-early-peer-capture-ref",
+      "file": "cases/peer-projection-wrapped-early-peer-capture-ref.json"
+    },
+    {
+      "id": "peer-projection-wrapped-early-peer-connected-ref",
+      "file": "cases/peer-projection-wrapped-early-peer-connected-ref.json"
+    },
+    {
+      "id": "peer-projection-wrapped-early-slot-run-id",
+      "file": "cases/peer-projection-wrapped-early-slot-run-id.json"
+    },
+    {
+      "id": "peer-projection-wrapped-early-slot-participant",
+      "file": "cases/peer-projection-wrapped-early-slot-participant.json"
+    },
+    {
+      "id": "peer-projection-wrapped-early-slot-process",
+      "file": "cases/peer-projection-wrapped-early-slot-process.json"
+    },
+    {
+      "id": "peer-projection-wrapped-early-slot-player",
+      "file": "cases/peer-projection-wrapped-early-slot-player.json"
+    },
+    {
+      "id": "peer-projection-wrapped-early-slot-slot",
+      "file": "cases/peer-projection-wrapped-early-slot-slot.json"
+    },
+    {
+      "id": "peer-projection-wrapped-early-slot-slot-review-ref",
+      "file": "cases/peer-projection-wrapped-early-slot-slot-review-ref.json"
+    },
+    {
+      "id": "peer-projection-wrapped-early-slot-slot-witness-ref",
+      "file": "cases/peer-projection-wrapped-early-slot-slot-witness-ref.json"
+    },
+    {
+      "id": "peer-projection-wrapped-early-slot-script-sha256",
+      "file": "cases/peer-projection-wrapped-early-slot-script-sha256.json"
+    },
+    {
+      "id": "encounter-caller-authored-script-and-original-readbacks",
+      "file": "cases/encounter-caller-authored-script-and-original-readbacks.json"
+    },
+    {
+      "id": "encounter-caller-foreign-original-host-anchor",
+      "file": "cases/encounter-caller-foreign-original-host-anchor.json"
+    },
+    {
+      "id": "encounter-caller-wrapped-original-run",
+      "file": "cases/encounter-caller-wrapped-original-run.json"
+    },
+    {
+      "id": "encounter-caller-missing-a-projection",
+      "file": "cases/encounter-caller-missing-a-projection.json"
+    },
+    {
+      "id": "encounter-caller-b-substituted-for-a",
+      "file": "cases/encounter-caller-b-substituted-for-a.json"
+    },
+    {
+      "id": "encounter-caller-no-a-readback",
+      "file": "cases/encounter-caller-no-a-readback.json"
+    },
+    {
+      "id": "encounter-caller-no-b-readback",
+      "file": "cases/encounter-caller-no-b-readback.json"
+    },
+    {
+      "id": "encounter-caller-aliased-readback",
+      "file": "cases/encounter-caller-aliased-readback.json"
+    },
+    {
+      "id": "encounter-caller-missing-independent-closure",
+      "file": "cases/encounter-caller-missing-independent-closure.json"
+    },
+    {
+      "id": "encounter-caller-embedded-substitute-readback",
+      "file": "cases/encounter-caller-embedded-substitute-readback.json"
+    },
+    {
+      "id": "original-recipient-final-coverage",
+      "file": "cases/original-recipient-final-coverage.json"
+    }
+  ]
+}

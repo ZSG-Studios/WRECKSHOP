@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "id": "image-updates-an-existing-data-count",
+  "native": "image::tests::updates_an_existing_data_count",
+  "source": "tools/addons/dotnet/pack/src/tests/image/updates_an_existing_data_count.rs"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "unproven-prefix-gap",
+  "source": "tools/tests/suites/gameplay-trace/cases/unproven-prefix-gap.ps1",
+  "reader": "worker",
+  "interrupted": true,
+  "change": [
+    "prefixSequence",
+    2
+  ],
+  "expect": "Worker completion producer identity mismatch"
+}

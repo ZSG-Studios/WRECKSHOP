@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "id": "compile-unrecorded",
+  "family": "tools",
+  "action": "remove-record",
+  "commands": [
+    [
+      "build"
+    ],
+    [
+      "test",
+      "--locked"
+    ],
+    [
+      "run",
+      "--locked",
+      "-p",
+      "wreckshop"
+    ],
+    [
+      "rustc",
+      "-p",
+      "wreckshop"
+    ],
+    [
+      "-v",
+      "build"
+    ],
+    [
+      "metadata"
+    ],
+    [
+      "tree"
+    ]
+  ],
+  "expected": [
+    "unrecorded"
+  ]
+}

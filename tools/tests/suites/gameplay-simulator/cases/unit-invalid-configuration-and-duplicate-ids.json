@@ -1,0 +1,12 @@
+{
+  "id": "unit-invalid-configuration-and-duplicate-ids",
+  "source": "tools/tests/suites/gameplay-simulator/cases/unit-invalid-configuration-and-duplicate-ids.ps1",
+  "domain": "simulator",
+  "operation": "native-unit",
+  "selector": "cases::invalid_configuration_and_duplicate_ids",
+  "expected": {
+    "passed": 1,
+    "filtered": 3
+  },
+  "native_source": "tools/tests/multiplayer/simulator/cases/invalid_configuration_and_duplicate_ids.rs"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "boundary-debt",
+  "source": "tools/pipeline/domains/rendering/native/src/performance.rs",
+  "selector": "debt",
+  "expected": {
+    "authority": "Fail",
+    "client": "Pass",
+    "authorityReason": "60 Hz cadence or boundary debt gate failed.",
+    "clientReason": "Stage 1 client timing gates met."
+  }
+}

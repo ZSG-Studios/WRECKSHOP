@@ -1,0 +1,13 @@
+{
+  "id": "missing-final",
+  "source": "tools/tests/suites/gameplay-contact-denial/cases/missing-final.ps1",
+  "mode": "witness",
+  "refuse": "Missing authority tick +110",
+  "changes": [
+    {
+      "path": "Authority",
+      "op": "drop",
+      "index": 52
+    }
+  ]
+}

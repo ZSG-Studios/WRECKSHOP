@@ -1,0 +1,11 @@
+{
+  "id": "missing-worker-footer",
+  "source": "tools/tests/suites/gameplay-trace/cases/missing-worker-footer.ps1",
+  "reader": "worker",
+  "interrupted": false,
+  "change": [
+    "footer",
+    false
+  ],
+  "expect": "Missing complete worker footer"
+}

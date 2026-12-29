@@ -1,0 +1,7 @@
+{
+  "id": "c1-a-guest-keeps-its-deadline-after-its-runtime-is-dropped",
+  "filter": "check::faults::c1_a_guest_keeps_its_deadline_after_its_runtime_is_dropped",
+  "source": "game/runtime/addon-worker/src/check/faults.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

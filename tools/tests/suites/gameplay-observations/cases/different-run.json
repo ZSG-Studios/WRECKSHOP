@@ -1,0 +1,16 @@
+{
+  "id": "different-run",
+  "source": "tools/tests/suites/gameplay-observations/cases/different-run.ps1",
+  "domain": "observations",
+  "fixture": "observations.json",
+  "mutation": {
+    "action": "set",
+    "path": [
+      "clients",
+      1,
+      "runId"
+    ],
+    "value": "run-2"
+  },
+  "refusal": "Missing or mismatched client trace"
+}

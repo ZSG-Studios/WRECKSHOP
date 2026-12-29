@@ -1,0 +1,9 @@
+{
+  "id": "unknown-case",
+  "check": "selection",
+  "selectors": [
+    "beta",
+    "alpha/absent"
+  ],
+  "reason": "case"
+}

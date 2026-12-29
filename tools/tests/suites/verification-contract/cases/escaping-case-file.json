@@ -1,0 +1,6 @@
+{
+  "id": "escaping-case-file",
+  "check": "manifest",
+  "field": "first.file",
+  "value": "../beta/cases/first.json"
+}

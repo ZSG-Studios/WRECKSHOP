@@ -1,0 +1,12 @@
+{
+  "id": "scenario-missing-explicit-owner-release",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-missing-explicit-owner-release.ps1",
+  "mode": "scenario",
+  "refuse": "OwnerReleaseRef",
+  "changes": [
+    {
+      "path": "Selection.OwnerReleaseRef",
+      "op": "erase"
+    }
+  ]
+}

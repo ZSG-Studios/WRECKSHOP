@@ -1,0 +1,7 @@
+{
+  "id": "wrong-original-stdout-line",
+  "kind": "baseline",
+  "mode": "GameplayImpaired",
+  "change": "line-one-B",
+  "refuse": "differs from the original stdout for B"
+}

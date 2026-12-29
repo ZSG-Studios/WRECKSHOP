@@ -42,9 +42,28 @@ pub(crate) fn run_blank() -> Result<(), String> {
 }
 
 pub(crate) fn run(config: ClientConfig) -> Result<(), String> {
+    let origin = startup_trace_requested(live_supervised()).then(std::time::Instant::now);
+    mark_startup_prefix(origin.as_ref(), "ordinary_entry");
     run_with_app(config, |supervised, script| {
-        Ok(ordinary_movement_app(supervised, script))
+        mark_startup_prefix(origin.as_ref(), "app_setup_begin");
+        let app = ordinary_movement_app(supervised, script);
+        mark_startup_prefix(origin.as_ref(), "app_setup_end");
+        Ok(app)
     })
+}
+
+fn startup_trace_requested(supervised: bool) -> bool {
+    supervised && std::env::var("WRECKSHOP_PRESENTATION_TRACE").as_deref() == Ok("1")
+}
+
+fn mark_startup_prefix(origin: Option<&std::time::Instant>, phase: &'static str) {
+    let Some(origin) = origin else { return };
+    let elapsed_ns = origin.elapsed().as_nanos();
+    use std::io::Write;
+    let _ = writeln!(
+        std::io::stdout().lock(),
+        "client_startup_prefix phase={phase} elapsed_ns={elapsed_ns}"
+    );
 }
 
 #[cfg(all(windows, debug_assertions))]
@@ -73,7 +92,7 @@ pub(crate) fn run_h11_client_a(
 
 fn ordinary_movement_app(supervised: bool, script: Option<play::Script>) -> App {
     let mut app = graphical_app(true, supervised, script);
-    if supervised && std::env::var("WRECKSHOP_PRESENTATION_TRACE").as_deref() == Ok("1") {
+    if startup_trace_requested(supervised) {
         install_startup_trace(&mut app);
     }
     app

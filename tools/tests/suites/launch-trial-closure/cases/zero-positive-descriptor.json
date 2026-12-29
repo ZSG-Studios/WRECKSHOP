@@ -1,0 +1,10 @@
+{
+  "id": "zero-positive-descriptor",
+  "kind": "descriptor",
+  "leg": "zero",
+  "expect": {
+    "TerminalComplete": true,
+    "FinalTick": 1057,
+    "role": "B"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "id": "scenario-local-windows-scope-not-independently-observed",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-local-windows-scope-not-independently-observed.ps1",
+  "mode": "scenario",
+  "refuse": "distinct observed Windows QPC scope",
+  "changes": [
+    {
+      "path": "Closure.SharedScope.ObservationRef",
+      "op": "copy",
+      "source": "Closure.Lifetime.ReviewRef"
+    }
+  ]
+}

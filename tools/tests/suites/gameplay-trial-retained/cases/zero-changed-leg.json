@@ -1,0 +1,12 @@
+{
+  "id": "zero-changed-leg",
+  "source": "tools/tests/suites/gameplay-trial-retained/cases/zero-changed-leg.ps1",
+  "family": "retained",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "changed-leg",
+  "expected": "Selected finish differs in Leg",
+  "finalTick": 1057,
+  "field": "Leg",
+  "change": "other"
+}

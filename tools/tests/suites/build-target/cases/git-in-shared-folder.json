@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "id": "git-in-shared-folder",
+  "family": "cargo",
+  "siblings": [
+    "cargo",
+    "rustc",
+    "zig",
+    "node",
+    "xmake",
+    "clang",
+    "dotnet",
+    "zig.cmd"
+  ],
+  "command": "git"
+}

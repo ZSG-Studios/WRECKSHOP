@@ -1,0 +1,7 @@
+{
+  "id": "first-return-retirement",
+  "source": "tools/tests/suites/gameplay-movement/cases/first-return-retirement.ps1",
+  "mode": "Full",
+  "change": [],
+  "expect": "pass"
+}

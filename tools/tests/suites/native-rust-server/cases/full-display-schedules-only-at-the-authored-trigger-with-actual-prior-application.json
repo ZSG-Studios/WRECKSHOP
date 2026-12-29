@@ -1,0 +1,5 @@
+{
+  "id": "full-display-schedules-only-at-the-authored-trigger-with-actual-prior-application",
+  "filter": "server::sessions::presentation::tests::full_display_schedules_only_at_the_authored_trigger_with_actual_prior_application",
+  "source": "game/server/sessions/cases/presentation/full_display_schedules_only_at_the_authored_trigger_with_actual_prior_application.rs"
+}

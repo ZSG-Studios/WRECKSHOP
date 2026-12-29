@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "cargo-arguments-unchanged",
+  "family": "cargo",
+  "metadataCase": "member-renamed",
+  "arguments": [
+    "tree",
+    "--locked"
+  ],
+  "expected": [
+    "tree",
+    "--locked"
+  ]
+}

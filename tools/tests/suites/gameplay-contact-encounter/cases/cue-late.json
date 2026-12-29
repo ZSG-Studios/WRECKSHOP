@@ -1,0 +1,13 @@
+{
+  "id": "cue-late",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/cue-late.ps1",
+  "mode": "cue",
+  "refuse": "Outside confirmation window",
+  "changes": [
+    {
+      "path": "Clients.B.Rows.2.tick",
+      "op": "set",
+      "value": 1111
+    }
+  ]
+}

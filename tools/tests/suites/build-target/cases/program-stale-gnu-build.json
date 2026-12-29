@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "program-stale-gnu-build",
+  "family": "image",
+  "runtime": "stale",
+  "expected": [
+    "a.exe:imports-msvcrt.dll",
+    "a.exe:missing-ucrt"
+  ]
+}

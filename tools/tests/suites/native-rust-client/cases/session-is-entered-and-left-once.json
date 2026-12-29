@@ -1,0 +1,5 @@
+{
+  "id": "session-is-entered-and-left-once",
+  "filter": "runtime::startup::tests::session_is_entered_and_left_once",
+  "source": "game/runtime/cases/startup/session_is_entered_and_left_once.rs"
+}

@@ -6,6 +6,8 @@ pub(super) fn install(app: &mut App) {
     app.add_systems(PostUpdate, server::publish.in_set(NetworkSet::Send));
     #[cfg(feature = "client")]
     app.add_systems(PreUpdate, client::observe.in_set(NetworkSet::Receive));
+    #[cfg(all(feature = "client", windows, debug_assertions))]
+    client::history::install(app);
 }
 
 #[cfg(feature = "server")]
@@ -114,6 +116,145 @@ mod client {
     use lightyear::prelude::{Connected, MessageReceiver, Remote, client::NetcodeClient};
     use std::collections::VecDeque;
 
+    #[cfg(all(windows, debug_assertions))]
+    pub(super) mod history {
+        use super::*;
+        use bevy::diagnostic::{FrameCount, update_frame_count};
+        use std::{io::Write, time::Instant};
+
+        pub(in super::super) fn install(app: &mut App) {
+            // Same supervised EarlyMovement A selection as the frame probe.
+            if std::env::var("WRECKSHOP_FRAME_CONTROL").as_deref() == Ok("1")
+                && [
+                    "WRECKSHOP_LIVE_TRACE",
+                    "WRECKSHOP_CLIENT_CAPTURE",
+                    "WRECKSHOP_FRAME_DIR",
+                ]
+                .iter()
+                .all(|key| std::env::var_os(key).is_some_and(|path| !path.is_empty()))
+            {
+                app.insert_resource(History {
+                    origin: Instant::now(),
+                    current: None,
+                    recent: VecDeque::with_capacity(8),
+                })
+                .add_systems(Last, finish.after(update_frame_count));
+            }
+        }
+
+        #[derive(Resource)]
+        pub(crate) struct History {
+            origin: Instant,
+            current: Option<Sample>,
+            recent: VecDeque<(u32, Sample)>,
+        }
+
+        #[derive(Default)]
+        struct Sample {
+            entered_ns: u128,
+            previous: Option<u64>,
+            pending: usize,
+            pending_head: Option<u64>,
+            checkpoint: Option<u64>,
+            first_record_ns: Option<u128>,
+            dequeued: usize,
+            new_states: Span,
+            first_emit_ns: Option<u128>,
+            emitted: Span,
+            end_ns: Option<u128>,
+        }
+
+        #[derive(Default)]
+        struct Span {
+            first: Option<u64>,
+            last: Option<u64>,
+            count: usize,
+        }
+
+        impl Span {
+            fn push(&mut self, tick: u64) {
+                self.first.get_or_insert(tick);
+                self.last = Some(tick);
+                self.count += 1;
+            }
+
+            fn bounds(&self) -> (Option<u64>, Option<u64>, usize) {
+                (self.first, self.last, self.count)
+            }
+        }
+
+        impl History {
+            pub(super) fn begin(&mut self, stream: &Stream, last: &LastConfirmed, tick: Option<u64>) {
+                self.current = Some(Sample {
+                    entered_ns: self.origin.elapsed().as_nanos(),
+                    previous: last.0.map(|o| o.state.tick),
+                    pending: stream.pending.len(),
+                    pending_head: match stream.pending.front() {
+                        Some(UpdateRecord::State { state, .. }) => Some(state.tick),
+                        _ => None,
+                    },
+                    checkpoint: tick,
+                    ..default()
+                });
+            }
+
+            pub(super) fn dequeued(&mut self, record: &UpdateRecord) {
+                let Some(row) = &mut self.current else {
+                    return;
+                };
+                if row.dequeued == 0 {
+                    row.first_record_ns = Some(self.origin.elapsed().as_nanos());
+                }
+                row.dequeued += 1;
+                if let UpdateRecord::State { state, .. } = record {
+                    row.new_states.push(state.tick);
+                }
+            }
+
+            pub(super) fn emitted(&mut self, tick: u64) {
+                if let Some(row) = &mut self.current {
+                    if row.emitted.count == 0 {
+                        row.first_emit_ns = Some(self.origin.elapsed().as_nanos());
+                    }
+                    row.emitted.push(tick);
+                }
+            }
+
+            pub(super) fn end(&mut self) {
+                if let Some(row) = &mut self.current {
+                    row.end_ns = Some(self.origin.elapsed().as_nanos());
+                }
+            }
+        }
+
+        // Key the actual update after Bevy increments its counter, just like
+        // publish_frame_control. No per-frame output or receipt dependency.
+        fn finish(
+            mut history: ResMut<History>,
+            frame: Res<FrameCount>,
+            mut exits: MessageReader<AppExit>,
+        ) {
+            if let Some(row) = history.current.take() {
+                if history.recent.len() == 8 {
+                    history.recent.pop_front();
+                }
+                history.recent.push_back((frame.0, row));
+            }
+            if exits.read().any(AppExit::is_error) {
+                let mut output = std::io::stdout().lock();
+                for (frame, row) in history.recent.drain(..) {
+                    let _ = writeln!(
+                        output,
+                        "client_receive_window bevy_frame={frame} entered_ns={} previous={:?} pending={} pending_head_state={:?} checkpoint={:?} first_record_ns={:?} dequeued={} new_states={:?} first_emit_ns={:?} emitted={:?} end_ns={:?}",
+                        row.entered_ns, row.previous, row.pending, row.pending_head, row.checkpoint,
+                        row.first_record_ns, row.dequeued, row.new_states.bounds(), row.first_emit_ns,
+                        row.emitted.bounds(), row.end_ns
+                    );
+                }
+            }
+        }
+    }
+
     #[derive(Default)]
     pub(super) struct Stream {
         link: Option<Entity>,
@@ -133,6 +274,7 @@ mod client {
         mut observations: MessageWriter<Observation>,
         mut outcomes: MessageWriter<InputOutcome>,
         mut cues: MessageWriter<ContactCue>,
+        #[cfg(all(windows, debug_assertions))] mut history: Option<ResMut<history::History>>,
     ) {
         let Ok((peer, mut receiver)) = links.single_mut() else {
             *stream = Stream::default();
@@ -150,6 +292,10 @@ mod client {
             return;
         }
         let checkpoint = baselines.single().ok();
+        #[cfg(all(windows, debug_assertions))]
+        if let Some(history) = history.as_deref_mut() {
+            history.begin(&stream, &last, checkpoint.map(|(_, state)| state.tick));
+        }
         if last.0.is_none()
             && let Some((base, _)) = checkpoint
         {
@@ -160,11 +306,19 @@ mod client {
             };
             stream.last_cue = base.state.tick;
             observations.write(observation);
+            #[cfg(all(windows, debug_assertions))]
+            if let Some(history) = history.as_deref_mut() {
+                history.emitted(observation.state.tick);
+            }
             last.0 = Some(observation);
         }
         // Replicon and the ordered channel can arrive in either order.
         // Never invent a join point or consume a partial journal.
         for record in receiver.receive() {
+            #[cfg(all(windows, debug_assertions))]
+            if let Some(history) = history.as_deref_mut() {
+                history.dequeued(&record);
+            }
             if stream.pending.len() == 256 {
                 stream.failed = true;
                 stream.pending.clear();
@@ -214,6 +368,10 @@ mod client {
                         baseline: false,
                     };
                     observations.write(current);
+                    #[cfg(all(windows, debug_assertions))]
+                    if let Some(history) = history.as_deref_mut() {
+                        history.emitted(current.state.tick);
+                    }
                     last.0 = Some(current);
                 }
                 UpdateRecord::Outcome(reply) if reply.epoch == current.epoch => {
@@ -229,6 +387,10 @@ mod client {
                 }
                 _ => {}
             }
+        }
+        #[cfg(all(windows, debug_assertions))]
+        if let Some(mut history) = history {
+            history.end();
         }
     }
 }

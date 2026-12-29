@@ -1,0 +1,5 @@
+{
+  "id": "live-clock-observes-one-actual-display-result-before-publish",
+  "filter": "server::sessions::presentation::tests::live_clock_observes_one_actual_display_result_before_publish",
+  "source": "game/server/sessions/cases/presentation/live_clock_observes_one_actual_display_result_before_publish.rs"
+}

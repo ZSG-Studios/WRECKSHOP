@@ -1,0 +1,15 @@
+{
+  "id": "either-recipient-publication-order",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/either-recipient-publication-order.ps1",
+  "mode": "numeric",
+  "expect": {
+    "contact": 45,
+    "publish": [
+      48,
+      47
+    ],
+    "commit": 46,
+    "begin": 44,
+    "swap": true
+  }
+}

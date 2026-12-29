@@ -1,0 +1,12 @@
+{
+  "id": "impaired-changed-session",
+  "source": "tools/tests/suites/gameplay-trial-retained/cases/impaired-changed-session.ps1",
+  "family": "retained",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "changed-session",
+  "expected": "Selected finish differs in Session",
+  "finalTick": 2057,
+  "field": "Session",
+  "change": "increment"
+}

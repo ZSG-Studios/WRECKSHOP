@@ -1,0 +1,9 @@
+{
+  "id": "mismatch-schema-in-leg",
+  "mode": "GameplayZero",
+  "run": "2026-12-29_00-00-00-gameplay-zero",
+  "fields": {
+    "projectSchema": 4
+  },
+  "refuse": "Gameplay trial stage identity differs from its selected mode."
+}

@@ -1,0 +1,13 @@
+{
+  "id": "cue-wrong-body",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/cue-wrong-body.ps1",
+  "mode": "cue",
+  "refuse": "Wrong restored event",
+  "changes": [
+    {
+      "path": "Journal.Rows.3.contact.bodyId",
+      "op": "set",
+      "value": 7
+    }
+  ]
+}

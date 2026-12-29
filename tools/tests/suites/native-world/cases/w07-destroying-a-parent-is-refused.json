@@ -1,0 +1,7 @@
+{
+  "id": "w07-destroying-a-parent-is-refused",
+  "code": "0A-W07",
+  "profile": "world-integration",
+  "filter": "w07_destroying_a_parent_is_refused",
+  "source": "game/shared/world/tests/cases/world/w07_destroying_a_parent_is_refused.rs"
+}

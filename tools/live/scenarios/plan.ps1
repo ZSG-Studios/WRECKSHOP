@@ -7,7 +7,8 @@ function New-LiveScenarioPlan {
         [Parameter(Mandatory)][hashtable] $Scenario,
         [Parameter(Mandatory)][System.Collections.IDictionary] $Pins,
         [Parameter(Mandatory)][string] $ScratchDirectory,
-        [Parameter(Mandatory)][ValidateRange(1,[long]::MaxValue)][long] $AnchorTick
+        [Parameter(Mandatory)][ValidateRange(1,[long]::MaxValue)][long] $AnchorTick,
+        [object] $FixtureCase
     )
 
     if ($Scenario.SchemaVersion -ne 1 -or $Scenario.Experience -cne 'movement' -or $Scenario.TickRateHz -ne 60 -or
@@ -144,7 +145,15 @@ function New-LiveScenarioPlan {
     }
 
     $scratch = [IO.Path]::GetFullPath($ScratchDirectory)
-    $testing = [IO.Path]::GetFullPath("$PSScriptRoot/../../../.data/testing")
+    if ($PSBoundParameters.ContainsKey('FixtureCase')) {
+        . "$PSScriptRoot/../../tests/multiplayer/fixture-slot.ps1"
+        $testing = Get-ScenarioFixtureRoot $scratch $FixtureCase
+    } elseif ($null -ne [Environment]::GetEnvironmentVariable('WRECKSHOP_VALIDATION_SLOT','Process') -or
+              $env:WRECKSHOP_FIXTURE_TASK -or $env:WRECKSHOP_FIXTURE_RUN) {
+        throw 'A scenario fixture requires its explicit registered case.'
+    } else {
+        $testing = [IO.Path]::GetFullPath("$PSScriptRoot/../../../.data/testing")
+    }
     if (!$scratch.StartsWith($testing + [IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)) {
         throw 'Use an existing run scratch directory below .data/testing'
     }

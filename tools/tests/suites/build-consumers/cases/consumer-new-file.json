@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "id": "consumer-new-file",
+  "changes": [
+    [
+      "put",
+      "new-source.txt",
+      "new source"
+    ],
+    [
+      "put",
+      "tools/new-reader.ps1",
+      "# reads movement-rust"
+    ],
+    [
+      "put",
+      "tools/tests/suites/build-consumers/cases/unregistered.ps1",
+      "# reads movement-rust"
+    ]
+  ],
+  "expect": [
+    "unlisted:tools/new-reader.ps1",
+    "unlisted:tools/tests/suites/build-consumers/cases/unregistered.ps1"
+  ],
+  "stale": [
+    "workspace/consumers",
+    "workspace/target"
+  ]
+}

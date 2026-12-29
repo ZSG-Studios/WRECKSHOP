@@ -1,0 +1,15 @@
+{
+  "id": "zero-malformed-a-baseline",
+  "source": "tools/tests/suites/gameplay-trial-baselines/cases/zero-malformed-a-baseline.ps1",
+  "family": "baselines",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "malformed-a-baseline",
+  "expected": "Malformed client snapshot",
+  "edits": [
+    {
+      "field": "A.baseline",
+      "to": "1"
+    }
+  ]
+}

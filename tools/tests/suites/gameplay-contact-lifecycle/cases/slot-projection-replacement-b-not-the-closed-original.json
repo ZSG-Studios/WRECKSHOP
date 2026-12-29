@@ -1,0 +1,14 @@
+{
+  "id": "slot-projection-replacement-b-not-the-closed-original",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/slot-projection-replacement-b-not-the-closed-original.ps1",
+  "phase": "closed",
+  "mode": "slot",
+  "refuse": "presenter association differs",
+  "changes": [
+    {
+      "path": "Registration.B.Process",
+      "op": "set",
+      "value": 8800
+    }
+  ]
+}

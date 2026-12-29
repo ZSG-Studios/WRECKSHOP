@@ -1,0 +1,9 @@
+{
+    "id": "proc-macro-rows-and-origins",
+    "local_macro": "bevy_derive",
+    "local_version": "0.20.1+wreckshop",
+    "local_parent": "bevy_app",
+    "registry_macro": "serde_derive",
+    "registry_version": "1.0.230",
+    "registry_parent": "serde"
+}

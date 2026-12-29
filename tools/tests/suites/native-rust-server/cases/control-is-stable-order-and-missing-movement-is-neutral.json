@@ -1,0 +1,8 @@
+{
+  "id": "control-is-stable-order-and-missing-movement-is-neutral",
+  "filter": "server::authority::tests::control_is_stable_order_and_missing_movement_is_neutral",
+  "source": "game/server/authority/tests.rs",
+  "group": "applied-input",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

@@ -227,6 +227,20 @@ function Assert-H11ProducerIdentity($UpdateHeader,$Authority,$Client,$Control) {
 function Assert-H11FixedVisits($Row,$TickRows,$SolveContexts,$PreviousProbe) {
     $visits=$Row.committedAfter-$Row.committedBefore
     if ($Row.fixedPhases -isnot [array] -or $Row.fixedPhases.Count -ne $visits) { throw 'H11 per-tick fixed phases unavailable.' }
+    Assert-QA21Order 'H11 update' @(
+        $Row.receiveEndOffsetNs, $Row.fixedBeforeOffsetNs, $Row.fixedAfterOffsetNs,
+        $Row.sendEndOffsetNs, $Row.updateEndOffsetNs
+    )
+    if ($Row.probeArmed -isnot [bool] -or !$Row.probeArmed) { throw 'H11 solve probes unavailable.' }
+    # Bind the whole update, including updates with no FixedMain visits.
+    foreach ($space in $qa21Expected.Dimensions) {
+        $point=Convert-QA22Probe $Row["probeBefore$space"] $space 'H11 update start'
+        $x=Read-QA21Probe $point $SolveContexts[$space] $space 'H11 update start'
+        if ($PreviousProbe.ContainsKey($space) -and $PreviousProbe[$space] -ne $x) {
+            throw "H11 $space moved between updates."
+        }
+        $PreviousProbe[$space]=$x
+    }
     $last=Get-PerformanceInteger $Row.fixedBeforeOffsetNs fixedBeforeOffsetNs
     for ($i=0; $i -lt $visits; $i++) {
         $phase=$Row.fixedPhases[$i]
@@ -271,6 +285,11 @@ function Assert-H11FixedVisits($Row,$TickRows,$SolveContexts,$PreviousProbe) {
             throw 'H11 original tick recorder disagrees with the authority driver.'
         }
     }
+    foreach ($space in $qa21Expected.Dimensions) {
+        $point=Convert-QA22Probe $Row["probeAfter$space"] $space 'H11 update end'
+        $x=Read-QA21Probe $point $SolveContexts[$space] $space 'H11 update end'
+        if ($PreviousProbe[$space] -ne $x) { throw "H11 $space moved outside the final solve bracket." }
+    }
     if ($last -gt (Get-PerformanceInteger $Row.fixedAfterOffsetNs fixedAfterOffsetNs) -or
         $Row.fixedAfterOffsetNs -gt (Get-PerformanceInteger $Row.updateEndOffsetNs updateEndOffsetNs)) {
         throw 'H11 fixed phase order differs.'
@@ -297,6 +316,9 @@ function Confirm-H11Hold($Updates,$Stall,$OriginalUpdates) {
     }
     $fixedStart=$start+(Get-PerformanceInteger $Stall.fixedBeforeOffsetNs fixedBeforeOffsetNs)
     if ($resumed -gt $fixedStart) { throw 'Original EN67 hold resumes after fixed processing starts.' }
+    if ($resumed -gt $start+(Get-PerformanceInteger $Stall.receiveEndOffsetNs receiveEndOffsetNs)) {
+        throw 'Original EN67 hold resumes after receive completed.'
+    }
     $residual=$resumed-$anchor-1000000000D
     $advance=(Get-PerformanceInteger $Updates[2].driver.sampleNs sampleNs)-
         (Get-PerformanceInteger $Stall.driver.sampleNs sampleNs)
@@ -341,6 +363,9 @@ function Confirm-H11RoleWindow($Updates,$AuthorityCapture,$ClientCapture,$Update
         if ($committed -lt 0 -or $row.committedAfter -gt $row.due -or
             $committed -ne $visits -or $visits -ne $row.fixedStarted -or $visits -ne $row.fixedFinished) {
             throw 'H11 clock debt or fixed visits do not reconcile.'
+        }
+        if ($visits -ne [Math]::Min(8D, ([decimal]$row.due-$row.committedBefore))) {
+            throw 'H11 shared driver admission differs from the eight-tick cap.'
         }
         if ($last -and ($row.update -ne ($last.update+1) -or $row.committedBefore -ne $last.committedAfter -or
             $row.timelineBefore -ne $last.timelineAfter -or $clock.Sample -lt $last.driver.sampleNs -or $row.due -lt $last.due -or
@@ -425,6 +450,16 @@ function Confirm-H11SoloPause($Pause,$Resume) {
     }
     $null=Get-H11Clock $Pause
     $null=Get-H11Clock $Resume
+    foreach ($field in 'committedBefore','committedAfter','timelineBefore','timelineAfter','fixedStarted','fixedFinished') {
+        $null=Get-PerformanceInteger $Pause[$field] $field
+    }
+    if ((Get-PerformanceInteger $Pause.driver.admittedVisits admittedVisits) -ne 0 -or
+        $Pause.fixedStarted -ne 0 -or $Pause.fixedFinished -ne 0 -or
+        $Pause.committedAfter -ne $Pause.committedBefore -or $Pause.timelineAfter -ne $Pause.timelineBefore -or
+        (Get-PerformanceInteger $Resume.committedBefore committedBefore) -ne $Pause.committedAfter -or
+        (Get-PerformanceInteger $Resume.timelineBefore timelineBefore) -ne $Pause.timelineAfter) {
+        throw 'H11 solo pause advanced simulation.'
+    }
     if (!$Pause.driver.paused -or $Resume.driver.paused -or $Pause.driver.clockOriginNs -ne $Resume.driver.clockOriginNs -or
         $Resume.driver.sampleNs -le $Pause.driver.sampleNs -or
         $Resume.driver.sampleNs-$Pause.driver.sampleNs -ne $Resume.driver.pausedElapsedNs-$Pause.driver.pausedElapsedNs -or
@@ -529,17 +564,22 @@ function Assert-H11Occurrence($Updates,$Client,$Lines,$ExtractionLines,$Control,
     $prior=$null
     foreach($line in $Lines){
         $item=ConvertFrom-Json -InputObject $line -AsHashtable
-        if($item.sequence -eq $f.sequence){break}
+        if($item['sequence'] -eq $f.sequence){break}
         if($item.kind -ceq 'link' -and $item.phase -ceq 'clientConfirmed'){$prior=$item}
     }
     if(!$prior -or $prior.sequence -ne (Get-PerformanceInteger $Witness.ConfirmationSequence confirmationSeq) -or
        (Get-PerformanceInteger $prior.tick confirmationTick) -ne $f.confirmedTick -or (Get-PerformanceInteger $prior.epoch confirmationEpoch) -ne $f.epoch -or $f.confirmedTick -ne $Control.ConfirmedTick -or
        $x.Pf1Frame -ne $f.frame -or $x.Epoch -ne $f.epoch -or $x.ConfirmedTick -ne $f.confirmedTick -or
        $x.Process -ne $Control.ClientProcess -or $x.Status -cne 'queued'){throw 'Unmatched confirmation'}
+    $appliedFrame=Get-PerformanceInteger $prior.frame confirmationFrame
+    if ($appliedFrame -lt 1 -or $appliedFrame -gt $f.frame) { throw 'Unmatched confirmation frame' }
+    # The Host sleeps before this update's fixed loop. A client sample inside
+    # that bracket can show an older tick, never a tick committed after resume.
+    if ($f.confirmedTick -gt $u.committedBefore) { throw 'Confirmation exceeds pre-hold Host commit' }
     $i=Get-PerformanceInteger $Witness.ExtractionLine line
     if($i -lt 1 -or $i -gt $ExtractionLines.Count){throw 'Missing extraction line'}
     $line=$ExtractionLines[[int]$i-1]
-    if($line -cnotmatch '^client_render_extraction bevy_frame=(\d+) screen=\S+ epoch=Some\((\d+)\) confirmed_tick=Some\((\d+)\) .* pf1_frame=Some\((\d+)\) pf1_status=queued h11_extract_qpc=(\d+)$' -or
+    if($line -cnotmatch '^client_render_extraction bevy_frame=(\d+) screen=Movement epoch=Some\((\d+)\) confirmed_tick=Some\((\d+)\) .* pf1_frame=Some\((\d+)\) pf1_status=queued h11_extract_qpc=(\d+)$' -or
         [uint64]$Matches[1] -ne $x.BevyFrame -or [uint64]$Matches[2] -ne $f.epoch -or [uint64]$Matches[3] -ne $f.confirmedTick -or
         [uint64]$Matches[4] -ne $f.frame){throw 'Unmatched native extraction'}
     $extract=[long]$Matches[5]

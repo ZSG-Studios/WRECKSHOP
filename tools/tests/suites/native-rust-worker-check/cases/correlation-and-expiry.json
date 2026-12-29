@@ -1,0 +1,7 @@
+{
+  "id": "correlation-and-expiry",
+  "filter": "bindings::live::tests::correlation_and_expiry",
+  "source": "game/runtime/bindings/live/tests.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

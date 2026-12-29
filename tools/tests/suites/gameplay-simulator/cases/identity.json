@@ -1,0 +1,14 @@
+{
+  "id": "identity",
+  "source": "tools/tests/suites/gameplay-simulator/cases/identity.ps1",
+  "domain": "simulator",
+  "operation": "command",
+  "command": "identity",
+  "exitCode": 0,
+  "expected": {
+    "name": "wreckshop-test-simulator",
+    "version": "0.1.0",
+    "schemaVersion": 1
+  },
+  "native_source": "tools/tests/multiplayer/simulator/main.rs"
+}

@@ -1,0 +1,1 @@
+Select-NativeRustTest 'live::trace::tests::worker_trace_preserves_fault_shape_and_drop_footer' 'game/runtime/addon-worker/src/live/cases/trace/worker_trace_preserves_fault_shape_and_drop_footer.rs' 'wreckshop_worker'

@@ -1,0 +1,12 @@
+{
+  "id": "undeclared-addon",
+  "kind": "startup",
+  "experience": "blank",
+  "addon": "movement-rust",
+  "profiles": [
+    "client"
+  ],
+  "refuse": [
+    "experience blank: client selects undeclared addon movement-rust"
+  ]
+}

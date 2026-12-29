@@ -1,0 +1,11 @@
+{
+  "id": "missing-qualification-row",
+  "source": "tools/tests/suites/gameplay-trace/cases/missing-qualification-row.ps1",
+  "reader": "worker",
+  "interrupted": true,
+  "change": [
+    "qualification",
+    "missing"
+  ],
+  "expect": "Missing or unrelated worker qualification"
+}

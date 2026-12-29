@@ -1,0 +1,6 @@
+{
+    "id": "public-schema-refused",
+    "option": "Schema",
+    "value": 2,
+    "refuse": "Unexpected public identity option: Schema"
+}

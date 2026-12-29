@@ -1,0 +1,10 @@
+{
+  "id": "zero-worker-missing-footer",
+  "source": "tools/tests/suites/gameplay-trial-sources/cases/zero-worker-missing-footer.ps1",
+  "family": "sources",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "worker-missing-footer",
+  "expected": "Missing complete final worker footer",
+  "completions": 5
+}

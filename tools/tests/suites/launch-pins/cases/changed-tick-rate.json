@@ -1,0 +1,6 @@
+{
+    "id": "changed-tick-rate",
+    "tick_hz": 59,
+    "sha256": "9E8F37B5A3FB0E3F2D06FFC3A841297C87312645761AB7A276A7E137B085C77B",
+    "refuse": "differs from the reviewed protocol SHA-256"
+}

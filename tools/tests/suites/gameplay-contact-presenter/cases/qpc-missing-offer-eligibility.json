@@ -1,0 +1,12 @@
+{
+  "id": "qpc-missing-offer-eligibility",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/qpc-missing-offer-eligibility.ps1",
+  "mode": "qpc",
+  "refuse": "Unavailable original A first offer and passive B.",
+  "changes": [
+    {
+      "path": "Evidence.QpcOrder.A.FirstOffer.AfterTick",
+      "op": "erase"
+    }
+  ]
+}

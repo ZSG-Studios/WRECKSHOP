@@ -1,0 +1,1 @@
+Select-NativeRustTest 'shared::physics::lane::tests::restoring_an_overlap_suppresses_entry_but_preserves_exit' 'game/shared/physics/lane/cases/tests/restoring_an_overlap_suppresses_entry_but_preserves_exit.rs' 'wreckshop'

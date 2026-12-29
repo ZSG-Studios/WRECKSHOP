@@ -1,0 +1,1 @@
+Select-NativeRustTest 'server::live::timing::tests::rejects_origin_without_a_committed_tick' 'game/server/live/cases/timing/rejects_origin_without_a_committed_tick.rs' 'WindowsServerFirstFenceTimingUnitTests'

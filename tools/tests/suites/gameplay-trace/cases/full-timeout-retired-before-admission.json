@@ -1,0 +1,11 @@
+{
+  "id": "full-timeout-retired-before-admission",
+  "source": "tools/tests/suites/gameplay-trace/cases/full-timeout-retired-before-admission.ps1",
+  "reader": "expiry",
+  "interrupted": false,
+  "change": [
+    "retirement",
+    "early"
+  ],
+  "expect": "repeated or out-of-order native retirement"
+}

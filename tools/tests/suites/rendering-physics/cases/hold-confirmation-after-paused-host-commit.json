@@ -1,0 +1,12 @@
+{
+  "id": "hold-confirmation-after-paused-host-commit",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "hold-confirmation-after-paused-host-commit",
+  "label": "PASS confirmation after paused Host commit",
+  "refusal": "Confirmation exceeds pre-hold Host commit",
+  "fixture": "occurrence",
+  "intervalNs": 16666667,
+  "tick": 59,
+  "confirmationInside": true,
+  "extractionInside": true
+}

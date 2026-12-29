@@ -1,0 +1,5 @@
+{
+  "id": "full-display-acceptance-requires-original-native-sources-and-current-window",
+  "filter": "server::sessions::presentation::tests::full_display_acceptance_requires_original_native_sources_and_current_window",
+  "source": "game/server/sessions/cases/presentation/full_display_acceptance_requires_original_native_sources_and_current_window.rs"
+}

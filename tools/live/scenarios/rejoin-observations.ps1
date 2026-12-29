@@ -152,6 +152,23 @@ function Get-LiveRejoinAppliedEffect($EffectRows, $Collected, $Commit, $Admissio
     @{ Effect=$effect; Collection=$collection; Offer=$Offer; Commit=$Commit }
 }
 
+function Get-LiveRejoinContactOrigin($Rows, $Commits, $Cue, $Body, $OldTick, $HostProcess) {
+    # The server queues a physical begin and acknowledges it in a later reply.
+    $reply = Get-LiveRejoinUniqueRow @($Rows | Where-Object {
+        $_.kind -ceq 'validatedWorkerReply' -and $_.contact.cueId -eq $Cue.id
+    }) 'original contact acknowledgement'
+    $ack = Read-ObservedValidatedWorkerReply $reply ([string]$HostProcess)
+    $begin = $Commits[[string]$ack.contact.beginTick]
+    if (!(Test-LiveNativePositiveInteger $Cue.tick) -or !$ack.contactAck -or !$ack.contact -or
+        $ack.contact.bodyId -ne $Body -or $ack.contact.cueId -ne $Cue.id -or $ack.tick -ne $Cue.tick -or
+        $ack.contact.beginTick -lt $OldTick -or $ack.contact.beginTick -ge $Cue.tick -or
+        !$begin -or $begin.began -isnot [bool] -or !$begin.began -or $begin.snapshot.bodyId -ne $Body -or
+        $begin.sequence -ge $ack.sourceSequence -or $ack.sourceSequence -ge $Cue.sequence) {
+        throw 'Original rejoin cue lacks its earlier physical begin and validated acknowledgement'
+    }
+    @{ ContactCommit=$begin.sequence; Acknowledgement=$ack.sourceSequence }
+}
+
 function ConvertTo-LiveRejoinObservation {
     [CmdletBinding()]
     param(
@@ -331,10 +348,9 @@ function ConvertTo-LiveRejoinObservation {
     $cuePub = Get-LiveRejoinUniqueRow @($rows | Where-Object { $_.kind -ceq 'publishCue' -and $_.peer -eq $old.peer -and $_.epoch -eq $old.epoch -and $_.id -eq $cue.id -and $_.tick -eq $cue.tick }) 'original cue publication'
     $cueSeen = Get-LiveRejoinUniqueRow @($original.cues | Where-Object { $_.deliveredThrough -le $holdTick }) 'original recipient cue'
     $receiptTick = $original.snapshots[[string]$cueSeen.deliveredThrough]
-    $cueCommit = $commits[[string]$cue.tick]
+    $origin = Get-LiveRejoinContactOrigin $rows $commits $cue $body $old.tick $Identity.HostProcess
     if ($original.cues -isnot [array] -or $replacement.cues -isnot [array] -or
         !(Test-LiveNativePositiveInteger $cue.id) -or $cue.tick -gt $holdTick -or $cueSeen.id -ne $cue.id -or
-        !$cueCommit -or $cueCommit.began -isnot [bool] -or !$cueCommit.began -or $cueCommit.snapshot.bodyId -ne $body -or
         $cueSeen.tick -ne $cue.tick -or $cuePub.sequence -le $cue.sequence -or $cuePub.sequence -gt $held.Publication.sequence -or
         !(Test-LiveNativePositiveInteger $cueSeen.line) -or !$receiptTick -or $receiptTick.epoch -ne $old.epoch -or
         $cueSeen.deliveredThrough -lt $cue.tick -or $receiptTick.line -ge $cueSeen.line -or
@@ -402,7 +418,8 @@ function ConvertTo-LiveRejoinObservation {
         SourceRefs=@{
             Lifecycle=$Origins.SourceRefs
             Hold=@{ Commit=$held.Commit.sequence; Publication=$held.Publication.sequence; RecipientLine=$held.Client.line }
-            Cue=@{ Commit=$cue.sequence; ContactCommit=$cueCommit.sequence; Publication=$cuePub.sequence; RecipientLine=$cueSeen.line }
+            Cue=@{ Commit=$cue.sequence; ContactCommit=$origin.ContactCommit; Acknowledgement=$origin.Acknowledgement
+                Publication=$cuePub.sequence; RecipientLine=$cueSeen.line }
             OriginalTake=@{ InputLine=$oldTake.Offer.line; Collection=$oldTake.Collection.sequence; CollectOrdinal=$oldTake.Collection.collectOrdinal; Effect=$oldTake.Effect.sequence; Commit=$oldTake.Commit.sequence }
             ReplacementTake=@{ InputLine=$take.Offer.line; Collection=$take.Collection.sequence; CollectOrdinal=$take.Collection.collectOrdinal; Effect=$take.Effect.sequence; Commit=$take.Commit.sequence }
             ReplacementMotion=@{ InputLine=$motion.Offer.line; Collection=$motion.Collection.sequence; CollectOrdinal=$motion.Collection.collectOrdinal; Effect=$motion.Effect.sequence; Commit=$motion.Commit.sequence }

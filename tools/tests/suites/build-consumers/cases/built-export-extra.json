@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "built-export-extra",
+  "reject": [
+    "memory",
+    "wreck_buffer",
+    "wreck_exchange",
+    "wreck_load"
+  ],
+  "profile": "direct",
+  "accept": [
+    "direct",
+    "dotnet"
+  ]
+}

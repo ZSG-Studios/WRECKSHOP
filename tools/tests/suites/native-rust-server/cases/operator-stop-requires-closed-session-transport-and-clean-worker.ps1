@@ -1,0 +1,1 @@
+Select-NativeRustTest 'server::sessions::stop::tests::operator_stop_requires_closed_session_transport_and_clean_worker' 'game/server/sessions/cases/stop/operator_stop_requires_closed_session_transport_and_clean_worker.rs' 'ServerSessionUnitTests'

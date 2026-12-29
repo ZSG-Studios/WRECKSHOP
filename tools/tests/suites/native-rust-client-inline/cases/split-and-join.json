@@ -1,0 +1,7 @@
+{
+  "id": "split-and-join",
+  "filter": "runtime::bindings::live::tests::split_and_join",
+  "source": "game/runtime/bindings/live/tests.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

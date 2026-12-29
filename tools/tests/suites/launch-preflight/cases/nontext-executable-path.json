@@ -1,0 +1,17 @@
+{
+  "id": "nontext-executable-path",
+  "input": {
+    "Rows": [
+      {
+        "Name": "cargo.exe",
+        "ProcessId": 900002,
+        "ExecutablePath": 1234,
+        "CommandLine": "COMMAND-PRIVATE"
+      }
+    ],
+    "InventoryComplete": true,
+    "CurrentProcessId": 900001,
+    "ProjectRoot": "PROJECT-PRIVATE"
+  },
+  "expected": "inventory-error"
+}

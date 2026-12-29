@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "id": "program-library-api-set",
+  "family": "image",
+  "library": "api-ms-win-wreck-l1-1-0.dll",
+  "expected": [
+    "api-ms-win-wreck-l1-1-0.dll:unknown"
+  ]
+}

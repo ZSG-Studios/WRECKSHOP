@@ -1,0 +1,7 @@
+{
+  "id": "folder-and-embedded-movement-definitions-agree",
+  "filter": "runtime::addon_host::tests::folder_and_embedded_movement_definitions_agree",
+  "source": "game/runtime/addon-host/tests.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

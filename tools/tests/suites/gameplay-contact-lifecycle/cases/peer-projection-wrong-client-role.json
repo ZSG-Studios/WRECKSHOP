@@ -1,0 +1,14 @@
+{
+  "id": "peer-projection-wrong-client-role",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/peer-projection-wrong-client-role.ps1",
+  "phase": "early",
+  "mode": "peer",
+  "refuse": "capture header differs",
+  "changes": [
+    {
+      "path": "Clients.A.Header.role",
+      "op": "set",
+      "value": "authority"
+    }
+  ]
+}

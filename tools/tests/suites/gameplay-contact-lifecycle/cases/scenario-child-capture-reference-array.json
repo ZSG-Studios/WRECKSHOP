@@ -1,0 +1,12 @@
+{
+  "id": "scenario-child-capture-reference-array",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-child-capture-reference-array.ps1",
+  "mode": "scenario",
+  "refuse": "original A:1 capture association",
+  "changes": [
+    {
+      "path": "Closure.Lifetime.Children.A:1.CaptureRef",
+      "op": "wrap"
+    }
+  ]
+}

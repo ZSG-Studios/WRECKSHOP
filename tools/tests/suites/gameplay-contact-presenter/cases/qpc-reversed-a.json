@@ -1,0 +1,23 @@
+{
+  "id": "qpc-reversed-a",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/qpc-reversed-a.ps1",
+  "mode": "qpc",
+  "refuse": "Unavailable strict baseline-before-offer QPC separation.",
+  "changes": [
+    {
+      "path": "Evidence.QpcOrder.A.Baseline.Raw",
+      "op": "set",
+      "value": 105
+    },
+    {
+      "path": "Evidence.QpcOrder.A.Baseline.Lower",
+      "op": "set",
+      "value": 104
+    },
+    {
+      "path": "Evidence.QpcOrder.A.Baseline.Upper",
+      "op": "set",
+      "value": 106
+    }
+  ]
+}

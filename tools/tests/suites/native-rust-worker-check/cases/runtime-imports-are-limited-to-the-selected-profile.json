@@ -1,0 +1,7 @@
+{
+  "id": "runtime-imports-are-limited-to-the-selected-profile",
+  "filter": "check::tests::runtime_imports_are_limited_to_the_selected_profile",
+  "source": "game/runtime/addon-worker/src/check.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

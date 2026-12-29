@@ -1,0 +1,15 @@
+{
+  "id": "zero-late-b-admission",
+  "source": "tools/tests/suites/gameplay-trial-baselines/cases/zero-late-b-admission.ps1",
+  "family": "baselines",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "late-b-admission",
+  "expected": "B admission tick",
+  "edits": [
+    {
+      "field": "B.admission.tick",
+      "to": 996
+    }
+  ]
+}

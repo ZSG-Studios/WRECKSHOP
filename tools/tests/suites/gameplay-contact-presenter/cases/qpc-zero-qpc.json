@@ -1,0 +1,23 @@
+{
+  "id": "qpc-zero-qpc",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/qpc-zero-qpc.ps1",
+  "mode": "qpc",
+  "refuse": "Unavailable valid signed QPC interval.",
+  "changes": [
+    {
+      "path": "Evidence.QpcOrder.A.Baseline.Raw",
+      "op": "set",
+      "value": 0
+    },
+    {
+      "path": "Evidence.QpcOrder.A.Baseline.Lower",
+      "op": "set",
+      "value": -1
+    },
+    {
+      "path": "Evidence.QpcOrder.A.Baseline.Upper",
+      "op": "set",
+      "value": 1
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "real-folder-planted",
+  "folder": "Q:\\checkout",
+  "bad": [
+    "Q:\\checkout",
+    "q:/CHECKOUT",
+    "Q:\\\\checkout"
+  ],
+  "clean": [
+    "Q:\\other"
+  ],
+  "real": true
+}

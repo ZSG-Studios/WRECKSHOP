@@ -1,0 +1,12 @@
+{
+  "id": "qpc-missing-handoff",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/qpc-missing-handoff.ps1",
+  "mode": "qpc",
+  "refuse": "Unavailable original A first offer and passive B.",
+  "changes": [
+    {
+      "path": "Evidence.QpcOrder.A.FirstOffer.WriterReturned",
+      "op": "erase"
+    }
+  ]
+}

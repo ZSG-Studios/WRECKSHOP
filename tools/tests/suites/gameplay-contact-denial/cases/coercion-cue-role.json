@@ -1,0 +1,13 @@
+{
+  "id": "coercion-cue-role",
+  "source": "tools/tests/suites/gameplay-contact-denial/cases/coercion-cue-role.ps1",
+  "mode": "witness",
+  "refuse": "Restored cue mismatch at Host",
+  "changes": [
+    {
+      "path": "Cues.1.Role",
+      "op": "set",
+      "value": true
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "id": "setup-and-unavailable-motion-remain-distinct",
+  "filter": "shared::trial::gameplay_input::tests::setup_and_unavailable_motion_remain_distinct",
+  "source": "game/shared/trial/cases/gameplay_input/setup_and_unavailable_motion_remain_distinct.rs"
+}

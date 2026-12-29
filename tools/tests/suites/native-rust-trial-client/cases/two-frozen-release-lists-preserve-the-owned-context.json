@@ -1,0 +1,5 @@
+{
+  "id": "two-frozen-release-lists-preserve-the-owned-context",
+  "filter": "shared::trial::local_fixture::tests::two_frozen_release_lists_preserve_the_owned_context",
+  "source": "game/shared/trial/cases/local_fixture/two_frozen_release_lists_preserve_the_owned_context.rs"
+}

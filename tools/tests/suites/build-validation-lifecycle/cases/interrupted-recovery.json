@@ -1,0 +1,5 @@
+{
+  "schema": 1,
+  "id": "interrupted-recovery",
+  "expect": "Recover stale registration and interrupted publication. Saved plans require explicit approval. Partial cleanup resumes only with matching caller, plan and pending digests."
+}

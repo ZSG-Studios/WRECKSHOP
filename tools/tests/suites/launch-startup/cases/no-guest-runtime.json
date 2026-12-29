@@ -1,0 +1,5 @@
+{
+  "id": "no-guest-runtime",
+  "kind": "dependencies",
+  "required": "wreckshop"
+}

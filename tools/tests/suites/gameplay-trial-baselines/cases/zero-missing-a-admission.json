@@ -1,0 +1,15 @@
+{
+  "id": "zero-missing-a-admission",
+  "source": "tools/tests/suites/gameplay-trial-baselines/cases/zero-missing-a-admission.ps1",
+  "family": "baselines",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "missing-a-admission",
+  "expected": "A missing or duplicate admission",
+  "edits": [
+    {
+      "field": "A.admission.kind",
+      "to": "none"
+    }
+  ]
+}

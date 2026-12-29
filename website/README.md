@@ -7,19 +7,28 @@ The site has no dependency on archived projects or their generated pages.
 
 ## Build on Windows x64
 
-Use PowerShell 7.2+ from the checkout root. The [portable launcher](../tools/xmake.ps1)
-provisions Xmake from the [pinned tool catalog](../tools/windows/packages.psd1)
-and invokes `xmake ws` with project-local configuration and cache paths.
-Run setup once to provision the pinned Node toolchain.
+Use the [workspace bootstrap](../markdowns/skills/tooling.md#bootstrap-and-transition).
+The site needs the pinned Node toolchain and cached locked npm inputs
+for offline builds. Stage verified tool archives and the locked Cargo
+cache for the [native build helper](../tools/pipeline/domains/build/lifecycle_bridge.lua).
+Cargo cache preparation does not populate npm. Keep the old Windows
+script for rollback only.
 
-```powershell
-.\tools\xmake.ps1 setup
-.\tools\xmake.ps1 website
-.\tools\xmake.ps1 --offline website
+```text
+xmake ws --offline setup
+xmake ws --offline doctor
+xmake ws --offline website
 ```
 
-The first site build installs locked packages into an isolated run folder
-with npm scripts disabled. Later offline runs use the local package cache.
+For a registered check with prepared tools and cached packages, use
+`xmake ws --offline test-suite build-website`. The [site checker](../tools/pipeline/domains/build/website.lua)
+uses a fresh distribution for the homepage, Rust guide and search index.
+The missing-lock case must independently show a refusal.
+
+Each site build must install locked packages into an isolated run folder
+with npm scripts disabled. The build provider defaults to offline operation.
+Check cache availability before building. A missing package blocks that
+attempt. Keep any online cache preparation separately authorized.
 Find the generated site in `.data/testing/website/build/<run>/dist/` and
 the corresponding logs and validation receipt under the same subject.
 The build checks the homepage, guide and search files. No deployment is
@@ -27,9 +36,8 @@ configured. A sitemap needs a confirmed public URL.
 
 ## Tooling plan
 
-Use [Xmake](../xmake.lua) as the common entry point. Run
-`.\tools\xmake.ps1 --help` for tasks and flags. The existing PowerShell launcher handles Windows
-setup, build records and retention. Cargo owns Rust dependencies and
+Use the [root task](../xmake.lua) and the shared build domain for setup,
+build records and retention. Cargo owns Rust dependencies and
 incremental compilation. Keep language-specific compilers in the tool
 catalog. Plan native library management through Xmake for dependencies
 outside Cargo. Verify each platform separately before claiming support or

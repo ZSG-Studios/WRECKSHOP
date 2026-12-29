@@ -1,0 +1,18 @@
+{
+  "id": "qpc-offer-on-cue-line",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/qpc-offer-on-cue-line.ps1",
+  "mode": "qpc",
+  "refuse": "Unavailable matching original physical A offer.",
+  "changes": [
+    {
+      "path": "Evidence.QpcOrder.A.FirstOffer.Line",
+      "op": "set",
+      "value": 511
+    },
+    {
+      "path": "Evidence.OriginalLines.A.FirstOffer.Line",
+      "op": "set",
+      "value": 511
+    }
+  ]
+}

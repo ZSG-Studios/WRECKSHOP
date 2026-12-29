@@ -1,0 +1,7 @@
+{
+  "id": "frozen-plan-and-wake-schedule",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/frozen-plan-and-wake-schedule.ps1",
+  "phase": "materialize",
+  "change": [],
+  "expect": "pass"
+}

@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "id": "program-unusable-library",
+  "family": "image",
+  "library": "steam_api64.dll",
+  "corrupt": [
+    "",
+    "MZ",
+    "This is a text file and no library."
+  ],
+  "cut": 512,
+  "machine": 332,
+  "expected": [
+    [],
+    [
+      "steam_api64.dll:damaged",
+      "steam_api64.dll:different"
+    ],
+    [
+      "steam_api64.dll:machine-mismatch",
+      "steam_api64.dll:different"
+    ]
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "id": "zero-reject-missing-launch-descriptor",
+  "source": "tools/tests/suites/gameplay-trial-sources/cases/zero-reject-missing-launch-descriptor.ps1",
+  "family": "sources",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "reject-missing-launch-descriptor",
+  "expected": "zero missing closed Launch file or independent SHA256"
+}

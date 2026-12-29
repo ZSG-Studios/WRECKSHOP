@@ -1,0 +1,6 @@
+{
+  "id": "incompatible-client-exact-staged-run-and-mode-are-required",
+  "role": "incompatible-client",
+  "test": "runtime::launch::gameplay_entry::files::tests::exact_staged_run_and_mode_are_required",
+  "source": "game/runtime/launch/gameplay_files.rs"
+}

@@ -1,0 +1,14 @@
+{
+  "id": "wrong-body",
+  "source": "tools/tests/suites/gameplay-compare/cases/wrong-body.ps1",
+  "change": [
+    "set",
+    "b-entry",
+    "B",
+    "bodyId",
+    "other-body"
+  ],
+  "expect": "b-entry/B:1 body identity mismatch",
+  "authority": 25,
+  "recipients": 44
+}

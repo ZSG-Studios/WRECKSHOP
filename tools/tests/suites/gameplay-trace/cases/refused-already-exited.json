@@ -1,0 +1,11 @@
+{
+  "id": "refused-already-exited",
+  "source": "tools/tests/suites/gameplay-trace/cases/refused-already-exited.ps1",
+  "reader": "worker",
+  "interrupted": true,
+  "change": [
+    "refusal",
+    "alreadyExited"
+  ],
+  "expect": "does not confirm the selected owned exchange"
+}

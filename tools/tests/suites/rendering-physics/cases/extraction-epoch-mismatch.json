@@ -1,0 +1,10 @@
+{
+  "id": "extraction-epoch-mismatch",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "extraction-epoch-mismatch",
+  "label": "PASS AD36 mismatched extraction epoch",
+  "refusal": "render-extraction association",
+  "fixture": "window",
+  "intervalNs": 16666667,
+  "tick": 59
+}

@@ -1,0 +1,13 @@
+{
+  "id": "peer-projection-wrapped-early-peer-capture-ref",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/peer-projection-wrapped-early-peer-capture-ref.ps1",
+  "phase": "closed",
+  "mode": "peer",
+  "refuse": "Closed Connected pair",
+  "changes": [
+    {
+      "path": "early.OriginalPeer.CaptureRef",
+      "op": "wrap"
+    }
+  ]
+}

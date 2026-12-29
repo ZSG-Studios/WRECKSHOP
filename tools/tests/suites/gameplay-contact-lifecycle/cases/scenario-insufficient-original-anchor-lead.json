@@ -1,0 +1,13 @@
+{
+  "id": "scenario-insufficient-original-anchor-lead",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-insufficient-original-anchor-lead.ps1",
+  "mode": "scenario",
+  "refuse": "300-tick",
+  "changes": [
+    {
+      "path": "Anchor.ObservedTick",
+      "op": "set",
+      "value": 701
+    }
+  ]
+}

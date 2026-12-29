@@ -1,0 +1,6 @@
+{
+  "id": "escaping-case-id",
+  "check": "manifest",
+  "field": "first.id",
+  "value": "../first"
+}

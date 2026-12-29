@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "id": "compile-recorded",
+  "family": "tools",
+  "action": "intact",
+  "commands": [
+    [
+      "build"
+    ],
+    [
+      "test",
+      "--locked"
+    ],
+    [
+      "run",
+      "--locked",
+      "-p",
+      "wreckshop"
+    ],
+    [
+      "rustc",
+      "-p",
+      "wreckshop"
+    ],
+    [
+      "-v",
+      "build"
+    ],
+    [
+      "metadata"
+    ],
+    [
+      "tree"
+    ]
+  ],
+  "expected": []
+}

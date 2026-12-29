@@ -1,0 +1,13 @@
+{
+  "id": "cue-wrong-tick",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/cue-wrong-tick.ps1",
+  "mode": "cue",
+  "refuse": "Wrong delivery",
+  "changes": [
+    {
+      "path": "Clients.B.Rows.3.tick",
+      "op": "set",
+      "value": 1104
+    }
+  ]
+}

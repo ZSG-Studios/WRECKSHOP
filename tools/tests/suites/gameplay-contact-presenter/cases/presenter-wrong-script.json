@@ -1,0 +1,12 @@
+{
+  "id": "presenter-wrong-script",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/presenter-wrong-script.ps1",
+  "mode": "presenter",
+  "refuse": "Unavailable original A first offer and passive B.",
+  "changes": [
+    {
+      "path": "A.receipt.binding.script_sha256",
+      "op": "flip"
+    }
+  ]
+}

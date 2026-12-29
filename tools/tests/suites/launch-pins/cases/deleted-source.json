@@ -1,0 +1,6 @@
+{
+    "id": "deleted-source",
+    "status": " D game/a.rs",
+    "terminated": true,
+    "refuse": "Missing, conflicted or unsupported"
+}

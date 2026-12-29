@@ -1,0 +1,7 @@
+{
+  "id": "wrapped-result",
+  "check": "verdict",
+  "selector": "alpha",
+  "field": "verdict",
+  "mutation": "wrap"
+}

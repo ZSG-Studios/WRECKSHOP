@@ -1,0 +1,13 @@
+{
+  "id": "scenario-scope-missing-the-retained-original-b-capture",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-scope-missing-the-retained-original-b-capture.ps1",
+  "mode": "scenario",
+  "refuse": "original B:1 capture association",
+  "changes": [
+    {
+      "path": "Closure.SharedScope.Captures.B:1",
+      "op": "set",
+      "value": "B-replacement"
+    }
+  ]
+}

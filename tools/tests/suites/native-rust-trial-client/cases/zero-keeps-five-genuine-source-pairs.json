@@ -1,0 +1,5 @@
+{
+  "id": "zero-keeps-five-genuine-source-pairs",
+  "filter": "shared::trial::trial_ledger::tests::zero_keeps_five_genuine_source_pairs",
+  "source": "game/shared/trial/cases/trial_ledger/zero_keeps_five_genuine_source_pairs.rs"
+}

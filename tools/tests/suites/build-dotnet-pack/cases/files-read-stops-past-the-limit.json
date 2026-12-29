@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "id": "files-read-stops-past-the-limit",
+  "native": "files::tests::read_stops_past_the_limit",
+  "source": "tools/addons/dotnet/pack/src/tests/files/read_stops_past_the_limit.rs"
+}

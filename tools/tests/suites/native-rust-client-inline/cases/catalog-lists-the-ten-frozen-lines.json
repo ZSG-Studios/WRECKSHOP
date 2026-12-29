@@ -1,0 +1,7 @@
+{
+  "id": "catalog-lists-the-ten-frozen-lines",
+  "filter": "runtime::addon_host::tests::catalog_lists_the_ten_frozen_lines",
+  "source": "game/runtime/addon-host/tests.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

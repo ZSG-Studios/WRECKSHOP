@@ -1,0 +1,10 @@
+{
+  "id": "missing-script",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/missing-script.ps1",
+  "phase": "materialize",
+  "change": [
+    "remove",
+    "receipt.Scripts.B:2"
+  ],
+  "expect": "script membership"
+}

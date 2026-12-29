@@ -1,0 +1,13 @@
+{
+  "id": "slot-projection-missing-independent-closed-b-sequence",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/slot-projection-missing-independent-closed-b-sequence.ps1",
+  "phase": "closed",
+  "mode": "slot",
+  "refuse": "slot witness occurrence differs for B:1",
+  "changes": [
+    {
+      "path": "Registration.B.SlotSequence",
+      "op": "erase"
+    }
+  ]
+}

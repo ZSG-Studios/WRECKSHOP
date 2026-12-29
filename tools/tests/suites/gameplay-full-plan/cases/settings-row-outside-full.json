@@ -1,0 +1,10 @@
+{
+  "id": "settings-row-outside-full",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/settings-row-outside-full.ps1",
+  "phase": "settings",
+  "change": [
+    "remove",
+    "opened"
+  ],
+  "expect": "outside independently reviewed Full"
+}

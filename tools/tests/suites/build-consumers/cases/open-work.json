@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "open-work",
+  "checks": [
+    "artifacts-current",
+    "exports-built",
+    "no-build-paths",
+    "startup-catalog",
+    "startup-worker",
+    "adapter-bytes",
+    "validator-refuses"
+  ],
+  "rewrites": [
+    "tools/addons/dotnet/pack.mjs",
+    "tools/addons/dotnet/validate.mjs",
+    "tools/addons/dotnet/build.ps1 Build-ManagedPayload"
+  ]
+}

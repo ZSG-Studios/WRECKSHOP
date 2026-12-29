@@ -1,0 +1,5 @@
+{
+  "id": "physics-and-network-plugins-update-without-a-window-or-connection",
+  "filter": "tests::physics_and_network_plugins_update_without_a_window_or_connection",
+  "source": "game/cases/main/physics_and_network_plugins_update_without_a_window_or_connection.rs"
+}

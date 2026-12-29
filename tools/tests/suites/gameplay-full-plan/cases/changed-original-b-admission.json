@@ -1,0 +1,11 @@
+{
+  "id": "changed-original-b-admission",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/changed-original-b-admission.ps1",
+  "phase": "settings",
+  "change": [
+    "set",
+    "journal.Rows.1.admissionSequence",
+    5
+  ],
+  "expect": "independently reviewed verdict"
+}

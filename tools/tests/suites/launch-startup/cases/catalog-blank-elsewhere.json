@@ -1,0 +1,9 @@
+{
+  "id": "catalog-blank-elsewhere",
+  "kind": "catalog",
+  "item": "blank",
+  "cwd": "empty",
+  "refuse": [
+    "missing folder experiences"
+  ]
+}

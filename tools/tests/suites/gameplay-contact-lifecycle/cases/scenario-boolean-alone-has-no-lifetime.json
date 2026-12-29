@@ -1,0 +1,17 @@
+{
+  "id": "scenario-boolean-alone-has-no-lifetime",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-boolean-alone-has-no-lifetime.ps1",
+  "mode": "scenario",
+  "refuse": "closed launcher lifetime",
+  "changes": [
+    {
+      "path": "Closure.Lifetime",
+      "op": "erase"
+    },
+    {
+      "path": "Closure.Inputs.Evidence.QpcOrder.Domain.VerifiedSameBoot",
+      "op": "set",
+      "value": true
+    }
+  ]
+}

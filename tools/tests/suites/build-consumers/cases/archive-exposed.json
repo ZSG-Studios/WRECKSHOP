@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "id": "archive-exposed",
+  "changes": [
+    [
+      "replace",
+      ".gitignore",
+      "/old/",
+      "/older/"
+    ],
+    [
+      "put",
+      "old/notes.txt",
+      "x"
+    ],
+    [
+      "set",
+      "/Kept/Comparisons",
+      [
+        "game/compare/"
+      ]
+    ]
+  ],
+  "expect": [
+    "ignore:old",
+    "tracked:old/notes.txt",
+    "kept:game/compare/"
+  ]
+}

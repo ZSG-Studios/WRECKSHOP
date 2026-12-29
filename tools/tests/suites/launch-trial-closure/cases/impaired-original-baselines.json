@@ -1,0 +1,15 @@
+{
+  "id": "impaired-original-baselines",
+  "kind": "baseline",
+  "mode": "GameplayImpaired",
+  "expect": {
+    "A": {
+      "process": 9,
+      "line": 2
+    },
+    "B": {
+      "process": 10,
+      "tick": 105
+    }
+  }
+}

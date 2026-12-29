@@ -1,0 +1,26 @@
+{
+  "id": "impairment-row-order",
+  "siblings": [
+    {
+      "name": "gameplay-impairment",
+      "rows": [
+        {"id":"identity"},
+        {"id":"delay"},
+        {"id":"loss"},
+        {"id":"jitter"},
+        {"id":"duplicate"},
+        {"id":"reorder"},
+        {"id":"combined"},
+        {"id":"all-lost"},
+        {"id":"repeat-and-loss-ledger"},
+        {"id":"consumer-delivery"},
+        {"id":"empty"},
+        {"id":"duplicate-input-id"},
+        {"id":"invalid-input-id"},
+        {"id":"invalid-seed"},
+        {"id":"invalid-threshold"},
+        {"id":"negative-delay"}
+      ]
+    }
+  ]
+}

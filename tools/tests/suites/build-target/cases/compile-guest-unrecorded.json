@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "compile-guest-unrecorded",
+  "family": "tools",
+  "action": "guest",
+  "commands": [
+    [
+      "guest"
+    ]
+  ],
+  "expected": [
+    "unrecorded"
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "id": "fault-13-heavy-passed",
+  "changes": [
+    [
+      "remove",
+      "/Heavy/0/Result"
+    ],
+    [
+      "remove",
+      "/Heavy/1/Result"
+    ],
+    [
+      "remove",
+      "/Heavy/2/Result"
+    ],
+    [
+      "remove",
+      "/Heavy/3/Result"
+    ],
+    [
+      "remove",
+      "/Heavy/4/Result"
+    ],
+    [
+      "remove",
+      "/Heavy/5/Result"
+    ],
+    [
+      "remove",
+      "/Heavy/6/Result"
+    ]
+  ],
+  "expect": [
+    "no-result:artifacts-current",
+    "no-result:exports-built",
+    "no-result:no-build-paths",
+    "no-result:startup-catalog",
+    "no-result:startup-worker",
+    "no-result:adapter-bytes",
+    "no-result:validator-refuses"
+  ]
+}

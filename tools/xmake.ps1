@@ -16,11 +16,18 @@ function Get-ValidationAllocationRequest([string[]] $Arguments) {
     if (!$label.Success -or $label.Groups[1].Length -gt 24 -or !$phase.Success) {
         throw 'Use only --init-slot=<label> --phase=<phase>, in that order.'
     }
+    # A slot named admission takes the ledger lock twice. Lifecycle is the ledger directory.
+    if ($label.Groups[1].Value -cin 'admission','lifecycle') {
+        throw 'Reserved validation slot label. Choose a label other than admission or lifecycle.'
+    }
     if ($null -ne [Environment]::GetEnvironmentVariable('WRECKSHOP_VALIDATION_SLOT','Process')) {
         throw 'Allocate without an active validation slot.'
     }
     return [pscustomobject]@{Label=$label.Groups[1].Value;Phase=$phase.Groups[1].Value}
 }
+# workspace.ps1 restricts module lookup for the full operation, including recovery.
+$previousModules = [Environment]::GetEnvironmentVariable('PSModulePath','Process')
+try {
 if ($taskArgs | Where-Object { $_ -cmatch '\A--(?:recover-slot|scope-sha256)' }) {
     if ($taskArgs.Count -ne 2 -or $taskArgs[0] -cnotmatch '\A--recover-slot=([a-z][a-z0-9-]{0,23})\z') {
         throw 'Use --recover-slot=<label> --scope-sha256=<digest>'
@@ -44,27 +51,22 @@ if ($lastCount) {
 }
 $allocation = Get-ValidationAllocationRequest $taskArgs
 if ($allocation) {
-    $previousModules = [Environment]::GetEnvironmentVariable('PSModulePath','Process')
+    . "$PSScriptRoot/workspace.ps1"
+    Assert-ValidationMain
+    $slotParent = Join-Path $defaultData 'tmp'
+    Assert-ValidationDirectory $slotParent -AllowMissing
+    [void][IO.Directory]::CreateDirectory($slotParent)
+    Assert-ValidationDirectory $slotParent
+    if (Test-Path -LiteralPath (Join-Path $slotParent "validation-$($allocation.Label)")) { throw 'Validation slot already exists' }
+    if ($env:WRECKSHOP_VALIDATION_PEAK_BYTES -cnotmatch '\A[1-9][0-9]*\z' -or
+        $env:WRECKSHOP_VALIDATION_FLOOR_BYTES -cnotmatch '\A[0-9]+\z') { throw 'Set explicit slot peak and floor bytes' }
+    . "$PSScriptRoot/windows/validation-lifecycle.ps1"
+    $ledger = Get-SlotLifecycleRoot $root
+    $allocationLock = Open-SlotLock (Join-Path $ledger "$($allocation.Label).lock")
     try {
-        . "$PSScriptRoot/workspace.ps1"
-        Assert-ValidationMain
-        $slotParent = Join-Path $defaultData 'tmp'
-        Assert-ValidationDirectory $slotParent -AllowMissing
-        [void][IO.Directory]::CreateDirectory($slotParent)
-        Assert-ValidationDirectory $slotParent
-        if (Test-Path -LiteralPath (Join-Path $slotParent "validation-$($allocation.Label)")) { throw 'Validation slot already exists' }
-        if ($env:WRECKSHOP_VALIDATION_PEAK_BYTES -cnotmatch '\A[1-9][0-9]*\z' -or
-            $env:WRECKSHOP_VALIDATION_FLOOR_BYTES -cnotmatch '\A[0-9]+\z') { throw 'Set explicit slot peak and floor bytes' }
-        . "$PSScriptRoot/windows/validation-lifecycle.ps1"
-        $ledger = Get-SlotLifecycleRoot $root
-        $allocationLock = Open-SlotLock (Join-Path $ledger "$($allocation.Label).lock")
-        try {
-            Register-SlotLifecycle $root $allocation.Label $env:WRECKSHOP_VALIDATION_JOB ([long]$env:WRECKSHOP_VALIDATION_PEAK_BYTES) ([long]$env:WRECKSHOP_VALIDATION_FLOOR_BYTES) $allocation.Phase $env:WRECKSHOP_VALIDATION_SCOPE_SHA256
-            New-ValidationSlot $allocation.Label $allocation.Phase
-        } finally { $allocationLock.Dispose() }
-    } finally {
-        [Environment]::SetEnvironmentVariable('PSModulePath',($previousModules ?? [NullString]::Value),'Process')
-    }
+        Register-SlotLifecycle $root $allocation.Label $env:WRECKSHOP_VALIDATION_JOB ([long]$env:WRECKSHOP_VALIDATION_PEAK_BYTES) ([long]$env:WRECKSHOP_VALIDATION_FLOOR_BYTES) $allocation.Phase $env:WRECKSHOP_VALIDATION_SCOPE_SHA256
+        New-ValidationSlot $allocation.Label $allocation.Phase
+    } finally { $allocationLock.Dispose() }
     return
 }
 $Offline = $taskArgs -contains '--offline'
@@ -86,11 +88,15 @@ $runXmake = {
         $xmake = Join-Path $paths.xmake $toolPackages.xmake.Probe
         # Without -P, Xmake takes the outermost xmake.lua above the folder, so a nested checkout would run the outer one.
         $project = "$(& $xmake l -P $root -c 'print(os.projectdir())')".Trim()
-        if ($LASTEXITCODE -or !$project -or [IO.Path]::GetFullPath($project) -ne $root) {
+        # An invoking script can shadow the engine-maintained native status.
+        $probeExit = $global:LASTEXITCODE
+        if ($probeExit -isnot [int] -or $probeExit -ne 0 -or !$project -or [IO.Path]::GetFullPath($project) -ne $root) {
             throw "Xmake would use project folder '$project', not this checkout '$root'."
         }
         & $xmake ws -P $root @taskArgs
-        if ($LASTEXITCODE) { throw "Xmake task failed with exit code $LASTEXITCODE" }
+        $taskExit = $global:LASTEXITCODE
+        if ($taskExit -isnot [int]) { throw 'Xmake task returned no native exit code.' }
+        if ($taskExit -ne 0) { throw "Xmake task failed with exit code $taskExit" }
     } finally {
         $env:XMAKE_GLOBALDIR = $previousGlobal
         $env:XMAKE_CONFIGDIR = $previousConfig
@@ -110,4 +116,7 @@ if ($null -ne $validationSlot) {
     } -Last:([bool]$lastCount)
 } else {
     & $runXmake
+}
+} finally {
+    [Environment]::SetEnvironmentVariable('PSModulePath',($previousModules ?? [NullString]::Value),'Process')
 }

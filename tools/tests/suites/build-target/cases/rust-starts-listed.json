@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "rust-starts-listed",
+  "family": "source",
+  "extension": ".lua",
+  "roots": [
+    "tools",
+    "xmake.lua"
+  ]
+}

@@ -350,58 +350,11 @@ mod tests {
 
     const T: u64 = 1000;
 
-    #[test]
-    fn equal_gameplay_keys_hold_distinct_settlement_sources() {
-        let input = intent(Action::Move(1));
-        let mut source = SourceLedger::new();
-        let root = source.form_result(0, input, T).unwrap();
-        let first = source.begin(input, Some(root), AppendKind::Original);
-        let second = source.begin(input, Some(root), AppendKind::Retry);
-        let first_pair = first.pair();
-        let second_pair = second.pair();
-        assert!(first_pair.is_some() && second_pair.is_some());
-        assert_ne!(first_pair, second_pair);
-        let a = GameplayCall(Value::Unscheduled(LocalAction {
-            carrier: first,
-            context: context(),
-        }));
-        let b = GameplayCall(Value::Unscheduled(LocalAction {
-            carrier: second,
-            context: context(),
-        }));
-        assert_eq!(a.ordinary().input, b.ordinary().input);
-        let origin = b.into_settlement_origin();
-        let Some(GameplayCall(Value::Unscheduled(retained))) = origin.0 else {
-            panic!("actual moved call was not retained");
-        };
-        assert_eq!(retained.carrier.pair(), second_pair);
-        assert_ne!(retained.carrier.pair(), first_pair);
-    }
+    include!("cases/trial_application/equal_gameplay_keys_hold_distinct_settlement_sources.rs");
 
-    #[test]
-    fn already_determined_coalescing_is_preserved_as_coalescing() {
-        assert_eq!(
-            SettledOutcome::Coalesced.ledger_outcome(),
-            Outcome::Coalesced
-        );
-        assert_eq!(SettledOutcome::Selected.ledger_outcome(), Outcome::Selected);
-        assert_eq!(SettledOutcome::Refused.ledger_outcome(), Outcome::Refused);
-    }
+    include!("cases/trial_application/already_determined_coalescing_is_preserved_as_coalescing.rs");
 
-    #[test]
-    fn missing_settlement_origin_emits_no_fabricated_disposition() {
-        let mut host = SelectedHost::new(Leg::Zero, T).unwrap();
-        host.observe_settled(
-            SettlementOrigin::unavailable(),
-            Some(Stamp {
-                order: NonZeroU64::MIN,
-                tick: T + 12,
-            }),
-            SettledOutcome::Coalesced,
-            None,
-            &mut |_| panic!("missing source must not emit a disposition"),
-        );
-    }
+    include!("cases/trial_application/missing_settlement_origin_emits_no_fabricated_disposition.rs");
 
     fn intent(action: Action) -> InputIntent {
         InputIntent {
@@ -429,97 +382,9 @@ mod tests {
         }
     }
 
-    #[test]
-    fn setup_invokes_the_ordinary_callback_once_without_trial_observation() {
-        let mut app = SelectedHost::new(Leg::Zero, T).unwrap();
-        let mut received = None;
-        let setup = intent(Action::Take);
-        assert!(
-            app.accept(
-                GameplayInput::Setup(setup),
-                context(),
-                || panic!("setup has no motion arrival"),
-                &mut |_| panic!("setup has no trial fact"),
-                &mut |call, ledger, _| {
-                    assert!(ledger.is_none());
-                    assert!(received.replace(call).is_none());
-                },
-            )
-            .is_none()
-        );
-        let call = received.unwrap();
-        assert_eq!(call.ordinary().input, setup);
-        assert!(call.ordinary().reliable);
-        assert!(app.collect(&call, T, None, None).is_none());
-    }
+    include!("cases/trial_application/setup_invokes_the_ordinary_callback_once_without_trial_observation.rs");
 
-    #[test]
-    fn actual_retry_is_never_parked_as_an_authored_original() {
-        let mut app = SelectedHost::new(Leg::Impaired, T).unwrap();
-        let input = intent(Action::Move(1));
-        let mut ledger = SourceLedger::new();
-        let source = ledger.form_result(0, input, T).unwrap();
-        let original = ledger.begin(input, Some(source), AppendKind::Original);
-        let retry = ledger.begin(input, Some(source), AppendKind::Retry);
-        assert_ne!(
-            original.pair().unwrap().occurrence,
-            retry.pair().unwrap().occurrence
-        );
-        let expected = retry.pair();
-        let count = Cell::new(0);
-        assert!(
-            app.accept(
-                GameplayInput::Motion(AppendKind::Retry, retry),
-                context(),
-                arrival,
-                &mut |_| {},
-                &mut |call, ledger, _| {
-                    assert!(ledger.is_none());
-                    let Value::Immediate(raw) = &call.0 else {
-                        panic!("retry must use its ordinary route")
-                    };
-                    assert_eq!(raw.ordinary_value().carrier.pair(), expected);
-                    assert_eq!(call.ordinary().input, input);
-                    count.set(count.get() + 1);
-                },
-            )
-            .is_none()
-        );
-        assert_eq!(count.get(), 1);
-    }
+    include!("cases/trial_application/actual_retry_is_never_parked_as_an_authored_original.rs");
 
-    #[test]
-    fn independently_authored_motion_keeps_the_route_with_no_observation() {
-        let mut app = SelectedHost::new(Leg::Zero, T).unwrap();
-        let input = intent(Action::Move(1));
-        let mut call = None;
-        let mut invoke =
-            |next: GameplayCall, _: Option<&mut HostLedger>, _: &mut dyn FnMut(AuthorityFact)| {
-                assert!(call.replace(next).is_none());
-            };
-        let pending = app
-            .accept(
-                GameplayInput::Motion(
-                    AppendKind::Original,
-                    TrialCarrier::EvidenceUnavailable(input),
-                ),
-                context(),
-                arrival,
-                &mut |_| {},
-                &mut invoke,
-            )
-            .unwrap();
-        assert!(matches!(
-            app.source_slot(pending, T, || None, &mut |_| {}, &mut invoke),
-            SourceResultAtSlot::Retained
-        ));
-        app.release_due(T, || None, &mut |_| {}, &mut invoke);
-        let actual = call.unwrap();
-        assert_eq!(actual.ordinary().input, input);
-        assert!(matches!(
-            app.collect(&actual, T, None, None),
-            Some(AuthorityFact::GameplayTrialCollected(_))
-        ));
-        assert!(app.finish(T + 57, |_, _, _| {}).is_err());
-    }
+    include!("cases/trial_application/independently_authored_motion_keeps_the_route_with_no_observation.rs");
 }

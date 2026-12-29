@@ -1,0 +1,7 @@
+{
+  "id": "prefix-without-footer",
+  "kind": "authority",
+  "leg": "zero",
+  "change": "omit-footer",
+  "refuse": "footer unavailable"
+}

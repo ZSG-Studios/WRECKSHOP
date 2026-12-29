@@ -1,0 +1,13 @@
+{
+  "id": "peer-projection-cross-session",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/peer-projection-cross-session.ps1",
+  "phase": "early",
+  "mode": "peer",
+  "refuse": "capture association differs",
+  "changes": [
+    {
+      "path": "Clients.A.Header.sessionId",
+      "op": "increment"
+    }
+  ]
+}

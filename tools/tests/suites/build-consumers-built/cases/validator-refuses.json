@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "validator-refuses",
+  "bad_modules": [
+    "wrong-magic",
+    "truncated",
+    "framework-byte",
+    "export-renamed",
+    "memory-renamed",
+    "import-renamed",
+    "import-module"
+  ]
+}

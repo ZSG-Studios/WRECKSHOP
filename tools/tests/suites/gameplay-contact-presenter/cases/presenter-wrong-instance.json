@@ -1,0 +1,13 @@
+{
+  "id": "presenter-wrong-instance",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/presenter-wrong-instance.ps1",
+  "mode": "presenter",
+  "refuse": "Original presenter binding differs: B",
+  "changes": [
+    {
+      "path": "B.receipt.binding.windows_instance",
+      "op": "set",
+      "value": "u64:100"
+    }
+  ]
+}

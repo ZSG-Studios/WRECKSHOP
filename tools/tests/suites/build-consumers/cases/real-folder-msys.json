@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "id": "real-folder-msys",
+  "folder": "Q:\\checkout",
+  "flags": [
+    "",
+    "-I",
+    "-L"
+  ],
+  "bad": [
+    "/q/checkout/src",
+    "/Q/Checkout/src",
+    "/cygdrive/q/checkout/src",
+    "/mnt/q/checkout/src"
+  ],
+  "clean": [
+    "/r/checkout",
+    "faq/checkout",
+    "/cygdrive/q/other",
+    "-X/q/checkout",
+    "a-I/q/checkout"
+  ],
+  "msys": true
+}

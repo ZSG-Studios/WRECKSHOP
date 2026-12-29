@@ -1,0 +1,17 @@
+{
+  "id": "native-command",
+  "input": {
+    "Rows": [
+      {
+        "Name": "CARGO.EXE",
+        "ProcessId": 900002,
+        "ExecutablePath": "OUTSIDE-PRIVATE",
+        "CommandLine": "COMMAND-PRIVATE project-private"
+      }
+    ],
+    "InventoryComplete": true,
+    "CurrentProcessId": 900001,
+    "ProjectRoot": "PROJECT-PRIVATE"
+  },
+  "expected": "conflict"
+}

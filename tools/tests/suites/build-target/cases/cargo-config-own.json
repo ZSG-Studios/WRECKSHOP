@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "id": "cargo-config-own",
+  "family": "cargo",
+  "action": "own",
+  "expected": [
+    "main/.data/tmp/tree/.cargo/config"
+  ]
+}

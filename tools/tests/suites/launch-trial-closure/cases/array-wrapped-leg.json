@@ -1,0 +1,7 @@
+{
+  "id": "array-wrapped-leg",
+  "kind": "descriptor",
+  "leg": "zero",
+  "change": "wrap-leg",
+  "refuse": "exactly one reviewed selected leg"
+}

@@ -1,0 +1,179 @@
+{
+  "schema": 1,
+  "name": "gameplay-contact-encounter",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "restored-three-row-projection",
+      "file": "cases/restored-three-row-projection.json"
+    },
+    {
+      "id": "cue-missing",
+      "file": "cases/cue-missing.json"
+    },
+    {
+      "id": "cue-duplicate",
+      "file": "cases/cue-duplicate.json"
+    },
+    {
+      "id": "cue-late",
+      "file": "cases/cue-late.json"
+    },
+    {
+      "id": "cue-early",
+      "file": "cases/cue-early.json"
+    },
+    {
+      "id": "cue-wrong-id",
+      "file": "cases/cue-wrong-id.json"
+    },
+    {
+      "id": "cue-wrong-tick",
+      "file": "cases/cue-wrong-tick.json"
+    },
+    {
+      "id": "cue-old-begin",
+      "file": "cases/cue-old-begin.json"
+    },
+    {
+      "id": "cue-wrong-body",
+      "file": "cases/cue-wrong-body.json"
+    },
+    {
+      "id": "cue-wrong-ref",
+      "file": "cases/cue-wrong-ref.json"
+    },
+    {
+      "id": "cue-replacement",
+      "file": "cases/cue-replacement.json"
+    },
+    {
+      "id": "cue-foreign",
+      "file": "cases/cue-foreign.json"
+    },
+    {
+      "id": "cue-alias",
+      "file": "cases/cue-alias.json"
+    },
+    {
+      "id": "cue-epoch",
+      "file": "cases/cue-epoch.json"
+    },
+    {
+      "id": "cue-wrong-publication",
+      "file": "cases/cue-wrong-publication.json"
+    },
+    {
+      "id": "cue-missing-publication",
+      "file": "cases/cue-missing-publication.json"
+    },
+    {
+      "id": "cue-duplicate-host",
+      "file": "cases/cue-duplicate-host.json"
+    },
+    {
+      "id": "cue-unlinked",
+      "file": "cases/cue-unlinked.json"
+    },
+    {
+      "id": "cue-string-id",
+      "file": "cases/cue-string-id.json"
+    },
+    {
+      "id": "physical-contact-to-cue-publications",
+      "file": "cases/physical-contact-to-cue-publications.json"
+    },
+    {
+      "id": "composed-original-contact-encounter",
+      "file": "cases/composed-original-contact-encounter.json"
+    },
+    {
+      "id": "composed-no-external-evidence",
+      "file": "cases/composed-no-external-evidence.json"
+    },
+    {
+      "id": "composed-cross-session",
+      "file": "cases/composed-cross-session.json"
+    },
+    {
+      "id": "composed-cross-epoch-baseline",
+      "file": "cases/composed-cross-epoch-baseline.json"
+    },
+    {
+      "id": "composed-missing-original-b-cue",
+      "file": "cases/composed-missing-original-b-cue.json"
+    },
+    {
+      "id": "same-tick-baseline-without-causal-witness-refused",
+      "file": "cases/same-tick-baseline-without-causal-witness-refused.json"
+    },
+    {
+      "id": "causal-ordinal-equality-refused",
+      "file": "cases/causal-ordinal-equality-refused.json"
+    },
+    {
+      "id": "late-original-baseline-refused",
+      "file": "cases/late-original-baseline-refused.json"
+    },
+    {
+      "id": "missing-original-baseline-ordinal-refused",
+      "file": "cases/missing-original-baseline-ordinal-refused.json"
+    },
+    {
+      "id": "crossed-original-baseline-refused",
+      "file": "cases/crossed-original-baseline-refused.json"
+    },
+    {
+      "id": "unrelated-order-source-refused",
+      "file": "cases/unrelated-order-source-refused.json"
+    },
+    {
+      "id": "original-missing-host-stop",
+      "file": "cases/original-missing-host-stop.json"
+    },
+    {
+      "id": "original-missing-footer",
+      "file": "cases/original-missing-footer.json"
+    },
+    {
+      "id": "original-missing-external-evidence",
+      "file": "cases/original-missing-external-evidence.json"
+    },
+    {
+      "id": "original-missing-coverage",
+      "file": "cases/original-missing-coverage.json"
+    },
+    {
+      "id": "original-wrong-begin",
+      "file": "cases/original-wrong-begin.json"
+    },
+    {
+      "id": "original-wrong-publication-peer",
+      "file": "cases/original-wrong-publication-peer.json"
+    },
+    {
+      "id": "original-wrong-client-process",
+      "file": "cases/original-wrong-client-process.json"
+    },
+    {
+      "id": "original-missing-b-final",
+      "file": "cases/original-missing-b-final.json"
+    },
+    {
+      "id": "original-displaced-103-block",
+      "file": "cases/original-displaced-103-block.json"
+    },
+    {
+      "id": "original-shifted-b-baseline-line",
+      "file": "cases/original-shifted-b-baseline-line.json"
+    },
+    {
+      "id": "original-shifted-b-cue-line",
+      "file": "cases/original-shifted-b-cue-line.json"
+    },
+    {
+      "id": "either-recipient-publication-order",
+      "file": "cases/either-recipient-publication-order.json"
+    }
+  ]
+}

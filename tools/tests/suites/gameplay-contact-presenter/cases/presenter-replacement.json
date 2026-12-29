@@ -1,0 +1,13 @@
+{
+  "id": "presenter-replacement",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/presenter-replacement.ps1",
+  "mode": "presenter",
+  "refuse": "Original presenter binding differs: A",
+  "changes": [
+    {
+      "path": "A.receipt.binding.attempt",
+      "op": "set",
+      "value": "u32:2"
+    }
+  ]
+}

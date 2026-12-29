@@ -1,0 +1,6 @@
+{
+  "id": "installed-prop-textures",
+  "source": "tools/foundry/blender/tests/installed_cases/prop_textures.py",
+  "selector": "installed-prop-textures",
+  "phase": "installed"
+}

@@ -130,83 +130,9 @@ pub const fn timeline(leg: Leg) -> &'static [Tick] {
 mod tests {
     use super::*;
 
-    #[test]
-    fn eligibility_and_targets_keep_the_original_coordinates() {
-        let coordinates = [E0, E1, E2, E3, E4].map(|event| {
-            (
-                event.source_offset(),
-                event.eligibility_offset(),
-                event.target_offset(),
-            )
-        });
-        assert_eq!(
-            coordinates,
-            [
-                (0, -4, 12),
-                (1, -3, 13),
-                (2, -2, 14),
-                (3, -1, 15),
-                (4, 0, 16)
-            ]
-        );
-    }
+    include!("cases/timeline/eligibility_and_targets_keep_the_original_coordinates.rs");
 
-    #[test]
-    fn impaired_timeline_keeps_the_drop_inversion_and_ordered_tie() {
-        let ticks = timeline(Leg::Impaired);
-        assert!(
-            ticks
-                .iter()
-                .map(|tick| tick.offset)
-                .eq([0, 1, 2, 3, 4, 5, 6, 7, 8, 13])
-        );
-        let decisions = ticks.iter().filter_map(|tick| {
-            tick.source
-                .map(|source| (tick.offset, source.event, source.disposition))
-        });
-        assert!(decisions.eq([
-            (0, E0, Retain),
-            (1, E1, Retain),
-            (2, E2, Drop),
-            (3, E3, Retain),
-            (4, E4, Retain)
-        ]));
-        let releases = ticks.iter().flat_map(|tick| {
-            tick.releases
-                .iter()
-                .map(move |row| (tick.offset, row.ordinal, row.event, row.kind))
-        });
-        assert!(releases.eq([
-            (5, 0, E1, Original),
-            (5, 1, E3, Original),
-            (6, 2, E1, CopyKind::Copy),
-            (7, 3, E0, Original),
-            (8, 4, E0, CopyKind::Copy),
-            (13, 5, E4, Original),
-        ]));
-    }
+    include!("cases/timeline/impaired_timeline_keeps_the_drop_inversion_and_ordered_tie.rs");
 
-    #[test]
-    fn zero_timeline_retains_and_releases_each_original_at_its_source_slot() {
-        let ticks = timeline(Leg::Zero);
-        assert_eq!(ticks.len(), 5);
-        for (index, event) in [E0, E1, E2, E3, E4].into_iter().enumerate() {
-            assert_eq!(ticks[index].offset, index as u8);
-            assert_eq!(
-                ticks[index].source,
-                Some(SourceDecision {
-                    event,
-                    disposition: Retain,
-                })
-            );
-            assert_eq!(
-                ticks[index].releases,
-                &[Release {
-                    ordinal: index as u8,
-                    event,
-                    kind: Original,
-                }]
-            );
-        }
-    }
+    include!("cases/timeline/zero_timeline_retains_and_releases_each_original_at_its_source_slot.rs");
 }

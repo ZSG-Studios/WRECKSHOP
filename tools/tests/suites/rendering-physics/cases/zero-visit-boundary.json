@@ -1,0 +1,10 @@
+{
+  "id": "zero-visit-boundary",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "zero-visit-boundary",
+  "label": "PASS displacement without a fixed visit",
+  "refusal": "2d moved outside the final solve bracket",
+  "fixture": "boundary",
+  "intervalNs": 1000000000,
+  "tick": 67
+}

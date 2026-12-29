@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "anchor-removed",
+  "changes": [
+    [
+      "remove",
+      "/Anchors/0"
+    ]
+  ],
+  "expect": [
+    "anchors"
+  ]
+}

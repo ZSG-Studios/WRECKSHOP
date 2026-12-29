@@ -1,0 +1,18 @@
+{
+  "id": "full-display-exact-projection",
+  "source": "tools/tests/suites/gameplay-d29/cases/full-display-exact-projection.ps1",
+  "exercise": "FullDisplay",
+  "probe": "projection",
+  "anchor": 4000,
+  "steps": 44,
+  "deadlines": [
+    5120,
+    5200,
+    5280,
+    5520,
+    5600,
+    5680,
+    5760,
+    5840
+  ]
+}

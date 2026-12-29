@@ -1,0 +1,10 @@
+{
+  "id": "missing-explicit-review",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/missing-explicit-review.ps1",
+  "phase": "bridge",
+  "change": [
+    "remove",
+    "review"
+  ],
+  "expect": "Missing independently reviewed closed Full"
+}

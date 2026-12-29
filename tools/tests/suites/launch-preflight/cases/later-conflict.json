@@ -1,0 +1,29 @@
+{
+  "id": "later-conflict",
+  "input": {
+    "Rows": [
+      {
+        "Name": "cargo.exe",
+        "ProcessId": 900002,
+        "ExecutablePath": "OUTSIDE-PRIVATE",
+        "CommandLine": "COMMAND-PRIVATE"
+      },
+      {
+        "Name": "rustc.exe",
+        "ProcessId": 900002,
+        "ExecutablePath": "project-private-extra\\tool",
+        "CommandLine": "COMMAND-PRIVATE"
+      },
+      {
+        "Name": "cargo.exe",
+        "ProcessId": 900002,
+        "ExecutablePath": "OUTSIDE-PRIVATE",
+        "CommandLine": "COMMAND-PRIVATE"
+      }
+    ],
+    "InventoryComplete": true,
+    "CurrentProcessId": 900001,
+    "ProjectRoot": "PROJECT-PRIVATE"
+  },
+  "expected": "conflict"
+}

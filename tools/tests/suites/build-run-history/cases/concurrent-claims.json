@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "id": "concurrent-claims",
+  "expect": {
+    "unique": 200
+  }
+}

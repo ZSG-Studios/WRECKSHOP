@@ -1,0 +1,14 @@
+{
+  "id": "impaired-missing-a-snapshots",
+  "source": "tools/tests/suites/gameplay-trial-baselines/cases/impaired-missing-a-snapshots.ps1",
+  "family": "baselines",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "missing-a-snapshots",
+  "expected": "Missing client snapshots",
+  "edits": [
+    {
+      "field": "A.tick"
+    }
+  ]
+}

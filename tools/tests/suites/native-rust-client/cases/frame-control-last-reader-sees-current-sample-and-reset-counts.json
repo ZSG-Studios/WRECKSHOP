@@ -1,0 +1,5 @@
+{
+  "id": "frame-control-last-reader-sees-current-sample-and-reset-counts",
+  "filter": "client::play::capture::tests::frame_control_last_reader_sees_current_sample_and_reset_counts",
+  "source": "game/client/play/cases/capture/frame_control_last_reader_sees_current_sample_and_reset_counts.rs"
+}

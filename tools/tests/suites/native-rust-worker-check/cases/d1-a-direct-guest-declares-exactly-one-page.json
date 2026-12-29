@@ -1,0 +1,7 @@
+{
+  "id": "d1-a-direct-guest-declares-exactly-one-page",
+  "filter": "check::faults::d1_a_direct_guest_declares_exactly_one_page",
+  "source": "game/runtime/addon-worker/src/check/faults.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

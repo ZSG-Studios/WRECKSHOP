@@ -1,0 +1,14 @@
+{
+  "id": "retry-changed-a",
+  "source": "tools/pipeline/domains/rendering/native/src/display.rs",
+  "selector": "retry-changed-a",
+  "label": "PASS changed original A during B retry",
+  "ticks": [
+    4755,
+    4756,
+    4757
+  ],
+  "watchdog": 10,
+  "waits": 1,
+  "refusal": "D29 baseline body"
+}

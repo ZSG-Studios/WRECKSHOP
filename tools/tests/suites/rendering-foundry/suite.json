@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "name": "rendering-foundry",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "installed-missing-parent",
+      "file": "cases/installed-missing-parent.json"
+    },
+    {
+      "id": "installed-material-warning",
+      "file": "cases/installed-material-warning.json"
+    },
+    {
+      "id": "installed-scene-restoration",
+      "file": "cases/installed-scene-restoration.json"
+    },
+    {
+      "id": "installed-prop-geometry",
+      "file": "cases/installed-prop-geometry.json"
+    },
+    {
+      "id": "installed-prop-textures",
+      "file": "cases/installed-prop-textures.json"
+    },
+    {
+      "id": "installed-prop-clips",
+      "file": "cases/installed-prop-clips.json"
+    },
+    {
+      "id": "installed-interrupted-export",
+      "file": "cases/installed-interrupted-export.json"
+    },
+    {
+      "id": "installed-rig-skin",
+      "file": "cases/installed-rig-skin.json"
+    },
+    {
+      "id": "installed-rig-travel",
+      "file": "cases/installed-rig-travel.json"
+    },
+    {
+      "id": "source-wheel-chock",
+      "file": "cases/source-wheel-chock.json"
+    },
+    {
+      "id": "source-lever-rig",
+      "file": "cases/source-lever-rig.json"
+    },
+    {
+      "id": "source-invalid-unit-scale",
+      "file": "cases/source-invalid-unit-scale.json"
+    }
+  ]
+}

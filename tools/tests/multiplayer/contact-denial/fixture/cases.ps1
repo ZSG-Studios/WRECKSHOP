@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-$ErrorActionPreference='Stop'
+# Definitions only. Every case builds a fresh fixture in its own script scope.
 . "$PSScriptRoot/../cues.ps1"
 function New-CueSample {
     $binding=@{Run=81;Session=82;HostProcess=9;BodyId=17;AnchorTick=1000L;Role='A:1';Player=71;Roles=@{}}
@@ -33,40 +33,13 @@ function New-CueSample {
     }
     @{OriginalLines=$lines;Binding=$binding;Journal=@{Header=@{kind='authorityCapture';schemaVersion=1;runId=81;sessionId=82;process=9};Rows=$rows};Authority=$auth;Clients=$clients}
 }
-$f=New-CueSample
-$r=Read-ContactCueProjection @f
-if (($r.Cues.Role -join ',') -cne 'Host,A:1,B:1' -or ($r.Cues.SourceRef -join ',') -cne 'authority:4,A:1:11:9,B:1:12:9' -or
-    $r.GuestVerdict -cne 'Missing-Daybreak' -or $r.Contains('Evidence')) { throw 'Wrong result scope' }
-foreach ($c in $r.Cues) {
-    if ($c.Count -ne 6 -or $c.Id -cne '51' -or $c.CommittedTick -isnot [long] -or $c.CommittedTick -ne 1103 -or
-        $c.BeginRef -cne 'authority:2' -or $c.BodyId -cne '17') { throw 'Wrong cue fields' }
+
+function Assert-ContactCueRefusal($Name, $Reason, [scriptblock]$Change) {
+    $f=New-CueSample
+    $b=$f.Clients.B
+    $rows=$f.Journal.Rows
+    & $Change
+    $actual=try { $null=Read-ContactCueProjection @f; 'accepted' } catch { $_.Exception.Message }
+    if ($actual -cne $Reason) { throw "$Name unexpected: $actual" }
+    "PASS $Name"
 }
-'PASS restored three-row projection'
-$vectors=@(
-    ,@('missing',{$b.Rows=$b.Rows[0,1,3]},'Incomplete delivery')
-    ,@('duplicate',{$b.Rows+=@{kind='client_cue';epoch=2;line=11;tick=1103;id='51'}},'Duplicate delivery')
-    ,@('late',{$b.Rows[1].tick=1111},'Outside confirmation window')
-    ,@('early',{$b.Rows[1].tick=1102},'Outside confirmation window')
-    ,@('wrong-id',{$b.Rows[2].id='52'},'Wrong delivery')
-    ,@('wrong-tick',{$b.Rows[2].tick=1104},'Wrong delivery')
-    ,@('old-begin',{$rows[2].contact.beginTick=1063},'Wrong restored event')
-    ,@('wrong-body',{$rows[2].contact.bodyId=7},'Wrong restored event')
-    ,@('wrong-ref',{$f.Authority[43].EdgeRef='authority:1'},'Wrong physical attribution')
-    ,@('replacement',{$f.Binding.Roles.B.Attempt=2},'Wrong original recipient')
-    ,@('foreign',{$b.Header.process=11},'Wrong original recipient')
-    ,@('alias',{$f.Binding.Roles.B.Player=71},'Aliased originals')
-    ,@('epoch',{$b.Rows[2].epoch=1},'Recipient order or epoch')
-    ,@('wrong-publication',{$rows[5].id=52},'Wrong publication')
-    ,@('missing-publication',{$rows[6].sequence=6;$f.Journal.Rows=$rows[0..4]+@($rows[6])},'Expected two publications')
-    ,@('duplicate-host',{$f.Journal.Rows+=@{sequence=8;kind='committedCue';tick=1103;id=51}},'Expected one Host cue')
-    ,@('unlinked',{$rows[2].contact=$null},'Expected one Host contact')
-    ,@('string-id',{$rows[3].id='51'},'Invalid cue integer')
-)
-foreach($v in $vectors){
-    $f=New-CueSample;$b=$f.Clients.B;$rows=$f.Journal.Rows
-    & $v[1]
-    $reason=try{$null=Read-ContactCueProjection @f;''}catch{$_.Exception.Message}
-    if ($reason -cne $v[2]) {throw "$($v[0]) unexpected: $reason"}
-    "PASS $($v[0])"
-}
-'PASS 1 positive and 18 refusals'

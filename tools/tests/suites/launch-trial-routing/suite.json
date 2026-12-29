@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "name": "launch-trial-routing",
+  "coordinator": "run.lua",
+  "cases": [
+    {"id":"zero-route","file":"cases/zero-route.json"},
+    {"id":"impaired-route","file":"cases/impaired-route.json"},
+    {"id":"separate-mismatch","file":"cases/separate-mismatch.json"},
+    {"id":"ordinary-stage","file":"cases/ordinary-stage.json"},
+    {"id":"wrong-label","file":"cases/wrong-label.json"},
+    {"id":"label-collision","file":"cases/label-collision.json"},
+    {"id":"wrong-mode-case","file":"cases/wrong-mode-case.json"},
+    {"id":"cross-leg","file":"cases/cross-leg.json"},
+    {"id":"ordinary-client","file":"cases/ordinary-client.json"},
+    {"id":"ordinary-worker","file":"cases/ordinary-worker.json"},
+    {"id":"duplicate-role","file":"cases/duplicate-role.json"},
+    {"id":"missing-trial-selection","file":"cases/missing-trial-selection.json"},
+    {"id":"mismatch-schema-in-leg","file":"cases/mismatch-schema-in-leg.json"},
+    {"id":"wrong-final-offset","file":"cases/wrong-final-offset.json"}
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "id": "cue-wrong-ref",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/cue-wrong-ref.ps1",
+  "mode": "cue",
+  "refuse": "Wrong physical attribution",
+  "changes": [
+    {
+      "path": "Authority.44.EdgeRef",
+      "op": "set",
+      "value": "authority:1"
+    }
+  ]
+}

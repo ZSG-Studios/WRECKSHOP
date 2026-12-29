@@ -1,0 +1,12 @@
+{
+  "id": "qpc-slot-review-ref-array",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/qpc-slot-review-ref-array.ps1",
+  "mode": "qpc",
+  "refuse": "Unavailable original slot or stream binding: B",
+  "changes": [
+    {
+      "path": "Evidence.QpcOrder.B.SlotReviewRef",
+      "op": "wrap"
+    }
+  ]
+}

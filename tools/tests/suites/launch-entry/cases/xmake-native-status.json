@@ -1,0 +1,48 @@
+{
+  "id": "xmake-native-status",
+  "samples": [
+    {
+      "outer": 0,
+      "inner": 1,
+      "reason": "exit 1"
+    },
+    {
+      "outer": 0,
+      "inner": -1073741510,
+      "reason": "exit -1073741510"
+    },
+    {
+      "outer": 1,
+      "inner": 0,
+      "reason": "supervisor status differs"
+    },
+    {
+      "outer": 0,
+      "reason": "native status unavailable"
+    },
+    {
+      "outer": 0,
+      "inner": 0
+    },
+    {
+      "outer": 1,
+      "inner": 1,
+      "refusal": true
+    },
+    {
+      "outer": 0,
+      "inner": 1,
+      "refusal": true,
+      "reason": "supervisor status differs"
+    }
+  ],
+  "routes": [
+    "run",
+    "live-stage",
+    "live-project-identity",
+    "live-pin-snapshot",
+    "live-pin-capture",
+    "role-graph"
+  ],
+  "malformed": "not-a-digest"
+}

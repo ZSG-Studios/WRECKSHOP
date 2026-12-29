@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "id": "program-gnu-runtime",
+  "family": "image",
+  "runtime": "legacy",
+  "expected": [
+    "a.exe:imports-legacy"
+  ]
+}

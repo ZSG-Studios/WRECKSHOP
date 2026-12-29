@@ -1,0 +1,12 @@
+{
+  "id": "scenario-selected-mode-array",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-selected-mode-array.ps1",
+  "mode": "scenario",
+  "refuse": "explicitly reviewed original",
+  "changes": [
+    {
+      "path": "Selection.Mode",
+      "op": "wrap"
+    }
+  ]
+}

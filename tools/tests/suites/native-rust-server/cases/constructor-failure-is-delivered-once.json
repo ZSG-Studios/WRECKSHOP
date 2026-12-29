@@ -1,0 +1,5 @@
+{
+  "id": "constructor-failure-is-delivered-once",
+  "filter": "server::authority::controls::construction::tests::constructor_failure_is_delivered_once",
+  "source": "game/server/live/cases/construction/constructor_failure_is_delivered_once.rs"
+}

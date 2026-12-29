@@ -1,0 +1,8 @@
+{
+  "id": "restoration-failure-and-stop-wait-for-actual-disposal-exit",
+  "filter": "server::authority::controls::restoration::tests::restoration_failure_and_stop_wait_for_actual_disposal_exit",
+  "source": "game/server/authority/controls.rs",
+  "group": "restoration-adapter",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

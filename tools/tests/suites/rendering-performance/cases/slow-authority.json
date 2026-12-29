@@ -1,0 +1,11 @@
+{
+  "id": "slow-authority",
+  "source": "tools/pipeline/domains/rendering/native/src/performance.rs",
+  "selector": "slowAuthority",
+  "expected": {
+    "authority": "Fail",
+    "client": "Pass",
+    "authorityReason": "Critical-work p99 exceeds one tick.",
+    "clientReason": "Stage 1 client timing gates met."
+  }
+}

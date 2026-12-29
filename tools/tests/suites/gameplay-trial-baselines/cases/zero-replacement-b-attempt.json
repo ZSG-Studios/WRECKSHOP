@@ -1,0 +1,15 @@
+{
+  "id": "zero-replacement-b-attempt",
+  "source": "tools/tests/suites/gameplay-trial-baselines/cases/zero-replacement-b-attempt.ps1",
+  "family": "baselines",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "replacement-b-attempt",
+  "expected": "B registration attempt",
+  "edits": [
+    {
+      "field": "B.record.attempt",
+      "to": 2
+    }
+  ]
+}

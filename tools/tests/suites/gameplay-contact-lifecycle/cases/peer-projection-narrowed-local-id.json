@@ -1,0 +1,14 @@
+{
+  "id": "peer-projection-narrowed-local-id",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/peer-projection-narrowed-local-id.ps1",
+  "phase": "early",
+  "mode": "peer",
+  "refuse": "Invalid original Connected localId",
+  "changes": [
+    {
+      "path": "Clients.A.PeerRows.1.localId",
+      "op": "set",
+      "value": "u32:1"
+    }
+  ]
+}

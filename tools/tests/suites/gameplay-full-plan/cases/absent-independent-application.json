@@ -1,0 +1,10 @@
+{
+  "id": "absent-independent-application",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/absent-independent-application.ps1",
+  "phase": "bridge",
+  "change": [
+    "remove",
+    "envelope.Application"
+  ],
+  "expect": "Missing independently reviewed Full Application"
+}

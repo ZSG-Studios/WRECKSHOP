@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "id": "program-host",
+  "family": "image",
+  "artifact": "wreckshop",
+  "expected": []
+}

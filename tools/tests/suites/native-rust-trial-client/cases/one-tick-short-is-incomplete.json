@@ -1,0 +1,5 @@
+{
+  "id": "one-tick-short-is-incomplete",
+  "filter": "shared::trial::gameplay_fixture::cases::one_tick_short_is_incomplete",
+  "source": "game/shared/trial/cases/gameplay_fixture_cases/one_tick_short_is_incomplete.rs"
+}

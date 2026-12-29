@@ -1,0 +1,15 @@
+{
+  "id": "zero-missed-a-deadline",
+  "source": "tools/tests/suites/gameplay-trial-baselines/cases/zero-missed-a-deadline.ps1",
+  "family": "baselines",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "missed-a-deadline",
+  "expected": "A selected baseline",
+  "edits": [
+    {
+      "field": "segment",
+      "to": 977
+    }
+  ]
+}

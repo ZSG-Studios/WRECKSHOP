@@ -1,0 +1,12 @@
+{
+  "id": "impaired-changed-leg",
+  "source": "tools/tests/suites/gameplay-trial-retained/cases/impaired-changed-leg.ps1",
+  "family": "retained",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "changed-leg",
+  "expected": "Selected finish differs in Leg",
+  "finalTick": 2057,
+  "field": "Leg",
+  "change": "other"
+}

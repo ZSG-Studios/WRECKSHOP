@@ -1,0 +1,7 @@
+{
+  "id": "w08-destroyed-slot-is-reused-with-a-new-generation",
+  "code": "0A-W08",
+  "profile": "world-integration",
+  "filter": "w08_destroyed_slot_is_reused_with_a_new_generation",
+  "source": "game/shared/world/tests/cases/world/w08_destroyed_slot_is_reused_with_a_new_generation.rs"
+}

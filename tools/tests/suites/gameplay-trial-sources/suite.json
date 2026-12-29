@@ -1,0 +1,179 @@
+{
+  "schema": 1,
+  "name": "gameplay-trial-sources",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "refuse-missing-selected-host-finish",
+      "file": "cases/refuse-missing-selected-host-finish.json"
+    },
+    {
+      "id": "zero-setup-take-refused",
+      "file": "cases/zero-setup-take-refused.json"
+    },
+    {
+      "id": "zero-setup-take-missing-outcome",
+      "file": "cases/zero-setup-take-missing-outcome.json"
+    },
+    {
+      "id": "zero-setup-take-missing-confirmation",
+      "file": "cases/zero-setup-take-missing-confirmation.json"
+    },
+    {
+      "id": "zero-applied-motion-uses-selected-callback",
+      "file": "cases/zero-applied-motion-uses-selected-callback.json"
+    },
+    {
+      "id": "zero-reject-repeated-applied-request",
+      "file": "cases/zero-reject-repeated-applied-request.json"
+    },
+    {
+      "id": "zero-complete-host-and-recipient-coverage",
+      "file": "cases/zero-complete-host-and-recipient-coverage.json"
+    },
+    {
+      "id": "impaired-setup-take-refused",
+      "file": "cases/impaired-setup-take-refused.json"
+    },
+    {
+      "id": "impaired-setup-take-missing-outcome",
+      "file": "cases/impaired-setup-take-missing-outcome.json"
+    },
+    {
+      "id": "impaired-setup-take-missing-confirmation",
+      "file": "cases/impaired-setup-take-missing-confirmation.json"
+    },
+    {
+      "id": "impaired-applied-motion-uses-selected-callback",
+      "file": "cases/impaired-applied-motion-uses-selected-callback.json"
+    },
+    {
+      "id": "impaired-reject-repeated-applied-request",
+      "file": "cases/impaired-reject-repeated-applied-request.json"
+    },
+    {
+      "id": "impaired-complete-host-and-recipient-coverage",
+      "file": "cases/impaired-complete-host-and-recipient-coverage.json"
+    },
+    {
+      "id": "zero-reject-cross-leg-client-b-log",
+      "file": "cases/zero-reject-cross-leg-client-b-log.json"
+    },
+    {
+      "id": "zero-reject-missing-terminal-status",
+      "file": "cases/zero-reject-missing-terminal-status.json"
+    },
+    {
+      "id": "zero-reject-wrong-independent-callback",
+      "file": "cases/zero-reject-wrong-independent-callback.json"
+    },
+    {
+      "id": "retain-incomplete-ledger-lineage",
+      "file": "cases/retain-incomplete-ledger-lineage.json"
+    },
+    {
+      "id": "reject-missing-terminal-ledger",
+      "file": "cases/reject-missing-terminal-ledger.json"
+    },
+    {
+      "id": "zero-reject-missing-launch-descriptor",
+      "file": "cases/zero-reject-missing-launch-descriptor.json"
+    },
+    {
+      "id": "zero-reject-same-leg-other-role",
+      "file": "cases/zero-reject-same-leg-other-role.json"
+    },
+    {
+      "id": "zero-reject-other-leg-role",
+      "file": "cases/zero-reject-other-leg-role.json"
+    },
+    {
+      "id": "zero-reject-other-leg-independent-references",
+      "file": "cases/zero-reject-other-leg-independent-references.json"
+    },
+    {
+      "id": "zero-reject-missing-authority",
+      "file": "cases/zero-reject-missing-authority.json"
+    },
+    {
+      "id": "zero-worker-original-bytes-and-completions",
+      "file": "cases/zero-worker-original-bytes-and-completions.json"
+    },
+    {
+      "id": "zero-worker-missing-footer",
+      "file": "cases/zero-worker-missing-footer.json"
+    },
+    {
+      "id": "zero-worker-duplicate-footer",
+      "file": "cases/zero-worker-duplicate-footer.json"
+    },
+    {
+      "id": "zero-worker-midstream-footer",
+      "file": "cases/zero-worker-midstream-footer.json"
+    },
+    {
+      "id": "zero-worker-dropped-record",
+      "file": "cases/zero-worker-dropped-record.json"
+    },
+    {
+      "id": "zero-worker-wrong-total",
+      "file": "cases/zero-worker-wrong-total.json"
+    },
+    {
+      "id": "zero-worker-wrong-process-id",
+      "file": "cases/zero-worker-wrong-process-id.json"
+    },
+    {
+      "id": "zero-worker-sequence-gap",
+      "file": "cases/zero-worker-sequence-gap.json"
+    },
+    {
+      "id": "zero-worker-unterminated-footer",
+      "file": "cases/zero-worker-unterminated-footer.json"
+    },
+    {
+      "id": "zero-worker-stale-bytes",
+      "file": "cases/zero-worker-stale-bytes.json"
+    },
+    {
+      "id": "impaired-worker-original-bytes-and-completions",
+      "file": "cases/impaired-worker-original-bytes-and-completions.json"
+    },
+    {
+      "id": "impaired-worker-missing-footer",
+      "file": "cases/impaired-worker-missing-footer.json"
+    },
+    {
+      "id": "impaired-worker-duplicate-footer",
+      "file": "cases/impaired-worker-duplicate-footer.json"
+    },
+    {
+      "id": "impaired-worker-midstream-footer",
+      "file": "cases/impaired-worker-midstream-footer.json"
+    },
+    {
+      "id": "impaired-worker-dropped-record",
+      "file": "cases/impaired-worker-dropped-record.json"
+    },
+    {
+      "id": "impaired-worker-wrong-total",
+      "file": "cases/impaired-worker-wrong-total.json"
+    },
+    {
+      "id": "impaired-worker-wrong-process-id",
+      "file": "cases/impaired-worker-wrong-process-id.json"
+    },
+    {
+      "id": "impaired-worker-sequence-gap",
+      "file": "cases/impaired-worker-sequence-gap.json"
+    },
+    {
+      "id": "impaired-worker-unterminated-footer",
+      "file": "cases/impaired-worker-unterminated-footer.json"
+    },
+    {
+      "id": "impaired-worker-stale-bytes",
+      "file": "cases/impaired-worker-stale-bytes.json"
+    }
+  ]
+}

@@ -29,8 +29,8 @@ function Stop-LocalControlFileChild($Client,[switch]$Abort) {
 }
 function Open-LocalControlFiles([string]$Directory,[string]$Role,[string]$BackendSource,[string]$WorkerSource,[string]$WorkingDirectory,[hashtable]$Owner=$null) {
     if(!$IsWindows -or $Role -cnotin @('launcher','server') -or ![IO.Path]::IsPathFullyQualified($Directory) -or ![IO.Path]::IsPathFullyQualified($WorkingDirectory)){throw 'Control-file client coordinates refused'}
-    if([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($BackendSource))) -cne '1763E0DFF1F28CEEC191A34A9AE8A3D9C85CDF4B92F2D895B47F95FF752B9B51'){throw 'Control-file backend identity differs'}
-    if([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($WorkerSource))) -cne '7FCCC0026B85AB8D79D3DA9B8307D6AB40514C5792B3E0D1A8C3953316A24297'){throw 'Control-file worker identity differs'}
+    if([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($BackendSource))) -cne '8952215E72D8894CA64E69F8C7E926C407F92D395F48695E5A6B38664C62BF21'){throw 'Control-file backend identity differs'}
+    if([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($WorkerSource))) -cne '4C3BEAEEED4F689DD432F04447B31F11C254185069B1079173CF908BF632F496'){throw 'Control-file worker identity differs'}
     $source=@"
 using System;
 using System.IO;

@@ -1,0 +1,12 @@
+{
+  "id": "scenario-original-b-drain-missing",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-original-b-drain-missing.ps1",
+  "mode": "scenario",
+  "refuse": "original B:1 DrainRef",
+  "changes": [
+    {
+      "path": "Closure.Lifetime.Children.B:1.DrainRef",
+      "op": "erase"
+    }
+  ]
+}

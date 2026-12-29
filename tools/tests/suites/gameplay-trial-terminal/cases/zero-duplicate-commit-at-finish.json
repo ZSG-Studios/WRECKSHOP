@@ -1,0 +1,10 @@
+{
+  "id": "zero-duplicate-commit-at-finish",
+  "source": "tools/tests/suites/gameplay-trial-terminal/cases/zero-duplicate-commit-at-finish.ps1",
+  "family": "terminal",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "duplicate-commit-at-finish",
+  "expected": "Selected final lane commit shape or order differs",
+  "finalTick": 1057
+}

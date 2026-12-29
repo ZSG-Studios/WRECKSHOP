@@ -1,0 +1,6 @@
+{
+  "id": "catalog-movement-c",
+  "kind": "catalog",
+  "item": "movement-c",
+  "line": "addon movement-c 0.1.0 | client and server: addons/c/movement/shared/src"
+}

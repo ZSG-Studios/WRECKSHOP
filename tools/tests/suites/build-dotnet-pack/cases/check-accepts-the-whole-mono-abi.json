@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "id": "check-accepts-the-whole-mono-abi",
+  "native": "check::tests::accepts_the_whole_mono_abi",
+  "source": "tools/addons/dotnet/pack/src/tests/check/accepts_the_whole_mono_abi.rs"
+}

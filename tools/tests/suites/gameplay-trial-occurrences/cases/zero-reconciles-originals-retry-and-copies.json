@@ -1,0 +1,14 @@
+{
+  "id": "zero-reconciles-originals-retry-and-copies",
+  "source": "tools/tests/suites/gameplay-trial-occurrences/cases/zero-reconciles-originals-retry-and-copies.ps1",
+  "family": "occurrences",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "reconciles-originals-retry-and-copies",
+  "expected": "proved",
+  "observed": {
+    "occurrences": 6,
+    "copies": 0,
+    "knownNotAppended": 1
+  }
+}

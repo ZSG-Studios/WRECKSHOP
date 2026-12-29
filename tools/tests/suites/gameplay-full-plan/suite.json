@@ -1,0 +1,287 @@
+{
+  "schema": 1,
+  "name": "gameplay-full-plan",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "frozen-plan-and-wake-schedule",
+      "file": "cases/frozen-plan-and-wake-schedule.json"
+    },
+    {
+      "id": "changed-frozen-annotation-under-original-pin",
+      "file": "cases/changed-frozen-annotation-under-original-pin.json"
+    },
+    {
+      "id": "missing-anchor",
+      "file": "cases/missing-anchor.json"
+    },
+    {
+      "id": "wrong-anchor",
+      "file": "cases/wrong-anchor.json"
+    },
+    {
+      "id": "missing-script",
+      "file": "cases/missing-script.json"
+    },
+    {
+      "id": "wrong-script-path",
+      "file": "cases/wrong-script-path.json"
+    },
+    {
+      "id": "wrong-planner-preimage",
+      "file": "cases/wrong-planner-preimage.json"
+    },
+    {
+      "id": "changed-scenario-bytes",
+      "file": "cases/changed-scenario-bytes.json"
+    },
+    {
+      "id": "wrong-reviewed-annotation-digest",
+      "file": "cases/wrong-reviewed-annotation-digest.json"
+    },
+    {
+      "id": "displaced-annotated-checkpoint-with-matching-raw-digest",
+      "file": "cases/displaced-annotated-checkpoint-with-matching-raw-digest.json"
+    },
+    {
+      "id": "wrong-independently-supplied-review-digest",
+      "file": "cases/wrong-independently-supplied-review-digest.json"
+    },
+    {
+      "id": "wrong-independently-supplied-receipt-digest",
+      "file": "cases/wrong-independently-supplied-receipt-digest.json"
+    },
+    {
+      "id": "closed-review-preserves-script-pins",
+      "file": "cases/closed-review-preserves-script-pins.json"
+    },
+    {
+      "id": "closed-wrong-anchor-tick",
+      "file": "cases/closed-wrong-anchor-tick.json"
+    },
+    {
+      "id": "closed-wrong-source-tick",
+      "file": "cases/closed-wrong-source-tick.json"
+    },
+    {
+      "id": "closed-wrong-lead-ticks",
+      "file": "cases/closed-wrong-lead-ticks.json"
+    },
+    {
+      "id": "missing-explicit-review",
+      "file": "cases/missing-explicit-review.json"
+    },
+    {
+      "id": "missing-fifth-field",
+      "file": "cases/missing-fifth-field.json"
+    },
+    {
+      "id": "extra-planbytes-field",
+      "file": "cases/extra-planbytes-field.json"
+    },
+    {
+      "id": "closed-annotation-byte-swap",
+      "file": "cases/closed-annotation-byte-swap.json"
+    },
+    {
+      "id": "repinned-annotated-wake-swap",
+      "file": "cases/repinned-annotated-wake-swap.json"
+    },
+    {
+      "id": "early-movement-refuses-full-review",
+      "file": "cases/early-movement-refuses-full-review.json"
+    },
+    {
+      "id": "protocol-refuses-full-review",
+      "file": "cases/protocol-refuses-full-review.json"
+    },
+    {
+      "id": "independent-application-native-settings",
+      "file": "cases/independent-application-native-settings.json"
+    },
+    {
+      "id": "previous-flat-plan-only",
+      "file": "cases/previous-flat-plan-only.json"
+    },
+    {
+      "id": "absent-independent-application",
+      "file": "cases/absent-independent-application.json"
+    },
+    {
+      "id": "unreviewed-application-substitution",
+      "file": "cases/unreviewed-application-substitution.json"
+    },
+    {
+      "id": "exchanged-native-verdict-despite-fresh-envelope-pin",
+      "file": "cases/exchanged-native-verdict-despite-fresh-envelope-pin.json"
+    },
+    {
+      "id": "original-verdict-before-schedule",
+      "file": "cases/original-verdict-before-schedule.json"
+    },
+    {
+      "id": "settings-row-outside-full",
+      "file": "cases/settings-row-outside-full.json"
+    },
+    {
+      "id": "missing-independent-settings",
+      "file": "cases/missing-independent-settings.json"
+    },
+    {
+      "id": "missing-native-settings",
+      "file": "cases/missing-native-settings.json"
+    },
+    {
+      "id": "duplicate-native-settings",
+      "file": "cases/duplicate-native-settings.json"
+    },
+    {
+      "id": "refused-native-settings",
+      "file": "cases/refused-native-settings.json"
+    },
+    {
+      "id": "refused-acquired-verdict",
+      "file": "cases/refused-acquired-verdict.json"
+    },
+    {
+      "id": "foreign-source-digest",
+      "file": "cases/foreign-source-digest.json"
+    },
+    {
+      "id": "foreign-scenario-digest",
+      "file": "cases/foreign-scenario-digest.json"
+    },
+    {
+      "id": "foreign-original-host",
+      "file": "cases/foreign-original-host.json"
+    },
+    {
+      "id": "foreign-captured-host",
+      "file": "cases/foreign-captured-host.json"
+    },
+    {
+      "id": "native-settings-for-a",
+      "file": "cases/native-settings-for-a.json"
+    },
+    {
+      "id": "native-settings-for-another-b-epoch",
+      "file": "cases/native-settings-for-another-b-epoch.json"
+    },
+    {
+      "id": "native-settings-for-another-b-peer",
+      "file": "cases/native-settings-for-another-b-peer.json"
+    },
+    {
+      "id": "changed-original-b-admission",
+      "file": "cases/changed-original-b-admission.json"
+    },
+    {
+      "id": "changed-original-anchor-source",
+      "file": "cases/changed-original-anchor-source.json"
+    },
+    {
+      "id": "changed-native-anchor",
+      "file": "cases/changed-native-anchor.json"
+    },
+    {
+      "id": "changed-native-wake",
+      "file": "cases/changed-native-wake.json"
+    },
+    {
+      "id": "changed-native-fence",
+      "file": "cases/changed-native-fence.json"
+    },
+    {
+      "id": "string-native-fence",
+      "file": "cases/string-native-fence.json"
+    },
+    {
+      "id": "forged-acquired-tick",
+      "file": "cases/forged-acquired-tick.json"
+    },
+    {
+      "id": "approval-after-first-wake",
+      "file": "cases/approval-after-first-wake.json"
+    },
+    {
+      "id": "approval-before-b-baseline",
+      "file": "cases/approval-before-b-baseline.json"
+    },
+    {
+      "id": "schedule-before-approval",
+      "file": "cases/schedule-before-approval.json"
+    },
+    {
+      "id": "changed-original-lead",
+      "file": "cases/changed-original-lead.json"
+    },
+    {
+      "id": "changed-separately-reviewed-request",
+      "file": "cases/changed-separately-reviewed-request.json"
+    },
+    {
+      "id": "refuse-result-while-host-active",
+      "file": "cases/refuse-result-while-host-active.json"
+    },
+    {
+      "id": "submission-through-final-result",
+      "file": "cases/submission-through-final-result.json"
+    },
+    {
+      "id": "reject-second-closed-read",
+      "file": "cases/reject-second-closed-read.json"
+    },
+    {
+      "id": "explicit-startup-in-non-full-mode",
+      "file": "cases/explicit-startup-in-non-full-mode.json"
+    },
+    {
+      "id": "startup-selection-differs-from-reviewed-scenario",
+      "file": "cases/startup-selection-differs-from-reviewed-scenario.json"
+    },
+    {
+      "id": "request-cannot-use-replacement-b",
+      "file": "cases/request-cannot-use-replacement-b.json"
+    },
+    {
+      "id": "request-cannot-be-submitted-at-first-wake",
+      "file": "cases/request-cannot-be-submitted-at-first-wake.json"
+    },
+    {
+      "id": "submission-return-at-wake-refuses",
+      "file": "cases/submission-return-at-wake-refuses.json"
+    },
+    {
+      "id": "submitted-request-cannot-be-retried",
+      "file": "cases/submitted-request-cannot-be-retried.json"
+    },
+    {
+      "id": "missing-late-result",
+      "file": "cases/missing-late-result.json"
+    },
+    {
+      "id": "incomplete-authority-footer",
+      "file": "cases/incomplete-authority-footer.json"
+    },
+    {
+      "id": "native-refusal-at-closure",
+      "file": "cases/native-refusal-at-closure.json"
+    },
+    {
+      "id": "native-application-at-wake",
+      "file": "cases/native-application-at-wake.json"
+    },
+    {
+      "id": "early-native-application",
+      "file": "cases/early-native-application.json"
+    },
+    {
+      "id": "native-row-missing-from-closed-journal",
+      "file": "cases/native-row-missing-from-closed-journal.json"
+    },
+    {
+      "id": "late-result-for-another-host",
+      "file": "cases/late-result-for-another-host.json"
+    }
+  ]
+}

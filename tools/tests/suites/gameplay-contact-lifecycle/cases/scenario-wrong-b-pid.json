@@ -1,0 +1,13 @@
+{
+  "id": "scenario-wrong-b-pid",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-wrong-b-pid.ps1",
+  "mode": "scenario",
+  "refuse": "Unavailable original slot or stream binding: B",
+  "changes": [
+    {
+      "path": "Closure.Lifetime.Children.B:1.NativePid",
+      "op": "set",
+      "value": "u32:99"
+    }
+  ]
+}

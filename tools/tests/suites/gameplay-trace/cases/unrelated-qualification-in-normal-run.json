@@ -1,0 +1,11 @@
+{
+  "id": "unrelated-qualification-in-normal-run",
+  "source": "tools/tests/suites/gameplay-trace/cases/unrelated-qualification-in-normal-run.ps1",
+  "reader": "worker",
+  "interrupted": false,
+  "change": [
+    "qualification",
+    "extra"
+  ],
+  "expect": "Unrelated worker qualification observation"
+}

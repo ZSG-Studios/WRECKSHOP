@@ -1,0 +1,5 @@
+{
+  "id": "full-width-public-identity-and-conflict-are-bounded",
+  "filter": "client::play::peer_observation::tests::full_width_public_identity_and_conflict_are_bounded",
+  "source": "game/client/play/cases/peer_observation/full_width_public_identity_and_conflict_are_bounded.rs"
+}

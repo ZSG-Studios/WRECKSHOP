@@ -1,0 +1,7 @@
+{
+  "id": "w04-self-parent-changes-nothing",
+  "code": "0A-W04",
+  "profile": "world-integration",
+  "filter": "w04_self_parent_changes_nothing",
+  "source": "game/shared/world/tests/cases/world/w04_self_parent_changes_nothing.rs"
+}

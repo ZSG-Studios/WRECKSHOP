@@ -1,0 +1,13 @@
+{
+  "id": "readiness-complete",
+  "source": "tools/pipeline/domains/rendering/native/src/display.rs",
+  "selector": "readiness-complete",
+  "label": "PASS existing complete evidence",
+  "ticks": [
+    4755,
+    4756
+  ],
+  "watchdog": 10,
+  "waits": 0,
+  "refusal": null
+}

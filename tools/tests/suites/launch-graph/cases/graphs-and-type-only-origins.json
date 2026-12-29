@@ -1,0 +1,8 @@
+{
+    "id": "graphs-and-type-only-origins",
+    "origins": [
+        "wgpu-types v1.0.0 via bevy_window v0.1.0",
+        "bevy_window v0.1.0 via bevy_rapier2d v0.1.0"
+    ],
+    "client_control": "Forbidden server package bevy_render."
+}

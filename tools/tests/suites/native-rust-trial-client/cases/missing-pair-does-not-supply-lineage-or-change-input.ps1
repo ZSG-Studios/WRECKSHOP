@@ -1,0 +1,1 @@
+Select-NativeRustTest 'shared::trial::trial_ledger::tests::missing_pair_does_not_supply_lineage_or_change_input' 'game/shared/trial/cases/trial_ledger/missing_pair_does_not_supply_lineage_or_change_input.rs' 'supplemental'

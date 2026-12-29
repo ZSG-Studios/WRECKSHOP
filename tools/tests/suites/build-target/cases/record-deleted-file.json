@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "record-deleted-file",
+  "family": "tools",
+  "action": "remove",
+  "file": "lib/libc/advapi32.def",
+  "expected": [
+    "missing lib/libc/advapi32.def"
+  ]
+}

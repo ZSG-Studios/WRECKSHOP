@@ -1,0 +1,12 @@
+{
+  "id": "changed-native-admission-tick",
+  "source": "tools/tests/suites/gameplay-rejoin/cases/changed-native-admission-tick.ps1",
+  "mode": "evidence",
+  "change": [
+    "tick",
+    3201
+  ],
+  "proof": "concurrent-same-player",
+  "expect": "Native expiry events differ from the observed rejoin timing",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/rejoin.rs"
+}

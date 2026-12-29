@@ -1,0 +1,6 @@
+{
+  "id": "server-equal-gameplay-keys-hold-distinct-settlement-sources",
+  "role": "server",
+  "test": "server::live::trial_application::tests::equal_gameplay_keys_hold_distinct_settlement_sources",
+  "source": "game/server/live/cases/trial_application/equal_gameplay_keys_hold_distinct_settlement_sources.rs"
+}

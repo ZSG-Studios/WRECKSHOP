@@ -1,0 +1,11 @@
+{
+  "id": "early-movement-refuses-full-review",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/early-movement-refuses-full-review.ps1",
+  "phase": "bridge",
+  "change": [
+    "set",
+    "mode",
+    "EarlyMovement"
+  ],
+  "expect": "requires an ordinary annotated Full"
+}

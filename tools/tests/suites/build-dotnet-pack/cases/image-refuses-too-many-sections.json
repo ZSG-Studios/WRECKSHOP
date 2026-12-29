@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "id": "image-refuses-too-many-sections",
+  "native": "image::tests::refuses_too_many_sections",
+  "source": "tools/addons/dotnet/pack/src/tests/image/refuses_too_many_sections.rs"
+}

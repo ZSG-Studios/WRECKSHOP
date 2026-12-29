@@ -1,0 +1,14 @@
+{
+  "id": "reused-clean-process",
+  "source": "tools/tests/suites/gameplay-compare/cases/reused-clean-process.ps1",
+  "change": [
+    "set",
+    "b-clean-rejoin",
+    "B",
+    "process",
+    "p-b"
+  ],
+  "expect": "b-clean-rejoin/B:2 confirmed tick or process mismatch",
+  "authority": 25,
+  "recipients": 44
+}

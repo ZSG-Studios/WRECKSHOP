@@ -1,0 +1,6 @@
+{
+  "id": "server-explicit-legs-bind-selected-version-and-segment-once",
+  "role": "server",
+  "test": "shared::trial::application::tests::explicit_legs_bind_selected_version_and_segment_once",
+  "source": "game/shared/trial/cases/application/explicit_legs_bind_selected_version_and_segment_once.rs"
+}

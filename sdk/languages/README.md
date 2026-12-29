@@ -1,10 +1,11 @@
 # Addon languages
 
 Each ID below selects an independent ABI v2 movement example. From the
-checkout root, use `./tools/xmake.ps1 --language=rust check` to select by
-language ID, or `./tools/xmake.ps1 check-addon movement-rust` to select by
-package ID. See the [launcher guide](../../markdowns/wasm.md) for setup and
-compiler versions.
+checkout root with prepared dependencies, select the Rust fixture with
+`xmake ws --offline test-case native-guests/rust-shared-abi-v2`. For another
+language use its registered `<id>-shared-abi-v2` selector. See the
+[launcher guide](../../markdowns/wasm.md) for setup, package command
+availability and compiler versions.
 
 | Language ID | Package | How the worker runs it |
 | --- | --- | --- |

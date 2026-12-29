@@ -1,0 +1,16 @@
+{
+  "id": "overlap-after-exit",
+  "source": "tools/tests/suites/gameplay-rejoin/cases/overlap-after-exit.ps1",
+  "mode": "evidence",
+  "change": [
+    "orders",
+    [
+      2,
+      3,
+      3
+    ]
+  ],
+  "proof": "concurrent-same-player",
+  "expect": "No observed live-process overlap",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/rejoin.rs"
+}

@@ -1,0 +1,1 @@
+Select-NativeRustTest 'client::play::peer_observation::tests::changed_entity_or_identity_is_unavailable' 'game/client/play/cases/peer_observation/changed_entity_or_identity_is_unavailable.rs' 'WindowsClientPeerObservationUnitTests'

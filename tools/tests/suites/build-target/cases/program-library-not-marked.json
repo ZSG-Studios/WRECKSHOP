@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "program-library-not-marked",
+  "family": "image",
+  "libraries": [
+    "std-0123456789abcdef.dll",
+    "steam_api64.dll",
+    "bevy_dylib.dll"
+  ],
+  "offset": 87,
+  "bytes": [
+    32
+  ],
+  "expected": [
+    "std-0123456789abcdef.dll:different",
+    "steam_api64.dll:different",
+    "bevy_dylib.dll:different"
+  ]
+}

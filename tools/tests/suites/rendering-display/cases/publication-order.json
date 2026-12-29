@@ -1,0 +1,10 @@
+{
+  "id": "publication-order",
+  "source": "tools/pipeline/domains/rendering/native/src/display.rs",
+  "selector": "publication-order",
+  "label": "PASS publishState precedes its same-tick commit",
+  "kind": "publishState",
+  "targetTick": 5241,
+  "sequence": 6,
+  "commitSequence": 7
+}

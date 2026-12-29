@@ -1,0 +1,13 @@
+{
+  "id": "scenario-different-launcher-owner",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-different-launcher-owner.ps1",
+  "mode": "scenario",
+  "refuse": "original B:1 capture association",
+  "changes": [
+    {
+      "path": "Closure.Lifetime.Children.B:1.LauncherRef",
+      "op": "set",
+      "value": "other-launcher"
+    }
+  ]
+}

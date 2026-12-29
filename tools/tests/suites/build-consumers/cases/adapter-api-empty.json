@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "adapter-api-empty",
+  "changes": [
+    [
+      "set",
+      "/Adapters/0/Serves",
+      ""
+    ]
+  ],
+  "expect": [
+    "serves:sdk/runtimes/luau/adapter.cpp"
+  ]
+}

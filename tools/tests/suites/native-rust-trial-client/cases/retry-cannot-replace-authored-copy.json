@@ -1,0 +1,5 @@
+{
+  "id": "retry-cannot-replace-authored-copy",
+  "filter": "shared::trial::trial_ledger::tests::retry_cannot_replace_authored_copy",
+  "source": "game/shared/trial/cases/trial_ledger/retry_cannot_replace_authored_copy.rs"
+}

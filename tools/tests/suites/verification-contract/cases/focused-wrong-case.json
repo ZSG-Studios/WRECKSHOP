@@ -1,0 +1,8 @@
+{
+  "id": "focused-wrong-case",
+  "check": "verdict",
+  "selector": "alpha/second",
+  "field": "first.id",
+  "mutation": "set",
+  "value": "first"
+}

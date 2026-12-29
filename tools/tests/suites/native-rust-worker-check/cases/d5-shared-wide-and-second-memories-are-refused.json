@@ -1,0 +1,7 @@
+{
+  "id": "d5-shared-wide-and-second-memories-are-refused",
+  "filter": "check::faults::d5_shared_wide_and_second_memories_are_refused",
+  "source": "game/runtime/addon-worker/src/check/faults.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

@@ -1,0 +1,16 @@
+{
+  "id": "rejoin-cue",
+  "source": "tools/tests/suites/gameplay-compare/cases/rejoin-cue.ps1",
+  "change": [
+    "set",
+    "b-clean-rejoin",
+    "B",
+    "cueIds",
+    [
+      "first"
+    ]
+  ],
+  "expect": "b-clean-rejoin/B:2 cue mismatch",
+  "authority": 25,
+  "recipients": 44
+}

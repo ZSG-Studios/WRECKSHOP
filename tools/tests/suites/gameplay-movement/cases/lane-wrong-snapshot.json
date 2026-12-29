@@ -1,0 +1,10 @@
+{
+  "id": "lane-wrong-snapshot",
+  "source": "tools/tests/suites/gameplay-movement/cases/lane-wrong-snapshot.ps1",
+  "mode": "LaneLimit",
+  "change": [
+    "snapshot",
+    9000
+  ],
+  "expect": "authority commit differs at positive-recovery"
+}

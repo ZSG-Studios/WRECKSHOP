@@ -1,0 +1,14 @@
+{
+  "id": "peer-projection-foreign-stream",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/peer-projection-foreign-stream.ps1",
+  "phase": "early",
+  "mode": "peer",
+  "refuse": "capture association differs",
+  "changes": [
+    {
+      "path": "Clients.A.CaptureRef",
+      "op": "copy",
+      "source": "Clients.B.CaptureRef"
+    }
+  ]
+}

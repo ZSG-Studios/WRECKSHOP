@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "leftover-install",
+  "family": "source",
+  "archives": [
+    "rustc-1.0.0",
+    "rust-1.0.0"
+  ],
+  "setting": "CC_x86_64_pc_windows_gnullvm",
+  "violations": 4
+}

@@ -1,0 +1,7 @@
+{
+  "id": "w01-child-pose-follows-its-parent",
+  "code": "0A-W01",
+  "profile": "world-integration",
+  "filter": "w01_child_pose_follows_its_parent",
+  "source": "game/shared/world/tests/cases/world/w01_child_pose_follows_its_parent.rs"
+}

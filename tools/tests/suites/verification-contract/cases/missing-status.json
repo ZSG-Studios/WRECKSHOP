@@ -1,0 +1,7 @@
+{
+  "id": "missing-status",
+  "check": "verdict",
+  "selector": "alpha",
+  "field": "first.result",
+  "mutation": "remove"
+}

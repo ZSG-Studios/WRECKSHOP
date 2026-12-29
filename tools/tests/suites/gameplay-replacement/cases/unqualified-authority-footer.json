@@ -1,0 +1,10 @@
+{
+  "id": "unqualified-authority-footer",
+  "source": "tools/tests/suites/gameplay-replacement/cases/unqualified-authority-footer.ps1",
+  "change": [
+    "incomplete"
+  ],
+  "expect": "Incomplete replacement authority producer",
+  "events": "unchecked",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/replacement.rs"
+}

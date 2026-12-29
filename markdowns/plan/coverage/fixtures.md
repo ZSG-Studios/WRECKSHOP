@@ -6,6 +6,14 @@ Use this index to find the intended WRECKSHOP check for each item grouped in the
 
 The source lists **48 scenes and resources**, **35 supporting files** and **45 validation IDs**. New tests may share setup. They must retain separately observable outcomes for every relevant behavior. Preserve negative expectations and record any approved difference when transferring an actual test.
 
+**Tooling changes.** Preserve the [frozen rows](../../../tools/tests/register.json)
+for traceability. The [workspace contract](../../skills/tooling.md#portable-pipeline)
+supersedes the old driver names in E547 and E550. Through `xmake ws`,
+verify argument forwarding, expected errors, child exit propagation and
+the pinned launcher on Windows first. Repeat on each qualified backend.
+Keep the N1 and R5 verdicts separate. Preserve historical results at the
+scope actually exercised.
+
 ## Scene and resource cases
 
 | Source | Historical path | Check | WRECKSHOP disposition |

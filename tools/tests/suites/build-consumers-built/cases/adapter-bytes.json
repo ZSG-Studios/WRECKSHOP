@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "id": "adapter-bytes",
+  "references": [
+    "dotnet.wasm",
+    "addon.wrkd"
+  ]
+}

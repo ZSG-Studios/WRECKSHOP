@@ -1,0 +1,16 @@
+{
+  "id": "impaired-refused",
+  "source": "tools/tests/suites/gameplay-trial-joint/cases/impaired-refused.ps1",
+  "family": "joint",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "refused",
+  "expected": "unavailable",
+  "finalTick": 2057,
+  "edits": [
+    {
+      "field": "result",
+      "to": "refused"
+    }
+  ]
+}

@@ -270,193 +270,32 @@ mod tests {
 
     #[test]
     fn single_slot_stays_pending_and_claims_once() {
-        let (entered, observed) = mpsc::channel();
-        let (release, gate) = mpsc::channel();
-        let mut slot = ConstructionSlot::new().unwrap();
-        slot.start(
-            Instant::now() + GUARD,
-            move || {
-                entered.send(()).unwrap();
-                gate.recv_timeout(GUARD).unwrap();
-                Ok(27)
-            },
-            |_| panic!("claimed value was also disposed"),
-        )
-        .unwrap();
-        observed.recv_timeout(GUARD).unwrap();
-        assert!(matches!(slot.poll(), ConstructionPoll::Pending));
-        assert_eq!(
-            slot.start(
-                Instant::now() + GUARD,
-                || panic!("duplicate construction"),
-                |_| {}
-            ),
-            Err(StartError::Busy)
-        );
-        release.send(()).unwrap();
-        assert!(matches!(
-            next(&mut slot),
-            ConstructionPoll::Completed(Ok(27))
-        ));
-        assert!(matches!(slot.poll(), ConstructionPoll::Idle));
-        let exit = slot.shutdown();
-        assert!(until(|| exit.poll()));
+        include!("cases/construction/single_slot_stays_pending_and_claims_once.rs")
     }
 
     #[test]
     fn constructor_failure_is_delivered_once() {
-        let mut slot = ConstructionSlot::new().unwrap();
-        slot.start(
-            Instant::now() + GUARD,
-            || Err("fake constructor failed"),
-            |_| panic!("failure produced a disposable value"),
-        )
-        .unwrap();
-        assert!(matches!(
-            next(&mut slot),
-            ConstructionPoll::Completed(Err("fake constructor failed"))
-        ));
-        assert!(matches!(slot.poll(), ConstructionPoll::Idle));
-        let exit = slot.shutdown();
-        assert!(until(|| exit.poll()));
+        include!("cases/construction/constructor_failure_is_delivered_once.rs")
     }
 
     #[test]
     fn expiration_discards_late_value() {
-        let (entered, observed) = mpsc::channel();
-        let (release, gate) = mpsc::channel();
-        let (disposed, disposal) = mpsc::channel();
-        let mut slot = ConstructionSlot::new().unwrap();
-        assert_eq!(
-            slot.start(
-                Instant::now(),
-                || panic!("expired constructor started"),
-                |_| {}
-            ),
-            Err(StartError::Expired)
-        );
-        slot.start(
-            Instant::now() + Duration::from_secs(2),
-            move || {
-                entered.send(()).unwrap();
-                gate.recv_timeout(GUARD).unwrap();
-                Ok(19)
-            },
-            move |value| disposed.send(value).unwrap(),
-        )
-        .unwrap();
-        observed.recv_timeout(GUARD).unwrap();
-        until(|| match slot.poll() {
-            ConstructionPoll::Pending => None,
-            ConstructionPoll::Draining(CancelReason::Expired) => Some(()),
-            _ => panic!("constructor escaped its gate"),
-        });
-        assert!(matches!(disposal.try_recv(), Err(TryRecvError::Empty)));
-        release.send(()).unwrap();
-        assert_eq!(disposal.recv_timeout(GUARD).unwrap(), 19);
-        assert!(matches!(
-            next(&mut slot),
-            ConstructionPoll::Cancelled(CancelReason::Expired)
-        ));
-        assert!(matches!(
-            disposal.try_recv(),
-            Err(TryRecvError::Disconnected)
-        ));
-        let exit = slot.shutdown();
-        assert!(until(|| exit.poll()));
+        include!("cases/construction/expiration_discards_late_value.rs")
     }
 
     #[test]
     fn cancellation_of_published_value_disposes_once() {
-        let (disposed, disposal) = mpsc::channel();
-        let mut slot = ConstructionSlot::<u8, &'static str>::new().unwrap();
-        slot.start(
-            Instant::now() + GUARD,
-            || Ok(31),
-            move |value| disposed.send((value, thread::current().id())).unwrap(),
-        )
-        .unwrap();
-
-        // See the race window without claiming the value through poll.
-        let job = slot.job.as_ref().unwrap();
-        until(|| {
-            job.shared
-                .result
-                .try_lock()
-                .ok()
-                .and_then(|result| result.is_some().then_some(()))
-        });
-        slot.cancel();
-        let (value, disposer) = disposal.recv_timeout(GUARD).unwrap();
-        assert_eq!(value, 31);
-        assert_ne!(disposer, thread::current().id());
-        assert!(matches!(
-            next(&mut slot),
-            ConstructionPoll::Cancelled(CancelReason::Stopped)
-        ));
-        assert!(matches!(
-            disposal.try_recv(),
-            Err(TryRecvError::Disconnected)
-        ));
-        assert!(matches!(slot.poll(), ConstructionPoll::Idle));
+        include!("cases/construction/cancellation_of_published_value_disposes_once.rs")
     }
 
     #[test]
     fn pending_drop_observes_executor_exit_after_disposal() {
-        let (entered, observed) = mpsc::channel();
-        let (release, gate) = mpsc::channel();
-        let (disposing, disposal) = mpsc::channel();
-        let (finish, disposal_gate) = mpsc::channel();
-        let mut slot = ConstructionSlot::<u8, &'static str>::new().unwrap();
-        slot.start(
-            Instant::now() + GUARD,
-            move || {
-                entered.send(()).unwrap();
-                gate.recv_timeout(GUARD).unwrap();
-                Ok(44)
-            },
-            move |value| {
-                disposing.send(value).unwrap();
-                disposal_gate.recv_timeout(GUARD).unwrap();
-            },
-        )
-        .unwrap();
-        observed.recv_timeout(GUARD).unwrap();
-        let exit = slot.exit_observer();
-        drop(slot);
-        assert_eq!(exit.poll(), None);
-        release.send(()).unwrap();
-        assert_eq!(disposal.recv_timeout(GUARD).unwrap(), 44);
-        assert_eq!(exit.poll(), None);
-        finish.send(()).unwrap();
-        assert!(until(|| exit.poll()));
-        assert!(matches!(
-            disposal.try_recv(),
-            Err(TryRecvError::Disconnected)
-        ));
+        include!("cases/construction/pending_drop_observes_executor_exit_after_disposal.rs")
     }
 
     #[cfg(panic = "unwind")]
     #[test]
     fn disposer_panic_reports_aborted() {
-        let mut slot = ConstructionSlot::<u8, &'static str>::new().unwrap();
-        slot.start(
-            Instant::now() + GUARD,
-            || Ok(1),
-            |_| panic!("fake disposer panicked"),
-        )
-        .unwrap();
-        let job = slot.job.as_ref().unwrap();
-        until(|| {
-            job.shared
-                .result
-                .try_lock()
-                .ok()
-                .and_then(|result| result.is_some().then_some(()))
-        });
-        slot.cancel();
-        assert!(matches!(next(&mut slot), ConstructionPoll::Aborted));
-        let exit = slot.shutdown();
-        assert!(!until(|| exit.poll()));
+        include!("cases/construction/disposer_panic_reports_aborted.rs")
     }
 }

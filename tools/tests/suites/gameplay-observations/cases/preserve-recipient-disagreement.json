@@ -1,0 +1,24 @@
+{
+  "id": "preserve-recipient-disagreement",
+  "source": "tools/tests/suites/gameplay-observations/cases/preserve-recipient-disagreement.ps1",
+  "domain": "observations",
+  "fixture": "observations.json",
+  "mutation": {
+    "action": "set",
+    "path": [
+      "clients",
+      2,
+      "rows",
+      1,
+      "positionMm",
+      1
+    ],
+    "value": -7
+  },
+  "expected": {
+    "recipient": 4,
+    "recipientX": -7,
+    "authority": 1,
+    "authorityX": 10
+  }
+}

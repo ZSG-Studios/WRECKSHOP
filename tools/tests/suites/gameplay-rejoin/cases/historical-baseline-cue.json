@@ -1,0 +1,14 @@
+{
+  "id": "historical-baseline-cue",
+  "source": "tools/tests/suites/gameplay-rejoin/cases/historical-baseline-cue.ps1",
+  "mode": "evidence",
+  "change": [
+    "cues",
+    [
+      44
+    ]
+  ],
+  "proof": "concurrent-same-player",
+  "expect": "Replacement baseline disagrees or replayed a cue",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/rejoin.rs"
+}

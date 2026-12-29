@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "record-other-pins",
+  "family": "tools",
+  "action": "pins",
+  "file": "",
+  "expected": [
+    "other pins"
+  ]
+}

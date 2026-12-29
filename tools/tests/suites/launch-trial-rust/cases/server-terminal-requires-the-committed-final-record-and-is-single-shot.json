@@ -1,0 +1,6 @@
+{
+  "id": "server-terminal-requires-the-committed-final-record-and-is-single-shot",
+  "role": "server",
+  "test": "server::live::gameplay::tests::terminal_requires_the_committed_final_record_and_is_single_shot",
+  "source": "game/server/live/cases/gameplay/terminal_requires_the_committed_final_record_and_is_single_shot.rs"
+}

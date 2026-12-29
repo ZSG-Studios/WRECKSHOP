@@ -1,0 +1,11 @@
+{
+  "id": "baseline-replay-remains-visible",
+  "source": "tools/tests/suites/gameplay-trace/cases/baseline-replay-remains-visible.ps1",
+  "reader": "worker",
+  "interrupted": false,
+  "change": [
+    "replay",
+    201
+  ],
+  "expect": "pass"
+}

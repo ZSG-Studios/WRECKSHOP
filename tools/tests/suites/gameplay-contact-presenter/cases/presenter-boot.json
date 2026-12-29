@@ -1,0 +1,13 @@
+{
+  "id": "presenter-boot",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/presenter-boot.ps1",
+  "mode": "presenter",
+  "refuse": "Unavailable independently verified Windows QPC domain.",
+  "changes": [
+    {
+      "path": "Inputs.Evidence.QpcOrder.Domain.VerifiedSameBoot",
+      "op": "set",
+      "value": false
+    }
+  ]
+}

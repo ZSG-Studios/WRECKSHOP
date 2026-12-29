@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": "fault-02-managed-names",
+  "changes": [
+    [
+      "replace",
+      "sdk/runtimes/dotnet/reactor.c",
+      "\"Wreck.Managed\"",
+      "\"Other.Managed\""
+    ],
+    [
+      "replace",
+      "sdk/runtimes/dotnet/reactor.c",
+      "\"Wreck.Addon.dll\"",
+      "\"Other.Addon.dll\""
+    ]
+  ],
+  "expect": [
+    "anchor:entry assembly check",
+    "anchor:managed namespace lookup"
+  ]
+}

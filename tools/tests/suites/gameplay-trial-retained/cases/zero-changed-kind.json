@@ -1,0 +1,12 @@
+{
+  "id": "zero-changed-kind",
+  "source": "tools/tests/suites/gameplay-trial-retained/cases/zero-changed-kind.ps1",
+  "family": "retained",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "changed-kind",
+  "expected": "Selected finish differs in Kind",
+  "finalTick": 1057,
+  "field": "Kind",
+  "change": "other"
+}

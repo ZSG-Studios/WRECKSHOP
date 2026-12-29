@@ -70,7 +70,7 @@ client and server instances, permissions and live sessions still require
 runtime integration.
 
 **Package IDs.** Name an addon `<type>-<language>`, using its folder's type
-and [catalog](../tools/addons/catalog.psd1) language ID. For example,
+and [catalog](../tools/pipeline/domains/build/catalog.json) language ID. For example,
 `addons/rust/movement/` is `movement-rust` and a planned `addons/cpp/hinge-tool/`
 would be `hinge-tool-cpp`. Use the folder name as an experience's ID. Write
 both in lowercase with single hyphens and keep an ID unique across every
@@ -127,6 +127,6 @@ exercises the guest-free lifecycle.
 The [WRECKSHOP Wasm toolchain](wasm.md) adapts the EGP-Wasm movement example to a Rust worker. All source required for the examples lives in this repository. Keep the movement ABI v2 records and behavior for the first live Bevy integration. Its exports use the [`wreck_` prefix](plan/abi.md#symbol-names). Meet the [EGP-Wasm lessons](plan/runtime.md#lessons-carried-from-egp-wasm) in idiomatic Rust.
 
 - Run guests only in isolated Wasmtime workers. Give each addon instance a private Wasmtime store, memory, and grants. Share verified compiled code where supported. Keep package identity, permissions, and resource budgets in the trusted broker.
-- Use one versioned C ABI for Rust, C, C++, Zig, Odin, C3, AssemblyScript, C# and Luau. Keep the language list in the [compiler catalog](../tools/addons/catalog.psd1). Run the interpreters and managed runtime inside their Wasm guests.
+- Use one versioned C ABI for Rust, C, C++, Zig, Odin, C3, AssemblyScript, C# and Luau. Keep the language list in the [compiler catalog](../tools/pipeline/domains/build/catalog.json). Run the interpreters and managed runtime inside their Wasm guests.
 - Read authorized Bevy ECS snapshots and submit bounded command batches through opaque handles. Validate a whole batch before the host applies it at the appropriate point in Bevy's schedule. The server owns shared state and connects committed changes to Rapier and Lightyear.
 - The worker checks movement replies, missing grants and invalid request fields. The next integration step is to route the same exchanges through the Bevy host, including stale handles, atomic batch rejection and recovery after a worker failure.

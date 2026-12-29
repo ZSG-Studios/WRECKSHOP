@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "id": "program-worker",
+  "family": "image",
+  "artifact": "wreckshop-worker",
+  "expected": []
+}

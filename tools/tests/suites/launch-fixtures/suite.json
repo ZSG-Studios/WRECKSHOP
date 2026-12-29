@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "name": "launch-fixtures",
+  "coordinator": "run.lua",
+  "cases": [
+    {"id":"graph-row-order","file":"cases/graph-row-order.json"},
+    {"id":"compare-row-order","file":"cases/compare-row-order.json"},
+    {"id":"observations-and-projection-rows","file":"cases/observations-and-projection-rows.json"},
+    {"id":"trace-verdicts","file":"cases/trace-verdicts.json"},
+    {"id":"performance-and-h11-rows","file":"cases/performance-and-h11-rows.json"},
+    {"id":"impairment-row-order","file":"cases/impairment-row-order.json"},
+    {"id":"pins-run-summary","file":"cases/pins-run-summary.json"},
+    {"id":"rejoin-plans-and-receipts","file":"cases/rejoin-plans-and-receipts.json"}
+  ]
+}

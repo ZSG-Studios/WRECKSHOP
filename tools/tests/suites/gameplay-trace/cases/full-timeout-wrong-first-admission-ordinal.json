@@ -1,0 +1,11 @@
+{
+  "id": "full-timeout-wrong-first-admission-ordinal",
+  "source": "tools/tests/suites/gameplay-trace/cases/full-timeout-wrong-first-admission-ordinal.ps1",
+  "reader": "expiry",
+  "interrupted": false,
+  "change": [
+    "firstAdmission",
+    1
+  ],
+  "expect": "phase lacks the matched retirement"
+}

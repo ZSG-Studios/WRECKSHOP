@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "id": "cargo-config-stops-cargo",
+  "family": "cargo",
+  "action": "refuse",
+  "expected": [
+    ".cargo/config.toml"
+  ]
+}

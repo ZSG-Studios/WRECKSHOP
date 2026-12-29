@@ -1,0 +1,12 @@
+{
+  "id": "dropped-trace-records",
+  "source": "tools/tests/suites/gameplay-compare/cases/dropped-trace-records.ps1",
+  "change": [
+    "header",
+    "droppedRecords",
+    1
+  ],
+  "expect": "Missing or dropped trace records",
+  "authority": 25,
+  "recipients": 44
+}

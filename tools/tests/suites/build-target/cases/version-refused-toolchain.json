@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "id": "version-refused-toolchain",
+  "family": "tools",
+  "action": "version",
+  "arguments": [
+    "--version"
+  ],
+  "expected": [
+    "unrecorded"
+  ]
+}

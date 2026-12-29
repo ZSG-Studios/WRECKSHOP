@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "id": "cargo-config-worktree",
+  "family": "cargo",
+  "action": "worktree",
+  "expected": []
+}

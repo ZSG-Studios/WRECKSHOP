@@ -1,0 +1,8 @@
+{
+  "id": "luau-shared-abi-v2",
+  "language": "luau",
+  "profile": "luau",
+  "addon": "movement-luau",
+  "source": "addons/luau/movement/tests/validation.toml",
+  "suite": "movement-abi-v2"
+}

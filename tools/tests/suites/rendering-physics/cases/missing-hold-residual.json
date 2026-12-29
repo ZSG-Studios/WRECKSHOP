@@ -1,0 +1,10 @@
+{
+  "id": "missing-hold-residual",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "missing-hold-residual",
+  "label": "PASS next update omits native hold residual despite recovery",
+  "refusal": "omits real hold residual",
+  "fixture": "window",
+  "intervalNs": 16666667,
+  "tick": 59
+}

@@ -1,0 +1,12 @@
+{
+  "id": "qpc-missing-b-installation",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/qpc-missing-b-installation.ps1",
+  "mode": "qpc",
+  "refuse": "Unavailable original installed baseline view: B",
+  "changes": [
+    {
+      "path": "Evidence.QpcOrder.B.Baseline.ViewInstalled",
+      "op": "erase"
+    }
+  ]
+}

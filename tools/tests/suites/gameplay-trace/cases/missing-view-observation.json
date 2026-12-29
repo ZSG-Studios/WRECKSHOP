@@ -1,0 +1,11 @@
+{
+  "id": "missing-view-observation",
+  "source": "tools/tests/suites/gameplay-trace/cases/missing-view-observation.ps1",
+  "reader": "worker",
+  "interrupted": false,
+  "change": [
+    "view",
+    false
+  ],
+  "expect": "Missing client movement view"
+}

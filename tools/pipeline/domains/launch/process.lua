@@ -1,0 +1,403 @@
+-- The Rust supervisor is compiled only on a real invocation. Listing reads no tools.
+local pcall = import("lib.lua.pcall", {anonymous=true})
+local workspace = import("workspace",{rootdir=os.scriptdir(),anonymous=true})
+local client_control = import("client_control",{rootdir=os.scriptdir(),anonymous=true})
+local streams = import("streams",{rootdir=os.scriptdir(),anonymous=true})
+
+local function cancelled(ctx)
+    if ctx.cancelled == nil then return false end
+    local stop = ctx.cancelled()
+    assert(type(stop) == "boolean", "unknown cancellation state")
+    return stop
+end
+
+local function child_env(e, request)
+    local env, pairs_list = {}, {}
+    for k, v in pairs(e.envs) do env[k] = v end
+    for k, v in pairs(request.envs or {}) do env[k] = v end
+    if request.frame_control_requested ~= nil then
+        local key = "WRECKSHOP_FRAME_CONTROL"
+        local present = os.getenv(key) ~= nil
+        local variants = {}
+        for name in pairs(env) do
+            if name:upper() == key then table.insert(variants,name) end
+        end
+        for _, name in ipairs(variants) do env[name] = nil end
+        if request.frame_control_requested then
+            env[key] = "1"
+        elseif present or #variants > 0 then
+            env[key] = ""
+        end
+    end
+    for k, v in pairs(env) do table.insert(pairs_list, k .. "=" .. v) end
+    table.sort(pairs_list)
+    return pairs_list
+end
+
+function environment(ctx)
+    local isolated = workspace.selected(ctx)
+    if ctx._launch_environment then
+        if isolated then workspace.environment(ctx,ctx._launch_environment) end
+        return ctx._launch_environment
+    end
+    local opts = {rootdir=ctx.root, anonymous=true}
+    local e = import("tools.pipeline.core.build", opts).env(ctx)
+    local backend = import("tools.pipeline.backends." .. e.host .. ".launch", opts)
+    backend.configure(ctx,e)
+    if isolated then workspace.environment(ctx,e) end
+    e.suffix = e.exe_suffix
+    assert(os.isfile(e.cargo) and os.isfile(e.rustc) and e.linker and os.isfile(e.linker),
+        "missing prepared native Rust toolchain or linker")
+    local root = ctx.root
+    if ctx.launch_record then ctx.launch_record.phase = "verify-installation" end
+    local installation = import("tools.pipeline.domains.build.installation",opts)
+    e.installation = installation.verify(e,false,{rust=true,zig=true})
+    if ctx.launch_record then
+        ctx.launch_record.phase = "verify-workspace"
+        ctx.launch_record.toolchain = e.installation
+    end
+    local build_process = import("tools.pipeline.domains.build.process", opts)
+    local function capture(program, args)
+        local stdout = build_process.run(e,program,args,{timeout=30000})
+        return stdout:trim()
+    end
+    assert(path.absolute(capture(e.git,{"rev-parse","--show-toplevel"})) == path.absolute(root) and
+        capture(e.git,{"symbolic-ref","HEAD"}) == "refs/heads/main", "launch requires the selected main checkout")
+    local version = capture(e.rustc,{"-vV"})
+    assert(version:find("host: " .. e.target_triple,1,true) and version:find("release: " .. e.version,1,true),
+           "compiler does not match reviewed release and host")
+    ctx._launch_environment = e
+    return e
+end
+
+local function helper(ctx,e)
+    if e.image then
+        assert(hash.sha256(e.image) == e.identity, "supervisor image changed")
+        return e.image
+    end
+    local opts = {rootdir=ctx.root,anonymous=true}
+    local builder = import("tools.pipeline.domains.build.cargo",opts)
+    if ctx.launch_record then ctx.launch_record.phase = "build-supervisor" end
+    local data = import("tools.pipeline.core.data",opts)
+    local target = path.join(e.output,"pipeline/launch",ctx.host,ctx.host_arch)
+    local source = path.join(ctx.root,"tools/pipeline/domains/launch/native")
+    local image = path.join(target,e.target_triple,"debug","wreckshop-launch" .. e.suffix)
+    local claim = path.join(e.data,"locks/launch-supervisor.lock")
+    return e.files.exclusive(claim,function()
+        local options = {timeout=180000,curdir=ctx.root}
+        if e.slot then
+            options.stdout = path.join(ctx.work_dir,"supervisor-build.jsonl")
+            options.stderr = path.join(ctx.work_dir,"supervisor-build.err")
+        end
+        local output = builder.invoke(ctx,e,{"build","--offline","--locked","--manifest-path",path.join(source,"Cargo.toml"),
+            "--target",e.target_triple,"--target-dir",target,"--message-format=json-render-diagnostics","--bin","wreckshop-launch"},
+            options)
+        local found = 0
+        for line in output:gmatch("[^\r\n]+") do
+            local row = data.decode(line,"supervisor Cargo output")
+            if row.reason == "compiler-artifact" and type(row.executable) == "string" and path.absolute(row.executable) == image and row.target.name == "wreckshop-launch" and
+               path.absolute(row.target.src_path) == path.join(source,"src/main.rs") then found = found + 1 end
+        end
+        assert(found == 1 and os.isfile(image) and not os.islink(image), "missing matching launch supervisor artifact")
+        local private = path.join(ctx.work_dir,path.filename(image))
+        assert(not os.exists(private) and not os.islink(private), "supervisor image already present")
+        e.files.publish(image,private,e.files.file_hash(image))
+        e.image, e.identity = private, hash.sha256(private)
+        return private
+    end)
+end
+
+-- This is the same helper build used for native foreground and background
+-- launches. The caller can prepare it once before starting a session clock.
+function prepare(ctx)
+    local e = environment(ctx)
+    assert(not cancelled(ctx), "cancelled before process setup")
+    return helper(ctx,e)
+end
+
+local function reject(ctx, reason, dir)
+    ctx.launch_failure = reason
+    raise("%s [%s]",reason,dir)
+end
+
+function start(ctx, request)
+    local e = environment(ctx)
+    assert(not cancelled(ctx), "cancelled before process setup")
+    local dir, cwd, ms = request.dir, request.cwd, request.timeout_ms
+    assert(path.is_absolute(dir) and path.is_absolute(cwd) and os.isdir(cwd), "missing absolute launch paths")
+    if e.slot then workspace.child(ctx,e,request) end
+    assert(type(ms) == "number" and ms == math.floor(ms) and ms > 0 and ms <= 86400000, "invalid launch deadline")
+    assert(not os.exists(dir) and not os.islink(dir), "process output already exists")
+    os.mkdir(dir)
+    local image = helper(ctx,e)
+    local data = import("tools.pipeline.core.data",{rootdir=ctx.root, anonymous=true})
+    local process = import("core.base.process",{anonymous=true})
+    local lifecycle = import("tools.pipeline.domains.launch.status",{rootdir=ctx.root,anonymous=true})
+    local attempt = {substep="prepare-process", directory=path.relative(dir,ctx.work_dir):gsub("\\","/")}
+    if ctx.launch_record then
+        ctx.launch_record.phase = "prepare-process"
+        table.insert(ctx.launch_record.processes,attempt)
+    end
+    local capture = hash.uuid4():gsub("%-",""):lower()
+    local args = {"supervise",dir,cwd,tostring(ms),tostring(os.getpid()),capture}
+    local binding = client_control.bind(ctx,request,attempt,data,capture)
+    if request.control then
+        assert(not request.argv and (request.control == "leftover-process" or request.control == "leftover-grandchild"
+            or request.control == "extra-process"), "unsupported tree control")
+        table.insert(args,"control")
+        table.insert(args,request.control)
+    else
+        assert(type(request.argv) == "table" and #request.argv > 0, "missing executable")
+        table.insert(args,request.lifecycle or (request.stream_status and "live" or "run"))
+        for index, value in ipairs(request.argv) do
+            assert(type(value) == "string" and not value:find("%z"), "invalid process argument")
+            if index == 1 then
+                if value == "cargo" then value = e.cargo elseif value == "git" then value = e.git end
+                value = path.absolute(value,ctx.root)
+                assert(os.isfile(value), "required executable is missing")
+                if value == e.cargo then
+                    local argv = {}
+                    for i=2,#request.argv do table.insert(argv,request.argv[i]) end
+                    local cargo = import("tools.pipeline.domains.build.cargo",{rootdir=ctx.root,anonymous=true})
+                    local output = cargo.arguments(e,argv,{curdir=cwd})
+                    while #output >= #ctx.root do
+                        assert(not os.islink(output), "linked Cargo output")
+                        output = path.directory(output)
+                    end
+                    -- Supervised Cargo runs cannot delegate execution to the build runner.
+                    -- Recheck its recorded inputs at this invocation as well.
+                    local install = import("tools.pipeline.domains.build.installation",{rootdir=ctx.root,anonymous=true})
+                    assert(install.verify(e,false,{rust=true,zig=true}) == e.installation, "changed toolchain")
+                    for _, name in ipairs({"config","config.toml"}) do
+                        local candidate = path.join(e.cargo_home,name)
+                        assert(not os.exists(candidate) and not os.islink(candidate), "external Cargo settings")
+                    end
+                    local current = ctx.root
+                    while true do
+                        for _, name in ipairs({"config","config.toml"}) do
+                            if current ~= ctx.root or name ~= "config.toml" then
+                                local file = path.join(current,".cargo",name)
+                                assert(not os.exists(file) and not os.islink(file), "external Cargo settings")
+                            end
+                        end
+                        local parent = path.directory(current)
+                        if not parent or #parent >= #current or #parent == 0 then break end
+                        current = parent
+                    end
+                end
+            end
+            table.insert(args,value)
+        end
+    end
+    if request.stream_status then
+        -- The first seven arguments are the supervisor envelope. Only pass
+        -- the copied executable and script paths to the role binding.
+        request.verify(args[8],lifecycle.script_argument(args))
+    elseif request.verify then request.verify() end
+    assert(not cancelled(ctx), "cancelled before native start")
+    if request.deadline then
+        local left = math.floor(request.deadline - os.mclock())
+        lifecycle.start_deadline(attempt,0,left)
+        ms = math.min(left, ms)
+        args[4] = tostring(ms)
+    end
+    data.write(path.join(dir,"supervisor.json"),{sha256=e.identity, host=ctx.host, target=ctx.target, timeout_ms=ms,
+                                                capture=capture})
+    local cancel = path.join(dir,"cancel")
+    local proc, status, closing, finished
+    if e.slot then assert(not cancelled(ctx),"cancelled before isolated supervisor start") end
+    local start = os.mclock()
+    local observe_logs, drain = streams.monitor(data,capture,dir,start)
+    attempt.capture = capture
+    attempt.substep = "start-supervisor"
+    if ctx.launch_record then ctx.launch_record.phase = attempt.substep end
+    if request.deadline then lifecycle.start_deadline(attempt, start, request.deadline) end
+    local ok = pcall(function()
+        proc = process.openv(image,args,{curdir=ctx.root,envs=child_env(e,request),
+            stdout=path.join(dir,"supervisor.log"),stderr=path.join(dir,"supervisor.err")})
+    end)
+    if not ok or not proc then reject(ctx,"native supervisor failed to start",dir) end
+    attempt.frameControlRequested = request.frame_control_requested
+    attempt.substep = "observe-process"
+    if ctx.launch_record then ctx.launch_record.phase = attempt.substep end
+
+    local function stop()
+        if not finished and status == nil and not os.exists(cancel) then
+            io.writefile(cancel,"cancel\n")
+        end
+    end
+    local function poll(wait)
+        if status ~= nil then return true end
+        assert(not finished, "process already closed")
+        if cancelled(ctx) or (request.deadline and os.mclock() >= request.deadline) then stop() end
+        local done, code = proc:wait(wait or 0)
+        if done == 1 then
+            assert(type(code) == "number","missing supervisor status")
+            status, attempt.outer = code, code
+            return true
+        end
+        assert(done == 0 and os.mclock() - start <= ms + 30000, "supervisor observation deadline")
+        return false
+    end
+
+    local function child_exit(with_digest)
+        local marker = path.join(dir,"exit.json")
+        if not os.isfile(marker) then return nil end
+        local raw = io.readfile(marker,{encoding="binary"})
+        local exit = data.decode(raw,marker)
+        assert(exit.schema == 1 and exit.capture == capture and type(exit.pid) == "number" and exit.pid > 0 and type(exit.code) == "number"
+            and exit.code % 1 == 0 and exit.code >= -2147483648 and exit.code <= 2147483647,
+            "invalid child exit marker")
+        if with_digest then
+            local bytes = import("core.base.bytes", {anonymous=true})
+            return exit, hash.sha256(bytes(raw)):upper()
+        end
+        return exit
+    end
+
+    local function log_status(pid)
+        assert(request.stream_status and not finished and status == nil,"No active stream capture")
+        local running = data.read(path.join(dir,"running.json"))
+        assert(running.schema == 1 and running.pid == pid and running.capture == capture,"Changed log capture owner")
+        return observe_logs(pid)
+    end
+
+    local function observe_client(event,pid)
+        assert(binding and not finished,"No original client observation channel")
+        local function current()
+            assert(not cancelled(ctx) and os.mclock() < request.deadline and not os.exists(cancel),
+                   "Client observation cancelled or expired")
+        end
+        return binding.request(event,pid,poll,child_exit,current)
+    end
+
+    local function finish(cleanup_only)
+        assert(not finished, "duplicate process close")
+        attempt.closed = false
+        local close_by = cleanup_only and os.mclock()+15000
+        local observed = pcall(function()
+            while not poll(75) do
+                assert(not close_by or os.mclock() < close_by,"owned supervisor teardown timeout")
+            end
+        end)
+        local steps = {}
+        if not observed then
+            table.insert(steps,{reason="cancel failed",action=stop})
+            table.insert(steps,{reason="unresolved native supervisor",action=function()
+                local done, code = proc:wait(close_by and math.max(0,close_by-os.mclock()) or 15000)
+                if done ~= 1 then return false end
+                status, attempt.outer = code, code
+                return true
+            end})
+        end
+        table.insert(steps,{reason="supervisor close failed",action=function() return proc:close() end})
+        closing = lifecycle.cleanup(nil,steps)
+        attempt.cleanup_failed = closing ~= nil or not observed
+        finished = true
+        local terminal = path.join(dir,"terminal.json")
+        local function failure(primary)
+            attempt.reason = primary
+            if closing then primary = primary .. "; " .. closing end
+            reject(ctx,primary,dir)
+        end
+        if not os.isfile(terminal) then
+            local no_child = path.join(dir,"no-child.json")
+            if os.isfile(no_child) then
+                local row = data.read(no_child)
+                assert(row.schema == 1 and row.spawned == false and row.cancelled == true and status == 1 and
+                       row.cleanup_failed == false and not os.exists(path.join(dir,"running.json")),
+                       "Unconfirmed pre-start cancellation")
+                attempt.substep,attempt.spawned = "cancelled-before-start",false
+                attempt.closed = not attempt.cleanup_failed
+                if cleanup_only and attempt.closed then return row end
+                failure("Cancelled before native start")
+            end
+            attempt.cleanup_failed = true
+            local kind = "observation unavailable"
+            local failed = path.join(dir,"start-failed.json")
+            if os.isfile(failed) then
+                local info = data.read(failed)
+                attempt.start = lifecycle.start_category("native-start",info.kind,info.os_error)
+                kind = attempt.start.kind
+                if info.drained ~= true then kind = kind .. ", log drain failed" end
+            end
+            if os.isfile(path.join(dir,"unresolved-child.json")) then kind = kind .. ", suspended child unresolved" end
+            if os.isfile(path.join(dir,"observation-failed.json")) then
+                local failed = data.read(path.join(dir,"observation-failed.json"))
+                if failed.capture_status and failed.capture_status.capture == capture and
+                   failed.capture_status.pid == failed.pid then
+                    for _,stream in ipairs(failed.capture_status.streams) do
+                        if stream.state == "faulted" then kind = "log capture failed" end
+                    end
+                end
+                if failed.cleanup_failed ~= false then kind = kind .. ", cleanup failure" end
+            end
+            failure("Native launcher " .. kind)
+        end
+        local row = data.read(terminal)
+        assert(row.schema == 1 and type(row.code) == "number" and row.code % 1 == 0 and type(row.started) == "number"
+            and row.started >= 1 and row.started % 1 == 0 and data.is_array(row.remaining) and type(row.held) == "boolean" and
+            type(row.pid) == "number" and row.pid > 0, "incomplete terminal observation")
+        attempt.pid, attempt.code, attempt.terminal_sha256 = row.pid, row.code, hash.sha256(terminal)
+        attempt.substep = "verify-terminal"
+        attempt.cleanup_failed = attempt.cleanup_failed or row.cleanup_failed ~= false
+        local running_file = path.join(dir,"running.json")
+        local raw = io.readfile(running_file,{encoding="binary"})
+        local running = data.decode(raw,running_file)
+        assert(running.schema == 1 and running.pid == row.pid and running.capture == capture, "terminal process identity differs")
+        if attempt.runningSha256 then
+            local bytes = import("core.base.bytes", {anonymous=true})
+            assert(hash.sha256(bytes(raw)):upper() == attempt.runningSha256,"Original supervisor start changed")
+        end
+        local drained, observation = pcall(drain,row)
+        if drained then attempt.streams = observation else attempt.cleanup_failed = true end
+        local exited, exit_sha = child_exit(true)
+        if exited or (drained and row.timed_out == false and row.cancelled == false) then
+            assert(exited and exited.pid == row.pid and exited.code == row.code, "terminal exit identity differs")
+        end
+        attempt.closed = not attempt.cleanup_failed
+        if attempt.closed and exited and type(exited.startedAt) == "string" and type(exited.exitedAt) == "string" then
+            assert(exited.startedAt < exited.exitedAt,"Invalid original supervisor UTC lifetime")
+            attempt.startedAt, attempt.exitedAt = exited.startedAt, exited.exitedAt
+            attempt.exitSha256 = exit_sha
+        end
+        local reason = {}
+        if row.timed_out ~= false then table.insert(reason,"timeout") end
+        if cleanup_only and row.cancelled == true and row.timed_out == false and observed and not attempt.cleanup_failed
+            and status == 1 and not closing and request.allow_failure and os.isfile(cancel) then
+            attempt.substep = "cancelled-and-cleaned"
+            return row
+        end
+        local problem = lifecycle.native_failure(status,row.code,request.allow_failure)
+        if problem and row.code ~= 0 and (exited or drained) then table.insert(reason,problem) end
+        if not drained then table.insert(reason,"log capture or final drain failed") end
+        if row.cancelled ~= false or (not cleanup_only and cancelled(ctx)) then table.insert(reason,"cancelled") end
+        if problem and row.code == 0 then table.insert(reason,problem) end
+        if not observed then table.insert(reason,"supervisor observation failed") end
+        if row.cleanup_failed ~= false then table.insert(reason,"cleanup failure") end
+        if request.observe_tree and row.accounting_complete ~= true then table.insert(reason,"incomplete lifetime process count") end
+        if not request.observe_tree and (#row.remaining > 0 or row.held) then
+            table.insert(reason,"unexpected remaining process or log handle")
+        end
+        if #reason > 0 then failure("Launch " .. table.concat(reason,", ")) end
+        if closing then reject(ctx,closing,dir) end
+        if binding then
+            local valid = pcall(binding.terminal,row,status)
+            if not valid then failure("Unconfirmed original client observation") end
+        elseif row.simulated_crash ~= nil then
+            failure("Unexpected simulated crash evidence")
+        end
+        if not request.logs_only then
+            row.stdout = io.readfile(path.join(dir,"stdout.log"),{encoding="binary"})
+            row.stderr = io.readfile(path.join(dir,"stderr.log"),{encoding="binary"})
+        end
+        attempt.substep = "complete"
+        return row
+    end
+    return {poll=poll, child_exit=child_exit, log_status=log_status, cancel=stop, finish=finish, attempt=attempt,
+            observe_client=binding and observe_client}
+end
+
+function run(ctx,request)
+    return start(ctx,request).finish()
+end

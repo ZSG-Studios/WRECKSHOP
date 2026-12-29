@@ -1,0 +1,7 @@
+{
+  "id": "request-after-extraction",
+  "source": "tools/pipeline/domains/rendering/native/src/frames/fixtures.rs",
+  "selector": "request-after-extraction",
+  "label": "PASS frame late request",
+  "refusal": "matching request before extraction"
+}

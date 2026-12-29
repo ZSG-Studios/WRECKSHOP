@@ -1,0 +1,12 @@
+{
+  "id": "timeout-instead-of-replacement",
+  "source": "tools/tests/suites/gameplay-rejoin/cases/timeout-instead-of-replacement.ps1",
+  "mode": "evidence",
+  "change": [
+    "reason",
+    "timeout"
+  ],
+  "proof": "crash-rejoin-inside-timeout",
+  "expect": "Missing replacement retirement before timeout",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/rejoin.rs"
+}

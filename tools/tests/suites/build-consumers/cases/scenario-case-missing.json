@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "scenario-case-missing",
+  "changes": [
+    [
+      "remove",
+      "/Scenarios/12"
+    ]
+  ],
+  "expect": [
+    "scenarios",
+    "case:R4-REJOIN-02"
+  ]
+}

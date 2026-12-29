@@ -1,0 +1,11 @@
+{
+  "id": "replacement-epoch-mismatch",
+  "source": "tools/tests/suites/gameplay-replacement/cases/replacement-epoch-mismatch.ps1",
+  "change": [
+    "epoch",
+    19
+  ],
+  "expect": "does not match its extraction",
+  "events": "unchecked",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/replacement.rs"
+}

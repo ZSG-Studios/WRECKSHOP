@@ -1,0 +1,12 @@
+{
+  "id": "scenario-clock-array",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-clock-array.ps1",
+  "mode": "scenario",
+  "refuse": "distinct observed Windows QPC scope",
+  "changes": [
+    {
+      "path": "Closure.SharedScope.Clock",
+      "op": "wrap"
+    }
+  ]
+}

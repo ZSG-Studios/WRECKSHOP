@@ -1,0 +1,14 @@
+{
+  "id": "encounter-caller-embedded-substitute-readback",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/encounter-caller-embedded-substitute-readback.ps1",
+  "phase": "closed",
+  "mode": "caller",
+  "refuse": "separate original completed",
+  "changes": [
+    {
+      "path": "embeddedB",
+      "op": "copy",
+      "source": "Closure.B"
+    }
+  ]
+}

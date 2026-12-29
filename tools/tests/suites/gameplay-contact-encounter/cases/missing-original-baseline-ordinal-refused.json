@@ -1,0 +1,12 @@
+{
+  "id": "missing-original-baseline-ordinal-refused",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/missing-original-baseline-ordinal-refused.ps1",
+  "mode": "numeric",
+  "refuse": "Both original baselines must be recorded before the first offer.",
+  "changes": [
+    {
+      "path": "Evidence.CausalOrder.BBaselineOrdinal",
+      "op": "erase"
+    }
+  ]
+}

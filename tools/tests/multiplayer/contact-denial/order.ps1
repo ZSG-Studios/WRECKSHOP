@@ -93,6 +93,12 @@ function Assert-LiveContactDenialQpcOrder($Anchor,$Baselines,$Scripts,$Binding,$
     if ($q.A.SlotWitnessRef -ieq $q.B.SlotWitnessRef -or $q.A.Player -eq $q.B.Player -or $q.A.Epoch -eq $q.B.Epoch) {
         throw 'Unavailable distinct original slot witnesses.'
     }
+    # The pinned, LF-terminated script supplies one public input per row.
+    # Compare the independently counted complete stdout inventory, never synthesize it.
+    $authoredCount=[Text.Encoding]::ASCII.GetString($plan.ClientA.Bytes).Split([char]10).Count - 1
+    if ($q.A.ObservedInputCount -isnot [long] -or $q.A.ObservedInputCount -ne $authoredCount) {
+        throw 'Original A input inventory differs from the contact script.'
+    }
     $offer=$q.A.FirstOffer
     $first=Assert-ContactQpcSample $offer $domain $q.A 'PreOffer'
     if ($q.B.ObservedInputCount -isnot [long] -or $q.B.ObservedInputCount -ne 0L -or
@@ -115,6 +121,7 @@ function Assert-LiveContactDenialQpcOrder($Anchor,$Baselines,$Scripts,$Binding,$
         $physical.Process -isnot [long] -or $physical.Process -ne $offer.Process -or
         $physical.Epoch -isnot [long] -or $physical.Epoch -ne $offer.Epoch -or
         $physical.Line -isnot [long] -or $physical.Line -ne $offer.Line -or
+        $Evidence.OriginalLines.A.CueLine -isnot [long] -or $physical.Line -ge $Evidence.OriginalLines.A.CueLine -or
         $physical.Sequence -isnot [long] -or $physical.Sequence -ne $offer.Sequence -or
         $physical.ConfirmedTick -isnot [long] -or $physical.ConfirmedTick -ne $offer.ConfirmedTick -or
         $physical.TargetTick -isnot [long] -or $physical.TargetTick -ne $offer.TargetTick -or

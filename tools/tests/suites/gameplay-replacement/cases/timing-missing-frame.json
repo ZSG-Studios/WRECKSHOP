@@ -1,0 +1,10 @@
+{
+  "id": "timing-missing-frame",
+  "source": "tools/tests/suites/gameplay-replacement/cases/timing-missing-frame.ps1",
+  "change": [
+    "no-frame"
+  ],
+  "expect": "pending",
+  "events": "headerRead|baselineRead",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/replacement.rs"
+}

@@ -1,0 +1,7 @@
+{
+  "id": "b5-a-failed-case-discards-only-its-own-guest",
+  "filter": "check::cases::tests::b5_a_failed_case_discards_only_its_own_guest",
+  "source": "game/runtime/addon-worker/src/check/cases.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

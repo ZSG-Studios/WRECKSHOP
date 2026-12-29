@@ -1,0 +1,9 @@
+{
+  "id": "missing-profile",
+  "kind": "startup",
+  "experience": "blank",
+  "omit_server": true,
+  "refuse": [
+    "missing file experiences/blank/server/profile.toml"
+  ]
+}

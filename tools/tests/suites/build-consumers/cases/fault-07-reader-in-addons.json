@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "fault-07-reader-in-addons",
+  "changes": [
+    [
+      "put",
+      "addons/collect.ps1",
+      "# reads movement-rust"
+    ]
+  ],
+  "expect": [
+    "unlisted:addons/collect.ps1"
+  ]
+}

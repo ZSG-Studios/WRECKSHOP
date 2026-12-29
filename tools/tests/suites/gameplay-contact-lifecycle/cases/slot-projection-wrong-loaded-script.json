@@ -1,0 +1,14 @@
+{
+  "id": "slot-projection-wrong-loaded-script",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/slot-projection-wrong-loaded-script.ps1",
+  "phase": "early",
+  "mode": "slot",
+  "refuse": "exact script binding",
+  "changes": [
+    {
+      "path": "Registration.A.ScriptSha256",
+      "op": "set",
+      "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    }
+  ]
+}

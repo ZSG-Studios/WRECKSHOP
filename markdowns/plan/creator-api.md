@@ -8,8 +8,8 @@ are planned.
 
 ## Start with movement
 
-After MAIN records Stage 1 **COMPLETE**, run the [SDK-FOUNDATION
-checkpoint](sdk-tests.md#sdk-foundation) before Stage 2 feature work.
+After [Stage 1 completion and explicit resume](acceptance.md#sdk-foundation),
+run [SDK-FOUNDATION](sdk-tests.md#sdk-foundation) before Stage 2 feature work.
 Start with the CLI and the existing Windows worker. Offer the same small
 exercise in each of the nine languages. Keep the original movement fixtures
 intact as references.

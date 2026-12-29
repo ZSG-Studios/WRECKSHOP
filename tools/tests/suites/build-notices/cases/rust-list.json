@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "id": "rust-list",
+  "marker": "rust",
+  "source": "Cargo.lock"
+}

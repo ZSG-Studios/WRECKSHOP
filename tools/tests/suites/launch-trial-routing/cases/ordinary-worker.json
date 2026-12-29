@@ -1,0 +1,10 @@
+{
+  "id": "ordinary-worker",
+  "mode": "GameplayZero",
+  "run": "2026-12-29_00-00-00-gameplay-zero",
+  "replace": {
+    "index": 3,
+    "path": ".data/build/live/server/wreckshop-worker"
+  },
+  "refuse": "Gameplay trial worker must use its published role path."
+}

@@ -1,0 +1,19 @@
+{
+  "id": "rust-ignored-case",
+  "check": "rust",
+  "module": "timing::tests",
+  "baseline": [
+    "    #[test]",
+    "    fn visible() {}"
+  ],
+  "expected": [
+    "timing::tests::visible"
+  ],
+  "changed": [
+    "    #[test]",
+    "    fn visible() {}",
+    "    #[test]",
+    "    #[ignore]",
+    "    fn omitted() {}"
+  ]
+}

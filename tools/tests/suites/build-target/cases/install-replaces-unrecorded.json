@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "install-replaces-unrecorded",
+  "family": "tools",
+  "old": "old.exe",
+  "new": "new.exe",
+  "unrelated": [
+    "kept.txt",
+    "half.exe"
+  ]
+}

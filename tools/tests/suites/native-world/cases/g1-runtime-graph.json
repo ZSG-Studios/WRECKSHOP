@@ -1,0 +1,6 @@
+{
+  "id": "g1-runtime-graph",
+  "code": "0A-G1",
+  "source": "game/shared/world/Cargo.toml",
+  "package": "wreckshop-world"
+}

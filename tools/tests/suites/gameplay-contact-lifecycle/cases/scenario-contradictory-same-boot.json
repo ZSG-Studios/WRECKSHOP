@@ -1,0 +1,13 @@
+{
+  "id": "scenario-contradictory-same-boot",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-contradictory-same-boot.ps1",
+  "mode": "scenario",
+  "refuse": "contradictory same-boot evidence",
+  "changes": [
+    {
+      "path": "Closure.Inputs.Evidence.QpcOrder.Domain.VerifiedSameBoot",
+      "op": "set",
+      "value": false
+    }
+  ]
+}

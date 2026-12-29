@@ -1,0 +1,11 @@
+{
+  "id": "authority-kind-array",
+  "source": "tools/pipeline/domains/rendering/native/src/display.rs",
+  "selector": "authority-kind-array",
+  "label": "PASS: array authority kind",
+  "pointer": "/header/kind",
+  "replacement": [
+    "authorityCapture"
+  ],
+  "refusal": "original Host capture"
+}

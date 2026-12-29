@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "name": "rendering-performance",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "baseline",
+      "file": "cases/baseline.json"
+    },
+    {
+      "id": "missing-footer",
+      "file": "cases/missing-footer.json"
+    },
+    {
+      "id": "reported-writer-gap",
+      "file": "cases/reported-writer-gap.json"
+    },
+    {
+      "id": "hidden-sequence-gap",
+      "file": "cases/hidden-sequence-gap.json"
+    },
+    {
+      "id": "wrong-process",
+      "file": "cases/wrong-process.json"
+    },
+    {
+      "id": "duplicate-frame",
+      "file": "cases/duplicate-frame.json"
+    },
+    {
+      "id": "missing-presentation",
+      "file": "cases/missing-presentation.json"
+    },
+    {
+      "id": "insufficient-input",
+      "file": "cases/insufficient-input.json"
+    },
+    {
+      "id": "latency-miss",
+      "file": "cases/latency-miss.json"
+    },
+    {
+      "id": "wrong-extent",
+      "file": "cases/wrong-extent.json"
+    },
+    {
+      "id": "boundary-debt",
+      "file": "cases/boundary-debt.json"
+    },
+    {
+      "id": "slow-authority",
+      "file": "cases/slow-authority.json"
+    },
+    {
+      "id": "headroom-miss",
+      "file": "cases/headroom-miss.json"
+    },
+    {
+      "id": "one-second-stall",
+      "file": "cases/one-second-stall.json"
+    },
+    {
+      "id": "exactly-99-percent",
+      "file": "cases/exactly-99-percent.json"
+    },
+    {
+      "id": "below-99-percent",
+      "file": "cases/below-99-percent.json"
+    },
+    {
+      "id": "unreviewed-gates",
+      "file": "cases/unreviewed-gates.json"
+    },
+    {
+      "id": "short-window",
+      "file": "cases/short-window.json"
+    }
+  ]
+}

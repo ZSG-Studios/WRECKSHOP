@@ -1,0 +1,7 @@
+{
+  "id": "n8-a-missing-or-repeated-case-fails-the-count",
+  "filter": "check::cases::tests::n8_a_missing_or_repeated_case_fails_the_count",
+  "source": "game/runtime/addon-worker/src/check/cases.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

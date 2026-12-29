@@ -1,0 +1,7 @@
+{
+  "id": "missing-original-phase",
+  "kind": "baseline",
+  "mode": "GameplayImpaired",
+  "change": "omit-B",
+  "refuse": "one original role and phase for B"
+}

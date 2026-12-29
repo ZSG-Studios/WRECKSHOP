@@ -1,0 +1,10 @@
+{
+  "id": "missing-3d-solve",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "missing-3d-solve",
+  "label": "PASS missing per-tick 3D solve",
+  "refusal": "3d solve count differs",
+  "fixture": "window",
+  "intervalNs": 1000000000,
+  "tick": 67
+}

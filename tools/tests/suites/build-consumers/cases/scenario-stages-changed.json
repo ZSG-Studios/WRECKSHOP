@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "id": "scenario-stages-changed",
+  "changes": [
+    [
+      "all",
+      [
+        "Stage"
+      ],
+      1
+    ]
+  ],
+  "expect": [
+    "scenarios"
+  ]
+}

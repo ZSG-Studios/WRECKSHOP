@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "bad-message-weakened",
+  "changes": [
+    [
+      "set",
+      "/BadModules/0/Message",
+      ""
+    ],
+    [
+      "set",
+      "/BadModules/1/Message",
+      "module"
+    ]
+  ],
+  "expect": [
+    "bad:wrong-magic",
+    "bad:truncated"
+  ]
+}

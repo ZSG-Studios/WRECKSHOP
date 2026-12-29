@@ -1,0 +1,6 @@
+{
+  "id": "label-collision",
+  "mode": "GameplayZero",
+  "run": "2026-12-29_00-00-00-lookalike-gameplay-zero",
+  "refuse": "Gameplay trial run label does not match its mode."
+}

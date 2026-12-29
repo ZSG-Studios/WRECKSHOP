@@ -1,0 +1,9 @@
+{
+  "id": "zero-setup-take-missing-confirmation",
+  "source": "tools/tests/suites/gameplay-trial-sources/cases/zero-setup-take-missing-confirmation.ps1",
+  "family": "sources",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "setup-take-missing-confirmation",
+  "expected": "Unexpected setup Take in scored A source"
+}

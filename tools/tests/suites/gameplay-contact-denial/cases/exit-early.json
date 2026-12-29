@@ -1,0 +1,13 @@
+{
+  "id": "exit-early",
+  "source": "tools/tests/suites/gameplay-contact-denial/cases/exit-early.ps1",
+  "mode": "witness",
+  "refuse": "Physical mismatch at +81",
+  "changes": [
+    {
+      "path": "Authority.23.Edge",
+      "op": "set",
+      "value": "exit"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "zero-wrong-body",
+  "source": "tools/tests/suites/gameplay-trial-baselines/cases/zero-wrong-body.ps1",
+  "family": "baselines",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "wrong-body",
+  "expected": "A selected baseline",
+  "edits": [
+    {
+      "field": "body",
+      "to": 8
+    }
+  ]
+}

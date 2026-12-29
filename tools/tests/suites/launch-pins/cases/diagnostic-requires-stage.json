@@ -1,0 +1,5 @@
+{
+    "id": "diagnostic-requires-stage",
+    "schema": 2,
+    "refuse": "requires verified stage files"
+}

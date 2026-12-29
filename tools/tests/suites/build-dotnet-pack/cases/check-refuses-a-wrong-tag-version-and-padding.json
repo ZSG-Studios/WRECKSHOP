@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "id": "check-refuses-a-wrong-tag-version-and-padding",
+  "native": "check::tests::refuses_a_wrong_tag_version_and_padding",
+  "source": "tools/addons/dotnet/pack/src/tests/check/refuses_a_wrong_tag_version_and_padding.rs"
+}

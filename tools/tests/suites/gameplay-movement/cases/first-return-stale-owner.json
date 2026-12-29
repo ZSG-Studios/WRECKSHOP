@@ -1,0 +1,10 @@
+{
+  "id": "first-return-stale-owner",
+  "source": "tools/tests/suites/gameplay-movement/cases/first-return-stale-owner.ps1",
+  "mode": "Full",
+  "change": [
+    "beforeOwner",
+    302
+  ],
+  "expect": "First return lacks released control"
+}

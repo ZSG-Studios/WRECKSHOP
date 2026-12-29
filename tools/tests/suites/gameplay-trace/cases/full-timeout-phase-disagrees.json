@@ -1,0 +1,11 @@
+{
+  "id": "full-timeout-phase-disagrees",
+  "source": "tools/tests/suites/gameplay-trace/cases/full-timeout-phase-disagrees.ps1",
+  "reader": "expiry",
+  "interrupted": false,
+  "change": [
+    "phaseIdle",
+    10001
+  ],
+  "expect": "phase disagrees with native retirement"
+}

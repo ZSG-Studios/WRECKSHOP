@@ -1,0 +1,10 @@
+{
+  "id": "zero-worker-stale-bytes",
+  "source": "tools/tests/suites/gameplay-trial-sources/cases/zero-worker-stale-bytes.ps1",
+  "family": "sources",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "worker-stale-bytes",
+  "expected": "Worker original bytes differ",
+  "completions": 5
+}

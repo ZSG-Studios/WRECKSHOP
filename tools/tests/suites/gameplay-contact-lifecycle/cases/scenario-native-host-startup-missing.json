@@ -1,0 +1,12 @@
+{
+  "id": "scenario-native-host-startup-missing",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-native-host-startup-missing.ps1",
+  "mode": "scenario",
+  "refuse": "original Host StartRef",
+  "changes": [
+    {
+      "path": "Closure.Lifetime.Children.Host.StartRef",
+      "op": "erase"
+    }
+  ]
+}

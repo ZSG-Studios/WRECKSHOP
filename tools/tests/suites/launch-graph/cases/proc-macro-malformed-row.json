@@ -1,0 +1,9 @@
+{
+    "id": "proc-macro-malformed-row",
+    "rows": [
+        "4bevy_derive v0.20.1+wreckshop ({derive}) (proc-macro)|",
+        "4bevy_derive v0.20.1+wreckshop (proc-macro) (proc-macro)|",
+        "4bevy_derive v0.20.1+wreckshop (proc-macro) (*)|"
+    ],
+    "refuse": "Unreadable Cargo tree row"
+}

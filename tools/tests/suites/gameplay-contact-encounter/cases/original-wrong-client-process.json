@@ -1,0 +1,13 @@
+{
+  "id": "original-wrong-client-process",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/original-wrong-client-process.ps1",
+  "mode": "numeric",
+  "refuse": "Wrong original recipient",
+  "changes": [
+    {
+      "path": "Clients.B.Header.process",
+      "op": "set",
+      "value": 11
+    }
+  ]
+}

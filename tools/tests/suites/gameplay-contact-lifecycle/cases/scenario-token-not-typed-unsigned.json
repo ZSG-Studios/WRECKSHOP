@@ -1,0 +1,13 @@
+{
+  "id": "scenario-token-not-typed-unsigned",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-token-not-typed-unsigned.ps1",
+  "mode": "scenario",
+  "refuse": "original instance token",
+  "changes": [
+    {
+      "path": "Closure.SharedScope.WindowsInstance",
+      "op": "set",
+      "value": 99
+    }
+  ]
+}

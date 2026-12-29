@@ -90,46 +90,64 @@ These capabilities are on the [roadmap](markdowns/plan/README.md#delivery-order)
 
 ## Windows x64
 
-Start with a full Git clone, PowerShell 7.2 or newer, and Git for Windows.
-Make sure `git`, `curl.exe` and `tar.exe` are on your PATH. Run these commands
-online from the checkout root the first time.
+Windows x64 is the first verification target. Linux and Apple silicon macOS
+each need separate qualification. The [workspace task](xmake.lua) uses
+`xmake ws [options] command [subject]`. Lua coordinates the work, JSON
+carries shared inputs and Rust supplies native helpers. Each host has
+its own backend. Blender automation uses Blender's Python.
 
-```powershell
-.\tools\xmake.ps1 setup
-.\tools\xmake.ps1 doctor
-.\tools\xmake.ps1 build
-.\tools\xmake.ps1 test
+Start in a full Git checkout with Git for Windows and an independently
+verified Xmake 3.1.3 outside the directory setup will populate. Follow the
+[host prerequisites and archive pins](tools/pipeline/domains/build/README.md#bootstrap).
+Use `xmake ws test-list` to find registered tests without installing a
+guest SDK or Cargo. Keep workspace installations and caches in `.data/`.
+Legacy bootstrap scripts are for rollback only.
+
+For offline work, stage the verified archives in `.data/cache/downloads/`
+and the locked Cargo registry and Git dependencies in `.data/cache/cargo/`.
+If downloads are authorized, the [setup options](markdowns/skills/tooling.md#choose-the-smallest-relevant-command)
+cover both tool archives and Cargo dependencies. Check [batch authorization](markdowns/team.md#repair-batch-rule)
+before tests. From the checkout root use the following sequence with
+staged inputs.
+
+```text
+xmake ws --offline setup
+xmake ws --offline doctor
+xmake ws --offline build
+xmake ws --offline test
 ```
 
-The [Xmake launcher](tools/xmake.ps1) keeps portable tools and build output
-under `.data/`. Cargo builds the locked Rust workspace. Once dependencies
-are cached, add `--offline` before the task name.
+The locked workspace build and native tests require matching
+[private-files helper evidence](tools/pipeline/domains/build/README.md#handoffs).
+For an isolated validation job use the [slot lifecycle](markdowns/organization.md#validation-scope-and-recovery).
+See the [testing guide](markdowns/testing.md) for case selection and evidence.
 
 ### Try the movement example
 
-```powershell
-.\tools\xmake.ps1 catalog movement
-.\tools\xmake.ps1 check-addon movement-rust
+```text
+xmake ws --offline catalog movement
+xmake ws --offline check-addon movement-rust
 ```
 
-The first command shows which packages the experience selects. The second
-runs the Rust addon in isolation. See the [walkthrough](documents/guides/check-an-addon.md)
-for expected output. The live session
-also needs a server and two clients.
+The first command should show which packages the experience selects.
+The second should run the Rust addon in isolation. With prepared inputs,
+the registered selection is `xmake ws --offline test-case native-guests/rust-shared-abi-v2`.
+See the [walkthrough](documents/guides/check-an-addon.md)
+for expected output. The live session also needs a server and two clients.
 
 <details>
 <summary>More developer commands</summary>
 
 | Task | Command |
 | --- | --- |
-| List workspace tasks | `.\tools\xmake.ps1 list` |
-| Check the repository layout | `.\tools\xmake.ps1 layout` |
-| Launch the local application | `.\tools\xmake.ps1 run` |
-| List catalog entries | `.\tools\xmake.ps1 catalog` |
-| Check all movement examples | `.\tools\xmake.ps1 check` |
-| Prepare the C# worker and packer | `.\tools\xmake.ps1 prepare-csharp` |
-| Check the C# addon | `.\tools\xmake.ps1 check-addon movement-csharp` |
-| Label a run and limit completed history | `.\tools\xmake.ps1 --label=physics-fix --keep=5 check-addon movement-rust` |
+| List addon languages, tools and profiles | `xmake ws list` |
+| Check the repository layout | `xmake ws --offline test-suite layout` |
+| Launch the local application | `xmake ws run` |
+| List catalog entries | `xmake ws --offline catalog` |
+| Check all movement examples | `xmake ws --offline check` |
+| Prepare the C# worker and packer | `xmake ws --offline prepare-csharp` |
+| Check the C# addon | `xmake ws --offline check-addon movement-csharp` |
+| Label a run and limit completed history | `xmake ws --offline --label=physics-fix --keep=5 check-addon movement-rust` |
 
 A smaller retention limit can remove older results immediately. Read the
 [run history rules](markdowns/organization.md#run-history) before changing it.

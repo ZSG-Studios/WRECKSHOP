@@ -13,13 +13,7 @@ The lead is the responsible discipline. MAIN coordinates acceptance, Testing
 & Validation checks the evidence and Daybreak owns the applicable defensive
 review. The table assigns no live work. Keep one writer per output, a single
 owner for integration and separate results for each target and role.
-At pickup and before waiting, MAIN applies [parallel assignment](../team.md#parallel-assignment)
-to the current repair batch. Track work offered, claimed and released separately.
-Only dependent work waits for a producer. Test admission remains batch-wide.
-If retained evidence cannot distinguish the remaining failure causes, MAIN
-applies [diagnostic admission](../team.md#diagnostic-admission) after all
-actionable work is integrated and reviewed. Acceptance still requires the
-ordinary verification batch.
+Use [parallel repairs](#parallel-repairs) for assignments and release.
 
 Nobody reviews their own result. MAIN names a reviewer who did not do the
 work, including for checks that Testing & Validation leads. Durable records
@@ -65,8 +59,9 @@ before dispatch. Retain prior failures and mark excluded cases out of scope,
 never passed. Preserve the original inventory and identify replacement
 evidence for each applicable requirement before accepting a revised list.
 
-Group compatible jobs under Xmake in the same checkout and Cargo target
-directory. Reuse the workspace build across consumers. Keep a single writer
+Group compatible jobs under [`xmake ws`](../skills/tooling.md) in the same
+checkout and Cargo target directory. Follow the [test authoring guide](../testing.md)
+for shared suites and selectors. Reuse the workspace build across consumers. Keep a single writer
 per output and let Cargo rebuild changed inputs. Do not force feature or
 profile changes for cache hits. Run from the main checkout only. Separate
 output directories for clean builds and concurrent writers. Apply mutation
@@ -76,13 +71,19 @@ If that cannot reproduce the condition, keep the test open.
 
 ## Parallel repairs
 
-Use the [shared issue register](../issues.md) and the
-[repair batch rule](../team.md#repair-batch-rule) across all stages.
-[Recover](../team.md#issue-recovery) the full backlog, then prepare independent
-changes together. Group compatible cases, preserve original failures, and
-review the integrated source before MAIN releases tests. Use the
-[repair clock](../team.md#two-minute-repair-loop) to expose delays.
-It grants no exception to a hold.
+[Recover the existing schedule](../team.md#issue-recovery) and apply
+[parallel assignment](../team.md#parallel-assignment) across all stages.
+At startup, on recovery, with every message and at handoff, apply the
+[parallel scheduling target](../team.md#parallel-assignment) to every
+assignment. Delegate independent parts of substantial tasks concurrently to
+subagents wherever authorized. Preserve existing claims and holds. Record
+exceptions, verify pickup from actual work and return one consolidated
+result without polling.
+
+The [batch rule](../team.md#repair-batch-rule) governs review and every
+start, including [diagnostic admission](../team.md#diagnostic-admission).
+Diagnostic results cannot qualify a check. The [repair clock](../team.md#two-minute-repair-loop)
+grants no exception to a hold.
 
 Follow the [live procedure](../team.md#live-test-turnaround) for frozen
 inputs and the [capacity rules](../team.md#build-capacity-and-acceptance)
@@ -125,8 +126,10 @@ criteria. Keep proposals, integrated fixes and live proof distinct.
    Trace Rust requests from the host without changing v2. Report client
    guest execution separately. This is partial N2, R4 and PLAY-02. Complete
    the [stage 1 handoffs](#stage-1-handoffs) on Windows x64, including the
-   headless server. Defer Linux setup, CPU, worker, server, graphics and
+   headless server. Prepare the [three tooling backends](audit.md#build-readiness)
+   together. Defer Linux x64 setup, CPU, worker, server, graphics and
    cross-platform runs to launch qualification under [D-25](decisions.md).
+   Keep Apple silicon macOS runs for their own qualification.
    MAIN records [Stage 1 completion](acceptance.md#stage-1-completion) and
    pauses at the [stage boundary](../team.md#stage-boundaries).
 
@@ -138,6 +141,7 @@ criteria. Keep proposals, integrated fixes and live proof distinct.
    language cases in parallel on matching Windows inputs. MAIN records the
    [checkpoint verdict](acceptance.md#sdk-foundation) before releasing
    construction, viewport or other Stage 2 feature work.
+   Retain the [Windows prerequisites for DuckDB and sherpa-onnx](audit.md#windows-target).
 4. **Stage 2, construction trials.** After SDK-FOUNDATION, settle the [first public exchange](abi.md#first-public-exchange)
    and a versioned manifest schema, led by Shared, with the existing manifests
    migrated by Addons & Experiences. Complete each [Windows link check](libraries.md#windows-link-checks)
@@ -349,7 +353,10 @@ in the table and close by that stage. The one exception is a named partial
 result, such as LIVE-01's 0B-REF Rust subset, which counts only for what it
 records. Expand the launch row to include every
 preceding check. Trace back from V1-01 and reject cycles or unreachable rows.
-Check for implicit dependencies in the instructions as well.
+Check for implicit dependencies in the instructions as well. In a disposable
+fixture, repeating a complete qualification row unchanged must fail the
+one-row rule even when the ID, lead and stage still match the inventory.
+Check a missing row and a changed lead independently.
 
 For each result record the check, target, role, exact inputs, expected
 behavior, command, observed result and recovery point under the

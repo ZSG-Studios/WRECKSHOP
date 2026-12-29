@@ -1,0 +1,5 @@
+{
+  "id": "candidates-wait-for-matching-hold-completion-and-successor",
+  "filter": "client::rendering::frame_control::tests::candidates_wait_for_matching_hold_completion_and_successor",
+  "source": "game/client/rendering/cases/frame_control/candidates_wait_for_matching_hold_completion_and_successor.rs"
+}

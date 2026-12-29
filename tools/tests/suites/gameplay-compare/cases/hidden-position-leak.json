@@ -1,0 +1,18 @@
+{
+  "id": "hidden-position-leak",
+  "source": "tools/tests/suites/gameplay-compare/cases/hidden-position-leak.ps1",
+  "change": [
+    "set",
+    "position-hidden",
+    "B",
+    "positionMm",
+    [
+      3,
+      0,
+      0
+    ]
+  ],
+  "expect": "position-hidden/B:1 confirmed state mismatch",
+  "authority": 25,
+  "recipients": 44
+}

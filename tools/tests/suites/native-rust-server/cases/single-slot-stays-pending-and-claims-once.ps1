@@ -1,0 +1,1 @@
+Select-NativeRustTest 'server::authority::controls::construction::tests::single_slot_stays_pending_and_claims_once' 'game/server/live/cases/construction/single_slot_stays_pending_and_claims_once.rs' 'WindowsServerRestorationJobUnitTests'

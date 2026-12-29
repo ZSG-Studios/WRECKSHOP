@@ -1,0 +1,13 @@
+{
+  "id": "composed-cross-epoch-baseline",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/composed-cross-epoch-baseline.ps1",
+  "mode": "numeric",
+  "refuse": "Contact encounter baseline differs: B",
+  "changes": [
+    {
+      "path": "Baselines.2.Epoch",
+      "op": "set",
+      "value": 8
+    }
+  ]
+}

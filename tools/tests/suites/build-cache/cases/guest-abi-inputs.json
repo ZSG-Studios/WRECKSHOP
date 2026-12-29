@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "id": "guest-abi-inputs",
+  "source": "tools/pipeline/domains/build/freshness.lua",
+  "inputs": [
+    "tools/pipeline/domains/backlog/abi.lua",
+    "tools/pipeline/domains/backlog/abi_evidence.lua",
+    "tools/tests/suites/native-abi/cases/guest-wire-order.lua",
+    "tools/tests/suites/native-abi/cases/guest-recovery-totals.lua",
+    "tools/tests/suites/native-abi/cases/guest-terminal.lua"
+  ]
+}

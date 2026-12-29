@@ -1,0 +1,13 @@
+{
+  "id": "qpc-different-boot",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/qpc-different-boot.ps1",
+  "mode": "qpc",
+  "refuse": "Unavailable independently verified Windows QPC domain.",
+  "changes": [
+    {
+      "path": "Evidence.QpcOrder.Domain.VerifiedSameBoot",
+      "op": "set",
+      "value": false
+    }
+  ]
+}

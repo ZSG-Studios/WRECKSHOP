@@ -1,0 +1,7 @@
+{
+  "id": "w19-detach-that-overflows-is-refused",
+  "code": "0A-W19",
+  "profile": "world-integration",
+  "filter": "w19_detach_that_overflows_is_refused",
+  "source": "game/shared/world/tests/cases/world/w19_detach_that_overflows_is_refused.rs"
+}

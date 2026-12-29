@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "adapter-removed-early",
+  "changes": [
+    [
+      "set",
+      "/Adapters/6/State",
+      "pending"
+    ]
+  ],
+  "expect": [
+    "adapter:tools/addons/dotnet/pack.mjs",
+    "early:tools/addons/dotnet/pack.mjs"
+  ]
+}

@@ -1,0 +1,120 @@
+{
+  "tools/pipeline/domains/build/pack.lua": [
+    "local stdout, stderr = build.cargo(ctx, flags, {curdir = ctx.root})"
+  ],
+  "tools/pipeline/domains/build/target_source.lua": [
+    "local info = env.invoke(env, env.rustc, spec.arguments)",
+    "local output = build.cargo(ctx, args, {curdir = ctx.root})"
+  ],
+  "tools/pipeline/domains/build/installation.lua": [
+    "local version = e.invoke(e,e.rustc,{\"-vV\"})",
+    "cargo.invoke(ctx,e,args)"
+  ],
+  "tools/pipeline/domains/build/consumers_bridge.lua": [
+    "core.cargo(ctx, {\"build\", \"--offline\", \"--locked\", \"--manifest-path\", manifest,",
+    "helper.core.cargo(ctx, {\"build\",\"--offline\",\"--locked\",\"--package\",\"wreckshop\",\"--package\",\"wreckshop-worker\"},",
+    "helper.core.cargo(current, {\"build\",\"--offline\",\"--locked\",\"--package\",\"wreckshop-dotnet-pack\"},"
+  ],
+  "tools/pipeline/domains/build/lifecycle_bridge.lua": [
+    "core.cargo(ctx, {\"build\", \"--offline\", \"--locked\", \"--manifest-path\", manifest,"
+  ],
+  "tools/pipeline/domains/gameplay/simulation/native.lua": [
+    "local stdout, stderr = state.build.cargo(ctx, args, {curdir = ctx.root})"
+  ],
+  "tools/pipeline/domains/verification/discovery/launch.lua": [
+    "receipt.build.compiler = backend.version(\"rustc\")"
+  ],
+  "tools/pipeline/domains/verification/discovery/metadata.lua": [
+    "local result = cargo.invoke(request, env, {\"metadata\", \"--no-deps\", \"--offline\", \"--format-version\", \"1\","
+  ],
+  "tools/pipeline/domains/backlog/world_probe.lua": [
+    "local text = common.checked(ctx, \"cargo\", args, \"world-probe-build\")",
+    "state.common.checked(ctx, \"rustc\", flags, \"world-observer\")"
+  ],
+  "tools/pipeline/domains/backlog/world_graph.lua": [
+    "local text = common.checked(ctx, \"cargo\", {\"tree\", \"--locked\", \"--offline\", \"--frozen\", \"-p\", spec.package,",
+    "local metadata = common.checked(ctx, \"cargo\","
+  ],
+  "tools/pipeline/domains/backlog/rust.lua": [
+    "local out, err = common.checked(ctx,\"cargo\",flags,\"rust-\" .. profile,{envs={BEVY_ASSET_ROOT=assets}})"
+  ],
+  "tools/pipeline/domains/backlog/common.lua": [
+    "stdout,stderr = cargo.invoke(ctx,e,argv,options)"
+  ],
+  "tools/pipeline/domains/backlog/abi.lua": [
+    "matrix.compiler_version = tools.checked(ctx, env.compiler, {\"--version\"}, \"abi-compiler\")"
+  ],
+  "tools/pipeline/domains/backlog/managed.lua": [
+    "common.checked(ctx, \"cargo\", argv, prefix .. args[1], {cwd = ctx.root})"
+  ],
+  "tools/pipeline/domains/backlog/guest_compile.lua": [
+    "command = \"rustc\""
+  ],
+  "tools/pipeline/domains/backlog/abi_cargo.lua": [
+    "local stdout, stderr = tools.checked(ctx, \"cargo\", argv, \"abi-worker-tests\")"
+  ],
+  "tools/pipeline/domains/backlog/guests.lua": [
+    "local out = tools.checked(ctx,\"cargo\",{\"build\",\"--locked\",\"--offline\",\"--frozen\",\"--message-format=json\","
+  ],
+  "tools/pipeline/backends/windows/build.lua": [
+    "invoke(e, e.rustc, {\"--edition\",\"2024\",\"-C\",\"linker=\" .. e.linker,\"-C\",\"link-self-contained=yes\",e.shim,\"-o\",output})",
+    "e.invoke(e, e.rustc, {\"--edition\", \"2024\", \"--target\", e.target_triple, \"-C\", \"link-self-contained=yes\","
+  ],
+  "tools/pipeline/domains/build/target_tools.lua": [
+    "e.invoke(e, e.rustc, flags)"
+  ],
+  "tools/pipeline/domains/build/notices.lua": [
+    "local text = tool.core.cargo(ctx, {\"metadata\",\"--format-version\",\"1\",\"--all-features\",\"--locked\",\"--offline\"},",
+    "local tree = tool.core.cargo(ctx, {\"tree\",\"--workspace\",\"--target\",pin.Target,\"--edges\",\"normal,build\",",
+    "return cargo.invoke(current, e, argv, opt)"
+  ],
+  "tools/pipeline/domains/build/cpu.lua": [
+    "e.invoke(e,e.rustc,{\"--target\",\"wasm32-unknown-unknown\",\"--crate-type\",\"cdylib\",\"--edition\",\"2021\",",
+    "local result = cargo.invoke(ctx,e,args,{stdout=path.join(work,role .. \".txt\")})"
+  ],
+  "tools/pipeline/domains/build/cargo.lua": [
+    "local stdout, stderr = e.invoke(e,e.cargo,argv,opt)"
+  ],
+  "tools/pipeline/domains/gameplay/session/checks.lua": [
+    "local stdout,stderr = build.cargo(tool,args,{curdir=ctx.root})"
+  ],
+  "tools/pipeline/domains/build/roles.lua": [
+    "cargo.invoke(ctx,e,args)"
+  ],
+  "tools/pipeline/domains/build/private_files.lua": [
+    "local text = cargo.invoke(ctx,e,argv,{curdir=ctx.root,stdout=path.join(work,\"cargo.jsonl\"),stderr=path.join(work,\"cargo.stderr\")})"
+  ],
+  "tools/pipeline/domains/build/slot_sdk.lua": [
+    "local pack = name == \"cargo\"",
+    "out,err = cargo.invoke(task,e,args,options)"
+  ],
+  "tools/pipeline/domains/launch/process.lua": [
+    "local output = builder.invoke(ctx,e,{\"build\",\"--offline\",\"--locked\",\"--manifest-path\",path.join(source,\"Cargo.toml\"),",
+    "local version = capture(e.rustc,{\"-vV\"})"
+  ],
+  "tools/pipeline/domains/launch/public.lua": [
+    "local raw = capture(ctx, process, \"tree-\" .. role, env.cargo, args)",
+    "local version = capture(ctx, process, \"compiler\", env.rustc, {\"-vV\"})"
+  ],
+  "tools/pipeline/domains/launch/startup_prepare.lua": [
+    "return cargo.invoke(ctx, e, args, {stdout=path.join(dir, operation .. \".log\"),"
+  ],
+  "tools/pipeline/domains/backlog/world_inputs.lua": [
+    "local compiler_version = common.checked(ctx, \"rustc\", {\"--version\"}, \"world-compiler\")"
+  ],
+  "tools/pipeline/domains/rendering/runner.lua": [
+    "local output, diagnostics = build.cargo(host, args, {curdir = ctx.root})"
+  ],
+  "tools/pipeline/domains/build/workspace.lua": [
+    "entry.build.compiler = e.invoke(e,e.rustc,{\"--version\"}):match(\"[^\\r\\n]+\")",
+    "local out,err = cargo.invoke(ctx,e,args,{stdout=path.join(logs,ctx.command..\".log\"),stderr=path.join(logs,\"cargo.stderr\"),",
+    "local listing = cargo.invoke(ctx,e,catalog,{envs={BEVY_ASSET_ROOT=work},stdout=path.join(logs,\"catalog.log\")})",
+    "local out,err = lane(ctx,\"domains.build.cargo\").invoke(ctx,e,args)"
+  ],
+  "tools/pipeline/core/build.lua": [
+    "return load_module(ctx,\"domains.build.cargo\").invoke(ctx,env(ctx),argv,opt)"
+  ],
+  "tools/pipeline/domains/build/guests.lua": [
+    "module(ctx,\"build.cargo\").invoke(ctx,e,{\"build\",\"-p\",\"wreckshop-worker\",\"--locked\",\"--offline\"},"
+  ]
+}

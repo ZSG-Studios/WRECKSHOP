@@ -1,0 +1,12 @@
+{
+  "id": "both-events-at-deadline",
+  "source": "tools/tests/suites/gameplay-rejoin/cases/both-events-at-deadline.ps1",
+  "mode": "evidence",
+  "change": [
+    "deadline",
+    "both"
+  ],
+  "proof": "concurrent-same-player",
+  "expect": "Missing replacement retirement before timeout",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/rejoin.rs"
+}

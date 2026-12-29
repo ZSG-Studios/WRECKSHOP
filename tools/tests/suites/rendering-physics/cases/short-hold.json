@@ -1,0 +1,10 @@
+{
+  "id": "short-hold",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "short-hold",
+  "label": "PASS short native elapsed wait despite full sampled second",
+  "refusal": "hold order or elapsed wait",
+  "fixture": "window",
+  "intervalNs": 16666667,
+  "tick": 59
+}

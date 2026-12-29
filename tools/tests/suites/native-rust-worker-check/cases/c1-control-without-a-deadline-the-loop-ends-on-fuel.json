@@ -1,0 +1,7 @@
+{
+  "id": "c1-control-without-a-deadline-the-loop-ends-on-fuel",
+  "filter": "check::faults::c1_control_without_a_deadline_the_loop_ends_on_fuel",
+  "source": "game/runtime/addon-worker/src/check/faults.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

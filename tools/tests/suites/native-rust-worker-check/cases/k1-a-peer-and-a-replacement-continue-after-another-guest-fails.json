@@ -1,0 +1,7 @@
+{
+  "id": "k1-a-peer-and-a-replacement-continue-after-another-guest-fails",
+  "filter": "check::checkpoint::k1_a_peer_and_a_replacement_continue_after_another_guest_fails",
+  "source": "game/runtime/addon-worker/src/check/checkpoint.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

@@ -1,0 +1,10 @@
+{
+  "id": "impaired-duplicate-commit-at-finish",
+  "source": "tools/tests/suites/gameplay-trial-terminal/cases/impaired-duplicate-commit-at-finish.ps1",
+  "family": "terminal",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "duplicate-commit-at-finish",
+  "expected": "Selected final lane commit shape or order differs",
+  "finalTick": 2057
+}

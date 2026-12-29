@@ -1,0 +1,14 @@
+{
+  "id": "impaired-missing-selected-finish",
+  "source": "tools/tests/suites/gameplay-trial-occurrences/cases/impaired-missing-selected-finish.ps1",
+  "family": "occurrences",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "missing-selected-finish",
+  "expected": "unavailable: Missing selected terminal or local occurrence evidence",
+  "observed": {
+    "occurrences": 6,
+    "copies": 2,
+    "knownNotAppended": 1
+  }
+}

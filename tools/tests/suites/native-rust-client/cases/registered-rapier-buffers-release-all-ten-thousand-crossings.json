@@ -1,0 +1,5 @@
+{
+  "id": "registered-rapier-buffers-release-all-ten-thousand-crossings",
+  "filter": "shared::physics::lane::tests::registered_rapier_buffers_release_all_ten_thousand_crossings",
+  "source": "game/shared/physics/lane/cases/tests/registered_rapier_buffers_release_all_ten_thousand_crossings.rs"
+}

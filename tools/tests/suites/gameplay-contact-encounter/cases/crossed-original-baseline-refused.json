@@ -1,0 +1,13 @@
+{
+  "id": "crossed-original-baseline-refused",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/crossed-original-baseline-refused.ps1",
+  "mode": "numeric",
+  "refuse": "Missing bound first-offer causal evidence.",
+  "changes": [
+    {
+      "path": "Evidence.CausalOrder.BBaselineRef",
+      "op": "set",
+      "value": "synthetic-A"
+    }
+  ]
+}

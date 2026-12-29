@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "scenario-group-changed",
+  "changes": [
+    [
+      "set",
+      "/Scenarios/8/Name",
+      "rejoin"
+    ]
+  ],
+  "expect": [
+    "scenarios"
+  ]
+}

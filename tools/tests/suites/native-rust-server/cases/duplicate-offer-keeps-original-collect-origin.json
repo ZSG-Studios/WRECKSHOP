@@ -1,0 +1,8 @@
+{
+  "id": "duplicate-offer-keeps-original-collect-origin",
+  "filter": "server::authority::tests::duplicate_offer_keeps_original_collect_origin",
+  "source": "game/server/authority/tests.rs",
+  "group": "applied-input",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

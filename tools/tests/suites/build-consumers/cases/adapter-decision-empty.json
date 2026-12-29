@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "adapter-decision-empty",
+  "changes": [
+    [
+      "set",
+      "/Adapters/0/Decision",
+      ""
+    ]
+  ],
+  "expect": [
+    "adapter:sdk/runtimes/luau/adapter.cpp",
+    "decision:sdk/runtimes/luau/adapter.cpp"
+  ]
+}

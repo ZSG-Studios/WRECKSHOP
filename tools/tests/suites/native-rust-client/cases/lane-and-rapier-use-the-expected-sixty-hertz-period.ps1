@@ -1,0 +1,1 @@
+Select-NativeRustTest 'shared::physics::lane::tests::lane_and_rapier_use_the_expected_sixty_hertz_period' 'game/shared/physics/lane/cases/tests/lane_and_rapier_use_the_expected_sixty_hertz_period.rs' 'wreckshop'

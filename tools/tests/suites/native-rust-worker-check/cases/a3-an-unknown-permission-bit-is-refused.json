@@ -1,0 +1,7 @@
+{
+  "id": "a3-an-unknown-permission-bit-is-refused",
+  "filter": "check::cases::tests::a3_an_unknown_permission_bit_is_refused",
+  "source": "game/runtime/addon-worker/src/check/cases.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

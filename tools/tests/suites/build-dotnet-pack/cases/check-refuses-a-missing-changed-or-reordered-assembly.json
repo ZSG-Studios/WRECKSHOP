@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "id": "check-refuses-a-missing-changed-or-reordered-assembly",
+  "native": "check::tests::refuses_a_missing_changed_or_reordered_assembly",
+  "source": "tools/addons/dotnet/pack/src/tests/check/refuses_a_missing_changed_or_reordered_assembly.rs"
+}

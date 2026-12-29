@@ -1,0 +1,6 @@
+{
+  "id": "n5-receipt-controls",
+  "code": "0A-N5",
+  "source": "tools/pipeline/domains/backlog/world_receipt.lua",
+  "controls": "complete,missing,compiler,linker,artifacts,inputs"
+}

@@ -1,0 +1,12 @@
+{
+  "id": "scenario-missing-independent-qpc-domain",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-missing-independent-qpc-domain.ps1",
+  "mode": "scenario",
+  "refuse": "QpcDomainRef",
+  "changes": [
+    {
+      "path": "Selection.QpcDomainRef",
+      "op": "erase"
+    }
+  ]
+}

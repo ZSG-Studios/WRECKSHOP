@@ -1,0 +1,17 @@
+{
+  "id": "shell-backslash",
+  "input": {
+    "Rows": [
+      {
+        "Name": "powershell.exe",
+        "ProcessId": 900002,
+        "ExecutablePath": "OUTSIDE-PRIVATE",
+        "CommandLine": "project-private\\tools\\cargo.ps1"
+      }
+    ],
+    "InventoryComplete": true,
+    "CurrentProcessId": 900001,
+    "ProjectRoot": "PROJECT-PRIVATE"
+  },
+  "expected": "conflict"
+}

@@ -37,8 +37,9 @@ function New-LiveFullDisplayBinding($Run, $Journal, $Recipients, $Plan) {
     $null = Get-LiveViewerDisplayInteger $source.tick 'base commit tick'
     $observed = $Run.Clone()
     $observed.BodyId = Get-LiveViewerDisplayInteger $source.snapshot.bodyId 'base body'
-    $b = Read-LiveD29OriginalPlayer $observed $Journal $Recipients.B B $Recipients.A
-    $a = Get-LiveD29BoundRole $observed $Journal.Rows $Recipients.A A $null
+    # Resolve A once per snapshot and give that same checked identity to B.
+    $a = Read-LiveD29OriginalPlayer $observed $Journal $Recipients.A A $null
+    $b = Get-LiveD29BoundRole $observed $Journal.Rows $Recipients.B B $a
     if ($Run.HostProcess -in @($a.Process,$b.Process) -or $a.BaselinePublication -ge $b.AdmissionSequence -or
         @($Journal.Rows | Where-Object { $_.kind -ceq 'retiredPeer' -and $_.epoch -in @($a.Epoch,$b.Epoch) }).Count) {
         throw 'Full display requires distinct live originals in order'
@@ -131,10 +132,11 @@ function Read-LiveFullDisplayBinding {
 
 function Wait-LiveFullDisplayBinding($Context, $Plan, $AnchorSource, $Lead) {
     $wake = Get-LiveScenarioTick $Plan.AnchorTick 1240
+    $lastTick = $null
     while ($true) {
         Assert-LiveTime $Context
         $before = Get-LiveHostTick $Context
-        if ($null -eq $before -or $before -ge $wake) {
+        if ($null -eq $before -or $before -ge $wake -or ($null -ne $lastTick -and $before -lt $lastTick)) {
             throw 'Full display baseline evidence is unavailable before the original wake'
         }
         $binding = Read-LiveFullDisplayBinding $Context $Plan $AnchorSource $Lead -AllowPendingPublication
@@ -144,6 +146,7 @@ function Wait-LiveFullDisplayBinding($Context, $Plan, $AnchorSource, $Lead) {
             throw 'Full display baseline evidence is unavailable before the original wake'
         }
         if ($binding) { return $binding }
+        $lastTick = $after
         Start-Sleep -Milliseconds 100
     }
 }
@@ -198,7 +201,8 @@ function New-LiveFullDisplayApplicationRequest($Binding, [string] $ScenarioSha25
 # Request data is used only as the expected comparison value.
 function Confirm-LiveFullDisplayApplicationEvent($Request, [string] $RequestSha256, $AuthorityHeader, $Event) {
     if ($null -eq $Event) { throw 'Actual Full display application event is unavailable' }
-    if ($Event -isnot [Collections.IDictionary] -or $AuthorityHeader.kind -cne 'authorityCapture' -or
+    if ($Event -isnot [Collections.IDictionary] -or $AuthorityHeader -isnot [Collections.IDictionary] -or
+        $AuthorityHeader.kind -isnot [string] -or $AuthorityHeader.kind -cne 'authorityCapture' -or
         (Get-LiveViewerDisplayInteger $AuthorityHeader.schemaVersion 'Full display authority schema') -ne 1 -or
         [string](Get-LiveViewerDisplayInteger $AuthorityHeader.runId 'Full display authority run') -cne $Request.expected.run -or
         [string](Get-LiveViewerDisplayInteger $AuthorityHeader.sessionId 'Full display authority session') -cne $Request.expected.session -or
@@ -206,8 +210,9 @@ function Confirm-LiveFullDisplayApplicationEvent($Request, [string] $RequestSha2
         throw 'Full display application event is not from the original Host capture'
     }
     if ($RequestSha256 -cnotmatch '\A[0-9A-F]{64}\z' -or
-        $Event.kind -cne 'fullDisplaySettingsApplication' -or $Event.requestSha256 -cne $RequestSha256 -or
-        $Event.scenarioSha256 -cne $Request.scenarioSha256) {
+        $Event.kind -isnot [string] -or $Event.kind -cne 'fullDisplaySettingsApplication' -or
+        $Event.requestSha256 -isnot [string] -or $Event.requestSha256 -cne $RequestSha256 -or
+        $Event.scenarioSha256 -isnot [string] -or $Event.scenarioSha256 -cne $Request.scenarioSha256) {
         throw 'Full display application event differs from the original request bytes'
     }
     $sequence = Get-LiveViewerDisplayInteger $Event.sequence 'Full display native verdict sequence'
@@ -218,10 +223,15 @@ function Confirm-LiveFullDisplayApplicationEvent($Request, [string] $RequestSha2
         (Get-LiveViewerDisplayInteger $Event.anchorSourceSequence 'Full display verdict base source') -ne $Request.anchorSource.sequence) {
         throw 'Full display application event is out of the original source order or wake window'
     }
-    if ($Event.status -cne 'accepted') { throw 'Native Full display settings application was not accepted' }
+    if ($Event.status -isnot [string] -or $Event.status -cne 'accepted') {
+        throw 'Native Full display settings application was not accepted'
+    }
     $actual = $Event.accepted
-    if ($actual -isnot [Collections.IDictionary] -or $actual.run -cne $Request.expected.run -or
-        $actual.session -cne $Request.expected.session) { throw 'Native accepted display settings are missing or foreign' }
+    if ($actual -isnot [Collections.IDictionary] -or
+        $actual.run -isnot [string] -or $actual.run -cne $Request.expected.run -or
+        $actual.session -isnot [string] -or $actual.session -cne $Request.expected.session) {
+        throw 'Native accepted display settings are missing or foreign'
+    }
     foreach ($key in 'host','viewer_b','anchor') {
         if ((Get-LiveViewerDisplayInteger $actual[$key] "Full display accepted $key") -ne $Request.expected[$key]) {
             throw "Native accepted display settings differ at $key"
@@ -309,7 +319,10 @@ function Confirm-LiveFullDisplaySessionClosure($Context) {
         throw 'Actual Full display result is unavailable after Host closure'
     }
     $footer = $closed.Footer
-    if ($footer.kind -cne 'end' -or $footer.complete -isnot [bool] -or !$footer.complete -or
+    foreach ($key in 'incompleteTicks','workerTelemetryDrops') {
+        Assert-ObservationNumber $footer[$key] "Full display authority $key"
+    }
+    if ($footer.kind -isnot [string] -or $footer.kind -cne 'end' -or $footer.complete -isnot [bool] -or !$footer.complete -or
         $footer.stopComplete -isnot [bool] -or !$footer.stopComplete -or
         $footer.incompleteTicks -ne 0 -or $footer.workerTelemetryDrops -ne 0) {
         throw 'Missing complete Full display authority footer'

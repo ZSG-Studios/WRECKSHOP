@@ -1,0 +1,7 @@
+{
+  "id": "the-command-runs-the-cases-for-a-script-guest",
+  "filter": "check::tests::the_command_runs_the_cases_for_a_script_guest",
+  "source": "game/runtime/addon-worker/src/check.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

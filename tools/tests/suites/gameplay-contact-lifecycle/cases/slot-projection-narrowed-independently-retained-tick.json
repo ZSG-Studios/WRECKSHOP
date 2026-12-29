@@ -1,0 +1,14 @@
+{
+  "id": "slot-projection-narrowed-independently-retained-tick",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/slot-projection-narrowed-independently-retained-tick.ps1",
+  "phase": "early",
+  "mode": "slot",
+  "refuse": "slot witness occurrence differs for A:1",
+  "changes": [
+    {
+      "path": "Registration.A.SlotTick",
+      "op": "set",
+      "value": "u32:695"
+    }
+  ]
+}

@@ -68,7 +68,8 @@ function New-LiveD29ScenarioProjection {
         [Parameter(Mandatory)][object] $ReviewedCase,
         [Parameter(Mandatory)][System.Collections.IDictionary] $Pins,
         [Parameter(Mandatory)][string] $ScratchDirectory,
-        [Parameter(Mandatory)][ValidateRange(1,[long]::MaxValue)][long] $AnchorTick
+        [Parameter(Mandatory)][ValidateRange(1,[long]::MaxValue)][long] $AnchorTick,
+        [switch] $IsolatedFixture
     )
     if ($ReviewedCase -isnot [string] -or $ReviewedCase -cnotin 'FullDisplay','AddonDenial') {
         throw 'Require one explicitly reviewed D29 exercise'
@@ -81,7 +82,9 @@ function New-LiveD29ScenarioProjection {
     }
     $scenario = Import-PowerShellDataFile -LiteralPath $source
     $map = Import-PowerShellDataFile -LiteralPath $mapping
-    $original = New-LiveScenarioPlan $scenario $Pins $ScratchDirectory $AnchorTick
+    $fixture = @{}
+    if ($IsolatedFixture) { $fixture.FixtureCase = $ReviewedCase }
+    $original = New-LiveScenarioPlan $scenario $Pins $ScratchDirectory $AnchorTick @fixture
     $exercise = Select-LiveD29ControlExercise -Case $ReviewedCase -Scenario ($scenario + $map) -OriginalPlan $original
     if ($exercise.Case -cne $ReviewedCase -or $exercise.Plan.D29Exercise -cne $ReviewedCase -or
         $exercise.ClaimsOnly -ne $true -or $exercise.RequiresIndependentOriginalSelection -ne $true) {

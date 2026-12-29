@@ -1,0 +1,169 @@
+{
+  "schema": 1,
+  "groups": [
+    {
+      "name": "timing",
+      "parts": [
+        {
+          "key": "ServerSessionUnitTests",
+          "prefix": "server::sessions::stop::tests::"
+        },
+        {
+          "key": "ServerSimulationUnitTests",
+          "prefix": "server::simulation::step_control::"
+        },
+        {
+          "key": "WindowsServerFirstFenceTimingUnitTests",
+          "prefix": "server::live::timing::tests::"
+        },
+        {
+          "key": "WindowsServerFirstFenceSolveProbeUnitTests",
+          "prefix": "server::simulation::solve_probe::tests::"
+        }
+      ],
+      "count": 13,
+      "sha256": "16EB9009022843D3BD36BCC37B899477DE3F37A7BF6F2DE610E39A5F2E24E81C"
+    },
+    {
+      "name": "presentation",
+      "parts": [
+        {
+          "key": "ServerSessionPresentationUnitTests",
+          "prefix": "server::sessions::presentation::tests::"
+        },
+        {
+          "key": "ServerAuthorityPresentationUnitTests",
+          "prefix": "server::authority::presentation::tests::"
+        },
+        {
+          "key": "ServerLivePresentationUnitTests",
+          "prefix": "server::live::observations::"
+        },
+        {
+          "key": "WindowsContactDenialStartupUnitTests",
+          "prefix": "runtime::launch::contact_denial_startup::tests::"
+        },
+        {
+          "key": "SharedPeerWireUnitTests",
+          "prefix": "shared::diagnostics::wire::peer_wire_tests::"
+        },
+        {
+          "key": "WindowsSharedScriptLoadWireUnitTests",
+          "prefix": "shared::diagnostics::wire::script_load_wire_tests::"
+        }
+      ],
+      "count": 26,
+      "sha256": "354DD386954B83DA995866202400EE5596A1CE30292429D00DDA90460F8E0567"
+    },
+    {
+      "name": "protocol-diagnostics",
+      "parts": [
+        {
+          "key": "ServerProtocolDiagnosticUnitTests",
+          "prefix": "server::authority::protocol_diagnostics::tests::"
+        }
+      ],
+      "count": 5,
+      "sha256": "97BB69D9409F67600EF2CD6E8F189C1553D15455F06D5DEB4AC2698330FF42E8"
+    },
+    {
+      "name": "control-files",
+      "parts": [
+        {
+          "key": "ServerControlFileUnitTests",
+          "prefix": "server::authority::control_files::tests::"
+        }
+      ],
+      "count": 5,
+      "sha256": "24DEB840557CF0CBF620233EF7257C7530C92E6BC6C995E761F0D16F32026E23"
+    },
+    {
+      "name": "lifecycle",
+      "parts": [
+        {
+          "key": "WindowsServerControlFileLifecycleUnitTests",
+          "prefix": "server::authority::control_files::lifecycle_tests::"
+        }
+      ],
+      "count": 4,
+      "sha256": "7ACA9D8CC6828BE0E617CEC40F4B67E276F2AE7143A5E00465C0D6C24D74FB35"
+    },
+    {
+      "name": "restoration-job",
+      "parts": [
+        {
+          "key": "WindowsServerRestorationJobUnitTests",
+          "prefix": "server::authority::controls::construction::tests::"
+        }
+      ],
+      "count": 6,
+      "sha256": "F80F2B8506FEC632EDA1E52F281AE1E31693DBDFC38E10680F097A396A61AA60"
+    },
+    {
+      "name": "restoration-stop",
+      "parts": [
+        {
+          "key": "WindowsServerRestorationStopUnitTests",
+          "prefix": "server::live::shutdown_tests::"
+        }
+      ],
+      "count": 1,
+      "sha256": "830CF555B1C3F947496825EA87BBC235C41291A8F8895CA8258F4451E1FF44F9"
+    },
+    {
+      "name": "restoration-adapter",
+      "parts": [
+        {
+          "key": "WindowsServerRestorationAdapterUnitTests",
+          "prefix": "server::authority::controls::restoration::tests::"
+        }
+      ],
+      "count": 6,
+      "sha256": "3A2B6579A023ED0446831E8A3EE00BAE6EA18D9D9BD391C261B5656CA2F8332D"
+    },
+    {
+      "name": "adapter-timing",
+      "parts": [
+        {
+          "key": "WindowsServerAdapterTimingUnitTests",
+          "prefix": "server::authority::controls::adapter_timing_tests::"
+        }
+      ],
+      "count": 6,
+      "sha256": "A059B91DC01C79871E550083E577EC9BADE2F8C9A84DE2B8171F62F5E8989720"
+    },
+    {
+      "name": "peer-timing",
+      "parts": [
+        {
+          "key": "WindowsServerPeerTimingUnitTests",
+          "prefix": "server::authority::peer_timing::tests::"
+        }
+      ],
+      "count": 12,
+      "sha256": "36E7843184FA01326C3F483C95F71254A0D87921BD9B6BF3EBC3CAE935AA77E1"
+    },
+    {
+      "name": "native-timing",
+      "parts": [
+        {
+          "key": "WindowsServerNativeTimingUnitTests",
+          "prefix": "server::authority::peer_timing::native_tests::"
+        }
+      ],
+      "count": 8,
+      "sha256": "913880694E228840224994A937772EF025E5667703B8980A9D44162526219484"
+    },
+    {
+      "name": "applied-input",
+      "parts": [
+        {
+          "key": "ServerAuthorityUnitTests",
+          "prefix": "server::authority::tests::"
+        }
+      ],
+      "count": 31,
+      "sha256": "DC8A577A087C855B062C9F6F4481E42222C0989159B871688B0F820C384CA15B"
+    }
+  ]
+}

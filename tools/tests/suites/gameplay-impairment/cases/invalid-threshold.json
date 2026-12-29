@@ -1,0 +1,18 @@
+{
+  "id": "invalid-threshold",
+  "source": "tools/tests/suites/gameplay-impairment/cases/invalid-threshold.ps1",
+  "domain": "impairment",
+  "operation": "refuse",
+  "events": [
+    "e0",
+    "e1",
+    "e2",
+    "e3",
+    "e4"
+  ],
+  "policy": {
+    "seed": 1,
+    "lossPer10000": 10001
+  },
+  "refusal": "invalid lossPer10000"
+}

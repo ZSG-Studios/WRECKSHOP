@@ -12,12 +12,14 @@ function Install-ToolArchive {
         if ($Offline) { throw "Missing offline archive $FileName" }
         Write-Host "Downloading $FileName"
         # --disable comes first, or curl reads the user's own settings.
-        & "$([Environment]::SystemDirectory)/curl.exe" --disable --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 2 --output "$archive.partial" $Url
-        if ($LASTEXITCODE) { throw "Download failed for $FileName" }
-        if ((Get-FileHash -LiteralPath "$archive.partial" -Algorithm $algorithm).Hash -ne $Hash) {
+        $download = "$archive.$([guid]::NewGuid().ToString('N')).partial"
+        & "$([Environment]::SystemDirectory)/curl.exe" --disable --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 2 --output $download $Url
+        if ($global:LASTEXITCODE) { throw "Download failed for $FileName" }
+        if ((Get-FileHash -LiteralPath $download -Algorithm $algorithm).Hash -ne $Hash) {
             throw "Checksum mismatch for $FileName"
         }
-        [IO.File]::Move("$archive.partial", $archive)
+        if ($Size -and (Get-Item -LiteralPath $download).Length -ne $Size) { throw "Wrong size for download $FileName" }
+        [IO.File]::Move($download, $archive)
     } elseif ((Get-FileHash -LiteralPath $archive -Algorithm $algorithm).Hash -ne $Hash) {
         throw "Checksum mismatch for cached file $archive"
     }
@@ -28,5 +30,13 @@ function Install-ToolArchive {
     if ($Strip) { $options += @('--strip-components', $Strip) }
     if ($Member) { $options += $Member }
     & "$([Environment]::SystemDirectory)/tar.exe" @options
-    if ($LASTEXITCODE -or !(Test-Path -Path $required)) { throw "Extraction failed for $Name ($required)" }
+    if ($global:LASTEXITCODE) { throw "Extraction failed for $Name ($required)" }
+    # Only a Rust library's filename is a pattern. Checkout and destination
+    # names can contain literal brackets, including in a validation fixture.
+    $leaf = [IO.Path]::GetFileName($Probe)
+    $found = if ($leaf.Contains('*')) {
+        Get-ChildItem -LiteralPath ([IO.Path]::GetDirectoryName($required)) -Filter $leaf -File -ErrorAction Stop |
+            Select-Object -First 1
+    } else { Test-Path -LiteralPath $required -PathType Leaf }
+    if (!$found) { throw "Extraction failed for $Name ($required)" }
 }

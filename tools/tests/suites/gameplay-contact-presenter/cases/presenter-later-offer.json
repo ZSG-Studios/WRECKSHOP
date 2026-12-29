@@ -1,0 +1,13 @@
+{
+  "id": "presenter-later-offer",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/presenter-later-offer.ps1",
+  "mode": "presenter",
+  "refuse": "Unavailable original A first offer and passive B.",
+  "changes": [
+    {
+      "path": "A.receipt.first_offer.intent.sequence",
+      "op": "set",
+      "value": "u64:2"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "id": "rejects-invalid-or-oversized-input",
+  "filter": "tests::rejects_invalid_or_oversized_input",
+  "source": "game/runtime/addon-worker/src/main.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

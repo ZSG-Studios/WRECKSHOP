@@ -1,0 +1,13 @@
+{
+  "id": "cue-string-id",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/cue-string-id.ps1",
+  "mode": "cue",
+  "refuse": "Invalid cue integer",
+  "changes": [
+    {
+      "path": "Journal.Rows.4.id",
+      "op": "set",
+      "value": "51"
+    }
+  ]
+}

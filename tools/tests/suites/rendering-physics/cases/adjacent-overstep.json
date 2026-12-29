@@ -1,0 +1,10 @@
+{
+  "id": "adjacent-overstep",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "adjacent-overstep",
+  "label": "PASS adjacent overstep discontinuity",
+  "refusal": "updates are discontinuous",
+  "fixture": "window",
+  "intervalNs": 1000000000,
+  "tick": 67
+}

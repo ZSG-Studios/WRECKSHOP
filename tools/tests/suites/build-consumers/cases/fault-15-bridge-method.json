@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "fault-15-bridge-method",
+  "changes": [
+    [
+      "replace",
+      "sdk/runtimes/dotnet/reactor.c",
+      "resolve(bridge, \"Ticks\", 0, MONO_TYPE_I4);",
+      "resolve(bridge, \"Ticks\", 0, MONO_TYPE_I4); resolve(bridge, \"Missing\", 0, MONO_TYPE_I4);"
+    ]
+  ],
+  "expect": [
+    "bridge:Missing 0 int"
+  ]
+}

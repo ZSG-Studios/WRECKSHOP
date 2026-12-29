@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "id": "cargo-config-clone",
+  "family": "cargo",
+  "action": "clone",
+  "expected": [
+    "main/.cargo/config.toml"
+  ]
+}

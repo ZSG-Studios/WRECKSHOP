@@ -1,0 +1,13 @@
+{
+  "id": "presenter-wrong-process",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/presenter-wrong-process.ps1",
+  "mode": "presenter",
+  "refuse": "Unavailable original slot or stream binding: A",
+  "changes": [
+    {
+      "path": "A.receipt.binding.client_process",
+      "op": "set",
+      "value": "u32:12"
+    }
+  ]
+}

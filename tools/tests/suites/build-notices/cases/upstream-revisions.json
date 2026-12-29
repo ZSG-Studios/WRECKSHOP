@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "id": "upstream-revisions",
+  "projects": [
+    "engine/bevy",
+    "engine/bevy_steamworks",
+    "engine/bevy_replicon",
+    "engine/lightyear",
+    "engine/rapier",
+    "engine/wasmtime"
+  ]
+}

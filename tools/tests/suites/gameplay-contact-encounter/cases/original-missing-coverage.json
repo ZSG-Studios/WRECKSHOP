@@ -1,0 +1,12 @@
+{
+  "id": "original-missing-coverage",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/original-missing-coverage.ps1",
+  "mode": "numeric",
+  "refuse": "Missing independent contact encounter evidence: CueCoverageRef",
+  "changes": [
+    {
+      "path": "Evidence.CueCoverageRef",
+      "op": "erase"
+    }
+  ]
+}

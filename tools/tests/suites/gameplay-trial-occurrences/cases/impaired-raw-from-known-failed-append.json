@@ -1,0 +1,26 @@
+{
+  "id": "impaired-raw-from-known-failed-append",
+  "source": "tools/tests/suites/gameplay-trial-occurrences/cases/impaired-raw-from-known-failed-append.ps1",
+  "family": "occurrences",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "raw-from-known-failed-append",
+  "expected": "Observed raw occurrence differs from local append",
+  "observed": {
+    "occurrences": 6,
+    "copies": 2,
+    "knownNotAppended": 1
+  },
+  "changes": [
+    {
+      "fromEnd": 3,
+      "from": "result=appended",
+      "to": "result=not_appended"
+    },
+    {
+      "fromEnd": 1,
+      "from": "not_appended=1",
+      "to": "not_appended=2"
+    }
+  ]
+}

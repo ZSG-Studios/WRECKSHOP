@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "id": "role-graph",
+  "source": "tools/pipeline/domains/launch/graph.lua",
+  "control": "bevy_render"
+}

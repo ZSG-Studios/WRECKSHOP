@@ -1,0 +1,13 @@
+{
+  "id": "presenter-confirmation",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/presenter-confirmation.ps1",
+  "mode": "presenter",
+  "refuse": "Unavailable original A first offer and passive B.",
+  "changes": [
+    {
+      "path": "A.receipt.first_offer.confirmed_tick",
+      "op": "set",
+      "value": "u64:1025"
+    }
+  ]
+}

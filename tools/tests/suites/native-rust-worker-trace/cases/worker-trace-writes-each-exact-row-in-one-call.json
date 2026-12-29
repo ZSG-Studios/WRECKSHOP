@@ -1,0 +1,5 @@
+{
+  "id": "worker-trace-writes-each-exact-row-in-one-call",
+  "filter": "live::trace::tests::worker_trace_writes_each_exact_row_in_one_call",
+  "source": "game/runtime/addon-worker/src/live/cases/trace/worker_trace_writes_each_exact_row_in_one_call.rs"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "presenter-wrong-epoch",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/presenter-wrong-epoch.ps1",
+  "mode": "presenter",
+  "refuse": "Unavailable bound presenter sample: PreOffer",
+  "changes": [
+    {
+      "path": "A.receipt.first_offer.intent.epoch",
+      "op": "set",
+      "value": "u64:2"
+    }
+  ]
+}

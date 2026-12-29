@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "id": "program-library-replaced",
+  "family": "image",
+  "libraries": [
+    "std-0123456789abcdef.dll",
+    "steam_api64.dll",
+    "bevy_dylib.dll"
+  ],
+  "action": "replace-and-remove-source",
+  "expected": [
+    "std-0123456789abcdef.dll:different",
+    "steam_api64.dll:different",
+    "bevy_dylib.dll:different"
+  ]
+}

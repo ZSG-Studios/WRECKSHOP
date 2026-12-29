@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "record-link",
+  "family": "tools",
+  "action": "link",
+  "file": "lib/linked",
+  "expected": [
+    "link lib/linked"
+  ]
+}

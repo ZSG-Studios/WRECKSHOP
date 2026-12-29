@@ -1,0 +1,10 @@
+{
+  "id": "submitted-request-cannot-be-retried",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/submitted-request-cannot-be-retried.ps1",
+  "phase": "closure",
+  "change": [
+    "retry",
+    4240
+  ],
+  "expect": "original B readiness"
+}

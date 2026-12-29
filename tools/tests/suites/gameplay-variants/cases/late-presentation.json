@@ -1,0 +1,12 @@
+{
+  "id": "late-presentation",
+  "source": "tools/tests/suites/gameplay-variants/cases/late-presentation.ps1",
+  "phase": "lifecycle",
+  "proof": "concurrent-same-player",
+  "change": [
+    "late",
+    true
+  ],
+  "expect": "lacked observed overlap",
+  "registry": "7082a572c685b94f592a929fb10654299ca419eda880b3ed4041149973c492b8"
+}

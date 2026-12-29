@@ -1,0 +1,5 @@
+{
+  "id": "an-unfinished-worker-task-is-found",
+  "filter": "runtime::startup::tests::an_unfinished_worker_task_is_found",
+  "source": "game/runtime/cases/startup/an_unfinished_worker_task_is_found.rs"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "complete-empty",
+  "input": {
+    "Rows": [],
+    "InventoryComplete": true,
+    "CurrentProcessId": 900001,
+    "ProjectRoot": "PROJECT-PRIVATE"
+  },
+  "expected": "none",
+  "invalidRows": [null, {}]
+}

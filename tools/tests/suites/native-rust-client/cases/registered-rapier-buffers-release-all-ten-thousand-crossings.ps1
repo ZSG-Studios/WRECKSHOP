@@ -1,0 +1,1 @@
+Select-NativeRustTest 'shared::physics::lane::tests::registered_rapier_buffers_release_all_ten_thousand_crossings' 'game/shared/physics/lane/cases/tests/registered_rapier_buffers_release_all_ten_thousand_crossings.rs' 'wreckshop'

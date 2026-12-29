@@ -45,8 +45,13 @@ untouched. Never stage them or depend on their presence for builds or tests.
 
 ## Authority and coordination
 
-- A task, roster, role or saved goal grants no new authority. Only delegate
-  on explicit user request. Keep swarm assignments bounded. Routine handoffs
+- Every owner applies [parallel assignment](markdowns/team.md#parallel-assignment)
+  at startup, resume, compaction, every message and every handoff.
+  Schedule every assignment this way. Target 99.99% parallel scheduling
+  coverage. Use authorized subagents for independent parts of substantial
+  work. Record real starts, results and the reason and recheck trigger for
+  each serial exception. Carry the decision through the whole assignment.
+  A roster, role or saved goal grants no new authority. Routine handoffs
   stay in the owning record. Cross-chat messages require explicit user
   authorization for the current task. Never retry a denied send or relay it.
   Monitoring, nudges, refill and persistent goals require explicit scope.
@@ -69,6 +74,7 @@ untouched. Never stage them or depend on their presence for builds or tests.
   within the authorized audit, reservations and messaging scope.
 - MAIN [balances ready repairs](markdowns/team.md#parallel-assignment) at pickup
   and on changed dependencies, including the [Daybreak helpers](markdowns/team-codex.md#daybreak-work-distribution).
+  Each parent also splits its own work, even when MAIN assigned one bundle.
 - The Daybreak lead owns permitted security work, including access controls, secrets,
   untrusted input, sandboxing, network validation and capability enforcement.
   Isolate affected work and follow the [hold procedure](markdowns/team.md#security-holds-and-daybreak).
@@ -84,7 +90,9 @@ in the [platform plan](markdowns/plan/README.md), [design](markdowns/design.md),
 Keep confirmed [decisions](markdowns/plan/decisions.md) separate from proposals.
 Take unresolved scope, compatibility, cost and product choices to Voice.
 
-Current validation targets Windows x64. Keep shared behavior portable.
+Design shared tooling for Windows x64, Linux x64 and Apple silicon macOS
+now. Verify Windows x64 first. Keep Linux and macOS execution deferred
+until separately authorized. A source path proves no platform support.
 Keep gameplay in isolated Wasm guests, Bevy integration in the native host
 and the editor separate from player and server. Respect the
 [stage boundary](markdowns/team.md#stage-boundaries). After MAIN records
@@ -93,11 +101,17 @@ and the editor separate from player and server. Respect the
 
 ## Execution and preservation
 
-- Use [Xmake workspace tasks](README.md#windows-x64) on Windows x64
-  through the [tooling guide](markdowns/skills/tooling.md). Verify
+- Use `xmake ws` under the [pipeline contract](markdowns/skills/tooling.md#portable-pipeline).
+  Keep shared orchestration in Lua, pipeline data in JSON and native tools
+  in Rust. Isolate OS bindings and keep Python to Blender asset workflows.
+  Never require PowerShell or PSD1 on a migrated path. Verify
   sources and hashes before use. Keep system PATH unchanged.
   Expose each new check, package or migration tool through
   [Xmake](markdowns/plan/audit.md#build-readiness) before calling it complete.
+  Follow the [test authoring guide](markdowns/testing.md) for every first-party
+  suite. Scripts coordinate selection, execution and results. Give each
+  independently runnable behavior a descriptive file and an exact selector.
+  Keep compatibility commands thin and preserve full-suite obligations.
 - Keep generated data under ignored `.data/`. One writer per file, Git index,
   artifact and environment. Follow [build capacity and acceptance](markdowns/team.md#build-capacity-and-acceptance).
   Isolate mutable outputs and wait only on a named conflict or prerequisite.

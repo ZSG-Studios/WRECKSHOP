@@ -1,0 +1,7 @@
+{
+  "id": "n4-a-guest-that-accepts-everything-fails",
+  "filter": "check::cases::tests::n4_a_guest_that_accepts_everything_fails",
+  "source": "game/runtime/addon-worker/src/check/cases.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

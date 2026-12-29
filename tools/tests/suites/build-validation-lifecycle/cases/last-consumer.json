@@ -1,0 +1,5 @@
+{
+  "schema": 1,
+  "id": "last-consumer",
+  "expect": "Same-job reuse stays blocked. Success and failure preserve exit codes and require the exact plan digest when independent approval is enabled."
+}

@@ -1,0 +1,13 @@
+{
+  "id": "peer-projection-wrapped-early-slot-slot-witness-ref",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/peer-projection-wrapped-early-slot-slot-witness-ref.ps1",
+  "phase": "closed",
+  "mode": "peer",
+  "refuse": "early original assignment",
+  "changes": [
+    {
+      "path": "early.OriginalA.SlotWitnessRef",
+      "op": "wrap"
+    }
+  ]
+}

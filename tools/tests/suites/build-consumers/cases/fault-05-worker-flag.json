@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "fault-05-worker-flag",
+  "changes": [
+    [
+      "replace",
+      "game/runtime/addon-worker/src/main.rs",
+      "flag == \"--check-addon\"",
+      "flag == \"--check-guest\""
+    ]
+  ],
+  "expect": [
+    "anchor:startup path S3, --check-addon"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "id": "impaired-early-finished",
+  "source": "tools/tests/suites/gameplay-trial-joint/cases/impaired-early-finished.ps1",
+  "family": "joint",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "early-finished",
+  "expected": "Selected Host finish tick differs",
+  "finalTick": 2057,
+  "edits": [
+    {
+      "field": "tick",
+      "to": 2056
+    }
+  ]
+}

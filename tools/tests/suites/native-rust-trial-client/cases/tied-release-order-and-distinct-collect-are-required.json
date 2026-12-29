@@ -1,0 +1,5 @@
+{
+  "id": "tied-release-order-and-distinct-collect-are-required",
+  "filter": "shared::trial::trial_ledger::tests::tied_release_order_and_distinct_collect_are_required",
+  "source": "game/shared/trial/cases/trial_ledger/tied_release_order_and_distinct_collect_are_required.rs"
+}

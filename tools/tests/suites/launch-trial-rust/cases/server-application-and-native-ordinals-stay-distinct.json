@@ -1,0 +1,6 @@
+{
+  "id": "server-application-and-native-ordinals-stay-distinct",
+  "role": "server",
+  "test": "server::authority::trial_observer::tests::application_and_native_ordinals_stay_distinct",
+  "source": "game/server/authority/cases/trial_observer_tests/application_and_native_ordinals_stay_distinct.rs"
+}

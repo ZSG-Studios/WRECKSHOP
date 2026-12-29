@@ -1,0 +1,15 @@
+{
+  "id": "impaired-missing-final-b",
+  "source": "tools/tests/suites/gameplay-trial-occurrences/cases/impaired-missing-final-b.ps1",
+  "family": "occurrences",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "missing-final-b",
+  "expected": "unavailable: Missing final B observation",
+  "observed": {
+    "occurrences": 6,
+    "copies": 2,
+    "knownNotAppended": 1
+  },
+  "keep": 57
+}

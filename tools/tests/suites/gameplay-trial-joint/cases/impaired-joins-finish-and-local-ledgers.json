@@ -1,0 +1,10 @@
+{
+  "id": "impaired-joins-finish-and-local-ledgers",
+  "source": "tools/tests/suites/gameplay-trial-joint/cases/impaired-joins-finish-and-local-ledgers.ps1",
+  "family": "joint",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "joins-finish-and-local-ledgers",
+  "expected": "proved",
+  "finalTick": 2057
+}

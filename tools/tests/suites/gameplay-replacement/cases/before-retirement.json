@@ -1,0 +1,11 @@
+{
+  "id": "before-retirement",
+  "source": "tools/tests/suites/gameplay-replacement/cases/before-retirement.ps1",
+  "change": [
+    "/host/3/elapsedNs",
+    699
+  ],
+  "expect": "do not prove replacement before expiry",
+  "events": "unchecked",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/replacement.rs"
+}

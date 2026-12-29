@@ -1,0 +1,7 @@
+{
+  "id": "missing-trial-selection",
+  "mode": "GameplayZero",
+  "run": "2026-12-29_00-00-00-gameplay-zero",
+  "ordinary": true,
+  "refuse": "A gameplay trial stage requires explicit trial mode."
+}

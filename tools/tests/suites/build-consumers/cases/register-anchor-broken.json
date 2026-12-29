@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "id": "register-anchor-broken",
+  "changes": [
+    [
+      "register",
+      "edit",
+      "#graphics",
+      "#graphic"
+    ]
+  ],
+  "expect": [
+    "heading",
+    "links"
+  ]
+}

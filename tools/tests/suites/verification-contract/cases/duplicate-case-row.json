@@ -1,0 +1,7 @@
+{
+  "id": "duplicate-case-row",
+  "check": "verdict",
+  "selector": "alpha",
+  "field": "cases",
+  "mutation": "repeat-first"
+}

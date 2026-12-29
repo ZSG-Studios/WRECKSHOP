@@ -1,0 +1,13 @@
+{
+  "id": "presenter-physical",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/presenter-physical.ps1",
+  "mode": "presenter",
+  "refuse": "Unavailable matching original physical A offer.",
+  "changes": [
+    {
+      "path": "Inputs.Evidence.OriginalLines.A.FirstOffer.Line",
+      "op": "set",
+      "value": 4
+    }
+  ]
+}

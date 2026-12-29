@@ -1,0 +1,9 @@
+{
+  "id": "unreviewed-application-substitution",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/unreviewed-application-substitution.ps1",
+  "phase": "bridge",
+  "change": [
+    "tamper-application"
+  ],
+  "expect": "differs from the independent pin"
+}

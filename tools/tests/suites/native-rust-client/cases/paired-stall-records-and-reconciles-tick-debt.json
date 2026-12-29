@@ -1,0 +1,5 @@
+{
+  "id": "paired-stall-records-and-reconciles-tick-debt",
+  "filter": "shared::diagnostics::tests::paired_stall_records_and_reconciles_tick_debt",
+  "source": "game/shared/diagnostics/cases/tests/paired_stall_records_and_reconciles_tick_debt.rs"
+}

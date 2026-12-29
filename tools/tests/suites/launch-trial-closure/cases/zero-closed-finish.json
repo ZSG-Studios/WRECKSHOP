@@ -1,0 +1,12 @@
+{
+  "id": "zero-closed-finish",
+  "kind": "authority",
+  "leg": "zero",
+  "expect": {
+    "Leg": "zero",
+    "AuthorityClosed": true,
+    "LaneCommitSequence": 1,
+    "SourceSequence": 2,
+    "FinalTick": 157
+  }
+}

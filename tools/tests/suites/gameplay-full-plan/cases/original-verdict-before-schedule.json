@@ -1,0 +1,7 @@
+{
+  "id": "original-verdict-before-schedule",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/original-verdict-before-schedule.ps1",
+  "phase": "settings",
+  "change": [],
+  "expect": "pass"
+}

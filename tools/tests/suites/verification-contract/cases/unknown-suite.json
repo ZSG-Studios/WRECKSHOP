@@ -1,0 +1,9 @@
+{
+  "id": "unknown-suite",
+  "check": "selection",
+  "selectors": [
+    "alpha",
+    "absent"
+  ],
+  "reason": "suite"
+}

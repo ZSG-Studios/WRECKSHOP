@@ -1,0 +1,12 @@
+{
+  "id": "unused-addon",
+  "kind": "startup",
+  "experience": "blank",
+  "addon": "movement-rust",
+  "profiles": [
+    "manifest"
+  ],
+  "refuse": [
+    "experience blank: addon movement-rust is in neither realm"
+  ]
+}

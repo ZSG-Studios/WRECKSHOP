@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "name": "build-consumers-built",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "artifacts-current",
+      "file": "cases/artifacts-current.json"
+    },
+    {
+      "id": "exports-built",
+      "file": "cases/exports-built.json"
+    },
+    {
+      "id": "no-build-paths",
+      "file": "cases/no-build-paths.json"
+    },
+    {
+      "id": "startup-catalog",
+      "file": "cases/startup-catalog.json"
+    },
+    {
+      "id": "startup-worker",
+      "file": "cases/startup-worker.json"
+    },
+    {
+      "id": "adapter-bytes",
+      "file": "cases/adapter-bytes.json"
+    },
+    {
+      "id": "validator-refuses",
+      "file": "cases/validator-refuses.json"
+    }
+  ]
+}

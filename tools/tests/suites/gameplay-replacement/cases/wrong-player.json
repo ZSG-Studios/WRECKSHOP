@@ -1,0 +1,11 @@
+{
+  "id": "wrong-player",
+  "source": "tools/tests/suites/gameplay-replacement/cases/wrong-player.ps1",
+  "change": [
+    "/host/3/player",
+    64
+  ],
+  "expect": "do not prove replacement before expiry",
+  "events": "unchecked",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/replacement.rs"
+}

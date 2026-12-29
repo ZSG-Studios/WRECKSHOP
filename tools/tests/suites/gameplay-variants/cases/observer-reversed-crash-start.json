@@ -1,0 +1,12 @@
+{
+  "id": "observer-reversed-crash-start",
+  "source": "tools/tests/suites/gameplay-variants/cases/observer-reversed-crash-start.ps1",
+  "phase": "observer",
+  "proof": "crash-rejoin-inside-timeout",
+  "change": [
+    "At",
+    97
+  ],
+  "expect": "Invalid rejoin observer order",
+  "registry": "7082a572c685b94f592a929fb10654299ca419eda880b3ed4041149973c492b8"
+}

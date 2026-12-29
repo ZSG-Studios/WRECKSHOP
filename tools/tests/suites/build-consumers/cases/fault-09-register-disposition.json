@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "fault-09-register-disposition",
+  "changes": [
+    [
+      "register",
+      "edit",
+      "Recreate the interaction and instanced drone blend as a public package with WESL. No host gameplay script.",
+      "TBD"
+    ]
+  ],
+  "expect": [
+    "disposition"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "zero-untyped-b-revision",
+  "source": "tools/tests/suites/gameplay-trial-baselines/cases/zero-untyped-b-revision.ps1",
+  "family": "baselines",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "untyped-b-revision",
+  "expected": "B baseline state",
+  "edits": [
+    {
+      "field": "B.publication.state.revision",
+      "to": "1"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "hold-missing-owner-binding",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "hold-missing-owner-binding",
+  "label": "PASS missing owner binding",
+  "refusal": "Missing independently established H11 clock domain",
+  "fixture": "occurrence",
+  "intervalNs": 16666667,
+  "tick": 59,
+  "confirmationInside": true,
+  "extractionInside": true
+}

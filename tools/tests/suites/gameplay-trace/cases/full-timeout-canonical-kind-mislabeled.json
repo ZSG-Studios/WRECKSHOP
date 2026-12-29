@@ -1,0 +1,11 @@
+{
+  "id": "full-timeout-canonical-kind-mislabeled",
+  "source": "tools/tests/suites/gameplay-trace/cases/full-timeout-canonical-kind-mislabeled.ps1",
+  "reader": "expiry",
+  "interrupted": false,
+  "change": [
+    "predicate",
+    "ConfirmedTick"
+  ],
+  "expect": "canonical Full crash-away expiry"
+}

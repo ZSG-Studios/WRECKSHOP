@@ -1,0 +1,19 @@
+{
+  "id": "presenter-failed-run",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/presenter-failed-run.ps1",
+  "mode": "presenter",
+  "refuse": "A run failed: drain / B capture unavailable",
+  "changes": [
+    {
+      "path": "A.result",
+      "op": "set",
+      "value": {
+        "Err": "drain"
+      }
+    },
+    {
+      "path": "B.receipt",
+      "op": "erase"
+    }
+  ]
+}

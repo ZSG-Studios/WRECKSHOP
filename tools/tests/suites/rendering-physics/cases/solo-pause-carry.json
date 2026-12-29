@@ -1,0 +1,10 @@
+{
+  "id": "solo-pause-carry",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "solo-pause-carry",
+  "label": "PASS exact intentional solo pause retains fractional carry",
+  "refusal": null,
+  "fixture": "solo",
+  "intervalNs": 1000000000,
+  "tick": 67
+}

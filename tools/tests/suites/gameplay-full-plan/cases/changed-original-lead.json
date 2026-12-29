@@ -1,0 +1,11 @@
+{
+  "id": "changed-original-lead",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/changed-original-lead.ps1",
+  "phase": "settings",
+  "change": [
+    "set",
+    "binding.lead",
+    2701
+  ],
+  "expect": "2700-tick anchor lead"
+}

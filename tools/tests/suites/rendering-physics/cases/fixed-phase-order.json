@@ -1,0 +1,10 @@
+{
+  "id": "fixed-phase-order",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "fixed-phase-order",
+  "label": "PASS fixed phase reordered",
+  "refusal": "phase order differs",
+  "fixture": "window",
+  "intervalNs": 1000000000,
+  "tick": 67
+}

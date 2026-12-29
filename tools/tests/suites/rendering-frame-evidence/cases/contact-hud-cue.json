@@ -1,0 +1,7 @@
+{
+  "id": "contact-hud-cue",
+  "source": "tools/pipeline/domains/rendering/native/src/frames/fixtures.rs",
+  "selector": "contact-hud-cue",
+  "label": "PASS frame contact HUD cue",
+  "refusal": "HUD cue or world cue"
+}

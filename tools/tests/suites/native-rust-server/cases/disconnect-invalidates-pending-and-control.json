@@ -1,0 +1,8 @@
+{
+  "id": "disconnect-invalidates-pending-and-control",
+  "filter": "server::authority::tests::disconnect_invalidates_pending_and_control",
+  "source": "game/server/authority/tests.rs",
+  "group": "applied-input",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

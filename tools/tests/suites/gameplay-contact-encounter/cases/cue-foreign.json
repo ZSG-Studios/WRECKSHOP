@@ -1,0 +1,13 @@
+{
+  "id": "cue-foreign",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/cue-foreign.ps1",
+  "mode": "cue",
+  "refuse": "Wrong original recipient",
+  "changes": [
+    {
+      "path": "Clients.B.Header.process",
+      "op": "set",
+      "value": 11
+    }
+  ]
+}

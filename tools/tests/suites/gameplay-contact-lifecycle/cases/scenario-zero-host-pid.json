@@ -1,0 +1,13 @@
+{
+  "id": "scenario-zero-host-pid",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-zero-host-pid.ps1",
+  "mode": "scenario",
+  "refuse": "Original presenter child differs: Host",
+  "changes": [
+    {
+      "path": "Closure.Lifetime.Children.Host.NativePid",
+      "op": "set",
+      "value": "u32:0"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "id": "guest-runtime",
+  "kind": "dependency-control",
+  "baseline": [
+    "wreckshop v0.1.0 (game)",
+    "bevy v0.1.0",
+    "wasm-bindgen v0.2.0"
+  ],
+  "reject": [
+    "wreckshop-worker",
+    "wasmtime",
+    "wasmi",
+    "wasmer",
+    "wasm3",
+    "wasmedge",
+    "wamr",
+    "v8",
+    "deno_core",
+    "boa_engine",
+    "rquickjs",
+    "mlua",
+    "rhai",
+    "pyo3",
+    "wasmtime-environ",
+    "wasmi_core",
+    "wamr-rust-sdk"
+  ],
+  "missing": [
+    "bevy v0.1.0"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "id": "marker-order",
+  "source": "tools/pipeline/domains/rendering/native/src/display.rs",
+  "selector": "marker-order",
+  "label": "PASS viewerDisplay precedes its same-tick commit",
+  "kind": "viewerDisplay",
+  "targetTick": 5241,
+  "sequence": 6,
+  "commitSequence": 7
+}

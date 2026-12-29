@@ -1,0 +1,13 @@
+{
+  "id": "partial-effect",
+  "source": "tools/tests/suites/gameplay-compare/cases/partial-effect.ps1",
+  "change": [
+    "increment",
+    "bad-second-command",
+    "authority",
+    "revision"
+  ],
+  "expect": "bad-second-command rejected request changed the body revision",
+  "authority": 25,
+  "recipients": 44
+}

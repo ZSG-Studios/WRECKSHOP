@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "id": "steam-catalog",
+  "source": "tools/pipeline/domains/build/workspace.lua",
+  "commands": [
+    "run --quiet --locked -p wreckshop --offline -- --catalog",
+    "run --quiet --locked -p wreckshop --features steam --offline -- --catalog"
+  ]
+}

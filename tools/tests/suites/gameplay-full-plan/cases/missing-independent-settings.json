@@ -1,0 +1,10 @@
+{
+  "id": "missing-independent-settings",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/missing-independent-settings.ps1",
+  "phase": "settings",
+  "change": [
+    "remove",
+    "envelope.Application"
+  ],
+  "expect": "Missing independently reviewed"
+}

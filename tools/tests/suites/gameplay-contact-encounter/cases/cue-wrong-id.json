@@ -1,0 +1,13 @@
+{
+  "id": "cue-wrong-id",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/cue-wrong-id.ps1",
+  "mode": "cue",
+  "refuse": "Wrong delivery",
+  "changes": [
+    {
+      "path": "Clients.B.Rows.3.id",
+      "op": "set",
+      "value": "52"
+    }
+  ]
+}

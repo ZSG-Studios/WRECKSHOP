@@ -1,0 +1,11 @@
+{
+  "id": "schedule-before-approval",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/schedule-before-approval.ps1",
+  "phase": "settings",
+  "change": [
+    "set",
+    "journal.Rows.2.sequence",
+    5
+  ],
+  "expect": "precede scheduling"
+}

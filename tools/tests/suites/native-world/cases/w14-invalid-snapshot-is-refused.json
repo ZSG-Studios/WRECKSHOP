@@ -1,0 +1,7 @@
+{
+  "id": "w14-invalid-snapshot-is-refused",
+  "code": "0A-W14",
+  "profile": "world-integration",
+  "filter": "w14_invalid_snapshot_is_refused",
+  "source": "game/shared/world/tests/cases/world/w14_invalid_snapshot_is_refused.rs"
+}

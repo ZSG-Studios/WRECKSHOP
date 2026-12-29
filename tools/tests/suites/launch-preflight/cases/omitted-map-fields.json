@@ -1,0 +1,15 @@
+{
+  "id": "omitted-map-fields",
+  "input": {
+    "Rows": [
+      {
+        "Name": "pwsh.exe",
+        "ProcessId": 900002
+      }
+    ],
+    "InventoryComplete": true,
+    "CurrentProcessId": 900001,
+    "ProjectRoot": "PROJECT-PRIVATE"
+  },
+  "expected": "missing-both"
+}

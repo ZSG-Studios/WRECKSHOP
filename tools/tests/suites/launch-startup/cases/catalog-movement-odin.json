@@ -1,0 +1,6 @@
+{
+  "id": "catalog-movement-odin",
+  "kind": "catalog",
+  "item": "movement-odin",
+  "line": "addon movement-odin 0.1.0 | client and server: addons/odin/movement/shared/src"
+}

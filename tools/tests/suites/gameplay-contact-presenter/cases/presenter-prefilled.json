@@ -1,0 +1,13 @@
+{
+  "id": "presenter-prefilled",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/presenter-prefilled.ps1",
+  "mode": "presenter",
+  "refuse": "Incomplete or unexpected presenter fields.",
+  "changes": [
+    {
+      "path": "Inputs.Evidence.QpcOrder.A.Baseline.Raw",
+      "op": "set",
+      "value": 100
+    }
+  ]
+}

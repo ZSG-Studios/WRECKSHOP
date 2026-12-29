@@ -1,0 +1,9 @@
+{
+  "id": "dispatch-throw",
+  "check": "dispatch",
+  "selector": "alpha",
+  "mode": "throw",
+  "visits": [
+    "first"
+  ]
+}

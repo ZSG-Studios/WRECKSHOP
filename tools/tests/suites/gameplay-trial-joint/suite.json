@@ -1,0 +1,135 @@
+{
+  "schema": 1,
+  "name": "gameplay-trial-joint",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "zero-joins-finish-and-local-ledgers",
+      "file": "cases/zero-joins-finish-and-local-ledgers.json"
+    },
+    {
+      "id": "impaired-joins-finish-and-local-ledgers",
+      "file": "cases/impaired-joins-finish-and-local-ledgers.json"
+    },
+    {
+      "id": "zero-missing-final-tick",
+      "file": "cases/zero-missing-final-tick.json"
+    },
+    {
+      "id": "zero-wrong-final-tick",
+      "file": "cases/zero-wrong-final-tick.json"
+    },
+    {
+      "id": "zero-string-tick",
+      "file": "cases/zero-string-tick.json"
+    },
+    {
+      "id": "zero-missing-tick",
+      "file": "cases/zero-missing-tick.json"
+    },
+    {
+      "id": "zero-string-final-tick",
+      "file": "cases/zero-string-final-tick.json"
+    },
+    {
+      "id": "zero-early-finished",
+      "file": "cases/zero-early-finished.json"
+    },
+    {
+      "id": "zero-late-finished",
+      "file": "cases/zero-late-finished.json"
+    },
+    {
+      "id": "zero-missing-sequence",
+      "file": "cases/zero-missing-sequence.json"
+    },
+    {
+      "id": "zero-wrong-leg",
+      "file": "cases/zero-wrong-leg.json"
+    },
+    {
+      "id": "zero-unfinished",
+      "file": "cases/zero-unfinished.json"
+    },
+    {
+      "id": "zero-refused",
+      "file": "cases/zero-refused.json"
+    },
+    {
+      "id": "zero-lost",
+      "file": "cases/zero-lost.json"
+    },
+    {
+      "id": "zero-repeated",
+      "file": "cases/zero-repeated.json"
+    },
+    {
+      "id": "zero-missing-end",
+      "file": "cases/zero-missing-end.json"
+    },
+    {
+      "id": "zero-lost-passive-ledger",
+      "file": "cases/zero-lost-passive-ledger.json"
+    },
+    {
+      "id": "impaired-missing-final-tick",
+      "file": "cases/impaired-missing-final-tick.json"
+    },
+    {
+      "id": "impaired-wrong-final-tick",
+      "file": "cases/impaired-wrong-final-tick.json"
+    },
+    {
+      "id": "impaired-string-tick",
+      "file": "cases/impaired-string-tick.json"
+    },
+    {
+      "id": "impaired-missing-tick",
+      "file": "cases/impaired-missing-tick.json"
+    },
+    {
+      "id": "impaired-string-final-tick",
+      "file": "cases/impaired-string-final-tick.json"
+    },
+    {
+      "id": "impaired-early-finished",
+      "file": "cases/impaired-early-finished.json"
+    },
+    {
+      "id": "impaired-late-finished",
+      "file": "cases/impaired-late-finished.json"
+    },
+    {
+      "id": "impaired-missing-sequence",
+      "file": "cases/impaired-missing-sequence.json"
+    },
+    {
+      "id": "impaired-wrong-leg",
+      "file": "cases/impaired-wrong-leg.json"
+    },
+    {
+      "id": "impaired-unfinished",
+      "file": "cases/impaired-unfinished.json"
+    },
+    {
+      "id": "impaired-refused",
+      "file": "cases/impaired-refused.json"
+    },
+    {
+      "id": "impaired-lost",
+      "file": "cases/impaired-lost.json"
+    },
+    {
+      "id": "impaired-repeated",
+      "file": "cases/impaired-repeated.json"
+    },
+    {
+      "id": "impaired-missing-end",
+      "file": "cases/impaired-missing-end.json"
+    },
+    {
+      "id": "impaired-lost-passive-ledger",
+      "file": "cases/impaired-lost-passive-ledger.json"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "impaired-wrong-b-baseline-line",
+  "source": "tools/tests/suites/gameplay-trial-baselines/cases/impaired-wrong-b-baseline-line.ps1",
+  "family": "baselines",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "wrong-b-baseline-line",
+  "expected": "B phase line",
+  "edits": [
+    {
+      "field": "B.phase.line",
+      "to": 1
+    }
+  ]
+}

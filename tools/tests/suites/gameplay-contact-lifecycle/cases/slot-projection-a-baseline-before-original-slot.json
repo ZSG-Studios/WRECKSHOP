@@ -1,0 +1,30 @@
+{
+  "id": "slot-projection-a-baseline-before-original-slot",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/slot-projection-a-baseline-before-original-slot.ps1",
+  "phase": "closed",
+  "reopen": true,
+  "mode": "slot",
+  "refuse": "A baseline precedes its slot",
+  "changes": [
+    {
+      "path": "Registration.A.SlotTick",
+      "op": "set",
+      "value": 696
+    },
+    {
+      "path": "Rows.1.tick",
+      "op": "set",
+      "value": 696
+    },
+    {
+      "path": "Registration.B.SlotTick",
+      "op": "set",
+      "value": 697
+    },
+    {
+      "path": "Rows.2.tick",
+      "op": "set",
+      "value": 697
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "id": "duplicate-suite",
+  "check": "selection",
+  "selectors": [
+    "alpha",
+    "alpha"
+  ],
+  "reason": "overlap"
+}

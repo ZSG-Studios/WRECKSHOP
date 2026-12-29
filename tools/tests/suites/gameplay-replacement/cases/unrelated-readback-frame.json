@@ -1,0 +1,11 @@
+{
+  "id": "unrelated-readback-frame",
+  "source": "tools/tests/suites/gameplay-replacement/cases/unrelated-readback-frame.ps1",
+  "change": [
+    "frame",
+    43
+  ],
+  "expect": "does not match its extraction",
+  "events": "unchecked",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/replacement.rs"
+}

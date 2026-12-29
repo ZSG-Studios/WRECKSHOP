@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "id": "check-escapes-a-name-from-the-input",
+  "native": "check::tests::escapes_a_name_from_the_input",
+  "source": "tools/addons/dotnet/pack/src/tests/check/escapes_a_name_from_the_input.rs"
+}

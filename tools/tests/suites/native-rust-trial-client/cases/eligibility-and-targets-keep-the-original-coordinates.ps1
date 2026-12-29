@@ -1,0 +1,1 @@
+Select-NativeRustTest 'shared::trial::timeline::tests::eligibility_and_targets_keep_the_original_coordinates' 'game/shared/trial/cases/timeline/eligibility_and_targets_keep_the_original_coordinates.rs' 'supplemental'

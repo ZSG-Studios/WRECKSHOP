@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "name": "gameplay-contact-denial",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "exact-12-targets-ordinary-lead",
+      "file": "cases/exact-12-targets-ordinary-lead.json"
+    },
+    {
+      "id": "complete-physical-and-fresh-cue",
+      "file": "cases/complete-physical-and-fresh-cue.json"
+    },
+    {
+      "id": "hold-repeat",
+      "file": "cases/hold-repeat.json"
+    },
+    {
+      "id": "exit-early",
+      "file": "cases/exit-early.json"
+    },
+    {
+      "id": "missing-final",
+      "file": "cases/missing-final.json"
+    },
+    {
+      "id": "missing-denied-read",
+      "file": "cases/missing-denied-read.json"
+    },
+    {
+      "id": "old-begin-cue",
+      "file": "cases/old-begin-cue.json"
+    },
+    {
+      "id": "missing-recipient",
+      "file": "cases/missing-recipient.json"
+    },
+    {
+      "id": "duplicate-source",
+      "file": "cases/duplicate-source.json"
+    },
+    {
+      "id": "coercion-authority-body",
+      "file": "cases/coercion-authority-body.json"
+    },
+    {
+      "id": "coercion-authority-owner",
+      "file": "cases/coercion-authority-owner.json"
+    },
+    {
+      "id": "coercion-authority-edge",
+      "file": "cases/coercion-authority-edge.json"
+    },
+    {
+      "id": "coercion-cue-role",
+      "file": "cases/coercion-cue-role.json"
+    },
+    {
+      "id": "coercion-cue-body",
+      "file": "cases/coercion-cue-body.json"
+    },
+    {
+      "id": "coercion-cue-begin",
+      "file": "cases/coercion-cue-begin.json"
+    },
+    {
+      "id": "coercion-denied-begin",
+      "file": "cases/coercion-denied-begin.json"
+    },
+    {
+      "id": "coercion-restored-begin",
+      "file": "cases/coercion-restored-begin.json"
+    },
+    {
+      "id": "projected-witness-roundtrip",
+      "file": "cases/projected-witness-roundtrip.json"
+    },
+    {
+      "id": "duplicate-witness-field",
+      "file": "cases/duplicate-witness-field.json"
+    }
+  ]
+}

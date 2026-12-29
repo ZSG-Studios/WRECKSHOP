@@ -1,0 +1,7 @@
+{
+  "id": "w02-rotated-parent-turns-forward-to-negative-x",
+  "code": "0A-W02",
+  "profile": "world-integration",
+  "filter": "w02_rotated_parent_turns_forward_to_negative_x",
+  "source": "game/shared/world/tests/cases/world/w02_rotated_parent_turns_forward_to_negative_x.rs"
+}

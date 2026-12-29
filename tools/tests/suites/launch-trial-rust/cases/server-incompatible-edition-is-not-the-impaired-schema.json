@@ -1,0 +1,6 @@
+{
+  "id": "server-incompatible-edition-is-not-the-impaired-schema",
+  "role": "server",
+  "test": "runtime::launch::gameplay_entry::fixture::tests::incompatible_edition_is_not_the_impaired_schema",
+  "source": "game/runtime/launch/gameplay_fixture.rs"
+}

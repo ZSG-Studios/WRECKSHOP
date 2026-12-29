@@ -1,0 +1,13 @@
+{
+  "id": "coercion-denied-begin",
+  "source": "tools/tests/suites/gameplay-contact-denial/cases/coercion-denied-begin.ps1",
+  "mode": "witness",
+  "refuse": "External verdicts do not bind distinct begins",
+  "changes": [
+    {
+      "path": "Evidence.DeniedBeginRef",
+      "op": "set",
+      "value": true
+    }
+  ]
+}

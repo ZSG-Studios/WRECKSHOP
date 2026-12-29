@@ -1,0 +1,12 @@
+{
+  "id": "zero-changed-session",
+  "source": "tools/tests/suites/gameplay-trial-retained/cases/zero-changed-session.ps1",
+  "family": "retained",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "changed-session",
+  "expected": "Selected finish differs in Session",
+  "finalTick": 1057,
+  "field": "Session",
+  "change": "increment"
+}

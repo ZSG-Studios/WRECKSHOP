@@ -1,0 +1,9 @@
+{
+  "id": "missing-late-result",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/missing-late-result.ps1",
+  "phase": "closure",
+  "change": [
+    "missing-result"
+  ],
+  "expect": "unavailable after Host closure"
+}

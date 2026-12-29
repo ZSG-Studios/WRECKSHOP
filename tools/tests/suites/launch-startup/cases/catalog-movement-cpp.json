@@ -1,0 +1,6 @@
+{
+  "id": "catalog-movement-cpp",
+  "kind": "catalog",
+  "item": "movement-cpp",
+  "line": "addon movement-cpp 0.1.0 | client and server: addons/cpp/movement/shared/src"
+}

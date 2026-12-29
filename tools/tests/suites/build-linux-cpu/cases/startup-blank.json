@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "id": "startup-blank",
+  "source": "experiences/blank/tests/expected/startup.txt",
+  "experience": "blank",
+  "seconds": 60
+}

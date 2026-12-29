@@ -1,0 +1,6 @@
+{
+  "id": "incompatible-client-receipt-distinguishes-passive-from-missing-ledger",
+  "role": "incompatible-client",
+  "test": "client::play::input::receipt_tests::receipt_distinguishes_passive_from_missing_ledger",
+  "source": "game/client/play/input.rs"
+}

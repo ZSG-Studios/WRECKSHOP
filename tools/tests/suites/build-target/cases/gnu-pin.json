@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "id": "gnu-pin",
+  "family": "source",
+  "file": "pins.json",
+  "field": "target",
+  "violations": 1
+}

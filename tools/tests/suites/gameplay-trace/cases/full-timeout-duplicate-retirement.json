@@ -1,0 +1,11 @@
+{
+  "id": "full-timeout-duplicate-retirement",
+  "source": "tools/tests/suites/gameplay-trace/cases/full-timeout-duplicate-retirement.ps1",
+  "reader": "expiry",
+  "interrupted": false,
+  "change": [
+    "retirement",
+    "duplicate"
+  ],
+  "expect": "repeated or out-of-order native retirement"
+}

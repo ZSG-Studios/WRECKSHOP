@@ -1,0 +1,16 @@
+{
+  "id": "reused-clean-process",
+  "source": "tools/tests/suites/gameplay-observations/cases/reused-clean-process.ps1",
+  "domain": "observations",
+  "fixture": "observations.json",
+  "mutation": {
+    "action": "set",
+    "path": [
+      "manifest",
+      "processes",
+      "BClean"
+    ],
+    "value": "client-b"
+  },
+  "refusal": "Duplicate manifest process identity"
+}

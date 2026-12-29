@@ -1,0 +1,9 @@
+{
+  "id": "empty-mode",
+  "kind": "startup",
+  "experience": "blank",
+  "mode": "",
+  "refuse": [
+    "experience blank: empty game mode"
+  ]
+}

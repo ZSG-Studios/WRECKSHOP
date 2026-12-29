@@ -1,0 +1,6 @@
+{
+  "id": "server-unavailable-motion-retains-the-actual-original-or-retry-kind",
+  "role": "server",
+  "test": "server::authority::trial_observer::tests::unavailable_motion_retains_the_actual_original_or_retry_kind",
+  "source": "game/server/authority/cases/trial_observer_tests/unavailable_motion_retains_the_actual_original_or_retry_kind.rs"
+}

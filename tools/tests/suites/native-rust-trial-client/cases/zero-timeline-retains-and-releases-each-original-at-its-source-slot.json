@@ -1,0 +1,5 @@
+{
+  "id": "zero-timeline-retains-and-releases-each-original-at-its-source-slot",
+  "filter": "shared::trial::timeline::tests::zero_timeline_retains_and_releases_each_original_at_its_source_slot",
+  "source": "game/shared/trial/cases/timeline/zero_timeline_retains_and_releases_each_original_at_its_source_slot.rs"
+}

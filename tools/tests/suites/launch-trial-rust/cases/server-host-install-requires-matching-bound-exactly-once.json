@@ -1,0 +1,6 @@
+{
+  "id": "server-host-install-requires-matching-bound-exactly-once",
+  "role": "server",
+  "test": "shared::trial::application::host_install_requires_matching_bound_exactly_once",
+  "source": "game/shared/trial/cases/application/host_install_requires_matching_bound_exactly_once.rs"
+}

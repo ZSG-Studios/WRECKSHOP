@@ -1,0 +1,8 @@
+{
+  "id": "rejoin-preserves-player-and-retires-old-input-epoch",
+  "filter": "server::authority::tests::rejoin_preserves_player_and_retires_old_input_epoch",
+  "source": "game/server/authority/tests.rs",
+  "group": "applied-input",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

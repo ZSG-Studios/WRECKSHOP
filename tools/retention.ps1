@@ -23,7 +23,6 @@ function Invoke-RunRetention {
     $removedRuns = 0
     $removedFolders = 0
     $skipped = 0
-    $claimsRemoved = 0
     $comparison = [StringComparison]::OrdinalIgnoreCase
     $runPattern = '^(?:\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}(?:_\d{2,})?|\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.\d{3}Z-[0-9a-f]{8})(?:-(?=[a-z0-9-]{1,40}$)[a-z0-9]+(?:-[a-z0-9]+)*)?$'
 
@@ -109,17 +108,11 @@ function Invoke-RunRetention {
         $allowed = @($inventory.Subjects | Where-Object State -eq 'current' | ForEach-Object Id) +
             @($inventory.Packages | Where-Object State -eq 'current' | ForEach-Object Path)
 
-        # A name older than a day cannot be issued again, so its claim has done its work.
+        # Rollback claims record only a name. Neither age nor one subject's receipt
+        # proves that every consumer has finished. Leave claim retirement to its owner.
         $claims = Join-Path $dataPath 'tmp/run-claims'
         if (Test-Path -LiteralPath $claims) {
             if (!(Assert-RetentionPath $claims).PSIsContainer) { throw 'Invalid claim directory.' }
-            $cutoff = [DateTime]::UtcNow.AddDays(-1)
-            foreach ($claim in Get-ChildItem -LiteralPath $claims -File -Force -ErrorAction Stop) {
-                if ($claim.Name -cnotmatch $runPattern -or $claim.LastWriteTimeUtc -ge $cutoff -or
-                    ($claim.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
-                [IO.File]::Delete($claim.FullName)
-                $claimsRemoved++
-            }
         }
 
         foreach ($subject in ($Subjects | Select-Object -Unique)) {
@@ -218,6 +211,6 @@ function Invoke-RunRetention {
             [object[]]($ms + $checked)))
     }
     [pscustomobject]@{
-        RemovedRuns = $removedRuns; RemovedFolders = $removedFolders; Skipped = $skipped; ClaimsRemoved = $claimsRemoved
+        RemovedRuns = $removedRuns; RemovedFolders = $removedFolders; Skipped = $skipped; ClaimsRemoved = 0
     }
 }

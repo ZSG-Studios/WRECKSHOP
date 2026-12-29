@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "compile-changed-wrapper",
+  "family": "tools",
+  "action": "shim",
+  "commands": [
+    [
+      "build"
+    ]
+  ],
+  "expected": [
+    "changed zig-cc.exe"
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "id": "peer-projection-wrapped-local-entity",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/peer-projection-wrapped-local-entity.ps1",
+  "phase": "early",
+  "mode": "peer",
+  "refuse": "Invalid original Connected localEntity",
+  "changes": [
+    {
+      "path": "Clients.A.PeerRows.1.localEntity",
+      "op": "wrap"
+    }
+  ]
+}

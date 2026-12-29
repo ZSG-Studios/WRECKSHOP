@@ -1,0 +1,10 @@
+{
+  "id": "readback-before-complete-authority-row",
+  "source": "tools/tests/suites/gameplay-replacement/cases/readback-before-complete-authority-row.ps1",
+  "change": [
+    "partial"
+  ],
+  "expect": "presentation",
+  "events": "unchecked",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/replacement.rs"
+}

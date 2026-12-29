@@ -1,0 +1,9 @@
+{
+  "id": "missing-native-settings",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/missing-native-settings.ps1",
+  "phase": "settings",
+  "change": [
+    "missing-native"
+  ],
+  "expect": "Missing or duplicate"
+}

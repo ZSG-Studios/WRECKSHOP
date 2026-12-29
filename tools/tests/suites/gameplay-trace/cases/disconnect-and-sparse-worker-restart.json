@@ -1,0 +1,8 @@
+{
+  "id": "disconnect-and-sparse-worker-restart",
+  "source": "tools/tests/suites/gameplay-trace/cases/disconnect-and-sparse-worker-restart.ps1",
+  "reader": "worker",
+  "interrupted": false,
+  "change": [],
+  "expect": "pass"
+}

@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "name": "native-guests",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "rust-shared-abi-v2",
+      "file": "cases/rust-shared-abi-v2.json"
+    },
+    {
+      "id": "c-shared-abi-v2",
+      "file": "cases/c-shared-abi-v2.json"
+    },
+    {
+      "id": "cpp-shared-abi-v2",
+      "file": "cases/cpp-shared-abi-v2.json"
+    },
+    {
+      "id": "zig-shared-abi-v2",
+      "file": "cases/zig-shared-abi-v2.json"
+    },
+    {
+      "id": "odin-shared-abi-v2",
+      "file": "cases/odin-shared-abi-v2.json"
+    },
+    {
+      "id": "c3-shared-abi-v2",
+      "file": "cases/c3-shared-abi-v2.json"
+    },
+    {
+      "id": "assemblyscript-shared-abi-v2",
+      "file": "cases/assemblyscript-shared-abi-v2.json"
+    },
+    {
+      "id": "csharp-shared-abi-v2",
+      "file": "cases/csharp-shared-abi-v2.json"
+    },
+    {
+      "id": "luau-shared-abi-v2",
+      "file": "cases/luau-shared-abi-v2.json"
+    }
+  ]
+}

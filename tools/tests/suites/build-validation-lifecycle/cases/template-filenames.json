@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "id": "template-filenames",
+  "expect": "accepted pinned Visual Studio template leaves only in their Xmake package",
+  "accept": [
+    "build/owned/generated.bin",
+    "cache/a+b@1.0",
+    "tools/{xmake}/xmake/scripts/vsxmake/vsproj/templates/csproj/#target#.csproj",
+    "tools/{xmake}/xmake/scripts/vsxmake/vsproj/templates/sln/ProjConfig(target,mode,arch)",
+    "tools/{xmake}/xmake/scripts/vsxmake/vsproj/templates/vcxproj/File.cu(filecu)",
+    "tools/{xmake}/xmake/scripts/vsxmake/vsproj/templates/vcxproj.filters/#target#.vcxproj.filters"
+  ],
+  "reject": [
+    "cache/#target#.csproj",
+    "build/file(x)",
+    "tools/other/file(x)",
+    "tools/{xmake}/xmake/scripts/vsxmake/vsproj/templates/csproj/#target#.vcxproj",
+    "tools/{xmake}/xmake/scripts/vsxmake/vsproj/templates/sln/File(x)/child",
+    "tools/{xmake}/xmake/scripts/vsxmake/vsproj/templates/unknown/File(x)",
+    "tools/{xmake}/xmake/scripts/vsxmake/vsproj/templates/sln/File(x):data",
+    "tools/{xmake}/xmake/scripts/vsxmake/vsproj/templates/sln/File(x).",
+    "tools/{xmake}/xmake/scripts/vsxmake/vsproj/templates/csproj/Project(a,,b)",
+    "tools/{xmake}/xmake/scripts/vsxmake/vsproj/templates/sln/File()",
+    "tools/{xmake}/xmake/scripts/vsxmake/vsproj/templates/sln/../File(x)",
+    "tools/{xmake}/xmake/scripts/vsxmake/vsproj/templates/sln/File*(x)",
+    "tools/{xmake}/xmake/scripts/vsxmake/vsproj/templates/sln/File(x)\\child",
+    "tools/xmake/0.0.0/xmake/scripts/vsxmake/vsproj/templates/csproj/#target#.csproj"
+  ]
+}

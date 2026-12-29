@@ -1,0 +1,10 @@
+{
+  "id": "absent-pressure-gap",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "absent-pressure-gap",
+  "label": "PASS pressure with absent gap",
+  "refusal": "no reconciled affected gap",
+  "fixture": "gap",
+  "intervalNs": 1000000000,
+  "tick": 67
+}

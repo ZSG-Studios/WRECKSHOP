@@ -1,0 +1,18 @@
+{
+  "id": "wrong-worker-tick",
+  "source": "tools/tests/suites/gameplay-observations/cases/wrong-worker-tick.ps1",
+  "domain": "observations",
+  "fixture": "observations.json",
+  "mutation": {
+    "action": "set",
+    "path": [
+      "workers",
+      2,
+      "rows",
+      1,
+      "requestTick"
+    ],
+    "value": 8
+  },
+  "refusal": "Missing or mismatched worker correlation"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "unrelated-order-source-refused",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/unrelated-order-source-refused.ps1",
+  "mode": "numeric",
+  "refuse": "First-offer causal source differs.",
+  "changes": [
+    {
+      "path": "Evidence.CausalOrder.SourceRef",
+      "op": "set",
+      "value": "unrelated-order-source"
+    }
+  ]
+}

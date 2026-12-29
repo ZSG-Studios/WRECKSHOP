@@ -1,0 +1,5 @@
+{
+  "id": "headless-host-catches-up-without-losing-ticks-and-closes-once",
+  "filter": "server::sessions::stop::tests::headless_host_catches_up_without_losing_ticks_and_closes_once",
+  "source": "game/server/sessions/cases/stop/headless_host_catches_up_without_losing_ticks_and_closes_once.rs"
+}

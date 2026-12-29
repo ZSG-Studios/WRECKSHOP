@@ -1,0 +1,14 @@
+{
+  "id": "stale-movement-revision",
+  "source": "tools/tests/suites/gameplay-compare/cases/stale-movement-revision.ps1",
+  "change": [
+    "set",
+    "a-entry",
+    "all",
+    "revision",
+    9
+  ],
+  "expect": "a-entry changed position without revising the body",
+  "authority": 25,
+  "recipients": 44
+}

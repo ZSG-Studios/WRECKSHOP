@@ -6,27 +6,40 @@ package IDs, their build profiles and the [C# SDK source](../sdk/languages/cshar
 The [WESL guide](../sdk/shaders/README.md) covers package placement and
 planned rendering support.
 
-Use a full Git clone on Windows x64 with PowerShell 7.2 or later and `git` on `PATH`. Without it, setup and builds stop with `Git is not on Path. Install Git for Windows.` Setup uses the `curl.exe` and `tar.exe` that ship with Windows. Start online for the first setup and worker check. [The launcher](../tools/xmake.ps1) uses the pinned tool catalog and requires no sibling checkout or `old/` archive. Place Xmake options before the command.
+Use the [workspace setup](skills/tooling.md#bootstrap-and-transition) from
+the checkout root. Windows x64 is the first verification target. Stage
+the pinned archives and locked Cargo inputs before offline work. Include
+the selected guest SDKs and runtimes. For hosts without a built-in SDK
+archive supply independent `GuestToolRecords` as described in the
+[build guide](../tools/pipeline/domains/build/README.md#bootstrap).
+Keep the tools local to this checkout and independent of `old/`.
 
-```powershell
-.\tools\xmake.ps1 setup
-.\tools\xmake.ps1 doctor
-.\tools\xmake.ps1 list
-.\tools\xmake.ps1 check-addon movement-csharp
-.\tools\xmake.ps1 --label=physics-fix --keep=5 check-addon movement-rust
-.\tools\xmake.ps1 --language=c3 check
-.\tools\xmake.ps1 --language=rust,cpp,csharp,luau check
-.\tools\xmake.ps1 check
+```text
+xmake ws --offline setup
+xmake ws --offline doctor
+xmake ws list
+xmake ws --offline check-addon movement-csharp
+xmake ws --offline --label=physics-fix --keep=5 check-addon movement-rust
+xmake ws --offline --language=c3 check
+xmake ws --offline --language=rust,cpp,csharp,luau check
+xmake ws --offline check
 ```
 
-`addons` builds the selected examples. `check` also builds the Wasmtime worker and runs the movement test. Both accept the display names or IDs from [the catalog](../tools/addons/catalog.psd1). The alias `cs` also works. Omitting `--language` selects all nine. `--rebuild` forces the selected shared runtimes to recompile. After a successful online setup and check, use `--offline` to repeat the check with cached inputs. The separate [cache-only bootstrap proof](plan/audit.md#build-readiness) starts without installed tools or prior build output.
+`addons` builds the selected examples. `check` also builds the Wasmtime worker and runs the movement test. Both accept the display names or IDs from [the catalog](../tools/pipeline/domains/build/catalog.json). The alias `cs` also works. Omitting `--language` selects all nine. `--rebuild` forces the selected shared runtimes to recompile. For authorized downloads follow the [setup options](skills/tooling.md#choose-the-smallest-relevant-command). The separate [cache-only bootstrap proof](plan/audit.md#build-readiness) starts without installed tools or prior build output.
 
 ## Independent packages
 
-Run `check-addon movement-<id>` with the exact language ID from `list`.
-For example, `./tools/xmake.ps1 --offline check-addon movement-cpp` builds just
-the C++ example and checks it with the worker using cached inputs. Run the
-launcher from another directory by giving its path.
+With prepared dependencies, select the [registered Rust guest](../tools/tests/suites/native-guests/cases/rust-shared-abi-v2.json)
+using `xmake ws --offline test-case native-guests/rust-shared-abi-v2`.
+Use `xmake ws --offline test-suite native-guests` for all nine. Inspect
+the per-case worker log, payload identity and all 51 expected cases.
+Each of the 35 refusals requires a separate successful recovery exchange.
+Use `check-addon movement-<id>` for the separate package command with
+the exact language ID from `list`.
+For example, `xmake ws --offline check-addon movement-cpp` selects just
+the C++ example and checks it with the worker using cached inputs. Keep
+the exact project directory and package ID when invoking a compatibility
+adapter.
 
 Each package has an `addon.toml` and a `tests/validation.toml`. The launcher
 checks the fixed fixture declarations against the package ID, language, realm profiles, version
@@ -62,18 +75,24 @@ in the worker. They do not verify live gameplay or shader execution.
 
 ## Files and builds
 
-- [Rust pins](../tools/windows/rust.psd1) and [package pins](../tools/windows/packages.psd1) track archive URLs and hashes in Git. Setup verifies cached or downloaded archives before extraction. Official portable compiler distributions live in `.data/tools/`. The Windows Cargo shims compile from [Rust source](../tools/windows/zig.rs).
-- The [runtime builders](../tools/addons) compile the Luau VM from pinned upstream sources. The .NET builder compiles the adapter and links Microsoft's Mono WASI libraries with the managed framework. Its [Rust packer](../tools/addons/dotnet/pack) adds the framework to the module, writes the C# bundle and checks both against the source files. WRECKSHOP's [runtime adapters](../sdk/runtimes) and [movement examples](../addons) are adapted from EGP-Wasm.
+- [Windows Rust pins](../tools/pipeline/backends/windows/rust.json) and [package pins](../tools/pipeline/backends/windows/packages.json) track archive URLs and hashes in Git. Setup verifies cached or downloaded archives before extraction. Official portable compiler distributions live in `.data/tools/`. The Windows Cargo shims compile from [Rust source](../tools/windows/zig.rs).
+- The [runtime builders](../tools/pipeline/domains/backlog/) compile the Luau VM from pinned upstream sources. The .NET builder compiles the adapter and links Microsoft's Mono WASI libraries with the managed framework. Its [Rust packer](../tools/addons/dotnet/pack) adds the framework to the module, writes the C# bundle and checks both against the source files. WRECKSHOP's [runtime adapters](../sdk/runtimes) and [movement examples](../addons) are adapted from EGP-Wasm.
 - `.data/cache/downloads/` holds archives. Cargo and Zig use their own directories under `.data/cache/`. Intermediate addon builds go to `.data/build/addons/<language>/movement/`.
 - `.data/exports/addons/<language>/movement/` contains the finished module or payload. Shared runtime modules live in `.data/exports/addons/runtimes/`.
 
 ## Current launcher outputs
 
-The [run history policy](organization.md#run-history) uses one timestamped run name for the
-whole command. For example, after `check-addon movement-rust`, find the
-individual files under `.data/logs/addons/rust/movement/<run>/`. Open
-`build.log` for compilation, `validation.log` for package metadata and
-`test.log` for the worker result.
+The [registered coordinator](../tools/pipeline/domains/backlog/guests.lua)
+writes to the [master's selection directory](testing.md#outputs-and-admission).
+Use `<case-id>/result.json` and `native-logs/worker-<language>/stdout.log`.
+The separate package command must preserve the following original layout.
+
+The [run history policy](organization.md#run-history) uses one timestamped
+run name for the whole command. For example, after `check-addon movement-rust`,
+look under `.data/logs/addons/rust/movement/<run>/` for `test.log` and
+`worker.stderr`. Follow the [package producer](../tools/pipeline/domains/build/guests.lua)
+and its receipt for the build and metadata evidence. The original Windows
+builder used `build.log` and `validation.log` for those steps.
 
 | Subject | Relative folder under each output root |
 | --- | --- |
@@ -93,7 +112,7 @@ a finished export because later builds may replace it.
 
 The [ABI v2 header](../sdk/abi/abi.h) defines 48-byte little-endian requests and replies. `wreck_buffer()` returns a nonzero offset to 64 private bytes. `wreck_exchange(48)` returns 48 after writing a reply in place, or zero on rejection. The worker sends each guest 16 valid requests and 35 invalid ones, with a valid exchange after every refusal, and checks every reply field. The C# check also verifies the managed tick counter, GC proof and feature mask.
 
-Run `.\tools\xmake.ps1 abi` to build every guest, run these cases in each one and run the worker's own tests. It fails and names any case that is missing, extra, repeated or out of order, and any guest that did not run. The case IDs are in `worker-abi` in [expected.psd1](../tools/tests/expected.psd1).
+The full `xmake ws --offline test-suite native-abi` route must build every guest, run these cases in each one and run the worker's own tests. Require it to name any missing, extra, repeated or out-of-order case and every guest that did not run. Match `worker-abi` in [the expected inventory](../tools/tests/expected.json). A focused ABI replay requires the original closed receipt and covers only the selected evidence.
 
 **C# bundle.** The [adapter](../sdk/runtimes/dotnet/reactor.c) accepts one
 `WRKD` version 1 payload of at most 4 MiB with 1 to 32 managed images. Each

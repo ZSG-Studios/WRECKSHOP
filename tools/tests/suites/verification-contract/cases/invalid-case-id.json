@@ -1,0 +1,6 @@
+{
+  "id": "invalid-case-id",
+  "check": "manifest",
+  "field": "first.id",
+  "value": "First"
+}

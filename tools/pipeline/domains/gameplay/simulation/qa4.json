@@ -1,0 +1,217 @@
+{
+  "name": "wreckshop-test-simulator",
+  "version": "0.1.0",
+  "schemaVersion": 1,
+  "baseline": {
+    "inputs": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "tickRateHz": 60,
+    "config": {
+      "seed": 1,
+      "latencyTicks": 0,
+      "jitterTicks": 0,
+      "reorderDelayTicks": 0,
+      "lossPer10000": 0,
+      "duplicatePer10000": 0,
+      "reorderPer10000": 0
+    },
+    "decisions": [
+      {
+        "eventId": 0,
+        "sourceTick": 0,
+        "dropped": false,
+        "jitterTicks": 0,
+        "duplicateSelected": false,
+        "reorderSelected": false,
+        "reorderDelayTicks": 0,
+        "deliveryTick": 0
+      },
+      {
+        "eventId": 1,
+        "sourceTick": 1,
+        "dropped": false,
+        "jitterTicks": 0,
+        "duplicateSelected": false,
+        "reorderSelected": false,
+        "reorderDelayTicks": 0,
+        "deliveryTick": 1
+      },
+      {
+        "eventId": 2,
+        "sourceTick": 2,
+        "dropped": false,
+        "jitterTicks": 0,
+        "duplicateSelected": false,
+        "reorderSelected": false,
+        "reorderDelayTicks": 0,
+        "deliveryTick": 2
+      },
+      {
+        "eventId": 3,
+        "sourceTick": 3,
+        "dropped": false,
+        "jitterTicks": 0,
+        "duplicateSelected": false,
+        "reorderSelected": false,
+        "reorderDelayTicks": 0,
+        "deliveryTick": 3
+      },
+      {
+        "eventId": 4,
+        "sourceTick": 4,
+        "dropped": false,
+        "jitterTicks": 0,
+        "duplicateSelected": false,
+        "reorderSelected": false,
+        "reorderDelayTicks": 0,
+        "deliveryTick": 4
+      }
+    ],
+    "deliveries": [
+      {
+        "deliveryTick": 0,
+        "eventId": 0,
+        "sourceTick": 0,
+        "copy": 0
+      },
+      {
+        "deliveryTick": 1,
+        "eventId": 1,
+        "sourceTick": 1,
+        "copy": 0
+      },
+      {
+        "deliveryTick": 2,
+        "eventId": 2,
+        "sourceTick": 2,
+        "copy": 0
+      },
+      {
+        "deliveryTick": 3,
+        "eventId": 3,
+        "sourceTick": 3,
+        "copy": 0
+      },
+      {
+        "deliveryTick": 4,
+        "eventId": 4,
+        "sourceTick": 4,
+        "copy": 0
+      }
+    ]
+  },
+  "seeded": {
+    "inputs": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "tickRateHz": 60,
+    "config": {
+      "seed": 1,
+      "latencyTicks": 2,
+      "jitterTicks": 2,
+      "reorderDelayTicks": 5,
+      "lossPer10000": 6800,
+      "duplicatePer10000": 5000,
+      "reorderPer10000": 3000
+    },
+    "decisions": [
+      {
+        "eventId": 0,
+        "sourceTick": 0,
+        "dropped": false,
+        "jitterTicks": 0,
+        "duplicateSelected": true,
+        "reorderSelected": true,
+        "reorderDelayTicks": 5,
+        "deliveryTick": 7
+      },
+      {
+        "eventId": 1,
+        "sourceTick": 1,
+        "dropped": false,
+        "jitterTicks": 2,
+        "duplicateSelected": true,
+        "reorderSelected": false,
+        "reorderDelayTicks": 0,
+        "deliveryTick": 5
+      },
+      {
+        "eventId": 2,
+        "sourceTick": 2,
+        "dropped": true,
+        "jitterTicks": 2,
+        "duplicateSelected": true,
+        "reorderSelected": false,
+        "reorderDelayTicks": 0,
+        "deliveryTick": null
+      },
+      {
+        "eventId": 3,
+        "sourceTick": 3,
+        "dropped": false,
+        "jitterTicks": 0,
+        "duplicateSelected": false,
+        "reorderSelected": false,
+        "reorderDelayTicks": 0,
+        "deliveryTick": 5
+      },
+      {
+        "eventId": 4,
+        "sourceTick": 4,
+        "dropped": false,
+        "jitterTicks": 2,
+        "duplicateSelected": false,
+        "reorderSelected": true,
+        "reorderDelayTicks": 5,
+        "deliveryTick": 13
+      }
+    ],
+    "deliveries": [
+      {
+        "deliveryTick": 5,
+        "eventId": 1,
+        "sourceTick": 1,
+        "copy": 0
+      },
+      {
+        "deliveryTick": 5,
+        "eventId": 3,
+        "sourceTick": 3,
+        "copy": 0
+      },
+      {
+        "deliveryTick": 6,
+        "eventId": 1,
+        "sourceTick": 1,
+        "copy": 1
+      },
+      {
+        "deliveryTick": 7,
+        "eventId": 0,
+        "sourceTick": 0,
+        "copy": 0
+      },
+      {
+        "deliveryTick": 8,
+        "eventId": 0,
+        "sourceTick": 0,
+        "copy": 1
+      },
+      {
+        "deliveryTick": 13,
+        "eventId": 4,
+        "sourceTick": 4,
+        "copy": 0
+      }
+    ]
+  }
+}

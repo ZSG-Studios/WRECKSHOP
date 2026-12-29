@@ -1,0 +1,14 @@
+{
+  "id": "absent-addon",
+  "kind": "startup",
+  "experience": "blank",
+  "addon": "absent-rust",
+  "profiles": [
+    "manifest",
+    "client",
+    "server"
+  ],
+  "refuse": [
+    "experience blank: missing addon absent-rust"
+  ]
+}

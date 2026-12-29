@@ -1,0 +1,11 @@
+{
+  "id": "impaired-route",
+  "mode": "GameplayImpaired",
+  "run": "2026-12-29_00-00-00_02-gameplay-impaired",
+  "expect": {
+    "mode": "GameplayImpaired",
+    "feature": "gameplay-trial",
+    "projectSchema": 3,
+    "finalOffset": 57
+  }
+}

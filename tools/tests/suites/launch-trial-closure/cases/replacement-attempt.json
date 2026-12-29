@@ -1,0 +1,7 @@
+{
+  "id": "replacement-attempt",
+  "kind": "baseline",
+  "mode": "GameplayImpaired",
+  "change": "attempt-two-B",
+  "refuse": "registration differs for B"
+}

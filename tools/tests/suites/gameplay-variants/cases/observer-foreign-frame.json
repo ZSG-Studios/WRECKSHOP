@@ -1,0 +1,12 @@
+{
+  "id": "observer-foreign-frame",
+  "source": "tools/tests/suites/gameplay-variants/cases/observer-foreign-frame.ps1",
+  "phase": "observer",
+  "proof": "concurrent-same-player",
+  "change": [
+    "Frame",
+    43
+  ],
+  "expect": "Rejoin frame binding differs",
+  "registry": "7082a572c685b94f592a929fb10654299ca419eda880b3ed4041149973c492b8"
+}

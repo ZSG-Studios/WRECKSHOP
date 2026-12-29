@@ -1,0 +1,11 @@
+{
+  "id": "startup-selection-differs-from-reviewed-scenario",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/startup-selection-differs-from-reviewed-scenario.ps1",
+  "phase": "closure",
+  "change": [
+    "set",
+    "scenario",
+    "EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE"
+  ],
+  "expect": "reviewed ordinary Full startup handoff"
+}

@@ -22,7 +22,7 @@ function Invoke-LiveH11OriginalCollection($Context,$Scenario,$Pins) {
  $plan=@{SchemaVersion=1;Mode='H11';ScenarioSha256=$Pins.ScenarioSha256;AnchorTick=$anchor;
    OpenSeconds=30;AlignedTick=1800;StockParticipant='A:1';ScriptSha256=$input.ScriptSha256;
    BaselineBeforeTick=$before;FinalAuthorityTick=$final;SetupReviewRef=$d.Selection.SetupReviewRef;
-   Steps=@(@{Action='Start';Role='Host';Attempt=1},@{Action='Start';Role='A';Attempt=1;ScriptSha256=$input.ScriptSha256},
+   Steps=@(@{Action='Start';Role='Host';Attempt=1},@{Action='Start';Role='A';Attempt=1;Script=$input.Script;ScriptSha256=$input.ScriptSha256},
      @{Action='Wait';Signal='h11-original-a-baseline'},@{Action='Wait';Signal='h11-original-stock-recovery-tail'},
      @{Action='Stop';Role='A';Mode='Clean'},@{Action='Stop';Role='Host';Mode='Clean'})}
  $planDigest=Write-LiveMaterializedPlan $plan $Context.paths.validation

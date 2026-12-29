@@ -1,0 +1,111 @@
+{
+  "schema": 1,
+  "name": "gameplay-trial-retained",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "zero-matching-retained-finish",
+      "file": "cases/zero-matching-retained-finish.json"
+    },
+    {
+      "id": "zero-changed-kind",
+      "file": "cases/zero-changed-kind.json"
+    },
+    {
+      "id": "zero-changed-run",
+      "file": "cases/zero-changed-run.json"
+    },
+    {
+      "id": "zero-changed-session",
+      "file": "cases/zero-changed-session.json"
+    },
+    {
+      "id": "zero-changed-host-process",
+      "file": "cases/zero-changed-host-process.json"
+    },
+    {
+      "id": "zero-changed-mode",
+      "file": "cases/zero-changed-mode.json"
+    },
+    {
+      "id": "zero-changed-leg",
+      "file": "cases/zero-changed-leg.json"
+    },
+    {
+      "id": "zero-changed-tick",
+      "file": "cases/zero-changed-tick.json"
+    },
+    {
+      "id": "zero-changed-final-tick",
+      "file": "cases/zero-changed-final-tick.json"
+    },
+    {
+      "id": "zero-changed-source-sequence",
+      "file": "cases/zero-changed-source-sequence.json"
+    },
+    {
+      "id": "zero-changed-lane-commit-sequence",
+      "file": "cases/zero-changed-lane-commit-sequence.json"
+    },
+    {
+      "id": "zero-changed-result",
+      "file": "cases/zero-changed-result.json"
+    },
+    {
+      "id": "zero-missing-retained-finish",
+      "file": "cases/zero-missing-retained-finish.json"
+    },
+    {
+      "id": "impaired-matching-retained-finish",
+      "file": "cases/impaired-matching-retained-finish.json"
+    },
+    {
+      "id": "impaired-changed-kind",
+      "file": "cases/impaired-changed-kind.json"
+    },
+    {
+      "id": "impaired-changed-run",
+      "file": "cases/impaired-changed-run.json"
+    },
+    {
+      "id": "impaired-changed-session",
+      "file": "cases/impaired-changed-session.json"
+    },
+    {
+      "id": "impaired-changed-host-process",
+      "file": "cases/impaired-changed-host-process.json"
+    },
+    {
+      "id": "impaired-changed-mode",
+      "file": "cases/impaired-changed-mode.json"
+    },
+    {
+      "id": "impaired-changed-leg",
+      "file": "cases/impaired-changed-leg.json"
+    },
+    {
+      "id": "impaired-changed-tick",
+      "file": "cases/impaired-changed-tick.json"
+    },
+    {
+      "id": "impaired-changed-final-tick",
+      "file": "cases/impaired-changed-final-tick.json"
+    },
+    {
+      "id": "impaired-changed-source-sequence",
+      "file": "cases/impaired-changed-source-sequence.json"
+    },
+    {
+      "id": "impaired-changed-lane-commit-sequence",
+      "file": "cases/impaired-changed-lane-commit-sequence.json"
+    },
+    {
+      "id": "impaired-changed-result",
+      "file": "cases/impaired-changed-result.json"
+    },
+    {
+      "id": "impaired-missing-retained-finish",
+      "file": "cases/impaired-missing-retained-finish.json"
+    }
+  ]
+}

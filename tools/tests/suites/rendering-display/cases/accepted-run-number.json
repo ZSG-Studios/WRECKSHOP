@@ -1,0 +1,9 @@
+{
+  "id": "accepted-run-number",
+  "source": "tools/pipeline/domains/rendering/native/src/display.rs",
+  "selector": "accepted-run-number",
+  "label": "PASS: numeric accepted run",
+  "pointer": "/event/accepted/run",
+  "replacement": 9,
+  "refusal": "missing or foreign"
+}

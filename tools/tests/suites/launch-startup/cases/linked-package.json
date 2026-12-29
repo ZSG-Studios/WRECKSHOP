@@ -1,0 +1,9 @@
+{
+  "id": "linked-package",
+  "kind": "startup",
+  "experience": "blank",
+  "link": true,
+  "refuse": [
+    "experiences/blank is a link"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "id": "native-settings-for-a",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/native-settings-for-a.ps1",
+  "phase": "settings",
+  "change": [
+    "set",
+    "journal.Rows.1.viewer",
+    71
+  ],
+  "expect": "independently reviewed verdict"
+}

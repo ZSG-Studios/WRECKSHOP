@@ -1,0 +1,5 @@
+{
+  "id": "full-ledger-preserves-retry-without-reusing-the-first-pair",
+  "filter": "shared::trial::tests::full_ledger_preserves_retry_without_reusing_the_first_pair",
+  "source": "game/shared/trial/cases/tests/full_ledger_preserves_retry_without_reusing_the_first_pair.rs"
+}

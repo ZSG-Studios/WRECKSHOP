@@ -1,0 +1,1 @@
+Select-NativeRustTest 'live::trace::tests::worker_trace_writes_each_exact_row_in_one_call' 'game/runtime/addon-worker/src/live/cases/trace/worker_trace_writes_each_exact_row_in_one_call.rs' 'wreckshop_worker'

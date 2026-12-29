@@ -1,0 +1,9 @@
+{
+  "id": "refuse-missing-selected-host-finish",
+  "source": "tools/tests/suites/gameplay-trial-sources/cases/refuse-missing-selected-host-finish.ps1",
+  "family": "sources",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "refuse-missing-selected-host-finish",
+  "expected": "zero unavailable: Missing selected Host finish"
+}

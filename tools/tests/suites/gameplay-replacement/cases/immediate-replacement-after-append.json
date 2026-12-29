@@ -1,0 +1,10 @@
+{
+  "id": "immediate-replacement-after-append",
+  "source": "tools/tests/suites/gameplay-replacement/cases/immediate-replacement-after-append.ps1",
+  "change": [
+    "append"
+  ],
+  "expect": "pass",
+  "events": "unchecked",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/replacement.rs"
+}

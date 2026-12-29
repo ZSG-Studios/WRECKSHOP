@@ -1,0 +1,9 @@
+{
+  "id": "crash-exit-before-replacement",
+  "source": "tools/tests/suites/gameplay-variants/cases/crash-exit-before-replacement.ps1",
+  "phase": "observer",
+  "proof": "crash-rejoin-inside-timeout",
+  "change": [],
+  "expect": "pass",
+  "registry": "7082a572c685b94f592a929fb10654299ca419eda880b3ed4041149973c492b8"
+}

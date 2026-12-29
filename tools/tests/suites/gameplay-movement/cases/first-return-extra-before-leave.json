@@ -1,0 +1,10 @@
+{
+  "id": "first-return-extra-before-leave",
+  "source": "tools/tests/suites/gameplay-movement/cases/first-return-extra-before-leave.ps1",
+  "mode": "Full",
+  "change": [
+    "extra",
+    1858
+  ],
+  "expect": "First return lacks the local leave"
+}

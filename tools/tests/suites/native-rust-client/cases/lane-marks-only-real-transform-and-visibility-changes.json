@@ -1,0 +1,5 @@
+{
+  "id": "lane-marks-only-real-transform-and-visibility-changes",
+  "filter": "client::rendering::lane::tests::lane_marks_only_real_transform_and_visibility_changes",
+  "source": "game/client/rendering/cases/lane/lane_marks_only_real_transform_and_visibility_changes.rs"
+}

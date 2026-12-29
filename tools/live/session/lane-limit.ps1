@@ -90,8 +90,18 @@ function Assert-LiveLaneLimitStopWindow($Context, $Plan) {
 }
 
 function Assert-LiveLaneLimitCommit($Row, $Expected) {
-    if (($Row.requestId -isnot [long] -and $Row.requestId -isnot [int]) -or $Row.requestId -le 0 -or $Row.snapshotStatus -cne 'observed' -or
-        !$Row.snapshot -or ($Row.beforeXMm -isnot [long] -and $Row.beforeXMm -isnot [int]) -or
+    $direction = switch -CaseSensitive ($Expected.Action) {
+        'left'  { -1 }
+        'right' { 1 }
+        default { throw 'Lane limit checkpoint lacks a movement direction' }
+    }
+    if (($Row.committedDirection -isnot [long] -and $Row.committedDirection -isnot [int]) -or
+        $Row.committedDirection -ne $direction -or
+        ($Row.requestId -isnot [long] -and $Row.requestId -isnot [int]) -or $Row.requestId -le 0 -or $Row.snapshotStatus -cne 'observed' -or
+        !$Row.snapshot -or $Row.snapshot.positionMm -isnot [array] -or $Row.snapshot.positionMm.Count -ne 3 -or
+        ($Row.snapshot.positionMm[0] -isnot [long] -and $Row.snapshot.positionMm[0] -isnot [int]) -or
+        $Row.snapshot.positionMm[0] -ne $Expected.After -or
+        ($Row.beforeXMm -isnot [long] -and $Row.beforeXMm -isnot [int]) -or
         ($Row.afterXMm -isnot [long] -and $Row.afterXMm -isnot [int]) -or
         $Row.beforeXMm -ne $Expected.Before -or $Row.afterXMm -ne $Expected.After -or
         ($Expected.Before -eq $Expected.After -and ($Row.began -isnot [bool] -or $Row.began))) {

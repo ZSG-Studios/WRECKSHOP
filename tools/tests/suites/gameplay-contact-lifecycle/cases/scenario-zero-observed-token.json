@@ -1,0 +1,13 @@
+{
+  "id": "scenario-zero-observed-token",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-zero-observed-token.ps1",
+  "mode": "scenario",
+  "refuse": "original instance token",
+  "changes": [
+    {
+      "path": "Closure.SharedScope.WindowsInstance",
+      "op": "set",
+      "value": "u64:0"
+    }
+  ]
+}

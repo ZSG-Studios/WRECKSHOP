@@ -1,0 +1,5 @@
+{
+  "id": "borrowed-callback-cannot-close-an-unobserved-append",
+  "filter": "shared::trial::tests::borrowed_callback_cannot_close_an_unobserved_append",
+  "source": "game/shared/trial/cases/tests/borrowed_callback_cannot_close_an_unobserved_append.rs"
+}

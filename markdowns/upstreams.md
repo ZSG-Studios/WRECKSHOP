@@ -2,26 +2,28 @@
 
 Bevy, Rapier, Lightyear, Bevy Replicon, Bevy Steamworks and Wasmtime are squashed Git subtrees. The imported files and local patches are ordinary commits in WRECKSHOP. Each import records its exact upstream SHA in a `git-subtree-split` trailer.
 
-Wasmtime now lives at `engine/wasmtime`. Until that path has a subtree record, `tools/upstream.ps1` reads the pin from the original `libraries/wasmtime` history. Git's `subtree merge --squash` looks up the current prefix independently.
+Wasmtime now lives at `engine/wasmtime`. Until that path has a subtree record, the [upstream reader](../tools/pipeline/domains/build/upstream.lua) reads the pin from the original import history. Git's `subtree merge --squash` looks up the current prefix independently.
 
 ## Review updates
 
-Use `.\tools\xmake.ps1 upstream` to compare all six pins with cached
-tracking refs. Use `.\tools\xmake.ps1 --fetch upstream bevy` for a fresh
-Bevy comparison. These checks leave local changes in place. A local patch
-does not change the imported revision. A different tip is only reported
-as ahead of the import if Git can verify the ancestry.
+Check [workspace route availability](skills/tooling.md#bootstrap-and-transition)
+before using the comparison, Steam or Cargo examples below. They describe
+the required behavior through migration. Keep any unavailable checks open.
+Keep `xmake ws upstream` for comparing all six pinned revisions against
+cached tracking refs and `xmake ws --fetch upstream bevy` for a separately
+authorized fresh comparison. The reader resolves the original import and
+branch. Confirm the configured remote before fetching.
+A local patch does not change the imported revision. Only report a tip as
+ahead of the import if Git verifies the ancestry.
 
-List the pins, then fetch the branch you want to review. Fetching restores the upstream remote on a fresh clone and leaves the working tree alone.
+Select `bevy`, `bevy-replicon`, `bevy-steamworks`, `lightyear`, `rapier` or
+`wasmtime`. Fetching without a name refreshes all six remotes. Preserve
+the worktree. Compare the reviewed revisions using their exact hashes.
 
-```powershell
-.\tools\upstream.ps1 | Format-List
-$source = .\tools\upstream.ps1 bevy -Fetch
-git log --oneline "$($source.Pin)..$($source.Tip)"
-git diff --stat $source.Pin $source.Tip
+```text
+git log --oneline <pin>..<tip>
+git diff --stat <pin> <tip>
 ```
-
-Use `bevy`, `bevy-replicon`, `bevy-steamworks`, `lightyear`, `rapier` or `wasmtime`. Omit the project name with `-Fetch` to refresh all six remotes.
 
 ## Update policy
 
@@ -71,6 +73,7 @@ Each row is a local change on top of an import, checked against Git on
 | --- | --- | --- | --- |
 | `engine/bevy`: root manifest and the 21 crate manifests listed under `[patch.crates-io]`, except `bevy` itself | `a5c0ad98` | Label the crates `0.20.1+wreckshop` so plugin ranges such as `^0.20` accept the local source. A `0.20.0-dev` prerelease does not match. | The pin is an upstream release that satisfies every plugin range. |
 | `engine/bevy`: `benches` and the `bevy_math`, `bevy_mesh`, `bevy_reflect` and `bevy_render` manifests | `a5c0ad98` | Keep `glam` 0.33, shared with Rapier, and the matching `hexasphere` 19. This reverses upstream change `098a4bfb`. | Rapier and the pinned Bevy use the same newer `glam`. |
+| `engine/bevy/crates/bevy_render/src/lib.rs` | Pending separate local commit, Observe successful render clock sends | An opt-in render resource exposes the exact sent instant and ordinal for comparison with the client real clock. Render CPU boundaries cannot identify the selected sample. | Upstream exposes equivalent successful-send attribution or the supervised diagnostic is retired. |
 | `engine/bevy/crates/bevy_dylib` | `786f69c5` | Link only the application layer through the Windows development DLL, since the full engine exceeds the PE export limit. | The full DLL links on Windows or `dev-dynamic-linking` is dropped. |
 | `engine/bevy/crates/bevy_tasks/src`: `task_pool.rs`, `executor.rs`, `thread_executor.rs` | `ba872a9c`, `cf10db72`, `11172687` | Add `TaskPool::is_idle` and `TaskPool::thread_tasks`, so a finished session can prove that it left no task in Bevy's executors, neither in a pool nor tied to one thread. The executors are private, and only its own thread can read a local one. At each Bevy upgrade, search `bevy_tasks/src` for `.spawn(`, `spawn_many` and new executors, since a new way to start a task would not be counted. | Upstream reports whether a pool or a thread has unfinished tasks. |
 | `engine/rapier/bindings/bevy_rapier/src/plugin/plugin.rs` | `f4968d20` | Order physics around Bevy's current transform propagation system. | The Rapier pin targets the pinned Bevy API. |
@@ -94,7 +97,7 @@ regression it covers. Keep any targeted upstream diagnostic evidence separate.
 **List the actual changes.** Compare each subtree with its imported tree. Use a
 full clone. These commits are the current imports.
 
-```powershell
+```text
 git diff --stat b65a52c2: HEAD:engine/bevy
 git diff --stat 921f7f91: HEAD:engine/rapier
 git diff --stat 63da1b7a: HEAD:engine/lightyear
@@ -145,15 +148,15 @@ failure and rerun the original WRECKSHOP path after the fix.
 [Bevy Steamworks](../engine/bevy_steamworks/) 0.17.0 at `649838f9fec757703a817b08d6fdfd66ad88cb3c`
 uses the local Bevy 0.20 app and ECS crates in this checkout. Preserve the
 upstream licenses and review this patch on every update. The default build
-does not require Steam. Use the portable Windows launcher for the optional client.
+does not require Steam. Keep the optional client checks separate.
 
-```powershell
-.\tools\xmake.ps1 --steam build
-.\tools\xmake.ps1 --steam test
-.\tools\xmake.ps1 --steam catalog movement-rust
+```text
+xmake ws --steam build
+xmake ws --steam test
+xmake ws --steam catalog movement-rust
 ```
 
-Run the development client through `.\tools\xmake.ps1 --steam run` with a
+Run the development client through `xmake ws --steam run` with a
 configured Steam application. Cargo supplies the native library search path.
 An exported build still needs the matching redistributable and packaging review.
 Keep Steam files out of builds without the feature. A missing or incompatible
@@ -170,14 +173,16 @@ session, overlay and Workshop operations separately from compile checks.
 
 **First Wasmtime update.** Before merging, use `git log --format=full --grep='^git-subtree-dir: engine/wasmtime/*$'` to check the current prefix. If its history is missing, establish and review a subtree record for `engine/wasmtime` tied to the original import before applying any upstream changes. Verify the original split against `libraries/wasmtime` history and compare the vendored tree before and after recording the new prefix to confirm it retains all local patches. Record the pre-update revision as the recovery point, then review the target revision and resulting lockfile.
 
-Start from clean local `main` at the recorded recovery revision. The command uses the exact commit just reviewed. Git performs a three-way merge with the local patches. Resolve any conflicts in that subtree before updating the lockfile.
+Start from clean local `main` at the recorded recovery revision. Use
+`git subtree merge --squash --prefix=<reviewed-path> <reviewed-tip>` with
+the exact commit just reviewed. Resolve merge conflicts in that subtree
+before updating the lockfile. The pinned workspace Cargo environment must
+supply these arguments in order. Review `git diff -- Cargo.lock` afterward.
 
-```powershell
-git subtree merge --squash --prefix=$($source.Path) $source.Tip
-.\tools\cargo.ps1 check --workspace
-.\tools\cargo.ps1 test --locked --workspace
-.\tools\cargo.ps1 check --locked --workspace --all-features
-git diff -- Cargo.lock
+```text
+cargo check --workspace
+cargo test --locked --workspace
+cargo check --locked --workspace --all-features
 ```
 
 Use these workspace commands for affected resolution, tests and feature checks.
@@ -203,9 +208,12 @@ See [Local patches](#local-patches) for every change to upstream source.
 - On Windows the optional `dev-dynamic-linking` feature links `bevy_app` and its dependencies through `bevy_dylib`, with the remaining modules in the executable. Other desktop targets retain Bevy's original dynamic linking behavior. Use Cargo to run dynamic builds so it can locate the DLLs.
 - Git preserves Bevy's example asset link and Wasmtime's tooling link. Windows checkouts without symlink support store the target paths in those files. Neither link is required by the game build.
 
-To inspect the dependency tree or check both development features, run these from the repository root.
+Use the same pinned Cargo environment to inspect the dependency tree
+and the two development features. Keep the workspace admission and
+output checks in force. On legacy Windows routes `tools/cargo.ps1`
+provides the environment and accepts the arguments following `cargo`.
 
-```powershell
-.\tools\cargo.ps1 tree --locked --workspace
-.\tools\cargo.ps1 test --locked -p wreckshop --features 'dev-remote,dev-dynamic-linking'
+```text
+cargo tree --locked --workspace
+cargo test --locked -p wreckshop --features 'dev-remote,dev-dynamic-linking'
 ```

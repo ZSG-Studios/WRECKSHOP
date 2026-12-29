@@ -1,0 +1,6 @@
+{
+  "id": "client-client-requires-matching-host-and-role-script",
+  "role": "client",
+  "test": "runtime::launch::gameplay::tests::client_requires_matching_host_and_role_script",
+  "source": "game/runtime/launch/gameplay.rs"
+}

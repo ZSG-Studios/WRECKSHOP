@@ -1,0 +1,15 @@
+{
+  "id": "self-excluded",
+  "input": {
+    "Rows": [
+      {
+        "Name": "pwsh.exe",
+        "ProcessId": 900001
+      }
+    ],
+    "InventoryComplete": true,
+    "CurrentProcessId": 900001,
+    "ProjectRoot": "PROJECT-PRIVATE"
+  },
+  "expected": "none"
+}

@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "linker-no-stack",
+  "family": "source",
+  "file": ".cargo/config.toml",
+  "remove": "--stack=8388608",
+  "expected": [
+    "--stack=8388608"
+  ]
+}

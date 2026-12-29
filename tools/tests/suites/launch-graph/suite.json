@@ -1,0 +1,21 @@
+{
+    "schema": 1,
+    "name": "launch-graph",
+    "coordinator": "run.lua",
+    "cases": [
+        {"id":"graphs-and-type-only-origins","file":"cases/graphs-and-type-only-origins.json"},
+        {"id":"proc-macro-rows-and-origins","file":"cases/proc-macro-rows-and-origins.json"},
+        {"id":"proc-macro-malformed-row","file":"cases/proc-macro-malformed-row.json"},
+        {"id":"proc-macro-vendored-origin-refused","file":"cases/proc-macro-vendored-origin-refused.json"},
+        {"id":"empty-graph","file":"cases/empty-graph.json"},
+        {"id":"truncated-depth","file":"cases/truncated-depth.json"},
+        {"id":"forbidden-closure","file":"cases/forbidden-closure.json"},
+        {"id":"client-control-missing","file":"cases/client-control-missing.json"},
+        {"id":"registry-bevy-refused","file":"cases/registry-bevy-refused.json"},
+        {"id":"opposite-role-refused","file":"cases/opposite-role-refused.json"},
+        {"id":"missing-protocol-feature","file":"cases/missing-protocol-feature.json"},
+        {"id":"protocol-match","file":"cases/protocol-match.json"},
+        {"id":"protocol-mismatch","file":"cases/protocol-mismatch.json"},
+        {"id":"protocol-missing","file":"cases/protocol-missing.json"}
+    ]
+}

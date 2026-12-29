@@ -1,0 +1,5 @@
+{
+  "schema": 1,
+  "id": "early-setup-failure",
+  "expect": "ordinary failed setup recorded exit 7, cleaned the slot and blocked the next step"
+}

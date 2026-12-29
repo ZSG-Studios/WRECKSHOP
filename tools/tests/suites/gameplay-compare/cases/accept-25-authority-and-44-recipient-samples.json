@@ -1,0 +1,10 @@
+{
+  "id": "accept-25-authority-and-44-recipient-samples",
+  "source": "tools/tests/suites/gameplay-compare/cases/accept-25-authority-and-44-recipient-samples.ps1",
+  "change": [
+    "unchanged"
+  ],
+  "expect": "pass",
+  "authority": 25,
+  "recipients": 44
+}

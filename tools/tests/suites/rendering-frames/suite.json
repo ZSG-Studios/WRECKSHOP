@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "name": "rendering-frames",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "blank-window",
+      "file": "cases/blank-window.json"
+    },
+    {
+      "id": "movement-window",
+      "file": "cases/movement-window.json"
+    },
+    {
+      "id": "contact-after-movement",
+      "file": "cases/contact-after-movement.json"
+    },
+    {
+      "id": "held-frame-pair",
+      "file": "cases/held-frame-pair.json"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "id": "cue-duplicate",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/cue-duplicate.ps1",
+  "mode": "cue",
+  "refuse": "Duplicate delivery",
+  "changes": [
+    {
+      "path": "Clients.B.Rows",
+      "op": "append",
+      "value": {
+        "kind": "client_cue",
+        "epoch": 2,
+        "line": 11,
+        "tick": 1103,
+        "id": "51"
+      }
+    }
+  ]
+}

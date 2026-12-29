@@ -1,0 +1,16 @@
+{
+  "id": "impaired-lost",
+  "source": "tools/tests/suites/gameplay-trial-joint/cases/impaired-lost.ps1",
+  "family": "joint",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "lost",
+  "expected": "unavailable",
+  "finalTick": 2057,
+  "edits": [
+    {
+      "field": "result",
+      "to": "lost"
+    }
+  ]
+}

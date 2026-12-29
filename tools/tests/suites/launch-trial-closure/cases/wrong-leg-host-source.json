@@ -1,0 +1,7 @@
+{
+  "id": "wrong-leg-host-source",
+  "kind": "descriptor",
+  "leg": "zero",
+  "change": "swap-authority",
+  "refuse": "Original Host capture reference differs"
+}

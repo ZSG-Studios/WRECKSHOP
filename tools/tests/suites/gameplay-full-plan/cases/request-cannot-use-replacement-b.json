@@ -1,0 +1,11 @@
+{
+  "id": "request-cannot-use-replacement-b",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/request-cannot-use-replacement-b.ps1",
+  "phase": "closure",
+  "change": [
+    "set",
+    "processB",
+    103
+  ],
+  "expect": "original B readiness"
+}

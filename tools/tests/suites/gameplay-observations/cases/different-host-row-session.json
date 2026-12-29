@@ -1,0 +1,17 @@
+{
+  "id": "different-host-row-session",
+  "source": "tools/tests/suites/gameplay-observations/cases/different-host-row-session.ps1",
+  "domain": "observations",
+  "fixture": "observations.json",
+  "mutation": {
+    "action": "set",
+    "path": [
+      "host",
+      "rows",
+      1,
+      "sessionId"
+    ],
+    "value": "session-2"
+  },
+  "refusal": "Observation row provenance mismatch"
+}

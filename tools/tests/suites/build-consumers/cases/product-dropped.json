@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "product-dropped",
+  "changes": [
+    [
+      "remove",
+      "/Products/8"
+    ]
+  ],
+  "expect": [
+    "product-count",
+    "product:luau luau addon.luac"
+  ]
+}

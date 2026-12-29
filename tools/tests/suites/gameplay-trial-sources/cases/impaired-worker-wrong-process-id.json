@@ -1,0 +1,10 @@
+{
+  "id": "impaired-worker-wrong-process-id",
+  "source": "tools/tests/suites/gameplay-trial-sources/cases/impaired-worker-wrong-process-id.ps1",
+  "family": "sources",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "worker-wrong-process-id",
+  "expected": "Worker footer differs in pid",
+  "completions": 5
+}

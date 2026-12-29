@@ -1,0 +1,1 @@
+Select-NativeRustTest 'server::live::trial_application::tests::setup_invokes_the_ordinary_callback_once_without_trial_observation' 'game/server/live/cases/trial_application/setup_invokes_the_ordinary_callback_once_without_trial_observation.rs' 'supplemental'

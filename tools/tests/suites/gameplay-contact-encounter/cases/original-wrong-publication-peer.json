@@ -1,0 +1,13 @@
+{
+  "id": "original-wrong-publication-peer",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/original-wrong-publication-peer.ps1",
+  "mode": "numeric",
+  "refuse": "Expected one recipient publication",
+  "changes": [
+    {
+      "path": "Journal.Rows.48.peer",
+      "op": "set",
+      "value": 21
+    }
+  ]
+}

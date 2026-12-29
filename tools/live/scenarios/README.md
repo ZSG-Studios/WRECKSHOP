@@ -1,5 +1,37 @@
 # First playable scenario
 
+The PowerShell examples and PSD1 inputs below document the original
+Windows evidence contract. Keep them for review and rollback. The shared
+[workspace route](../../../markdowns/skills/tooling.md#portable-pipeline)
+uses `xmake ws`, JSON and the [Launch domain](../../pipeline/domains/launch/).
+Use the [stock plan](../../pipeline/domains/gameplay/plan/stock.json)
+for offline checks. Its presence cannot establish a live session route.
+The [session launcher](../../pipeline/domains/launch/session.lua) requires
+the reviewed Daybreak provider for connection, admission and observations.
+[Daybreak's provider](../../pipeline/domains/daybreak/launch.lua) has primary
+Windows source paths for `EarlyMovement`, `H11`, `OfflineLocal`, `LaneLimit`,
+`RejoinVariant` and `Protocol`. Each still needs its own release and proof. Keep
+the reviewed JSON scenario, opaque hook identity and original pins together.
+Check the [native helper](../../pipeline/domains/build/README.md#handoffs)
+against `PrivateHelperSha256` and the client and server receipts against
+`RoleBuildSha256` before each start. [Pin capture](../../pipeline/domains/launch/capture.lua)
+collects identities. It cannot grant role admission or supply H11's
+independently reviewed `H11StartupSelection`.
+
+For `RejoinVariant`, preserve the reviewed registry and the distinct
+crash-exit or still-live observation. `Protocol` requires its separately
+reviewed incompatible image and correct B attempt order. Preserve the
+[role lifecycle](../../pipeline/domains/launch/role_order.lua) and independent
+closure for each selection. The default `Full` mode still requires the
+distinct D-29 display or denial input and matching closed receipts.
+The launcher holds `ContactDenial` for its original
+fixture and observation owner release. [Trial collection](../../pipeline/domains/launch/trial_session.lua)
+requires its own producer and observers. Preserve these refusals. No
+other mode or legacy launcher can supply the missing evidence.
+Never translate a retained pin in place or reuse its approval on a new
+input. Follow [live admission](../../../markdowns/team.md#live-test-turnaround)
+and the [Daybreak boundary](../../../markdowns/team.md#security-holds-and-daybreak).
+
 [The scenario data](first-playable.psd1) supplies the ordered launcher steps,
 client input blocks and independent checkpoints for LIVE-01 on Windows.
 It never starts or stops a process itself. Use the registered
@@ -100,8 +132,12 @@ before credit.
   or a missing signal leaves the affected result failed or incomplete.
 - [The input materializer](plan.ps1) writes each named script to its
   attempt's private scratch file before launch. Each row contains the
-  confirmed-send tick, server target tick and public action. Blocks offer
-  consecutive one-shot intents with six ticks of lead. B:3 has no script.
+  earliest eligible confirmation, server target tick and public action.
+  Rows become eligible six ticks before their target. One dispatch can
+  consume several rows using the latest confirmation after receive.
+  Require that actual confirmation on the input record. A dispatch at or
+  beyond the target misses the row, even if an earlier observation in
+  the same update was eligible. B:3 has no script.
   Use public Begin to select movement and keep B:3 observing only.
 - `Wait.Signal` is a stable observer key. `host-ready` and
   `blank-menu-camera` are launcher prerequisites. Other keys are QA sample
@@ -114,6 +150,9 @@ before credit.
   crash. `Before` values are deadlines relative to the authority anchor.
   Require observed retirement of B's old connection and release of its
   control, then A's movement, before admitting B's next baseline as evidence.
+  For B:1, retain the local disconnect and the matching Host retirement
+  separately. Keep an unknown native reason as recorded. Require A's Take
+  and one 10 mm move right after retirement and before B:2 admission.
   Crash timing and the separate replacement proofs are defined below.
 - A `Control` row names a separately reviewed host control. Resolve it
   through the approved owner and confirm setup before its scheduled input
@@ -215,8 +254,11 @@ handoff for the reviewed variant runner. It is separate from the main
   If it already exited, record the observed exit.
 
 For both runs, start the original with its normal public movement controls
-so the baseline has one historical contact. Verify the new baseline shows
-the same body, current position, revision and hit count with no replayed cue.
+so the baseline has one historical contact. Match the original cue to
+the validated worker acknowledgement by cue ID and tick. Use its
+`beginTick` to find the earlier physical begin on the same body.
+Verify the new baseline shows the same body, current position, revision
+and hit count with no replayed cue.
 The separate runner must correlate real role and lifecycle records, with
 retirement before the new attempt can affect state or receive its
 baseline. Provision a fresh attempt just before its own launch through the

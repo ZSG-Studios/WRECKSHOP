@@ -1,0 +1,10 @@
+{
+  "id": "original-capture-loss",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "original-capture-loss",
+  "label": "PASS AD36 original capture loss",
+  "refusal": "control or complete client capture",
+  "fixture": "window",
+  "intervalNs": 16666667,
+  "tick": 59
+}

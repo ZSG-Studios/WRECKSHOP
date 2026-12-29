@@ -1,0 +1,7 @@
+{
+  "id": "wrong-process-png",
+  "source": "tools/pipeline/domains/rendering/native/src/frames/fixtures.rs",
+  "selector": "wrong-process-png",
+  "label": "PASS frame wrong process PNG",
+  "refusal": "process PNG"
+}

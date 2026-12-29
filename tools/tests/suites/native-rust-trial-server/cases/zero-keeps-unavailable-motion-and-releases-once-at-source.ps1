@@ -1,0 +1,1 @@
+Select-NativeRustTest 'server::live::gameplay::tests::zero_keeps_unavailable_motion_and_releases_once_at_source' 'game/server/live/cases/gameplay/zero_keeps_unavailable_motion_and_releases_once_at_source.rs' 'supplemental'

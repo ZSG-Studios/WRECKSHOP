@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "id": "main-refuses-an-argument-that-is-not-unicode",
+  "native": "tests::refuses_an_argument_that_is_not_unicode",
+  "source": "tools/addons/dotnet/pack/src/tests/main/refuses_an_argument_that_is_not_unicode.rs"
+}

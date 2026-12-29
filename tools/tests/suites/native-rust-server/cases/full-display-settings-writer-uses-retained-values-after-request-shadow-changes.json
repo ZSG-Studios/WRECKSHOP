@@ -1,0 +1,5 @@
+{
+  "id": "full-display-settings-writer-uses-retained-values-after-request-shadow-changes",
+  "filter": "server::live::observations::full_display_settings_writer_uses_retained_values_after_request_shadow_changes",
+  "source": "game/server/live/cases/observations/full_display_settings_writer_uses_retained_values_after_request_shadow_changes.rs"
+}

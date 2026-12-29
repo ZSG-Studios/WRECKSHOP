@@ -1,0 +1,5 @@
+{
+  "id": "restoring-view-requires-an-actual-current-cue",
+  "filter": "server::authority::presentation::tests::restoring_view_requires_an_actual_current_cue",
+  "source": "game/server/authority/cases/presentation/restoring_view_requires_an_actual_current_cue.rs"
+}

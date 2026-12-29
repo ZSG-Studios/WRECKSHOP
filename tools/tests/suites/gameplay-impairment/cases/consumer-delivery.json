@@ -1,0 +1,40 @@
+{
+  "id": "consumer-delivery",
+  "source": "tools/tests/suites/gameplay-impairment/cases/consumer-delivery.ps1",
+  "domain": "impairment",
+  "operation": "consume",
+  "events": [
+    "e0",
+    "e1",
+    "e2",
+    "e3",
+    "e4"
+  ],
+  "policy": {
+    "seed": 1,
+    "latencyTicks": 2,
+    "jitterTicks": 2,
+    "reorderDelayTicks": 5,
+    "lossPer10000": 6800,
+    "duplicatePer10000": 5000,
+    "reorderPer10000": 3000
+  },
+  "lastTick": 13,
+  "expected": {
+    "order": [
+      "e1@5/0",
+      "e3@5/0",
+      "e1@6/1",
+      "e0@7/0",
+      "e0@8/1",
+      "e4@13/0"
+    ],
+    "effects": [
+      "e1",
+      "e3",
+      "e0",
+      "e4"
+    ],
+    "absent": "e2"
+  }
+}

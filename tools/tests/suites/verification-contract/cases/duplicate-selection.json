@@ -1,0 +1,10 @@
+{
+  "id": "duplicate-selection",
+  "check": "selection",
+  "selectors": [
+    "beta/first",
+    "alpha",
+    "beta/first"
+  ],
+  "reason": "overlap"
+}

@@ -4,6 +4,7 @@ function Get-FixtureInputPin([string]$OwnerRoot, [string]$Task) {
         'xmake.lua','tools/xmake.ps1','tools/workspace.ps1','tools/runs.ps1',
         'tools/windows/validation-lifecycle.ps1','tools/windows/packages.psd1','tools/windows/rust.psd1',
         'tools/windows/archives.ps1','tools/windows/toolchain.ps1','tools/tests/multiplayer/fixture-slot.ps1',
+        'tools/tests/suite-registry.ps1','tools/tests/suite-runner.ps1','tools/tests/suites/gameplay-common.ps1',
         'tools/live/scenarios/rejoin.ps1','tools/live/scenarios/plan.ps1','tools/live/scenarios/input.ps1',
         'tools/live/scenarios/rejoin-variants.psd1','tools/live/session/native-before-expiry.ps1'
     )
@@ -15,6 +16,8 @@ function Get-FixtureInputPin([string]$OwnerRoot, [string]$Task) {
         }
         'test-live-fixtures' {
             'tools/live/graph.ps1','tools/live/observations.ps1','tools/live/trace.ps1'
+            'tools/live/session/evidence.ps1','tools/live/session/observations.ps1','tools/live/session/early-movement.ps1'
+            'tools/live/scenarios/lane-limit.ps1','tools/live/session/lane-limit.ps1'
             'tools/live/performance.ps1','tools/live/h11-functional.ps1','tools/live/pins.ps1'
             'tools/live/scenarios/rejoin-receipt.ps1','tools/tests/multiplayer/expected.psd1'
             'tools/live/scenarios/first-playable.psd1','tools/live/scenarios/full-display.ps1'
@@ -23,6 +26,7 @@ function Get-FixtureInputPin([string]$OwnerRoot, [string]$Task) {
             'tools/live/session/full-viewer-display.ps1','tools/live/session/full-display-binding.ps1'
             'tools/live/session/full-plan.ps1','tools/live/session/full-display-review.ps1'
             'tools/live/session/d29-control-exercise.ps1','tools/wreckshop.ps1'
+            'tools/live/scenarios/rejoin-observations.ps1','tools/live/scenarios/rejoin-review.ps1'
             foreach ($name in 'runner-cases','graph-cases','compare-cases','compare','observations',
                 'full-display-readiness','full-plan-cases','d29-projection-cases','trace-cases',
                 'performance-cases','h11-functional-cases','impairment-cases','impairment','pins-cases','rejoin-cases') {
@@ -30,6 +34,23 @@ function Get-FixtureInputPin([string]$OwnerRoot, [string]$Task) {
             }
         }
         default { throw 'Unknown isolated fixture command.' }
+    }
+    # Bind only the suites reached by this command, including their shared fixtures.
+    $modules = if ($Task -ceq 'test-live-variants') { 'gameplay-variants' } else {
+        'launch-fixtures','launch-graph','launch-pins',
+        'gameplay-compare','gameplay-observations','gameplay-full-plan','gameplay-d29',
+        'gameplay-trace','gameplay-movement','gameplay-impairment','gameplay-rejoin',
+        'rendering-display','rendering-performance','rendering-physics'
+    }
+    foreach ($module in $modules) {
+        $folder = Join-Path $OwnerRoot "tools/tests/suites/$module"
+        $files = [string[]]@(foreach ($item in Get-ChildItem -LiteralPath $folder -Recurse -File -Force -ErrorAction Stop) {
+            [IO.Path]::GetRelativePath($OwnerRoot, $item.FullName).Replace('\','/')
+        })
+        if ($files -cnotcontains "tools/tests/suites/$module/suite.psd1" -or
+            $files -cnotcontains "tools/tests/suites/$module/run.ps1") { throw "Missing fixture suite $module." }
+        [Array]::Sort($files, [StringComparer]::Ordinal)
+        $suite += $files
     }
     $rows = @([IO.Path]::GetFullPath($OwnerRoot).ToUpperInvariant(),$Task,'--offline')
     foreach ($file in $common + $suite) {
@@ -45,7 +66,9 @@ function Get-FixtureRunParent([string]$Task, [string]$Suite) {
         $run -cnotmatch '\A\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d(?:_\d{2,})?\z' -or
         $Task -cne $env:WRECKSHOP_FIXTURE_TASK -or $Task -cnotin @('test-live-variants','test-live-fixtures') -or
         ($Task -ceq 'test-live-variants' -and $Suite -cne 'variants') -or
-        ($Task -ceq 'test-live-fixtures' -and $Suite -cnotin @('trace','pins','rejoin'))) { throw 'Missing or mismatched fixture slot context.' }
+        ($Task -ceq 'test-live-fixtures' -and $Suite -cnotin @(
+            'trace','pins','rejoin','full-display-readiness','d29-projection'
+        ))) { throw 'Missing or mismatched fixture slot context.' }
     $checkout = [IO.Path]::GetFullPath("$PSScriptRoot/../../..")
     $base = Join-Path $checkout ".data/tmp/validation-$slot"
     $parent = Join-Path $base "testing/multiplayer/$Task/$run"
@@ -65,6 +88,20 @@ function Get-FixtureRunParent([string]$Task, [string]$Suite) {
 function Get-FixtureScratch([string]$Task, [string]$Suite) {
     $parent = Get-FixtureRunParent $Task $Suite
     Join-Path $parent "$Suite-$([guid]::NewGuid().ToString('N'))"
+}
+
+function Get-ScenarioFixtureRoot([string]$Scratch, [object]$FixtureCase) {
+    if ($FixtureCase -isnot [string] -or $FixtureCase -cnotin 'Readiness','FullDisplay','AddonDenial') {
+        throw 'Unknown scenario fixture case.'
+    }
+    $suite = if ($FixtureCase -ceq 'Readiness') { 'full-display-readiness' } else { 'd29-projection' }
+    $parent = Get-FixtureRunParent 'test-live-fixtures' $suite
+    $relative = [IO.Path]::GetRelativePath($parent, $Scratch).Replace('\','/')
+    $tail = if ($FixtureCase -ceq 'Readiness') { '' } else { "/$FixtureCase" }
+    if ($relative -cnotmatch ("\A$suite-" + '[a-f0-9]{32}' + $tail + '\z')) {
+        throw 'Scenario scratch differs from the selected fixture run or case.'
+    }
+    $parent
 }
 
 function Get-FixturePlannerRoot([string]$Scratch) {

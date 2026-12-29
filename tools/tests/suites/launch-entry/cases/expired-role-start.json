@@ -1,0 +1,13 @@
+{
+  "id": "expired-role-start",
+  "limit": 60000,
+  "allow": 59999,
+  "preparedAt": 59000,
+  "launchStep": "start-native-process",
+  "refuse": [
+    60000,
+    61000
+  ],
+  "step": "verify-session-deadline",
+  "reason": "session-deadline-expired"
+}

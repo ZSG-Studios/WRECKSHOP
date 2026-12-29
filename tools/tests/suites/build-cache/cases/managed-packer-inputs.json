@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "id": "managed-packer-inputs",
+  "source": "tools/pipeline/domains/build/freshness.lua",
+  "inputs": [
+    "Cargo.toml",
+    "Cargo.lock",
+    ".cargo/config.toml",
+    "tools/addons/dotnet/pack/Cargo.toml"
+  ],
+  "pin": "rust"
+}

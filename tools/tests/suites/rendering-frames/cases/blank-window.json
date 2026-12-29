@@ -1,0 +1,8 @@
+{
+  "id": "blank-window",
+  "source": "tools/pipeline/domains/rendering/native/src/frames.rs",
+  "selector": "blank-window",
+  "images": [
+    "blank"
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "id": "expiration-discards-late-value",
+  "filter": "server::authority::controls::construction::tests::expiration_discards_late_value",
+  "source": "game/server/live/cases/construction/expiration_discards_late_value.rs"
+}

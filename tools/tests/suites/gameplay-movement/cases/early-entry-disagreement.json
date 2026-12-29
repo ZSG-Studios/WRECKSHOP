@@ -1,0 +1,10 @@
+{
+  "id": "early-entry-disagreement",
+  "source": "tools/tests/suites/gameplay-movement/cases/early-entry-disagreement.ps1",
+  "mode": "EarlyMovement",
+  "change": [
+    "entry",
+    0
+  ],
+  "expect": "host and recipient disagree at tick 84"
+}

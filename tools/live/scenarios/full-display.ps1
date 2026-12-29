@@ -1,3 +1,6 @@
+# Standalone normalization loads this schedule without the scenario planner.
+. "$PSScriptRoot/input.ps1"
+
 # The ordinary Full plan owns only wake times. No admission, acceptance or registered target here.
 function New-LiveFullDisplaySchedule([hashtable]$Plan, $AnchorTick) {
     if (($AnchorTick -isnot [long] -and $AnchorTick -isnot [int]) -or $AnchorTick -le 0 -or

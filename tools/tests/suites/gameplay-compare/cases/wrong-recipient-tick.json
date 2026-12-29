@@ -1,0 +1,14 @@
+{
+  "id": "wrong-recipient-tick",
+  "source": "tools/tests/suites/gameplay-compare/cases/wrong-recipient-tick.ps1",
+  "change": [
+    "set",
+    "b-entry",
+    "B",
+    "tick",
+    34
+  ],
+  "expect": "b-entry/B:1 confirmed tick or process mismatch",
+  "authority": 25,
+  "recipients": 44
+}

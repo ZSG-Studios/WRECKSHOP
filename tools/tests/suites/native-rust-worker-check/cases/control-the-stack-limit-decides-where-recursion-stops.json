@@ -1,0 +1,7 @@
+{
+  "id": "control-the-stack-limit-decides-where-recursion-stops",
+  "filter": "unwind::control_the_stack_limit_decides_where_recursion_stops",
+  "source": "game/runtime/addon-worker/src/unwind.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

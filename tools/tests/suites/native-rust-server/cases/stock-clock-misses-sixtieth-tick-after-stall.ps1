@@ -1,0 +1,1 @@
+Select-NativeRustTest 'server::sessions::stop::tests::stock_clock_misses_sixtieth_tick_after_stall' 'game/server/sessions/cases/stop/stock_clock_misses_sixtieth_tick_after_stall.rs' 'ServerSessionUnitTests'

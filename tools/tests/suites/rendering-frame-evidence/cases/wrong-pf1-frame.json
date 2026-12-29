@@ -1,0 +1,7 @@
+{
+  "id": "wrong-pf1-frame",
+  "source": "tools/pipeline/domains/rendering/native/src/frames/fixtures.rs",
+  "selector": "wrong-pf1-frame",
+  "label": "PASS frame mismatched PF1",
+  "refusal": "matching queued PF1"
+}

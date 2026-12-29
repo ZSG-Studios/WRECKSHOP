@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "id": "linker-arguments",
+  "family": "source",
+  "file": ".cargo/config.toml",
+  "expected": []
+}

@@ -1,0 +1,12 @@
+{
+  "id": "qpc-sample-domain-array",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/qpc-sample-domain-array.ps1",
+  "mode": "qpc",
+  "refuse": "Unavailable bound presenter sample: PostBaseline",
+  "changes": [
+    {
+      "path": "Evidence.QpcOrder.B.Baseline.DomainRef",
+      "op": "wrap"
+    }
+  ]
+}

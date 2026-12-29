@@ -1,0 +1,11 @@
+{
+  "id": "full-timeout-canonical-alias-duplicates-predicate",
+  "source": "tools/tests/suites/gameplay-trace/cases/full-timeout-canonical-alias-duplicates-predicate.ps1",
+  "reader": "expiry",
+  "interrupted": false,
+  "change": [
+    "predicate",
+    "alias"
+  ],
+  "expect": "canonical Full crash-away expiry"
+}

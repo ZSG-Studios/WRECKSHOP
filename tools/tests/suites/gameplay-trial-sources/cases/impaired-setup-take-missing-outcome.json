@@ -1,0 +1,9 @@
+{
+  "id": "impaired-setup-take-missing-outcome",
+  "source": "tools/tests/suites/gameplay-trial-sources/cases/impaired-setup-take-missing-outcome.ps1",
+  "family": "sources",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "setup-take-missing-outcome",
+  "expected": "Missing setup Take or outcome"
+}

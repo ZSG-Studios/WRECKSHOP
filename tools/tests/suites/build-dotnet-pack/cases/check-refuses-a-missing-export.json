@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "id": "check-refuses-a-missing-export",
+  "native": "check::tests::refuses_a_missing_export",
+  "source": "tools/addons/dotnet/pack/src/tests/check/refuses_a_missing_export.rs"
+}

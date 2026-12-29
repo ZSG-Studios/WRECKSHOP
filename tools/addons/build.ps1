@@ -1,20 +1,23 @@
 . "$PSScriptRoot/../discovery.ps1"
+. "$PSScriptRoot/../tests/abi.ps1"
 . "$PSScriptRoot/../windows/toolchain.ps1"
 . "$PSScriptRoot/direct.ps1"
 . "$PSScriptRoot/scripts.ps1"
 . "$PSScriptRoot/dotnet/build.ps1"
 
-# Input hashes include the runtime sources, corresponding builder and pinned tool versions.
+# Bind filenames as well as bytes. The .NET image is built by the workspace Rust packer.
 function Get-RuntimeKey([string] $Root, [string] $Profile) {
-    $inputs = @("$Root/tools/windows/packages.psd1", "$Root/tools/addons/build.ps1")
+    $inputs = @('tools/windows/packages.psd1', 'tools/workspace.ps1', 'tools/addons/build.ps1', "sdk/runtimes/$Profile")
     if ($Profile -eq 'dotnet') {
-        $inputs += "$Root/Cargo.lock"
-        $inputs += (Get-ChildItem -File -Recurse -LiteralPath "$Root/tools/addons/dotnet", "$Root/sdk/runtimes/dotnet").FullName
+        $inputs += 'Cargo.toml', 'Cargo.lock', '.cargo', 'tools/windows/rust.psd1', 'tools/addons/dotnet'
     } else {
-        $inputs += "$Root/tools/addons/scripts.ps1", "$Root/sdk/abi/abi.h"
-        $inputs += (Get-ChildItem -File -LiteralPath "$Root/sdk/runtimes/$Profile" -Filter 'adapter.*').FullName
+        $inputs += 'tools/addons/scripts.ps1', 'sdk/abi/abi.h'
     }
-    return (Get-FileHash -LiteralPath ($inputs | Sort-Object)).Hash -join ''
+    $files = Get-InputHashes $Root $inputs
+    [string[]] $names = @($files.Keys)
+    [Array]::Sort($names, [StringComparer]::Ordinal)
+    $rows = foreach ($name in $names) { "$($files[$name])  $name" }
+    return Get-TextHash ($rows -join [char]10)
 }
 
 function Get-RuntimeModule([string] $Profile) {
@@ -26,7 +29,8 @@ function Get-RuntimeModule([string] $Profile) {
     $key = Get-RuntimeKey $root $Profile
     if (!$Rebuild -and (Test-Path -LiteralPath $stamp) -and (Test-Path -LiteralPath $module)) {
         $old = Get-Content -LiteralPath $stamp -Raw | ConvertFrom-Json
-        if ($old.inputs -eq $key -and $old.module -eq (Get-FileHash -LiteralPath $module).Hash) {
+        if ($old.inputs -is [string] -and $old.inputs -ceq $key -and
+            $old.module -is [string] -and $old.module -ceq (Get-FileHash -LiteralPath $module).Hash) {
             "Reusing $Profile.wasm" | Tee-Object -FilePath $compilerLog -Append | Out-Host
             return $module
         }
@@ -39,9 +43,14 @@ function Get-RuntimeModule([string] $Profile) {
     try {
         if ($Profile -eq 'dotnet') { Build-ManagedRuntime $staged }
         else { Build-ScriptRuntime $Profile $staged }
+        if ((Get-RuntimeKey $root $Profile) -cne $key) { throw "Inputs changed while compiling $Profile.wasm" }
+        # Prepare a complete stamp first. An interrupted replacement leaves either a matching pair or a cache miss.
+        $digest = (Get-FileHash -LiteralPath $staged).Hash
+        $pending = "$staged.json"
+        @{ inputs = $key; module = $digest } | ConvertTo-Json | Set-Content -LiteralPath $pending -Encoding utf8
         [IO.File]::Move($staged, $module, $true)
-        @{ inputs = $key; module = (Get-FileHash -LiteralPath $module).Hash } |
-            ConvertTo-Json | Set-Content -LiteralPath $stamp -Encoding utf8
+        if ((Get-FileHash -LiteralPath $module).Hash -cne $digest) { throw "Published $Profile.wasm changed." }
+        [IO.File]::Move($pending, $stamp, $true)
         return $module
     } finally { Pop-Location }
 }
@@ -120,6 +129,7 @@ function Build-Addons {
                 $problems = @(Test-Package $root $addonPackage $Inventory)
                 if ($problems) { throw ($problems -join "`n") }
                 if ($suite.Runner -cne 'worker') { throw "No runner for suite $($addonPackage.Suite)" }
+                if ($Verify) { Assert-MovementWorkerSuite $suite }
                 $receipt.inputPaths = @(Get-AddonInputs $addonPackage $profile)
                 $receipt.inputs = Get-InputHashes $root $receipt.inputPaths
                 $receipt.recordSha256 = Get-RecordHash $Inventory $addonPackage.Id
@@ -129,6 +139,19 @@ function Build-Addons {
                 $receipt.stage = 'build'
                 $compilerLog = "$($runPaths.logs)/build.log"
                 "Building $($receipt.addon) ($runId)" | Tee-Object -FilePath $compilerLog | Out-Host
+                # A missing tool must fail before replacing any runtime or guest export.
+                $receipt.build.compiler, $receipt.build.linker = Get-GuestTools $id
+                $tools = @('compiler')
+                if ($id -in 'rust', 'c', 'cpp', 'luau', 'csharp') {
+                    $tools += 'linker'
+                    $receipt.required += 'linker'
+                }
+                foreach ($field in $tools) {
+                    $version = $receipt.build[$field]
+                    if ($version -isnot [string] -or !$version -or $version.StartsWith('missing:')) {
+                        throw "Receipt lacks a required field: build.$field"
+                    }
+                }
                 [void][IO.Directory]::CreateDirectory($work)
                 Push-Location -LiteralPath $work
                 try {
@@ -146,7 +169,6 @@ function Build-Addons {
                 $receipt.moduleSha256 = (Get-FileHash -LiteralPath $module).Hash
                 $receipt.artifactSha256 = (Get-FileHash -LiteralPath $staged).Hash
                 $receipt.build.artifacts = [ordered]@{ module = $receipt.moduleSha256; payload = $receipt.artifactSha256 }
-                $receipt.build.compiler, $receipt.build.linker = Get-GuestTools $id
                 if ($Verify) {
                     $receipt.stage = 'worker'
                     $compilerLog = "$($runPaths.logs)/test.log"
@@ -157,14 +179,45 @@ function Build-Addons {
                     Copy-Item -LiteralPath $staged -Destination $fixtureArtifact
                     $fixtureArgs = if ($profile -eq 'direct') { @('--check-addon', $profile, $fixtureArtifact) }
                         else { @('--check-addon', $profile, $module, $fixtureArtifact) }
+                    $loadedModule = if ($profile -ceq 'direct') { $fixtureArtifact } else { $module }
+                    if ((Get-FileHash -LiteralPath $fixtureArtifact).Hash -cne $receipt.artifactSha256 -or
+                        (Get-FileHash -LiteralPath $loadedModule).Hash -cne $receipt.moduleSha256) {
+                        throw 'The selected worker inputs differ from the built guest.'
+                    }
+                    $receipt.workerSha256 = Get-ArtifactHash $worker
+                    if ($receipt.workerSha256 -cnotmatch '\A[A-F0-9]{64}\z') { throw 'Missing worker artifact.' }
                     $receipt.counts.fixtures = 1
-                    Invoke-Bounded $workerSeconds $worker $fixtureArgs
+                    $receipt.counts.started = 0
+                    $workerLog = $compilerLog
+                    try { Invoke-Bounded $workerSeconds $worker $fixtureArgs $receipt.counts }
+                    finally {
+                        # Diagnostics stay in the receipt, never appended to the captured worker bytes.
+                        $compilerLog = $null
+                        $receipt.testLogSha256 = (Get-FileHash -LiteralPath $workerLog).Hash
+                    }
+                    if ((Get-ArtifactHash $worker) -cne $receipt.workerSha256 -or
+                        (Get-FileHash -LiteralPath $fixtureArtifact).Hash -cne $receipt.artifactSha256 -or
+                        (Get-FileHash -LiteralPath $loadedModule).Hash -cne $receipt.moduleSha256) {
+                        throw 'The worker or guest changed during verification.'
+                    }
+                    $lines = @(Read-GuestWorkerLog $addonPackage.Id $workerLog $receipt.testLogSha256)
+                    $verdict = @(Compare-GuestCases $addonPackage.Id @(Get-WireCases $Inventory) $lines)
+                    if ($verdict) { throw ($verdict -join [Environment]::NewLine) }
                     $receipt.counts.passed = 1
                 }
 
                 $receipt.stage = 'export'
                 [void][IO.Directory]::CreateDirectory((Split-Path -Parent $destination))
+                # The worker reads a copy. Bind the separate publication source to those bytes too.
+                if ((Get-FileHash -LiteralPath $staged).Hash -cne $receipt.artifactSha256) {
+                    throw 'The staged guest changed before publication.'
+                }
                 [IO.File]::Move($staged, $destination, $true)
+                $publishedModule = if ($profile -ceq 'direct') { $destination } else { $module }
+                if ((Get-FileHash -LiteralPath $destination).Hash -cne $receipt.artifactSha256 -or
+                    (Get-FileHash -LiteralPath $publishedModule).Hash -cne $receipt.moduleSha256) {
+                    throw 'Published guest bytes differ from the build receipt.'
+                }
                 $receipt.export = Get-RunRelativePath $runPaths.validation $destination
                 $receipt.exitCode = 0
                 $receipt.result = 'pass'

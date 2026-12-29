@@ -1,0 +1,8 @@
+{
+  "id": "n1-reject-completion-order",
+  "code": "0A-N1",
+  "source": "game/shared/world/examples/world-probe.rs",
+  "workers": 4,
+  "order": "descending",
+  "fault": "--commit-as-completed"
+}

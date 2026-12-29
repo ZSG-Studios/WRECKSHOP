@@ -1,0 +1,12 @@
+{
+  "id": "receipt-wrong-collection-journal-pin",
+  "source": "tools/tests/suites/gameplay-rejoin/cases/receipt-wrong-collection-journal-pin.ps1",
+  "mode": "receipt",
+  "change": [
+    "journal",
+    "wrong"
+  ],
+  "proof": "crash-rejoin-inside-timeout",
+  "expect": "Terminal journal differs from the collection digest",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/rejoin.rs"
+}

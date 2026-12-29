@@ -1,0 +1,7 @@
+{
+  "id": "failed-or-unobserved-source-has-no-load-witness",
+  "filter": "client::play::input::load_witness_tests::failed_or_unobserved_source_has_no_load_witness",
+  "source": "game/client/play/input.rs",
+  "source_hold": "reserved-writer",
+  "windows_only": true
+}

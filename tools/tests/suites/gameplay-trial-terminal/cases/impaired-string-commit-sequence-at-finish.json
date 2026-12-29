@@ -1,0 +1,10 @@
+{
+  "id": "impaired-string-commit-sequence-at-finish",
+  "source": "tools/tests/suites/gameplay-trial-terminal/cases/impaired-string-commit-sequence-at-finish.ps1",
+  "family": "terminal",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "string-commit-sequence-at-finish",
+  "expected": "Selected final lane commit shape or order differs",
+  "finalTick": 2057
+}

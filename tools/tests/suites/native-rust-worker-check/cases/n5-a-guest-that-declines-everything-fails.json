@@ -1,0 +1,7 @@
+{
+  "id": "n5-a-guest-that-declines-everything-fails",
+  "filter": "check::cases::tests::n5_a_guest_that_declines_everything_fails",
+  "source": "game/runtime/addon-worker/src/check/cases.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

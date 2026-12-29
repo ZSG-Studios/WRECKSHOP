@@ -1,0 +1,12 @@
+{
+  "id": "zero-changed-host-process",
+  "source": "tools/tests/suites/gameplay-trial-retained/cases/zero-changed-host-process.ps1",
+  "family": "retained",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "changed-host-process",
+  "expected": "Selected finish differs in HostProcess",
+  "finalTick": 1057,
+  "field": "HostProcess",
+  "change": "increment"
+}

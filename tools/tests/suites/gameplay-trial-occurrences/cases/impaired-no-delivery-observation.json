@@ -1,0 +1,26 @@
+{
+  "id": "impaired-no-delivery-observation",
+  "source": "tools/tests/suites/gameplay-trial-occurrences/cases/impaired-no-delivery-observation.ps1",
+  "family": "occurrences",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "no-delivery-observation",
+  "expected": "unavailable: Local append lacks its independent raw observation",
+  "observed": {
+    "occurrences": 6,
+    "copies": 2,
+    "knownNotAppended": 1
+  },
+  "changes": [
+    {
+      "fromEnd": 2,
+      "from": "not_appended",
+      "to": "appended"
+    },
+    {
+      "fromEnd": 1,
+      "from": "not_appended=1",
+      "to": "not_appended=0"
+    }
+  ]
+}

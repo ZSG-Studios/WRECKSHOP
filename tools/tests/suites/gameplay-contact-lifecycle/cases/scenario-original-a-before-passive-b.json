@@ -1,0 +1,12 @@
+{
+  "id": "scenario-original-a-before-passive-b",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-original-a-before-passive-b.ps1",
+  "mode": "scenario",
+  "expect": {
+    "first": 1024,
+    "start": 1059,
+    "last": 1110,
+    "script": "1024 1030 take\n1054 1060 right\n1055 1061 right\n1056 1062 right\n1057 1063 right\n1074 1080 left\n1075 1081 left\n1076 1082 left\n1094 1100 right\n1095 1101 right\n1096 1102 right\n1097 1103 right\n",
+    "phase": "early"
+  }
+}

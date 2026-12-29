@@ -1,0 +1,12 @@
+{
+  "id": "receipt-wrong-recipient-owner",
+  "source": "tools/tests/suites/gameplay-rejoin/cases/receipt-wrong-recipient-owner.ps1",
+  "mode": "receipt",
+  "change": [
+    "finalOwner",
+    8
+  ],
+  "proof": "concurrent-same-player",
+  "expect": "Missing complete single-effect motion evidence",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/rejoin.rs"
+}

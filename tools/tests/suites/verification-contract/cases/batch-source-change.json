@@ -1,0 +1,17 @@
+{
+  "id": "batch-source-change",
+  "check": "batch",
+  "selectors": [
+    "alpha/first",
+    "beta"
+  ],
+  "mode": "change-current",
+  "overall": "fail",
+  "states": [
+    "fail",
+    "unstarted"
+  ],
+  "visits": [
+    "alpha/first"
+  ]
+}

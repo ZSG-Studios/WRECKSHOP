@@ -1,0 +1,10 @@
+{
+  "id": "extraction-pf1-mismatch",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "extraction-pf1-mismatch",
+  "label": "PASS AD36 mismatched PF1 key",
+  "refusal": "render-extraction association",
+  "fixture": "window",
+  "intervalNs": 16666667,
+  "tick": 59
+}

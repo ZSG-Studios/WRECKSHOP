@@ -1,0 +1,8 @@
+{
+  "id": "neutral-worker-exchange-preserves-revision-but-advances-validated-counters",
+  "filter": "server::authority::tests::neutral_worker_exchange_preserves_revision_but_advances_validated_counters",
+  "source": "game/server/authority/tests.rs",
+  "group": "applied-input",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

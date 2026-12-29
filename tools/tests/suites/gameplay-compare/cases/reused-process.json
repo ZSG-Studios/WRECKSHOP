@@ -1,0 +1,14 @@
+{
+  "id": "reused-process",
+  "source": "tools/tests/suites/gameplay-compare/cases/reused-process.ps1",
+  "change": [
+    "set",
+    "b-crash-rejoin",
+    "B",
+    "process",
+    "p-b"
+  ],
+  "expect": "b-crash-rejoin/B:3 confirmed tick or process mismatch",
+  "authority": 25,
+  "recipients": 44
+}

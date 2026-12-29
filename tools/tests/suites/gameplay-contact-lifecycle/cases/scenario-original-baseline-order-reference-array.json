@@ -1,0 +1,12 @@
+{
+  "id": "scenario-original-baseline-order-reference-array",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-original-baseline-order-reference-array.ps1",
+  "mode": "scenario",
+  "refuse": "distinct observed Windows QPC scope",
+  "changes": [
+    {
+      "path": "Closure.Inputs.Evidence.BaselineOrderRef",
+      "op": "wrap"
+    }
+  ]
+}

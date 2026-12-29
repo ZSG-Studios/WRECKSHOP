@@ -1,0 +1,21 @@
+{
+  "id": "impaired-pending-completion",
+  "source": "tools/tests/suites/gameplay-trial-occurrences/cases/impaired-pending-completion.ps1",
+  "family": "occurrences",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "pending-completion",
+  "expected": "unavailable: Local app, capture or occurrence accounting incomplete",
+  "observed": {
+    "occurrences": 6,
+    "copies": 2,
+    "knownNotAppended": 1
+  },
+  "changes": [
+    {
+      "fromEnd": 1,
+      "from": "pending=0",
+      "to": "pending=1"
+    }
+  ]
+}

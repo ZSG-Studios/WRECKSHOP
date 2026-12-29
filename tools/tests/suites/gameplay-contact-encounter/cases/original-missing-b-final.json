@@ -1,0 +1,13 @@
+{
+  "id": "original-missing-b-final",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/original-missing-b-final.ps1",
+  "mode": "numeric",
+  "refuse": "Incomplete delivery",
+  "changes": [
+    {
+      "path": "Clients.B.Rows",
+      "op": "drop",
+      "index": 4
+    }
+  ]
+}

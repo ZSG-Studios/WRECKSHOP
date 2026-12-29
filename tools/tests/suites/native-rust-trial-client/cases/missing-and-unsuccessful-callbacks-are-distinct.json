@@ -1,0 +1,5 @@
+{
+  "id": "missing-and-unsuccessful-callbacks-are-distinct",
+  "filter": "shared::trial::tests::missing_and_unsuccessful_callbacks_are_distinct",
+  "source": "game/shared/trial/cases/tests/missing_and_unsuccessful_callbacks_are_distinct.rs"
+}

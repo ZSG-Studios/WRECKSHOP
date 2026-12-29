@@ -1,0 +1,9 @@
+{
+  "id": "concurrent-same-player",
+  "source": "tools/tests/suites/gameplay-rejoin/cases/concurrent-same-player.ps1",
+  "mode": "plan",
+  "change": [],
+  "proof": "concurrent-same-player",
+  "expect": "pass",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/rejoin.rs"
+}

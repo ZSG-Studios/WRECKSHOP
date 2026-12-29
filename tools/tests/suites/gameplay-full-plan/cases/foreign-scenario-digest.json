@@ -1,0 +1,11 @@
+{
+  "id": "foreign-scenario-digest",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/foreign-scenario-digest.ps1",
+  "phase": "settings",
+  "change": [
+    "set",
+    "journal.Rows.1.scenarioSha256",
+    "EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE"
+  ],
+  "expect": "independently reviewed verdict"
+}

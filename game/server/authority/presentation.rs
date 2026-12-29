@@ -96,122 +96,30 @@ mod tests {
     }
     #[test]
     fn only_explicit_player_loses_position() {
-        let view = ViewerPresentation::new(WITHHELD, ViewMode::PositionHidden);
-        let canonical = ConfirmedState {
-            tick: 5050,
-            position_mm: [-80, 0, 0],
-            contacts: 2,
-            ..state()
-        };
-        same(project_state(Some(&view), VISIBLE, canonical), canonical);
-        same(
-            project_state(Some(&view), WITHHELD, canonical),
-            ConfirmedState {
-                position_mm: [0; 3],
-                ..canonical
-            },
-        );
-        same_cue(project_cue(Some(&view), WITHHELD, Some(cue())), cue());
+        include!("cases/presentation/only_explicit_player_loses_position.rs")
     }
     #[test]
     fn hidden_contact_preserves_visible_player_state_and_genuine_cue() {
-        let view = ViewerPresentation::new(WITHHELD, ViewMode::ContactHidden);
-        let canonical = state();
-        same(project_state(Some(&view), VISIBLE, canonical), canonical);
-        same(
-            project_state(Some(&view), WITHHELD, canonical),
-            ConfirmedState {
-                contacts: 0,
-                ..canonical
-            },
-        );
-        same_cue(project_cue(Some(&view), VISIBLE, Some(cue())), cue());
-        assert!(project_cue(Some(&view), WITHHELD, Some(cue())).is_none());
+        include!("cases/presentation/hidden_contact_preserves_visible_player_state_and_genuine_cue.rs")
     }
     #[test]
     fn canonical_observation_is_not_changed_by_projection() {
-        let canonical = state();
-        for mode in [
-            ViewMode::Visible,
-            ViewMode::PositionHidden,
-            ViewMode::ContactHidden,
-        ] {
-            let view = ViewerPresentation::new(WITHHELD, mode);
-            let _ = project_state(Some(&view), WITHHELD, canonical);
-            same(canonical, state());
-        }
+        include!("cases/presentation/canonical_observation_is_not_changed_by_projection.rs")
     }
     #[test]
     fn restoring_view_requires_an_actual_current_cue() {
-        let mut view = ViewerPresentation::new(WITHHELD, ViewMode::ContactHidden);
-        assert!(project_cue(Some(&view), WITHHELD, Some(cue())).is_none());
-        view.set_mode(ViewMode::Visible);
-        same(project_state(Some(&view), WITHHELD, state()), state());
-        assert!(project_cue(Some(&view), WITHHELD, None).is_none());
-        same_cue(project_cue(Some(&view), WITHHELD, Some(cue())), cue());
-        assert_eq!(view.player(), WITHHELD);
+        include!("cases/presentation/restoring_view_requires_an_actual_current_cue.rs")
     }
     #[test]
     fn ownership_never_retargets_the_bound_viewer() {
-        let view = ViewerPresentation::new(WITHHELD, ViewMode::PositionHidden);
-        for owner in [Some(VISIBLE), Some(WITHHELD), None] {
-            let canonical = ConfirmedState { owner, ..state() };
-            same(project_state(Some(&view), VISIBLE, canonical), canonical);
-            assert_eq!(
-                project_state(Some(&view), WITHHELD, canonical).position_mm,
-                [0; 3]
-            );
-            assert_eq!(view.player(), WITHHELD);
-        }
+        include!("cases/presentation/ownership_never_retargets_the_bound_viewer.rs")
     }
     #[test]
     fn unselected_ordinary_presentation_is_unchanged() {
-        same(project_state(None, VISIBLE, state()), state());
-        same(project_state(None, WITHHELD, state()), state());
-        same_cue(project_cue(None, VISIBLE, Some(cue())), cue());
-        same_cue(project_cue(None, WITHHELD, Some(cue())), cue());
-        assert!(project_cue(None, WITHHELD, None).is_none());
+        include!("cases/presentation/unselected_ordinary_presentation_is_unchanged.rs")
     }
     #[test]
     fn authored_display_modes_switch_only_the_bound_fields() {
-        let mut view = ViewerPresentation::new(WITHHELD, ViewMode::Visible);
-        let position_sample = ConfirmedState {
-            tick: 5050,
-            position_mm: [-80, 0, 0],
-            contacts: 2,
-            ..state()
-        };
-        view.set_mode(ViewMode::PositionHidden);
-        same(
-            project_state(Some(&view), VISIBLE, position_sample),
-            position_sample,
-        );
-        same(
-            project_state(Some(&view), WITHHELD, position_sample),
-            ConfirmedState {
-                position_mm: [0; 3],
-                ..position_sample
-            },
-        );
-        view.set_mode(ViewMode::ContactHidden);
-        same(project_state(Some(&view), VISIBLE, state()), state());
-        same(
-            project_state(Some(&view), WITHHELD, state()),
-            ConfirmedState {
-                contacts: 0,
-                ..state()
-            },
-        );
-        same_cue(project_cue(Some(&view), VISIBLE, Some(cue())), cue());
-        assert!(project_cue(Some(&view), WITHHELD, Some(cue())).is_none());
-        view.set_mode(ViewMode::Visible);
-        let restored = ConfirmedState {
-            tick: 5225,
-            position_mm: [100, 0, 0],
-            revision: 71,
-            ..state()
-        };
-        same(project_state(Some(&view), WITHHELD, restored), restored);
-        assert!(project_cue(Some(&view), WITHHELD, None).is_none());
+        include!("cases/presentation/authored_display_modes_switch_only_the_bound_fields.rs")
     }
 }

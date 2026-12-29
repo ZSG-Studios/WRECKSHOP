@@ -1,0 +1,15 @@
+{
+  "id": "impaired-replacement-b-attempt",
+  "source": "tools/tests/suites/gameplay-trial-baselines/cases/impaired-replacement-b-attempt.ps1",
+  "family": "baselines",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "replacement-b-attempt",
+  "expected": "B registration attempt",
+  "edits": [
+    {
+      "field": "B.record.attempt",
+      "to": 2
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "id": "ignore-nested-suite",
+  "check": "nested",
+  "directory": "alpha/nested",
+  "expected": [
+    "alpha",
+    "beta"
+  ]
+}

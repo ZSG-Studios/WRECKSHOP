@@ -1,0 +1,12 @@
+{
+  "id": "original-missing-footer",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/original-missing-footer.ps1",
+  "mode": "numeric",
+  "refuse": "Contact authority journal is not complete",
+  "changes": [
+    {
+      "path": "Journal.Footer",
+      "op": "erase"
+    }
+  ]
+}

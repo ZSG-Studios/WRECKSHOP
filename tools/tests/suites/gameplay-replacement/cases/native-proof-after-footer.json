@@ -1,0 +1,10 @@
+{
+  "id": "native-proof-after-footer",
+  "source": "tools/tests/suites/gameplay-replacement/cases/native-proof-after-footer.ps1",
+  "change": [
+    "closed"
+  ],
+  "expect": "pass",
+  "events": "unchecked",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/replacement.rs"
+}

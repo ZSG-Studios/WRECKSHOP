@@ -1,0 +1,11 @@
+{
+  "id": "retirement-at-deadline",
+  "source": "tools/tests/suites/gameplay-replacement/cases/retirement-at-deadline.ps1",
+  "change": [
+    "/host/2/nativePoint/bits",
+    "4024000000000000"
+  ],
+  "expect": "before expiry",
+  "events": "unchecked",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/replacement.rs"
+}

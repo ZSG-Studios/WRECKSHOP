@@ -1,0 +1,10 @@
+{
+  "id": "missing-hold",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "missing-hold",
+  "label": "PASS removed native hold with unchanged ticks",
+  "refusal": "exactly one EN67 hold",
+  "fixture": "window",
+  "intervalNs": 16666667,
+  "tick": 59
+}

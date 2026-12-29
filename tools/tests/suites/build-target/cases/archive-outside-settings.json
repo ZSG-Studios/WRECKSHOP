@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "archive-outside-settings",
+  "family": "cargo",
+  "archive": "tool.tar",
+  "filename": "tool.exe",
+  "probes": [
+    "tool.exe",
+    "tool*.exe"
+  ],
+  "outside": [
+    "CURL_HOME",
+    "SystemRoot"
+  ]
+}

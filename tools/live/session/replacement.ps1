@@ -234,8 +234,31 @@ function Read-LiveReplacement {
         $Sources.ReplacementTrace -ieq $Sources.ReplacementLog) {
         throw 'Replacement sources share a producer identity or log'
     }
+    # Measure only existing live reads that return no complete capture line.
+    # The gaps include other launcher work, not just the polling sleep.
+    $times = $Sources['ObservationTimes']
+    $clock = $Sources['ObservationClock']
+    $measure = !$Sources.Contains('Terminal') -and $clock -is [Diagnostics.Stopwatch] -and
+        $times -is [Collections.IDictionary] -and $times.Contains('startReturned') -and
+        !$times.Contains('headerRead')
+    if ($measure) { $readStart = $clock.ElapsedTicks }
     $trace = @(Read-LiveReplacementPrefix $Sources.LogDirectory $Sources.ReplacementTrace -HeaderOnly)
-    if (!$trace.Count) { return }
+    if (!$trace.Count) {
+        if ($measure) {
+            $readEnd = $clock.ElapsedTicks
+            if (!$times.Contains('noCompleteLine')) {
+                $times.noCompleteLine = [ordered]@{
+                    firstReadEntered=$readStart; lastReadReturned=$readEnd
+                    reads=0; totalReadTicks=0L
+                }
+            }
+            $sample = $times.noCompleteLine
+            $sample.lastReadReturned = $readEnd
+            $sample.reads++
+            $sample.totalReadTicks += $readEnd - $readStart
+        }
+        return
+    }
     $header = ConvertFrom-LiveReplacementJson $trace[0]
     Assert-LiveReplacementHeader $header 'capture' $Sources.SessionId $Sources.ReplacementProcess
     if ($header.role -cne 'client') { throw 'Replacement presentation source is not a client trace' }

@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "stale-claims",
+  "expect": {
+    "removed": 0,
+    "folders": 0,
+    "skipped": 0,
+    "claims": 1
+  }
+}

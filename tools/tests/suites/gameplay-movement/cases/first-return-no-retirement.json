@@ -1,0 +1,10 @@
+{
+  "id": "first-return-no-retirement",
+  "source": "tools/tests/suites/gameplay-movement/cases/first-return-no-retirement.ps1",
+  "mode": "Full",
+  "change": [
+    "retirements",
+    0
+  ],
+  "expect": "First return lacks the local leave"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "extra-planbytes-field",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/extra-planbytes-field.ps1",
+  "phase": "bridge",
+  "change": [
+    "set",
+    "envelope.Plan.PlanBytes",
+    "extra"
+  ],
+  "expect": "Expected independently reviewed Full plan"
+}

@@ -175,7 +175,7 @@ this summary falls behind. Bring conflicts to Voice.
   `sdk/languages/`, guest adapters in `sdk/runtimes/` and shader guidance
   in `sdk/shaders/`. Keep compiler installation and orchestration in `tools/`.
   Use the [language guide](../../sdk/languages/README.md) and the compiler catalog.
-  Queue the Xmake `layout` task after changing paths or adding a language.
+  Queue the registered `layout` suite after changing paths or adding a language.
   Test the affected consumers as well. Document planned modules until they
   have an implementation. Keep vendored upstream names unchanged.
 - Give each addon a stable `<type>-<language>` ID and one package in
@@ -201,7 +201,7 @@ this summary falls behind. Bring conflicts to Voice.
   definitions with their package. Use `tests/validation.toml` for the suite.
   Put inputs in `tests/fixtures/` and expected results in `tests/expected/`.
   Test each addon independently before testing its composition. Use
-  `tools/xmake.ps1 check-addon movement-rust` for a single example.
+  [the Rust worker check](../wasm.md#independent-packages) for a single example.
 - Put game modes in `experiences/`, content-only packages in `content/` and
   editor tools in `editor-tools/`. Create the last two with their first real
   package.
@@ -254,9 +254,11 @@ this summary falls behind. Bring conflicts to Voice.
   packages, client behavior and protections as desktop. Missing functionality
   blocks that platform. Keep build, runtime and store verdicts separate.
   Follow-up dates, mobile editors and mobile servers remain uncommitted.
-  Current verification is Windows x64 only, including the headless server,
-  worker, CPU and hardware graphics tests. Defer Linux setup and execution
-  until platform qualification resumes. Linux does not gate Stage 1 or entry
+  Follow the [portable pipeline](tooling.md#portable-pipeline) for all three
+  desktop source paths now. Verify Windows x64 first, including the headless
+  server, worker, CPU and hardware graphics tests. Defer Linux x64 and Apple
+  silicon setup and execution until platform qualification resumes.
+  Linux does not gate Stage 1 or entry
   into Stage 2. Keep all untested targets unverified and retain launch gates.
   Follow [platform boundaries](../../markdowns/plan/audit.md#platform-boundaries).
   Prefer portable Rust and Bevy APIs. Confine OS-specific calls and build

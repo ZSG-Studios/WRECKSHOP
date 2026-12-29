@@ -1,0 +1,7 @@
+{
+  "id": "e2-fuel-and-deadline-faults-drop-only-their-store",
+  "filter": "check::faults::e2_fuel_and_deadline_faults_drop_only_their_store",
+  "source": "game/runtime/addon-worker/src/check/faults.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

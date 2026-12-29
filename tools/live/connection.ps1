@@ -88,6 +88,23 @@ $invoke = {
             $Timing.row[$Span]=[long]$now-$Timing.marks[$Span]
         } catch { try { $Timing.row.clockUnavailable=$true; $Timing.sink.unavailable=$true } catch {} }
     }
+    function RecordPrivateBackendBody($Timing,[string]$Text) {
+        if (!$Timing) { return }
+        $sink=$Timing.sink; $attempted=$false; $retained=$false
+        try {
+            if ($sink.backendAttempted -isnot [long] -or $sink.backendAttempted -eq [long]::MaxValue) { throw 'Anonymous body observer unavailable' }
+            $sink.backendAttempted++; $attempted=$true
+            if ($sink.backendRows.Count -ge 64) { throw 'Anonymous body observer saturated' }
+            $match=[regex]::Match($Text,'\AWS_PRIVATE_BODY_V1\|([0-9]{1,19})\|([0-9]{1,19})\r?\n\z')
+            [long]$ticks=0;[long]$frequency=0
+            if (!$match.Success -or ![long]::TryParse($match.Groups[1].Value,[ref]$ticks) -or
+                ![long]::TryParse($match.Groups[2].Value,[ref]$frequency) -or $ticks -lt 0 -or $frequency -le 0) { throw 'Anonymous body observation absent' }
+            $sink.backendRows.Add([ordered]@{ordinal=$Timing.row.ordinal;category='privateBackendBody';clock='private-child-stopwatch';elapsedTicks=$ticks;ticksPerSecond=$frequency})
+            $retained=$true
+        } catch {
+            try { $sink.backendUnavailable=$true;if($attempted -and !$retained -and $sink.backendDropped -lt [long]::MaxValue){$sink.backendDropped++} } catch {}
+        }
+    }
     function RunPrivateChild([string]$Program,[string[]]$Arguments,[string]$Working,[byte[]]$InputBytes,[hashtable]$Environment) {
         $timing=BeginChildPerformance
         MarkChildPerformance $timing 'constructionTicks' $false
@@ -97,6 +114,8 @@ $invoke = {
         $info.RedirectStandardInput=$true; $info.RedirectStandardOutput=$true; $info.RedirectStandardError=$true
         foreach ($argument in $Arguments) { $info.ArgumentList.Add($argument) }
         foreach ($key in $Environment.Keys) { $info.Environment[$key]=$Environment[$key] }
+        [void]$info.Environment.Remove('WRECKSHOP_PRIVATE_BODY_OBSERVER')
+        if ($Operation -ceq 'Issue' -and $timing) { $info.Environment['WRECKSHOP_PRIVATE_BODY_OBSERVER']='1' }
         $process = [Diagnostics.Process]::new(); $process.StartInfo=$info
         $memory = [IO.MemoryStream]::new()
         MarkChildPerformance $timing 'constructionTicks' $true
@@ -127,7 +146,11 @@ $invoke = {
             $state.childUncertain=$false
             $failureCategory='child-output-failed'
             MarkChildPerformance $timing 'outputTicks' $false
-            try { $null=$output.GetAwaiter().GetResult(); $null=$errorOutput.GetAwaiter().GetResult() }
+            try {
+                $bodyText=$null
+                try { $null=$output.GetAwaiter().GetResult(); $bodyText=$errorOutput.GetAwaiter().GetResult() }
+                finally { RecordPrivateBackendBody $timing $bodyText }
+            }
             finally { MarkChildPerformance $timing 'outputTicks' $true }
             $failureCategory='child-refused'
             if ($process.ExitCode -ne 0 -or $memory.Length -gt 4096) { throw 'Private operation refused' }
@@ -241,7 +264,7 @@ $invoke = {
             if ($Context.clock -isnot [Diagnostics.Stopwatch] -or !$Context.clock.IsRunning -or
                 $Context.clock.Elapsed.TotalSeconds -ge $Context.timeoutSeconds) { throw 'Preparation deadline invalid' }
             $backendPath=Ordinary (Join-Path $project 'game/shared/networking/connection/private-files.ps1')
-            if ((Get-FileHash -LiteralPath $backendPath).Hash -cne '1763E0DFF1F28CEEC191A34A9AE8A3D9C85CDF4B92F2D895B47F95FF752B9B51') { throw 'DB1 private backend identity differs' }
+            if ((Get-FileHash -LiteralPath $backendPath).Hash -cne '8952215E72D8894CA64E69F8C7E926C407F92D395F48695E5A6B38664C62BF21') { throw 'DB1 private backend identity differs' }
             $state.backend=[IO.File]::ReadAllText($backendPath)
             $state.scratch=$scratch; $state.working=$working; $state.program=$program
             $label='live-'+[Guid]::NewGuid().ToString('N')
@@ -270,8 +293,8 @@ $invoke = {
             if ($state.qualification) {
                 $clientPath=Ordinary (Join-Path $project 'tools/live/control-files.ps1')
                 $workerPath=Ordinary (Join-Path $project 'game/shared/networking/connection/control-files.ps1')
-                if ((Get-FileHash -LiteralPath $clientPath).Hash -cne 'DBF2264209DE2B9424189201E1D5A82337AB773FC6D05CD383E1310562A76240' -or
-                    (Get-FileHash -LiteralPath $workerPath).Hash -cne '7FCCC0026B85AB8D79D3DA9B8307D6AB40514C5792B3E0D1A8C3953316A24297') { throw 'Local control-file helper identity differs' }
+                if ((Get-FileHash -LiteralPath $clientPath).Hash -cne '10B26FCD802712AB5BDE59F0A92CF059FBF40BCB1ECDD0A60E0322AC706FDF4A' -or
+                    (Get-FileHash -LiteralPath $workerPath).Hash -cne '4C3BEAEEED4F689DD432F04447B31F11C254185069B1079173CF908BF632F496') { throw 'Local control-file helper identity differs' }
                 $state.controlClientSource=[IO.File]::ReadAllText($clientPath)
                 $workerSource=[IO.File]::ReadAllText($workerPath)
                 . ([scriptblock]::Create($state.controlClientSource))
@@ -407,10 +430,16 @@ $invoke = {
             return
         }
         Cleanup {
+            function MarkCleanupStage([string]$Category) {
+                try { $Context.cleanupFailureCategory=$Category } catch {}
+            }
+            MarkCleanupStage 'cleanup-helper-close-failed'
             # Caller must first finish all owned processes; no live cleanup.
             if ($state.controlFiles) { Close-LocalControlFiles $state.controlFiles }
+            MarkCleanupStage 'cleanup-child-unresolved'
             if ($state.childUncertain) { throw 'Private child completion unresolved; state preserved' }
-            if ($state.cleaned -or !$state.ContainsKey('root')) { return }
+            if ($state.cleaned -or !$state.ContainsKey('root')) { try { [void]$Context.Remove('cleanupFailureCategory') } catch {}; return }
+            MarkCleanupStage 'cleanup-process-visibility-or-liveness-refused'
             AssertStopped
             function CleanupRead([string]$Path) {
                 $null=Ordinary $Path
@@ -440,8 +469,9 @@ $invoke = {
             }
             $timer=[Diagnostics.Stopwatch]::StartNew()
             $present=[Collections.Generic.List[string]]::new()
+            MarkCleanupStage 'cleanup-original-file-verification-refused'
             foreach ($path in $state.files.Keys) {
-                if ($timer.Elapsed.TotalSeconds -ge 30) { throw 'Private cleanup deadline exceeded; state preserved' }
+                if ($timer.Elapsed.TotalSeconds -ge 30) { MarkCleanupStage 'cleanup-deadline-exceeded'; throw 'Private cleanup deadline exceeded; state preserved' }
                 $null=Ordinary $path -AbsentLeaf
                 if (!(Test-Path -LiteralPath $path)) { continue }
                 if (!$state.files[$path]) { throw 'Incomplete private output preserved' }
@@ -451,6 +481,7 @@ $invoke = {
                 if ($digest -cne $state.files[$path]) { throw 'Changed private output preserved' }
                 $present.Add($path)
             }
+            MarkCleanupStage 'cleanup-directory-inventory-refused'
             foreach ($directory in @($state.directory,$state.root)) {
                 if ($directory -and (Test-Path -LiteralPath $directory)) {
                     $null=Ordinary $directory
@@ -459,13 +490,15 @@ $invoke = {
                     }
                 }
             }
+            MarkCleanupStage 'cleanup-original-recheck-or-removal-refused'
             foreach ($path in $present) {
-                if ($timer.Elapsed.TotalSeconds -ge 30) { throw 'Private cleanup deadline exceeded; remaining state preserved' }
+                if ($timer.Elapsed.TotalSeconds -ge 30) { MarkCleanupStage 'cleanup-deadline-exceeded'; throw 'Private cleanup deadline exceeded; remaining state preserved' }
                 # Recheck the exact bytes immediately before the DB1 unlink.
                 $expected=$state.files[$path]
                 if ((CleanupDigest $path) -cne $expected) { throw 'Replaced private output preserved' }
                 $null=Private $path 'remove'
             }
+            MarkCleanupStage 'cleanup-directory-removal-refused'
             foreach ($directory in @($state.directory,$state.root)) {
                 if ($directory -and (Test-Path -LiteralPath $directory)) {
                     $null=Ordinary $directory
@@ -474,6 +507,7 @@ $invoke = {
             }
             $state.prepared=$false
             $state.cleaned=$true
+            try { [void]$Context.Remove('cleanupFailureCategory') } catch {}
             return
         }
         Control {

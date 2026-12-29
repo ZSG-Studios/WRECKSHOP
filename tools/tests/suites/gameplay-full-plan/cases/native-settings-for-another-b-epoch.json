@@ -1,0 +1,11 @@
+{
+  "id": "native-settings-for-another-b-epoch",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/native-settings-for-another-b-epoch.ps1",
+  "phase": "settings",
+  "change": [
+    "set",
+    "journal.Rows.1.bEpoch",
+    3
+  ],
+  "expect": "independently reviewed verdict"
+}

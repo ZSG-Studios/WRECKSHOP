@@ -1,0 +1,12 @@
+{
+  "id": "readiness-malformed-row",
+  "source": "tools/pipeline/domains/rendering/native/src/display.rs",
+  "selector": "readiness-malformed-row",
+  "label": "PASS malformed complete row",
+  "ticks": [
+    4755
+  ],
+  "watchdog": 10,
+  "waits": 0,
+  "refusal": "JSON"
+}

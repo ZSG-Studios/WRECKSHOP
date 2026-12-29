@@ -1,0 +1,11 @@
+{
+  "id": "full-timeout-reversed-b-admissions",
+  "source": "tools/tests/suites/gameplay-trace/cases/full-timeout-reversed-b-admissions.ps1",
+  "reader": "expiry",
+  "interrupted": false,
+  "change": [
+    "order",
+    "reverse-b"
+  ],
+  "expect": "native admission or prior retirement order"
+}

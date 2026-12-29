@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "name": "build-run-history",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "labeled-collisions",
+      "file": "cases/labeled-collisions.json"
+    },
+    {
+      "id": "retain-two-completions",
+      "file": "cases/retain-two-completions.json"
+    },
+    {
+      "id": "default-retention",
+      "file": "cases/default-retention.json"
+    },
+    {
+      "id": "subject-eligibility",
+      "file": "cases/subject-eligibility.json"
+    },
+    {
+      "id": "list-isolation",
+      "file": "cases/list-isolation.json"
+    },
+    {
+      "id": "stale-claims",
+      "file": "cases/stale-claims.json"
+    },
+    {
+      "id": "terminal-receipts",
+      "file": "cases/terminal-receipts.json"
+    },
+    {
+      "id": "missing-start-signal",
+      "file": "cases/missing-start-signal.json"
+    },
+    {
+      "id": "concurrent-claims",
+      "file": "cases/concurrent-claims.json"
+    }
+  ]
+}

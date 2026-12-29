@@ -1,0 +1,12 @@
+{
+  "id": "hold-frame-after-resume",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "hold-frame-after-resume",
+  "label": "PASS frame after resume",
+  "refusal": "PF1 outside observed hold",
+  "fixture": "occurrence",
+  "intervalNs": 16666667,
+  "tick": 59,
+  "confirmationInside": true,
+  "extractionInside": true
+}

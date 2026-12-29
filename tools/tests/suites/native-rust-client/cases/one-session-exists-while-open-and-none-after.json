@@ -1,0 +1,5 @@
+{
+  "id": "one-session-exists-while-open-and-none-after",
+  "filter": "runtime::startup::tests::one_session_exists_while_open_and_none_after",
+  "source": "game/runtime/cases/startup/one_session_exists_while_open_and_none_after.rs"
+}

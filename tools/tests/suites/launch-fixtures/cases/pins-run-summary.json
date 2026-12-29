@@ -1,0 +1,29 @@
+{
+  "id": "pins-run-summary",
+  "siblings": [
+    {
+      "name": "launch-pins",
+      "rows": [
+        {"id":"source-rows"},
+        {"id":"incomplete-status"},
+        {"id":"deleted-source"},
+        {"id":"missing-source"},
+        {"id":"reviewed-source"},
+        {"id":"changed-source"},
+        {"id":"complete-stage"},
+        {"id":"stock-identity"},
+        {"id":"changed-tick-rate"},
+        {"id":"diagnostic-identity"},
+        {"id":"diagnostic-requires-stage"},
+        {"id":"unsupported-schema"},
+        {"id":"public-schema-refused"},
+        {"id":"changed-staged-byte"},
+        {"id":"raw-definition-bytes"},
+        {"id":"pin-data-roundtrip"},
+        {"id":"changed-client"},
+        {"id":"changed-module"},
+        {"id":"unexpected-stage-entry"}
+      ]
+    }
+  ]
+}

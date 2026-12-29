@@ -1,0 +1,11 @@
+{
+  "id": "changed-native-fence",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/changed-native-fence.ps1",
+  "phase": "settings",
+  "change": [
+    "set",
+    "journal.Rows.1.fences.1",
+    4281
+  ],
+  "expect": "independently reviewed verdict"
+}

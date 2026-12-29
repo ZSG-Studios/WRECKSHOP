@@ -1,0 +1,11 @@
+{
+  "id": "native-validator-recipient-change",
+  "source": "tools/tests/suites/gameplay-trace/cases/native-validator-recipient-change.ps1",
+  "reader": "control",
+  "interrupted": false,
+  "change": [
+    "contacts",
+    3
+  ],
+  "expect": "Recipient disagrees"
+}

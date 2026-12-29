@@ -1,0 +1,5 @@
+{
+  "id": "retry-without-an-original-invocation-is-never-promoted",
+  "filter": "shared::trial::tests::retry_without_an_original_invocation_is_never_promoted",
+  "source": "game/shared/trial/cases/tests/retry_without_an_original_invocation_is_never_promoted.rs"
+}

@@ -1,0 +1,7 @@
+{
+  "id": "d7-interpreter-imports-match-the-profile-and-signature",
+  "filter": "check::faults::d7_interpreter_imports_match_the_profile_and_signature",
+  "source": "game/runtime/addon-worker/src/check/faults.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

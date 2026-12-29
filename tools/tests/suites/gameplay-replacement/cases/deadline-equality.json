@@ -1,0 +1,11 @@
+{
+  "id": "deadline-equality",
+  "source": "tools/tests/suites/gameplay-replacement/cases/deadline-equality.ps1",
+  "change": [
+    "/host/3/nativePoint/bits",
+    "4024000000000000"
+  ],
+  "expect": "do not prove replacement before expiry",
+  "events": "unchecked",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/replacement.rs"
+}

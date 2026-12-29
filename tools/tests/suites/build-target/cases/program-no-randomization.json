@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "id": "program-no-randomization",
+  "family": "image",
+  "flags": 33056,
+  "expected": [
+    "a.exe:flags-8120"
+  ]
+}

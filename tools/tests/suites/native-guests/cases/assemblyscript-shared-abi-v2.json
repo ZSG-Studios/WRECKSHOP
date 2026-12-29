@@ -1,0 +1,8 @@
+{
+  "id": "assemblyscript-shared-abi-v2",
+  "language": "assemblyscript",
+  "profile": "direct",
+  "addon": "movement-assemblyscript",
+  "source": "addons/assemblyscript/movement/tests/validation.toml",
+  "suite": "movement-abi-v2"
+}

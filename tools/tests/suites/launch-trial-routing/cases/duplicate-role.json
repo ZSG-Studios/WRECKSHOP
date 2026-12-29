@@ -1,0 +1,10 @@
+{
+  "id": "duplicate-role",
+  "mode": "GameplayZero",
+  "run": "2026-12-29_00-00-00-gameplay-zero",
+  "replace": {
+    "index": 3,
+    "copy": 2
+  },
+  "refuse": "Gameplay trial server must use its published role path."
+}

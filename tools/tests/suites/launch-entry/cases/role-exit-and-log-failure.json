@@ -1,0 +1,32 @@
+{
+  "id": "role-exit-and-log-failure",
+  "pid": 93,
+  "capture": "11112222333344445555666677778888",
+  "closed": {"IsFaulted": false, "IsCanceled": false, "IsCompleted": true},
+  "roles": [
+    "Host",
+    "Blank",
+    "A",
+    "B",
+    "BClean",
+    "BCrash",
+    "Incompatible"
+  ],
+  "codes": [
+    -1073741510,
+    0,
+    1
+  ],
+  "pumps": [
+    {"IsFaulted": false, "IsCanceled": false},
+    {"IsFaulted": true, "IsCanceled": false},
+    {"IsFaulted": false, "IsCanceled": true}
+  ],
+  "invalid": [
+    "Unknown exited early with code 1",
+    "A exited early with code 1 detail",
+    "A exited early with code 2147483648",
+    "Host log capture failed extra",
+    "BClean did not finish its ordinary stop extra"
+  ]
+}

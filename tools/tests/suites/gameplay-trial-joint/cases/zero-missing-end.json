@@ -1,0 +1,16 @@
+{
+  "id": "zero-missing-end",
+  "source": "tools/tests/suites/gameplay-trial-joint/cases/zero-missing-end.ps1",
+  "family": "joint",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "missing-end",
+  "expected": "unavailable",
+  "finalTick": 1057,
+  "edits": [
+    {
+      "field": "kind",
+      "to": "other"
+    }
+  ]
+}

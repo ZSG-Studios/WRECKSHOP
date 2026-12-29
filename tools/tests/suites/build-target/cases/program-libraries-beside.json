@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "program-libraries-beside",
+  "family": "image",
+  "engine": "bevy_dylib.dll",
+  "rust": "std-0123456789abcdef.dll",
+  "steam": "steam_api64.dll",
+  "expected": [
+    [],
+    [
+      "bevy_dylib.dll:lacks-std-0123456789abcdef.dll"
+    ]
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "id": "hold-repeat",
+  "source": "tools/tests/suites/gameplay-contact-denial/cases/hold-repeat.ps1",
+  "mode": "witness",
+  "refuse": "Physical mismatch at +64",
+  "changes": [
+    {
+      "path": "Authority.6.Edge",
+      "op": "set",
+      "value": "begin"
+    }
+  ]
+}

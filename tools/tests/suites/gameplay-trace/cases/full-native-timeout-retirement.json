@@ -1,0 +1,8 @@
+{
+  "id": "full-native-timeout-retirement",
+  "source": "tools/tests/suites/gameplay-trace/cases/full-native-timeout-retirement.ps1",
+  "reader": "expiry",
+  "interrupted": false,
+  "change": [],
+  "expect": "pass"
+}

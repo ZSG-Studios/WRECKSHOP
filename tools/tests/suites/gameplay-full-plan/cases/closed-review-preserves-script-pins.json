@@ -1,0 +1,7 @@
+{
+  "id": "closed-review-preserves-script-pins",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/closed-review-preserves-script-pins.ps1",
+  "phase": "bridge",
+  "change": [],
+  "expect": "pass"
+}

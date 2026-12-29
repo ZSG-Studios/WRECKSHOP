@@ -1,0 +1,6 @@
+{
+  "id": "client-selected-malformed-or-unknown-mode-cannot-fall-back",
+  "role": "client",
+  "test": "runtime::launch::gameplay_entry::tests::selected_malformed_or_unknown_mode_cannot_fall_back",
+  "source": "game/runtime/launch/gameplay_entry.rs"
+}

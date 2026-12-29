@@ -1,0 +1,6 @@
+{
+  "id": "incompatible-client-ordinary-registration-stays-separate",
+  "role": "incompatible-client",
+  "test": "shared::networking::gameplay::tests::ordinary_registration_stays_separate",
+  "source": "game/shared/networking/gameplay.rs"
+}

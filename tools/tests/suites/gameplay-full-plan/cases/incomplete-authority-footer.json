@@ -1,0 +1,10 @@
+{
+  "id": "incomplete-authority-footer",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/incomplete-authority-footer.ps1",
+  "phase": "closure",
+  "change": [
+    "remove",
+    "footer.stopComplete"
+  ],
+  "expect": "complete Full display authority footer"
+}

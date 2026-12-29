@@ -1,0 +1,11 @@
+{
+  "id": "native-validator-unproven-result",
+  "source": "tools/tests/suites/gameplay-trace/cases/native-validator-unproven-result.ps1",
+  "reader": "control",
+  "interrupted": false,
+  "change": [
+    "unchanged",
+    false
+  ],
+  "expect": "unconfirmed host validator fixture rejection"
+}

@@ -10,7 +10,7 @@ Use the [language index](../../sdk/languages/README.md) to select `rust`, `c`, `
 
 For example, [movement-rust](../../addons/rust/movement/addon.toml) uses [on_tick](../../addons/rust/movement/shared/src/addon.rs) for the movement rule and [bridge.rs](../../addons/rust/movement/shared/src/bridge.rs) for the exchange. For C# inspect the managed bundle and Mono WASI adapter. For Luau inspect the bytecode and VM adapter. Check which payload the worker loaded when a change appears to have no effect.
 
-Keep creator rules in the guest language. Put reusable typed helpers in `sdk/languages/`, runtime adapters in `sdk/runtimes/` and compiler selection in [the tooling catalog](../../tools/addons/catalog.psd1). Give creators named inputs, units and results. Keep buffer offsets and runtime setup inside the SDK for new starters.
+Keep creator rules in the guest language. Put reusable typed helpers in `sdk/languages/`, runtime adapters in `sdk/runtimes/` and compiler selection in [the tooling catalog](../../tools/pipeline/domains/build/catalog.json). Give creators named inputs, units and results. Keep buffer offsets and runtime setup inside the SDK for new starters.
 
 ## Decide whether an interface must change
 
@@ -22,7 +22,18 @@ Preserve [movement v2](../../sdk/abi/abi.h), including both 48-byte little-endia
 
 During a [slow repair](../../markdowns/team.md#when-a-repair-is-taking-too-long), isolate the first failing language and layer. Check the changed binding or payload there first. Keep the required shared-contract matrix and actual host checks for integration.
 
-Freeze expected cases before discovery. With populated caches, use `./tools/xmake.ps1 --offline check-addon movement-rust` for that package. For another registered package use its manifest ID. A folder path is rejected by the selector: `addons/rust/movement` must report `unknown addon addons/rust/movement` without launching a build or worker. Use `./tools/xmake.ps1 --offline check` for shared changes affecting all nine. See [setup and selection](../../markdowns/wasm.md) for first runs. Record revision, changed inputs, loaded payload and each language's result. Separate worker evidence from live host, multiplayer and installed SDK claims.
+Freeze expected cases before discovery. With prepared inputs select
+`xmake ws --offline test-case native-guests/rust-shared-abi-v2` or
+`xmake ws --offline test-suite native-guests` for all nine. Keep the
+package command's compatibility checks separate. It must accept the
+manifest ID `movement-rust` and reject the path `addons/rust/movement`
+with `unknown addon addons/rust/movement` before a build or worker starts.
+Compare the [current selector](../../tools/pipeline/domains/build/guests.lua)
+with that original refusal. A generic package error leaves message parity
+open even if the request was rejected.
+See [setup and selection](../wasm.md). Record revision, changed inputs,
+loaded payload and each language's result. Keep worker evidence separate
+from live host, multiplayer and installed SDK claims.
 
 ## Verify a creator starter
 

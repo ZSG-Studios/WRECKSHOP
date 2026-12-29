@@ -1,0 +1,8 @@
+{
+  "id": "selected-move-keeps-raw-collect-origin",
+  "filter": "server::authority::tests::selected_move_keeps_raw_collect_origin",
+  "source": "game/server/authority/tests.rs",
+  "group": "applied-input",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

@@ -1,0 +1,20 @@
+{
+  "id": "stock-and-map-are-distinct",
+  "source": "tools/tests/suites/gameplay-d29/cases/stock-and-map-are-distinct.ps1",
+  "exercise": "AddonDenial",
+  "probe": "separate",
+  "anchor": 4000,
+  "steps": 46,
+  "deadlines": [
+    5120,
+    5200,
+    5280,
+    5360,
+    5440,
+    5520,
+    5600,
+    5680,
+    5760,
+    5840
+  ]
+}

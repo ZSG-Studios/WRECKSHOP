@@ -1,0 +1,14 @@
+{
+  "id": "impaired-missing-a-owner-field",
+  "source": "tools/tests/suites/gameplay-trial-baselines/cases/impaired-missing-a-owner-field.ps1",
+  "family": "baselines",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "missing-a-owner-field",
+  "expected": "A baseline state",
+  "edits": [
+    {
+      "field": "A.publication.state.owner"
+    }
+  ]
+}

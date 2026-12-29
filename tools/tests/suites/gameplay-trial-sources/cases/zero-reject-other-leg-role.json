@@ -1,0 +1,14 @@
+{
+  "id": "zero-reject-other-leg-role",
+  "source": "tools/tests/suites/gameplay-trial-sources/cases/zero-reject-other-leg-role.ps1",
+  "family": "sources",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "reject-other-leg-role",
+  "expected": "zero A original pin mismatch",
+  "substitute": [
+    "A",
+    "impaired",
+    "A"
+  ]
+}

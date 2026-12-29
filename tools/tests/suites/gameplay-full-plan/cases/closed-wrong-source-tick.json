@@ -1,0 +1,11 @@
+{
+  "id": "closed-wrong-source-tick",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/closed-wrong-source-tick.ps1",
+  "phase": "bridge",
+  "change": [
+    "set",
+    "launch.anchorSourceTick",
+    301
+  ],
+  "expect": "Closed launcher anchor differs"
+}

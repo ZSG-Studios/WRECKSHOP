@@ -1,0 +1,19 @@
+{
+  "id": "slot-projection-unchanged-witness-with-native-tick-increment-above-2-53",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/slot-projection-unchanged-witness-with-native-tick-increment-above-2-53.ps1",
+  "phase": "early",
+  "mode": "slot",
+  "refuse": "slot witness occurrence differs for A:1",
+  "changes": [
+    {
+      "path": "Registration.A.SlotTick",
+      "op": "set",
+      "value": "u64:9007199254741250"
+    },
+    {
+      "path": "Rows.1.tick",
+      "op": "set",
+      "value": "u64:9007199254741251"
+    }
+  ]
+}

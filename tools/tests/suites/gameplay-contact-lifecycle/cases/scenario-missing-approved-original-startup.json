@@ -1,0 +1,12 @@
+{
+  "id": "scenario-missing-approved-original-startup",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-missing-approved-original-startup.ps1",
+  "mode": "scenario",
+  "refuse": "StartupRef",
+  "changes": [
+    {
+      "path": "Selection.StartupRef",
+      "op": "erase"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "id": "foreign-original-host",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/foreign-original-host.ps1",
+  "phase": "settings",
+  "change": [
+    "set",
+    "envelope.Application.AuthorityHeader.process",
+    101
+  ],
+  "expect": "original Host capture"
+}

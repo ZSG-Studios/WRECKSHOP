@@ -1,0 +1,8 @@
+{
+  "id": "n2-reject-wrong-pose",
+  "code": "0A-N2",
+  "source": "game/shared/world/examples/world-probe.rs",
+  "workers": 1,
+  "order": "ascending",
+  "mutation": "world 2 4 0"
+}

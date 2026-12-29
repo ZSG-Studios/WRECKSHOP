@@ -1,0 +1,13 @@
+{
+  "id": "composed-cross-session",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/composed-cross-session.ps1",
+  "mode": "numeric",
+  "refuse": "Contact encounter identity differs: Session",
+  "changes": [
+    {
+      "path": "Evidence.Session",
+      "op": "set",
+      "value": 83
+    }
+  ]
+}

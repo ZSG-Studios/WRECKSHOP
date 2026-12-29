@@ -1,0 +1,7 @@
+{
+  "id": "invalid-frames",
+  "filter": "runtime::bindings::live::tests::invalid_frames",
+  "source": "game/runtime/bindings/live/tests.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

@@ -1,0 +1,5 @@
+{
+  "id": "solo-pause-preserves-fraction-and-shared-clock-refuses-pause",
+  "filter": "server::sessions::stop::tests::solo_pause_preserves_fraction_and_shared_clock_refuses_pause",
+  "source": "game/server/sessions/cases/stop/solo_pause_preserves_fraction_and_shared_clock_refuses_pause.rs"
+}

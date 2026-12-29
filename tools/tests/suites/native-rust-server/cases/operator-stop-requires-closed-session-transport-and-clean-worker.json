@@ -1,0 +1,5 @@
+{
+  "id": "operator-stop-requires-closed-session-transport-and-clean-worker",
+  "filter": "server::sessions::stop::tests::operator_stop_requires_closed_session_transport_and_clean_worker",
+  "source": "game/server/sessions/cases/stop/operator_stop_requires_closed_session_transport_and_clean_worker.rs"
+}

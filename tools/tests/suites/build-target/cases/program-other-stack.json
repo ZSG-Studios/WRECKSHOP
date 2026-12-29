@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "id": "program-other-stack",
+  "family": "image",
+  "stack": 1048576,
+  "expected": [
+    "a.exe:stack-100000"
+  ]
+}

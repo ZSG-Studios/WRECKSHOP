@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "id": "record-intact",
+  "family": "tools",
+  "action": "intact",
+  "file": "",
+  "expected": []
+}

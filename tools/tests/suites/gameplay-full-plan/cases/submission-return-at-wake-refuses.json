@@ -1,0 +1,11 @@
+{
+  "id": "submission-return-at-wake-refuses",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/submission-return-at-wake-refuses.ps1",
+  "phase": "closure",
+  "change": [
+    "set",
+    "returned",
+    4240
+  ],
+  "expect": "original wake window"
+}

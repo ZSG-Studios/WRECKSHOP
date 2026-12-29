@@ -1,0 +1,23 @@
+{
+  "id": "prestart-ownership-wait",
+  "kind": "ownership",
+  "anchor": 2800,
+  "samples": [
+    {
+      "current": 100,
+      "seconds": 75
+    },
+    {
+      "current": 2799,
+      "seconds": 31
+    },
+    {
+      "current": 2800,
+      "seconds": 30
+    },
+    {
+      "seconds": 30
+    }
+  ],
+  "hold": "Supplemental gameplay collection is held pending an approved producer and observation route"
+}

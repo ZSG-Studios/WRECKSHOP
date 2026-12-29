@@ -1,0 +1,13 @@
+{
+  "id": "coercion-cue-begin",
+  "source": "tools/tests/suites/gameplay-contact-denial/cases/coercion-cue-begin.ps1",
+  "mode": "witness",
+  "refuse": "Restored cue mismatch at Host",
+  "changes": [
+    {
+      "path": "Cues.1.BeginRef",
+      "op": "set",
+      "value": true
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "consumer-row-removed",
+  "changes": [
+    [
+      "remove",
+      "/Consumers/8"
+    ]
+  ],
+  "expect": [
+    "required:C09",
+    "unlisted:xmake.lua"
+  ]
+}

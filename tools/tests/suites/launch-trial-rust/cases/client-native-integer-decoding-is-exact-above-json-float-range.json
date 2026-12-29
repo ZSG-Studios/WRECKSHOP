@@ -1,0 +1,6 @@
+{
+  "id": "client-native-integer-decoding-is-exact-above-json-float-range",
+  "role": "client",
+  "test": "runtime::launch::gameplay_entry::wire::tests::native_integer_decoding_is_exact_above_json_float_range",
+  "source": "game/runtime/launch/gameplay_wire.rs"
+}

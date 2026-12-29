@@ -17,6 +17,7 @@ function Read-PerformanceCapture($Lines, $Manifest, $Spec, [string]$Role) {
     $sequence = [decimal]0
     $written = [decimal]0
     $elapsed = [decimal]0
+    $lossSinceSample = [decimal]0
     $lastId = $null
     $loss = [Collections.Generic.List[object]]::new()
     $samples = [Collections.Generic.List[object]]::new()
@@ -25,11 +26,11 @@ function Read-PerformanceCapture($Lines, $Manifest, $Spec, [string]$Role) {
     $kind = if ($Role -ceq 'authority') { 'tick' } else { 'frame' }
     foreach ($line in $Lines) {
         if ($finished) { throw 'Unexpected record after end.' }
-        $row = ConvertFrom-Json -InputObject $line -AsHashtable -Depth 8 -ErrorAction Stop
-        if ($row -isnot [Collections.IDictionary]) { throw 'Expected a JSON object.' }
+        $row = ConvertFrom-Json -InputObject $line -AsHashtable -NoEnumerate -Depth 8 -ErrorAction Stop
+        if ($row -isnot [Collections.IDictionary] -or $row.kind -isnot [string]) { throw 'Expected a typed capture object.' }
         if (!$header) {
             if ($row.kind -cne 'capture' -or (Get-PerformanceInteger $row.schemaVersion schemaVersion) -ne 1 -or
-                $row.role -cne $Role -or (Get-PerformanceInteger $row.runId runId) -ne $Manifest.runId -or
+                $row.role -isnot [string] -or $row.role -cne $Role -or (Get-PerformanceInteger $row.runId runId) -ne $Manifest.runId -or
                 (Get-PerformanceInteger $row.sessionId sessionId) -ne $Manifest.sessionId -or
                 (Get-PerformanceInteger $row.process process) -ne $Spec.process) {
                 throw 'Capture identity mismatch.'
@@ -42,6 +43,7 @@ function Read-PerformanceCapture($Lines, $Manifest, $Spec, [string]$Role) {
             $last = Get-PerformanceInteger $row.lastSequence lastSequence
             if ($first -ne ($sequence + 1) -or $last -lt $first) { throw 'Invalid gap range.' }
             $loss.Add(@{ firstSequence = $first; lastSequence = $last })
+            $lossSinceSample += $last - $first + 1
             $sequence = $last
             continue
         }
@@ -65,10 +67,11 @@ function Read-PerformanceCapture($Lines, $Manifest, $Spec, [string]$Role) {
         $elapsed = $stamp
         if ($row.kind -ceq $kind) {
             $id = Get-PerformanceInteger $row[$kind] $kind
-            if ($null -ne $lastId -and ($id -le $lastId -or
-                ($loss.Count -eq 0 -and $id -ne ($lastId + 1)))) {
+            # A lost record can explain at most one missing ID, only between these two samples.
+            if ($null -ne $lastId -and ($id -le $lastId -or $id -gt ($lastId + 1 + $lossSinceSample))) {
                 throw "Duplicate or nonconsecutive $kind identity."
             }
+            $lossSinceSample = [decimal]0
             $lastId = $id
             $samples.Add($row)
         }
@@ -87,7 +90,8 @@ function Get-PerformanceMetric($Row, [string]$Name) {
         throw "Missing or malformed metric $Name."
     }
     if ($metric.Contains('value')) { return @{ value = $metric.value } }
-    if ($metric.unavailable -cnotin @('notSampled', 'unsupported', 'notApplicable', 'pending', 'disabled')) {
+    if ($metric.unavailable -isnot [string] -or
+        $metric.unavailable -cnotin @('notSampled', 'unsupported', 'notApplicable', 'pending', 'disabled')) {
         throw "Unknown availability for $Name."
     }
     @{ unavailable = $metric.unavailable }
@@ -124,7 +128,12 @@ function Get-PerformanceWindow($Rows, [decimal]$Start, [decimal]$BoundaryLimitNs
     foreach ($row in $Rows) {
         if ($row.elapsedNs -le $Start) { $before = $row }
         if ($row.elapsedNs -gt $Start -and $row.elapsedNs -le $end) { $window.Add($row) }
-        if ($row.elapsedNs -ge $end) { $after = $row; break }
+        # Clock stamps are nondecreasing. Include every row at the closed end of (start, end].
+        if ($row.elapsedNs -eq $end) { $after = $row }
+        if ($row.elapsedNs -gt $end) {
+            if (!$after) { $after = $row }
+            break
+        }
     }
     if (!$before -or !$after -or !$window.Count -or
         ($Start - $before.elapsedNs) -gt $BoundaryLimitNs -or
@@ -161,7 +170,7 @@ function Get-PerformanceStalls($Rows, [decimal]$Start, [string]$Kind) {
     }
 }
 
-function Test-AuthorityPerformance($Window, $Result) {
+function Test-AuthorityPerformance($Window, $Result, [switch]$EvidenceOnly) {
     $previous = $null
     foreach ($row in (@($Window.before) + $Window.rows.ToArray() + @($Window.after | Where-Object {
         $_.sequence -ne $Window.rows[$Window.rows.Count - 1].sequence
@@ -169,6 +178,11 @@ function Test-AuthorityPerformance($Window, $Result) {
         $scheduled = Get-PerformanceInteger $row.scheduled scheduled
         $completed = Get-PerformanceInteger $row.completed completed
         $debt = Get-PerformanceInteger $row.debt debt
+        if ((Get-PerformanceInteger $row.tick tick) -ne $completed) {
+            $Result.verdict = 'Fail'
+            $Result.reason = 'Authority tick identity differs from the committed count.'
+            return
+        }
         if ($debt -ne ($scheduled - $completed) -or ($previous -and
             ($completed -ne ($previous.completed + 1) -or $scheduled -lt $previous.scheduled))) {
             $Result.verdict = 'Fail'
@@ -214,18 +228,29 @@ function Test-AuthorityPerformance($Window, $Result) {
         $Result.reason = 'Required critical-work samples are unavailable.'
         return
     }
+    # Ready is internal evidence status. The selected timing grade is still outstanding.
+    $Result.verdict = 'Ready'
+    if (!$EvidenceOnly) { Complete-AuthorityPerformance $Result }
+}
+
+function Complete-AuthorityPerformance($Result) {
+    if ($Result.verdict -cne 'Ready') { throw 'Authority timing evidence is incomplete.' }
+    $work = $Result.criticalWork
     $minimum = $work.statisticsNs.p99 * 60 -le 1000000000d
     $Result.headroomTarget = if ($work.statisticsNs.p99 * 60 -le 800000000d) { 'Pass' } else { 'Fail' }
     $Result.verdict = if ($minimum) { 'Pass' } else { 'Fail' }
     $Result.reason = if ($minimum) { 'Stage 1 server timing gates met.' } else { 'Critical-work p99 exceeds one tick.' }
 }
 
-function Test-ClientPerformance($Window, $Manifest, $Spec, $Result) {
+function Get-PerformanceStallLimit($Manifest) {
+    if ($Manifest.clientProfile -ceq 'target') { 50000000d } else { 100000000d }
+}
+
+function Test-ClientPerformance($Window, $Manifest, $Spec, $Result, [switch]$EvidenceOnly) {
     $target = $Manifest.clientProfile -ceq 'target'
     $extent = if ($target) { @(1920, 1080) } else { @(1280, 720) }
     $fps = if ($target) { 60 } else { 30 }
-    $stallLimit = if ($target) { 50000000d } else { 100000000d }
-    $latencyLimit = if ($target) { 100000000d } else { 150000000d }
+    $stallLimit = Get-PerformanceStallLimit $Manifest
     $Result.window = @{ firstFrame = $Window.rows[0].frame; lastFrame = $Window.rows[$Window.rows.Count - 1].frame }
     $Result.metrics = @{}
     foreach ($name in @('appIntervalNs', 'cpuTimeNs', 'inputSampleNs', 'gpuTimeNs', 'presentIntervalNs', 'inputToVisibleNs')) {
@@ -248,6 +273,9 @@ function Test-ClientPerformance($Window, $Manifest, $Spec, $Result) {
                 qualityProfile { $Spec.qualityProfile }
                 default { ,$extent }
             }
+            if (($name -cin 'renderExtent', 'outputExtent') -ne ($metric.value -is [array])) {
+                throw "Invalid $name metric."
+            }
             $actual = @($metric.value)
             if ($actual.Count -ne @($expected).Count) { throw "Invalid $name metric." }
             for ($index = 0; $index -lt $actual.Count; $index++) {
@@ -258,10 +286,10 @@ function Test-ClientPerformance($Window, $Manifest, $Spec, $Result) {
                 }
             }
         }
-        $present = Get-PerformanceMetric $frame presentIntervalNs
-        if (!$present.Contains('value')) { $complete = $false; continue }
         $appInterval = Get-PerformanceMetric $frame appIntervalNs
         if ($appInterval.Contains('value') -and $appInterval.value -eq 0) { throw 'Application interval must be positive.' }
+        $present = Get-PerformanceMetric $frame presentIntervalNs
+        if (!$present.Contains('value')) { $complete = $false; $cluster = $null; continue }
         $interval = Get-PerformanceInteger $present.value presentIntervalNs
         if ($interval -eq 0) { throw 'Presentation interval must be positive.' }
         $presentSum += $interval
@@ -297,14 +325,23 @@ function Test-ClientPerformance($Window, $Manifest, $Spec, $Result) {
         $Result.reason = 'Presentation timing does not cover the complete sample window.'
         return
     }
-    $pass = 100 * $onTime -ge 99 * $Window.rows.Count -and
+    $Result.verdict = 'Ready'
+    if (!$EvidenceOnly) { Complete-ClientPerformance $Result $Manifest }
+}
+
+function Complete-ClientPerformance($Result, $Manifest) {
+    if ($Result.verdict -cne 'Ready') { throw 'Client timing evidence is incomplete.' }
+    $stallLimit = Get-PerformanceStallLimit $Manifest
+    $latencyLimit = if ($Manifest.clientProfile -ceq 'target') { 100000000d } else { 150000000d }
+    # The completeness check above binds the presentation count to every measured frame.
+    $pass = 100 * $Result.onTime -ge 99 * $Result.metrics.presentIntervalNs.samples -and
         $Result.metrics.presentIntervalNs.statisticsNs.worst -le $stallLimit -and
         $Result.metrics.inputToVisibleNs.statisticsNs.p95 -le $latencyLimit
     $Result.verdict = if ($pass) { 'Pass' } else { 'Fail' }
     $Result.reason = if ($pass) { 'Stage 1 client timing gates met.' } else { 'Presentation cadence, stall or input latency gate failed.' }
 }
 
-function Measure-PerformanceRole($Manifest, $Spec, [string]$Role, [scriptblock]$ReadLines) {
+function Measure-PerformanceRole($Manifest, $Spec, [string]$Role, [scriptblock]$ReadLines, [switch]$EvidenceOnly) {
     $result = [ordered]@{ process = $Spec.process; verdict = 'Unavailable'; reason = '' }
     try {
         $capture = Read-PerformanceCapture (& $ReadLines $Spec.path) $Manifest $Spec $Role
@@ -313,7 +350,7 @@ function Measure-PerformanceRole($Manifest, $Spec, [string]$Role, [scriptblock]$
         $result.droppedRecords = $capture.droppedRecords
         $result.gaps = $capture.gaps
         if ($capture.droppedRecords) { $result.reason = 'Capture contains dropped records.'; return $result }
-        $limit = if ($Role -ceq 'authority') { 16666667d } elseif ($Manifest.clientProfile -ceq 'target') { 50000000d } else { 100000000d }
+        $limit = if ($Role -ceq 'authority') { 16666667d } else { Get-PerformanceStallLimit $Manifest }
         $kind = if ($Role -ceq 'authority') { 'tick' } else { 'frame' }
         $result.stallLedger = @(Get-PerformanceStalls $capture.samples $Spec.startNs $kind)
         $window = Get-PerformanceWindow $capture.samples $Spec.startNs $limit
@@ -325,8 +362,8 @@ function Measure-PerformanceRole($Manifest, $Spec, [string]$Role, [scriptblock]$
             $result.reason = "Independent prerequisite evidence missing: $($missing -join ', ')."
             return $result
         }
-        if ($Role -ceq 'authority') { Test-AuthorityPerformance $window $result }
-        else { Test-ClientPerformance $window $Manifest $Spec $result }
+        if ($Role -ceq 'authority') { Test-AuthorityPerformance $window $result -EvidenceOnly:$EvidenceOnly }
+        else { Test-ClientPerformance $window $Manifest $Spec $result -EvidenceOnly:$EvidenceOnly }
     } catch {
         $result.verdict = 'Fail'
         $result.reason = $_.Exception.Message
@@ -334,20 +371,30 @@ function Measure-PerformanceRole($Manifest, $Spec, [string]$Role, [scriptblock]$
     $result
 }
 
-function Measure-LivePerformance {
+function Read-LivePerformanceManifest([string]$Path) {
+    if (!$Path) { throw 'Specify -ManifestPath.' }
+    Get-Content -LiteralPath $Path -Raw -ErrorAction Stop | ConvertFrom-Json -AsHashtable -NoEnumerate -ErrorAction Stop
+}
+
+function Get-LivePerformanceRoles {
     param(
         [Parameter(Mandatory)][Collections.IDictionary]$Manifest,
-        [scriptblock]$ReadLines = { param($Path) if ([IO.File]::Exists($Path)) { Get-Content -LiteralPath $Path -ErrorAction Stop } }
+        [scriptblock]$ReadLines,
+        [switch]$EvidenceOnly
     )
-    if ((Get-PerformanceInteger $Manifest.schemaVersion schemaVersion) -ne 1 -or $Manifest.scope -cne 'windows-live' -or
-        $Manifest.clientProfile -cnotin @('minimum', 'target') -or $Manifest.clients.Count -ne 2 -or
+    if (!$ReadLines) { $ReadLines = { param($Path) if ([IO.File]::Exists($Path)) { Get-Content -LiteralPath $Path -ErrorAction Stop } } }
+    if ((Get-PerformanceInteger $Manifest.schemaVersion schemaVersion) -ne 1 -or
+        $Manifest.scope -isnot [string] -or $Manifest.scope -cne 'windows-live' -or
+        $Manifest.clientProfile -isnot [string] -or $Manifest.clientProfile -cnotin @('minimum', 'target') -or
+        $Manifest.authority -isnot [Collections.IDictionary] -or
+        $Manifest.clients -isnot [array] -or $Manifest.clients.Count -ne 2 -or
         $Manifest.evidence -isnot [Collections.IDictionary]) { throw 'Invalid Stage 1 performance manifest.' }
-    [void](Get-PerformanceInteger $Manifest.runId runId)
-    [void](Get-PerformanceInteger $Manifest.sessionId sessionId)
+    if ((Get-PerformanceInteger $Manifest.runId runId) -eq 0 -or
+        (Get-PerformanceInteger $Manifest.sessionId sessionId) -eq 0) { throw 'Expected positive run and session identities.' }
     $processes = [Collections.Generic.HashSet[decimal]]::new()
     foreach ($spec in (@($Manifest.authority) + @($Manifest.clients))) {
-        if ($spec.path -isnot [string] -or [string]::IsNullOrWhiteSpace($spec.path) -or
-            !$processes.Add((Get-PerformanceInteger $spec.process process)) -or
+        if ($spec -isnot [Collections.IDictionary] -or $spec.path -isnot [string] -or [string]::IsNullOrWhiteSpace($spec.path) -or
+            (Get-PerformanceInteger $spec.process process) -eq 0 -or !$processes.Add([decimal]$spec.process) -or
             (Get-PerformanceInteger $spec.startNs startNs) -lt 15000000000d) {
             throw 'Invalid capture path, process identity or window start.'
         }
@@ -359,8 +406,19 @@ function Measure-LivePerformance {
         }
         [void](Get-PerformanceInteger $client.qualityProfile qualityProfile)
     }
-    $server = Measure-PerformanceRole $Manifest $Manifest.authority authority $ReadLines
-    $clients = @($Manifest.clients | ForEach-Object { Measure-PerformanceRole $Manifest $_ client $ReadLines })
+    $server = Measure-PerformanceRole $Manifest $Manifest.authority authority $ReadLines -EvidenceOnly:$EvidenceOnly
+    $clients = @($Manifest.clients | ForEach-Object { Measure-PerformanceRole $Manifest $_ client $ReadLines -EvidenceOnly:$EvidenceOnly })
+    @{ authority = $server; clients = $clients }
+}
+
+function Measure-LivePerformance {
+    param(
+        [Parameter(Mandatory)][Collections.IDictionary]$Manifest,
+        [scriptblock]$ReadLines
+    )
+    $roles = Get-LivePerformanceRoles -Manifest $Manifest -ReadLines $ReadLines
+    $server = $roles.authority
+    $clients = $roles.clients
     $ordinary = if ($clients.verdict -contains 'Fail') { 'Fail' }
         elseif ($clients.verdict -contains 'Unavailable') { 'Unavailable' } else { 'Pass' }
 
@@ -385,8 +443,7 @@ function Measure-LivePerformance {
 
 if ($MyInvocation.InvocationName -ne '.') {
     try {
-        if (!$ManifestPath) { throw 'Specify -ManifestPath.' }
-        $manifest = Get-Content -LiteralPath $ManifestPath -Raw -ErrorAction Stop | ConvertFrom-Json -AsHashtable -ErrorAction Stop
+        $manifest = Read-LivePerformanceManifest $ManifestPath
         $report = Measure-LivePerformance -Manifest $manifest
         $report | ConvertTo-Json -Depth 12
         if ($report.headlessServer.verdict -ne 'Pass' -or $report.normalClient.verdict -ne 'Pass') { exit 1 }

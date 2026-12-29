@@ -1,0 +1,12 @@
+{
+  "id": "scenario-same-scope-reference-array",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-same-scope-reference-array.ps1",
+  "mode": "scenario",
+  "refuse": "distinct observed Windows QPC scope",
+  "changes": [
+    {
+      "path": "Closure.SharedScope.ScopeRef",
+      "op": "wrap"
+    }
+  ]
+}

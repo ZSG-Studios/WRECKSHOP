@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "id": "cargo-rest-of-line",
+  "family": "cargo",
+  "commands": [
+    [
+      "build"
+    ],
+    [
+      "metadata"
+    ],
+    [
+      "tree"
+    ]
+  ],
+  "options": [
+    [
+      "--%",
+      "--config",
+      "build.rustc-wrapper=x"
+    ]
+  ],
+  "reason": "--%"
+}

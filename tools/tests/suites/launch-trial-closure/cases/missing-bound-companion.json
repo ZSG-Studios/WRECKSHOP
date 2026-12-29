@@ -1,0 +1,6 @@
+{
+  "id": "missing-bound-companion",
+  "kind": "companions",
+  "native": true,
+  "refuse": "Get-LiveManagedTrialHostReceipt"
+}

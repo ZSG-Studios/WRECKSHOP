@@ -1,0 +1,10 @@
+{
+  "id": "underfilled-debt",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "underfilled-debt",
+  "label": "PASS underfilled shared debt update",
+  "refusal": "shared driver admission",
+  "fixture": "window",
+  "intervalNs": 16666667,
+  "tick": 59
+}

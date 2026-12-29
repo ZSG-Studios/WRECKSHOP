@@ -1,0 +1,12 @@
+{
+  "id": "unsupported-command-refusal",
+  "source": "tools/tests/suites/gameplay-simulator/cases/unsupported-command-refusal.ps1",
+  "domain": "simulator",
+  "operation": "command",
+  "command": "unsupported",
+  "exitCode": 2,
+  "expected": {
+    "stdout": ""
+  },
+  "native_source": "tools/tests/multiplayer/simulator/main.rs"
+}

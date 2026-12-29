@@ -1,0 +1,6 @@
+{
+  "id": "duplicate-case-id",
+  "check": "manifest",
+  "field": "second.id",
+  "value": "first"
+}

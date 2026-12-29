@@ -1,0 +1,1 @@
+Select-NativeRustTest 'server::sessions::presentation::tests::full_display_wake_and_application_survive_a_multi_tick_update' 'game/server/sessions/cases/presentation/full_display_wake_and_application_survive_a_multi_tick_update.rs' 'ServerSessionPresentationUnitTests'

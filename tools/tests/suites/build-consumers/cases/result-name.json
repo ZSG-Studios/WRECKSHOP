@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "id": "result-name",
+  "check": "exports-built",
+  "file": "result.json.tmp"
+}

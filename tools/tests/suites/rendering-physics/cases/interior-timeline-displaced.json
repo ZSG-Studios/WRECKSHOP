@@ -1,0 +1,10 @@
+{
+  "id": "interior-timeline-displaced",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "interior-timeline-displaced",
+  "label": "PASS AD36 displaced timeline visit",
+  "refusal": "fixed phase source identity differs",
+  "fixture": "window",
+  "intervalNs": 16666667,
+  "tick": 59
+}

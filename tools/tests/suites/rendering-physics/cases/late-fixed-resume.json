@@ -1,0 +1,10 @@
+{
+  "id": "late-fixed-resume",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "late-fixed-resume",
+  "label": "PASS resume after original fixed processing",
+  "refusal": "hold resumes after fixed processing starts",
+  "fixture": "closed",
+  "intervalNs": 16666667,
+  "tick": 59
+}

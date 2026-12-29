@@ -1,0 +1,16 @@
+{
+  "id": "zero-wrong-leg",
+  "source": "tools/tests/suites/gameplay-trial-joint/cases/zero-wrong-leg.ps1",
+  "family": "joint",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "wrong-leg",
+  "expected": "Malformed or mismatched selected Host finish",
+  "finalTick": 1057,
+  "edits": [
+    {
+      "field": "leg",
+      "to": "other"
+    }
+  ]
+}

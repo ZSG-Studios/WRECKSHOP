@@ -1,0 +1,10 @@
+{
+  "id": "dispatch-missing-verdict",
+  "check": "dispatch",
+  "selector": "alpha",
+  "mode": "missing",
+  "visits": [
+    "first",
+    "second"
+  ]
+}

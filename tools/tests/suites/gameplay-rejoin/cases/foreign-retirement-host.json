@@ -1,0 +1,12 @@
+{
+  "id": "foreign-retirement-host",
+  "source": "tools/tests/suites/gameplay-rejoin/cases/foreign-retirement-host.ps1",
+  "mode": "evidence",
+  "change": [
+    "host",
+    84
+  ],
+  "proof": "concurrent-same-player",
+  "expect": "Missing replacement retirement before timeout",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/rejoin.rs"
+}

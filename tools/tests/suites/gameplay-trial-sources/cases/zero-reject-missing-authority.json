@@ -1,0 +1,9 @@
+{
+  "id": "zero-reject-missing-authority",
+  "source": "tools/tests/suites/gameplay-trial-sources/cases/zero-reject-missing-authority.ps1",
+  "family": "sources",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "reject-missing-authority",
+  "expected": "zero missing closed Authority file or independent SHA256"
+}

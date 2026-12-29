@@ -1,0 +1,15 @@
+{
+  "id": "impaired-foreign-b-phase",
+  "source": "tools/tests/suites/gameplay-trial-baselines/cases/impaired-foreign-b-phase.ps1",
+  "family": "baselines",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "foreign-b-phase",
+  "expected": "B phase signal",
+  "edits": [
+    {
+      "field": "B.phase.signal",
+      "to": "b-first-join"
+    }
+  ]
+}

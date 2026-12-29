@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "register-disposition-empty",
+  "changes": [
+    [
+      "register",
+      "edit",
+      "Recreate the interaction and instanced drone blend as a public package with WESL. No host gameplay script.",
+      ""
+    ]
+  ],
+  "expect": [
+    "disposition"
+  ]
+}

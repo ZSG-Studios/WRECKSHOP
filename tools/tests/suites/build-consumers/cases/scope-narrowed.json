@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "id": "scope-narrowed",
+  "variants": [
+    {
+      "changes": [
+        [
+          "set",
+          "/Names/Search",
+          "movement|wreck"
+        ]
+      ],
+      "expect": [
+        "scope"
+      ],
+      "contains": true
+    },
+    {
+      "changes": [
+        [
+          "add",
+          "/Excluded",
+          {
+            "Path": "tools/",
+            "Reason": "x"
+          }
+        ]
+      ],
+      "expect": [
+        "scope"
+      ],
+      "contains": true
+    },
+    {
+      "changes": [
+        [
+          "add",
+          "/Consumers",
+          {
+            "Id": "D99",
+            "Path": "tools/",
+            "Disposition": "keep",
+            "Note": "x"
+          }
+        ]
+      ],
+      "expect": [
+        "scope"
+      ],
+      "contains": true
+    },
+    {
+      "changes": [
+        [
+          "set",
+          "/AdapterFolders",
+          []
+        ]
+      ],
+      "expect": [
+        "scope"
+      ],
+      "contains": true
+    }
+  ]
+}

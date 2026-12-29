@@ -1,0 +1,7 @@
+{
+  "id": "w06-detach-keeps-position-and-rotation",
+  "code": "0A-W06",
+  "profile": "world-integration",
+  "filter": "w06_detach_keeps_position_and_rotation",
+  "source": "game/shared/world/tests/cases/world/w06_detach_keeps_position_and_rotation.rs"
+}

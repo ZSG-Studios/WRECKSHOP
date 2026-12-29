@@ -1,0 +1,1 @@
+Select-NativeRustTest 'live::trace::tests::worker_trace_bounds_widest_reply_and_refuses_oversized_format' 'game/runtime/addon-worker/src/live/cases/trace/worker_trace_bounds_widest_reply_and_refuses_oversized_format.rs' 'wreckshop_worker'

@@ -278,7 +278,7 @@ Keep service implementations and vendor adapters out of the guest SDK.
 ### Windows link checks
 
 Windows builds use the LLVM target `x86_64-pc-windows-gnullvm`
-([D-10](decisions.md)) from the [Rust pin](../../tools/windows/rust.psd1). Neither
+([D-10](decisions.md)) under the [Windows target rules](audit.md#windows-target). Neither
 GNU nor the Microsoft toolchain is an option.
 
 Record a separate result for each integration below. Link each one before

@@ -1,0 +1,9 @@
+{
+  "id": "wrong-realm",
+  "kind": "startup",
+  "experience": "blank",
+  "client_realm": "server",
+  "refuse": [
+    "experiences/blank/client/profile.toml: realm server"
+  ]
+}

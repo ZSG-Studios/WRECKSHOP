@@ -1,0 +1,10 @@
+{
+  "id": "delayed-confirmation",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "delayed-confirmation",
+  "label": "PASS delayed original confirmation with exact extraction association",
+  "refusal": null,
+  "fixture": "window",
+  "intervalNs": 16666667,
+  "tick": 59
+}

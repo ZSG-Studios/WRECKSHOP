@@ -1,0 +1,10 @@
+{
+  "id": "first-return-duplicate-motion",
+  "source": "tools/tests/suites/gameplay-movement/cases/first-return-duplicate-motion.ps1",
+  "mode": "Full",
+  "change": [
+    "duplicate",
+    2040
+  ],
+  "expect": "First return lacks the local leave"
+}

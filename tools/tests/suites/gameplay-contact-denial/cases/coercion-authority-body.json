@@ -1,0 +1,13 @@
+{
+  "id": "coercion-authority-body",
+  "source": "tools/tests/suites/gameplay-contact-denial/cases/coercion-authority-body.ps1",
+  "mode": "witness",
+  "refuse": "Physical mismatch at +59",
+  "changes": [
+    {
+      "path": "Authority.1.BodyId",
+      "op": "set",
+      "value": true
+    }
+  ]
+}

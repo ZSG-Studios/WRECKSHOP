@@ -1,0 +1,9 @@
+{
+  "id": "previous-flat-plan-only",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/previous-flat-plan-only.ps1",
+  "phase": "bridge",
+  "change": [
+    "flat"
+  ],
+  "expect": "Full Plan and Application components"
+}

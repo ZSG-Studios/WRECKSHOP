@@ -1,0 +1,12 @@
+{
+  "id": "observer-missing-overlap",
+  "source": "tools/tests/suites/gameplay-variants/cases/observer-missing-overlap.ps1",
+  "phase": "observer",
+  "proof": "concurrent-same-player",
+  "change": [
+    "rows",
+    "missing"
+  ],
+  "expect": "Missing rejoin observer rows",
+  "registry": "7082a572c685b94f592a929fb10654299ca419eda880b3ed4041149973c492b8"
+}

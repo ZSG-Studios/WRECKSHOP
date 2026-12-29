@@ -1,0 +1,5 @@
+{
+  "id": "unavailable-observation-still-dispatches-once",
+  "filter": "shared::trial::local_fixture::tests::unavailable_observation_still_dispatches_once",
+  "source": "game/shared/trial/cases/local_fixture/unavailable_observation_still_dispatches_once.rs"
+}

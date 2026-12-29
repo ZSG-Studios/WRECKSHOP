@@ -1,0 +1,11 @@
+{
+  "id": "timing-malformed-sequence",
+  "source": "tools/tests/suites/gameplay-replacement/cases/timing-malformed-sequence.ps1",
+  "change": [
+    "/host/3/sequence",
+    4
+  ],
+  "expect": "sequence gap",
+  "events": "headerRead|baselineRead|frameJoined",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/replacement.rs"
+}

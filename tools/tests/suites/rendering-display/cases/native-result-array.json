@@ -1,0 +1,11 @@
+{
+  "id": "native-result-array",
+  "source": "tools/pipeline/domains/rendering/native/src/display.rs",
+  "selector": "native-result-array",
+  "label": "PASS: array native acceptance",
+  "pointer": "/row/result",
+  "replacement": [
+    "accepted"
+  ],
+  "refusal": "refused or malformed"
+}

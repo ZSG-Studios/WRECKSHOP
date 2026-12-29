@@ -1,0 +1,13 @@
+{
+  "id": "presenter-wrong-width",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/presenter-wrong-width.ps1",
+  "mode": "presenter",
+  "refuse": "Missing or mistyped presenter field: frequency",
+  "changes": [
+    {
+      "path": "A.receipt.frequency",
+      "op": "set",
+      "value": "i32:10000000"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "id": "projected-witness-roundtrip",
+  "source": "tools/tests/suites/gameplay-contact-denial/cases/projected-witness-roundtrip.ps1",
+  "mode": "witness-json",
+  "expect": {
+    "authority": 52,
+    "cue": "new-cue",
+    "schema": 1
+  }
+}

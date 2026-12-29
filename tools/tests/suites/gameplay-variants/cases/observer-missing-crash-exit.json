@@ -1,0 +1,12 @@
+{
+  "id": "observer-missing-crash-exit",
+  "source": "tools/tests/suites/gameplay-variants/cases/observer-missing-crash-exit.ps1",
+  "phase": "observer",
+  "proof": "crash-rejoin-inside-timeout",
+  "change": [
+    "HasExited",
+    false
+  ],
+  "expect": "Original lifetime not observed",
+  "registry": "7082a572c685b94f592a929fb10654299ca419eda880b3ed4041149973c492b8"
+}

@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "id": "program-intact",
+  "family": "image",
+  "delayed": [
+    "user32.dll"
+  ],
+  "expected": []
+}

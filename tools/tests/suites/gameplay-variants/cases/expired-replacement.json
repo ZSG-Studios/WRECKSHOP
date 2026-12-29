@@ -1,0 +1,12 @@
+{
+  "id": "expired-replacement",
+  "source": "tools/tests/suites/gameplay-variants/cases/expired-replacement.ps1",
+  "phase": "lifecycle",
+  "proof": "crash-rejoin-inside-timeout",
+  "change": [
+    "atExpiry",
+    true
+  ],
+  "expect": "before expiry",
+  "registry": "7082a572c685b94f592a929fb10654299ca419eda880b3ed4041149973c492b8"
+}

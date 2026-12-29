@@ -1,0 +1,9 @@
+{
+  "id": "unit-duplicate-refusal",
+  "source": "tools/tests/suites/gameplay-simulator/cases/unit-duplicate-refusal.ps1",
+  "domain": "simulator",
+  "operation": "unit-reader",
+  "repeatRow": 1,
+  "replaceRow": 2,
+  "refusal": "duplicate and missing unit"
+}

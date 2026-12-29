@@ -1,0 +1,8 @@
+{
+  "id": "duplicate-commit-and-second-prepare-do-not-repeat-movement",
+  "filter": "server::authority::tests::duplicate_commit_and_second_prepare_do_not_repeat_movement",
+  "source": "game/server/authority/tests.rs",
+  "group": "applied-input",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

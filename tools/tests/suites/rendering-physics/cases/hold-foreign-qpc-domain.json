@@ -1,0 +1,12 @@
+{
+  "id": "hold-foreign-qpc-domain",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "hold-foreign-qpc-domain",
+  "label": "PASS foreign QPC domain",
+  "refusal": "Foreign source",
+  "fixture": "occurrence",
+  "intervalNs": 16666667,
+  "tick": 59,
+  "confirmationInside": true,
+  "extractionInside": true
+}

@@ -1,0 +1,11 @@
+{
+  "id": "wrong-worker-pid",
+  "source": "tools/tests/suites/gameplay-trace/cases/wrong-worker-pid.ps1",
+  "reader": "worker",
+  "interrupted": false,
+  "change": [
+    "pid",
+    333
+  ],
+  "expect": "worker identity mismatch"
+}

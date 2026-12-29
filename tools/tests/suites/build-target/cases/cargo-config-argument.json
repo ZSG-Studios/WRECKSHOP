@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "id": "cargo-config-argument",
+  "family": "cargo",
+  "commands": [
+    [
+      "build"
+    ],
+    [
+      "run",
+      "--locked"
+    ],
+    [
+      "metadata"
+    ],
+    [
+      "tree"
+    ]
+  ],
+  "options": [
+    [
+      "--config",
+      "build.rustc-wrapper=x"
+    ],
+    [
+      "--config=build.rustc-wrapper=x"
+    ]
+  ],
+  "reason": "--config"
+}

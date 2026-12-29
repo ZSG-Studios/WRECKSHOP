@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "bad-modules",
+  "changes": [
+    [
+      "remove",
+      "/BadModules/1"
+    ]
+  ],
+  "expect": [
+    "bad:truncated"
+  ],
+  "damage": [
+    "wrong-magic",
+    "truncated",
+    "memory-renamed"
+  ]
+}

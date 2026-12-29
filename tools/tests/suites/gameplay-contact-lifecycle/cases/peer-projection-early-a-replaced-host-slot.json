@@ -1,0 +1,14 @@
+{
+  "id": "peer-projection-early-a-replaced-host-slot",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/peer-projection-early-a-replaced-host-slot.ps1",
+  "phase": "early",
+  "mode": "peer",
+  "refuse": "slot witness occurrence differs for A:1",
+  "changes": [
+    {
+      "path": "Rows.1.sequence",
+      "op": "set",
+      "value": "u64:9007199254740992"
+    }
+  ]
+}

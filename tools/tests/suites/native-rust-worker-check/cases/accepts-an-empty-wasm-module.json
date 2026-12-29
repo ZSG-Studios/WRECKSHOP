@@ -1,0 +1,7 @@
+{
+  "id": "accepts-an-empty-wasm-module",
+  "filter": "tests::accepts_an_empty_wasm_module",
+  "source": "game/runtime/addon-worker/src/main.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

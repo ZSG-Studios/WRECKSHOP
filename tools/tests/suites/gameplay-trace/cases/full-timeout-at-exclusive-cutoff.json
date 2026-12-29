@@ -1,0 +1,11 @@
+{
+  "id": "full-timeout-at-exclusive-cutoff",
+  "source": "tools/tests/suites/gameplay-trace/cases/full-timeout-at-exclusive-cutoff.ps1",
+  "reader": "expiry",
+  "interrupted": false,
+  "change": [
+    "retiredTick",
+    6
+  ],
+  "expect": "Missing observed old-peer expiry"
+}

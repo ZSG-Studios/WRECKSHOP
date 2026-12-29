@@ -1,0 +1,9 @@
+{
+  "id": "inventory-null",
+  "input": {
+    "InventoryComplete": true,
+    "CurrentProcessId": 900001,
+    "ProjectRoot": "PROJECT-PRIVATE"
+  },
+  "expected": "inventory-error"
+}

@@ -1,0 +1,5 @@
+{
+  "id": "ownership-never-retargets-the-bound-viewer",
+  "filter": "server::authority::presentation::tests::ownership_never_retargets_the_bound_viewer",
+  "source": "game/server/authority/cases/presentation/ownership_never_retargets_the_bound_viewer.rs"
+}

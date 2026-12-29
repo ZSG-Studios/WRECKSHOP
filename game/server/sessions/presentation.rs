@@ -544,199 +544,22 @@ mod tests {
 
     #[test]
     fn full_display_acceptance_requires_original_native_sources_and_current_window() {
-        use crate::shared::diagnostics::{CaptureIdentity, Role};
-
-        let id = |value| NonZeroU64::new(value).unwrap();
-        let identity = CaptureIdentity {
-            run_id: 11,
-            session_id: 12,
-            process: 13,
-            role: Role::Authority,
-        };
-        let admission = FullDisplaySource::Admission {
-            sequence: 3005,
-            tick: 3800,
-            peer: 29,
-            epoch: 1,
-            player: 52,
-        };
-        let anchor_source = FullDisplaySource::Commit {
-            sequence: 9,
-            tick: 100,
-        };
-        let mut request = FullDisplayRequest {
-            expected: FullDisplaySettings {
-                run: "11".into(),
-                session: "12".into(),
-                host: id(13),
-                viewer_b: id(52),
-                anchor: id(2800),
-                fences: [4080, 4160, 4240],
-                trigger_ticks: [4040, 4120, 4200],
-            },
-            source_sha256: [5; 32],
-            scenario_sha256: [6; 32],
-            admission,
-            anchor_source,
-        };
-        let sources = std::collections::VecDeque::from([anchor_source, admission]);
-        let (accepted, observed) = decide_full_display(identity, 4000, &request, &sources).unwrap();
-        assert_eq!(accepted.anchor.get(), 2800);
-        assert_eq!(observed.sequence.get(), 3005);
-        assert!(decide_full_display(identity, 4040, &request, &sources).is_err());
-        assert!(
-            decide_full_display(
-                identity,
-                4000,
-                &request,
-                &std::collections::VecDeque::from([admission])
-            )
-            .is_err()
-        );
-        assert!(
-            decide_full_display(
-                CaptureIdentity {
-                    process: 14,
-                    ..identity
-                },
-                4000,
-                &request,
-                &sources
-            )
-            .is_err()
-        );
-        request.expected.viewer_b = id(53);
-        assert!(decide_full_display(identity, 4000, &request, &sources).is_err());
+        include!("cases/presentation/full_display_acceptance_requires_original_native_sources_and_current_window.rs")
     }
 
     #[test]
     fn full_display_schedules_only_at_the_authored_trigger_with_actual_prior_application() {
-        let first = DisplayTransition {
-            step: DisplayStep::HidePosition,
-            tick: 1251,
-        };
-        assert_eq!(
-            plan_transition(
-                DisplayStep::HidePosition,
-                1250,
-                1280,
-                1249,
-                None,
-                DisplayObservation::NoTransition
-            ),
-            Ok(None)
-        );
-        assert_eq!(
-            plan_transition(
-                DisplayStep::HidePosition,
-                1250,
-                1280,
-                1250,
-                None,
-                DisplayObservation::NoTransition
-            ),
-            Ok(Some(first))
-        );
-        assert!(
-            plan_transition(
-                DisplayStep::HidePosition,
-                1250,
-                1280,
-                1251,
-                None,
-                DisplayObservation::NoTransition
-            )
-            .is_err()
-        );
-        assert!(
-            plan_transition(
-                DisplayStep::HidePosition,
-                1279,
-                1280,
-                1279,
-                None,
-                DisplayObservation::NoTransition
-            )
-            .is_err()
-        );
-        assert!(
-            plan_transition(
-                DisplayStep::HideContact,
-                1320,
-                1360,
-                1320,
-                Some(first),
-                DisplayObservation::Missed(first)
-            )
-            .is_err()
-        );
-        assert_eq!(
-            plan_transition(
-                DisplayStep::HideContact,
-                1320,
-                1360,
-                1320,
-                Some(first),
-                DisplayObservation::Applied(first)
-            ),
-            Ok(Some(DisplayTransition {
-                step: DisplayStep::HideContact,
-                tick: 1321,
-            }))
-        );
+        include!("cases/presentation/full_display_schedules_only_at_the_authored_trigger_with_actual_prior_application.rs")
     }
 
     #[test]
     fn full_display_refuses_different_run_viewer_and_exclusive_fence() {
-        let mut host = scheduled_host();
-        update_clock(&mut host, 17);
-        let id = |n| NonZeroU64::new(n).unwrap();
-        let settings = FullDisplaySettings {
-            run: "full".into(),
-            session: "session".into(),
-            host: id(11),
-            viewer_b: id(52),
-            anchor: id(1),
-            fences: [1281, 1361, 1441],
-            trigger_ticks: [1241, 1321, 1401],
-        };
-        let admission = |run: &str, player| FullDisplayAdmission {
-            run: run.into(),
-            session: settings.session.clone(),
-            host: settings.host,
-            player: id(player),
-            tick: id(1),
-            sequence: id(12),
-        };
-        let world = host.world_mut();
-        assert!(
-            FullDisplaySettings::bind(world, &settings, settings.clone(), admission("other", 52))
-                .is_err()
-        );
-        assert!(
-            FullDisplaySettings::bind(world, &settings, settings.clone(), admission("full", 7))
-                .is_err()
-        );
-        let mut late = settings.clone();
-        late.trigger_ticks[0] = 1280;
-        assert!(
-            FullDisplaySettings::bind(world, &late, late.clone(), admission("full", 52)).is_err()
-        );
-        assert!(advance_full_display(world).unwrap().is_none());
-        FullDisplaySettings::bind(world, &settings, settings.clone(), admission("full", 52))
-            .unwrap();
-        assert!(advance_full_display(world).unwrap().is_none());
-        assert!(
-            FullDisplaySettings::bind(world, &settings, settings.clone(), admission("full", 52))
-                .is_err()
-        );
+        include!("cases/presentation/full_display_refuses_different_run_viewer_and_exclusive_fence.rs")
     }
 
     #[test]
     fn full_display_wake_and_application_survive_a_multi_tick_update() {
-        for retain_checkpoint in [true, false] {
-            check_full_display_catch_up(retain_checkpoint);
-        }
+        include!("cases/presentation/full_display_wake_and_application_survive_a_multi_tick_update.rs")
     }
 
     fn check_full_display_catch_up(retain_checkpoint: bool) {
@@ -834,75 +657,17 @@ mod tests {
 
     #[test]
     fn authored_display_steps_apply_only_at_the_exact_tick_in_order() {
-        let mut binding = selected();
-        for (step, tick) in [
-            (DisplayStep::HidePosition, 1379),
-            (DisplayStep::HideContact, 1459),
-            (DisplayStep::Restore, 1539),
-        ] {
-            let transition = DisplayTransition { step, tick };
-            binding.stage(transition, tick - 1).unwrap();
-            assert_eq!(binding.take_due(tick - 1), None);
-            assert_eq!(binding.take_due(tick), Some(transition));
-            binding.applied(transition);
-            assert_eq!(binding.observed, DisplayObservation::Applied(transition));
-        }
+        include!("cases/presentation/authored_display_steps_apply_only_at_the_exact_tick_in_order.rs")
     }
 
     #[test]
     fn wrong_phase_duplicate_and_exclusive_boundary_are_refused() {
-        let mut binding = selected();
-        assert!(
-            binding
-                .stage(
-                    DisplayTransition {
-                        step: DisplayStep::HideContact,
-                        tick: 101
-                    },
-                    100
-                )
-                .is_err()
-        );
-        assert!(
-            binding
-                .stage(
-                    DisplayTransition {
-                        step: DisplayStep::HidePosition,
-                        tick: 1380
-                    },
-                    100
-                )
-                .is_err()
-        );
-        let first = DisplayTransition {
-            step: DisplayStep::HidePosition,
-            tick: 1200,
-        };
-        binding.stage(first, 100).unwrap();
-        assert!(binding.stage(first, 100).is_err());
+        include!("cases/presentation/wrong_phase_duplicate_and_exclusive_boundary_are_refused.rs")
     }
 
     #[test]
     fn missed_application_is_observed_without_late_application_or_progression() {
-        let mut binding = selected();
-        let first = DisplayTransition {
-            step: DisplayStep::HidePosition,
-            tick: 1200,
-        };
-        binding.stage(first, 1100).unwrap();
-        assert_eq!(binding.take_due(1201), None);
-        assert_eq!(binding.observed, DisplayObservation::Missed(first));
-        assert!(
-            binding
-                .stage(
-                    DisplayTransition {
-                        step: DisplayStep::HideContact,
-                        tick: 1202
-                    },
-                    1201
-                )
-                .is_err()
-        );
+        include!("cases/presentation/missed_application_is_observed_without_late_application_or_progression.rs")
     }
 
     #[derive(Resource, Default)]
@@ -950,62 +715,11 @@ mod tests {
 
     #[test]
     fn live_clock_observes_one_actual_display_result_before_publish() {
-        for applied in [true, false] {
-            let mut host = scheduled_host();
-            let viewer = NonZeroU64::new(52).unwrap();
-            let anchor = NonZeroU64::new(1).unwrap();
-            update_clock(&mut host, 17);
-            let world = host.world_mut();
-            bind(world, viewer, anchor).unwrap();
-            assert!(bind(world, NonZeroU64::new(7).unwrap(), anchor).is_err());
-            let transition = DisplayTransition {
-                step: DisplayStep::HidePosition,
-                tick: 3,
-            };
-            stage(world, transition).unwrap();
-            if !applied {
-                world.remove_resource::<ViewerPresentation>();
-            }
-            let mut cursor = world
-                .resource::<Messages<AuthorityFact>>()
-                .get_cursor_current();
-            update_clock(&mut host, 17);
-            assert_eq!(
-                observed(host.world()),
-                Some(DisplayObservation::NoTransition)
-            );
-            update_clock(&mut host, 17);
-            let expected = if applied {
-                DisplayObservation::Applied(transition)
-            } else {
-                DisplayObservation::Missed(transition)
-            };
-            assert_eq!(observed(host.world()), Some(expected));
-            assert_eq!(
-                host.world().resource::<BeforePublish>().0,
-                Some((3, expected))
-            );
-            let facts: Vec<_> = cursor
-                .read(host.world().resource::<Messages<AuthorityFact>>())
-                .collect();
-            assert!(matches!(facts.as_slice(), [AuthorityFact::ViewerDisplay {
-                player: 52, anchor_tick: 1, step: "hidePosition", target_tick: 3, tick: 3, applied: actual,
-            }] if *actual == applied));
-            update_clock(&mut host, 17);
-            assert_eq!(observed(host.world()), Some(expected));
-            assert_eq!(
-                cursor
-                    .read(host.world().resource::<Messages<AuthorityFact>>())
-                    .count(),
-                0
-            );
-        }
+        include!("cases/presentation/live_clock_observes_one_actual_display_result_before_publish.rs")
     }
 
     #[test]
     fn ordinary_app_has_no_selected_display_resource() {
-        let app = App::new();
-        assert!(observed(app.world()).is_none());
-        assert!(!app.world().contains_resource::<ViewerPresentation>());
+        include!("cases/presentation/ordinary_app_has_no_selected_display_resource.rs")
     }
 }

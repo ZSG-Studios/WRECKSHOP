@@ -1,0 +1,1 @@
+Select-NativeRustTest 'shared::trial::trial_ledger::tests::observed_cancelled_unreleased_is_preserved_without_synthetic_collect' 'game/shared/trial/cases/trial_ledger/observed_cancelled_unreleased_is_preserved_without_synthetic_collect.rs' 'supplemental'

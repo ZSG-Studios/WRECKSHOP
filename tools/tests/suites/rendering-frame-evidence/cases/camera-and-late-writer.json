@@ -1,0 +1,7 @@
+{
+  "id": "camera-and-late-writer",
+  "source": "tools/pipeline/domains/rendering/native/src/frames/fixtures.rs",
+  "selector": "camera-and-late-writer",
+  "label": "PASS frame camera and late writer",
+  "refusal": null
+}

@@ -1,0 +1,13 @@
+{
+  "id": "cue-wrong-publication",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/cue-wrong-publication.ps1",
+  "mode": "cue",
+  "refuse": "Wrong publication",
+  "changes": [
+    {
+      "path": "Journal.Rows.6.id",
+      "op": "set",
+      "value": 52
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "scenario-domain-clock-array",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-domain-clock-array.ps1",
+  "mode": "scenario",
+  "refuse": "distinct observed Windows QPC scope",
+  "changes": [
+    {
+      "path": "Closure.Inputs.Evidence.QpcOrder.Domain.Clock",
+      "op": "wrap"
+    }
+  ]
+}

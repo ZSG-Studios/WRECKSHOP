@@ -1,0 +1,7 @@
+{
+  "id": "w24-detach-from-an-unequal-scale-keeps-an-unsheared-pose",
+  "code": "0A-W24",
+  "profile": "world-integration",
+  "filter": "w24_detach_from_an_unequal_scale_keeps_an_unsheared_pose",
+  "source": "game/shared/world/tests/cases/world/w24_detach_from_an_unequal_scale_keeps_an_unsheared_pose.rs"
+}

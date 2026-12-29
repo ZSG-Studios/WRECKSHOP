@@ -1,0 +1,7 @@
+{
+  "id": "live-recipient",
+  "kind": "authority",
+  "leg": "zero",
+  "change": "active-B",
+  "refuse": "all three owned clean exits"
+}

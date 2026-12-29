@@ -1,0 +1,29 @@
+{
+  "id": "repeat-and-loss-ledger",
+  "source": "tools/tests/suites/gameplay-impairment/cases/repeat-and-loss-ledger.ps1",
+  "domain": "impairment",
+  "operation": "repeat",
+  "events": [
+    "e0",
+    "e1",
+    "e2",
+    "e3",
+    "e4"
+  ],
+  "policy": {
+    "seed": 1,
+    "latencyTicks": 2,
+    "jitterTicks": 2,
+    "reorderDelayTicks": 5,
+    "lossPer10000": 6800,
+    "duplicatePer10000": 5000,
+    "reorderPer10000": 3000
+  },
+  "expected": {
+    "dropped": [
+      "e2"
+    ],
+    "duplicateSelected": true,
+    "delivered": false
+  }
+}

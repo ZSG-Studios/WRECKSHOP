@@ -1,0 +1,11 @@
+{
+  "id": "full-timeout-missing-idle",
+  "source": "tools/tests/suites/gameplay-trace/cases/full-timeout-missing-idle.ps1",
+  "reader": "expiry",
+  "interrupted": false,
+  "change": [
+    "idle",
+    "missing"
+  ],
+  "expect": "authoritative B:2 timeout"
+}

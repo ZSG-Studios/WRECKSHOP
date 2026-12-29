@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "compile-other-pins",
+  "family": "tools",
+  "action": "pins",
+  "commands": [
+    [
+      "build"
+    ]
+  ],
+  "expected": [
+    "other pins"
+  ]
+}

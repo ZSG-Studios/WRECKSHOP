@@ -1,0 +1,10 @@
+{
+  "id": "duplicate-id",
+  "kind": "startup",
+  "experience": "blank",
+  "copy_to": "second",
+  "copy_id": "blank",
+  "refuse": [
+    "duplicate package ID blank"
+  ]
+}

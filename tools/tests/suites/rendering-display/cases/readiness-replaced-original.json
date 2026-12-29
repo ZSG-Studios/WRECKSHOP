@@ -1,0 +1,12 @@
+{
+  "id": "readiness-replaced-original",
+  "source": "tools/pipeline/domains/rendering/native/src/display.rs",
+  "selector": "readiness-replaced-original",
+  "label": "PASS replaced original record",
+  "ticks": [
+    4755
+  ],
+  "watchdog": 10,
+  "waits": 0,
+  "refusal": "original changed"
+}

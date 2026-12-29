@@ -1,0 +1,7 @@
+{
+  "id": "c4-looping-setup-code-is-bounded",
+  "filter": "check::faults::c4_looping_setup_code_is_bounded",
+  "source": "game/runtime/addon-worker/src/check/faults.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

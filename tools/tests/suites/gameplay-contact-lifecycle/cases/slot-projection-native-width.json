@@ -1,0 +1,10 @@
+{
+  "id": "slot-projection-native-width",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/slot-projection-native-width.ps1",
+  "mode": "slot",
+  "expect": {
+    "peer": "u64:18446744073709551615",
+    "tick": "u64:9007199254741003",
+    "phase": "early"
+  }
+}

@@ -1,0 +1,13 @@
+{
+    "schema": 1,
+    "name": "native-abi",
+    "coordinator": "run.lua",
+    "cases": [
+        {"id": "guest-inventory", "file": "cases/guest-inventory.lua"},
+        {"id": "guest-wire-order", "file": "cases/guest-wire-order.lua"},
+        {"id": "guest-recovery-totals", "file": "cases/guest-recovery-totals.lua"},
+        {"id": "guest-terminal", "file": "cases/guest-terminal.lua"},
+        {"id": "worker-unit-tests", "file": "cases/worker-unit-tests.lua"},
+        {"id": "worker-case-coverage", "file": "cases/worker-case-coverage.lua"}
+    ]
+}

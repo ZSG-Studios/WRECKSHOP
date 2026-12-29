@@ -9,4 +9,12 @@ the latest turn for an existing job, pause or hold. Use Opus 5.6 for MAIN,
 Voice, Engine, Shared, Networking and Addons & Experiences. Use Sonnet 5.6 for
 the other roles. Preserve Daybreak. For requested model changes edit the
 existing session directly. Never recreate or archive it to switch models.
-Do not substitute EGP workers or spawn extra agents.
+Do not substitute EGP workers or create extra permanent sessions.
+
+Apply [parallel assignment](team.md#parallel-assignment) at startup, on
+recovery, with every message and at handoff. For large tasks with independent
+parts, each parent must dispatch permitted subagents together. Respect
+explicit permission requirements for the current task, pauses and Daybreak
+boundaries. Record any exception in the owning handoff. Verify pickup from
+actual work and consolidate results once without polling. Cross-session
+messaging requires separate explicit authorization.

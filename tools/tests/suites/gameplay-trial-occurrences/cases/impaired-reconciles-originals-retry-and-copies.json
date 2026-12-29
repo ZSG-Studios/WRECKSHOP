@@ -1,0 +1,14 @@
+{
+  "id": "impaired-reconciles-originals-retry-and-copies",
+  "source": "tools/tests/suites/gameplay-trial-occurrences/cases/impaired-reconciles-originals-retry-and-copies.ps1",
+  "family": "occurrences",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "reconciles-originals-retry-and-copies",
+  "expected": "proved",
+  "observed": {
+    "occurrences": 6,
+    "copies": 2,
+    "knownNotAppended": 1
+  }
+}

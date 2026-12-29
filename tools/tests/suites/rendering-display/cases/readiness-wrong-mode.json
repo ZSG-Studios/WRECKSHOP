@@ -1,0 +1,12 @@
+{
+  "id": "readiness-wrong-mode",
+  "source": "tools/pipeline/domains/rendering/native/src/display.rs",
+  "selector": "readiness-wrong-mode",
+  "label": "PASS selected route cannot use Full binding",
+  "ticks": [
+    4755
+  ],
+  "watchdog": 10,
+  "waits": 0,
+  "refusal": "out of phase"
+}

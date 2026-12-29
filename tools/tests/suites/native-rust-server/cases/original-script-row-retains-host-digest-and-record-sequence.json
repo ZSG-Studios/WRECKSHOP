@@ -1,0 +1,5 @@
+{
+  "id": "original-script-row-retains-host-digest-and-record-sequence",
+  "filter": "shared::diagnostics::wire::script_load_wire_tests::original_script_row_retains_host_digest_and_record_sequence",
+  "source": "game/shared/diagnostics/cases/wire/original_script_row_retains_host_digest_and_record_sequence.rs"
+}

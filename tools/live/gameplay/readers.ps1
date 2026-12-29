@@ -1,6 +1,6 @@
 #Requires -Version 7.2
 $tupleReader=Join-Path $PSScriptRoot 'paired-verdict/tuple.ps1'
-if ((Get-FileHash -LiteralPath $tupleReader -ErrorAction Stop).Hash -cne 'BE66E42C2642E68B19C698C8C62A68160AB6EFD4263B7A73EDA9130174C45E9D') { throw 'Gameplay tuple reader changed' }
+if ((Get-FileHash -LiteralPath $tupleReader -ErrorAction Stop).Hash -cne 'C72803014A154A4C7E2D741887180AC3B7AD2E828B6E00D989A946971F6E0B72') { throw 'Gameplay tuple reader changed' }
 . $tupleReader
 
 $trialFinishReader = Join-Path $PSScriptRoot '../session/trial-public-finish.ps1'

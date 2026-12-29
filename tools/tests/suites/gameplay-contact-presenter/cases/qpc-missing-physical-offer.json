@@ -1,0 +1,12 @@
+{
+  "id": "qpc-missing-physical-offer",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/qpc-missing-physical-offer.ps1",
+  "mode": "qpc",
+  "refuse": "Unavailable matching original physical A offer.",
+  "changes": [
+    {
+      "path": "Evidence.OriginalLines.A.FirstOffer",
+      "op": "erase"
+    }
+  ]
+}

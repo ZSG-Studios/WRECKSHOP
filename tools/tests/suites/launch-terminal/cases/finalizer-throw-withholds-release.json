@@ -1,0 +1,10 @@
+{
+  "id": "finalizer-throw-withholds-release",
+  "release": "throw",
+  "expected": "Process or image finalization did not complete",
+  "cleaned": [
+    "A",
+    "Host"
+  ],
+  "released": false
+}

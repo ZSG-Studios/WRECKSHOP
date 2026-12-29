@@ -1,0 +1,12 @@
+function check(ctx, row, work_dir)
+    local base = path.join(ctx.root, "tools/pipeline")
+    local f = import("domains.verification.discovery.fixture", {rootdir = base, anonymous = true})
+    local meta = import("domains.verification.discovery.metadata", {rootdir = base, anonymous = true})
+    local inventory = f.load(ctx)
+    local dir = meta.workspace(ctx, work_dir)
+    f.expect(meta.members(ctx, dir, inventory), {})
+    meta.extra(dir, "game/shared/extra", "wreckshop-extra")
+    local file = path.join(dir, "game/Cargo.toml")
+    f.write(file, io.readfile(file) .. '\n[dependencies.wreckshop-extra]\npath = "shared/extra"\n')
+    return f.expect(meta.members(ctx, dir, inventory), {"inventory: unexpected member game/shared/extra"})
+end

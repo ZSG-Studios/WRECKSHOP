@@ -1,0 +1,5 @@
+{
+  "id": "disabling-the-kinematic-static-pair-prevents-both-edges",
+  "filter": "shared::physics::lane::tests::disabling_the_kinematic_static_pair_prevents_both_edges",
+  "source": "game/shared/physics/lane/cases/tests/disabling_the_kinematic_static_pair_prevents_both_edges.rs"
+}

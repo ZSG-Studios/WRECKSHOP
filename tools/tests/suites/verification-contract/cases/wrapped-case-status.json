@@ -1,0 +1,7 @@
+{
+  "id": "wrapped-case-status",
+  "check": "verdict",
+  "selector": "alpha",
+  "field": "second.result",
+  "mutation": "wrap"
+}

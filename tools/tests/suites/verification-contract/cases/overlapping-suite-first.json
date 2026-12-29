@@ -1,0 +1,9 @@
+{
+  "id": "overlapping-suite-first",
+  "check": "selection",
+  "selectors": [
+    "alpha",
+    "alpha/first"
+  ],
+  "reason": "overlap"
+}

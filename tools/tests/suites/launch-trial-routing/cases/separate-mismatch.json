@@ -1,0 +1,11 @@
+{
+  "id": "separate-mismatch",
+  "mode": "GameplayZero",
+  "run": "2026-12-29_00-00-00-gameplay-zero",
+  "expect": {
+    "mismatchSchema": 4,
+    "mismatchClient": ".data/build/live/gameplay-trial/client/wreckshop-client-incompatible"
+  },
+  "normal": "test normal",
+  "mismatch": "test mismatch"
+}

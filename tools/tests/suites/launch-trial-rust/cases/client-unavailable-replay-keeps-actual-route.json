@@ -1,0 +1,6 @@
+{
+  "id": "client-unavailable-replay-keeps-actual-route",
+  "role": "client",
+  "test": "shared::trial::gameplay_input::unavailable_replay_keeps_actual_route",
+  "source": "game/shared/trial/cases/gameplay_input/unavailable_replay_keeps_actual_route.rs"
+}

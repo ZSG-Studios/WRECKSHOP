@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "built-bytes-differ",
+  "bytes": [
+    1,
+    2,
+    3
+  ],
+  "bad": [
+    1,
+    2,
+    4
+  ],
+  "hash": "039058C6F2C0CB492C533B0A4D14EF77CC0F78ABCCCED5287D84A1A2011CFB81"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "peer-projection-missing-independent-occurrence",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/peer-projection-missing-independent-occurrence.ps1",
+  "phase": "early",
+  "mode": "peer",
+  "refuse": "Invalid original Connected sequence",
+  "changes": [
+    {
+      "path": "Registration.A.ConnectedSequence",
+      "op": "erase"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "id": "wrong-process",
+  "source": "tools/pipeline/domains/rendering/native/src/performance.rs",
+  "selector": "wrongProcess",
+  "expected": {
+    "authority": "Pass",
+    "client": "Fail",
+    "authorityReason": "Stage 1 server timing gates met.",
+    "clientReason": "Capture identity mismatch."
+  }
+}

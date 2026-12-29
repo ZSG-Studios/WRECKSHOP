@@ -1,0 +1,5 @@
+{
+  "id": "missing-coordinator",
+  "check": "manifest",
+  "omit": "run.lua"
+}

@@ -1,0 +1,12 @@
+{
+  "id": "qpc-physical-offer-ref-array",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/qpc-physical-offer-ref-array.ps1",
+  "mode": "qpc",
+  "refuse": "Unavailable matching original physical A offer.",
+  "changes": [
+    {
+      "path": "Evidence.OriginalLines.A.FirstOffer.RecordRef",
+      "op": "wrap"
+    }
+  ]
+}

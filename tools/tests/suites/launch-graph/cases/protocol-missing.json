@@ -1,0 +1,6 @@
+{
+    "id": "protocol-missing",
+    "server": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "client": "",
+    "refuse": "Missing or invalid protocol SHA-256"
+}

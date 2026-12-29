@@ -1,0 +1,14 @@
+{
+    "id": "forbidden-closure",
+    "packages": [
+        "bevy_render",
+        "bevy_winit",
+        "winit",
+        "wgpu",
+        "bevy_audio",
+        "cpal",
+        "gpui",
+        "gpui_platform"
+    ],
+    "refuse": "Forbidden server package %s."
+}

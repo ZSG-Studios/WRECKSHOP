@@ -1,0 +1,13 @@
+{
+  "id": "encounter-caller-wrapped-original-run",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/encounter-caller-wrapped-original-run.ps1",
+  "phase": "early",
+  "mode": "caller",
+  "refuse": "anchor identity differs: Run",
+  "changes": [
+    {
+      "path": "Anchor.Run",
+      "op": "wrap"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "id": "launcher-and-sidecar-without-legacy-receipt",
+  "source": "tools/tests/suites/gameplay-trace/cases/launcher-and-sidecar-without-legacy-receipt.ps1",
+  "reader": "worker",
+  "interrupted": true,
+  "change": [
+    "sidecar-only"
+  ],
+  "expect": "pass"
+}

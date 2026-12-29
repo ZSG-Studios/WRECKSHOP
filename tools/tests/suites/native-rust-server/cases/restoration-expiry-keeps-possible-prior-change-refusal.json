@@ -1,0 +1,8 @@
+{
+  "id": "restoration-expiry-keeps-possible-prior-change-refusal",
+  "filter": "server::authority::controls::restoration::tests::restoration_expiry_keeps_possible_prior_change_refusal",
+  "source": "game/server/authority/controls.rs",
+  "group": "restoration-adapter",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

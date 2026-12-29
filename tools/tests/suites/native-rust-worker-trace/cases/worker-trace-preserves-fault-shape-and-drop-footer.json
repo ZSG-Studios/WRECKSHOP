@@ -1,0 +1,5 @@
+{
+  "id": "worker-trace-preserves-fault-shape-and-drop-footer",
+  "filter": "live::trace::tests::worker_trace_preserves_fault_shape_and_drop_footer",
+  "source": "game/runtime/addon-worker/src/live/cases/trace/worker_trace_preserves_fault_shape_and_drop_footer.rs"
+}

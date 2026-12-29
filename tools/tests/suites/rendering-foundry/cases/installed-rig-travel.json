@@ -1,0 +1,6 @@
+{
+  "id": "installed-rig-travel",
+  "source": "tools/foundry/blender/tests/installed_cases/rig_travel.py",
+  "selector": "installed-rig-travel",
+  "phase": "installed"
+}

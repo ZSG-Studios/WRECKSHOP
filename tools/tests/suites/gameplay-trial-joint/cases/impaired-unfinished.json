@@ -1,0 +1,20 @@
+{
+  "id": "impaired-unfinished",
+  "source": "tools/tests/suites/gameplay-trial-joint/cases/impaired-unfinished.ps1",
+  "family": "joint",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "unfinished",
+  "expected": "unavailable",
+  "finalTick": 2057,
+  "edits": [
+    {
+      "field": "tick",
+      "to": 2056
+    },
+    {
+      "field": "result",
+      "to": "unfinished"
+    }
+  ]
+}

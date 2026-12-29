@@ -1,0 +1,7 @@
+{
+  "id": "m1-probe-process-isolation",
+  "code": "0A-M1",
+  "source": "game/shared/world/examples/world-probe.rs",
+  "workers": 4,
+  "order": "descending"
+}

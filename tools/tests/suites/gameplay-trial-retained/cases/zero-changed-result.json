@@ -1,0 +1,12 @@
+{
+  "id": "zero-changed-result",
+  "source": "tools/tests/suites/gameplay-trial-retained/cases/zero-changed-result.ps1",
+  "family": "retained",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "changed-result",
+  "expected": "Selected finish differs in Result",
+  "finalTick": 1057,
+  "field": "Result",
+  "change": "other"
+}

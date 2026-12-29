@@ -1,0 +1,6 @@
+{
+  "id": "incompatible-client-exact-independently-observed-acceptance-matches",
+  "role": "incompatible-client",
+  "test": "runtime::launch::gameplay_entry::fixture::tests::exact_independently_observed_acceptance_matches",
+  "source": "game/runtime/launch/gameplay_fixture.rs"
+}

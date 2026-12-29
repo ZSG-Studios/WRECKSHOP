@@ -1,0 +1,13 @@
+{
+  "id": "presenter-wrong-role",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/presenter-wrong-role.ps1",
+  "mode": "presenter",
+  "refuse": "Original presenter binding differs: B",
+  "changes": [
+    {
+      "path": "B.receipt.binding.role",
+      "op": "set",
+      "value": "A"
+    }
+  ]
+}

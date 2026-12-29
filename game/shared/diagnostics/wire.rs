@@ -182,38 +182,11 @@ mod peer_wire_tests {
     use super::*;
     #[test]
     fn committed_game_peer_row_preserves_full_width_identity() {
-        let record = Record {
-            #[cfg(all(windows, debug_assertions))]
-            h11_qpc: None,
-            sequence: 1,
-            elapsed: Duration::ZERO,
-            sample: Sample::GamePeerConnected {
-                local_entity: u64::MAX,
-                local_id: u64::MAX,
-            },
-        };
-        let mut out = Vec::new();
-        sample(&mut out, &record).unwrap();
-        assert_eq!(
-            String::from_utf8(out).unwrap(),
-            "{\"kind\":\"gamePeerConnected\",\"sequence\":1,\"elapsedNs\":0,\"localEntity\":18446744073709551615,\"localId\":18446744073709551615}\n"
-        );
+        include!("cases/wire/committed_game_peer_row_preserves_full_width_identity.rs")
     }
     #[test]
     fn ambiguous_game_peer_row_contains_no_inferred_identity() {
-        let record = Record {
-            #[cfg(all(windows, debug_assertions))]
-            h11_qpc: None,
-            sequence: 2,
-            elapsed: Duration::ZERO,
-            sample: Sample::GamePeerAmbiguous,
-        };
-        let mut out = Vec::new();
-        sample(&mut out, &record).unwrap();
-        assert_eq!(
-            String::from_utf8(out).unwrap(),
-            "{\"kind\":\"gamePeerAmbiguous\",\"sequence\":2,\"elapsedNs\":0}\n"
-        );
+        include!("cases/wire/ambiguous_game_peer_row_contains_no_inferred_identity.rs")
     }
 }
 
@@ -222,23 +195,6 @@ mod script_load_wire_tests {
     use super::*;
     #[test]
     fn original_script_row_retains_host_digest_and_record_sequence() {
-        let record = Record {
-            h11_qpc: None,
-            sequence: 9,
-            elapsed: Duration::ZERO,
-            sample: Sample::D29ScriptLoaded {
-                host_process: u64::MAX,
-                sha256: [1; 32],
-            },
-        };
-        let mut output = Vec::new();
-        sample(&mut output, &record).unwrap();
-        assert_eq!(
-            String::from_utf8(output).unwrap(),
-            format!(
-                "{{\"kind\":\"gameScriptLoaded\",\"sequence\":9,\"elapsedNs\":0,\"hostProcess\":18446744073709551615,\"sha256\":\"{}\"}}\n",
-                "01".repeat(32)
-            )
-        );
+        include!("cases/wire/original_script_row_retains_host_digest_and_record_sequence.rs")
     }
 }

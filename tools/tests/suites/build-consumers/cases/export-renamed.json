@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "id": "export-renamed",
+  "changes": [
+    [
+      "rename",
+      "wreck_managed_ticks",
+      "wreck_managed_tocks"
+    ]
+  ],
+  "expect": [
+    "extra-export:wreck_managed_tocks",
+    "missing-export:wreck_managed_ticks",
+    "anchor:shim export managed_ticks",
+    "anchor:worker vectors: managed counters"
+  ]
+}

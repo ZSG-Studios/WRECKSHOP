@@ -1,0 +1,7 @@
+{
+  "id": "a-fresh-guest-from-the-same-module-replaces-a-faulted-one",
+  "filter": "check::cases::tests::a_fresh_guest_from_the_same_module_replaces_a_faulted_one",
+  "source": "game/runtime/addon-worker/src/check/cases.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

@@ -1,0 +1,11 @@
+{
+  "id": "wrong-planner-preimage",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/wrong-planner-preimage.ps1",
+  "phase": "materialize",
+  "change": [
+    "set",
+    "receipt.PlannerSha256",
+    "9999999999999999999999999999999999999999999999999999999999999999"
+  ],
+  "expect": "source preimage"
+}

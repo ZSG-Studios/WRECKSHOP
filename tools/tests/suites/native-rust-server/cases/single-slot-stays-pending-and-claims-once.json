@@ -1,0 +1,5 @@
+{
+  "id": "single-slot-stays-pending-and-claims-once",
+  "filter": "server::authority::controls::construction::tests::single_slot_stays_pending_and_claims_once",
+  "source": "game/server/live/cases/construction/single_slot_stays_pending_and_claims_once.rs"
+}

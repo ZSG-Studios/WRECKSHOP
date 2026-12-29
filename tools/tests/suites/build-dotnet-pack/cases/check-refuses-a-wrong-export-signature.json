@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "id": "check-refuses-a-wrong-export-signature",
+  "native": "check::tests::refuses_a_wrong_export_signature",
+  "source": "tools/addons/dotnet/pack/src/tests/check/refuses_a_wrong_export_signature.rs"
+}

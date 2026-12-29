@@ -1,0 +1,8 @@
+{
+  "id": "concurrent-matched-observations",
+  "source": "tools/tests/suites/gameplay-replacement/cases/concurrent-matched-observations.ps1",
+  "change": [],
+  "expect": "pass",
+  "events": "unchecked",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/replacement.rs"
+}

@@ -1,0 +1,12 @@
+{
+  "id": "wrong-platform",
+  "source": "tools/tests/suites/gameplay-compare/cases/wrong-platform.ps1",
+  "change": [
+    "header",
+    "scope",
+    "linux-headless"
+  ],
+  "expect": "Wrong trace schema or scope",
+  "authority": 25,
+  "recipients": 44
+}

@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "name": "gameplay-simulator",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "unit-identity-and-empty",
+      "file": "cases/unit-identity-and-empty.json"
+    },
+    {
+      "id": "unit-fixed-seed-and-tie-order",
+      "file": "cases/unit-fixed-seed-and-tie-order.json"
+    },
+    {
+      "id": "unit-total-loss-leaves-decisions-and-no-deliveries",
+      "file": "cases/unit-total-loss-leaves-decisions-and-no-deliveries.json"
+    },
+    {
+      "id": "unit-invalid-configuration-and-duplicate-ids",
+      "file": "cases/unit-invalid-configuration-and-duplicate-ids.json"
+    },
+    {
+      "id": "unit-duplicate-refusal",
+      "file": "cases/unit-duplicate-refusal.json"
+    },
+    {
+      "id": "identity",
+      "file": "cases/identity.json"
+    },
+    {
+      "id": "baseline-witness",
+      "file": "cases/baseline-witness.json"
+    },
+    {
+      "id": "seeded-witness",
+      "file": "cases/seeded-witness.json"
+    },
+    {
+      "id": "unsupported-command-refusal",
+      "file": "cases/unsupported-command-refusal.json"
+    },
+    {
+      "id": "reject-wrapped-report",
+      "file": "cases/reject-wrapped-report.json"
+    },
+    {
+      "id": "reject-missing-newline",
+      "file": "cases/reject-missing-newline.json"
+    },
+    {
+      "id": "reject-wrapped-config",
+      "file": "cases/reject-wrapped-config.json"
+    }
+  ]
+}

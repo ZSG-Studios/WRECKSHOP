@@ -1,0 +1,7 @@
+{
+  "id": "rejects-excess-memory-and-incomplete-exchange-buffers",
+  "filter": "check::tests::rejects_excess_memory_and_incomplete_exchange_buffers",
+  "source": "game/runtime/addon-worker/src/check.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

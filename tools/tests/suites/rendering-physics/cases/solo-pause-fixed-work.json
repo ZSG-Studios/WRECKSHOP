@@ -1,0 +1,10 @@
+{
+  "id": "solo-pause-fixed-work",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "solo-pause-fixed-work",
+  "label": "PASS fixed work during solo pause",
+  "refusal": "solo pause advanced simulation",
+  "fixture": "solo",
+  "intervalNs": 1000000000,
+  "tick": 67
+}

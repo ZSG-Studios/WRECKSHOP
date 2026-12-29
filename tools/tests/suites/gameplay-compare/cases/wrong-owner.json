@@ -1,0 +1,14 @@
+{
+  "id": "wrong-owner",
+  "source": "tools/tests/suites/gameplay-compare/cases/wrong-owner.ps1",
+  "change": [
+    "set",
+    "contention-a",
+    "B",
+    "owner",
+    "B"
+  ],
+  "expect": "contention-a/B:1 confirmed state mismatch",
+  "authority": 25,
+  "recipients": 44
+}

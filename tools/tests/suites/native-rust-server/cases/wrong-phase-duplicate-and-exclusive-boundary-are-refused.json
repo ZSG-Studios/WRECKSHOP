@@ -1,0 +1,5 @@
+{
+  "id": "wrong-phase-duplicate-and-exclusive-boundary-are-refused",
+  "filter": "server::sessions::presentation::tests::wrong_phase_duplicate_and_exclusive_boundary_are_refused",
+  "source": "game/server/sessions/cases/presentation/wrong_phase_duplicate_and_exclusive_boundary_are_refused.rs"
+}

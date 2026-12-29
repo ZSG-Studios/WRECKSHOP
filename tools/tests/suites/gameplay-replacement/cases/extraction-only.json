@@ -1,0 +1,10 @@
+{
+  "id": "extraction-only",
+  "source": "tools/tests/suites/gameplay-replacement/cases/extraction-only.ps1",
+  "change": [
+    "no-frame"
+  ],
+  "expect": "pending",
+  "events": "unchecked",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/replacement.rs"
+}

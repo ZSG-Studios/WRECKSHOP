@@ -1,0 +1,1 @@
+Select-NativeRustTest 'live::trace::tests::worker_trace_short_write_leaves_no_suffix_or_footer' 'game/runtime/addon-worker/src/live/cases/trace/worker_trace_short_write_leaves_no_suffix_or_footer.rs' 'wreckshop_worker'

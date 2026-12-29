@@ -1,0 +1,15 @@
+{
+  "id": "impaired-untyped-b-revision",
+  "source": "tools/tests/suites/gameplay-trial-baselines/cases/impaired-untyped-b-revision.ps1",
+  "family": "baselines",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "untyped-b-revision",
+  "expected": "B baseline state",
+  "edits": [
+    {
+      "field": "B.publication.state.revision",
+      "to": "1"
+    }
+  ]
+}

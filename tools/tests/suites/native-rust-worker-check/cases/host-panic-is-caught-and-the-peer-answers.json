@@ -1,0 +1,7 @@
+{
+  "id": "host-panic-is-caught-and-the-peer-answers",
+  "filter": "unwind::host_panic_is_caught_and_the_peer_answers",
+  "source": "game/runtime/addon-worker/src/unwind.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

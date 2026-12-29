@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "id": "image-refuses-another-import-count",
+  "native": "image::tests::refuses_another_import_count",
+  "source": "tools/addons/dotnet/pack/src/tests/image/refuses_another_import_count.rs"
+}

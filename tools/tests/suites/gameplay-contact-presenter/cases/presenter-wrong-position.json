@@ -1,0 +1,13 @@
+{
+  "id": "presenter-wrong-position",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/presenter-wrong-position.ps1",
+  "mode": "presenter",
+  "refuse": "Original physical position differs: B",
+  "changes": [
+    {
+      "path": "B.receipt.baseline.state.position_mm.2",
+      "op": "set",
+      "value": 1
+    }
+  ]
+}

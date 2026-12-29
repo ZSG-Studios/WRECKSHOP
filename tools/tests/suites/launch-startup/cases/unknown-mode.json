@@ -1,0 +1,9 @@
+{
+  "id": "unknown-mode",
+  "kind": "startup",
+  "experience": "blank",
+  "mode": "arcade",
+  "refuse": [
+    "experience blank: unknown game mode arcade"
+  ]
+}

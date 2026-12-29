@@ -1,0 +1,12 @@
+{
+  "id": "impaired-changed-tick",
+  "source": "tools/tests/suites/gameplay-trial-retained/cases/impaired-changed-tick.ps1",
+  "family": "retained",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "changed-tick",
+  "expected": "Selected finish differs in Tick",
+  "finalTick": 2057,
+  "field": "Tick",
+  "change": "increment"
+}

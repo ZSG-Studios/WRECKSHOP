@@ -1,0 +1,7 @@
+{
+  "id": "viewport-mismatch",
+  "source": "tools/pipeline/domains/rendering/native/src/frames/fixtures.rs",
+  "selector": "viewport-mismatch",
+  "label": "PASS frame stale viewport",
+  "refusal": "Camera extent"
+}

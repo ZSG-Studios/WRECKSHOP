@@ -1,0 +1,9 @@
+{
+  "id": "mode-mismatch",
+  "kind": "startup",
+  "experience": "blank",
+  "shared_mode": "movement",
+  "refuse": [
+    "experience blank: game mode none differs from shared profile movement"
+  ]
+}

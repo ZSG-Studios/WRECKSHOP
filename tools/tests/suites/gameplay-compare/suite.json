@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "name": "gameplay-compare",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "accept-25-authority-and-44-recipient-samples",
+      "file": "cases/accept-25-authority-and-44-recipient-samples.json"
+    },
+    {
+      "id": "missing-b-entry-recipient",
+      "file": "cases/missing-b-entry-recipient.json"
+    },
+    {
+      "id": "duplicate-a-baseline-recipient",
+      "file": "cases/duplicate-a-baseline-recipient.json"
+    },
+    {
+      "id": "wrong-recipient-tick",
+      "file": "cases/wrong-recipient-tick.json"
+    },
+    {
+      "id": "cross-session-recipient",
+      "file": "cases/cross-session-recipient.json"
+    },
+    {
+      "id": "wrong-body",
+      "file": "cases/wrong-body.json"
+    },
+    {
+      "id": "wrong-epoch",
+      "file": "cases/wrong-epoch.json"
+    },
+    {
+      "id": "reused-clean-process",
+      "file": "cases/reused-clean-process.json"
+    },
+    {
+      "id": "aliased-clean-process",
+      "file": "cases/aliased-clean-process.json"
+    },
+    {
+      "id": "reused-process",
+      "file": "cases/reused-process.json"
+    },
+    {
+      "id": "hidden-position-leak",
+      "file": "cases/hidden-position-leak.json"
+    },
+    {
+      "id": "hidden-contact-cue",
+      "file": "cases/hidden-contact-cue.json"
+    },
+    {
+      "id": "wrong-owner",
+      "file": "cases/wrong-owner.json"
+    },
+    {
+      "id": "partial-effect",
+      "file": "cases/partial-effect.json"
+    },
+    {
+      "id": "wrong-recovery-step",
+      "file": "cases/wrong-recovery-step.json"
+    },
+    {
+      "id": "stale-movement-revision",
+      "file": "cases/stale-movement-revision.json"
+    },
+    {
+      "id": "rejoin-cue",
+      "file": "cases/rejoin-cue.json"
+    },
+    {
+      "id": "repeat-contact",
+      "file": "cases/repeat-contact.json"
+    },
+    {
+      "id": "string-body-revision",
+      "file": "cases/string-body-revision.json"
+    },
+    {
+      "id": "dropped-trace-records",
+      "file": "cases/dropped-trace-records.json"
+    },
+    {
+      "id": "missing-loss-accounting",
+      "file": "cases/missing-loss-accounting.json"
+    },
+    {
+      "id": "wrong-platform",
+      "file": "cases/wrong-platform.json"
+    }
+  ]
+}

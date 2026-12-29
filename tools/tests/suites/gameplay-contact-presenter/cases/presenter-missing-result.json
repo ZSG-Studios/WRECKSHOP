@@ -1,0 +1,12 @@
+{
+  "id": "presenter-missing-result",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/presenter-missing-result.ps1",
+  "mode": "presenter",
+  "refuse": "B run result unavailable",
+  "changes": [
+    {
+      "path": "B.result",
+      "op": "erase"
+    }
+  ]
+}

@@ -3,6 +3,31 @@ function Assert-LiveTime($Context) {
     foreach ($role in $Context.active.Keys) {
         $child = $Context.active[$role]
         if ($child.process.HasExited) { throw "$role exited early with code $($child.process.ExitCode)" }
+        # Receiver-only sample on the existing owned stdout file, independent of capture header.
+        # No producer timestamp, complete line, baseline or admission is implied by positive length.
+        if ($role -ceq 'BClean' -and $child.record.attempt -eq 2 -and $Context.Contains('rejoin') -and $Context.rejoin) {
+            if (!$child.record.Contains('stdoutVisibility')) {
+                $child.record.stdoutVisibility = [ordered]@{
+                    Clock='launcher-stopwatch'; TicksPerSecond=[Diagnostics.Stopwatch]::Frequency
+                    Status='pending'; LastEmptyBeforeTicks=$null; LastEmptyAfterTicks=$null
+                    FirstPositiveBeforeTicks=$null; FirstPositiveAfterTicks=$null; ObservedLength=$null
+                }
+            }
+            $visibility = $child.record.stdoutVisibility
+            if ($visibility.Status -ceq 'pending') {
+                try {
+                    $before = $Context.clock.ElapsedTicks
+                    $length = $child.streams[0].Length
+                    $after = $Context.clock.ElapsedTicks
+                    if ($length -gt 0) {
+                        $visibility.FirstPositiveBeforeTicks=$before; $visibility.FirstPositiveAfterTicks=$after
+                        $visibility.ObservedLength=$length; $visibility.Status='receiver-visible'
+                    } else {
+                        $visibility.LastEmptyBeforeTicks=$before; $visibility.LastEmptyAfterTicks=$after
+                    }
+                } catch { $visibility.Status='unavailable' }
+            }
+        }
         foreach ($pump in $child.pumps) {
             if ($pump.IsFaulted -or $pump.IsCanceled) { throw "$role log capture failed" }
         }
@@ -199,8 +224,11 @@ function Wait-LiveSignal($Context, [string] $Name, $Signal, [int] $Seconds = 30,
         }
         if ($blank) {
             if ([IO.File]::Exists($path)) {
-                $witness = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json -AsHashtable
-                if ($witness.runId -cne $Context.runId -or $witness.process -ne $child.record.identity -or
+                $witness = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json -AsHashtable -NoEnumerate
+                if ($witness -isnot [System.Collections.IDictionary] -or $witness.runId -isnot [string] -or $witness.runId -cne $Context.runId -or
+                    $witness.process -isnot [long] -or $witness.process -ne $child.record.identity -or
+                    $witness.observer -isnot [string] -or [string]::IsNullOrWhiteSpace($witness.observer) -or
+                    $witness.frameSha256 -isnot [string] -or
                     $witness.menuObserved -isnot [bool] -or !$witness.menuObserved -or
                     $witness.cameraObserved -isnot [bool] -or !$witness.cameraObserved -or !$witness.observer) {
                     throw 'Blank menu/camera witness does not match this run and process'
@@ -308,12 +336,105 @@ function Confirm-LiveStopTrace([string] $Role, [string] $Mode, $Epoch, [int] $Ex
     @{ verdict='client-local-disconnect'; epoch=$Epoch; requestedTick=$tick; hostRetirement='pending independent observation' }
 }
 
+# Public stdout joins only. PNG inspection and live acceptance remain separate.
+function ConvertFrom-LiveFrameLine([string] $Line, [int] $Number) {
+    $fields = @{ line = $Number }
+    foreach ($field in [regex]::Matches($Line, ' (?<key>[a-z][a-z0-9_]*)=(?<value>.*?)(?= [a-z][a-z0-9_]*=|$)')) {
+        $fields.Add($field.Groups['key'].Value, $field.Groups['value'].Value)
+    }
+    $fields
+}
+
+function Read-LoggedFramePath([string] $Value) {
+    $path = ConvertFrom-Json -InputObject $Value -NoEnumerate -ErrorAction Stop
+    if ($path -isnot [string]) { throw 'Readback path is not a string' }
+    if ($path.StartsWith('\\?\')) { return $path.Substring(4) }
+    $path
+}
+
+function Read-LiveCameraVector([string] $Value, [int] $Length) {
+    if ($Value -cnotmatch '\ASome\((\[.*\])\)\z') { throw 'Missing camera vector' }
+    $parts = ConvertFrom-Json -InputObject $Matches[1] -NoEnumerate -ErrorAction Stop
+    if ($parts -isnot [array] -or $parts.Count -ne $Length) { throw 'Unexpected camera vector length' }
+    foreach ($v in $parts) {
+        if (($v -isnot [long] -and $v -isnot [double]) -or ![double]::IsFinite($v)) {
+            throw 'Invalid camera vector component'
+        }
+    }
+    $parts
+}
+
+function Read-LiveFrameScene($Extraction, $Readback, [string] $Kind, [string] $Path) {
+    $screen = if ($Kind -ceq 'blank') { 'Blank' } else { 'Movement' }
+    if ($Readback.kind -cne $Kind -or $Readback.bevy_frame -cnotmatch '\A[0-9]+\z' -or
+        $Extraction.bevy_frame -cne $Readback.bevy_frame -or $Extraction.line -ge $Readback.line -or
+        $Readback.screen -cne $screen -or $Extraction.screen -cne $screen -or
+        $Extraction.confirmed_tick -cne $Readback.confirmed_tick -or $Extraction.cue_id -cne $Readback.cue_id -or
+        $Extraction.ui_mode -cne 'true' -or $Extraction.ui_controls -cne 'true' -or $Extraction.visible_floor -cne 'true') {
+        throw 'Readback and extraction disagree or the expected layout or floor was absent'
+    }
+    if ((Read-LoggedFramePath $Readback.path) -ine $Path) { throw 'Readback path does not match the expected process PNG' }
+    if ($Readback.width -cnotmatch '\A[1-9][0-9]*\z' -or $Readback.height -cnotmatch '\A[1-9][0-9]*\z' -or
+        $Extraction.viewport -cne "Some([$($Readback.width), $($Readback.height)])") {
+        throw 'Camera extent and readback dimensions disagree'
+    }
+    if ($screen -ceq 'Blank') {
+        if ($Extraction.epoch -cne 'None' -or $Readback.confirmed_tick -cne 'None' -or
+            $Extraction.owner -cne 'None' -or $Readback.cue_id -cne 'None' -or
+            $Extraction.visible_body_m -cne 'None' -or $Extraction.visible_sensor_cue -cne 'false') {
+            throw 'Blank extraction contains movement state'
+        }
+    } elseif ($Extraction.epoch -cnotmatch '\ASome\([0-9]+\)\z' -or
+        $Readback.confirmed_tick -cnotmatch '\ASome\([0-9]+\)\z' -or
+        $Extraction.ui_tick -cne 'true' -or $Extraction.ui_owner -cne 'true') {
+        throw 'Movement extraction lacks confirmed state or HUD'
+    } else {
+        $null = Read-LiveCameraVector $Extraction.visible_body_m 3
+    }
+    if ($Kind -ceq 'contact' -and ($Readback.cue_id -cnotmatch '\ASome\([0-9]+\)\z' -or
+        $Extraction.ui_cue -cne 'true' -or $Extraction.visible_sensor_cue -cne 'true')) {
+        throw 'Contact extraction lacks the HUD cue or world cue'
+    }
+    $orientation = @(Read-LiveCameraVector $Extraction.camera_xyzw 4)
+    if (!@($orientation | Where-Object { $_ -ne 0 }).Count) { throw 'Zero camera quaternion' }
+    @{ position = @(Read-LiveCameraVector $Extraction.camera_m 3); orientation = $orientation }
+}
+
+function Assert-LiveControlFrame($Extraction, [uint64] $Pf1Frame) {
+    if ($Extraction['pf1_frame'] -cne "Some($Pf1Frame)" -or $Extraction['pf1_status'] -cne 'queued') {
+        throw 'Movement extraction lacks the matching queued PF1 frame'
+    }
+}
+
+function Assert-LiveHoldRelease($Stall, $End, $Completions, $Attempts) {
+    if ($null -eq $Completions -or $Completions.Count -ne 1) { throw 'Expected one held render completion' }
+    $completion = $Completions[0]
+    if ($completion.bevy_frame -cne "$($Stall.bevyFrame)" -or $completion.pf1_frame -cne "$($Stall.pf1Frame)" -or
+        $completion.line -le $End.line) { throw 'Held render completion disagrees with hold' }
+    if ($Attempts.Count) {
+        $first = $Attempts[0].first
+        if ($first.stdoutLines.request -le $completion.line -or $first.bevyFrame -lt ($Stall.bevyFrame + 2) -or
+            $first.pf1Frame -lt ($Stall.pf1Frame + 2)) { throw 'Candidate preceded held render completion or its successor' }
+    }
+    $completion.line
+}
+
+function Assert-LiveFrameRequest($Request, $Extraction, $Readback) {
+    if (!$Request -or $Request.bevy_frame -cne $Readback.bevy_frame -or
+        $Request.screen -cne $Readback.screen -or $Request.kind -cne $Readback.kind -or
+        $Request.attempt -cnotmatch '\A[1-3]\z' -or $Request.line -ge $Extraction.line) {
+        throw 'Readback lacks a matching request before extraction'
+    }
+}
+
 function Get-LiveVisualEvidence($Context, $Child) {
     $record = $Child.record
     $extraction = 0
     $blank = 0
     $movement = 0
     $readbacks = [Collections.Generic.List[object]]::new()
+    $requests = @{}
+    $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     $extractedFrames = @{}
     $number = 0
     $logStream = [IO.File]::Open((Join-Path $Context.paths.logs $record.log), 'Open', 'Read', 'ReadWrite')
@@ -323,9 +444,17 @@ function Get-LiveVisualEvidence($Context, $Child) {
             $number++
             if ($line -cmatch '\Aclient_render_extraction bevy_frame=([0-9]+) screen=(Blank|Movement|Waiting) ') {
                 $extraction++
-                $extractedFrames[$Matches[1]] = @{ screen=$Matches[2]; line=$number }
+                $id = $Matches[1]
+                $first = $seen.Add($id)
+                if ($requests.ContainsKey($id)) {
+                    # Keep full camera rows only for actual image requests.
+                    $extractedFrames[$id] = @{ text=$line; line=$number; duplicate=!$first }
+                }
                 if ($Matches[2] -ceq 'Blank') { $blank++ }
                 if ($Matches[2] -ceq 'Movement') { $movement++ }
+            } elseif ($line -cmatch '\Aclient_frame_readback_request kind=(blank|movement|contact) attempt=[1-3] screen=(Blank|Movement) bevy_frame=[0-9]+\z') {
+                $request = ConvertFrom-LiveFrameLine $line $number
+                $requests.Add($request.bevy_frame, $request)
             } elseif ($line -cmatch '\Aclient_frame_readback kind=(blank|movement|contact) screen=(Blank|Movement) bevy_frame=([0-9]+) confirmed_tick=(None|Some\([0-9]+\)) cue_id=(None|Some\([0-9]+\)) width=([1-9][0-9]*) height=([1-9][0-9]*) path=') {
                 $readbacks.Add(@{line=$number; name=$Matches[1]+'.png'; screen=$Matches[2]; frame=$Matches[3];
                     tick=$Matches[4]; cue=$Matches[5]; width=[int]$Matches[6]; height=[int]$Matches[7]; text=$line})
@@ -338,11 +467,16 @@ function Get-LiveVisualEvidence($Context, $Child) {
         # UI4 prints the successful output filename. Keep the matching log coordinate,
         # not the full readback text or absolute local path in public-facing evidence.
         $matching = @($readbacks | Where-Object {
-            $_.name -ceq $name -and $_.text -cmatch ('[/\\]' + [regex]::Escape($name) + '"$') -and
-                $extractedFrames[$_.frame].screen -ceq $_.screen
+            $_.name -ceq $name -and $_.text -cmatch ('[/\\]' + [regex]::Escape($name) + '"$')
         })
         if ($matching.Count -ne 1) { continue }
         $row = $matching[0]
+        $sample = $extractedFrames[$row.frame]
+        if (!$sample -or $sample.duplicate) { throw "Missing or repeated extraction for $name" }
+        $scene = ConvertFrom-LiveFrameLine $sample.text $sample.line
+        $readback = ConvertFrom-LiveFrameLine $row.text $row.line
+        Assert-LiveFrameRequest $requests[$row.frame] $scene $readback
+        $null = Read-LiveFrameScene $scene $readback ([IO.Path]::GetFileNameWithoutExtension($name)) ([IO.Path]::GetFullPath($path))
         @{name=$name; sha256=(Get-FileHash -LiteralPath $path).Hash; logLine=$row.line
           extractionLine=$extractedFrames[$row.frame].line; frame=$row.frame; screen=$row.screen
           tick=$row.tick; cue=$row.cue; width=$row.width; height=$row.height}
@@ -363,6 +497,7 @@ function Confirm-LiveAuthorityEvidence($Context, $Record) {
         $lifecycle = [Collections.Generic.List[object]]::new()
         $workerExchanges = [Collections.Generic.List[object]]::new()
         $workerCommits = [Collections.Generic.List[object]]::new()
+        $applied = [Collections.Generic.List[object]]::new()
         $offlineCommits = @{}
         $offlineCues = [Collections.Generic.List[object]]::new()
         $offlineWindow = $Context.offlineLocal
@@ -385,9 +520,9 @@ function Confirm-LiveAuthorityEvidence($Context, $Record) {
         $movementCount = 0
         if ($Context.mode -in @('EarlyMovement','Protocol')) {
             foreach ($phase in $Context.phases) {
-                if ($phase.signal -cin @('a-baseline','a-exit','b-first-join')) { $earlyTicks[$phase.signal] = $phase.tick }
+                if ($phase.signal -cin @('a-baseline','a-entry','a-held-inside','a-exit','b-first-join')) { $earlyTicks[$phase.signal] = $phase.tick }
             }
-            if ($earlyTicks.Count -ne 3) { throw 'Early movement lacks three observed recipient ticks' }
+            if ($earlyTicks.Count -ne 5) { throw 'Early movement lacks five observed recipient ticks' }
         }
         while ($null -ne ($line = $stream.ReadLine())) {
             if ($end) { throw 'Authority capture continued after its footer' }
@@ -416,6 +551,7 @@ function Confirm-LiveAuthorityEvidence($Context, $Record) {
                     Assert-LiveLaneLimitCommit $row $laneExpected[[long]$row.tick]
                 }
                 if ($fullWorkerEvidence) {
+                    if ($row.kind -ceq 'appliedLaneInput') { $applied.Add($row) }
                     if ($row.kind -cin @('worker','workerQualification')) { $workerExchanges.Add($row) }
                     if ($row.kind -ceq 'laneCommit' -and $workerControls.Count -eq 1 -and $workerEnd.Count -eq 1 -and
                         $row.tick -ge $workerControls[0].tick -and $row.tick -le $workerEnd[0].tick) { $workerCommits.Add($row) }
@@ -446,7 +582,11 @@ function Confirm-LiveAuthorityEvidence($Context, $Record) {
         switch ($Context.mode) {
             { $_ -in @('EarlyMovement','Protocol') } {
                 Set-LiveSessionAdmissions $Context $admissions @('A','B')
-                $Context.earlyAuthority = @{log=$Record.authority; commits=$earlyCommits; movementCount=$movementCount}
+                $a = @($Context.children | ForEach-Object { $_.record } | Where-Object role -CEQ 'A')[0]
+                $Context.earlyAuthority = @{
+                    log=$Record.authority; commits=$earlyCommits; movementCount=$movementCount
+                    playerA=(Get-LiveObservedAdmission $admissions $a.baselineEpoch).player
+                }
             }
             H11 {
                 Set-LiveSessionAdmissions $Context $admissions @('A')
@@ -477,7 +617,7 @@ function Confirm-LiveAuthorityEvidence($Context, $Record) {
                 }
             }
             RejoinVariant { Confirm-LiveVariantAdmissions $Context $admissions }
-            default { Set-LiveObservedAdmissions $Context $admissions $retirements }
+            default { Set-LiveObservedAdmissions $Context $admissions $retirements $applied }
         }
         @{ lastTick=$end.lastTick; written=$sequence; droppedRecords=$end.droppedRecords }
     } finally { $stream.Dispose() }

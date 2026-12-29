@@ -1,0 +1,12 @@
+{
+  "id": "scenario-original-a-participant-array",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-original-a-participant-array.ps1",
+  "mode": "scenario",
+  "refuse": "genuine original A assignment",
+  "changes": [
+    {
+      "path": "OriginalA.Participant",
+      "op": "wrap"
+    }
+  ]
+}

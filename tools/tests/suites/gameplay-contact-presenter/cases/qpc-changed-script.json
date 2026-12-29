@@ -1,0 +1,12 @@
+{
+  "id": "qpc-changed-script",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/qpc-changed-script.ps1",
+  "mode": "qpc",
+  "refuse": "Expected exactly one matching A:1 script and passive B:1.",
+  "changes": [
+    {
+      "path": "Scripts.1.Bytes",
+      "op": "flip"
+    }
+  ]
+}

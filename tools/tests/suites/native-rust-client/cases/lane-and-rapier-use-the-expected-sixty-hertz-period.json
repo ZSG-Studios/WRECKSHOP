@@ -1,0 +1,5 @@
+{
+  "id": "lane-and-rapier-use-the-expected-sixty-hertz-period",
+  "filter": "shared::physics::lane::tests::lane_and_rapier_use_the_expected_sixty_hertz_period",
+  "source": "game/shared/physics/lane/cases/tests/lane_and_rapier_use_the_expected_sixty_hertz_period.rs"
+}

@@ -1,0 +1,26 @@
+{
+    "schema": 1,
+    "name": "launch-pins",
+    "coordinator": "run.lua",
+    "cases": [
+        {"id":"source-rows","file":"cases/source-rows.json"},
+        {"id":"incomplete-status","file":"cases/incomplete-status.json"},
+        {"id":"deleted-source","file":"cases/deleted-source.json"},
+        {"id":"missing-source","file":"cases/missing-source.json"},
+        {"id":"reviewed-source","file":"cases/reviewed-source.json"},
+        {"id":"changed-source","file":"cases/changed-source.json"},
+        {"id":"complete-stage","file":"cases/complete-stage.json"},
+        {"id":"stock-identity","file":"cases/stock-identity.json"},
+        {"id":"changed-tick-rate","file":"cases/changed-tick-rate.json"},
+        {"id":"diagnostic-identity","file":"cases/diagnostic-identity.json"},
+        {"id":"diagnostic-requires-stage","file":"cases/diagnostic-requires-stage.json"},
+        {"id":"unsupported-schema","file":"cases/unsupported-schema.json"},
+        {"id":"public-schema-refused","file":"cases/public-schema-refused.json"},
+        {"id":"changed-staged-byte","file":"cases/changed-staged-byte.json"},
+        {"id":"raw-definition-bytes","file":"cases/raw-definition-bytes.json"},
+        {"id":"pin-data-roundtrip","file":"cases/pin-data-roundtrip.json"},
+        {"id":"changed-client","file":"cases/changed-client.json"},
+        {"id":"changed-module","file":"cases/changed-module.json"},
+        {"id":"unexpected-stage-entry","file":"cases/unexpected-stage-entry.json"}
+    ]
+}

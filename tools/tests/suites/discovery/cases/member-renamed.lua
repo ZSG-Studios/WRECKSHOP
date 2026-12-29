@@ -1,0 +1,10 @@
+function check(ctx, row, work_dir)
+    local base = path.join(ctx.root, "tools/pipeline")
+    local f = import("domains.verification.discovery.fixture", {rootdir = base, anonymous = true})
+    local meta = import("domains.verification.discovery.metadata", {rootdir = base, anonymous = true})
+    local inventory = f.load(ctx)
+    local dir = meta.workspace(ctx, work_dir)
+    f.expect(meta.members(ctx, dir, inventory), {})
+    f.replace(path.join(dir, "game/Cargo.toml"), 'name = "wreckshop"', 'name = "renamed"')
+    return f.expect(meta.members(ctx, dir, inventory), {"inventory: mismatch game/Cargo.toml: name"})
+end

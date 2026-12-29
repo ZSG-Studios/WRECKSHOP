@@ -1,0 +1,7 @@
+{
+  "id": "each-refusal-is-one-word-away-from-an-accepted-request",
+  "filter": "check::cases::tests::each_refusal_is_one_word_away_from_an_accepted_request",
+  "source": "game/runtime/addon-worker/src/check/cases.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

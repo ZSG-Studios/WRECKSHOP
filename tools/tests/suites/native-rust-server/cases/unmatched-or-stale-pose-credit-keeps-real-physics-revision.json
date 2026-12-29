@@ -1,0 +1,8 @@
+{
+  "id": "unmatched-or-stale-pose-credit-keeps-real-physics-revision",
+  "filter": "server::authority::tests::unmatched_or_stale_pose_credit_keeps_real_physics_revision",
+  "source": "game/server/authority/tests.rs",
+  "group": "applied-input",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

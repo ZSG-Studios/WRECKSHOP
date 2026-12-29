@@ -1,0 +1,15 @@
+{
+  "id": "zero-b-admitted-after-baseline",
+  "source": "tools/tests/suites/gameplay-trial-baselines/cases/zero-b-admitted-after-baseline.ps1",
+  "family": "baselines",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "b-admitted-after-baseline",
+  "expected": "B selected baseline",
+  "edits": [
+    {
+      "field": "B.admission.tick",
+      "to": 951
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "id": "foreign-client-frame",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "foreign-client-frame",
+  "label": "PASS foreign client frame",
+  "refusal": "affected H11 client frame",
+  "fixture": "window",
+  "intervalNs": 1000000000,
+  "tick": 67
+}

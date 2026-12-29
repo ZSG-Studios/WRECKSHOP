@@ -1,0 +1,7 @@
+{
+  "id": "w09-old-handle-is-refused-by-every-operation",
+  "code": "0A-W09",
+  "profile": "world-integration",
+  "filter": "w09_old_handle_is_refused_by_every_operation",
+  "source": "game/shared/world/tests/cases/world/w09_old_handle_is_refused_by_every_operation.rs"
+}

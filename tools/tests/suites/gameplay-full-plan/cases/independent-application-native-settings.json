@@ -1,0 +1,7 @@
+{
+  "id": "independent-application-native-settings",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/independent-application-native-settings.ps1",
+  "phase": "bridge",
+  "change": [],
+  "expect": "pass"
+}

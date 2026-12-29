@@ -1,0 +1,11 @@
+{
+  "id": "timeout-is-not-replacement",
+  "source": "tools/tests/suites/gameplay-replacement/cases/timeout-is-not-replacement.ps1",
+  "change": [
+    "/host/2/reason",
+    "timeout"
+  ],
+  "expect": "do not prove replacement before expiry",
+  "events": "unchecked",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/replacement.rs"
+}

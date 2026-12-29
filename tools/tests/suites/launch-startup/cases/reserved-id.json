@@ -1,0 +1,10 @@
+{
+  "id": "reserved-id",
+  "kind": "startup",
+  "experience": "blank",
+  "copy_to": "reserved",
+  "copy_id": "none",
+  "refuse": [
+    "experiences/reserved: ID none is reserved"
+  ]
+}

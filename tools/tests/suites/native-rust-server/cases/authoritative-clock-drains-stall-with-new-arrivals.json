@@ -1,0 +1,5 @@
+{
+  "id": "authoritative-clock-drains-stall-with-new-arrivals",
+  "filter": "server::sessions::stop::tests::authoritative_clock_drains_stall_with_new_arrivals",
+  "source": "game/server/sessions/cases/stop/authoritative_clock_drains_stall_with_new_arrivals.rs"
+}

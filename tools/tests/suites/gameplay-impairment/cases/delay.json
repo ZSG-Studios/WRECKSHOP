@@ -1,0 +1,34 @@
+{
+  "id": "delay",
+  "source": "tools/tests/suites/gameplay-impairment/cases/delay.ps1",
+  "domain": "impairment",
+  "operation": "schedule",
+  "events": [
+    "e0",
+    "e1",
+    "e2",
+    "e3",
+    "e4"
+  ],
+  "policy": {
+    "seed": 1,
+    "latencyTicks": 3
+  },
+  "expected": {
+    "order": [
+      "e0@3/0",
+      "e1@4/0",
+      "e2@5/0",
+      "e3@6/0",
+      "e4@7/0"
+    ],
+    "counts": {
+      "inputs": 5,
+      "dropped": 0,
+      "duplicates": 0,
+      "reorderDelays": 0,
+      "outOfOrderOriginals": 0,
+      "deliveries": 5
+    }
+  }
+}

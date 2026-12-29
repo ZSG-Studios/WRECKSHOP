@@ -1,0 +1,12 @@
+{
+  "id": "scenario-original-b-stream-reference-array",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-original-b-stream-reference-array.ps1",
+  "mode": "scenario",
+  "refuse": "original B:1 capture association",
+  "changes": [
+    {
+      "path": "Closure.Inputs.Evidence.OriginalLines.B.SourceRef",
+      "op": "wrap"
+    }
+  ]
+}

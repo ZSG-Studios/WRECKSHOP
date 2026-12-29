@@ -1,0 +1,5 @@
+{
+  "id": "an-unfinished-main-thread-task-is-found",
+  "filter": "runtime::startup::tests::an_unfinished_main_thread_task_is_found",
+  "source": "game/runtime/cases/startup/an_unfinished_main_thread_task_is_found.rs"
+}

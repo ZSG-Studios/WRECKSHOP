@@ -1,0 +1,21 @@
+{
+  "id": "impaired-unknown-local-outcome",
+  "source": "tools/tests/suites/gameplay-trial-occurrences/cases/impaired-unknown-local-outcome.ps1",
+  "family": "occurrences",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "unknown-local-outcome",
+  "expected": "unavailable: Local append outcome unresolved",
+  "observed": {
+    "occurrences": 6,
+    "copies": 2,
+    "knownNotAppended": 1
+  },
+  "changes": [
+    {
+      "fromEnd": 3,
+      "from": "completion_ordinal=Some(6) result=appended",
+      "to": "completion_ordinal=None result=unknown"
+    }
+  ]
+}

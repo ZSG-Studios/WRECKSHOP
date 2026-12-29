@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "name": "build-cache",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "workspace-packer",
+      "file": "cases/workspace-packer.json"
+    },
+    {
+      "id": "steam-catalog",
+      "file": "cases/steam-catalog.json"
+    },
+    {
+      "id": "guest-tool-failure",
+      "file": "cases/guest-tool-failure.json"
+    },
+    {
+      "id": "managed-packer-inputs",
+      "file": "cases/managed-packer-inputs.json"
+    },
+    {
+      "id": "runtime-rename",
+      "file": "cases/runtime-rename.json"
+    },
+    {
+      "id": "index-only-diff",
+      "file": "cases/index-only-diff.json"
+    },
+    {
+      "id": "guest-wire-order",
+      "file": "cases/guest-wire-order.json"
+    },
+    {
+      "id": "guest-abi-inputs",
+      "file": "cases/guest-abi-inputs.json"
+    }
+  ]
+}

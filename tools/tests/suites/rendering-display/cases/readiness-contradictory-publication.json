@@ -1,0 +1,12 @@
+{
+  "id": "readiness-contradictory-publication",
+  "source": "tools/pipeline/domains/rendering/native/src/display.rs",
+  "selector": "readiness-contradictory-publication",
+  "label": "PASS contradictory complete B publication",
+  "ticks": [
+    4755
+  ],
+  "watchdog": 10,
+  "waits": 0,
+  "refusal": "B D29 baseline publication"
+}

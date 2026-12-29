@@ -1,0 +1,7 @@
+{
+  "id": "c5-a-warm-call-gets-the-gameplay-fuel-only",
+  "filter": "check::faults::c5_a_warm_call_gets_the_gameplay_fuel_only",
+  "source": "game/runtime/addon-worker/src/check/faults.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

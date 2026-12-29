@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "module-replaced",
+  "family": "cargo",
+  "names": [
+    "core.build",
+    "core.data"
+  ],
+  "outside": "untrusted"
+}

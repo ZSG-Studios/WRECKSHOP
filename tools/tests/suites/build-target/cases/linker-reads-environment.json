@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "linker-reads-environment",
+  "family": "source",
+  "file": ".cargo/config.toml",
+  "remove": "-Xlink=-lldignoreenv",
+  "expected": [
+    "-Xlink=-lldignoreenv"
+  ]
+}

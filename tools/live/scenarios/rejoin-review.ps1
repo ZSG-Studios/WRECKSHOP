@@ -56,13 +56,21 @@ function Read-LiveRejoinReviewRecipient([string]$Directory, [string]$Name, [long
     $observed.Process = $Process
     $inputs = [Collections.Generic.List[object]]::new()
     $cueIndex = 0
+    $lastConfirmationLine = 0
     for ($i=0; $i -lt $lines.Count; $i++) {
         $line = $lines[$i]
-        if ($line.StartsWith('client_cue ',[StringComparison]::Ordinal)) {
+        if ($line.StartsWith('client_observation ',[StringComparison]::Ordinal)) {
+            $lastConfirmationLine = $i+1
+        } elseif ($line.StartsWith('client_cue ',[StringComparison]::Ordinal)) {
             $observed.cues[$cueIndex++].line = $i+1
         } elseif ($line.StartsWith('client_input ',[StringComparison]::Ordinal)) {
             if ($line -cnotmatch '\Aclient_input local_us=[0-9]+ epoch=([0-9]+) sequence=([0-9]+) confirmed_tick=([0-9]+) target_tick=([0-9]+) action=(take|release|left|right|neutral)\z') {
                 throw 'Malformed public client input observation'
+            }
+            # Dispatch reads the final confirmed state after the update drains its observations.
+            $confirmed = $observed.snapshots[[string]$Matches[3]]
+            if (!$confirmed -or $confirmed.line -ne $lastConfirmationLine) {
+                throw 'Rejoin input does not cite the latest preceding confirmation'
             }
             $inputs.Add(@{epoch=[long]$Matches[1]; sequence=[long]$Matches[2]; confirmedTick=[long]$Matches[3]
                 targetTick=[long]$Matches[4]; action=$Matches[5]; line=$i+1})

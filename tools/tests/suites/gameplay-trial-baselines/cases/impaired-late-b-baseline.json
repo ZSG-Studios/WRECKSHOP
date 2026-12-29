@@ -1,0 +1,23 @@
+{
+  "id": "impaired-late-b-baseline",
+  "source": "tools/tests/suites/gameplay-trial-baselines/cases/impaired-late-b-baseline.ps1",
+  "family": "baselines",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "late-b-baseline",
+  "expected": "B selected baseline",
+  "edits": [
+    {
+      "field": "B.tick",
+      "to": 1973
+    },
+    {
+      "field": "B.phase.tick",
+      "to": 1973
+    },
+    {
+      "field": "B.publication.tick",
+      "to": 1973
+    }
+  ]
+}

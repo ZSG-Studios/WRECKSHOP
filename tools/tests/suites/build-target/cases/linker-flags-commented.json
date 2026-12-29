@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "linker-flags-commented",
+  "family": "source",
+  "file": ".cargo/config.toml",
+  "comment": true,
+  "expected": [
+    "--stack=8388608",
+    "-Xlink=-lldignoreenv"
+  ]
+}

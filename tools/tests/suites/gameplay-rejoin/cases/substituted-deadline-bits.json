@@ -1,0 +1,12 @@
+{
+  "id": "substituted-deadline-bits",
+  "source": "tools/tests/suites/gameplay-rejoin/cases/substituted-deadline-bits.ps1",
+  "mode": "evidence",
+  "change": [
+    "deadlineBits",
+    "4027000000000000"
+  ],
+  "proof": "concurrent-same-player",
+  "expect": "Claim substitutes exact bits under a journal reference",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/rejoin.rs"
+}

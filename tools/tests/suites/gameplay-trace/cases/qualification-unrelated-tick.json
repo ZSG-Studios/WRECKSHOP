@@ -1,0 +1,11 @@
+{
+  "id": "qualification-unrelated-tick",
+  "source": "tools/tests/suites/gameplay-trace/cases/qualification-unrelated-tick.ps1",
+  "reader": "worker",
+  "interrupted": true,
+  "change": [
+    "qualificationTick",
+    2
+  ],
+  "expect": "does not confirm the selected owned exchange"
+}

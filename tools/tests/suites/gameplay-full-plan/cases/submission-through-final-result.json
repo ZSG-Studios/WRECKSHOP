@@ -1,0 +1,7 @@
+{
+  "id": "submission-through-final-result",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/submission-through-final-result.ps1",
+  "phase": "closure",
+  "change": [],
+  "expect": "pass"
+}

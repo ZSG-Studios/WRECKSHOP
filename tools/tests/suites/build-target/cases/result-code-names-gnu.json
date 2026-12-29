@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "result-code-names-gnu",
+  "family": "source",
+  "files": [
+    "markdowns/plan/results/build.lua",
+    "markdowns/plan/results/pins.json",
+    "markdowns/plan/results/Cargo.toml",
+    "markdowns/plan/results/config.toml",
+    "markdowns/plan/results/main.rs"
+  ],
+  "violations": 5
+}

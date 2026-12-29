@@ -1,0 +1,11 @@
+{
+  "id": "wrong-extent",
+  "source": "tools/pipeline/domains/rendering/native/src/performance.rs",
+  "selector": "wrongExtent",
+  "expected": {
+    "authority": "Pass",
+    "client": "Fail",
+    "authorityReason": "Stage 1 server timing gates met.",
+    "clientReason": "Client renderExtent differs from the frozen profile."
+  }
+}

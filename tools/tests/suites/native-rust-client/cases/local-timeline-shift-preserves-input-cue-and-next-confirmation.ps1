@@ -1,0 +1,1 @@
+Select-NativeRustTest 'client::play::clock::tests::local_timeline_shift_preserves_input_cue_and_next_confirmation' 'game/client/play/cases/clock/local_timeline_shift_preserves_input_cue_and_next_confirmation.rs' 'wreckshop'

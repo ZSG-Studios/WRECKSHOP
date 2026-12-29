@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "refusal-reason",
+  "message": "bad tag",
+  "modes": [
+    "reason",
+    "crash",
+    "pass"
+  ]
+}

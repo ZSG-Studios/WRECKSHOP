@@ -536,110 +536,19 @@ mod tests {
     #[test]
     #[should_panic(expected = "H11 requires a positive whole second")]
     fn rejects_origin_without_a_committed_tick() {
-        let _ = Run::h11(0);
+        include!("cases/timing/rejects_origin_without_a_committed_tick.rs")
     }
 
     #[cfg(target_os = "windows")]
     #[test]
     fn real_hold_preserves_new_arrivals_and_both_solves() {
-        let mut app = server_app();
-        app.add_message::<WorkerResult>().configure_sets(
-            FixedUpdate,
-            Exchange.after(Phase::Prepare).before(Phase::Decide),
-        );
-        install(&mut app);
-        app.finish();
-        app.cleanup();
-        let mut run = Run::h11(1);
-        app.update();
-        app.world_mut()
-            .resource_mut::<NextState<SessionState>>()
-            .set(SessionState::Open);
-        let mut held = false;
-        let mut previous_due = 0;
-        let mut entered = false;
-        let deadline = Instant::now() + Duration::from_secs(10);
-        loop {
-            assert!(Instant::now() < deadline, "fixture did not drain");
-            run.begin(&mut app, Instant::now());
-            app.update();
-            run.observe_return(app.world());
-            run.restore_h11(&mut app);
-            let world = app.world();
-            let tick = world.resource::<Tick>();
-            let d = world.resource::<DriverWitness>().0.unwrap();
-            let due = tick.committed() + tick.outstanding();
-            let elapsed = d.sampled_elapsed.unwrap() - d.origin.unwrap();
-            assert_eq!(u128::from(due), elapsed.as_nanos() * 60 / 1_000_000_000);
-            let count = tick.committed() - run.committed_before;
-            assert_eq!(count, (due - run.committed_before).min(8));
-            let b = world.resource::<Boundaries>();
-            assert_eq!(b.fixed_started, count as usize);
-            assert_eq!(b.fixed_finished, count as usize);
-            assert_eq!(
-                world
-                    .resource::<LocalTimeline>()
-                    .tick()
-                    .0
-                    .wrapping_sub(run.timeline_before),
-                count as u32
-            );
-            for (index, step) in b.fixed_phases[..count as usize].iter().enumerate() {
-                assert_eq!(step.tick, Some(run.committed_before + index as u64 + 1));
-                for (first, last) in [
-                    (step.probes.before_2d, step.probes.after_2d),
-                    (step.probes.before_3d, step.probes.after_3d),
-                ] {
-                    let before = first.unwrap().sample;
-                    let after = last.unwrap().sample;
-                    assert_eq!(after.last_reported_substeps, 1);
-                    assert!((after.x_metres - before.x_metres - 0.010).abs() <= 0.001);
-                }
-            }
-            if let Some(h) = run.hold {
-                assert!(!held);
-                assert!(h.resumed.duration_since(h.began) >= Duration::from_secs(1));
-                assert_eq!(
-                    world.resource::<Time<Real>>().last_update(),
-                    Some(h.anchor + Duration::from_secs(1))
-                );
-                assert_eq!(
-                    (previous_due, due, count, tick.outstanding()),
-                    (60, 120, 8, 52)
-                );
-                held = true;
-                // Local control only: guarantee a new arrival during repayment.
-                std::thread::sleep(Duration::from_millis(20));
-            } else if held {
-                assert!(matches!(
-                    world.resource::<TimeUpdateStrategy>(),
-                    TimeUpdateStrategy::Automatic
-                ));
-                if !entered {
-                    assert!(due > 120);
-                    entered = true;
-                }
-                if tick.outstanding() == 0 {
-                    break;
-                }
-            }
-            previous_due = due;
-            std::thread::sleep(Duration::from_millis(2));
-        }
+        include!("cases/timing/real_hold_preserves_new_arrivals_and_both_solves.rs")
     }
 
     #[cfg(target_os = "windows")]
     #[test]
     fn stalled_tick_recorder_preserves_committed_lane_and_solves() {
-        use crate::shared::diagnostics::tests::{check_pressure_capture, start_stalled_writer};
-
-        let baseline = run_pressure_lane(None, || {});
-        // Timeout is a deadlock guard for the writer. Channels prove parking and release.
-        let (recorder, resume, read) = start_stalled_writer(Duration::from_secs(60));
-        assert_eq!(run_pressure_lane(Some(recorder), resume), baseline);
-        let output = read();
-        check_pressure_capture(&output, true).unwrap();
-        assert_pressure_capture_refusals(&output);
+        include!("cases/timing/stalled_tick_recorder_preserves_committed_lane_and_solves.rs")
     }
 
     #[cfg(target_os = "windows")]
@@ -901,118 +810,7 @@ mod tests {
 
     #[test]
     fn startup_probe_captures_zero_fence_and_first_solve() {
-        let mut unarmed = server_app();
-        unarmed.finish();
-        unarmed.cleanup();
-        unarmed.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO));
-        unarmed.update();
-        assert!(!unarmed.world().contains_resource::<SolverProbe>());
-        let absent = probe_pair(unarmed.world());
-        assert!(absent.two_d.is_none() && absent.three_d.is_none());
-        crate::server::simulation::solve_probe::assert_unarmed_probe_absent(unarmed.world_mut());
-
-        let mut app = server_app();
-        // This fixture installs the ordinary observer. The worker and publisher
-        // are outside this probe test, but the empty exchange stream is required.
-        app.add_message::<WorkerResult>().configure_sets(
-            FixedUpdate,
-            Exchange.after(Phase::Prepare).before(Phase::Decide),
-        );
-        install(&mut app);
-        app.finish();
-        app.cleanup();
-
-        let mut run = Run::default();
-        timed_update(&mut app, &mut run, Duration::ZERO, 0);
-        let startup_two = run
-            .probes_after
-            .two_d
-            .expect("2D probe initialized at startup");
-        let startup_three = run
-            .probes_after
-            .three_d
-            .expect("3D probe initialized at startup");
-        assert_ne!(startup_two.probe_entity, startup_three.probe_entity);
-        assert_eq!((startup_two.x_metres, startup_three.x_metres), (0.0, 0.0));
-        assert_eq!(
-            (
-                startup_two.last_reported_substeps,
-                startup_three.last_reported_substeps
-            ),
-            (0, 0)
-        );
-        let timeline = app.world().resource::<LocalTimeline>().tick().0;
-
-        app.world_mut()
-            .resource_mut::<NextState<SessionState>>()
-            .set(SessionState::Open);
-        timed_update(&mut app, &mut run, Duration::ZERO, 0);
-        let opened = app.world().resource::<DriverWitness>().0.unwrap();
-        assert_eq!(opened.phase, SessionState::Open);
-        assert_eq!(opened.admitted_visits, 0);
-        let origin = opened.origin.expect("first Open clock origin");
-        assert_eq!(opened.sampled_elapsed, Some(origin));
-        assert_eq!(app.world().resource::<Tick>().committed(), 0);
-
-        timed_update(&mut app, &mut run, Duration::from_millis(7), 0);
-        let first_fence = app.world().resource::<DriverWitness>().0.unwrap();
-        assert_eq!(first_fence.phase, SessionState::Open);
-        assert_eq!(first_fence.origin, Some(origin));
-        assert_eq!(
-            first_fence.sampled_elapsed,
-            Some(origin + Duration::from_millis(7))
-        );
-        assert_eq!(first_fence.admitted_visits, 0);
-        assert_eq!(app.world().resource::<Tick>().committed(), 0);
-        assert_eq!(app.world().resource::<LocalTimeline>().tick().0, timeline);
-        for (initial, before, after) in [
-            (
-                startup_two,
-                run.probes_before.two_d.unwrap(),
-                run.probes_after.two_d.unwrap(),
-            ),
-            (
-                startup_three,
-                run.probes_before.three_d.unwrap(),
-                run.probes_after.three_d.unwrap(),
-            ),
-        ] {
-            same_pose(initial, before);
-            same_pose(before, after);
-            assert_eq!(after.last_reported_substeps, 0);
-        }
-
-        timed_update(&mut app, &mut run, Duration::from_nanos(9_666_667), 1);
-        assert_eq!(app.world().resource::<Tick>().committed(), 1);
-        let visit = app.world().resource::<Boundaries>().fixed_phases[0];
-        assert_eq!(visit.tick, Some(1));
-        assert_eq!(visit.timeline_tick, Some(timeline.wrapping_add(1)));
-        let b2 = visit.probes.before_2d.unwrap();
-        let a2 = visit.probes.after_2d.unwrap();
-        let b3 = visit.probes.before_3d.unwrap();
-        let a3 = visit.probes.after_3d.unwrap();
-        let ordered = [b2, a2, b3, a3].map(|point| point.offset_ns.unwrap());
-        assert!(ordered.windows(2).all(|pair| pair[0] <= pair[1]));
-        for (before_update, before, after, after_update) in [
-            (
-                run.probes_before.two_d.unwrap(),
-                b2.sample,
-                a2.sample,
-                run.probes_after.two_d.unwrap(),
-            ),
-            (
-                run.probes_before.three_d.unwrap(),
-                b3.sample,
-                a3.sample,
-                run.probes_after.three_d.unwrap(),
-            ),
-        ] {
-            same_pose(before_update, before);
-            same_body(before, after);
-            assert!((after.x_metres - before.x_metres - 0.010).abs() <= 0.001);
-            assert_eq!(after.last_reported_substeps, 1);
-            same_pose(after, after_update);
-        }
+        include!("cases/timing/startup_probe_captures_zero_fence_and_first_solve.rs")
     }
 }
 

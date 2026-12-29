@@ -35,6 +35,10 @@ function Get-DiffIdentity([string] $Root) {
     try {
         $text = @(git -C $Root --no-optional-locks diff HEAD --binary --no-ext-diff) -join "`n"
         if ($LASTEXITCODE) { throw "git diff failed in $Root" }
+        # HEAD to working tree alone loses staged edits undone only on disk.
+        $index = @(git -C $Root --no-optional-locks diff --cached --raw --no-abbrev --no-renames --no-ext-diff HEAD --)
+        if ($LASTEXITCODE) { throw "git diff --cached failed in $Root" }
+        if ($index.Count) { $text += "`0index`0" + ($index -join "`n") }
         $names = @(git -C $Root ls-files -z --others --exclude-standard) -join "`n"
         if ($LASTEXITCODE) { throw "git ls-files failed in $Root" }
     } finally { [Console]::OutputEncoding = $encoding }
@@ -118,6 +122,11 @@ function Get-RunRelativePath([string] $From, [string] $To) {
 
 function Write-RunReceipt($RunPaths, $Receipt) {
     [void][IO.Directory]::CreateDirectory($RunPaths.validation)
+    if ($Receipt.result -in 'pass', 'listed' -and (
+            ($Receipt.exitCode -isnot [int] -and $Receipt.exitCode -isnot [long]) -or $Receipt.exitCode -ne 0)) {
+        $Receipt.result = 'fail'
+        $Receipt.error = 'Successful receipt requires an integer exit code of zero.'
+    }
     # Native tools can report an interrupt as SIGINT or Windows STATUS_CONTROL_C_EXIT.
     if ($Receipt.result -eq 'fail' -and $Receipt.exitCode -in 130,-1073741510) {
         $Receipt.result = 'interrupted'
@@ -139,7 +148,7 @@ function Write-RunReceipt($RunPaths, $Receipt) {
             $missing += "build.$field"
         }
     }
-    if ($Receipt.result -in 'pass', 'listed' -and ($missing -or $null -eq $Receipt.exitCode)) {
+    if ($Receipt.result -in 'pass', 'listed' -and $missing) {
         $Receipt.result = 'fail'
         $Receipt.error = "Receipt lacks a required field: $($missing -join ', ')"
     }

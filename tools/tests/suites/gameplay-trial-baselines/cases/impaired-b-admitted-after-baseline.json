@@ -1,0 +1,15 @@
+{
+  "id": "impaired-b-admitted-after-baseline",
+  "source": "tools/tests/suites/gameplay-trial-baselines/cases/impaired-b-admitted-after-baseline.ps1",
+  "family": "baselines",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "b-admitted-after-baseline",
+  "expected": "B selected baseline",
+  "edits": [
+    {
+      "field": "B.admission.tick",
+      "to": 1951
+    }
+  ]
+}

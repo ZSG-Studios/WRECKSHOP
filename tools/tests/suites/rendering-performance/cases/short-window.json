@@ -1,0 +1,11 @@
+{
+  "id": "short-window",
+  "source": "tools/pipeline/domains/rendering/native/src/performance.rs",
+  "selector": "shortWindow",
+  "expected": {
+    "authority": "Pass",
+    "client": "Unavailable",
+    "authorityReason": "Stage 1 server timing gates met.",
+    "clientReason": "The fixed 60-second window is not covered."
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "id": "coordinator-missing-verdict",
+  "check": "coordinator",
+  "selector": "alpha/first",
+  "mode": "missing"
+}

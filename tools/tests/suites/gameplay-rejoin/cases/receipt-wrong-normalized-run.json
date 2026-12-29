@@ -1,0 +1,12 @@
+{
+  "id": "receipt-wrong-normalized-run",
+  "source": "tools/tests/suites/gameplay-rejoin/cases/receipt-wrong-normalized-run.ps1",
+  "mode": "receipt",
+  "change": [
+    "run",
+    "wrong"
+  ],
+  "proof": "concurrent-same-player",
+  "expect": "Independent observations differ from the completed variant binding",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/rejoin.rs"
+}

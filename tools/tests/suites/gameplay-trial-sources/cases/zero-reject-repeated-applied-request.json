@@ -1,0 +1,13 @@
+{
+  "id": "zero-reject-repeated-applied-request",
+  "source": "tools/tests/suites/gameplay-trial-sources/cases/zero-reject-repeated-applied-request.ps1",
+  "family": "sources",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "reject-repeated-applied-request",
+  "expected": "zero repeated applied motion request",
+  "replace": [
+    1,
+    2
+  ]
+}

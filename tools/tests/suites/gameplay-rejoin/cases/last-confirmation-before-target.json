@@ -1,0 +1,20 @@
+{
+  "id": "last-confirmation-before-target",
+  "source": "tools/tests/suites/gameplay-rejoin/cases/last-confirmation-before-target.ps1",
+  "mode": "dispatch",
+  "change": [
+    "confirmation",
+    3219
+  ],
+  "proof": "crash-rejoin-inside-timeout",
+  "expect": "pass",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/dispatch.rs",
+  "lines": [
+    "client_observation local_us=1 epoch=22 tick=3200 body_id=9 position_mm=[100, 0, 0] owner=None revision=22 contacts=1 baseline=true",
+    "client_view phase=movement local_us=2 epoch=22 tick=3200 body_id=9",
+    "client_observation local_us=3 epoch=22 tick=3219 body_id=9 position_mm=[100, 0, 0] owner=None revision=22 contacts=1 baseline=false",
+    "client_input local_us=4 epoch=22 sequence=1 confirmed_tick=3219 target_tick=3220 action=take",
+    "client_observation local_us=5 epoch=22 tick=3234 body_id=9 position_mm=[100, 0, 0] owner=Some(40) revision=23 contacts=1 baseline=false",
+    "client_input local_us=6 epoch=22 sequence=2 confirmed_tick=3234 target_tick=3240 action=right"
+  ]
+}

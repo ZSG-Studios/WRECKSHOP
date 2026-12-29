@@ -1,0 +1,22 @@
+{
+  "id": "original-recipient-final-coverage",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/original-recipient-final-coverage.ps1",
+  "mode": "coverage",
+  "expect": {
+    "target": 1110,
+    "ticks": [
+      1109,
+      1110,
+      1111,
+      1112
+    ],
+    "epochs": [
+      2,
+      2,
+      2,
+      3
+    ],
+    "process": 12,
+    "firstLine": 3
+  }
+}

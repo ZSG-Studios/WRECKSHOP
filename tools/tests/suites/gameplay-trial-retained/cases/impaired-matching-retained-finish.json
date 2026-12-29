@@ -1,0 +1,10 @@
+{
+  "id": "impaired-matching-retained-finish",
+  "source": "tools/tests/suites/gameplay-trial-retained/cases/impaired-matching-retained-finish.ps1",
+  "family": "retained",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "matching-retained-finish",
+  "expected": "pass",
+  "finalTick": 2057
+}

@@ -1,0 +1,13 @@
+{
+  "id": "qpc-overflow",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/qpc-overflow.ps1",
+  "mode": "qpc",
+  "refuse": "Unavailable valid signed QPC interval.",
+  "changes": [
+    {
+      "path": "Evidence.QpcOrder.A.FirstOffer.Raw",
+      "op": "set",
+      "value": "i64:9223372036854775807"
+    }
+  ]
+}

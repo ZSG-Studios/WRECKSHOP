@@ -1,0 +1,17 @@
+{
+  "id": "shell-root-only",
+  "input": {
+    "Rows": [
+      {
+        "Name": "pwsh.exe",
+        "ProcessId": 900002,
+        "ExecutablePath": "PROJECT-PRIVATE\\tool",
+        "CommandLine": "COMMAND-PRIVATE PROJECT-PRIVATE"
+      }
+    ],
+    "InventoryComplete": true,
+    "CurrentProcessId": 900001,
+    "ProjectRoot": "PROJECT-PRIVATE"
+  },
+  "expected": "none"
+}

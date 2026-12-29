@@ -1,0 +1,7 @@
+{
+  "id": "request-before-release",
+  "source": "tools/pipeline/domains/rendering/native/src/frames/fixtures.rs",
+  "selector": "request-before-release",
+  "label": "PASS frame premature request",
+  "refusal": "Candidate preceded"
+}

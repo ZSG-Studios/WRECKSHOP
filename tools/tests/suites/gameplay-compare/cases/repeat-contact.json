@@ -1,0 +1,16 @@
+{
+  "id": "repeat-contact",
+  "source": "tools/tests/suites/gameplay-compare/cases/repeat-contact.ps1",
+  "change": [
+    "set",
+    "b-entry",
+    "authority",
+    "cueIds",
+    [
+      "first"
+    ]
+  ],
+  "expect": "b-entry duplicate authority cue first",
+  "authority": 25,
+  "recipients": 44
+}

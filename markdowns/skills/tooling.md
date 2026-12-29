@@ -9,87 +9,157 @@ writable paths, pinned inputs, process owners and resource demand. Run compatibl
 jobs in parallel with disjoint outputs. Reserve machine-wide quiet only for
 a named performance measurement. During a freeze, prepare an ignored patch.
 
-## Find the owning route
+## Portable pipeline
 
-The Windows entry point is [tools/xmake.ps1](../../tools/xmake.ps1).
-It selects this checkout and bootstraps the pinned local Xmake. Task parsing
-and dispatch live in [xmake.lua](../../xmake.lua); most workspace tasks
-reach [tools/wreckshop.ps1](../../tools/wreckshop.ps1). Follow the actual
-task branch before changing a lower-level script. Keep new supported tasks
-reachable through Xmake and verify option forwarding and rejected options.
+Use the [root task](../../xmake.lua) as `xmake ws [options] command [subject]`.
+The command selects an approved implementation. Keep first-party setup,
+builds, packaging, tests and validation usable without a Windows shell,
+PowerShell data files, machine-specific paths or an existing installation
+under `.data/`. These are migration requirements. Use the
+[ownership map](../testing.md#first-party-ownership-map) to trace remaining
+dependencies before relying on a command.
 
-Read only the relevant implementation:
+| Responsibility | Source under `tools/pipeline/` |
+| --- | --- |
+| Identify host and target | [core/platform.lua](../../tools/pipeline/core/platform.lua) and `backends/<os>/platform.lua` |
+| Discover, select and reconcile tests | [core/runner.lua](../../tools/pipeline/core/runner.lua) and the [registry](../../tools/pipeline/core/registry.lua). See [regular routing](../testing.md#first-party-ownership-map). |
+| Setup, doctor, pinned inputs, caches, build and package | [core/build.lua](../../tools/pipeline/core/build.lua) and `domains/build/` |
+| Process lifetime, role execution and live commands | [core/launch.lua](../../tools/pipeline/core/launch.lua) and `domains/launch/`, consuming Build's published artifacts |
+| Shared checks and fixtures | `domains/<lane>/` with [individually selectable tests](../testing.md) |
+| Host facilities | `backends/windows/`, `backends/linux/`, `backends/macos/` with additional bindings in `<lane>.lua` only as needed |
 
-- Setup and compiler pins: [setup.ps1](../../tools/windows/setup.ps1),
-  [packages.psd1](../../tools/windows/packages.psd1),
-  [rust.psd1](../../tools/windows/rust.psd1) and
-  [toolchain.ps1](../../tools/windows/toolchain.ps1).
-- Process environment and Cargo routing:
-  [workspace.ps1](../../tools/workspace.ps1) and
-  [cargo.ps1](../../tools/cargo.ps1).
-- Addon selection and build receipts:
-  [catalog.psd1](../../tools/addons/catalog.psd1),
-  [build.ps1](../../tools/addons/build.ps1) and
-  [runs.ps1](../../tools/runs.ps1).
-- Separate client/server builds and published program paths:
-  [roles.ps1](../../tools/live/roles.ps1).
-- Expected checks, input discovery and existing test routes:
-  [expected.psd1](../../tools/tests/expected.psd1),
-  [discovery.ps1](../../tools/discovery.ps1) and
-  [target.ps1](../../tools/tests/target.ps1).
+Resolve identities once with `resolve(root, host, target, host_arch, target_arch)`.
+Use `windows` and `linux` with `x86_64`, and `macos` with `aarch64`.
+`arch` aliases `target_arch`. Run tool binaries for the host. Select the
+artifact, executable suffix and ABI for the target. A platform descriptor
+cannot establish a usable SDK, supported cross-build or permission to
+execute an artifact. Reject unsupported combinations and missing bindings
+before dispatch. Never substitute the current machine for a requested target.
+Prepare all three source paths now. Verify Windows x64 first. Defer Linux
+x64 and Apple silicon macOS execution to their own qualification.
+
+Import Lua modules relative to the verified absolute root. Pass build and
+launch `run(ctx)` the root, normalized identities and architectures, command,
+ordered `args`, boolean `offline` and decoded `inputs`. Use explicit argv
+and checked exit status. Never evaluate a command from data. Share pipeline
+data as JSON. Keep Cargo and creator package manifests in their native
+formats. Put native tools, stateful multiplayer checks and runtime operations
+in Rust. Use isolated tool manifests with their own `[workspace]` or an
+existing owning crate. Keep tool dependencies out of game packages. Use
+Python only for Blender asset work. Language compilers and locked site
+dependencies remain specific to their consumers.
+
+## Bootstrap and transition
+
+Follow the actual [entry](../../tools/pipeline/core/entry.lua). It handles
+`test-list`, `test-suite`, `test-case` and `test-batch` directly. The
+[command table](../../tools/pipeline/core/commands.lua) expands aliases
+and routes other commands to a provider. For example, `layout` requests
+both `layout` and `discovery`. Setup and package commands need the build
+provider. Catalog, run and live commands need the launch provider.
+Check that the provider and its specific handler exist before relying on
+a menu entry. A missing provider or unimplemented handler blocks that step.
+
+1. Start in a full Git checkout with Git and an independently verified
+   Xmake 3.1.3 outside the install destination. A minimum version cannot
+   identify the distribution. Follow [Build's host prerequisites and pins](../../tools/pipeline/domains/build/README.md#bootstrap).
+   The Apple silicon Rust manifest supplies neither Xmake nor the Apple SDK.
+   Keep tools and generated state under the appropriate host data root.
+   For the primary Windows task set process-local `XMAKE_GLOBALDIR` to
+   `.data/cache/xmake` and `XMAKE_CONFIGDIR` to `.data/build/xmake`, using
+   absolute paths from this checkout. Restore the prior settings on exit
+   and keep system PATH intact.
+2. Check the actual project directory, especially in a nested checkout.
+   Use `xmake ws -P <absolute-root>` to bind the task to that checkout.
+   Trace the selected menu branch through imports, input catalogs and
+   subprocesses. Missing setup, pin or host support blocks that route.
+   Keep unverified legacy inputs for comparison. Never silently fall back
+   to a script, a different compiler, a network download in offline mode
+   or another machine's evidence.
+3. Reserve the old Windows and Linux bootstraps, PowerShell launchers and
+   PSD1 inputs for rollback. Keep original inputs and receipts intact.
+   Use the [isolated lifecycle](../organization.md#validation-scope-and-recovery)
+   for a selected step on an eligible host. It requires a working primary toolchain
+   and locked helper inputs. The controller supplies child paths and
+   admission records. Never enter a child task directly.
+4. Preserve each old selector, input name, pin check, refusal and receipt.
+   A compatibility command may forward to the shared implementation.
+   A shared implementation must never require the adapter. Retire old
+   producers only after tracing callers and preserving independent rollback
+   evidence. Record unresolved parity against the existing issue or handoff.
+   Never remove a held input or repurpose a prior receipt.
 
 ## Choose the smallest relevant command
 
-Options precede the Xmake task. These commands assume Windows x64 and
-populated caches; first-time preparation uses `./tools/xmake.ps1 setup`
-online under the current assignment. See [setup](../../README.md#windows-x64)
-and [addon commands](../../markdowns/wasm.md).
+Place options before the command. These examples identify the intended
+route. Check availability in [Xmake](../../xmake.lua) and the selected
+module before use. A listed name, imported file or direct script result
+leaves [end-to-end coverage](../plan/audit.md#build-readiness) open.
 
 | Purpose | Command from the root |
 | --- | --- |
-| List addon languages and profiles | `./tools/xmake.ps1 --offline list` |
-| Verify the installed toolchain | `./tools/xmake.ps1 --offline doctor` |
-| Check layout after a path change | `./tools/xmake.ps1 layout` |
-| Build the locked workspace | `./tools/xmake.ps1 --offline build` |
-| Test the locked workspace | `./tools/xmake.ps1 --offline test` |
-| Server timing on the primary Windows workspace | `./tools/xmake.ps1 --offline test-server timing` |
-| Multiplayer trace comparator | `./tools/xmake.ps1 test-live-compare` |
-| Build and check one addon | `./tools/xmake.ps1 --offline check-addon movement-rust` |
-| Check selected languages | `./tools/xmake.ps1 --offline --language=rust,cpp check` |
-| Check all nine movement addons | `./tools/xmake.ps1 --offline check` |
-| Build the graphical client | `./tools/xmake.ps1 --offline build-client` |
-| Build the headless server and required tools | `./tools/xmake.ps1 --offline build-server` |
+| Discover registered tests without Cargo, Blender or an SDK | `xmake ws test-list` |
+| Check one inherited coverage refusal with Xmake and source | `xmake ws --offline test-case discovery/duplicate-qualification-row` |
+| Select one comparator control | `xmake ws --offline test-case gameplay-compare/wrong-recipient-tick` |
+| Check layout and discovery after a path change | `xmake ws --offline test-batch layout,discovery` |
+| List languages and profiles | `xmake ws list` |
+| Provision staged inputs and check installed files | `xmake ws --offline setup` then `xmake ws --offline doctor` |
+| Build or test the locked workspace | `xmake ws --offline build` or `xmake ws --offline test` |
+| Select an addon or language set | `xmake ws --offline check-addon movement-rust` or `xmake ws --offline --language=rust,cpp check` |
+| Check all nine movement addons | `xmake ws --offline check` |
+| Build a graphical client or headless server | `xmake ws --offline build-client` or `xmake ws --offline build-server` |
 
-When an assigned change adds or moves source required by the layout check,
-verify each exact path once in [`tools/tests/expected.psd1`](../../tools/tests/expected.psd1)
-against the composed changes. Check the affected missing-path diagnostic and
-leave command and case selections alone unless the change requires them.
+For non-suite commands use `--inputs=<file.json>` where supported.
+The [installer](../../tools/pipeline/domains/build/installation.lua)
+checks staged archives. To include the locked workspace and standalone
+helper dependencies in setup, use a local JSON file containing
+`{"PopulateCargo":true}`. With staged caches run
+`xmake ws --offline --inputs=<file.json> setup`. For authorized downloads
+use `xmake ws --fetch --inputs=<file.json> setup`. Without that input
+`--fetch setup` can retrieve tool archives but leaves Cargo cache preparation
+to the operator. Never mix `--fetch` with `--offline` or `doctor`, or put
+`Fetch` in JSON. Upstream fetch is separate.
 
-Substitute the exact manifest addon ID for a single-package check. `list`
-lists languages, not every Xmake task. `doctor` validates installed files;
-it is not a cheap command-listing operation. Builds, tests and setup still
-require the assigned capacity and execution scope. Linux qualification is
-currently deferred; do not start it as a routine readiness check.
+Supply reviewed `Linker` and `LinkerSha256` for native Unix work and
+`SDKROOT` on Apple hosts when needed. For supported launch and reader
+commands choose either [host flags or domain inputs](../../tools/tests/suites/README.md#host-tools-for-launch-and-evidence-readers).
+Use [Linux CPU inputs](../../tools/linux/README.md#shared-workspace-route)
+for that subset. Linux x64 and Apple silicon macOS limit
+[isolated consumers](../organization.md#native-unix-slots) to setup and
+doctor. Their Launch bindings exclude graphical live sessions, full startup
+lifetime checks and the trial Rust route. Keep native qualification separate from source
+availability. Never reuse another host's artifacts.
+
+Use [test selection](../testing.md) for batch inputs and evidence. Compare
+moved paths, menu options and selectors with the independent expected
+inventory, including a missing-path refusal. Confirm each affected case
+reaches the intended source once. Keep setup, builds and tests within the
+current release. A first online download and a cache-only bootstrap require
+different evidence.
 
 ## Reuse work without changing what a result proves
 
 Keep compatible commands on the same warm checkout and let Cargo determine
-freshness. The primary output is `.data/build`; Cargo's download cache is
-`.data/cache/cargo`, portable installations are under `.data/tools`, and
-archive downloads are under `.data/cache/downloads`. Keep system PATH unchanged.
+freshness. On Windows the primary output is `.data/build`. Cargo's download
+cache is `.data/cache/cargo`, portable installations are under `.data/tools`
+and archive downloads are under `.data/cache/downloads`. The Linux and
+macOS build backends use `.data/linux/` and `.data/macos/` respectively.
+Check the actual output and tool locations for each native helper and
+guest compiler. Keep system PATH unchanged.
 Do not create a cold validation slot or clear caches to diagnose an ordinary
 compile failure. Clean bootstrap qualification is a separately assigned task.
 
-`--rebuild` applies to `addons` and `check` and forces shared addon runtimes
-to recompile. It is not a general Cargo clean option. The runtime cache in
-`Get-RuntimeModule` checks its recorded inputs and module bytes. Editing
-`tools/addons/build.ps1` changes that runtime input key, even for a receipt-only
-edit; account for the resulting C#/Luau rebuild in the next authorized check.
+On `addons`, `check` and `check-addon`, `--rebuild` must force the selected
+shared addon runtimes to recompile. Keep general Cargo outputs intact.
+Check the [cache rules](../../tools/pipeline/domains/build/freshness.lua)
+and each runtime builder's actual inputs, tool identities and produced bytes.
 
-Follow the existing role builder when producing client and server images.
-It preserves separate published paths and the server's feature set while
-reusing compatible intermediate output. Do not invent a second target folder
-or copy a prior executable to bypass Cargo's result.
+Use the role builder's distinct client, server and trial publications.
+Check [Build's helper handoff](../../tools/pipeline/domains/build/README.md#handoffs)
+for the sibling image, source and tool provenance, role receipt and
+native harness copy. A live session requires an independently reviewed
+image digest and Daybreak's provider before each role start. Preserve the
+server feature set and reuse only compatible intermediate outputs.
 
 ## Prove an overhead fix
 
@@ -101,10 +171,11 @@ repair it within scope and return unstarted checks to the batch.
 Prepare against the latest released input closure. When the writer hands off,
 compare the actual current inputs and outputs with that closure. Retain older
 pins as history and treat any missing or changed current pin as unresolved.
-For Windows process preflight, pass the completed census to the
-[diagnostic helper](../../tools/workflow/process-preflight.ps1). Record its
-sanitized decision and stop on blocked or malformed output. A clear decision
-advances to the caller's ordinary resource and ownership checks.
+For Windows process preflight, pass the completed census to
+[Launch's decision function](../../tools/pipeline/domains/launch/preflight.lua).
+Retain its sanitized result and stop on blocked
+or malformed output. A clear decision advances to the caller's ordinary
+resource and ownership checks.
 
 Count the operations at the actual call site before optimizing. For receipt
 collection, select the language's compiler/linker before probing versions;
@@ -118,8 +189,7 @@ work. Keep archive verification, compiler checks, lifecycle ownership and
 retention protections with Daybreak when they are the affected mechanism.
 Do not introduce a timestamp-only shortcut or weaken a failed-input check.
 
-Use the [run helpers](../../tools/runs.ps1) and
-[run-history layout](../../markdowns/organization.md#run-history) for new
+Use the [run-history layout](../organization.md#run-history) for new
 evidence. Preserve failed attempts. Record the revision, relevant working
 changes, candidate/input hashes, focused positive and negative results, and
 remaining integration checks in the assigned handoff. Obtain an independent
@@ -131,3 +201,34 @@ capture or rewriting patch bytes. A no-index comparison exits `1` for an
 intended difference. On isolated copies, verify the expected preimage and
 compare exact hashes after strict forward, inverse and reapply. If context
 does not match, preserve the refusal and regenerate against the actual bytes.
+
+## Windows launch failures
+
+Check the project path even when the query exits zero. Require at least
+one non-whitespace character in every supplied review or evidence path.
+For rollback evidence from the PowerShell adapter, preserve the original
+project query and task exit codes. A successful project query alone cannot
+establish the task's result.
+
+For a supervised diagnostic, check a complete Windows process inventory
+including the operator itself, then check the same port passed to the
+launcher. Keep incomplete inventory separate from an executed failure.
+Apply the [invocation check](../team.md#invocation-check) before each start.
+An expired session clock blocks a new role. Keep the authored tick limits
+and use only the remaining pre-anchor lead for the selected A checkpoint.
+Record the original H11 A script path and digest in the local plan for
+the terminal input check. Keep H11 evidence separate from Full.
+
+Capture the launcher process exit, original session result and operator
+exit separately. A missing or failed required receipt rules out success.
+Keep the first failure visible if log disposal, image release or publication
+also fails. Report unresolved cleanup separately from process exit.
+Retain partial records for review. A diagnostic never grants acceptance.
+
+Use [launch-preflight](../../tools/tests/suites/launch-preflight/)
+for synthetic process inventory decisions and
+[launch-terminal](../../tools/tests/suites/launch-terminal/)
+for cleanup and publication failures. Trace other affected checks through
+`layout`, `test-validation-lifecycle`, `test-live-observations`,
+`test-live-fixtures` and `test-live-trial-closure` as applicable.
+A live diagnostic needs its own MAIN release and matching original inputs.

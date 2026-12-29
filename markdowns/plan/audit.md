@@ -73,13 +73,12 @@ Follow the [subtree workflow](../upstreams.md) to distinguish upstream pins from
 | [Bevy Steamworks](../../engine/bevy_steamworks) | `649838f9fec757703a817b08d6fdfd66ad88cb3c` | Optional desktop initialization and callbacks, with local Bevy compatibility patch |
 | [Wasmtime](../../engine/wasmtime) | `2984ebe33cde25d67ea118063785fd101690c13b` | Worker-side Wasm engine and compiler |
 
-Reproduce the Windows normal-dependency view after [setup](../../README.md#windows-x64). Keep Cargo's default deduplication. Count unique first-level folders below `engine/bevy/crates/` found in the resolved local paths. Count nested macro crates under their parent folder. A feature list, a source directory, a plugin registration and observed behavior are four different things.
+To reproduce the Windows normal-dependency view, use the [workspace tooling](../skills/tooling.md) after setup. Record upstream pins and the following arguments to the pinned Cargo through the workspace task. Keep Cargo's default deduplication. Count unique first-level folders below `engine/bevy/crates/` found in the resolved local paths. Count nested macro crates under their parent folder. A feature list, a source directory, a plugin registration and observed behavior are four different things.
 
-```powershell
-.\tools\upstream.ps1 | Format-List
-.\tools\cargo.ps1 tree --locked --offline -p wreckshop --prefix none --format '{p}|{f}' --edges normal
-.\tools\cargo.ps1 tree --locked --offline -p wreckshop --all-features --prefix none --format '{p}|{f}' --edges normal
-.\tools\cargo.ps1 tree --locked --offline -p wreckshop-worker --prefix none --format '{p}|{f}' --edges normal
+```text
+tree --locked --offline -p wreckshop --prefix none --format '{p}|{f}' --edges normal
+tree --locked --offline -p wreckshop --all-features --prefix none --format '{p}|{f}' --edges normal
+tree --locked --offline -p wreckshop-worker --prefix none --format '{p}|{f}' --edges normal
 ```
 
 At the `ed2064dd` baseline **59 of 67** top-level Bevy crate directories appear in the normal Windows host graph. The table omits the common `bevy_` prefix. The first seven groups appear in the graph. The last group is outside this configuration.
@@ -118,7 +117,7 @@ In that same baseline, `dev-remote` added `bevy_remote` with HTTP support and `b
 | Imports | [glTF](../../engine/bevy/crates/bevy_gltf/src/loader/mod.rs) includes animation and extras. Enabled Bevy image formats include PNG, HDR and KTX2 with Zstd. JPEG is absent from the selected Bevy image features. Bevy audio selects Vorbis. The asset graph omits the file watcher and asset processor features. | Verify GLB embedded and external images separately. Convert unsupported sources during cooking or diagnose them. Implement metadata mapping, collider recipes and explicit reimport. Evaluate editor-only watcher and processing features. |
 | UI and authoring | The standard plugins cover game UI, text, widgets, input, picking and accessibility foundations. [Feathers](../../engine/bevy/crates/bevy_feathers) and [Inspector](../../engine/bevy/crates/bevy_inspector) are outside the standard graph. The [editor](../../editor/README.md) has no Cargo target yet. | Build the standalone editor with the same Bevy pin. Use Bevy UI and Feathers for panels, Bevy cameras for the viewport and one input route for both. Verify focus, capture, play isolation and native composition. Exclude SDL3. Disable a personal helper and independently reopen, edit, cook and export its output on a clean stock installation. |
 | Addons | [Worker modes](../../game/runtime/addon-worker/src/main.rs) separate validation, explicit addon checks and live exchange. The [supervisor](../../game/runtime/supervisor.rs) owns the worker process. | Check guest results against independent Bevy effects. Preserve negative cases for false guest passes and stale nonzero generations. Verify worker replacement and subsequent gameplay separately. |
-| Portability | [Workspace setup](../../tools/workspace.ps1) has Windows pins. [Launcher](../../tools/wreckshop.ps1) dispatches Windows setup and rejects non-Windows addon runs. | At platform qualification, verify native tool manifests, setup and checks for Linux, then Apple silicon macOS clients, editor and dedicated servers. Verify actual guest runtimes, dynamic libraries and installations. |
+| Portability | The [baseline](results/N0.md) records Windows tools and their scope. | Under the [shared tooling contract](#build-readiness), qualify native manifests, setup, guest runtimes, dynamic libraries and installations on each OS, including client, editor and dedicated server. |
 
 Dependency figures from the `ed2064dd` snapshot predate the Steamworks subtree.
 Use the [baseline](results/N0.md) and [test records](results/) for the
@@ -126,7 +125,24 @@ revisions actually checked. Source inspection confers no release verdict.
 
 ## Build readiness
 
-The current [portable Xmake entry point](../../tools/xmake.ps1) and tool catalog target Windows x64. On Linux the [Cargo wrapper](../../tools/cargo.ps1) uses `cargo` from `PATH`, and the [launcher](../../tools/wreckshop.ps1) rejects non-Windows addon builds and checks. These paths leave Linux bootstrap and addon qualification open.
+**Tooling decision of 29 December 2026.** Use [`xmake ws`](../../xmake.lua)
+for workspace commands on all desktop targets. Share [portable Lua modules](../../tools/pipeline/core/)
+for selection, orchestration and reporting. Isolate platform operations in
+independent [backends](../../tools/pipeline/backends/) for Windows x64,
+Linux x64 and Apple silicon macOS. A descriptor identifies a target and
+cannot establish tool availability or native support.
+Use native Rust for compiled helpers and Cargo for Rust dependencies and
+compilation. Reserve Python for Blender. Use JSON for shared tooling
+manifests, suite definitions, inputs and results. This replaces PowerShell
+and PSD1 as the common interface. Keep package contracts and historical
+receipts intact.
+
+Follow the [tooling guide](../skills/tooling.md#portable-pipeline) and [test authoring guide](../testing.md).
+Verify actual registration, argument forwarding, rejected inputs, exit
+status and evidence through the workspace task. Missing routes, unsupported
+backends and unavailable pins stay open. Never substitute an ambient tool,
+an older runner or another OS's result. All execution requires current
+authority and the applicable [batch release](../team.md#repair-batch-rule).
 
 **Baseline and discovery.** [N0](results/N0.md) records the baseline and
 [N0-REG](results/N0-REG.md) records the inventory migration. Refresh affected
@@ -134,9 +150,10 @@ evidence when changing inputs. Include the six upstream pins, local patches,
 lockfile, generators, license records, tools, capacity and recovery point
 required by [N0](acceptance.md#native-and-guest-foundation).
 
-Testing & Validation maintains the [expected inventory](../../tools/tests/expected.psd1).
-Tooling & Builds reviews it. [Layout](../../tools/tests/layout.ps1) and
-[discovery](../../tools/discovery.ps1) compare the checkout with that inventory.
+Testing & Validation maintains the [expected inventory](../../tools/tests/expected.json).
+Tooling & Builds reviews it. Compare layout and discovery with the reviewed
+inventory. During migration to JSON, account for every original case,
+selector, exclusion, required file and negative control in both directions.
 Keep current and pending entries distinct. The world package and Blank are
 present. The [ABI generator](abi.md#first-public-exchange) is pending.
 Review [receipt fields and counts](../organization.md#receipt-fields-and-counts)
@@ -161,7 +178,7 @@ when changing a selector, subject or run claim.
    Record results [under that feature](../organization.md#dependency-checks)
    with its actual configuration, an independent observation and a negative control.
 
-- **Clean setup on main.** On each launch OS, use main with a fresh isolated data root. Exclude existing tools, outputs and local archives from lookup. If isolation is unavailable, keep the proof pending. Use the [documented Windows launcher](../wasm.md), with the [planned Linux setup](#linux-setup) on Linux. Run layout, locked host build and tests, catalog, worker and headless lifecycle checks. Record a warm offline rerun with existing tools separately from a cache-only bootstrap. For cache-only proof, seed only tool archives and reusable dependency caches into another empty data root on main. Run setup and the baseline offline without installed tools or build outputs, then remove a required archive in a separate fixture and check that setup names it. Windows hardware checks precede Linux CPU and headless checks. Fedora on WSL can exercise Linux CPU jobs. Qualify native Linux packaging and graphics on target hardware before launch.
+- **Clean setup on main.** On each launch OS, use main with a fresh isolated data root. Exclude existing tools, outputs and local archives from lookup. If isolation is unavailable, keep the proof pending. Use the [same workspace tasks](../skills/tooling.md) with the matching backend. Run layout, locked host build and tests, catalog, worker and headless lifecycle checks. Record a warm offline rerun with existing tools separately from a cache-only bootstrap. For cache-only proof, seed only tool archives and reusable dependency caches into another empty data root on main. Run setup and the baseline offline without installed tools or build outputs, then remove a required archive in a separate fixture and check that setup names it. Windows hardware checks precede [Linux qualification](#linux-setup). See [isolated admission](../organization.md#validation-scope-and-recovery) for controller prerequisites, phase limits and reviewed helper evidence. The offline consumer cannot establish a first download from an empty data root.
 - **Target evidence.** At N0 for available artifacts and at N4 for installed candidates, record the actual compiler, linker and Cargo target, OS, product role, feature set, pinned inputs and artifact identities. Inspect installed client, editor and dedicated packages independently. A windowless workspace test covers the shared harness. Check the dedicated package's dependency graph and verify that the server starts without initializing a window, graphics or audio. Windows release qualification also requires a run with no display or audio device available ([D-30](decisions.md)).
 - **Stage 3 candidates.** Follow the [producer handoffs](delivery.md#development-candidates). Compare the same saved gate, SDK, templates, guest digests and effective content lock across editor Play, dedicated sessions and development exports through both launcher and standalone. Record missing paths as partial. R5 and N4 still qualify the installed release candidates.
 - **Public documentation evidence.** The current `website` task checks a disposable preview. For release, retain the exact reviewed site output, packaged help and SDK examples with a manifest identifying their source revision, tool and dependency pins, and matching product artifacts. Verify guide routes, redirects, search and SDK examples from the retained copy after routine cleanup. Publication requires a separate decision.
@@ -175,11 +192,11 @@ disables defaults for Bevy and both Rapier bindings. The client restores
 their defaults. Engine owns the role split and Server checks the headless
 dependency graph before LIVE-01.
 
-Use `tools/xmake.ps1 --offline build-client` and
-`tools/xmake.ps1 --offline build-server` with populated caches. The
-[role builder](../../tools/live/roles.ps1) separates the invocations and
-published binaries. Use `tools/xmake.ps1 --offline role-graph` to check
-resolved dependencies. The corresponding role subjects are
+Require `xmake ws --offline build-client` and
+`xmake ws --offline build-server` with populated caches. Keep their
+invocations and published binaries separate. Require
+`xmake ws --offline role-graph` to check resolved dependencies.
+The corresponding role subjects are
 `game/platform/client` and `game/platform/server`.
 The server graph forbids `bevy_render`, `bevy_winit`, `winit`, `wgpu`,
 `bevy_audio`, `cpal` and editor dependencies. It may include the type-only `bevy_camera`,
@@ -196,9 +213,8 @@ features for each role and verify they share one Bevy revision. Keep the
 editor target, `bevy_feathers` and `bevy_inspector` out of shipped game and
 server graphs. Keep standard Bevy UI available to the client.
 
-The [current server check](../../tools/live/graph.ps1) and its
-[negative cases](../../tools/tests/multiplayer/graph-cases.ps1) still check
-the retired toolkit. Extend the graph checks in Stage 2 to cover each editor
+Preserve the [server graph checks](../../tools/pipeline/domains/launch/graph.lua)
+and their negative controls. In Stage 2 cover each editor
 dependency above. Show a failing fixture for each leak and a passing clean
 graph per role before accepting EDIT-01. Preserve existing headless checks.
 
@@ -217,35 +233,40 @@ graph per role before accepting EDIT-01. Preserve existing headless checks.
 | C# guest | .NET SDK, the three Mono WASI packages and WASI SDK |
 | Website | Node |
 
-Setup currently installs the whole catalog, and doctor stops at the first
-missing package. Planned setup selects languages. Planned doctor reports every
-tool and fails for a missing required or selected tool.
+Require `xmake ws --offline setup` with staged inputs to honor the selected languages and
+`xmake ws --offline doctor` to report every tool and fail on any missing required
+or selected tool. Keep incomplete capabilities visible per backend.
+This is an acceptance requirement. The [command table](../../tools/pipeline/core/commands.lua)
+currently permits language selection for listing and guest work. Do not
+infer selective installation from those commands. Preserve both full and
+omitted-compiler evidence when qualifying setup.
 
 **Omitted compiler.** For N1, report host build, installed prebuilt play and
 each selected guest compiler separately. Omit one optional author compiler.
 Host build, prebuilt play and the other guest paths must still work, and source
 builds for the affected language must name the missing tool.
 
-Setup also relies on host tools it does not provision: PowerShell 7.2 or later,
-Git with a full clone, and the Windows `curl.exe` and `tar.exe`. Record their
-versions in N0 and name a missing one before setup starts. Archive hashes are
-checked before extraction. Setup records the hash of every installed file of
-every pinned tool, prints any difference and reinstalls that tool. Doctor and
-the `target` check compare the same records. A build does not, so run doctor
-before a build used as evidence.
+Require a full Git checkout and the pinned Xmake. Record versions of all
+host prerequisites in N0, including the downloader and archive tools for
+the selected backend. Identify missing prerequisites before setup. Verify
+archive hashes before extraction. Keep the hash of every installed file
+of each pinned tool. Report differences and restore the affected tool
+through setup. Compare those records in both `doctor` and `target`.
+Require a matching doctor result before using a build as evidence.
 
 ### Windows target
 
-[rust.psd1](../../tools/windows/rust.psd1) pins `x86_64-pc-windows-gnullvm`
-([D-10](decisions.md)), with neither the Microsoft toolchain nor GNU. Rust's
-bundled `rust-lld` links it. The [Zig shim](../../tools/windows/zig.rs) compiles C
-and C++ through the [target variables](../../tools/workspace.ps1). Setup makes the
-few missing Windows import libraries from Zig's definitions.
-[gnu-names.psd1](../../tools/windows/gnu-names.psd1) lists each name that still
-contains "gnu" and why it stays. Finished records in `results/` are exempt, since
-they name the toolchain they ran on. There is no fallback target. After a build, run
-`.\tools\xmake.ps1 target` to check the installed tools, the resolved crates and
-both programs.
+The [Windows backend](../../tools/pipeline/backends/windows/) must retain
+the pinned `x86_64-pc-windows-gnullvm` target ([D-10](decisions.md)), with
+no dependency on the Microsoft toolchain or GNU and no fallback target.
+Link with Rust's bundled `rust-lld`. Use the [Zig shim](../../tools/windows/zig.rs)
+to compile C and C++.
+Set target variables only in the selected environment. Preserve the Windows
+import libraries generated from Zig's definitions and every reviewed
+exception for a name containing "gnu". Finished records in `results/`
+retain their original toolchain names. After a build, require
+`xmake ws --offline test-suite build-target` to check the installed tools, resolved crates and both
+programs.
 
 Before Stage 2, link bundled DuckDB and sherpa-onnx on the Windows target and
 run one smoke call for each. Tooling & Builds leads with Engine; see
@@ -254,11 +275,11 @@ link or run keeps the affected work open until it is fixed.
 
 ### Build capacity
 
-[Run receipts](../../tools/runs.ps1) record free space and duration. Where
+[Run receipts](../organization.md#receipt-fields-and-counts) record free space and duration. Where
 sampling is enabled, the observed peak covers the output volume, including
 concurrent writers. Keep unknown samples unknown. Record per-job output
 growth, processor and memory use separately for clean and warm work.
-Use the [disk budget checks](../../tools/windows/validation-lifecycle.ps1) and
+Use the [disk budget checks](../team.md#build-outputs-and-release) and
 [capacity rule](../team.md#build-capacity-and-acceptance) before admission.
 For unmeasured jobs document the peak estimate and required free-space
 floor before allocating. Replace estimates with evidence from comparable
@@ -266,7 +287,8 @@ runs. Only performance measurements require a quiet window.
 
 ### Platform boundaries
 
-During Windows-only development, review the affected module with its ordinary tests.
+Review portable modules and all affected backends together. Verify Windows
+first under the current release rules. Keep deferred platform cases registered.
 
 - Keep shared simulation, guest APIs, asset identifiers and save formats free of OS handles, drive letters and machine paths. Resolve logical paths at the filesystem boundary. Check case consistency and relative references on Windows.
 - Prefer existing Bevy or Rust services. Where native behavior differs, keep window integration, process control, filesystem operations and platform services behind small interfaces in the owning feature. Scope native dependencies and build flags to their targets. Add adapters only when needed.
@@ -275,13 +297,28 @@ During Windows-only development, review the affected module with its ordinary te
 
 ### Linux setup
 
-Tooling & Builds delivers this deferred step before Linux qualification
-for launch. It does not gate Stage 1. Provision pinned Xmake and PowerShell, then add
-Linux dispatch for the Rust, linker, system package and guest tool manifests.
-The entry is `xmake ws setup` followed by `xmake ws doctor`. Build the server
-and worker with receipts under `tools/setup/linux`. The step passes on main with an empty isolated data root. An unpinned `cargo` from `PATH` or a missing
-manifest entry fails it. Fedora on WSL can serve these CPU checks. Native
-graphics remain unverified.
+Tooling & Builds implements the [Linux x64 backend](../../tools/pipeline/backends/linux/)
+alongside the other backends. Defer execution until launch qualification.
+Use pinned Xmake, Rust, linker, system package and guest tool manifests.
+Require a verified standalone Xmake and `xmake ws --fetch setup` followed
+by `xmake ws --offline doctor` on main with an empty isolated data root when online
+qualification is authorized. Separately use `xmake ws --offline setup`
+with only reviewed staged archives. The [Unix slot boundary](../organization.md#native-unix-slots)
+covers offline setup and doctor only. Preserve separate locked Cargo inputs
+and the reviewed driver for native work. Build the server and worker. Preserve the
+`tools/setup/linux` receipt subject. An unpinned `cargo` from `PATH` or a
+missing manifest entry fails the check. Fedora on WSL can supply CPU
+evidence only. Verify native packaging and graphics on Linux hardware.
+
+### Apple silicon setup
+
+Keep the [macOS backend](../../tools/pipeline/backends/macos/) on the same
+commands and JSON contracts. Require the approved Apple SDK and a
+separately reviewed Xmake distribution. Apply the same
+[Unix slot limits](../organization.md#native-unix-slots). Qualify setup, tools, arm64 packages, worker,
+headless server, client and editor on Apple silicon in the
+[macOS follow-up](README.md#products-and-systems). Keep Metal and
+cross-play evidence separate from CPU checks.
 
 ### CI and retained candidates
 

@@ -1,0 +1,13 @@
+{
+  "id": "presenter-writer",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/presenter-writer.ps1",
+  "mode": "presenter",
+  "refuse": "Unavailable original A first offer and passive B.",
+  "changes": [
+    {
+      "path": "A.receipt.first_offer.writer_returned",
+      "op": "set",
+      "value": false
+    }
+  ]
+}

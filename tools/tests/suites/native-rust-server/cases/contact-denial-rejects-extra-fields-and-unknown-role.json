@@ -1,0 +1,8 @@
+{
+  "id": "contact-denial-rejects-extra-fields-and-unknown-role",
+  "filter": "runtime::launch::contact_denial_startup::tests::contact_denial_rejects_extra_fields_and_unknown_role",
+  "source": "game/runtime/launch/contact_denial_startup.rs",
+  "group": "presentation",
+  "source_hold": "daybreak",
+  "windows_only": true
+}

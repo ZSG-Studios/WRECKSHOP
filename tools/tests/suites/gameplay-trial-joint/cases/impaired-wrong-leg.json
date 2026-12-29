@@ -1,0 +1,16 @@
+{
+  "id": "impaired-wrong-leg",
+  "source": "tools/tests/suites/gameplay-trial-joint/cases/impaired-wrong-leg.ps1",
+  "family": "joint",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "wrong-leg",
+  "expected": "Malformed or mismatched selected Host finish",
+  "finalTick": 2057,
+  "edits": [
+    {
+      "field": "leg",
+      "to": "other"
+    }
+  ]
+}

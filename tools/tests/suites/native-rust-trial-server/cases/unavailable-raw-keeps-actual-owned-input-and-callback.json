@@ -1,0 +1,5 @@
+{
+  "id": "unavailable-raw-keeps-actual-owned-input-and-callback",
+  "filter": "server::live::trial_fixture::tests::unavailable_raw_keeps_actual_owned_input_and_callback",
+  "source": "game/server/live/cases/trial_fixture/unavailable_raw_keeps_actual_owned_input_and_callback.rs"
+}

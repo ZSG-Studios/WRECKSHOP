@@ -1,0 +1,12 @@
+{
+  "id": "composed-no-external-evidence",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/composed-no-external-evidence.ps1",
+  "mode": "numeric",
+  "refuse": "Missing independent contact encounter evidence.",
+  "changes": [
+    {
+      "path": "Evidence",
+      "op": "erase"
+    }
+  ]
+}

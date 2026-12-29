@@ -1,0 +1,50 @@
+{
+  "id": "rejoin-plans-and-receipts",
+  "siblings": [
+    {
+      "name": "gameplay-rejoin",
+      "rows": [
+        {"id":"admission-at-deadline","mode":"evidence","proof":"crash-rejoin-inside-timeout","expect":"Missing replacement retirement before timeout"},
+        {"id":"timeout-instead-of-replacement","mode":"evidence","proof":"crash-rejoin-inside-timeout","expect":"Missing replacement retirement before timeout"},
+        {"id":"clean-exit-in-crash-proof","mode":"evidence","proof":"crash-rejoin-inside-timeout","expect":"Replacement did not follow the observed crash exit"},
+        {"id":"overlap-after-exit","mode":"evidence","proof":"concurrent-same-player","expect":"No observed live-process overlap"},
+        {"id":"attempt-after-exit","mode":"evidence","proof":"concurrent-same-player","expect":"No observed live-process overlap"},
+        {"id":"reused-original-process","mode":"evidence","proof":"concurrent-same-player","expect":"Missing distinct observed process order"},
+        {"id":"changed-replacement-player","mode":"evidence","proof":"concurrent-same-player","expect":"Original holding state or replacement generation differs"},
+        {"id":"foreign-retirement-host","mode":"evidence","proof":"concurrent-same-player","expect":"Missing replacement retirement before timeout"},
+        {"id":"late-retirement-sequence","mode":"evidence","proof":"concurrent-same-player","expect":"Missing replacement retirement before timeout"},
+        {"id":"historical-baseline-cue","mode":"evidence","proof":"concurrent-same-player","expect":"Replacement baseline disagrees or replayed a cue"},
+        {"id":"stale-baseline-owner","mode":"evidence","proof":"concurrent-same-player","expect":"Replacement baseline disagrees or replayed a cue"},
+        {"id":"gap-in-motion-window","mode":"evidence","proof":"concurrent-same-player","expect":"Missing complete single-effect motion evidence"},
+        {"id":"duplicate-generation-effect","mode":"evidence","proof":"concurrent-same-player","expect":"Missing complete single-effect motion evidence"},
+        {"id":"stale-motion-generation","mode":"evidence","proof":"concurrent-same-player","expect":"Wrong generation or movement request settled"},
+        {"id":"wrong-snapshot-schema","mode":"evidence","proof":"crash-rejoin-inside-timeout","expect":"Unsupported exact snapshot schema or domain"},
+        {"id":"foreign-native-process","mode":"evidence","proof":"crash-rejoin-inside-timeout","expect":"Native expiry evidence differs from the observed rejoin binding"},
+        {"id":"substituted-retirement-ref","mode":"evidence","proof":"crash-rejoin-inside-timeout","expect":"Native expiry evidence differs from the observed rejoin binding"},
+        {"id":"absent-native-point","mode":"evidence","proof":"crash-rejoin-inside-timeout","expect":"Missing replacement retirement before timeout"},
+        {"id":"substituted-deadline-bits","mode":"evidence","proof":"crash-rejoin-inside-timeout","expect":"Claim substitutes exact bits under a journal reference"},
+        {"id":"foreign-clock-epoch","mode":"evidence","proof":"crash-rejoin-inside-timeout","expect":"Native clock is absent or differs across observations"},
+        {"id":"changed-native-admission-tick","mode":"evidence","proof":"crash-rejoin-inside-timeout","expect":"Native expiry events differ from the observed rejoin timing"},
+        {"id":"both-events-at-deadline","mode":"evidence","proof":"crash-rejoin-inside-timeout","expect":"Missing replacement retirement before timeout"},
+        {"id":"crash-rejoin-inside-timeout","mode":"plan","proof":"crash-rejoin-inside-timeout","expect":"pass"},
+        {"id":"concurrent-same-player","mode":"plan","proof":"concurrent-same-player","expect":"pass"},
+        {"id":"latest-confirmation-at-dispatch","mode":"dispatch","proof":"crash-rejoin-inside-timeout","expect":"pass"},
+        {"id":"physical-begin-before-cue","mode":"dispatch","proof":"crash-rejoin-inside-timeout","expect":"pass"},
+        {"id":"first-eligible-confirmation","mode":"dispatch","proof":"crash-rejoin-inside-timeout","expect":"pass"},
+        {"id":"last-confirmation-before-target","mode":"dispatch","proof":"crash-rejoin-inside-timeout","expect":"pass"},
+        {"id":"before-first-eligible-confirmation","mode":"dispatch","proof":"crash-rejoin-inside-timeout","expect":"Rejoin BReplacement input does not match confirmed scripted action 3220"},
+        {"id":"confirmed-at-target","mode":"dispatch","proof":"crash-rejoin-inside-timeout","expect":"Rejoin BReplacement input does not match confirmed scripted action 3220"},
+        {"id":"confirmed-after-target","mode":"dispatch","proof":"crash-rejoin-inside-timeout","expect":"Rejoin BReplacement input does not match confirmed scripted action 3220"},
+        {"id":"missing-replacement-motion","mode":"dispatch","proof":"crash-rejoin-inside-timeout","expect":"Rejoin BReplacement input inventory differs"},
+        {"id":"receipt-complete-crash","mode":"receipt","proof":"crash-rejoin-inside-timeout","expect":"pass"},
+        {"id":"receipt-complete-concurrent","mode":"receipt","proof":"concurrent-same-player","expect":"pass"},
+        {"id":"receipt-incomplete-collection","mode":"receipt","proof":"crash-rejoin-inside-timeout","expect":"Collection differs from the completed variant binding"},
+        {"id":"receipt-changed-terminal-bytes","mode":"receipt","proof":"concurrent-same-player","expect":"terminal journal bytes differ from the reviewed digest"},
+        {"id":"receipt-wrong-collection-journal-pin","mode":"receipt","proof":"crash-rejoin-inside-timeout","expect":"Terminal journal differs from the collection digest"},
+        {"id":"receipt-wrong-normalized-run","mode":"receipt","proof":"concurrent-same-player","expect":"Independent observations differ from the completed variant binding"},
+        {"id":"receipt-replayed-cue","mode":"receipt","proof":"crash-rejoin-inside-timeout","expect":"Replacement baseline disagrees or replayed a cue"},
+        {"id":"receipt-wrong-recipient-owner","mode":"receipt","proof":"concurrent-same-player","expect":"Missing complete single-effect motion evidence"}
+      ]
+    }
+  ]
+}

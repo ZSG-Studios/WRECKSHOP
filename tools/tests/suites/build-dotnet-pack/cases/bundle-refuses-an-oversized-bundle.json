@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "id": "bundle-refuses-an-oversized-bundle",
+  "native": "bundle::tests::refuses_an_oversized_bundle",
+  "source": "tools/addons/dotnet/pack/src/tests/bundle/refuses_an_oversized_bundle.rs"
+}

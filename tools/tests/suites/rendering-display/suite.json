@@ -1,0 +1,119 @@
+{
+  "schema": 1,
+  "name": "rendering-display",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "readiness-complete",
+      "file": "cases/readiness-complete.json"
+    },
+    {
+      "id": "readiness-partial-publication",
+      "file": "cases/readiness-partial-publication.json"
+    },
+    {
+      "id": "readiness-delayed-admission",
+      "file": "cases/readiness-delayed-admission.json"
+    },
+    {
+      "id": "readiness-missing-admission",
+      "file": "cases/readiness-missing-admission.json"
+    },
+    {
+      "id": "readiness-watchdog",
+      "file": "cases/readiness-watchdog.json"
+    },
+    {
+      "id": "readiness-wake-cutoff",
+      "file": "cases/readiness-wake-cutoff.json"
+    },
+    {
+      "id": "readiness-read-overrun",
+      "file": "cases/readiness-read-overrun.json"
+    },
+    {
+      "id": "readiness-malformed-row",
+      "file": "cases/readiness-malformed-row.json"
+    },
+    {
+      "id": "readiness-contradictory-publication",
+      "file": "cases/readiness-contradictory-publication.json"
+    },
+    {
+      "id": "readiness-duplicate-publication",
+      "file": "cases/readiness-duplicate-publication.json"
+    },
+    {
+      "id": "readiness-conflicting-publications",
+      "file": "cases/readiness-conflicting-publications.json"
+    },
+    {
+      "id": "readiness-replaced-original",
+      "file": "cases/readiness-replaced-original.json"
+    },
+    {
+      "id": "readiness-wrong-mode",
+      "file": "cases/readiness-wrong-mode.json"
+    },
+    {
+      "id": "retry-regressing-clock",
+      "file": "cases/retry-regressing-clock.json"
+    },
+    {
+      "id": "retry-changed-a",
+      "file": "cases/retry-changed-a.json"
+    },
+    {
+      "id": "marker-order",
+      "file": "cases/marker-order.json"
+    },
+    {
+      "id": "publication-order",
+      "file": "cases/publication-order.json"
+    },
+    {
+      "id": "native-result-array",
+      "file": "cases/native-result-array.json"
+    },
+    {
+      "id": "verdict-status-array",
+      "file": "cases/verdict-status-array.json"
+    },
+    {
+      "id": "accepted-run-number",
+      "file": "cases/accepted-run-number.json"
+    },
+    {
+      "id": "accepted-session-array",
+      "file": "cases/accepted-session-array.json"
+    },
+    {
+      "id": "verdict-kind-array",
+      "file": "cases/verdict-kind-array.json"
+    },
+    {
+      "id": "verdict-digest-array",
+      "file": "cases/verdict-digest-array.json"
+    },
+    {
+      "id": "authority-kind-array",
+      "file": "cases/authority-kind-array.json"
+    },
+    {
+      "id": "incomplete-ticks-text",
+      "file": "cases/incomplete-ticks-text.json"
+    },
+    {
+      "id": "worker-drops-array",
+      "file": "cases/worker-drops-array.json"
+    },
+    {
+      "id": "standalone-clock",
+      "file": "cases/standalone-clock.json"
+    },
+    {
+      "id": "closed-split-binding",
+      "file": "cases/closed-split-binding.json"
+    }
+  ]
+}

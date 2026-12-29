@@ -1,0 +1,6 @@
+{
+  "id": "server-already-determined-coalescing-is-preserved-as-coalescing",
+  "role": "server",
+  "test": "server::live::trial_application::tests::already_determined_coalescing_is_preserved_as_coalescing",
+  "source": "game/server/live/cases/trial_application/already_determined_coalescing_is_preserved_as_coalescing.rs"
+}

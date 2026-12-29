@@ -1,0 +1,13 @@
+{
+  "id": "readiness-watchdog",
+  "source": "tools/pipeline/domains/rendering/native/src/display.rs",
+  "selector": "readiness-watchdog",
+  "label": "PASS never ready by existing watchdog",
+  "ticks": [
+    4755,
+    4756
+  ],
+  "watchdog": 2,
+  "waits": 1,
+  "refusal": "Session deadline expired"
+}

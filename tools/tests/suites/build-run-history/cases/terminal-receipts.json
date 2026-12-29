@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "terminal-receipts",
+  "expect": {
+    "states": [
+      "pass",
+      "fail",
+      "interrupted",
+      "interrupted",
+      "fail",
+      "fail"
+    ]
+  }
+}

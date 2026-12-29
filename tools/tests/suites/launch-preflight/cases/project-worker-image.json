@@ -1,0 +1,17 @@
+{
+  "id": "project-worker-image",
+  "input": {
+    "Rows": [
+      {
+        "Name": "wreckshop-worker.exe",
+        "ProcessId": 900002,
+        "ExecutablePath": "PROJECT-PRIVATE\\fake",
+        "CommandLine": "COMMAND-PRIVATE"
+      }
+    ],
+    "InventoryComplete": true,
+    "CurrentProcessId": 900001,
+    "ProjectRoot": "PROJECT-PRIVATE"
+  },
+  "expected": "conflict"
+}

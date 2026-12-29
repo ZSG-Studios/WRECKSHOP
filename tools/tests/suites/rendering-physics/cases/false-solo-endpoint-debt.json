@@ -1,0 +1,10 @@
+{
+  "id": "false-solo-endpoint-debt",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "false-solo-endpoint-debt",
+  "label": "PASS equal but false solo endpoint debt",
+  "refusal": "absolute clock or fixed overstep",
+  "fixture": "solo",
+  "intervalNs": 1000000000,
+  "tick": 67
+}

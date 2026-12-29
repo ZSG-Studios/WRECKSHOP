@@ -1,0 +1,19 @@
+{
+  "id": "batch-input-map",
+  "check": "inputs",
+  "selectors": [
+    "beta",
+    "alpha/first"
+  ],
+  "invalid": [
+    {
+      "alpha": "path"
+    },
+    {
+      "Alpha": {}
+    },
+    {
+      "unused": {}
+    }
+  ]
+}

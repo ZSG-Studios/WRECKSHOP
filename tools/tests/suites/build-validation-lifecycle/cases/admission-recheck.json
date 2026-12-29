@@ -1,0 +1,5 @@
+{
+  "schema": 1,
+  "id": "admission-recheck",
+  "expect": "reject changed roots, links, unapproved or superseded private images and unsupported Unix commands, and bind cold and warm workspace receipts"
+}

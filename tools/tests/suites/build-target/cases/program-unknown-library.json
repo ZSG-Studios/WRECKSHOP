@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": "program-unknown-library",
+  "family": "image",
+  "missing": "wreck-unknown.dll",
+  "delayed": [
+    "wreck-delayed.dll"
+  ],
+  "child": "helper.dll",
+  "nested": "wreck-nested.dll",
+  "expected": [
+    [
+      "a.exe:lacks-wreck-unknown.dll",
+      "a.exe:lacks-wreck-delayed.dll",
+      "helper.dll:unknown"
+    ],
+    [
+      "helper.dll:lacks-wreck-nested.dll",
+      "helper.dll:unknown"
+    ]
+  ]
+}

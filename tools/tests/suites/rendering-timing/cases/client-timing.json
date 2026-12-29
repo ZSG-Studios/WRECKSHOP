@@ -1,0 +1,5 @@
+{
+  "id": "client-timing",
+  "source": "tools/pipeline/domains/rendering/native/src/timing.rs",
+  "selector": "normalClient"
+}

@@ -1,0 +1,12 @@
+{
+  "id": "standalone-clock",
+  "source": "tools/pipeline/domains/rendering/native/src/display.rs",
+  "selector": "standalone-clock",
+  "label": "PASS standalone display schedule loads its own clock",
+  "anchor": 4000,
+  "wakes": [
+    5240,
+    5320,
+    5400
+  ]
+}

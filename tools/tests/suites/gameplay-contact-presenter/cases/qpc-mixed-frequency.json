@@ -1,0 +1,13 @@
+{
+  "id": "qpc-mixed-frequency",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/qpc-mixed-frequency.ps1",
+  "mode": "qpc",
+  "refuse": "Unavailable bound presenter sample: PostBaseline",
+  "changes": [
+    {
+      "path": "Evidence.QpcOrder.B.Baseline.Frequency",
+      "op": "set",
+      "value": 10000001
+    }
+  ]
+}

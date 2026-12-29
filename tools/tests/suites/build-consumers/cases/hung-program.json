@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "id": "hung-program",
+  "seconds": 3,
+  "message": "bad tag",
+  "mode": "hung"
+}

@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "id": "guest-wire-order",
+  "source": "tools/tests/expected.json",
+  "controls": [
+    [
+      "N1",
+      "N2",
+      "current"
+    ],
+    [
+      "R1",
+      "R2",
+      "stale: tools/tests/expected.json record"
+    ]
+  ]
+}

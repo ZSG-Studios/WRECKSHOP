@@ -274,6 +274,7 @@ pub(super) fn dispatch(
     mut view: ResMut<ViewState>,
     mut session: ResMut<Session>,
     mut messages: MessageWriter<InputIntent>,
+    mut previous_script_dispatch: Local<Option<(u64, u64)>>,
     #[cfg(target_os = "windows")] mut order: Option<ResMut<super::presenter_order::PresenterOrder>>,
     mut exit: MessageWriter<AppExit>,
     leave: Res<Leave>,
@@ -287,6 +288,7 @@ pub(super) fn dispatch(
         &mut exit,
         &leave,
         capture.as_deref_mut(),
+        Some(&mut *previous_script_dispatch),
         |after_tick, confirmed_tick, intent| {
             #[cfg(not(target_os = "windows"))]
             let _ = (after_tick, confirmed_tick);
@@ -389,6 +391,7 @@ pub(super) fn dispatch_trial(
         &mut exit,
         &leave,
         capture.as_deref_mut(),
+        None,
         |after_tick, confirmed_tick, intent| {
             if intent.action == Action::Take {
                 append_setup(&mut messages, intent);
@@ -410,6 +413,7 @@ fn dispatch_actions(
     exit: &mut MessageWriter<AppExit>,
     leave: &Leave,
     mut capture: Option<&mut Capture>,
+    previous_script_dispatch: Option<&mut Option<(u64, u64)>>,
     mut queue: impl FnMut(Option<u64>, u64, InputIntent),
 ) {
     if leave.begun() {
@@ -473,6 +477,11 @@ fn dispatch_actions(
     if view.screen != Screen::Movement {
         return;
     }
+    let observe_miss = previous_script_dispatch.is_some();
+    let previous_confirmed = previous_script_dispatch
+        .and_then(|previous| previous.replace((epoch, tick)))
+        .filter(|(previous_epoch, _)| *previous_epoch == epoch)
+        .map(|(_, previous_tick)| previous_tick);
     while script.0.front().is_some_and(|row| row.after_tick <= tick) {
         let row = script.0.pop_front().expect("ready script row");
         if row.target_tick <= tick {
@@ -480,6 +489,16 @@ fn dispatch_actions(
                 "client input script missed target {} at confirmed tick {tick}",
                 row.target_tick
             );
+            if observe_miss {
+                let pf1_frame = capture
+                    .as_deref()
+                    .and_then(Capture::clock_sample)
+                    .map(|(frame, _)| frame);
+                eprintln!(
+                    "client_input_script_miss epoch={epoch} after_tick={} target_tick={} previous_confirmed={previous_confirmed:?} confirmed_tick={tick} pf1_frame={pf1_frame:?}",
+                    row.after_tick, row.target_tick,
+                );
+            }
             exit.write(AppExit::error());
             break;
         }

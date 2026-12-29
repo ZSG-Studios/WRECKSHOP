@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "id": "check-refuses-a-start-function",
+  "native": "check::tests::refuses_a_start_function",
+  "source": "tools/addons/dotnet/pack/src/tests/check/refuses_a_start_function.rs"
+}

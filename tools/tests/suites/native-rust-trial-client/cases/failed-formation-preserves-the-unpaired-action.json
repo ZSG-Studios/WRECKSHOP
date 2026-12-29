@@ -1,0 +1,5 @@
+{
+  "id": "failed-formation-preserves-the-unpaired-action",
+  "filter": "shared::trial::tests::failed_formation_preserves_the_unpaired_action",
+  "source": "game/shared/trial/cases/tests/failed_formation_preserves_the_unpaired_action.rs"
+}

@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "id": "image-accepts-only-plain-assembly-names",
+  "native": "image::tests::accepts_only_plain_assembly_names",
+  "source": "tools/addons/dotnet/pack/src/tests/image/accepts_only_plain_assembly_names.rs"
+}

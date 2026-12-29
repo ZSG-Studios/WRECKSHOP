@@ -1,0 +1,16 @@
+{
+  "id": "omitted-path",
+  "input": {
+    "Rows": [
+      {
+        "Name": "cargo.exe",
+        "ProcessId": 900002,
+        "CommandLine": "project-private"
+      }
+    ],
+    "InventoryComplete": true,
+    "CurrentProcessId": 900001,
+    "ProjectRoot": "PROJECT-PRIVATE"
+  },
+  "expected": "missing-ExecutablePath"
+}

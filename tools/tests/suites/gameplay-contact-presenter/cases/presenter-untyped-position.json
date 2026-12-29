@@ -1,0 +1,13 @@
+{
+  "id": "presenter-untyped-position",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/presenter-untyped-position.ps1",
+  "mode": "presenter",
+  "refuse": "Original physical position differs: B",
+  "changes": [
+    {
+      "path": "Inputs.Clients.B.Rows.1.positionMm.2",
+      "op": "set",
+      "value": "0"
+    }
+  ]
+}

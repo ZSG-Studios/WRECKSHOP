@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "compile-linked-toolchain",
+  "family": "tools",
+  "action": "toolchain-link",
+  "commands": [
+    [
+      "build"
+    ]
+  ],
+  "expected": [
+    "link ."
+  ]
+}

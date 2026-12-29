@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "csharp-outside-files",
+  "family": "cargo",
+  "flags": [
+    "-noAutoResponse",
+    "-p:ImportDirectoryBuildProps=false",
+    "-p:ImportDirectoryBuildTargets=false",
+    "-p:ImportDirectoryPackagesProps=false",
+    "-p:MSBuildUserExtensionsPath="
+  ],
+  "outside": "global.json"
+}

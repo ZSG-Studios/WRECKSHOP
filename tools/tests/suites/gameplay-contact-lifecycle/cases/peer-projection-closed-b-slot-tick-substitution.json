@@ -1,0 +1,14 @@
+{
+  "id": "peer-projection-closed-b-slot-tick-substitution",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/peer-projection-closed-b-slot-tick-substitution.ps1",
+  "phase": "closed",
+  "mode": "peer",
+  "refuse": "slot witness occurrence differs for B:1",
+  "changes": [
+    {
+      "path": "Rows.2.tick",
+      "op": "set",
+      "value": 696
+    }
+  ]
+}

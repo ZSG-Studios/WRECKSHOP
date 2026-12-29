@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "id": "bundle-refuses-what-the-loader-would-refuse",
+  "native": "bundle::tests::refuses_what_the_loader_would_refuse",
+  "source": "tools/addons/dotnet/pack/src/tests/bundle/refuses_what_the_loader_would_refuse.rs"
+}

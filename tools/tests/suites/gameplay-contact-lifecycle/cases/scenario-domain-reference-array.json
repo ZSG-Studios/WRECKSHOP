@@ -1,0 +1,12 @@
+{
+  "id": "scenario-domain-reference-array",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-domain-reference-array.ps1",
+  "mode": "scenario",
+  "refuse": "distinct observed Windows QPC scope",
+  "changes": [
+    {
+      "path": "Closure.SharedScope.DomainRef",
+      "op": "wrap"
+    }
+  ]
+}

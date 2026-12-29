@@ -1,0 +1,10 @@
+{
+  "id": "dropped-render-association",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "dropped-render-association",
+  "label": "PASS dropped render association",
+  "refusal": "render-extraction association",
+  "fixture": "window",
+  "intervalNs": 16666667,
+  "tick": 59
+}

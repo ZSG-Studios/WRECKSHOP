@@ -1,0 +1,10 @@
+{
+  "id": "interior-tick-duplicate",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "interior-tick-duplicate",
+  "label": "PASS AD36 duplicate interior tick",
+  "refusal": "Duplicate original tick identity",
+  "fixture": "window",
+  "intervalNs": 16666667,
+  "tick": 59
+}

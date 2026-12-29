@@ -1,6 +1,6 @@
 ---
 name: wreckshop-workflow
-description: Use for WRECKSHOP changes, Bevy integration, Wasm SDK work, Windows tooling, verification, backlog coordination and workflow audits. Load only the reference relevant to the task.
+description: Use for WRECKSHOP changes, Bevy integration, Wasm SDK work, portable Xmake tooling, verification, backlog coordination and workflow audits. Load only the reference relevant to the task.
 ---
 
 # WRECKSHOP
@@ -16,36 +16,32 @@ State what is implemented, what is proven and what is unknown. Stop there.
 | Architecture, product constraints, layout, art or platform decisions | [Project requirements](../../../markdowns/skills/project.md) |
 | Schedule, ECS, presentation or GPU evidence | [Bevy](../../../markdowns/skills/bevy.md) |
 | Guest contracts, payloads, starter APIs or language parity | [SDK](../../../markdowns/skills/sdk.md) |
-| Windows setup, Xmake, compiler cache or role publication | [Tooling](../../../markdowns/skills/tooling.md) |
+| Xmake ws, Lua and JSON, native tools, host backends, setup or publication | [Portable pipeline](../../../markdowns/skills/tooling.md#portable-pipeline) |
+| Adding a test, locating a failing case or splitting a suite | [Test authoring guide](../../../markdowns/testing.md) |
 | Case selection, failure diagnosis, replay or evidence | [Validation](../../../markdowns/skills/validation.md) |
 | Dispatch, review, recovery or process repair | [Team procedure](../../../markdowns/team.md#repair-batch-rule) |
 
 ## Work from one backlog
 
-1. On pickup or resume reconcile the [open register](../../../markdowns/issues.md)
-   with the current assignment, user holds and actual changed inputs.
-   Use both sections of the local queue. Recover missing state through
-   [issue recovery](../../../markdowns/team.md#issue-recovery). Maintain no parallel list.
-2. MAIN applies [parallel assignment](../../../markdowns/team.md#parallel-assignment)
-   on pickup and before waiting. Match changed capacity and released inputs
-   to unclaimed work and verify actual pickup. Apply
-   [batch admission](../../../markdowns/team.md#repair-batch-rule).
-   Group ready corrections by affected files and dependency. Each authorized
-   owner gets their ordered work once. Work through independent items in
-   parallel. Record blocked items with the exact prerequisite and supplier.
-   A shared writer release makes edits eligible. It never authorizes a test.
-3. Use existing evidence and inspect source while held. MAIN alone watches
-   shared product releases. End preparation turns once useful work is done.
-   Reuse the same handoff across retries. Warden audits changed records only
-   under the [authorized procedure](../../../markdowns/team.md#workflow-audit).
-4. Before any run require a current MAIN release, zero actionable repairs
-   project-wide, unchanged inputs and no hold. With unresolved failures,
-   MAIN applies [diagnostic admission](../../../markdowns/team.md#diagnostic-admission)
-   before waiting. Ordinary verification still requires zero remaining repairs.
-   Every command and
-   exercise in the references is conditional on its applicable authorization.
-   Bundle compatible checks. On failure preserve running jobs, withdraw
-   unstarted tests and record all findings. Review results together once.
+1. Follow [issue recovery](../../../markdowns/team.md#issue-recovery) on pickup
+   or resume. Use the [open register](../../../markdowns/issues.md) and the
+   assigned handoff. Keep one backlog.
+2. Every owner follows [parallel assignment](../../../markdowns/team.md#parallel-assignment)
+   on startup, resume, compaction, each message and handoff. Schedule all
+   assignments through that rule. Split independent work immediately and
+   use authorized subagents on substantial tasks even under one parent.
+   Verify pickup, record serial reasons and recheck triggers, merge once.
+   MAIN matches manually when the planner is unverified.
+3. While held, inspect source and retained evidence. MAIN alone watches
+   product releases. Apply [review readiness](../../../markdowns/team.md#review-readiness)
+   and end preparation turns when useful work is done. Warden follows the
+   [authorized audit](../../../markdowns/team.md#workflow-audit).
+4. Every test invocation, including examples, follows the [repair batch rule](../../../markdowns/team.md#repair-batch-rule).
+   Check each start separately. Only MAIN can release ordinary verification
+   at zero remaining repairs or the narrowly scoped
+   [diagnostic capture](../../../markdowns/team.md#diagnostic-admission).
+   Diagnostics earn no pass. Preserve running jobs on failure, withdraw
+   unstarted tests and review the combined results once.
 5. Record the integrated change, independent evidence and remaining gaps in
    the owning handoff. A source patch cannot establish a live pass.
 

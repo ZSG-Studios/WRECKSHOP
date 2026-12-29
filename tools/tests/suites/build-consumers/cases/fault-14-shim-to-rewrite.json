@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": "fault-14-shim-to-rewrite",
+  "changes": [
+    [
+      "set",
+      "/Adapters/0",
+      {
+        "Path": "sdk/runtimes/luau/adapter.cpp",
+        "Decision": "rewrite",
+        "Owner": "Tooling & Builds",
+        "ClosedBy": "adapter-bytes",
+        "Replacement": "tools/addons/dotnet/pack",
+        "State": "pending",
+        "Result": "workspace/consumers-built"
+      }
+    ]
+  ],
+  "expect": [
+    "adapter:sdk/runtimes/luau/adapter.cpp"
+  ]
+}

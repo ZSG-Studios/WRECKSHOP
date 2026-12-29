@@ -1,0 +1,6 @@
+{
+  "id": "wrong-suite-name",
+  "check": "manifest",
+  "field": "name",
+  "value": "renamed"
+}

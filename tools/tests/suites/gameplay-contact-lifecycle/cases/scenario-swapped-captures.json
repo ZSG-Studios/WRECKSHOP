@@ -1,0 +1,18 @@
+{
+  "id": "scenario-swapped-captures",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-swapped-captures.ps1",
+  "mode": "scenario",
+  "refuse": "original A:1 capture association",
+  "changes": [
+    {
+      "path": "Closure.Lifetime.Children.A:1.Process",
+      "op": "set",
+      "value": 12
+    },
+    {
+      "path": "Closure.Lifetime.Children.B:1.Process",
+      "op": "set",
+      "value": 11
+    }
+  ]
+}

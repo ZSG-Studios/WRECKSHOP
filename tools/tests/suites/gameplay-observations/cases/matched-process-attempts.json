@@ -1,0 +1,72 @@
+{
+  "id": "matched-process-attempts",
+  "source": "tools/tests/suites/gameplay-observations/cases/matched-process-attempts.ps1",
+  "domain": "observations",
+  "fixture": "observations.json",
+  "expected": {
+    "counts": {
+      "authority": 3,
+      "recipients": 6,
+      "worker": 2
+    },
+    "authorityProcess": "host",
+    "runId": "run-1",
+    "sessionId": "session-1",
+    "droppedRecords": 0,
+    "recipients": [
+      [
+        "client-a",
+        1,
+        "joined",
+        5
+      ],
+      [
+        "client-a",
+        1,
+        "clean-return",
+        6
+      ],
+      [
+        "client-a",
+        1,
+        "returned",
+        8
+      ],
+      [
+        "client-b",
+        1,
+        "joined",
+        5
+      ],
+      [
+        "client-clean",
+        2,
+        "clean-return",
+        6
+      ],
+      [
+        "client-c",
+        3,
+        "returned",
+        8
+      ]
+    ],
+    "workers": [
+      [
+        "worker-1",
+        1,
+        "request-1",
+        4
+      ],
+      [
+        "worker-2",
+        2,
+        "request-2",
+        7
+      ]
+    ],
+    "firstCue": "begin-1",
+    "absentWorkerField": "localLabel",
+    "firstBCues": 0
+  }
+}

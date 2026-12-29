@@ -1,0 +1,15 @@
+{
+  "id": "original-displaced-103-block",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/original-displaced-103-block.ps1",
+  "mode": "numeric",
+  "refuse": "Restored cue publication does not precede the +103 lane commit",
+  "changes": [
+    {
+      "path": "Journal.Rows",
+      "op": "move",
+      "start": 45,
+      "count": 4,
+      "before": 57
+    }
+  ]
+}

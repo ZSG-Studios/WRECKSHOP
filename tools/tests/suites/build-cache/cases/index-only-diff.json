@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "id": "index-only-diff",
+  "source": "tools/pipeline/domains/build/freshness.lua",
+  "item": "control.txt"
+}

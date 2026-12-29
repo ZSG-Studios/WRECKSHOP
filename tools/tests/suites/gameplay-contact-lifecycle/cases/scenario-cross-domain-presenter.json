@@ -1,0 +1,13 @@
+{
+  "id": "scenario-cross-domain-presenter",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-cross-domain-presenter.ps1",
+  "mode": "scenario",
+  "refuse": "Original presenter binding differs: B",
+  "changes": [
+    {
+      "path": "Closure.B.receipt.binding.windows_instance",
+      "op": "set",
+      "value": "u64:100"
+    }
+  ]
+}

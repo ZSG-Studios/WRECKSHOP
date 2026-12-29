@@ -1,0 +1,10 @@
+{
+  "id": "false-tick-debt",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "false-tick-debt",
+  "label": "PASS false tick recorder debt",
+  "refusal": "recorder disagrees",
+  "fixture": "window",
+  "intervalNs": 1000000000,
+  "tick": 67
+}

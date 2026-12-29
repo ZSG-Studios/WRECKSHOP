@@ -7,7 +7,7 @@ independent check of what happened. A guest can catch a bad return value.
 Only an outside observer can tell whether a reported success actually moved
 the body, updated a peer or drew the right image.
 
-This is a test plan. The [current builder](../../tools/addons/build.ps1) and
+This is a test plan. The [addon build path](../skills/tooling.md) and
 [worker checks](../../game/runtime/addon-worker/src/check.rs) target movement.
 The additional packages, suite discovery, live harness and checks below are
 proposed. Keep the [movement v2 exchange](runtime.md#keep-the-existing-movement-abi),
@@ -15,8 +15,8 @@ records and existing packages unchanged.
 
 ## SDK foundation
 
-After MAIN records Stage 1 as **COMPLETE**, require **SDK-FOUNDATION**
-before Stage 2 feature work. On Windows x64, test the existing movement v2
+After [Stage 1 completion and explicit resume](acceptance.md#sdk-foundation),
+require **SDK-FOUNDATION** before Stage 2 features. On Windows x64, test the movement v2
 contract through the [addon builder and isolated worker](../wasm.md).
 Keep all nine original fixtures as unchanged conformance references.
 Reuse their toolchains, adapters and expected cases. No new gameplay
@@ -104,9 +104,10 @@ results separately. Low-level movement fixtures alone earn no usability pass.
 
 ## Define the expected tests first
 
-For N0-REG, freeze a reviewed inventory before running discovery. Testing &
-Validation writes it as `tools/tests/expected.psd1`, still to be created,
-and Tooling & Builds reviews it. List each public operation by stable ID,
+For new tests, follow the [test authoring guide](../testing.md).
+Use the [expected inventory](../../tools/tests/expected.json) and the
+[review and discovery procedure](audit.md#build-readiness). Freeze the
+expected cases before discovery. List each public operation by stable ID,
 version, required or optional capability,
 units, valid realms, outcomes, lifecycle, applicable targets and acceptance
 case. Compare discovery with the expected cases for the current stage.
@@ -116,7 +117,7 @@ inventory in both directions. Repeat against the installed candidate in
 TOOL-01 before R5 acceptance. Fail on an unexplained addition, duplicate,
 omission or changed meaning. A missing binding cannot shrink the expected set.
 
-Expand each operation across all [catalog languages](../../tools/addons/catalog.psd1)
+Expand each operation across all [catalog languages](../../sdk/languages/README.md)
 and each applicable context. The IDs are `rust`, `c`, `cpp`,
 `zig`, `odin`, `c3`, `assemblyscript`, `csharp` and `luau`. A client and
 server operation starts with 18 language and realm pairs.
@@ -205,10 +206,12 @@ inside Wasm and Luau.
 The same addon must run alone in a minimal experience without any sibling
 test addon. Supply ordinary scene data, a peer or a device where required.
 
-Extend the [Xmake workspace tasks](../../xmake.lua) and layout checks to discover
+Extend [`xmake ws`](../../xmake.lua) and the layout checks to discover
 these packages by manifest and suite, select one case independently and run
-the full inventory. Keep existing movement selectors working. Test a missing
-suite, an unknown suite and an omitted language. None may fall back to movement.
+the full inventory. Map package validation metadata to the shared JSON suite
+definitions without changing addon formats. Keep existing movement selectors
+working. Test a missing suite, an unknown suite and an omitted language.
+None may fall back to movement.
 
 ## Two independent verdicts
 
@@ -372,7 +375,7 @@ by a passing child, retry or aggregate percentage.
 Follow [delivery order](delivery.md#qualification-order). After N0-REG,
 run the [stage 0 controls](runtime.md#before-the-first-session), including
 the Rust scalar subset of 0B-REF. Run live Rust movement in stage 1.
-After Stage 1 acceptance, verify the [SDK foundation](#sdk-foundation)
+On explicit resume after Stage 1 acceptance, verify the [SDK foundation](#sdk-foundation)
 before building Stage 2 features.
 Complete 0B-REF and N1 before closing N2 across all nine languages
 in stage 3. Carry

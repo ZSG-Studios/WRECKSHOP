@@ -1,0 +1,10 @@
+{
+  "id": "peer-projection-original-prefix-and-closed-pair",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/peer-projection-original-prefix-and-closed-pair.ps1",
+  "mode": "peer",
+  "expect": {
+    "sequence": 41,
+    "localId": "u64:9007199254740993",
+    "localEntity": "u64:18446744073709551615"
+  }
+}

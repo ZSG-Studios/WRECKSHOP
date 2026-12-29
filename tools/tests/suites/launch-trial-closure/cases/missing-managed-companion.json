@@ -1,0 +1,6 @@
+{
+  "id": "missing-managed-companion",
+  "kind": "companions",
+  "native": false,
+  "refuse": "Get-LiveManagedTrialNativeObservation"
+}

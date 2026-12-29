@@ -1,0 +1,7 @@
+{
+  "id": "a-failed-check-ends-the-worker-with-an-error",
+  "filter": "a_failed_check_ends_the_worker_with_an_error",
+  "source": "game/runtime/addon-worker/tests/cli.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

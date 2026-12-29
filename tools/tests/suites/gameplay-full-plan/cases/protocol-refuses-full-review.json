@@ -1,0 +1,11 @@
+{
+  "id": "protocol-refuses-full-review",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/protocol-refuses-full-review.ps1",
+  "phase": "bridge",
+  "change": [
+    "set",
+    "mode",
+    "Protocol"
+  ],
+  "expect": "requires an ordinary annotated Full"
+}

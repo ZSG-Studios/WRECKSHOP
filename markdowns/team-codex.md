@@ -3,6 +3,14 @@
 Use the [team procedure](team.md) for an authorized swarm. Keep the
 [Claude Code sessions](team-claude.md) stopped during a Codex takeover.
 
+Apply [parallel assignment](team.md#parallel-assignment) at startup, on
+recovery, with every message and at handoff. For large tasks with independent
+parts, each parent must dispatch permitted subagents together. Respect
+explicit permission requirements for the current task, pauses and role
+limits. Record any exception in the owning handoff. Verify pickup from
+actual work and consolidate results once without polling. Cross-chat
+messaging requires separate explicit authorization.
+
 ## Role directory
 
 WRECKSHOP has 32 core Codex roles, three Workflow helpers and three Daybreak helpers.
@@ -109,4 +117,12 @@ from observed work. Include Voice in a requested inventory only.
 Follow [stage boundaries](team.md#stage-boundaries) and the
 [authorized loop](team.md#continuous-loop-when-requested). Reconcile existing
 goals and holds on resume. Use [issue recovery](team.md#issue-recovery).
-Record private identifiers locally. Never schedule an automatic restart.
+For active dependencies in that loop, MAIN can use `wait_threads` when
+available. Target only assigned threads. Bound the wait by the remaining
+time to the next one-minute reconciliation. On completion, attention or
+timeout, return to [intake](team.md#parallel-assignment). Check changed
+producer records even without a queue event. Match the turn to its evidence
+before saving any returned cursor in the existing handoff. Use only that
+thread's wait cursor as `afterCursor`. On loss, reconcile actual turns and
+handoffs first. Never substitute a history pagination cursor. A timeout
+grants no release. Keep private identifiers local. No automatic restart.

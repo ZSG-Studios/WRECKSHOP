@@ -1,0 +1,11 @@
+{
+  "id": "missing-fresh-commit",
+  "source": "tools/tests/suites/gameplay-trace/cases/missing-fresh-commit.ps1",
+  "reader": "worker",
+  "interrupted": true,
+  "change": [
+    "fresh",
+    "trap"
+  ],
+  "expect": "fresh post-restart commit"
+}

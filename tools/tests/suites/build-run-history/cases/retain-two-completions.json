@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "retain-two-completions",
+  "expect": {
+    "removed": 5,
+    "folders": 15,
+    "skipped": 2,
+    "claims": 0
+  }
+}

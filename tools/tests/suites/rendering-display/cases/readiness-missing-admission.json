@@ -1,0 +1,12 @@
+{
+  "id": "readiness-missing-admission",
+  "source": "tools/pipeline/domains/rendering/native/src/display.rs",
+  "selector": "readiness-missing-admission",
+  "label": "PASS publication contradicts missing timed admission",
+  "ticks": [
+    4755
+  ],
+  "watchdog": 10,
+  "waits": 0,
+  "refusal": "B D29 timed admission"
+}

@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "record-extra-metadata",
+  "family": "tools",
+  "action": "add",
+  "file": "lib/libcore.rmeta",
+  "expected": [
+    "extra lib/libcore.rmeta"
+  ]
+}

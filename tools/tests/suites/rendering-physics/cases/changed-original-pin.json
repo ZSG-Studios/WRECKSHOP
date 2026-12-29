@@ -1,0 +1,10 @@
+{
+  "id": "changed-original-pin",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "changed-original-pin",
+  "label": "PASS substitute byte stream against original pin",
+  "refusal": "source digest mismatch",
+  "fixture": "closed",
+  "intervalNs": 16666667,
+  "tick": 59
+}

@@ -1,0 +1,11 @@
+{
+  "id": "held-frame-pair",
+  "source": "tools/pipeline/domains/rendering/native/src/frames.rs",
+  "selector": "held-frame-pair",
+  "images": [
+    "movement",
+    "control-stall",
+    "selected-first",
+    "selected-second"
+  ]
+}

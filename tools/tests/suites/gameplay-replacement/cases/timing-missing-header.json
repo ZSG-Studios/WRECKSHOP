@@ -1,0 +1,10 @@
+{
+  "id": "timing-missing-header",
+  "source": "tools/tests/suites/gameplay-replacement/cases/timing-missing-header.ps1",
+  "change": [
+    "no-header"
+  ],
+  "expect": "pending",
+  "events": "",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/replacement.rs"
+}

@@ -1,0 +1,9 @@
+{
+  "id": "complete-physical-and-fresh-cue",
+  "source": "tools/tests/suites/gameplay-contact-denial/cases/complete-physical-and-fresh-cue.ps1",
+  "mode": "witness",
+  "expect": {
+    "authority": 52,
+    "cue": "new-cue"
+  }
+}

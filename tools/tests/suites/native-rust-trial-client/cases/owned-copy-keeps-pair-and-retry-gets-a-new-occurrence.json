@@ -1,0 +1,5 @@
+{
+  "id": "owned-copy-keeps-pair-and-retry-gets-a-new-occurrence",
+  "filter": "shared::trial::tests::owned_copy_keeps_pair_and_retry_gets_a_new_occurrence",
+  "source": "game/shared/trial/cases/tests/owned_copy_keeps_pair_and_retry_gets_a_new_occurrence.rs"
+}

@@ -1,0 +1,5 @@
+{
+  "id": "unregistered-rapier-buffers-retain-all-ten-thousand-crossings",
+  "filter": "shared::physics::lane::tests::unregistered_rapier_buffers_retain_all_ten_thousand_crossings",
+  "source": "game/shared/physics/lane/cases/tests/unregistered_rapier_buffers_retain_all_ten_thousand_crossings.rs"
+}

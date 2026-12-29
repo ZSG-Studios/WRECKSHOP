@@ -1,0 +1,10 @@
+{
+  "id": "dispatch-legacy-success",
+  "check": "dispatch",
+  "selector": "alpha",
+  "mode": "diagnostic",
+  "visits": [
+    "first",
+    "second"
+  ]
+}

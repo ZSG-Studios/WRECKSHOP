@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "installed-files",
+  "family": "tools",
+  "groups": [
+    "rust",
+    "shims",
+    "packages"
+  ],
+  "expected": []
+}

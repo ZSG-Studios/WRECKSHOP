@@ -1,0 +1,7 @@
+{
+  "id": "inconsistent-packages-are-refused-by-name",
+  "filter": "runtime::addon_host::tests::inconsistent_packages_are_refused_by_name",
+  "source": "game/runtime/addon-host/tests.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

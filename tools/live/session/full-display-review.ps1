@@ -39,8 +39,11 @@ function New-LiveSplitFullDisplayReviewPlan([hashtable] $OriginalPlan, [long] $A
 
 function Open-LiveFullDisplayReview($Launcher, $Receipt, $Plan, $Review) {
     if (!$Review -and !$Plan.Contains('FullDisplay')) { return }
-    if ($Launcher.mode -cne 'Full' -or $Receipt.mode -cne 'Full' -or !$Review -or
-        $Review.PlanBytes -isnot [byte[]] -or $Review.PlanSha256 -cnotmatch '\A[0-9A-F]{64}\z' -or
+    if ($Launcher.mode -isnot [string] -or $Launcher.mode -cne 'Full' -or
+        $Receipt.mode -isnot [string] -or $Receipt.mode -cne 'Full' -or !$Review -or
+        $Review.PlanBytes -isnot [byte[]] -or $Review.PlanSha256 -isnot [string] -or
+        $Review.PlanSha256 -cnotmatch '\A[0-9A-F]{64}\z' -or
+        $Launcher.materializedPlanSha256 -isnot [string] -or $Receipt.materializedPlanSha256 -isnot [string] -or
         $Review.OriginalPlan -isnot [hashtable] -or $Review.OriginalPlan.ContainsKey('FullDisplay') -or
         !$Plan.Contains('FullDisplay')) { throw 'Missing independently reviewed closed Full display intake' }
     $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($Review.PlanBytes))
@@ -58,16 +61,23 @@ function Open-LiveFullDisplayReview($Launcher, $Receipt, $Plan, $Review) {
         $rebuilt = $Review.OriginalPlan.Clone()
         $rebuilt.FullDisplay = New-LiveFullDisplaySchedule $rebuilt $Launcher.anchorTick
     }
-    $actual = [Text.UTF8Encoding]::new($false, $true).GetString($Review.PlanBytes) | ConvertFrom-Json -AsHashtable
+    $actual = [Text.UTF8Encoding]::new($false, $true).GetString($Review.PlanBytes) |
+        ConvertFrom-Json -AsHashtable -NoEnumerate -ErrorAction Stop
+    if ($actual -isnot [Collections.IDictionary]) { throw 'Expected one closed Full display plan object' }
     $independent = ConvertTo-LiveDisplayPlanCanonical $rebuilt | ConvertTo-Json -Compress -Depth 32
     $original = ConvertTo-LiveDisplayPlanCanonical $actual | ConvertTo-Json -Compress -Depth 32
     $intake = ConvertTo-LiveDisplayPlanCanonical $Plan | ConvertTo-Json -Compress -Depth 32
     if ($independent -cne $original -or $intake -cne $original) {
         throw 'Full display independently reconstructed plan differs'
     }
+    # Native binding uses the original 46 steps. The selected plan and byte pin
+    # still describe the exact execution (44 steps for split FullDisplay).
+    $bindingPlan = $Review.OriginalPlan.Clone()
+    $bindingPlan.FullDisplay = $rebuilt.FullDisplay
     @{
         PlanSha256=$hash
         Plan=$rebuilt
+        BindingPlan=$bindingPlan
         SplitDisplay=[bool]$split
         Application=$Review.Application
         Schedule=@{
@@ -82,11 +92,12 @@ function Open-LiveFullDisplayReview($Launcher, $Receipt, $Plan, $Review) {
 
 function Assert-LiveFullDisplayRow($Row, $Review) {
     if (!$Review) { throw 'Viewer display row outside independently reviewed Full' }
+    if ($Row.kind -isnot [string]) { throw 'Unexpected Full display observation kind' }
     if ($Row.kind -ceq 'viewerDisplaySettings') {
         foreach ($field in 'sequence','tick','admissionSequence','anchorSourceSequence','viewer','anchorTick','bPeer','bEpoch') {
             Assert-ObservationNumber $Row[$field] "display settings $field" 1
         }
-        if ($Row.result -cne 'accepted' -or $Row.Contains('reason') -or
+        if ($Row.result -isnot [string] -or $Row.result -cne 'accepted' -or $Row.Contains('reason') -or
             $Row.sourceSha256 -isnot [string] -or $Row.sourceSha256 -notmatch '\A[0-9a-f]{64}\z' -or
             $Row.scenarioSha256 -isnot [string] -or $Row.scenarioSha256 -notmatch '\A[0-9a-f]{64}\z') {
             throw 'Native Full display settings acceptance is missing, refused or malformed'
@@ -192,7 +203,7 @@ function Confirm-LiveFullDisplayTrace($Opened, $Launcher, $Journal, $Records, $R
         Header = $Journal.Header
         Rows = @($Journal.Rows | Where-Object { $_.sequence -lt $settingsRow.sequence })
     }
-    $binding = New-LiveFullDisplayBinding $run $bindingJournal $Recipients $Opened.Plan
+    $binding = New-LiveFullDisplayBinding $run $bindingJournal $Recipients $Opened.BindingPlan
     $settings = Confirm-LiveFullDisplaySettingsEvidence $Opened.Application $binding $Journal
     @{ PlanSha256=$Opened.PlanSha256; Settings=$settings; Numeric=(Confirm-LiveD29PublicCapture @inputs) }
 }

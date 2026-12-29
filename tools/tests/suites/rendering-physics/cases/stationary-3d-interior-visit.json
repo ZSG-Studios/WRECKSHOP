@@ -1,0 +1,10 @@
+{
+  "id": "stationary-3d-interior-visit",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "stationary-3d-interior-visit",
+  "label": "PASS AD36 stationary 3d at interior visit",
+  "refusal": "not one fixed integration",
+  "fixture": "window",
+  "intervalNs": 16666667,
+  "tick": 59
+}

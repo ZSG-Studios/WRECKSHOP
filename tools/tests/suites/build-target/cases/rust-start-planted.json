@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "rust-start-planted",
+  "family": "source",
+  "commands": [
+    "os.runv(\"cargo\", args)",
+    "os.execv(env.rustc, {})",
+    "os.iorunv(path.join(bin, \"cargo.exe\"), args)",
+    "local exe = \"rustc\"",
+    "os.getenv(\"RUSTC\")",
+    "local cmd = \"/bin/cargo\"",
+    "if ok then os.execv(cargo, args) end",
+    "env.cargo(ctx, args)"
+  ],
+  "ignored": [
+    "-- os.execv(\"rustc\", {})",
+    "local info = suite.name"
+  ]
+}

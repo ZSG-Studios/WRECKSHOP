@@ -1,0 +1,7 @@
+{
+  "id": "incomplete-final-line",
+  "kind": "authority",
+  "leg": "zero",
+  "change": "omit-newline",
+  "refuse": "incomplete row"
+}

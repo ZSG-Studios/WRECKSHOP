@@ -1,0 +1,13 @@
+{
+  "id": "scenario-replacement-b-with-same-pid",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-replacement-b-with-same-pid.ps1",
+  "mode": "scenario",
+  "refuse": "original B:1 capture association",
+  "changes": [
+    {
+      "path": "Closure.Lifetime.Children.B:1.Participant",
+      "op": "set",
+      "value": "B:2"
+    }
+  ]
+}

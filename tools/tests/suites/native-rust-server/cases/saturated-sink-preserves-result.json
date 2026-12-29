@@ -1,0 +1,8 @@
+{
+  "id": "saturated-sink-preserves-result",
+  "filter": "server::authority::controls::adapter_timing_tests::saturated_sink_preserves_result",
+  "source": "game/server/authority/controls.rs",
+  "group": "adapter-timing",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

@@ -1,0 +1,13 @@
+{
+  "id": "peer-projection-wrapped-early-slot-player",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/peer-projection-wrapped-early-slot-player.ps1",
+  "phase": "closed",
+  "mode": "peer",
+  "refuse": "early original assignment",
+  "changes": [
+    {
+      "path": "early.OriginalA.Player",
+      "op": "wrap"
+    }
+  ]
+}

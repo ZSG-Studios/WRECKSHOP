@@ -1,0 +1,12 @@
+{
+  "id": "hold-confirmation-from-future-frame",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "hold-confirmation-from-future-frame",
+  "label": "PASS confirmation from future frame",
+  "refusal": "Unmatched confirmation frame",
+  "fixture": "occurrence",
+  "intervalNs": 16666667,
+  "tick": 59,
+  "confirmationInside": true,
+  "extractionInside": true
+}

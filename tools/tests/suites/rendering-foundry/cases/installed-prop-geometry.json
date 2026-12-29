@@ -1,0 +1,6 @@
+{
+  "id": "installed-prop-geometry",
+  "source": "tools/foundry/blender/tests/installed_cases/prop_geometry.py",
+  "selector": "installed-prop-geometry",
+  "phase": "installed"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "cue-alias",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/cue-alias.ps1",
+  "mode": "cue",
+  "refuse": "Aliased originals",
+  "changes": [
+    {
+      "path": "Binding.Roles.B.Player",
+      "op": "set",
+      "value": 71
+    }
+  ]
+}

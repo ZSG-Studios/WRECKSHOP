@@ -1,0 +1,11 @@
+{
+  "id": "changed-original-anchor-source",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/changed-original-anchor-source.ps1",
+  "phase": "settings",
+  "change": [
+    "set",
+    "journal.Rows.1.anchorSourceSequence",
+    2
+  ],
+  "expect": "independently reviewed verdict"
+}

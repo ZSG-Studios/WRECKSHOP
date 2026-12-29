@@ -1,0 +1,8 @@
+{
+  "id": "all-eight-grants-mask-inputs-and-validate-replies",
+  "filter": "server::authority::tests::all_eight_grants_mask_inputs_and_validate_replies",
+  "source": "game/server/authority/tests.rs",
+  "group": "applied-input",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

@@ -1,0 +1,11 @@
+{
+  "id": "wrong-anchor",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/wrong-anchor.ps1",
+  "phase": "materialize",
+  "change": [
+    "set",
+    "receipt.AnchorTick",
+    3001
+  ],
+  "expect": "Full anchor"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "explicit-startup-in-non-full-mode",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/explicit-startup-in-non-full-mode.ps1",
+  "phase": "closure",
+  "change": [
+    "set",
+    "mode",
+    "GameplayZero"
+  ],
+  "expect": "reviewed ordinary Full startup handoff"
+}

@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "wasmtime": {
+    "current": "engine/wasmtime",
+    "previousSubtree": [
+      "libraries",
+      "wasmtime"
+    ]
+  }
+}

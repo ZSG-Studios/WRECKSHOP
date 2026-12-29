@@ -1,0 +1,13 @@
+{
+  "id": "cue-old-begin",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/cue-old-begin.ps1",
+  "mode": "cue",
+  "refuse": "Wrong restored event",
+  "changes": [
+    {
+      "path": "Journal.Rows.3.contact.beginTick",
+      "op": "set",
+      "value": 1063
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "id": "gnu-linker-table",
+  "family": "source",
+  "file": ".cargo/config.toml",
+  "section": "x86_64-pc-windows-gnullvm",
+  "violations": 1
+}

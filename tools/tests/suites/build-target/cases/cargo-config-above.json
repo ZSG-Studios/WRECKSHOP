@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "cargo-config-above",
+  "family": "cargo",
+  "action": "above",
+  "expected": [
+    ".cargo/config",
+    ".cargo/config.toml",
+    "main/.cargo/config",
+    "main/.data/.cargo/config",
+    "main/.data/.cargo/config.toml"
+  ]
+}

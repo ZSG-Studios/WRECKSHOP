@@ -1,0 +1,44 @@
+{
+  "id": "startup-stop-preserves-failure",
+  "samples": [
+    [
+      "Synthetic timeout",
+      "stop",
+      "Synthetic timeout; startup job stop failed"
+    ],
+    [
+      "startup exit 7",
+      "stop",
+      "startup exit 7; startup job stop failed"
+    ],
+    [
+      "Synthetic timeout",
+      "dispose",
+      "Synthetic timeout; startup job disposal failed"
+    ],
+    [
+      "cancelled",
+      "dispose",
+      "cancelled; startup job disposal failed"
+    ],
+    [
+      "",
+      "",
+      ""
+    ]
+  ],
+  "early": "Host exited early with code 17; supervisor cleanup failed",
+  "cancel": "Live session cancelled; Role cancellation failed for A",
+  "streams": [
+    {"name":"stdout","state":"open","bytes":0},
+    {"name":"stderr","state":"open","bytes":0}
+  ],
+  "order": [
+    "signal-Host",
+    "signal-A",
+    "close-A",
+    "close-Host",
+    "workers",
+    "release"
+  ]
+}

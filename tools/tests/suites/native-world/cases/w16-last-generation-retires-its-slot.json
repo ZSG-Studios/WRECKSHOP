@@ -1,0 +1,7 @@
+{
+  "id": "w16-last-generation-retires-its-slot",
+  "code": "0A-W16",
+  "profile": "world-lib",
+  "filter": "registry::tests::w16_last_generation_retires_its_slot",
+  "source": "game/shared/world/src/cases/registry/w16_last_generation_retires_its_slot.rs"
+}

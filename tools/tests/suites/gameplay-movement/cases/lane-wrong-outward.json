@@ -1,0 +1,10 @@
+{
+  "id": "lane-wrong-outward",
+  "source": "tools/tests/suites/gameplay-movement/cases/lane-wrong-outward.ps1",
+  "mode": "LaneLimit",
+  "change": [
+    "direction",
+    1
+  ],
+  "expect": "authority commit differs at negative-outward"
+}

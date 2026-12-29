@@ -1,0 +1,9 @@
+{
+  "id": "overlapping-case-first",
+  "check": "selection",
+  "selectors": [
+    "alpha/second",
+    "alpha"
+  ],
+  "reason": "overlap"
+}

@@ -1,0 +1,12 @@
+{
+  "id": "unit-fixed-seed-and-tie-order",
+  "source": "tools/tests/suites/gameplay-simulator/cases/unit-fixed-seed-and-tie-order.ps1",
+  "domain": "simulator",
+  "operation": "native-unit",
+  "selector": "cases::fixed_seed_and_tie_order",
+  "expected": {
+    "passed": 1,
+    "filtered": 3
+  },
+  "native_source": "tools/tests/multiplayer/simulator/cases/fixed_seed_and_tie_order.rs"
+}

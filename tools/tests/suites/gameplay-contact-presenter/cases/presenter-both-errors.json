@@ -1,0 +1,26 @@
+{
+  "id": "presenter-both-errors",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/presenter-both-errors.ps1",
+  "mode": "presenter",
+  "refuse": "A run failed: A-error / B run failed: B-error / B capture unavailable",
+  "changes": [
+    {
+      "path": "A.result",
+      "op": "set",
+      "value": {
+        "Err": "A-error"
+      }
+    },
+    {
+      "path": "B.result",
+      "op": "set",
+      "value": {
+        "Err": "B-error"
+      }
+    },
+    {
+      "path": "B.receipt",
+      "op": "erase"
+    }
+  ]
+}

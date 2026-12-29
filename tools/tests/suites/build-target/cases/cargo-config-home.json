@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "cargo-config-home",
+  "family": "cargo",
+  "action": "home",
+  "expected": [
+    "home/config",
+    "home/config.toml"
+  ]
+}

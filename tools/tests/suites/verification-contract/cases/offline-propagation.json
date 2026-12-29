@@ -1,0 +1,17 @@
+{
+  "id": "offline-propagation",
+  "check": "offline",
+  "execute": [
+    "native-world",
+    "native-world/g1-runtime-graph",
+    "launch-trial-rust",
+    "launch-trial-rust/client-exact-modes-and-window",
+    "native-abi"
+  ],
+  "replay": "native-abi/guest-inventory",
+  "invalid": [
+    false,
+    "true",
+    1
+  ]
+}

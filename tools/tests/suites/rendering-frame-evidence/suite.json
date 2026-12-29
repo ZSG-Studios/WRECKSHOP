@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "name": "rendering-frame-evidence",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "camera-and-late-writer",
+      "file": "cases/camera-and-late-writer.json"
+    },
+    {
+      "id": "floor-visibility",
+      "file": "cases/floor-visibility.json"
+    },
+    {
+      "id": "body-vector-length",
+      "file": "cases/body-vector-length.json"
+    },
+    {
+      "id": "viewport-mismatch",
+      "file": "cases/viewport-mismatch.json"
+    },
+    {
+      "id": "readback-before-extraction",
+      "file": "cases/readback-before-extraction.json"
+    },
+    {
+      "id": "crossed-cue",
+      "file": "cases/crossed-cue.json"
+    },
+    {
+      "id": "wrong-pf1-frame",
+      "file": "cases/wrong-pf1-frame.json"
+    },
+    {
+      "id": "dropped-pf1-frame",
+      "file": "cases/dropped-pf1-frame.json"
+    },
+    {
+      "id": "missing-render-completion",
+      "file": "cases/missing-render-completion.json"
+    },
+    {
+      "id": "duplicate-render-completion",
+      "file": "cases/duplicate-render-completion.json"
+    },
+    {
+      "id": "request-before-release",
+      "file": "cases/request-before-release.json"
+    },
+    {
+      "id": "first-successor-ineligible",
+      "file": "cases/first-successor-ineligible.json"
+    },
+    {
+      "id": "blank-without-state",
+      "file": "cases/blank-without-state.json"
+    },
+    {
+      "id": "contact-world-cue",
+      "file": "cases/contact-world-cue.json"
+    },
+    {
+      "id": "contact-hud-cue",
+      "file": "cases/contact-hud-cue.json"
+    },
+    {
+      "id": "wrong-process-png",
+      "file": "cases/wrong-process-png.json"
+    },
+    {
+      "id": "camera-zero-quaternion",
+      "file": "cases/camera-zero-quaternion.json"
+    },
+    {
+      "id": "nonnumeric-body",
+      "file": "cases/nonnumeric-body.json"
+    },
+    {
+      "id": "request-before-extraction",
+      "file": "cases/request-before-extraction.json"
+    },
+    {
+      "id": "request-after-extraction",
+      "file": "cases/request-after-extraction.json"
+    },
+    {
+      "id": "wrong-request-kind",
+      "file": "cases/wrong-request-kind.json"
+    },
+    {
+      "id": "repeated-extraction",
+      "file": "cases/repeated-extraction.json"
+    }
+  ]
+}

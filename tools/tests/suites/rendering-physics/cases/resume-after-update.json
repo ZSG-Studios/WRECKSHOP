@@ -1,0 +1,10 @@
+{
+  "id": "resume-after-update",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "resume-after-update",
+  "label": "PASS resume after original update end",
+  "refusal": "hold order or elapsed wait",
+  "fixture": "window",
+  "intervalNs": 16666667,
+  "tick": 59
+}

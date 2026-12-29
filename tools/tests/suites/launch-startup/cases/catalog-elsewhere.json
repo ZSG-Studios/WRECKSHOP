@@ -1,0 +1,6 @@
+{
+  "id": "catalog-elsewhere",
+  "kind": "catalog",
+  "list": true,
+  "cwd": "outside"
+}

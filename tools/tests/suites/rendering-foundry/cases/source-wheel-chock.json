@@ -1,0 +1,7 @@
+{
+  "id": "source-wheel-chock",
+  "source": "tools/foundry/validation/source_cases/wheel_chock.py",
+  "selector": "source-wheel-chock",
+  "phase": "conformance",
+  "fixture": "wheel-chock"
+}

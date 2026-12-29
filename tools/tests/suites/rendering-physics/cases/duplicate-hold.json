@@ -1,0 +1,10 @@
+{
+  "id": "duplicate-hold",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "duplicate-hold",
+  "label": "PASS duplicate hold across original updates",
+  "refusal": "exactly one EN67 hold",
+  "fixture": "window",
+  "intervalNs": 16666667,
+  "tick": 59
+}

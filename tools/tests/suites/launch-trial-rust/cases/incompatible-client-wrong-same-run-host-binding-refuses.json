@@ -1,0 +1,6 @@
+{
+  "id": "incompatible-client-wrong-same-run-host-binding-refuses",
+  "role": "incompatible-client",
+  "test": "runtime::launch::gameplay_entry::fixture::tests::wrong_same_run_host_binding_refuses",
+  "source": "game/runtime/launch/gameplay_fixture.rs"
+}

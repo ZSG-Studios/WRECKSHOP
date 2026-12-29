@@ -1,0 +1,6 @@
+{
+  "id": "manifest-at-limit",
+  "kind": "startup",
+  "experience": "blank",
+  "manifest_bytes": 65536
+}

@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "id": "website-list",
+  "marker": "website",
+  "source": "website/package-lock.json"
+}

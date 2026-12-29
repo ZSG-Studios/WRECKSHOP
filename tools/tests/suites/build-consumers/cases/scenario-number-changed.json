@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "scenario-number-changed",
+  "changes": [
+    [
+      "set",
+      "/Network/Impaired/LossPercent",
+      0
+    ]
+  ],
+  "expect": [
+    "scenarios"
+  ]
+}

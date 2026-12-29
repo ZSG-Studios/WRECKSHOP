@@ -1,0 +1,13 @@
+{
+  "id": "coercion-authority-edge",
+  "source": "tools/tests/suites/gameplay-contact-denial/cases/coercion-authority-edge.ps1",
+  "mode": "witness",
+  "refuse": "Physical mismatch at +82",
+  "changes": [
+    {
+      "path": "Authority.24.Edge",
+      "op": "set",
+      "value": true
+    }
+  ]
+}

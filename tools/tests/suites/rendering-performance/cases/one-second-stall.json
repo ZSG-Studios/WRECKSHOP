@@ -1,0 +1,11 @@
+{
+  "id": "one-second-stall",
+  "source": "tools/pipeline/domains/rendering/native/src/performance.rs",
+  "selector": "oneSecond",
+  "expected": {
+    "authority": "Pass",
+    "client": "Fail",
+    "authorityReason": "Stage 1 server timing gates met.",
+    "clientReason": "Presentation timing does not cover the complete sample window."
+  }
+}

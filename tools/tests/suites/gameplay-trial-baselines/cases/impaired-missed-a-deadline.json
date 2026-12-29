@@ -1,0 +1,15 @@
+{
+  "id": "impaired-missed-a-deadline",
+  "source": "tools/tests/suites/gameplay-trial-baselines/cases/impaired-missed-a-deadline.ps1",
+  "family": "baselines",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "missed-a-deadline",
+  "expected": "A selected baseline",
+  "edits": [
+    {
+      "field": "segment",
+      "to": 1977
+    }
+  ]
+}

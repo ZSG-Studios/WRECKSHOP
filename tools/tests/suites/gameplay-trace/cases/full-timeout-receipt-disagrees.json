@@ -1,0 +1,11 @@
+{
+  "id": "full-timeout-receipt-disagrees",
+  "source": "tools/tests/suites/gameplay-trace/cases/full-timeout-receipt-disagrees.ps1",
+  "reader": "expiry",
+  "interrupted": false,
+  "change": [
+    "receiptTick",
+    4
+  ],
+  "expect": "authoritative B:2 timeout"
+}

@@ -15,7 +15,7 @@ function Select-LiveEarlyMovementPlan($Plan, $Scenario, [string] $Testing) {
         ((@($steps | Where-Object Action -CEQ 'Start')).Role -join '|') -cne 'Host|A|B') {
         throw 'Early movement plan has an unexpected prefix inventory'
     }
-    foreach ($id in 'a-baseline','a-exit','b-first-join') {
+    foreach ($id in 'a-baseline','a-entry','a-held-inside','a-exit','b-first-join') {
         $sample = @($Scenario.Samples | Where-Object Id -CEQ $id)
         if ($sample.Count -ne 1) { throw 'Early movement plan lacks one expected checkpoint' }
         $expected[$id] = @{ Xmm=$sample[0].Xmm; Hits=$sample[0].Hits }
@@ -78,15 +78,23 @@ function Read-LiveEarlyClientSample($Context, [string] $Signal, $Expected, [swit
 
 function Confirm-LiveEarlyMovement($Context, $Plan) {
     $before = Read-LiveEarlyClientSample $Context 'a-baseline' $Plan.Expected['a-baseline']
+    $entry = Read-LiveEarlyClientSample $Context 'a-entry' $Plan.Expected['a-entry']
+    $held = Read-LiveEarlyClientSample $Context 'a-held-inside' $Plan.Expected['a-held-inside']
     $moved = Read-LiveEarlyClientSample $Context 'a-exit' $Plan.Expected['a-exit']
     $joined = Read-LiveEarlyClientSample $Context 'b-first-join' $Plan.Expected['b-first-join']
-    if ($before.tick -ge $moved.tick -or $joined.tick -lt $moved.tick -or
+    if ($before.tick -ge $entry.tick -or $entry.tick -ge $held.tick -or $held.tick -ge $moved.tick -or
+        $entry.tick -ne $Plan.Signals['a-entry'].Tick -or $held.tick -ne $Plan.Signals['a-held-inside'].Tick -or
+        $entry.process -ne $before.process -or $held.process -ne $before.process -or
+        $entry.bodyId -cne $before.bodyId -or $held.bodyId -cne $before.bodyId -or
+        $before.owner -or $moved.owner -cne [string]$Context.earlyAuthority.playerA -or
+        $entry.owner -cne $moved.owner -or $held.owner -cne $moved.owner -or
+        $joined.tick -lt $moved.tick -or
         $before.process -ne $moved.process -or $moved.process -eq $joined.process -or
         $before.bodyId -cne $moved.bodyId -or $moved.bodyId -cne $joined.bodyId -or
         $before.positionMm[0] -eq $moved.positionMm[0] -or $moved.revision -le $before.revision -or
         !$moved.owner -or $joined.owner -cne $moved.owner) { throw 'Early movement and baseline do not describe one controlled body' }
 
-    foreach ($sample in $before,$moved,$joined) {
+    foreach ($sample in $before,$entry,$held,$moved,$joined) {
         $commit = $Context.earlyAuthority.commits[[string]$sample.tick]
         $snapshot = $commit.snapshot
         if (!$snapshot -or [string]$snapshot.bodyId -cne $sample.bodyId -or
@@ -99,7 +107,8 @@ function Confirm-LiveEarlyMovement($Context, $Plan) {
     }
     if (!$Context.earlyAuthority.movementCount) { throw 'Early movement lacks an observed request-linked authoritative displacement' }
     @{
-        before=$before; moved=$moved; firstBaseline=$joined; authorityLog=$Context.earlyAuthority.log
+        before=$before; entry=$entry; held=$held; moved=$moved; firstBaseline=$joined
+        authorityLog=$Context.earlyAuthority.log
         observedDisplacements=$Context.earlyAuthority.movementCount
     }
 }

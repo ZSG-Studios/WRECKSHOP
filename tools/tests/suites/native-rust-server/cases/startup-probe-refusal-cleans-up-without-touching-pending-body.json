@@ -1,0 +1,5 @@
+{
+  "id": "startup-probe-refusal-cleans-up-without-touching-pending-body",
+  "filter": "server::simulation::solve_probe::tests::startup_probe_refusal_cleans_up_without_touching_pending_body",
+  "source": "game/server/simulation/cases/solve_probe/startup_probe_refusal_cleans_up_without_touching_pending_body.rs"
+}

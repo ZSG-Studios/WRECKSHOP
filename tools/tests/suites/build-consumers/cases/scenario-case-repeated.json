@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "scenario-case-repeated",
+  "changes": [
+    [
+      "repeat",
+      0
+    ]
+  ],
+  "expect": [
+    "scenarios",
+    "case:R4-IDENTITY-01"
+  ]
+}

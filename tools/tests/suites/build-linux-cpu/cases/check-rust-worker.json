@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "id": "check-rust-worker",
+  "source": "addons/rust/movement/shared/src/bridge.rs",
+  "profile": "direct",
+  "seconds": 600
+}

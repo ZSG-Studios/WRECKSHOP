@@ -1,0 +1,10 @@
+{
+  "id": "wrapped-anchor",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "wrapped-anchor",
+  "label": "PASS wrapped native hold anchor",
+  "refusal": "unsigned integer for anchorNs",
+  "fixture": "window",
+  "intervalNs": 16666667,
+  "tick": 59
+}

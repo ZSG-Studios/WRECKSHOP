@@ -1,0 +1,7 @@
+{
+  "id": "wrong-leg-file-substitution",
+  "kind": "descriptor",
+  "leg": "zero",
+  "change": "swap-launcher",
+  "refuse": "terminal receipt differs"
+}

@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "engine-names-no-commit",
+  "family": "cargo",
+  "folders": [
+    "engine/wasmtime/crates/cache",
+    "engine/wasmtime/cranelift/codegen"
+  ],
+  "trees": [
+    "main",
+    "main/.data/tmp/tree",
+    "clone"
+  ]
+}

@@ -1,0 +1,572 @@
+{
+  "Subjects": [
+    {
+      "Id": "workspace/build",
+      "State": "current"
+    },
+    {
+      "Id": "workspace/test",
+      "State": "current"
+    },
+    {
+      "Id": "workspace/test-server/timing",
+      "State": "current"
+    },
+    {
+      "Id": "workspace/test-server/presentation",
+      "State": "current"
+    },
+    {
+      "Id": "workspace/test-server/focused",
+      "State": "current"
+    },
+    {
+      "Id": "workspace/test-server/protocol-diagnostics",
+      "State": "current"
+    },
+    {
+      "Id": "workspace/test-server/control-files",
+      "State": "current"
+    },
+    {
+      "Id": "workspace/test-server/lifecycle",
+      "State": "current"
+    },
+    {
+      "Id": "workspace/test-server/restoration-job",
+      "State": "current"
+    },
+    {
+      "Id": "workspace/test-server/restoration-stop",
+      "State": "current"
+    },
+    {
+      "Id": "workspace/test-server/restoration-adapter",
+      "State": "current"
+    },
+    {
+      "Id": "workspace/test-server/adapter-timing",
+      "State": "current"
+    },
+    {
+      "Id": "workspace/test-server/peer-timing",
+      "State": "current"
+    },
+    {
+      "Id": "workspace/test-server/native-timing",
+      "State": "current"
+    },
+    {
+      "Id": "workspace/test-server/applied-input",
+      "State": "current"
+    },
+    {
+      "Id": "workspace/addons",
+      "State": "current"
+    },
+    {
+      "Id": "game/runtime/addon-worker/build",
+      "State": "current"
+    },
+    {
+      "Id": "website/build",
+      "State": "current"
+    },
+    {
+      "Id": "workspace/discovery",
+      "State": "current",
+      "Check": "N0-REG"
+    },
+    {
+      "Id": "workspace/target",
+      "State": "current"
+    },
+    {
+      "Id": "workspace/baseline",
+      "State": "pending",
+      "Check": "N0"
+    },
+    {
+      "Id": "workspace/consumers",
+      "State": "current",
+      "Check": "R0"
+    },
+    {
+      "Id": "workspace/consumers-built",
+      "State": "current",
+      "Check": "R0"
+    },
+    {
+      "Id": "game/platform/world",
+      "State": "current",
+      "Check": "0A"
+    },
+    {
+      "Id": "experiences/blank/startup",
+      "State": "current",
+      "Check": "CORE-00"
+    },
+    {
+      "Id": "game/runtime/addon-worker/abi",
+      "State": "current",
+      "Check": "0B-REF"
+    },
+    {
+      "Id": "game/platform/client",
+      "State": "pending"
+    },
+    {
+      "Id": "game/platform/server",
+      "State": "pending"
+    },
+    {
+      "Id": "experiences/movement/multiplayer",
+      "State": "current",
+      "Check": "LIVE-01"
+    },
+    {
+      "Id": "multiplayer/test-live-simulator",
+      "State": "current",
+      "Check": "LIVE-01"
+    }
+  ],
+  "Packages": [
+    {
+      "Id": "movement-rust",
+      "Language": "rust",
+      "Path": "addons/rust/movement",
+      "Version": "0.1.0",
+      "Shared": "shared/src",
+      "Suite": "movement-abi-v2",
+      "State": "current",
+      "ServerRequests": [
+        "movement",
+        "read_x",
+        "contact"
+      ],
+      "Sources": [
+        "addon.rs",
+        "bridge.rs"
+      ]
+    },
+    {
+      "Id": "movement-c",
+      "Language": "c",
+      "Path": "addons/c/movement",
+      "Version": "0.1.0",
+      "Shared": "shared/src",
+      "Suite": "movement-abi-v2",
+      "State": "current",
+      "Sources": [
+        "addon.c",
+        "bridge.c"
+      ]
+    },
+    {
+      "Id": "movement-cpp",
+      "Language": "cpp",
+      "Path": "addons/cpp/movement",
+      "Version": "0.1.0",
+      "Shared": "shared/src",
+      "Suite": "movement-abi-v2",
+      "State": "current",
+      "Sources": [
+        "addon.cpp",
+        "bridge.cpp"
+      ]
+    },
+    {
+      "Id": "movement-zig",
+      "Language": "zig",
+      "Path": "addons/zig/movement",
+      "Version": "0.1.0",
+      "Shared": "shared/src",
+      "Suite": "movement-abi-v2",
+      "State": "current",
+      "Sources": [
+        "addon.zig",
+        "bridge.zig"
+      ]
+    },
+    {
+      "Id": "movement-odin",
+      "Language": "odin",
+      "Path": "addons/odin/movement",
+      "Version": "0.1.0",
+      "Shared": "shared/src",
+      "Suite": "movement-abi-v2",
+      "State": "current",
+      "Sources": [
+        "addon.odin"
+      ]
+    },
+    {
+      "Id": "movement-c3",
+      "Language": "c3",
+      "Path": "addons/c3/movement",
+      "Version": "0.1.0",
+      "Shared": "shared/src",
+      "Suite": "movement-abi-v2",
+      "State": "current",
+      "Sources": [
+        "addon.c3"
+      ]
+    },
+    {
+      "Id": "movement-assemblyscript",
+      "Language": "assemblyscript",
+      "Path": "addons/assemblyscript/movement",
+      "Version": "0.1.0",
+      "Shared": "shared/src",
+      "Suite": "movement-abi-v2",
+      "State": "current",
+      "Sources": [
+        "addon.ts"
+      ]
+    },
+    {
+      "Id": "movement-csharp",
+      "Language": "csharp",
+      "Path": "addons/csharp/movement",
+      "Version": "0.1.0",
+      "Shared": "shared/src",
+      "Suite": "movement-abi-v2",
+      "State": "current",
+      "Sources": [
+        "Wreck.Addon.csproj",
+        "addon.cs",
+        "FeatureChecks.cs",
+        "Gameplay/Wreck.Gameplay.csproj",
+        "Gameplay/MovementRule.cs"
+      ],
+      "Assemblies": [
+        "Wreck.Addon.dll",
+        "Wreck.Gameplay.dll",
+        "Wreck.Managed.Sdk.dll"
+      ]
+    },
+    {
+      "Id": "movement-luau",
+      "Language": "luau",
+      "Path": "addons/luau/movement",
+      "Version": "0.1.0",
+      "Shared": "shared/src",
+      "Suite": "movement-abi-v2",
+      "State": "current",
+      "Sources": [
+        "addon.luau"
+      ]
+    }
+  ],
+  "Experiences": [
+    {
+      "Id": "movement",
+      "Path": "experiences/movement",
+      "Version": "0.1.0",
+      "GameMode": "movement",
+      "State": "current",
+      "SuitePending": "LIVE-01",
+      "Documentation": "README.md",
+      "Addons": [
+        "movement-rust"
+      ],
+      "Client": [
+        "movement-rust"
+      ],
+      "Server": [
+        "movement-rust"
+      ]
+    },
+    {
+      "Id": "blank",
+      "Path": "experiences/blank",
+      "Version": "0.1.0",
+      "GameMode": "none",
+      "State": "current",
+      "Check": "CORE-00",
+      "Suite": "startup",
+      "Addons": [],
+      "Client": [],
+      "Server": []
+    }
+  ],
+  "Catalog": [
+    "movement",
+    "movement-assemblyscript",
+    "movement-c",
+    "movement-c3",
+    "movement-cpp",
+    "movement-csharp",
+    "movement-luau",
+    "movement-odin",
+    "movement-rust",
+    "movement-zig"
+  ],
+  "Languages": [
+    "rust",
+    "c",
+    "cpp",
+    "zig",
+    "odin",
+    "c3",
+    "assemblyscript",
+    "csharp",
+    "luau"
+  ],
+  "Targets": [
+    {
+      "Id": "rust",
+      "Name": "Rust",
+      "Profile": "direct",
+      "Tool": "rustc"
+    },
+    {
+      "Id": "c",
+      "Name": "C",
+      "Profile": "direct",
+      "Tool": "WASI Clang"
+    },
+    {
+      "Id": "cpp",
+      "Name": "C++",
+      "Profile": "direct",
+      "Tool": "WASI Clang++"
+    },
+    {
+      "Id": "zig",
+      "Name": "Zig",
+      "Profile": "direct",
+      "Tool": "Zig"
+    },
+    {
+      "Id": "odin",
+      "Name": "Odin",
+      "Profile": "direct",
+      "Tool": "Odin"
+    },
+    {
+      "Id": "c3",
+      "Name": "C3",
+      "Profile": "direct",
+      "Tool": "c3c"
+    },
+    {
+      "Id": "assemblyscript",
+      "Name": "AssemblyScript",
+      "Profile": "direct",
+      "Tool": "asc"
+    },
+    {
+      "Id": "csharp",
+      "Name": "C#",
+      "Alias": "cs",
+      "Profile": "dotnet",
+      "Tool": ".NET 11",
+      "File": "addon.wrkd"
+    },
+    {
+      "Id": "luau",
+      "Name": "Luau",
+      "Profile": "luau",
+      "Tool": "luau-compile",
+      "File": "addon.luac"
+    }
+  ],
+  "Suites": [
+    {
+      "Id": "movement-abi-v2",
+      "State": "current",
+      "Runner": "worker",
+      "Abi": 2,
+      "Cases": [
+        "shared-worker-fixture"
+      ]
+    },
+    {
+      "Id": "consumers",
+      "State": "current",
+      "Runner": "script",
+      "Cases": [
+        "positive-control",
+        "register-row-removed",
+        "register-row-removed-both",
+        "register-row-duplicated",
+        "register-disposition-empty",
+        "register-anchor-broken",
+        "consumer-new-file",
+        "consumer-file-deleted",
+        "consumer-row-removed",
+        "consumer-note-empty",
+        "fixture-unowned-file",
+        "adapter-new-file",
+        "adapter-decision-empty",
+        "adapter-api-empty",
+        "adapter-removed-early",
+        "adapter-old-kept",
+        "scenario-unmapped",
+        "scenario-case-missing",
+        "scenario-case-repeated",
+        "scenario-case-incomplete",
+        "scenario-texts-replaced",
+        "scenario-texts-swapped",
+        "scenario-stages-changed",
+        "scenario-group-changed",
+        "scenario-number-changed",
+        "export-added",
+        "export-renamed",
+        "built-export-extra",
+        "built-bytes-differ",
+        "anchor-removed",
+        "result-current",
+        "open-work",
+        "archive-exposed",
+        "product-dropped",
+        "refusal-reason",
+        "bad-modules",
+        "fault-01-bundle-tag",
+        "fault-02-managed-names",
+        "fault-03-abi-constant",
+        "fault-04-script-export",
+        "fault-05-worker-flag",
+        "fault-06-generic-consumer",
+        "fault-07-reader-in-addons",
+        "fault-08-register-source",
+        "fault-09-register-disposition",
+        "fault-10-rewrite-kept",
+        "fault-11-done-with-readme",
+        "fault-12-rewrite-owner",
+        "fault-13-heavy-passed",
+        "fault-14-shim-to-rewrite",
+        "fault-15-bridge-method",
+        "fault-16-wasi-import",
+        "fault-17-register-link",
+        "fault-18-unprefixed-export",
+        "fault-19-retired-export",
+        "fault-20-no-memory",
+        "build-path-planted",
+        "commented-anchor",
+        "scope-narrowed",
+        "bad-message-weakened",
+        "failed-receipt",
+        "hung-program",
+        "retired-name",
+        "real-folder-planted",
+        "real-folder-msys",
+        "commented-powershell",
+        "result-name",
+        "retired-consumer-back",
+        "retired-consumer-named",
+        "retired-language-target",
+        "revision-setting-commented"
+      ]
+    },
+    {
+      "Id": "consumers-built",
+      "State": "current",
+      "Runner": "script",
+      "Cases": [
+        "artifacts-current",
+        "exports-built",
+        "no-build-paths",
+        "startup-catalog",
+        "startup-worker",
+        "adapter-bytes",
+        "validator-refuses"
+      ]
+    },
+    {
+      "Id": "worker-abi",
+      "State": "current",
+      "Check": "0B-REF",
+      "Runner": "worker",
+      "Cases": [
+        "V1",
+        "V2",
+        "V3",
+        "V4",
+        "V5",
+        "V6",
+        "V7",
+        "V8",
+        "V9",
+        "V10",
+        "V11",
+        "V12",
+        "V13",
+        "V14",
+        "V15",
+        "V16",
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7",
+        "R8",
+        "R9",
+        "R10",
+        "R11",
+        "R12",
+        "R13",
+        "R14",
+        "R15",
+        "R16",
+        "R17",
+        "R18",
+        "R19",
+        "R20",
+        "R21",
+        "R22",
+        "R23",
+        "R24",
+        "R25",
+        "R26",
+        "R27",
+        "R28",
+        "R29",
+        "R30",
+        "R31",
+        "R32",
+        "R33",
+        "R34",
+        "R35",
+        "N1",
+        "N2",
+        "N3",
+        "N4",
+        "N5",
+        "N6",
+        "N7",
+        "N8",
+        "A1",
+        "A2",
+        "A3",
+        "B1",
+        "B2",
+        "B3",
+        "B4",
+        "B5",
+        "B6",
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "D1",
+        "D2",
+        "D3",
+        "D4",
+        "D5",
+        "D6",
+        "D7",
+        "E1",
+        "E2",
+        "E3",
+        "E4",
+        "K1"
+      ]
+    }
+  ]
+}

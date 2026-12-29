@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "consumer-file-deleted",
+  "changes": [
+    [
+      "delete",
+      "tools/pipeline/domains/build/website.lua"
+    ]
+  ],
+  "expect": [
+    "missing:tools/pipeline/domains/build/website.lua"
+  ]
+}

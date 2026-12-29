@@ -1,0 +1,5 @@
+{
+  "id": "independently-authored-motion-keeps-the-route-with-no-observation",
+  "filter": "server::live::trial_application::tests::independently_authored_motion_keeps_the_route_with_no_observation",
+  "source": "game/server/live/cases/trial_application/independently_authored_motion_keeps_the_route_with_no_observation.rs"
+}

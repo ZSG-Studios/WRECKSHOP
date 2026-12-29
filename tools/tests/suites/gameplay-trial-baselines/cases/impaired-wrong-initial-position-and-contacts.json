@@ -1,0 +1,27 @@
+{
+  "id": "impaired-wrong-initial-position-and-contacts",
+  "source": "tools/tests/suites/gameplay-trial-baselines/cases/impaired-wrong-initial-position-and-contacts.ps1",
+  "family": "baselines",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "wrong-initial-position-and-contacts",
+  "expected": "B selected baseline",
+  "edits": [
+    {
+      "field": "B.position",
+      "to": 100
+    },
+    {
+      "field": "B.contacts",
+      "to": 1
+    },
+    {
+      "field": "B.publication.state.positionMm.1",
+      "to": 100
+    },
+    {
+      "field": "B.publication.state.contacts",
+      "to": 1
+    }
+  ]
+}

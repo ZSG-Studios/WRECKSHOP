@@ -1,0 +1,8 @@
+{
+  "id": "rust-shared-abi-v2",
+  "language": "rust",
+  "profile": "direct",
+  "addon": "movement-rust",
+  "source": "addons/rust/movement/tests/validation.toml",
+  "suite": "movement-abi-v2"
+}

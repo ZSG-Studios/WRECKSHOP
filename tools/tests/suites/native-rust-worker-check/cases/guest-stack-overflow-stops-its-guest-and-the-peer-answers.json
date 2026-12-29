@@ -1,0 +1,7 @@
+{
+  "id": "guest-stack-overflow-stops-its-guest-and-the-peer-answers",
+  "filter": "unwind::guest_stack_overflow_stops_its_guest_and_the_peer_answers",
+  "source": "game/runtime/addon-worker/src/unwind.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

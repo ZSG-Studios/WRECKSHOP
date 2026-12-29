@@ -1,0 +1,13 @@
+{
+  "id": "original-shifted-b-baseline-line",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/original-shifted-b-baseline-line.ps1",
+  "mode": "numeric",
+  "refuse": "Original baseline line differs for B",
+  "changes": [
+    {
+      "path": "Clients.B.Rows.1.line",
+      "op": "set",
+      "value": 3
+    }
+  ]
+}

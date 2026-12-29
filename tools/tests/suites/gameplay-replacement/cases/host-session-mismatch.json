@@ -1,0 +1,11 @@
+{
+  "id": "host-session-mismatch",
+  "source": "tools/tests/suites/gameplay-replacement/cases/host-session-mismatch.ps1",
+  "change": [
+    "/host/0/sessionId",
+    78
+  ],
+  "expect": "producer identity mismatch",
+  "events": "unchecked",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/replacement.rs"
+}

@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "fault-19-retired-export",
+  "reject": [
+    "memory",
+    "wreck_buffer",
+    "wreck_exchange",
+    "egp_buffer"
+  ],
+  "profile": "direct",
+  "accept": [
+    "direct",
+    "dotnet"
+  ]
+}

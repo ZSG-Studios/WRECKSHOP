@@ -1,0 +1,11 @@
+{
+  "id": "receipt-changed-terminal-bytes",
+  "source": "tools/tests/suites/gameplay-rejoin/cases/receipt-changed-terminal-bytes.ps1",
+  "mode": "receipt",
+  "change": [
+    "tamper"
+  ],
+  "proof": "concurrent-same-player",
+  "expect": "terminal journal bytes differ from the reviewed digest",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/rejoin.rs"
+}

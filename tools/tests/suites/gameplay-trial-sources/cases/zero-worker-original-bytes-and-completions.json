@@ -1,0 +1,10 @@
+{
+  "id": "zero-worker-original-bytes-and-completions",
+  "source": "tools/tests/suites/gameplay-trial-sources/cases/zero-worker-original-bytes-and-completions.ps1",
+  "family": "sources",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "worker-original-bytes-and-completions",
+  "expected": "pass",
+  "completions": 5
+}

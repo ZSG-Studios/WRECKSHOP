@@ -1,0 +1,11 @@
+{
+  "id": "zero-repeated",
+  "source": "tools/tests/suites/gameplay-trial-joint/cases/zero-repeated.ps1",
+  "family": "joint",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "repeated",
+  "expected": "Repeated selected Host finish",
+  "finalTick": 1057,
+  "copies": 2
+}

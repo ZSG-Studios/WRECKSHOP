@@ -1,0 +1,13 @@
+{
+  "id": "coercion-restored-begin",
+  "source": "tools/tests/suites/gameplay-contact-denial/cases/coercion-restored-begin.ps1",
+  "mode": "witness",
+  "refuse": "External verdicts do not bind distinct begins",
+  "changes": [
+    {
+      "path": "Evidence.RestoredBeginRef",
+      "op": "set",
+      "value": true
+    }
+  ]
+}

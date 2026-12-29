@@ -1,0 +1,13 @@
+{
+  "id": "encounter-caller-missing-a-projection",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/encounter-caller-missing-a-projection.ps1",
+  "phase": "early",
+  "mode": "caller",
+  "refuse": "prefix unavailable",
+  "changes": [
+    {
+      "path": "prefix",
+      "op": "erase"
+    }
+  ]
+}

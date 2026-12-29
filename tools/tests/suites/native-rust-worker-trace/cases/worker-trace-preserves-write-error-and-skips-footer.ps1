@@ -1,0 +1,1 @@
+Select-NativeRustTest 'live::trace::tests::worker_trace_preserves_write_error_and_skips_footer' 'game/runtime/addon-worker/src/live/cases/trace/worker_trace_preserves_write_error_and_skips_footer.rs' 'wreckshop_worker'

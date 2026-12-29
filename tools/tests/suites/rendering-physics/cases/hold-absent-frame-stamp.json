@@ -1,0 +1,12 @@
+{
+  "id": "hold-absent-frame-stamp",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "hold-absent-frame-stamp",
+  "label": "PASS absent frame stamp",
+  "refusal": "unsigned integer for frame",
+  "fixture": "occurrence",
+  "intervalNs": 16666667,
+  "tick": 59,
+  "confirmationInside": true,
+  "extractionInside": true
+}

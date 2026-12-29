@@ -1,0 +1,7 @@
+{
+  "id": "n6-a-refusal-that-changes-one-byte-ends-the-guest",
+  "filter": "check::cases::tests::n6_a_refusal_that_changes_one_byte_ends_the_guest",
+  "source": "game/runtime/addon-worker/src/check/cases.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

@@ -1,0 +1,15 @@
+{
+  "id": "zero-wrong-b-publication-peer",
+  "source": "tools/tests/suites/gameplay-trial-baselines/cases/zero-wrong-b-publication-peer.ps1",
+  "family": "baselines",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "wrong-b-publication-peer",
+  "expected": "B baseline publication count",
+  "edits": [
+    {
+      "field": "B.publication.peer",
+      "to": 91
+    }
+  ]
+}

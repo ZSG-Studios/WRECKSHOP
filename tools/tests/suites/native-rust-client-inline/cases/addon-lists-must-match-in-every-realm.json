@@ -1,0 +1,7 @@
+{
+  "id": "addon-lists-must-match-in-every-realm",
+  "filter": "runtime::addon_host::tests::addon_lists_must_match_in_every_realm",
+  "source": "game/runtime/addon-host/tests.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

@@ -1,0 +1,14 @@
+{
+  "id": "impaired-missing-b-admission-tick",
+  "source": "tools/tests/suites/gameplay-trial-baselines/cases/impaired-missing-b-admission-tick.ps1",
+  "family": "baselines",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "missing-b-admission-tick",
+  "expected": "B admission tick",
+  "edits": [
+    {
+      "field": "B.admission.tick"
+    }
+  ]
+}

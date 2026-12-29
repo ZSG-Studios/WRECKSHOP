@@ -1,0 +1,11 @@
+{
+  "id": "full-timeout-replacement-before-retirement",
+  "source": "tools/tests/suites/gameplay-trace/cases/full-timeout-replacement-before-retirement.ps1",
+  "reader": "expiry",
+  "interrupted": false,
+  "change": [
+    "admitFresh",
+    "early"
+  ],
+  "expect": "authoritative B:2 timeout"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "encounter-caller-foreign-original-host-anchor",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/encounter-caller-foreign-original-host-anchor.ps1",
+  "phase": "early",
+  "mode": "caller",
+  "refuse": "anchor identity differs: HostProcess",
+  "changes": [
+    {
+      "path": "Anchor.HostProcess",
+      "op": "increment"
+    }
+  ]
+}

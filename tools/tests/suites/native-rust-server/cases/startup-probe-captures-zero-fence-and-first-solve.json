@@ -1,0 +1,5 @@
+{
+  "id": "startup-probe-captures-zero-fence-and-first-solve",
+  "filter": "server::live::timing::tests::startup_probe_captures_zero_fence_and_first_solve",
+  "source": "game/server/live/cases/timing/startup_probe_captures_zero_fence_and_first_solve.rs"
+}

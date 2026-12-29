@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "program-imports-high-address",
+  "family": "image",
+  "offsets": [
+    208,
+    304,
+    524
+  ],
+  "value": 2147483648,
+  "expected": [
+    "a.exe:damaged"
+  ]
+}

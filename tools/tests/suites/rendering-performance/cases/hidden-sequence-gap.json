@@ -1,0 +1,11 @@
+{
+  "id": "hidden-sequence-gap",
+  "source": "tools/pipeline/domains/rendering/native/src/performance.rs",
+  "selector": "hiddenGap",
+  "expected": {
+    "authority": "Fail",
+    "client": "Pass",
+    "authorityReason": "Nonconsecutive capture sequence.",
+    "clientReason": "Stage 1 client timing gates met."
+  }
+}

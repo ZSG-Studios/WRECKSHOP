@@ -1,0 +1,6 @@
+{
+  "id": "server-ordinary-and-unstaged-workspaces-cannot-select",
+  "role": "server",
+  "test": "runtime::launch::gameplay_entry::files::tests::ordinary_and_unstaged_workspaces_cannot_select",
+  "source": "game/runtime/launch/gameplay_files.rs"
+}

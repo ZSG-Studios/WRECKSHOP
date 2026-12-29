@@ -1,0 +1,11 @@
+{
+  "id": "below-99-percent",
+  "source": "tools/pipeline/domains/rendering/native/src/performance.rs",
+  "selector": "below99",
+  "expected": {
+    "authority": "Pass",
+    "client": "Fail",
+    "authorityReason": "Stage 1 server timing gates met.",
+    "clientReason": "Presentation cadence, stall or input latency gate failed."
+  }
+}

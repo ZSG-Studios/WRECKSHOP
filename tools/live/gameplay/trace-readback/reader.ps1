@@ -21,24 +21,34 @@ function Get-RP35ScoredClient($Client, [long] $SegmentAnchorTick) {
     $setupSequence = $null
     $setupOutcomeObserved = $false
     $setupTarget = $SegmentAnchorTick-782
+    $priorTick = $null
     for ($i=0; $i -lt $scored.Lines.Count; $i++) {
         $line = $scored.Lines[$i]
+        if ($null -eq $setupSequence -and $line -cmatch '\Aclient_observation local_us=[0-9]+ epoch=([0-9]+) tick=([0-9]+) ') {
+            if ([long]$Matches[1] -ne $Client.Epoch) { throw 'Unexpected setup confirmation epoch' }
+            $priorTick = [long]$Matches[2]
+        }
         if ($line -cmatch '\Aclient_input local_us=[0-9]+ epoch=([0-9]+) sequence=([0-9]+) confirmed_tick=([0-9]+) target_tick=([0-9]+) action=take\z') {
             if ($null -ne $setupSequence -or [long]$Matches[1] -ne $Client.Epoch -or
+                [long]$Matches[2] -ne 1 -or [long]$Matches[3] -ne $priorTick -or
+                [long]$Matches[3] -lt $setupTarget-6 -or
                 [long]$Matches[4] -ne $setupTarget -or [long]$Matches[3] -ge $setupTarget) {
                 throw 'Unexpected setup Take in scored A source'
             }
             $setupSequence = [long]$Matches[2]
             $scored.Lines[$i] = ''
         } elseif ($null -ne $setupSequence -and
-            $line -cmatch '\Aclient_outcome local_us=[0-9]+ epoch=([0-9]+) sequence=([0-9]+) settled_through=[0-9]+ tick=([0-9]+) request_id=[0-9]+ refusal=.*\z' -and
-            [long]$Matches[1] -eq $Client.Epoch -and [long]$Matches[2] -eq $setupSequence -and
-            [long]$Matches[3] -ge $setupTarget -and [long]$Matches[3] -lt $SegmentAnchorTick) {
+            $line -cmatch '\Aclient_outcome local_us=[0-9]+ epoch=([0-9]+) sequence=([0-9]+) settled_through=([0-9]+) tick=([0-9]+) request_id=[0-9]+ refusal=(.*)\z' -and
+            [long]$Matches[1] -eq $Client.Epoch -and [long]$Matches[2] -eq $setupSequence) {
+            if ([long]$Matches[3] -lt $setupSequence -or [long]$Matches[4] -ne $setupTarget -or $Matches[5] -cne 'None') {
+                throw 'Setup Take lacks successful on-target settlement'
+            }
             if ($setupOutcomeObserved) { throw 'Repeated ordinary setup Take outcome' }
             $setupOutcomeObserved = $true
             $scored.Lines[$i] = ''
         }
     }
+    if (!$setupOutcomeObserved) { throw 'Missing setup Take or outcome' }
     $scored
 }
 

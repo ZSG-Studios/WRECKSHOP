@@ -1,0 +1,12 @@
+{
+  "id": "zero-changed-run",
+  "source": "tools/tests/suites/gameplay-trial-retained/cases/zero-changed-run.ps1",
+  "family": "retained",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "changed-run",
+  "expected": "Selected finish differs in Run",
+  "finalTick": 1057,
+  "field": "Run",
+  "change": "increment"
+}

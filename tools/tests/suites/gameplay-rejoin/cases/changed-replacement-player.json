@@ -1,0 +1,12 @@
+{
+  "id": "changed-replacement-player",
+  "source": "tools/tests/suites/gameplay-rejoin/cases/changed-replacement-player.ps1",
+  "mode": "evidence",
+  "change": [
+    "player",
+    41
+  ],
+  "proof": "concurrent-same-player",
+  "expect": "Original holding state or replacement generation differs",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/rejoin.rs"
+}

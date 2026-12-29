@@ -1,0 +1,15 @@
+{
+  "id": "retry-regressing-clock",
+  "source": "tools/pipeline/domains/rendering/native/src/display.rs",
+  "selector": "retry-regressing-clock",
+  "label": "PASS authority tick regressed between reads",
+  "ticks": [
+    4755,
+    4757,
+    4756,
+    4758
+  ],
+  "watchdog": 10,
+  "waits": 1,
+  "refusal": "unavailable before the original wake"
+}

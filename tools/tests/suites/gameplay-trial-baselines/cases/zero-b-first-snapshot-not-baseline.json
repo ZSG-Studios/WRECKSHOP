@@ -1,0 +1,15 @@
+{
+  "id": "zero-b-first-snapshot-not-baseline",
+  "source": "tools/tests/suites/gameplay-trial-baselines/cases/zero-b-first-snapshot-not-baseline.ps1",
+  "family": "baselines",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "b-first-snapshot-not-baseline",
+  "expected": "Missing first client baseline",
+  "edits": [
+    {
+      "field": "B.baseline",
+      "to": "false"
+    }
+  ]
+}

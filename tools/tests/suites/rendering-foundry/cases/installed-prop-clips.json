@@ -1,0 +1,6 @@
+{
+  "id": "installed-prop-clips",
+  "source": "tools/foundry/blender/tests/installed_cases/prop_clips.py",
+  "selector": "installed-prop-clips",
+  "phase": "installed"
+}

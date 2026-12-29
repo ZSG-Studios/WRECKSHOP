@@ -1,0 +1,11 @@
+{
+  "id": "duplicate-frame",
+  "source": "tools/pipeline/domains/rendering/native/src/performance.rs",
+  "selector": "duplicateFrame",
+  "expected": {
+    "authority": "Pass",
+    "client": "Fail",
+    "authorityReason": "Stage 1 server timing gates met.",
+    "clientReason": "Duplicate or nonconsecutive frame identity."
+  }
+}

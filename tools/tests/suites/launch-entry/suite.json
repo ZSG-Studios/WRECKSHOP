@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "name": "launch-entry",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "xmake-native-status",
+      "file": "cases/xmake-native-status.json"
+    },
+    {
+      "id": "expired-role-start",
+      "file": "cases/expired-role-start.json"
+    },
+    {
+      "id": "role-exit-and-log-failure",
+      "file": "cases/role-exit-and-log-failure.json"
+    },
+    {
+      "id": "clean-and-crash-stop-refusals",
+      "file": "cases/clean-and-crash-stop-refusals.json"
+    },
+    {
+      "id": "launch-failure-category",
+      "file": "cases/launch-failure-category.json"
+    },
+    {
+      "id": "h11-client-input-recheck",
+      "file": "cases/h11-client-input-recheck.json"
+    }
+  ]
+}

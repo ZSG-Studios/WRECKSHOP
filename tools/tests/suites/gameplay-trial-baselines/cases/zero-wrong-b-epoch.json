@@ -1,0 +1,15 @@
+{
+  "id": "zero-wrong-b-epoch",
+  "source": "tools/tests/suites/gameplay-trial-baselines/cases/zero-wrong-b-epoch.ps1",
+  "family": "baselines",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "wrong-b-epoch",
+  "expected": "B phase epoch",
+  "edits": [
+    {
+      "field": "B.phase.epoch",
+      "to": 4
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "unit-identity-and-empty",
+  "source": "tools/tests/suites/gameplay-simulator/cases/unit-identity-and-empty.ps1",
+  "domain": "simulator",
+  "operation": "native-unit",
+  "selector": "cases::identity_and_empty",
+  "expected": {
+    "passed": 1,
+    "filtered": 3
+  },
+  "native_source": "tools/tests/multiplayer/simulator/cases/identity_and_empty.rs"
+}

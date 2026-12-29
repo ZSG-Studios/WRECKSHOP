@@ -1,0 +1,5 @@
+{
+  "id": "rejects-origin-without-a-committed-tick",
+  "filter": "server::live::timing::tests::rejects_origin_without_a_committed_tick",
+  "source": "game/server/live/cases/timing/rejects_origin_without_a_committed_tick.rs"
+}

@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "scenario-texts-replaced",
+  "changes": [
+    [
+      "all",
+      [
+        "Setup",
+        "Action",
+        "Expect",
+        "MustFail",
+        "Owner"
+      ],
+      "x"
+    ]
+  ],
+  "expect": [
+    "scenarios"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "id": "wrong-clean-epoch",
+  "source": "tools/tests/suites/gameplay-observations/cases/wrong-clean-epoch.ps1",
+  "domain": "observations",
+  "fixture": "observations.json",
+  "mutation": {
+    "action": "set",
+    "path": [
+      "clients",
+      3,
+      "rows",
+      1,
+      "epoch"
+    ],
+    "value": 1
+  },
+  "refusal": "Unexpected or duplicate recipient sample"
+}

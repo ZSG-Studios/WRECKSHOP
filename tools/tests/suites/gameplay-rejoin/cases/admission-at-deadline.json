@@ -1,0 +1,12 @@
+{
+  "id": "admission-at-deadline",
+  "source": "tools/tests/suites/gameplay-rejoin/cases/admission-at-deadline.ps1",
+  "mode": "evidence",
+  "change": [
+    "deadline",
+    "admission"
+  ],
+  "proof": "crash-rejoin-inside-timeout",
+  "expect": "Missing replacement retirement before timeout",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/rejoin.rs"
+}

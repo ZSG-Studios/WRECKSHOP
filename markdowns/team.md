@@ -43,14 +43,12 @@ verification differ.
 | Testing & Validation | Fixtures, independent checks, regression evidence |
 | Daybreak | Permitted safety and security work across all roles |
 
-Voice is a planning chat. When the user starts a voice discussion, pick up
-questions saved for voice mode and summarize the answers in that chat.
-Keep undecided items open. MAIN records answers in the
-[decisions](plan/decisions.md) and updates the plan.
-Exclude Voice from dispatch, worker checks and refill.
-
-Route outstanding project questions through Voice. Resolve them from recorded
-decisions first. Voice asks the user only about what remains, one at a time.
+Voice handles planning outside dispatch, worker checks and refill. Check
+[recorded decisions](plan/decisions.md) and later user directions before
+reopening any saved question, including in `Execution/voice-questions.md`.
+Keep unresolved choices in the originating handoff. In a user-requested
+discussion, Voice takes remaining questions one at a time and summarizes
+the answers. MAIN records confirmed decisions and updates the plan.
 
 Daybreak takes precedence for sensitive work only. MAIN resolves overlaps before
 work begins, including shared manifests, lockfiles and host registration.
@@ -132,7 +130,7 @@ live identities. Preserve existing records and reconcile them before resuming.
 | Execution/Main-health.md | MAIN | UTC check, own goal, Warden state and last check |
 | Warden.md | Warden | UTC pass, elapsed interval, coverage, exceptions, workflow reservations and release, mutual health |
 | Execution/Warden-ledger.md | Warden | Task, observed turn, delivery, pickup or restriction |
-| Execution/<task-id>.md | Assigned worker | Changes, evidence paths, result and gaps |
+| Assigned path under `Execution/`, e.g. `Execution/S1/S1-<id>.md` | Assigned worker | Changes, evidence paths, result and gaps |
 
 ## Assign and verify
 
@@ -206,7 +204,7 @@ blocks only the dependent action.
 Before the producer finishes, MAIN links the job record, owner handoff
 and expected result for this attempt. MAIN alone compares
 the records with the last observation using
-[`Get-HandoffPin`](../tools/workflow/queue-handoff.ps1) on their text.
+[`api.pin`](../tools/pipeline/domains/scheduling/queue_handoff.lua) on their full text.
 Read the current records on first use or resume. A changed record triggers
 immediate review even if the queue is unchanged. Never filter a handoff
 by a keyword, heading or sentence pattern. A change alone grants no
@@ -234,7 +232,7 @@ another attempt, a changed issue ID, compaction or a new session.
    Resolve actual dependencies. A released writer, free device or approval
    does not clear a project hold. Prepare changes without occupying resources.
 3. MAIN reconciles producer changes in its existing loop. The passive
-   [handoff helper](../tools/workflow/queue-handoff.ps1) compares both
+   [handoff helper](../tools/pipeline/domains/scheduling/) compares both
    queue sections and prerequisite evidence. It cannot assign, approve,
    launch or release work. Record changes once.
 
@@ -368,16 +366,19 @@ cadence. Reviewers never poll the operator, one another or a future file.
 
 - MAIN acts on completion and failure immediately. The **once per live
   minute** reconciliation catches missing events. MAIN alone checks core
-  product turns against assignments. Use bounded completion waits for
-  active dependencies inside the existing loop. Do not sleep through
-  a ready handoff or start a second roster scan.
+  product turns against assignments. On each event, reconcile the affected
+  handoff, apply [parallel assignment](#parallel-assignment) and record the
+  [completion notice](#completion-notices) when the turn finishes. Use bounded
+  completion waits only for active dependencies after ready work is routed.
+  Do not sleep through a ready handoff or start a second roster scan.
   MAIN reads routine worker results from their records. Do not copy worker
   messages, logs or reports to Warden.
-- **Every 150 seconds** Warden checks MAIN's progress and latest queue
-  exceptions. Skip roster scans. Inspect a worker only for a specific
-  bottleneck, missed pickup, stall or assigned handoff, and only as far as needed
-  to resolve it. Record actual UTC times, elapsed intervals and gaps.
-  Check once after a delay. Never invent missed passes.
+- **Every 150 seconds** Warden applies the [workflow audit](#workflow-audit)
+  to changes since the last actual pass. Skip roster scans. Inspect a worker
+  only for a specific bottleneck, missed pickup, stall or assigned handoff.
+  Record actual UTC times, intervals and gaps. Check once after a delay.
+  A bounded issue update or a chat status cannot count as a full audit,
+  restart a paused goal or fill a missing interval.
 - During authorized refill, prepare useful follow-ups before completion.
   As soon as an owner finishes, route the next independent task or record the
   specific constraint. Separate working, fixing, waiting for pickup, ready,
@@ -425,13 +426,14 @@ in force. Recheck current facts at launch and release each resource promptly.
 
 ### Issue recovery
 
-On startup, context recovery or a handoff, identify the current role in
-the [directory](team-codex.md#role-directory). Check the latest user scope,
-stage boundary, pauses and limits. Read the [open list](issues.md), current
-queue section, reservations and the relevant owner's latest result.
-Match each assigned issue to the actual turn, running job, file changes
-and evidence before continuing. A missing chat summary, stale timestamp
-or application exit does not establish whether a task finished.
+On startup, compaction or handoff, apply [parallel assignment](#parallel-assignment)
+and check the latest user scope, stage,
+pauses and limits. Confirm the role in the applicable [session guide](#set-up-a-session).
+Check the queue header and [open list](issues.md). Reconcile active workflow
+reservations and assignments with the exact handoff named for each affected
+task. A displayed summary can lag both sections. Use the controlling decision,
+actual turn, running jobs, changed inputs and original evidence. Preserve
+holds on conflict. Neither a stale timestamp nor an app exit proves completion.
 
 Use the same chats. If local records are missing, reconstruct the minimum
 needed state from the open list, verified project chats, source and receipts.
@@ -462,6 +464,12 @@ Report a failure immediately to stop further starts without initiating
 another review cycle per command. On the next batch review only changes
 and affected dependencies. Use the existing loop for exceptions only.
 
+MAIN names the released [suites and cases](testing.md) and their inputs.
+The master and suite scripts coordinate test execution. A chat can own
+a repair or review but cannot stand in for either script. A batch selection
+never grants permission for a later start. Keep rejected, unstarted and
+incomplete cases visible in the combined result.
+
 1. **Clear the repair backlog.** Reconcile all open findings and incoming
    failures with the current queue and owner records. Unknown status, missing
    owners, blocked fixes, failed prerequisites, proposals, outstanding edits
@@ -475,12 +483,11 @@ and affected dependencies. Use the existing loop for exceptions only.
    and genuine evidence-only obligations with no remaining correction
    can enter verification. Keep these issues open until proved. A known
    failure cannot be relabeled as missing proof to get past the hold.
-3. **Start only at zero.** For ordinary verification MAIN records zero remaining repairs and the
-   eligible batch. Immediately before each invocation, the operator checks
-   that record, current inputs, latest findings and user holds. Missing,
-   stale or conflicting evidence means no start. Combine compatible cases,
+3. **Start only at zero.** For ordinary verification MAIN records zero
+   remaining repairs and the eligible batch. Combine compatible cases,
    reuse identical inputs and run independent suites together. Preserve
    dependencies, distinct verdicts and all required acceptance checks.
+   Apply the [invocation check](#invocation-check) to every separate start.
    If the only unresolved failures require fresh observations, apply
    [diagnostic admission](#diagnostic-admission) instead of ordinary verification.
 4. **Feed failures back.** A predeclared negative control passes only when
@@ -493,6 +500,22 @@ and affected dependencies. Use the existing loop for exceptions only.
    to the backlog. Reconcile the entire batch before another release.
    No isolated retry. Warden audits release and start times in its existing
    pass, recording any premature start separately.
+
+### Invocation check
+
+For ordinary and diagnostic releases, finish setup first. Verify the inputs,
+permissions, resource ownership and absence of duplicate starts. Immediately
+before each command, even in the same shell, check the queue header,
+active reservations, assignments, user holds and new findings. Reconcile
+relevant peer handoffs and original terminal receipts. A failed peer stops
+new starts even if an older release remains visible. Confirmed independent
+work in progress can continue. Unknown peer eligibility blocks the start.
+
+Re-read MAIN's full decision for this batch and command, including superseding
+directions. Require a current unambiguous release, unchanged inputs, no hold
+and no new failure. Otherwise record the reason and zero starts. Record the
+start and invoke the prepared command together. Repeat the check after any
+interruption or extra setup. This cannot guarantee an atomic start.
 
 ### Diagnostic admission
 
@@ -516,6 +539,11 @@ one-off diagnostic exception. Keep one register and one combined review.
    and stop conditions. Group compatible captures. No broad suites, stage
    advancement or automatic retries. All existing scope, approvals, user
    stops and immediate prestart checks apply. A previous release is never reused.
+   For a registered `test-case`, `test-suite` or `test-batch` capture include
+   `--diagnostic` before the command. Confirm the master's diagnostic
+   designation in the retained record. A flag cannot authorize a start.
+   Other routes, including live commands, require their own approved
+   capture procedure. Keep every such outcome outside acceptance.
 4. **Consume once.** Close the diagnostic release on completion or first
    failure. Cancel unstarted work on any new failure or invalidated input.
    Review captured records together, route every actionable finding and
@@ -525,33 +553,149 @@ one-off diagnostic exception. Keep one register and one combined review.
 
 ### Parallel assignment
 
-At the start of each existing authorized MAIN turn and before waiting,
-read changed queue sections, roster, owner claims and producer releases.
-Include roster text, stable owner facts (role, thread, availability, current
-claim) and release facts (predecessor, released paths, evidence identity)
-in `Get-HandoffView`. On first pickup or `Reconcile`, reconcile the full
-schedule. On `Rebalance`, rematch affected bundles before waiting. If facts
-are missing, resolve the affected rows from source. Never infer availability
-from silence. Ignore cosmetic updates and unchanged facts. No extra timer.
+Every WRECKSHOP owner, including specialist leads, applies this rule at
+startup, resume, compaction, each incoming or outgoing message, pickup,
+handoff, completion and changed dependency. Use the existing assignment
+record. Check only changes since the preceding decision. A status question
+does not start new work.
 
-On authorized pickup, then on changed availability, evidence or release,
-MAIN rebalances unclaimed work in the existing queue. Preserve claims.
+MAIN and the regular project owners operate this workflow without the
+temporary pipeline repair chats. At retirement use the [source family
+map](testing.md#first-party-ownership-map) to identify a regular recipient.
+Preserve existing issue IDs, original failure times, changes, review status,
+evidence, reservations and next trigger in the owning handoff. If regular
+work is paused, leave pickup pending there. On authorized recovery MAIN
+reconciles actual releases before reassigning writes and records the
+receiving owner in the same schedule. Warden reconciles the same issues.
+Exclude retired chats from routing and capacity. A handoff cannot establish
+pickup or release work.
+
+Apply this decision to every assignment, including small tasks that can
+run alongside other work. Target 99.99% parallel scheduling coverage.
+Use the existing schedule to count distinct original assignments scheduled
+in parallel against all assignments in the batch. Count a parent once
+regardless of retries, messages, slices or helpers. Keep serial exceptions,
+blocked and unassessed work visible in the denominator. Report raw counts
+and unknowns when incomplete. Track confirmed concurrent pickup separately.
+Never split a trivial task into make-work or assume execution from a plan.
+
+Use parallel subagents for substantial tasks where permitted.
+For work spanning multiple components, scenarios
+or independently reviewable changes, identify separate deliverables before
+coding. Start qualified subagents on ready independent pieces together
+while the parent works its own piece. After matching, split remaining
+work within each parent's reservation even when `Plan.ByHelper` is empty.
+Count active and promised capacity once across all parents. Keep one
+writer per path, preserve reservations and keep sensitive decisions with
+Daybreak Lead. Do not recursively duplicate an assignment.
+
+Carry the scope, allowed delegation, writer paths, dependencies, pickup
+evidence and next release trigger in the existing handoff. Record the
+specific reason and recheck trigger for each serial exception. Reconsider
+it on that event. Return unsplit separable work to its parent for immediate
+decomposition while unrelated assignments proceed. Confirm pickup from
+actual worker activity. Integrate
+and return one result per parent. Reuse current decisions without extra
+polling, broadcasts or repeated dispatch. Respect any task-specific consent
+requirements, user stops and capacity limits. This rule never grants
+cross-chat messaging, test execution or permission to restart paused work.
+
+In an authorized turn MAIN reconciles the full schedule once on pickup,
+recovery or `Reconcile`. Then check changes in both active queue sections,
+the roster, claims and linked jobs. Reconsider changed work, completion,
+failed pickup, release and spare capacity immediately and before waiting,
+even when queue text is unchanged. Ignore cosmetic churn. Resolve unknown
+facts from source. Never infer availability from silence.
+
+Rematch only affected unclaimed work. Preserve claims.
 Split by actual prerequisites and write conflicts. Keep a shared file with
 one writer and separate independent preparation. A common issue, lead,
 reviewer or test hold alone never serializes permitted source repairs.
 Use the [Daybreak split](team-codex.md#daybreak-work-distribution).
 
-For ready, mutually independent bundles use
-[`Get-ParallelWorkPlan`](../tools/workflow/queue-handoff.ps1) with reviewed
-`Work` rows (unique `Id`, ordered `EligibleOwners`) and the confirmed free
-`AvailableOwners`. Exclude reserved resources and blocked steps first.
-Match scarce skills first and move tentative choices to alternatives to
-fill the most independent assignments. Apply the same rule manually until
-the helper is verified. Record each unmatched bundle with its actual
-predecessor and release event or missing qualification. An idle eligible
-owner alongside unassigned independent work is a scheduling defect.
+After reconciling claims, match work requiring a primary owner first,
+including when helper capacity is zero. Within each group, prefer the
+fewest eligible seats, then work ID. Rematch a tentative assignment only
+if the displaced slice still gets a worker. If the planner is unavailable
+or awaiting review or tests, apply these rules by hand in the existing
+queue. Start authorized disjoint work immediately using confirmed capacity.
+Keep messaging limits, reservations and test admission unchanged.
 
-MAIN folds choices into one dispatch per owner under existing authority.
+With a verified planner, import the [scheduling module](../tools/pipeline/domains/scheduling/queue_handoff.lua)
+from the absolute `tools/pipeline/domains/scheduling/` directory under
+the verified checkout. Pass the absolute checkout root to
+`api = queue_handoff.create(root)` and call
+[`api.turn(review, previous)`](../tools/pipeline/domains/scheduling/intake.lua).
+Omit `previous` on recovery or a change of planner format. Otherwise use
+only the last settled checkpoint for this stage. The helper reads the
+current queue and roster and calls [`api.dispatch`](../tools/pipeline/domains/scheduling/planner.lua).
+Use `api.array()` for confirmed empty lists. Use objects for `Completed`
+and `HelperSlots`. Pin the queue and roster without a leading UTF-8 BOM
+and preserve their original line endings. Keep pins as uppercase SHA-256.
+
+| Review fields | What MAIN verifies |
+| --- | --- |
+| `Stage`, `QueuePin`, `RosterPin`, `SourceAllowed`, `Reconciled` | Match the active stage and `api.pin` of the full reviewed queue and roster texts. Confirm current source authority and actual reconciliation independently. |
+| `Work`, `Released`, `Completed` | Give each slice a unique `Id` tied to its issue, exact `InputPin`, ordered `EligibleOwners`, `WritePaths` and `Requires`. Match attempt-specific release identities after the last consumer. Map completed IDs to verified input pins. Changed inputs reopen affected work. |
+| `Claims`, `ReservedPaths` | Preserve pending, uncertain and confirmed claims with ID, owner, boolean `Helper` and write paths. Expand directories and resolve aliases to exact repository-relative files. Preserve other resources and holds separately. |
+| `OwnerFacts`, `AvailableOwners`, `UnavailableOwners` | Record stable role, thread, availability, claim and free capacity facts. Include only confirmed free primary seats in `AvailableOwners`. |
+| `HelperOnlyParents`, `HelperSlots`, `FreeHelpers` | Only with explicit user authority, allocate the net free budget once across parents after active and promised slots. Use zero for unknown capacity. A busy parent needs separate confirmation that it can supervise. List it only in `HelperOnlyParents`, never as free. |
+
+Each `Work` row carries a [parallel decision](../tools/pipeline/domains/scheduling/parallel.lua)
+in `Parallel`. Keep the original `Assignment` and accountable `Parent` stable.
+The exact parent name must appear in `EligibleOwners` on at least one row
+of the assignment.
+Choose a qualified integrator. This field grants no seat or permission.
+Use `Mode = "slice"` for at least two rows with distinct `Deliverable` names
+and disjoint write paths. Retain claimed and completed siblings in the review.
+For one indivisible or constrained row use `atomic` or `serial` with a concrete
+`Reason` and a `Recheck` event. Keep `Events` cumulative. Preserve returned
+`Rechecks` in the same handoff even when a proposal has no `Checkpoint`.
+On recovery rebuild `Events` from observed triggers and those consumed
+rechecks. A matching event or release requires a fresh decision. Resolve
+holds in `Assignments`, `Unidentified` and `Deferred` without stalling
+unrelated proposals.
+
+Set `review.BatchId` to the unique stage and batch identity. Supply
+`Batch` with one record per original `Assignment`, even when blocked.
+Freeze that record's `BatchId` and `Inputs` with the evidence. Map every
+slice ID to its original `InputPin`, using an empty object only for an
+original without slices. Never recreate the map from changed work.
+Bind `ScheduledPin` to reviewed evidence of parallel scheduling in this batch
+and `PickupPin` to observed concurrent work on the same inputs. A pickup
+digest requires a valid scheduling digest in that record. Use `false` for
+verified absence and omit unknown pins. A changed batch, assignment or
+slice set invalidates the evidence. Keep the original in the denominator
+and report stale credit as unknown.
+Compare the [coverage report](../tools/pipeline/domains/scheduling/coverage.lua)
+against the full schedule before quoting a percentage. A partial inventory
+cannot prove the target. MAIN or the authorized parent must invoke intake
+and dispatch in an active turn. Writing queue text alone wakes no worker.
+
+Set `HelperEligible` to boolean `true` only where a qualified helper may act under
+any listed parent. Keep restricted work with its owner. Never transfer
+helper capacity between parents without a new allocation. On failed pickup,
+remove only a released claim, correct unavailable capacity and rematch
+unclaimed work. Never replay the whole proposal.
+
+If `Reconcile` is true or intake fails, resolve the discrepancy before
+using a proposal. Review `Deferred` and, when a plan exists, `Plan.Unmatched`.
+Resolve overlaps with one writer or a named predecessor. Record each actual blocker and
+its release trigger. After delivery, rebuild the review with real claims.
+Retain a returned settled `Checkpoint` only after recording dispositions.
+A proposal is never a checkpoint. An unchanged settled plan needs no
+repeat dispatch. Idle eligible capacity alongside ready work is a defect.
+
+For a new proposal MAIN takes the union of `Plan.ByOwner` and `Plan.ByHelper` keys for one
+dispatch per parent under existing authority. Start the assigned primary
+and helper slices together, including helper-only assignments. Bind each
+slice to one writer and exact paths within the parent's reservation.
+The parent retains ownership and integration. Record actual starts,
+failed starts and returns in that same
+handoff. Reconsider freed capacity on completion or failure within authorized
+refill scope. Return one combined result through the parent. Preserve
+independent review and the test hold. No helper may release a run.
+
 A proposal never proves pickup, wakes a chat or releases a test. Keep
 unconfirmed delivery visible. Reconsider affected rows on the next real
 change without polling helpers or waiting for the lead to relay work.
@@ -589,17 +733,20 @@ During a user-authorized issue loop, schedule every finding on discovery.
 The reporting owner records it at once in the existing handoff. Warden
 merges it into the open list on receipt and reconciles missed intake at
 the next pass. Reuse an existing ID for the same failure. MAIN dispatches
-product work and Warden dispatches workflow repairs. One dispatcher and
-one implementation owner per issue. Record the responsible role, current
-state, next action, reviewer and decisive check. Use local records for
-private details. Keep stable IDs unique across restarts and closures.
+product work and Warden dispatches workflow repairs. Name one dispatcher
+and accountable lead per issue and one writer per disjoint slice. Record
+state, next action, reviewer and decisive check. Keep private details local
+and stable IDs unique across restarts and closures.
 
-Check both new reservations at the top of the active stage and appended
-assignments. Compare each finding with the open list and closure ledger by
+Check changes anywhere in both active sections identified in
+[issue recovery](#issue-recovery), including edits to existing rows. Compare
+each finding with the open list and closure ledger by
 failure and required proof. A reservation that cites an existing issue can
 also report a separate defect. For example, reducing compiler probes and
 detecting incorrect compiler identities need different checks. Track both.
 On recovery reconcile outstanding reservations once, then read changes only.
+When a review lands, update the same ID from the actual verdict and any
+successor assignment before dispatching again. Keep unresolved proof open.
 Record any unmatched finding before reporting a clear pass.
 
 Use [backlog coverage](#backlog-coverage) to schedule repairs and the
@@ -664,7 +811,7 @@ run. Within a released batch order checks by prerequisite. Keep the original
 deadline, success and refusal controls and independent acceptance. Avoid
 repeating unchanged work unless it answers a specific unresolved question.
 
-The run owner lists the [source scope](../tools/live/pins.ps1) in the
+The run owner lists the exact source scope from the active pin producer in the
 reservation. From source capture through final verification, all writers
 including planning chats keep HEAD, index and the captured paths stable.
 Documentation inside editor, SDK and tools directories counts too. Prepare
@@ -692,9 +839,9 @@ An isolated Xmake slot names a data directory and its lifecycle.
 Set the reviewed scope digest, stable job key, peak bytes and free floor
 before allocating an isolated Xmake slot. Early success retains its slot.
 An ordinary failure ends the chain and records the failure before teardown.
-Use --last-consumer on the final planned command. For an interruption,
-confirm all consumers have exited before using --recover-slot with the
-original scope digest. Preserve reported retained and unresolved boundaries
+Use the [slot lifecycle](organization.md#validation-scope-and-recovery)
+to identify the last consumer and recover interruptions with the original
+scope digest after all consumers exit. Preserve reported retained and unresolved boundaries
 and keep their reservation until independently reconciled.
 The admission ledger tracks the primary build and counts an open slot and
 its populated build path once. Reconcile known legacy output

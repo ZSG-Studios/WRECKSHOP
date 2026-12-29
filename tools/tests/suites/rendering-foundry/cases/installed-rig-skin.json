@@ -1,0 +1,6 @@
+{
+  "id": "installed-rig-skin",
+  "source": "tools/foundry/blender/tests/installed_cases/rig_skin.py",
+  "selector": "installed-rig-skin",
+  "phase": "installed"
+}

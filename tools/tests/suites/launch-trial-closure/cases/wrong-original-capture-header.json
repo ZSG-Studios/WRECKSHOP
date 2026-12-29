@@ -1,0 +1,7 @@
+{
+  "id": "wrong-original-capture-header",
+  "kind": "baseline",
+  "mode": "GameplayImpaired",
+  "change": "header-from-A",
+  "refuse": "capture identity differs for B"
+}

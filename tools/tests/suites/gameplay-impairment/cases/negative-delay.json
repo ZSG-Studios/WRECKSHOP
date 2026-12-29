@@ -1,0 +1,18 @@
+{
+  "id": "negative-delay",
+  "source": "tools/tests/suites/gameplay-impairment/cases/negative-delay.ps1",
+  "domain": "impairment",
+  "operation": "refuse",
+  "events": [
+    "e0",
+    "e1",
+    "e2",
+    "e3",
+    "e4"
+  ],
+  "policy": {
+    "seed": 1,
+    "latencyTicks": -1
+  },
+  "refusal": "invalid latencyTicks"
+}

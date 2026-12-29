@@ -1,0 +1,13 @@
+{
+  "id": "coercion-authority-owner",
+  "source": "tools/tests/suites/gameplay-contact-denial/cases/coercion-authority-owner.ps1",
+  "mode": "witness",
+  "refuse": "Physical mismatch at +59",
+  "changes": [
+    {
+      "path": "Authority.1.Owner",
+      "op": "set",
+      "value": true
+    }
+  ]
+}

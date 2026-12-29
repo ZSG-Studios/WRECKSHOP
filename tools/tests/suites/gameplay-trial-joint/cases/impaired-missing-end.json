@@ -1,0 +1,16 @@
+{
+  "id": "impaired-missing-end",
+  "source": "tools/tests/suites/gameplay-trial-joint/cases/impaired-missing-end.ps1",
+  "family": "joint",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "missing-end",
+  "expected": "unavailable",
+  "finalTick": 2057,
+  "edits": [
+    {
+      "field": "kind",
+      "to": "other"
+    }
+  ]
+}

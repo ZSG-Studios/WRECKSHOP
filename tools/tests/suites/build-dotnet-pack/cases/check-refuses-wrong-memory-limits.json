@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "id": "check-refuses-wrong-memory-limits",
+  "native": "check::tests::refuses_wrong_memory_limits",
+  "source": "tools/addons/dotnet/pack/src/tests/check/refuses_wrong_memory_limits.rs"
+}

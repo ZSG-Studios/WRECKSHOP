@@ -8,9 +8,9 @@
 
 Build a multiplayer game platform around Bevy. Creators build games against WRECKSHOP’s public SDK. The [core game](core.md) provides reusable services. **Sandbox is an independent experience** that uses the same tools as any other game. Prove an author can build, export and play [an original game](core.md#build-an-original-game-from-the-installed-sdk) from an empty project without Sandbox, native plugins or platform edits.
 
-**Where we are** — The current application can inspect one checked-in experience and nine addon packages. It registers the multiplayer and physics plugins. The worker can run explicit fixture checks separately. Connecting them in a playable session is the next engineering milestone.
+**Current scope.** The [discovery inventory](audit.md#build-readiness) includes blank, movement and nine addon packages. The [Stage 0 results](results/) cover specific revisions and cases. [LIVE-01](acceptance.md#first-playable-decision) requires separate multiplayer evidence.
 
-**Next playable proof.** After the [stage 0 prerequisites](delivery.md#first-run-and-parallel-work), run [movement](../../experiences/movement/experience.toml) on Windows hardware. One 60 Hz headless host uses one supervised worker to run the [Rust v2 guest](../../addons/rust/movement). Two separate graphical clients take turns moving the same Rapier object and agree on contacts and state at confirmed ticks. Test contention, late join, reconnect, denial, a stale handle, atomic host rejection and worker recovery. Record client guest execution separately. Then build the gate, sensor and alarm.
+**Next playable proof.** After the [stage 0 prerequisites](delivery.md#first-run-and-parallel-work), run [movement](../../experiences/movement/experience.toml) on Windows hardware. One 60 Hz headless host uses one supervised worker to run the [Rust v2 guest](../../addons/rust/movement). Two separate graphical clients take turns moving the same Rapier object and see the contacts and state allowed by the [per-player policy](runtime.md#session-policy-for-the-test) at confirmed ticks. Test contention, late join, reconnect, denial, a stale handle, atomic host rejection and worker recovery. Record client guest execution separately. Follow the [stage boundary](#delivery-order) before construction.
 
 ## What governs this plan
 
@@ -52,14 +52,14 @@ These are planning defaults drawn from EGP. Unselected providers, limits and SDK
 
 ## Products and systems
 
-**Current scope · [D-25](decisions.md).** Develop and test on Windows x64 only. Run the client, worker, headless server and multiplayer checks there, then the editor when its target exists. Defer Linux setup, CPU, headless, graphics and cross-platform runs to platform qualification. No Linux result is required to close Stage 1 or start Stage 2.
+**Current scope · [D-25](decisions.md).** Develop the [shared pipeline and all three backends](audit.md#build-readiness) together. Verify Windows x64 first, including the client, worker, headless server, multiplayer and eventually the editor. Defer Linux x64 and Apple silicon macOS execution to their respective qualification windows. Neither gates Stage 1 or entry to Stage 2.
 
 **Portability.** Keep gameplay rules, SDK contracts, project formats and editor commands independent of the OS. Use Bevy and Rust's portable APIs first. Isolate unavoidable platform calls in the owning module and keep target-specific tools in their respective build definitions. Review [platform boundaries](audit.md#platform-boundaries) with each change. Windows results establish Windows behavior only.
 
 | Native target | Client | Standalone editor | Dedicated server | Validation order |
 | --- | --- | --- | --- | --- |
-| Windows | Bevy/wgpu Vulkan | Vulkan viewport | Headless | First, using the existing Windows x64 toolchain |
-| Linux | Bevy/wgpu Vulkan | Vulkan viewport | Headless | Deferred. Qualify CPU, worker, headless server, graphics and cross-play before initial launch. |
+| Windows x64 | Bevy/wgpu Vulkan | Vulkan viewport | Headless | First, using the pinned Windows toolchain |
+| Linux x64 | Bevy/wgpu Vulkan | Vulkan viewport | Headless | Deferred. Qualify CPU, worker, headless server, graphics and cross-play before initial launch. |
 | macOS on Apple silicon | Bevy/wgpu Metal | Metal viewport | Headless | Required after initial launch. Qualify arm64 packages on Mac hardware. |
 | Android | Required after launch with full addon parity | Uncommitted | Uncommitted | Separate native build, runtime and store decisions. No launch date set. |
 | iOS | Required after launch with full addon parity | Uncommitted | Uncommitted | Separate native build, runtime and store decisions. No launch date set. |
@@ -72,17 +72,16 @@ These are planning defaults drawn from EGP. Unselected providers, limits and SDK
 
 Use [Check order and owners](delivery.md) for prerequisites and handoffs. Plan the [editor viewport](editor.md#first-viewport) and Windows packages alongside movement. Retain the [Linux setup](audit.md#linux-setup) for launch qualification. Stage 1 needs no editor, public service, shader pack or second live guest language. Begin import, shader, update and recovery trials as their inputs become available.
 
-**Between Stages 1 and 2.** MAIN records [Stage 1 completion](acceptance.md#stage-1-completion)
-before the [SDK foundation](sdk-tests.md#sdk-foundation) begins. Use the
-accepted movement contract to teach editing, running and fixing an addon
-in each language. Require nine independent passes before Stage 2 features.
-This checkpoint leaves the seven stages and later live SDK checks intact.
+**Between Stages 1 and 2.** Follow the [Stage 1 completion and resume rules](acceptance.md#stage-1-completion).
+Pause after acceptance. On explicit resume require nine independent
+[SDK foundation](sdk-tests.md#sdk-foundation) passes before Stage 2 features.
+Keep subsequent live and installed SDK checks separate.
 
 | Stage | Dependencies and work | Evidence to advance |
 | --- | --- | --- |
 | 0 · Establish the baseline | N0 inventories available inputs and artifacts. Record gaps. Migrate layout and discovery in [N0-REG](audit.md#build-readiness) before new workspace members, loader changes or fixtures. Record R0. | Pass the isolated in-memory 0A hierarchy check, the Rust scalar subset of 0B-REF and CORE-00, a separate windowless guest-free startup and exit with Sandbox absent. Keep the offline catalog working. Record Windows and Linux readiness separately. |
 | 1 · First playable | Run the [Windows movement session](runtime.md#first-playable-session) with one headless host, one worker and two graphical clients under LIVE-01. Add the platform menu, camera and movement selection here. | Confirm both clients see only accepted effects, including after faults, late join and reconnect. Record partial N2, R4 and PLAY-02. Close on Windows evidence. |
-| 2 · Build together | Start the [native Bevy workspace trial](editor.md#viewport-trial) alongside the independent SDK checks. Test the C++ tool, C# sensor and Luau alarm independently through Wasm. Use minimal Sandbox and blank-mode fixtures built with the ordinary SDK for partial construction checks. Try the first [Blender round trip](editor.md#first-import) and a local install without Steam. | Close the EDIT-01 viewport trial. Two builders grab, rotate, freeze, weld, hinge, undo and reopen a saved gate. Replace the tool and drive the alarm from the sensor. Check local profile restart and recovery. Record early offline speech and host transfer trials. |
+| 2 · Build together | After SDK-FOUNDATION, start the [native Bevy workspace trial](editor.md#viewport-trial) alongside the remaining independent SDK checks. Test the C++ tool, C# sensor and Luau alarm independently through Wasm. Use minimal Sandbox and blank-mode fixtures built with the ordinary SDK for partial construction checks. Try the first [Blender round trip](editor.md#first-import) and a local install without Steam. | Close the EDIT-01 viewport trial. Two builders grab, rotate, freeze, weld, hinge, undo and reopen a saved gate. Replace the tool and drive the alarm from the sensor. Check local profile restart and recovery. Record early offline speech and host transfer trials. |
 | 3 · Open the platform | Complete functional N1, 0B-REF, N2 and R1–R4. Pass worker containment under ISO-01 before admitting third-party content. Close local PLAY-01 after PROFILE-01 and its other prerequisites. Begin Workshop with a collection for PROFILE-02. After PLAY-01, R4 and STORE-01, complete PLAY-02 then PLAY-03 on [matched development builds](delivery.md#development-candidates). | Trace live guests in nine languages with the staged SDK. Verify R4 at supported load. [Switch experiences](core.md#make-the-separation-testable), reopen the gate, return to blank, reuse a sensor in three experiences and race logic in two. Build and share a map and configurable addon. Installed SDK qualification follows in stage 5. |
 | 4 · Operate worlds | Retest construction checkpoints at supported load and close STORE-02 before STORE-03. Run COMPAT-01 fixtures before PLAY-04. Finish functional OPS-03 after PROFILE-02. Complete PLAY-05 after PLAY-04, OPS-01 through OPS-03, PROFILE-03 and STORE-03. | Verify saves, migrations, discovery, identity, administration, communications, offline English speech, moderation, launcher and standalone delivery. Test offline, LAN, direct and online play separately. Recover interrupted joins, updates and host transfers on both launcher and independent standalone paths without duplicating acknowledged work. |
 | 5 · Qualify launch | Test matched Windows and Linux client, editor and dedicated server candidates. Qualify the installed SDK, original game and authoring helpers. Cover six shader families. Close S6 before final client performance verdicts. For REL-01 after S3–S5, repeat packaged OPS-03 then PLAY-05, including rollback. | Pass every applicable mandatory [launch check](acceptance.md) on final artifacts. Include CORE-01 and FAIR-01. Record measured limits with the decision. Record [server, normal client and yard client results](acceptance.md#performance-method) separately, including missed, invalid or unavailable 128-builder and 144 Hz stretch results. |
@@ -90,10 +89,13 @@ This checkpoint leaves the seven stages and later live SDK checks intact.
 
 ## What to implement first
 
-1. Freeze the available baseline and expected checks. [Migrate layout tests](audit.md#build-readiness) before changing the workspace or the [embedded movement fixture](../../game/runtime/addon-host/mod.rs). Map current consumers and fixture ownership under R0.
-2. Finish the [stage 0 preparation](delivery.md#first-run-and-parallel-work), including the `wreck_` prefix change and the switch to the LLVM Windows target. Then run [0A and the Rust movement worker check](runtime.md#before-the-first-session) independently. Split startup by Bevy app role. Generalize experience selection, preserving offline `--catalog`. Start and exit a guest-free experience under CORE-00. In stage 1 resolve `movement@0.1.0` and its local Rust guest with the same loader.
-3. Connect one authoritative 3D simulation and two visible clients with input, cameras, real Lightyear endpoints, a protocol and explicit replication. Supervise the worker and commit validated results at the fixed tick boundary. Keep the movement v2 record layout and behavior.
-4. Run the [three-process gameplay check](runtime.md#first-playable-session) plus the isolated worker. Compare server and client observations with positive and negative controls before adding hinge operations.
+1. Use the [Stage 0 records](results/) and [prerequisites](runtime.md#before-the-first-session).
+   Recheck affected evidence when inputs change. Preserve the [discovery inventory](results/N0-REG.md),
+   [consumer mapping](results/R0.md), guest-free startup and offline catalog.
+2. For Stage 1 follow the [producer handoffs](delivery.md#stage-1-handoffs)
+   and [first playable session](runtime.md#first-playable-session). Preserve
+   the v2 exchange. Compare the authoritative host and both clients against
+   independent expectations, including negative controls and worker recovery.
 
 ## Decisions for Voice
 
@@ -101,7 +103,8 @@ Voice confirmed Windows and Linux first. The required Mac follow-up covers the c
 
 DuckDB and Landmass with Rerecast are confirmed. Qualify DuckDB on every workload and the navigation plugins on the patched Bevy and Rapier stack. The native editor viewport, scene round trip, physics synchronization, speech models and worker budgets also need engineering trials. A second database or replacement navigation stack would change the agreed scope. Bring a choice back to Voice only if the results require a change to features, compatibility, cost or release scope.
 
-The [decisions](decisions.md) record every answer and the section that applies it. None is open.
+Use the [decision register](decisions.md) for confirmed answers and the
+[team procedure](../team.md#set-up-a-session) for unresolved choices.
 
 ## Where work belongs
 
@@ -110,15 +113,16 @@ at accepted milestones. GitHub tracks the vendored engines and local patches
 with the rest of the source. Public guides are built separately from internal
 planning. Publishing a site requires its own release decision.
 
-Use Xmake for workspace tasks on each supported platform. Cargo owns Rust
-packages and incremental compilation. Use Xmake for additional native libraries
-outside Cargo, with pinned sources and platform-specific checks. Retain the
-language compiler catalog. Measure clean and incremental builds on the same
-inputs before reporting any speed improvement. The portable bootstrap currently
-targets Windows x64. Linux and macOS still need native qualification.
+Use [`xmake ws`](../../xmake.lua) for workspace tasks. Follow the
+[tooling guide](../skills/tooling.md) and [test authoring guide](../testing.md).
+Cargo owns Rust packages and incremental compilation. Use Xmake for additional
+native libraries outside Cargo, with pinned sources and platform-specific
+checks. Reuse the compiler catalog, subject names, labels and retention.
+Measure clean and incremental builds on the same inputs before reporting
+any speed improvement.
 
 Use the existing [source map](../organization.md#engine-source-layout). Keep shared schemas, package resolution and simulation contracts in `game/shared/`, authorities in `game/server/` and player-facing features in `game/client/`. Keep the host, worker and bindings in `game/runtime/`. Mode authors build, version and test each reusable Wasm mode as a package through the public SDK. Experience profiles select its version and realm entries. Keep mode and experience logic out of the platform. The standalone editor belongs in `editor/` as a separate workspace application when implemented. Share asset, project and package code through documented interfaces. Put game modes in `experiences/`, content-only packages in `content/` and editor tools in `editor-tools/`. Create a folder with its first real package.
 
 Keep authored projects, fixtures, expected outcomes, dependency pins, migration samples and test definitions in source control. Generated tools, logs, scratch and validation runs under `.data/` must be disposable. Installed player saves and creator projects need independent durable storage. No acceptance criterion may depend on recovering a deleted local run directory.
 
-[Xmake](../../xmake.lua) exposes workspace commands through the existing [PowerShell launcher](../../tools/wreckshop.ps1). Cargo owns Rust dependencies and compilation. Reuse the same compiler catalog, subject names, labels and retention for new runners. Put internal planning in `markdowns/`, reader guides in [documents](../../documents/README.md) and the public site in [website](../../website/README.md).
+Put internal planning in `markdowns/`, reader guides in [documents](../../documents/README.md) and the public site in [website](../../website/README.md).

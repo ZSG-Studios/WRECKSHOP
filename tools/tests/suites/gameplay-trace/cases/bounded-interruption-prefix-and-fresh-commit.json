@@ -1,0 +1,8 @@
+{
+  "id": "bounded-interruption-prefix-and-fresh-commit",
+  "source": "tools/tests/suites/gameplay-trace/cases/bounded-interruption-prefix-and-fresh-commit.ps1",
+  "reader": "worker",
+  "interrupted": true,
+  "change": [],
+  "expect": "pass"
+}

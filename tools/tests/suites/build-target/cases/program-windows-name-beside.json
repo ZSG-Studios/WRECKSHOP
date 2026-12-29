@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "program-windows-name-beside",
+  "family": "image",
+  "library": "version.dll",
+  "nested": "wreck-absent.dll",
+  "expected": [
+    [],
+    [
+      "version.dll:imports-legacy",
+      "version.dll:lacks-wreck-absent.dll",
+      "version.dll:unknown"
+    ]
+  ]
+}

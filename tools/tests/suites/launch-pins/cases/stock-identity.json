@@ -1,0 +1,6 @@
+{
+    "id": "stock-identity",
+    "schema": 1,
+    "tick_hz": 60,
+    "sha256": "89E2B32599832E9FD8809F70BE10DE1139DC202DF386463C383955400D1F8699"
+}

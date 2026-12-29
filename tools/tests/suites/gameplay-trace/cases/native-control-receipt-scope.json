@@ -1,0 +1,11 @@
+{
+  "id": "native-control-receipt-scope",
+  "source": "tools/tests/suites/gameplay-trace/cases/native-control-receipt-scope.ps1",
+  "reader": "control",
+  "interrupted": false,
+  "change": [
+    "scope",
+    "nativeHostOperation"
+  ],
+  "expect": "Bound native control receipt differs"
+}

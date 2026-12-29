@@ -1,0 +1,139 @@
+{
+  "schema": 1,
+  "name": "launch-preflight",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "missing-executable-path",
+      "file": "cases/missing-executable-path.json"
+    },
+    {
+      "id": "missing-command-line",
+      "file": "cases/missing-command-line.json"
+    },
+    {
+      "id": "missing-path-and-command",
+      "file": "cases/missing-path-and-command.json"
+    },
+    {
+      "id": "omitted-path",
+      "file": "cases/omitted-path.json"
+    },
+    {
+      "id": "omitted-command",
+      "file": "cases/omitted-command.json"
+    },
+    {
+      "id": "inventory-failed",
+      "file": "cases/inventory-failed.json"
+    },
+    {
+      "id": "inventory-partial",
+      "file": "cases/inventory-partial.json"
+    },
+    {
+      "id": "inventory-null",
+      "file": "cases/inventory-null.json"
+    },
+    {
+      "id": "nontext-executable-path",
+      "file": "cases/nontext-executable-path.json"
+    },
+    {
+      "id": "native-prefix",
+      "file": "cases/native-prefix.json"
+    },
+    {
+      "id": "native-command",
+      "file": "cases/native-command.json"
+    },
+    {
+      "id": "project-xmake-image",
+      "file": "cases/project-xmake-image.json"
+    },
+    {
+      "id": "project-game-command",
+      "file": "cases/project-game-command.json"
+    },
+    {
+      "id": "project-worker-image",
+      "file": "cases/project-worker-image.json"
+    },
+    {
+      "id": "shell-forward",
+      "file": "cases/shell-forward.json"
+    },
+    {
+      "id": "shell-backslash",
+      "file": "cases/shell-backslash.json"
+    },
+    {
+      "id": "shell-mixed-case",
+      "file": "cases/shell-mixed-case.json"
+    },
+    {
+      "id": "conflict-then-incomplete",
+      "file": "cases/conflict-then-incomplete.json"
+    },
+    {
+      "id": "first-incomplete",
+      "file": "cases/first-incomplete.json"
+    },
+    {
+      "id": "later-conflict",
+      "file": "cases/later-conflict.json"
+    },
+    {
+      "id": "self-excluded",
+      "file": "cases/self-excluded.json"
+    },
+    {
+      "id": "name-excluded",
+      "file": "cases/name-excluded.json"
+    },
+    {
+      "id": "shell-root-only",
+      "file": "cases/shell-root-only.json"
+    },
+    {
+      "id": "shell-script-only",
+      "file": "cases/shell-script-only.json"
+    },
+    {
+      "id": "outside-native",
+      "file": "cases/outside-native.json"
+    },
+    {
+      "id": "complete-empty",
+      "file": "cases/complete-empty.json"
+    },
+    {
+      "id": "text-completion",
+      "file": "cases/text-completion.json"
+    },
+    {
+      "id": "blank-path",
+      "file": "cases/blank-path.json"
+    },
+    {
+      "id": "blank-command",
+      "file": "cases/blank-command.json"
+    },
+    {
+      "id": "nontext-command",
+      "file": "cases/nontext-command.json"
+    },
+    {
+      "id": "mistyped-self",
+      "file": "cases/mistyped-self.json"
+    },
+    {
+      "id": "omitted-map-fields",
+      "file": "cases/omitted-map-fields.json"
+    },
+    {
+      "id": "incompatible-client-image",
+      "file": "cases/incompatible-client-image.json"
+    }
+  ]
+}

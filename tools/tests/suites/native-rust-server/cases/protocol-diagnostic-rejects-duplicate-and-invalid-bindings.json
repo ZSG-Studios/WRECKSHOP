@@ -1,0 +1,8 @@
+{
+  "id": "protocol-diagnostic-rejects-duplicate-and-invalid-bindings",
+  "filter": "server::authority::protocol_diagnostics::tests::protocol_diagnostic_rejects_duplicate_and_invalid_bindings",
+  "source": "game/server/authority/protocol_diagnostics.rs",
+  "group": "protocol-diagnostics",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

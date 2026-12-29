@@ -1,0 +1,12 @@
+{
+  "id": "presenter-missing-owner",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/presenter-missing-owner.ps1",
+  "mode": "presenter",
+  "refuse": "Original physical baseline differs: A",
+  "changes": [
+    {
+      "path": "Inputs.Clients.A.Rows.1.owner",
+      "op": "erase"
+    }
+  ]
+}

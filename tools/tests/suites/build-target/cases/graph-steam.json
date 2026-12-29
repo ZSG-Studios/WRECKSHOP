@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "id": "graph-steam",
+  "family": "source",
+  "features": [
+    "wreckshop/steam"
+  ],
+  "expected": []
+}

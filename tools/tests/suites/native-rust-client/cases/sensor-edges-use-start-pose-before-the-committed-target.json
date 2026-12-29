@@ -1,0 +1,5 @@
+{
+  "id": "sensor-edges-use-start-pose-before-the-committed-target",
+  "filter": "shared::physics::lane::tests::sensor_edges_use_start_pose_before_the_committed_target",
+  "source": "game/shared/physics/lane/cases/tests/sensor_edges_use_start_pose_before_the_committed_target.rs"
+}

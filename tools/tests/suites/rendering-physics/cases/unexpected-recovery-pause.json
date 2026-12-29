@@ -1,0 +1,10 @@
+{
+  "id": "unexpected-recovery-pause",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "unexpected-recovery-pause",
+  "label": "PASS unexpected pause during recovery",
+  "refusal": "mode or pause differs",
+  "fixture": "window",
+  "intervalNs": 1000000000,
+  "tick": 67
+}

@@ -1,0 +1,10 @@
+{
+  "id": "impaired-ordered-at-finish",
+  "source": "tools/tests/suites/gameplay-trial-terminal/cases/impaired-ordered-at-finish.ps1",
+  "family": "terminal",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "ordered-at-finish",
+  "expected": "bound",
+  "finalTick": 2057
+}

@@ -1,0 +1,295 @@
+{
+  "manifest": {
+    "schemaVersion": 1,
+    "scope": "windows-live",
+    "runId": "run-1",
+    "sessionId": "session-1",
+    "bodyId": "lane",
+    "processes": {
+      "authority": "host",
+      "A": "client-a",
+      "B": "client-b",
+      "BClean": "client-clean",
+      "BCrash": "client-c"
+    },
+    "workers": {
+      "1": "worker-1",
+      "2": "worker-2"
+    }
+  },
+  "expected": {
+    "schemaVersion": 1,
+    "scope": "windows-live",
+    "samples": [
+      {
+        "id": "joined",
+        "to": [
+          "A:1",
+          "B:1"
+        ]
+      },
+      {
+        "id": "clean-return",
+        "to": [
+          "A:1",
+          "B:2"
+        ]
+      },
+      {
+        "id": "returned",
+        "to": [
+          "A:1",
+          "B:3"
+        ]
+      }
+    ]
+  },
+  "host": {
+    "schemaVersion": 1,
+    "runId": "run-1",
+    "sessionId": "session-1",
+    "process": "host",
+    "droppedRecords": 0,
+    "rows": [
+      {
+        "sample": "joined",
+        "tick": 5,
+        "bodyId": "lane",
+        "positionMm": [
+          10,
+          0,
+          0
+        ],
+        "owner": "A",
+        "revision": 1,
+        "contacts": 1,
+        "cueIds": [
+          "begin-1"
+        ]
+      },
+      {
+        "sample": "clean-return",
+        "tick": 6,
+        "bodyId": "lane",
+        "positionMm": [
+          10,
+          0,
+          0
+        ],
+        "owner": "A",
+        "revision": 1,
+        "contacts": 1,
+        "cueIds": []
+      },
+      {
+        "sample": "returned",
+        "tick": 8,
+        "bodyId": "lane",
+        "positionMm": [
+          20,
+          0,
+          0
+        ],
+        "owner": "A",
+        "revision": 2,
+        "contacts": 1,
+        "cueIds": []
+      }
+    ],
+    "workerLinks": [
+      {
+        "sample": "joined",
+        "tick": 5,
+        "requestId": "request-1",
+        "requestTick": 4,
+        "incarnation": 1
+      },
+      {
+        "sample": "returned",
+        "tick": 8,
+        "requestId": "request-2",
+        "requestTick": 7,
+        "incarnation": 2
+      }
+    ]
+  },
+  "clients": [
+    {
+      "schemaVersion": 1,
+      "runId": "run-1",
+      "sessionId": "session-1",
+      "process": "client-a",
+      "droppedRecords": 0,
+      "rows": [
+        {
+          "sample": "joined",
+          "tick": 5,
+          "bodyId": "lane",
+          "positionMm": [
+            10,
+            0,
+            0
+          ],
+          "owner": "A",
+          "revision": 1,
+          "contacts": 1,
+          "cueIds": [
+            "begin-1"
+          ],
+          "recipient": "A",
+          "epoch": 1,
+          "process": "client-a"
+        },
+        {
+          "sample": "clean-return",
+          "tick": 6,
+          "bodyId": "lane",
+          "positionMm": [
+            10,
+            0,
+            0
+          ],
+          "owner": "A",
+          "revision": 1,
+          "contacts": 1,
+          "cueIds": [],
+          "recipient": "A",
+          "epoch": 1,
+          "process": "client-a"
+        },
+        {
+          "sample": "returned",
+          "tick": 8,
+          "bodyId": "lane",
+          "positionMm": [
+            20,
+            0,
+            0
+          ],
+          "owner": "A",
+          "revision": 2,
+          "contacts": 1,
+          "cueIds": [],
+          "recipient": "A",
+          "epoch": 1,
+          "process": "client-a"
+        }
+      ],
+      "role": "A"
+    },
+    {
+      "schemaVersion": 1,
+      "runId": "run-1",
+      "sessionId": "session-1",
+      "process": "client-b",
+      "droppedRecords": 0,
+      "rows": [
+        {
+          "sample": "joined",
+          "tick": 5,
+          "bodyId": "lane",
+          "positionMm": [
+            10,
+            0,
+            0
+          ],
+          "owner": "A",
+          "revision": 1,
+          "contacts": 1,
+          "cueIds": [],
+          "recipient": "B",
+          "epoch": 1,
+          "process": "client-b"
+        }
+      ],
+      "role": "B"
+    },
+    {
+      "schemaVersion": 1,
+      "runId": "run-1",
+      "sessionId": "session-1",
+      "process": "client-clean",
+      "droppedRecords": 0,
+      "rows": [
+        {
+          "sample": "clean-return",
+          "tick": 6,
+          "bodyId": "lane",
+          "positionMm": [
+            10,
+            0,
+            0
+          ],
+          "owner": "A",
+          "revision": 1,
+          "contacts": 1,
+          "cueIds": [],
+          "recipient": "B",
+          "epoch": 2,
+          "process": "client-clean"
+        }
+      ],
+      "role": "BClean"
+    },
+    {
+      "schemaVersion": 1,
+      "runId": "run-1",
+      "sessionId": "session-1",
+      "process": "client-c",
+      "droppedRecords": 0,
+      "rows": [
+        {
+          "sample": "returned",
+          "tick": 8,
+          "bodyId": "lane",
+          "positionMm": [
+            20,
+            0,
+            0
+          ],
+          "owner": "A",
+          "revision": 2,
+          "contacts": 1,
+          "cueIds": [],
+          "recipient": "B",
+          "epoch": 3,
+          "process": "client-c"
+        }
+      ],
+      "role": "BCrash"
+    }
+  ],
+  "workers": [
+    {
+      "schemaVersion": 1,
+      "runId": "run-1",
+      "sessionId": "session-1",
+      "process": "worker-1",
+      "droppedRecords": 0,
+      "rows": [
+        {
+          "requestId": "request-1",
+          "requestTick": 4,
+          "outcome": "reply",
+          "localLabel": "omit-me"
+        }
+      ],
+      "incarnation": 1
+    },
+    {
+      "schemaVersion": 1,
+      "runId": "run-1",
+      "sessionId": "session-1",
+      "process": "worker-2",
+      "droppedRecords": 0,
+      "rows": [
+        {
+          "requestId": "request-2",
+          "requestTick": 7,
+          "outcome": "reply"
+        }
+      ],
+      "incarnation": 2
+    }
+  ]
+}

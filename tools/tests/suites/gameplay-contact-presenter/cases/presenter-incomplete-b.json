@@ -1,0 +1,13 @@
+{
+  "id": "presenter-incomplete-b",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/presenter-incomplete-b.ps1",
+  "mode": "presenter",
+  "refuse": "Unavailable complete original presenter evidence: B",
+  "changes": [
+    {
+      "path": "Inputs.Evidence.QpcOrder.B.Complete",
+      "op": "set",
+      "value": false
+    }
+  ]
+}

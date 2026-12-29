@@ -1,0 +1,10 @@
+{
+  "id": "impaired-worker-wrong-total",
+  "source": "tools/tests/suites/gameplay-trial-sources/cases/impaired-worker-wrong-total.ps1",
+  "family": "sources",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "worker-wrong-total",
+  "expected": "Incomplete producer accounting",
+  "completions": 5
+}

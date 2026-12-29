@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "record-hidden-file",
+  "family": "tools",
+  "action": "hidden",
+  "file": "lib/hidden.dll",
+  "expected": [
+    "extra lib/hidden.dll"
+  ]
+}

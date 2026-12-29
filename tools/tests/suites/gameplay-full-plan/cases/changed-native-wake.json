@@ -1,0 +1,11 @@
+{
+  "id": "changed-native-wake",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/changed-native-wake.ps1",
+  "phase": "settings",
+  "change": [
+    "set",
+    "journal.Rows.1.triggerTicks.1",
+    4241
+  ],
+  "expect": "independently reviewed verdict"
+}

@@ -1,0 +1,8 @@
+{
+  "id": "slot-projection-original-prefix-and-closed-pair",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/slot-projection-original-prefix-and-closed-pair.ps1",
+  "mode": "slot",
+  "expect": {
+    "sequence": "u64:9007199254740993"
+  }
+}

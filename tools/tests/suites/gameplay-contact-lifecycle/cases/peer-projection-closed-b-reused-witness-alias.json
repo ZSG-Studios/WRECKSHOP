@@ -1,0 +1,19 @@
+{
+  "id": "peer-projection-closed-b-reused-witness-alias",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/peer-projection-closed-b-reused-witness-alias.ps1",
+  "phase": "closed",
+  "mode": "peer",
+  "refuse": "aliases an original",
+  "changes": [
+    {
+      "path": "Clients.B.ConnectedRef",
+      "op": "set",
+      "value": "TOY-ORIGINAL-CONNECTED-A"
+    },
+    {
+      "path": "Registration.B.ConnectedRef",
+      "op": "set",
+      "value": "TOY-ORIGINAL-CONNECTED-A"
+    }
+  ]
+}

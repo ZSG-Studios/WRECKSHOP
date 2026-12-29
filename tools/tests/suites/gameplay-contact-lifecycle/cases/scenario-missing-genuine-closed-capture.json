@@ -1,0 +1,12 @@
+{
+  "id": "scenario-missing-genuine-closed-capture",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-missing-genuine-closed-capture.ps1",
+  "mode": "scenario",
+  "refuse": "same original closed pair",
+  "changes": [
+    {
+      "path": "Closure.CaptureRef",
+      "op": "erase"
+    }
+  ]
+}

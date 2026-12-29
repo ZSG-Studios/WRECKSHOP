@@ -254,93 +254,13 @@ mod tests {
         }
     }
 
-    #[test]
-    fn worker_trace_writes_each_exact_row_in_one_call() {
-        let reply = ReplyObservation {
-            request_x_mm: -120,
-            request_contact: 1,
-            direction: -1,
-            steps: 4,
-            hits: 2,
-            contact_ack: 0,
-        };
-        let mut sink = Sink::default();
-        write_records(&mut sink, 7, 8, [completion(Some(reply)), finish(1)]).unwrap();
-        assert_eq!(sink.writes, [
-            b"{\"schemaVersion\":1,\"kind\":\"worker_completion\",\"incarnation\":7,\"pid\":8,\"sequence\":1,\"requestId\":\"2\",\"requestTick\":3,\"outcome\":\"reply\",\"direction\":-1,\"steps\":4,\"hits\":2,\"contactAck\":0,\"requestXmm\":-120,\"requestContact\":1}\n".to_vec(),
-            b"{\"schemaVersion\":1,\"kind\":\"worker_footer\",\"incarnation\":7,\"pid\":8,\"attemptedRecords\":1,\"writtenRecords\":1,\"droppedRecords\":0,\"complete\":true}\n".to_vec(),
-        ]);
-        assert!(sink.flushed);
-    }
+    include!("cases/trace/worker_trace_writes_each_exact_row_in_one_call.rs");
 
-    #[test]
-    fn worker_trace_preserves_fault_shape_and_drop_footer() {
-        let mut sink = Sink::default();
-        write_records(&mut sink, 7, 8, [completion(None), finish(2)]).unwrap();
-        assert_eq!(sink.writes, [
-            b"{\"schemaVersion\":1,\"kind\":\"worker_completion\",\"incarnation\":7,\"pid\":8,\"sequence\":1,\"requestId\":\"2\",\"requestTick\":3,\"outcome\":\"refused\"}\n".to_vec(),
-            b"{\"schemaVersion\":1,\"kind\":\"worker_footer\",\"incarnation\":7,\"pid\":8,\"attemptedRecords\":2,\"writtenRecords\":1,\"droppedRecords\":1,\"complete\":false}\n".to_vec(),
-        ]);
-    }
+    include!("cases/trace/worker_trace_preserves_fault_shape_and_drop_footer.rs");
 
-    #[test]
-    fn worker_trace_bounds_widest_reply_and_refuses_oversized_format() {
-        let mut sink = Sink::default();
-        write_records(
-            &mut sink,
-            u64::MAX,
-            u32::MAX,
-            [Message::Completion {
-                sequence: u64::MAX,
-                request: u64::MAX,
-                tick: u64::MAX,
-                outcome: "reply",
-                reply: Some(ReplyObservation {
-                    request_x_mm: i32::MIN,
-                    request_contact: u32::MAX,
-                    direction: i32::MIN,
-                    steps: u32::MAX,
-                    hits: u32::MAX,
-                    contact_ack: u32::MAX,
-                }),
-            }],
-        )
-        .unwrap();
-        assert_eq!(sink.writes.len(), 1);
-        assert!(sink.writes[0].len() <= MAX_RECORD_BYTES);
-        assert!(sink.writes[0].ends_with(b"}\n"));
-        assert_eq!(
-            emit_record(&mut sink, |record| record
-                .write_all(&[b'x'; MAX_RECORD_BYTES + 1]))
-            .unwrap_err()
-            .kind(),
-            io::ErrorKind::WriteZero
-        );
-        assert_eq!(sink.writes.len(), 1);
-    }
+    include!("cases/trace/worker_trace_bounds_widest_reply_and_refuses_oversized_format.rs");
 
-    #[test]
-    fn worker_trace_short_write_leaves_no_suffix_or_footer() {
-        let mut sink = Sink {
-            short: true,
-            ..Sink::default()
-        };
-        let error = write_records(&mut sink, 7, 8, [completion(None), finish(1)]).unwrap_err();
-        assert_eq!(error.kind(), io::ErrorKind::WriteZero);
-        assert_eq!(sink.writes.len(), 1);
-        assert!(!sink.writes[0].ends_with(b"\n"));
-        assert!(!sink.flushed);
-    }
+    include!("cases/trace/worker_trace_short_write_leaves_no_suffix_or_footer.rs");
 
-    #[test]
-    fn worker_trace_preserves_write_error_and_skips_footer() {
-        let mut sink = Sink {
-            error: true,
-            ..Sink::default()
-        };
-        let error = write_records(&mut sink, 7, 8, [completion(None), finish(1)]).unwrap_err();
-        assert_eq!(error.kind(), io::ErrorKind::BrokenPipe);
-        assert!(sink.writes.is_empty());
-        assert!(!sink.flushed);
-    }
+    include!("cases/trace/worker_trace_preserves_write_error_and_skips_footer.rs");
 }

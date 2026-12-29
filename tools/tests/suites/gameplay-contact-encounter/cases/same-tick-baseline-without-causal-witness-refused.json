@@ -1,0 +1,12 @@
+{
+  "id": "same-tick-baseline-without-causal-witness-refused",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/same-tick-baseline-without-causal-witness-refused.ps1",
+  "mode": "numeric",
+  "refuse": "Missing independent first-offer causal evidence.",
+  "changes": [
+    {
+      "path": "Evidence.CausalOrder",
+      "op": "erase"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "id": "wrong-retirement-reference",
+  "source": "tools/tests/suites/gameplay-replacement/cases/wrong-retirement-reference.ps1",
+  "change": [
+    "/host/3/nativePoint/retirementRef",
+    1
+  ],
+  "expect": "reference differs",
+  "events": "unchecked",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/replacement.rs"
+}

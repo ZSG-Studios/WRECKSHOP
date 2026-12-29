@@ -1,0 +1,16 @@
+{
+  "id": "zero-string-final-tick",
+  "source": "tools/tests/suites/gameplay-trial-joint/cases/zero-string-final-tick.ps1",
+  "family": "joint",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "string-final-tick",
+  "expected": "Malformed or mismatched selected Host finish",
+  "finalTick": 1057,
+  "edits": [
+    {
+      "field": "finalTick",
+      "to": "1057"
+    }
+  ]
+}

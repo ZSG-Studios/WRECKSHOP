@@ -1,0 +1,1 @@
+Select-NativeRustTest 'shared::trial::gameplay_fixture::cases::raw_classification_must_match_carrier_even_before_source' 'game/shared/trial/cases/gameplay_fixture_cases/raw_classification_must_match_carrier_even_before_source.rs' 'supplemental'

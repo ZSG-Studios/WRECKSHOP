@@ -1,0 +1,12 @@
+{
+  "id": "impaired-changed-mode",
+  "source": "tools/tests/suites/gameplay-trial-retained/cases/impaired-changed-mode.ps1",
+  "family": "retained",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "changed-mode",
+  "expected": "Selected finish differs in Mode",
+  "finalTick": 2057,
+  "field": "Mode",
+  "change": "other"
+}

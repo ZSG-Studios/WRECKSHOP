@@ -1,0 +1,10 @@
+{
+  "id": "zero-worker-duplicate-footer",
+  "source": "tools/tests/suites/gameplay-trial-sources/cases/zero-worker-duplicate-footer.ps1",
+  "family": "sources",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "worker-duplicate-footer",
+  "expected": "Unexpected row before final worker footer",
+  "completions": 5
+}

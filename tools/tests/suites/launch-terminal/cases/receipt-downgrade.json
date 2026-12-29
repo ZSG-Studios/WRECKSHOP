@@ -1,0 +1,7 @@
+{
+  "id": "receipt-downgrade",
+  "publication": "downgrade",
+  "expected": "Session receipt rejected the result",
+  "code": 1,
+  "hash": 1
+}

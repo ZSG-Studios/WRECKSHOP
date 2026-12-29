@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "fault-18-unprefixed-export",
+  "reject": [
+    "memory",
+    "wreck_buffer",
+    "wreck_exchange",
+    "debug_dump"
+  ],
+  "profile": "direct",
+  "accept": [
+    "direct",
+    "dotnet"
+  ]
+}

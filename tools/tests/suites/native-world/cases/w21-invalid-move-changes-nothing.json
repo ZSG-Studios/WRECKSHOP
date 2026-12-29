@@ -1,0 +1,7 @@
+{
+  "id": "w21-invalid-move-changes-nothing",
+  "code": "0A-W21",
+  "profile": "world-integration",
+  "filter": "w21_invalid_move_changes_nothing",
+  "source": "game/shared/world/tests/cases/world/w21_invalid_move_changes_nothing.rs"
+}

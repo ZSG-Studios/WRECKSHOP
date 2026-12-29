@@ -1,0 +1,7 @@
+{
+  "id": "a-correct-guest-passes-all-86-exchanges",
+  "filter": "check::cases::tests::a_correct_guest_passes_all_86_exchanges",
+  "source": "game/runtime/addon-worker/src/check/cases.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

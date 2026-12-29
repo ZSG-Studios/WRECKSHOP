@@ -1,0 +1,15 @@
+{
+  "id": "impaired-b-publication-before-admission",
+  "source": "tools/tests/suites/gameplay-trial-baselines/cases/impaired-b-publication-before-admission.ps1",
+  "family": "baselines",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "b-publication-before-admission",
+  "expected": "B baseline state",
+  "edits": [
+    {
+      "field": "B.publication.sequence",
+      "to": 2
+    }
+  ]
+}

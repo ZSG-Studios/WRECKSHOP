@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "fault-06-generic-consumer",
+  "changes": [
+    [
+      "put",
+      "tools/scan.ps1",
+      "Get-ChildItem addons/*/*/addon.toml | ForEach-Object { check-addon $_ }"
+    ]
+  ],
+  "expect": [
+    "unlisted:tools/scan.ps1"
+  ]
+}

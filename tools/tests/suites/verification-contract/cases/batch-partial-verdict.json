@@ -1,0 +1,20 @@
+{
+  "id": "batch-partial-verdict",
+  "check": "batch",
+  "selectors": [
+    "alpha/second",
+    "beta",
+    "alpha/first"
+  ],
+  "mode": "fail-beta",
+  "overall": "fail",
+  "states": [
+    "pass",
+    "fail",
+    "unstarted"
+  ],
+  "visits": [
+    "alpha/second",
+    "beta"
+  ]
+}

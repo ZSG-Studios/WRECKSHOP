@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "id": "fault-03-abi-constant",
+  "changes": [
+    [
+      "regex",
+      "sdk/abi/abi.h",
+      "WRECK_CAPACITY\\s*=\\s*64",
+      "WRECK_LIMIT = 65"
+    ]
+  ],
+  "expect": [
+    "constant:LIMIT=65",
+    "constant:CAPACITY=64"
+  ]
+}

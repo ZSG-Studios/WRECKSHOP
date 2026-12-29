@@ -1,0 +1,12 @@
+{
+  "id": "hold-earlier-confirmation",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "hold-earlier-confirmation",
+  "label": "PASS earlier confirmation",
+  "refusal": null,
+  "fixture": "occurrence",
+  "intervalNs": 16666667,
+  "tick": 59,
+  "confirmationInside": false,
+  "extractionInside": true
+}

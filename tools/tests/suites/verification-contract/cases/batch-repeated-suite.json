@@ -1,0 +1,21 @@
+{
+  "id": "batch-repeated-suite",
+  "check": "batch",
+  "selectors": [
+    "alpha/second",
+    "beta",
+    "alpha/first"
+  ],
+  "mode": "normal",
+  "overall": "pass",
+  "states": [
+    "pass",
+    "pass",
+    "pass"
+  ],
+  "visits": [
+    "alpha/second",
+    "beta",
+    "alpha/first"
+  ]
+}

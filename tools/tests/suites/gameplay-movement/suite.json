@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "name": "gameplay-movement",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "five-movement-checkpoints",
+      "file": "cases/five-movement-checkpoints.json"
+    },
+    {
+      "id": "protocol-movement-checkpoints",
+      "file": "cases/protocol-movement-checkpoints.json"
+    },
+    {
+      "id": "six-lane-boundaries",
+      "file": "cases/six-lane-boundaries.json"
+    },
+    {
+      "id": "first-return-retirement",
+      "file": "cases/first-return-retirement.json"
+    },
+    {
+      "id": "early-entry-disagreement",
+      "file": "cases/early-entry-disagreement.json"
+    },
+    {
+      "id": "early-dwell-disagreement",
+      "file": "cases/early-dwell-disagreement.json"
+    },
+    {
+      "id": "lane-wrong-outward",
+      "file": "cases/lane-wrong-outward.json"
+    },
+    {
+      "id": "lane-wrong-snapshot",
+      "file": "cases/lane-wrong-snapshot.json"
+    },
+    {
+      "id": "first-return-no-retirement",
+      "file": "cases/first-return-no-retirement.json"
+    },
+    {
+      "id": "first-return-after-take",
+      "file": "cases/first-return-after-take.json"
+    },
+    {
+      "id": "first-return-stale-owner",
+      "file": "cases/first-return-stale-owner.json"
+    },
+    {
+      "id": "first-return-different-body",
+      "file": "cases/first-return-different-body.json"
+    },
+    {
+      "id": "first-return-duplicate-motion",
+      "file": "cases/first-return-duplicate-motion.json"
+    },
+    {
+      "id": "first-return-lagging-client",
+      "file": "cases/first-return-lagging-client.json"
+    },
+    {
+      "id": "first-return-extra-before-leave",
+      "file": "cases/first-return-extra-before-leave.json"
+    }
+  ]
+}

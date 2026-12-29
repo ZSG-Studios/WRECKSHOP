@@ -1,0 +1,9 @@
+{
+  "id": "zero-reject-missing-terminal-status",
+  "source": "tools/tests/suites/gameplay-trial-sources/cases/zero-reject-missing-terminal-status.ps1",
+  "family": "sources",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "reject-missing-terminal-status",
+  "expected": "zero missing reviewed launcher TerminalComplete"
+}

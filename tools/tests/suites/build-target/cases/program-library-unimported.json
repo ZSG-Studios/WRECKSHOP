@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "program-library-unimported",
+  "family": "image",
+  "library": "steam_api64.dll",
+  "unlisted": "vulkan-1.dll",
+  "expected": [
+    [],
+    [
+      "steam_api64.dll:different",
+      "vulkan-1.dll:unknown"
+    ]
+  ]
+}

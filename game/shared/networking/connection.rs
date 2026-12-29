@@ -1,5 +1,6 @@
 //! Development-only credentials. Never expose provisioning through the guest ABI.
 mod files;
+pub(crate) mod private_process;
 use lightyear::netcode::{ConnectToken, Key, USER_DATA_BYTES, try_generate_key};
 use std::{
     collections::{HashMap, HashSet},

@@ -1,0 +1,10 @@
+{
+  "id": "first-return-lagging-client",
+  "source": "tools/tests/suites/gameplay-movement/cases/first-return-lagging-client.ps1",
+  "mode": "Full",
+  "change": [
+    "confirmation",
+    1839
+  ],
+  "expect": "pass"
+}

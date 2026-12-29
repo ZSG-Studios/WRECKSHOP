@@ -1,0 +1,5 @@
+{
+  "id": "real-hold-preserves-new-arrivals-and-both-solves",
+  "filter": "server::live::timing::tests::real_hold_preserves_new_arrivals_and_both_solves",
+  "source": "game/server/live/cases/timing/real_hold_preserves_new_arrivals_and_both_solves.rs"
+}

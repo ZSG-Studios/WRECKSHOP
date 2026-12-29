@@ -1,0 +1,12 @@
+{
+  "id": "independent-disagreement-preserved",
+  "source": "tools/tests/suites/gameplay-trace/cases/independent-disagreement-preserved.ps1",
+  "reader": "worker",
+  "interrupted": false,
+  "change": [
+    "observed",
+    3,
+    -7
+  ],
+  "expect": "pass"
+}

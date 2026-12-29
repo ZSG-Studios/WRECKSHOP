@@ -1,0 +1,10 @@
+{
+  "id": "extra-solve",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "extra-solve",
+  "label": "PASS extra solve after last fixed visit",
+  "refusal": "3d moved outside the final solve bracket",
+  "fixture": "window",
+  "intervalNs": 16666667,
+  "tick": 59
+}

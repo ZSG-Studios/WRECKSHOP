@@ -1,0 +1,12 @@
+{
+  "id": "aliased-clean-process",
+  "source": "tools/tests/suites/gameplay-compare/cases/aliased-clean-process.ps1",
+  "change": [
+    "alias",
+    "BClean",
+    "B"
+  ],
+  "expect": "Process identities must be distinct",
+  "authority": 25,
+  "recipients": 44
+}

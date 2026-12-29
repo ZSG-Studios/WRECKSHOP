@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "id": "cargo-config-uncommitted",
+  "family": "cargo",
+  "action": "uncommitted",
+  "expected": [
+    "main/.cargo/config.toml"
+  ]
+}

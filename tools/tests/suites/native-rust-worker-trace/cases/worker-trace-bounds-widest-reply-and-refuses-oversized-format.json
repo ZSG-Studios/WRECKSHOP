@@ -1,0 +1,5 @@
+{
+  "id": "worker-trace-bounds-widest-reply-and-refuses-oversized-format",
+  "filter": "live::trace::tests::worker_trace_bounds_widest_reply_and_refuses_oversized_format",
+  "source": "game/runtime/addon-worker/src/live/cases/trace/worker_trace_bounds_widest_reply_and_refuses_oversized_format.rs"
+}

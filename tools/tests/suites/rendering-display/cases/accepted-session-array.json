@@ -1,0 +1,11 @@
+{
+  "id": "accepted-session-array",
+  "source": "tools/pipeline/domains/rendering/native/src/display.rs",
+  "selector": "accepted-session-array",
+  "label": "PASS: array accepted session",
+  "pointer": "/event/accepted/session",
+  "replacement": [
+    "9"
+  ],
+  "refusal": "missing or foreign"
+}

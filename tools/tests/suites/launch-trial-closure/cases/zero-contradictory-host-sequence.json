@@ -1,0 +1,7 @@
+{
+  "id": "zero-contradictory-host-sequence",
+  "kind": "descriptor",
+  "leg": "zero",
+  "change": "sequence-three",
+  "refuse": "Selected finish differs in SourceSequence"
+}

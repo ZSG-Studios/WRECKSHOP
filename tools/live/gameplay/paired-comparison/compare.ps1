@@ -226,9 +226,14 @@ function Assert-EV47AppliedMotion($Capture, $Journal, $Witness, $Manifest, [stri
         }
     }
     $seen = [Collections.Generic.HashSet[long]]::new()
+    $appliedRequests = [Collections.Generic.HashSet[long]]::new()
     foreach ($effect in $effects) {
         $id = Read-QA9Id $effect.sequence "$Leg actual applied motion ordinal"
         if (!$seen.Add($id) -or !$eligible.Contains($id)) { throw "$Leg applied motion ordinal was not independently observed" }
+        # Distinct journal rows must consume distinct scored outcomes.
+        if (!$appliedRequests.Add((Read-QA9Id $effect.requestId "$Leg applied request"))) {
+            throw "$Leg repeated applied motion request"
+        }
         $outcome = @($outcomes | Where-Object { $_.Tick -eq $effect.tick -and $_.Request -eq $effect.requestId })
         $selected = @($Capture.Dispositions.Rows | Where-Object {
             $_.Disposition -ceq 'selected' -and $_.Sequence -eq $effect.inputSequence -and $_.Target -eq $effect.tick
@@ -280,7 +285,7 @@ function Invoke-EV47GameplayComparison {
     }
     $rp21 = Join-Path $ev47Root '../trace-readback/reader.ps1'
     $qa20 = Join-Path $ev47Root '../checkpoints/compare.ps1'
-    Assert-EV47CodePin $rp21 '0AC74BA207EE7954D013F7A11D62A6A552959847D5A916912C0F55301FB3CC9C'
+    Assert-EV47CodePin $rp21 '53A29FAE9934EEF1D190A931A88C2E3348E4EC97E6A77483D825F503BA313F24'
     Assert-EV47CodePin $qa20 'DBD1A8D529B7B51982DA4D8AD00AA20536DFBD4A7FE7EE77AA9D17C6F46D3979'
     Assert-EV47CodePin (Join-Path $ev47Root '../checkpoints/expected.psd1') '9364788B80C15584C87D407D672F2D921604BB83F79DEEA120CC1BAE805BCA8A'
     . $rp21

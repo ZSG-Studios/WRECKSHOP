@@ -1,0 +1,11 @@
+{
+  "id": "qualification-wrong-requested-incarnation",
+  "source": "tools/tests/suites/gameplay-trace/cases/qualification-wrong-requested-incarnation.ps1",
+  "reader": "worker",
+  "interrupted": true,
+  "change": [
+    "requestedIncarnation",
+    3
+  ],
+  "expect": "does not confirm the selected owned exchange"
+}

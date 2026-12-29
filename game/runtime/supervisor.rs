@@ -511,6 +511,7 @@ fn supervise(
             return;
         };
         let started = Instant::now();
+        let startup_deadline = started + config.startup_timeout;
         let boot_trace = config.boot_trace.as_ref();
         if let Some(trace) = boot_trace {
             trace.mark_at(
@@ -533,7 +534,7 @@ fn supervise(
         let (outcome, pid) = match Worker::spawn(config, incarnation, trace.as_deref()) {
             Ok(mut worker) => {
                 let pid = worker.child.id();
-                let loaded = worker.load(config, signals, started + config.startup_timeout);
+                let loaded = worker.load(config, signals, startup_deadline);
                 BootTrace::record(
                     boot_trace,
                     BootPhase::LoadReturned,
@@ -545,13 +546,17 @@ fn supervise(
                     if signals.stopped() {
                         return Ok(());
                     }
+                    let ready_at = Instant::now();
+                    if ready_at >= startup_deadline {
+                        return Err(Failure::StartupTimeout);
+                    }
                     signals.pid.store(pid, Ordering::SeqCst);
                     signals.incarnation.store(incarnation, Ordering::SeqCst);
                     emit(Telemetry::Ready {
                         incarnation,
                         pid,
-                        cold: started.elapsed(),
-                        recovery: recovery.take().map(|lost: Instant| lost.elapsed()),
+                        cold: ready_at.duration_since(started),
+                        recovery: recovery.take().map(|lost| ready_at.duration_since(lost)),
                     });
                     worker.serve(config, signals, requests, completions)
                 });

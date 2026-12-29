@@ -1,0 +1,11 @@
+{
+  "id": "missing-complete-host-stop",
+  "source": "tools/tests/suites/gameplay-trace/cases/missing-complete-host-stop.ps1",
+  "reader": "worker",
+  "interrupted": false,
+  "change": [
+    "stop",
+    false
+  ],
+  "expect": "Missing complete authority footer"
+}

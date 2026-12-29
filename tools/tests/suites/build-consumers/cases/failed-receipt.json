@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "failed-receipt",
+  "check": "exports-built",
+  "invalid": [
+    "failed",
+    "unreadable",
+    "newer",
+    "ambiguous",
+    "mismatched",
+    "typed",
+    "missing"
+  ]
+}

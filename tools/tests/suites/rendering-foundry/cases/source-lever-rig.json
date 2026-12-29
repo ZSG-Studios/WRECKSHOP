@@ -1,0 +1,7 @@
+{
+  "id": "source-lever-rig",
+  "source": "tools/foundry/validation/source_cases/lever_rig.py",
+  "selector": "source-lever-rig",
+  "phase": "conformance",
+  "fixture": "lever-rig"
+}

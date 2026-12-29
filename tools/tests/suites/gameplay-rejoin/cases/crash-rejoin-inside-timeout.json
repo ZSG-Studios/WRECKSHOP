@@ -1,0 +1,9 @@
+{
+  "id": "crash-rejoin-inside-timeout",
+  "source": "tools/tests/suites/gameplay-rejoin/cases/crash-rejoin-inside-timeout.ps1",
+  "mode": "plan",
+  "change": [],
+  "proof": "crash-rejoin-inside-timeout",
+  "expect": "pass",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/rejoin.rs"
+}

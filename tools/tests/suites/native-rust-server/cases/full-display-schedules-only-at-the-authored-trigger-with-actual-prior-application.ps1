@@ -1,0 +1,1 @@
+Select-NativeRustTest 'server::sessions::presentation::tests::full_display_schedules_only_at_the_authored_trigger_with_actual_prior_application' 'game/server/sessions/cases/presentation/full_display_schedules_only_at_the_authored_trigger_with_actual_prior_application.rs' 'ServerSessionPresentationUnitTests'

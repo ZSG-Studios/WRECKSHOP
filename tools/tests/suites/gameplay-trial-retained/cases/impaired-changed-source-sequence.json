@@ -1,0 +1,12 @@
+{
+  "id": "impaired-changed-source-sequence",
+  "source": "tools/tests/suites/gameplay-trial-retained/cases/impaired-changed-source-sequence.ps1",
+  "family": "retained",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "changed-source-sequence",
+  "expected": "Selected finish differs in SourceSequence",
+  "finalTick": 2057,
+  "field": "SourceSequence",
+  "change": "increment"
+}

@@ -1,0 +1,12 @@
+{
+  "id": "foreign-native-process",
+  "source": "tools/tests/suites/gameplay-rejoin/cases/foreign-native-process.ps1",
+  "mode": "evidence",
+  "change": [
+    "binding",
+    99
+  ],
+  "proof": "concurrent-same-player",
+  "expect": "Native expiry evidence differs from the observed rejoin binding",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/rejoin.rs"
+}

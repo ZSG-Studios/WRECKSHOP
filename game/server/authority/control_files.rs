@@ -17,8 +17,6 @@ const PAYLOAD_LIMIT: usize = 4096;
 const OPERATION_LIMIT: u32 = 64;
 const FILE_BUDGET: Duration = Duration::from_secs(10);
 const STOP_BUDGET: Duration = Duration::from_secs(2);
-const BACKEND: &str = include_str!("../../shared/networking/connection/private-files.ps1");
-const WORKER: &str = include_str!("../../shared/networking/connection/control-files.ps1");
 
 fn refused() -> io::Error {
     io::Error::other("qualification file helper refused; private state preserved")
@@ -161,6 +159,7 @@ fn read_frames(
     }
 }
 pub(super) struct ControlFiles {
+    _image: std::fs::File,
     directory: PathBuf,
     stop: Stop,
     writes: Option<SyncSender<WriteFrame>>,
@@ -172,62 +171,20 @@ pub(super) struct ControlFiles {
     closed: bool,
 }
 impl ControlFiles {
-    #[cfg(not(windows))]
-    pub(super) fn start(_: &Path) -> io::Result<Self> {
-        Err(refused())
-    }
-
-    #[cfg(windows)]
     pub(super) fn start(directory: &Path) -> io::Result<Self> {
-        use sha2::{Digest, Sha256};
-        use std::{
-            os::windows::process::CommandExt,
-            process::{Command, Stdio},
-        };
-        if !directory.is_absolute()
-            || directory
-                .components()
-                .any(|p| matches!(p, std::path::Component::ParentDir))
-        {
+        if !directory.is_absolute() || directory.components().any(|p| matches!(p, std::path::Component::ParentDir)) {
             return Err(refused());
         }
-        for (source, expected) in [
-            (
-                BACKEND,
-                "1763E0DFF1F28CEEC191A34A9AE8A3D9C85CDF4B92F2D895B47F95FF752B9B51",
-            ),
-            (
-                WORKER,
-                "7FCCC0026B85AB8D79D3DA9B8307D6AB40514C5792B3E0D1A8C3953316A24297",
-            ),
-        ] {
-            let digest = Sha256::digest(source.as_bytes())
-                .iter()
-                .map(|b| format!("{b:02X}"))
-                .collect::<String>();
-            if digest != expected {
-                return Err(refused());
-            }
-        }
-        let script = format!(
-            "$backendSource = @'\n{BACKEND}\n'@\n{WORKER}\nStart-ControlFileWorker -Directory $env:WRECKSHOP_CONTROL_DIRECTORY -Role $env:WRECKSHOP_CONTROL_ROLE -BackendSource $backendSource -InputStream ([Console]::OpenStandardInput()) -OutputStream ([Console]::OpenStandardOutput())"
-        );
-        let executable = PathBuf::from(std::env::var_os("SystemRoot").ok_or_else(refused)?)
-            .join("System32/WindowsPowerShell/v1.0/powershell.exe");
-        let child = Command::new(executable)
-            .args(["-NoProfile", "-NonInteractive", "-Command", &script])
-            .env("WRECKSHOP_CONTROL_DIRECTORY", directory)
-            .env("WRECKSHOP_CONTROL_ROLE", "server")
-            .creation_flags(0x08000000)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()?;
+        let (mut command, image) = crate::shared::networking::connection::private_process::command()?;
+        let child = command.arg("--control-files").arg("server").arg(directory)
+            .stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null()).spawn()?;
         let child = Arc::new(Mutex::new(child));
         let (write_tx, write_rx) = mpsc::sync_channel::<WriteFrame>(1);
         let (reply_tx, reply_rx) = mpsc::sync_channel(1);
         let broken = Arc::new(AtomicBool::new(false));
         let mut client = Self {
+            _image: image,
             directory: directory.to_path_buf(),
             stop: Stop {
                 child,

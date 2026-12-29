@@ -1,0 +1,8 @@
+{
+  "id": "failed-case",
+  "check": "verdict",
+  "selector": "alpha",
+  "field": "second.result",
+  "mutation": "set",
+  "value": "fail"
+}

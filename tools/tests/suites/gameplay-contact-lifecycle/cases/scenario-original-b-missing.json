@@ -1,0 +1,12 @@
+{
+  "id": "scenario-original-b-missing",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-original-b-missing.ps1",
+  "mode": "scenario",
+  "refuse": "original Host, A:1 and B:1",
+  "changes": [
+    {
+      "path": "Closure.Lifetime.Children.B:1",
+      "op": "erase"
+    }
+  ]
+}

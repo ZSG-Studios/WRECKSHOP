@@ -210,102 +210,12 @@ fn replay(leg: Leg, observed_through: u64) -> Result<(), Gap> {
     fixture.finish(observed_through, |_, _, _| panic!("unexpected held value"))
 }
 
-#[test]
-fn both_local_legs_account_genuine_supplied_phase_facts() {
-    assert_eq!(replay(Leg::Zero, T + 57), Ok(()));
-    assert_eq!(replay(Leg::Impaired, T + 57), Ok(()));
-}
+include!("cases/gameplay_fixture_cases/both_local_legs_account_genuine_supplied_phase_facts.rs");
 
-#[test]
-fn one_tick_short_is_incomplete() {
-    assert!(replay(Leg::Impaired, T + 56).is_err());
-}
+include!("cases/gameplay_fixture_cases/one_tick_short_is_incomplete.rs");
 
-#[test]
-fn actual_retry_cannot_become_an_authored_source() {
-    let mut fixture = GameFixture::<u32, HOST_RETRY_CAPACITY>::new(Leg::Zero, T).unwrap();
-    let retry = action(E0, 99, AppendKind::Retry);
-    let origin = Origin {
-        event: E0,
-        raw: RawRef(nz(1)),
-    };
-    let result = fixture.at_source(
-        T,
-        E0,
-        Source {
-            value: retry,
-            available_tick: T,
-            origin: Some(origin),
-        },
-        |_, _, _: Disposition, _| panic!("retry supplied an authored decision"),
-    );
-    let SourceResult::Immediate(value) = result else {
-        panic!("retry did not remain ordinary")
-    };
-    assert_eq!(value.carrier.provenance().unwrap().kind, AppendKind::Retry);
-    assert_eq!(value.context, 700);
-}
+include!("cases/gameplay_fixture_cases/actual_retry_cannot_become_an_authored_source.rs");
 
-#[test]
-fn raw_classification_must_match_carrier_even_before_source() {
-    let mut fixture = GameFixture::<u32, HOST_RETRY_CAPACITY>::new(Leg::Zero, T).unwrap();
-    let retry = action(E0, 99, AppendKind::Retry);
-    assert_eq!(
-        fixture
-            .observe(
-                Stamp {
-                    order: nz(1),
-                    tick: T
-                },
-                &retry,
-                Fact::Raw(Arrival {
-                    event: E0,
-                    raw: RawRef(nz(1)),
-                    kind: ArrivalKind::Original,
-                })
-            )
-            .err(),
-        Some(Gap::UnexpectedKey)
-    );
-}
+include!("cases/gameplay_fixture_cases/raw_classification_must_match_carrier_even_before_source.rs");
 
-#[test]
-fn actual_callback_with_missing_lineage_remains_distinct() {
-    let mut fixture = GameFixture::<u32, HOST_RETRY_CAPACITY>::new(Leg::Zero, T).unwrap();
-    let ordinary = action(E0, 1, AppendKind::Original);
-    let actual = ordinary.carrier.intent();
-    let first = fixture.record_collect(
-        T,
-        actual,
-        Some(Stamp {
-            order: nz(10),
-            tick: T,
-        }),
-        None,
-    );
-    assert_eq!(first.prior, CallbackOrder::NoneObserved);
-    assert_eq!(first.checked_current, Some(nz(10)));
-    assert!(first.release.is_err());
-    let different_tick = fixture.record_collect(
-        T + 1,
-        actual,
-        Some(Stamp {
-            order: nz(11),
-            tick: T,
-        }),
-        None,
-    );
-    assert_eq!(different_tick.prior, CallbackOrder::Observed(nz(10)));
-    assert_eq!(different_tick.checked_current, None);
-    let next = fixture.record_collect(
-        T + 2,
-        actual,
-        Some(Stamp {
-            order: nz(12),
-            tick: T + 2,
-        }),
-        None,
-    );
-    assert_eq!(next.prior, CallbackOrder::Unavailable);
-    assert!(fixture.finish(T + 57, |_, _, _| {}).is_err());
-}
+include!("cases/gameplay_fixture_cases/actual_callback_with_missing_lineage_remains_distinct.rs");

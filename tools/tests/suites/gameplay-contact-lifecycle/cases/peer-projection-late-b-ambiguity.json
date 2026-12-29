@@ -1,0 +1,16 @@
+{
+  "id": "peer-projection-late-b-ambiguity",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/peer-projection-late-b-ambiguity.ps1",
+  "phase": "closed",
+  "mode": "peer",
+  "refuse": "one unambiguous original B:1",
+  "changes": [
+    {
+      "path": "Clients.B.PeerRows",
+      "op": "append",
+      "value": {
+        "kind": "gamePeerAmbiguous"
+      }
+    }
+  ]
+}

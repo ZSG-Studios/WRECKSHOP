@@ -1,0 +1,10 @@
+{
+  "id": "missing-injection",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "missing-injection",
+  "label": "PASS missing injection occurrence",
+  "refusal": "control or complete",
+  "fixture": "window",
+  "intervalNs": 1000000000,
+  "tick": 67
+}

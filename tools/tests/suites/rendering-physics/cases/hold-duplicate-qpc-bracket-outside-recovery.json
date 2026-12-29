@@ -1,0 +1,12 @@
+{
+  "id": "hold-duplicate-qpc-bracket-outside-recovery",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "hold-duplicate-qpc-bracket-outside-recovery",
+  "label": "PASS duplicate QPC bracket outside recovery",
+  "refusal": "one QPC bracket",
+  "fixture": "occurrence",
+  "intervalNs": 16666667,
+  "tick": 59,
+  "confirmationInside": true,
+  "extractionInside": true
+}

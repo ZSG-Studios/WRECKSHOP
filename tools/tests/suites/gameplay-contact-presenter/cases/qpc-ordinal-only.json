@@ -1,0 +1,17 @@
+{
+  "id": "qpc-ordinal-only",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/qpc-ordinal-only.ps1",
+  "mode": "qpc",
+  "refuse": "Expected one independent Windows QPC order witness.",
+  "changes": [
+    {
+      "path": "Evidence.QpcOrder",
+      "op": "erase"
+    },
+    {
+      "path": "Evidence.CausalOrder",
+      "op": "set",
+      "value": {}
+    }
+  ]
+}

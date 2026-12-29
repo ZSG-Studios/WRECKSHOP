@@ -1,0 +1,375 @@
+{
+  "schema": 1,
+  "name": "discovery",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "positive-control",
+      "file": "cases/positive-control.lua"
+    },
+    {
+      "id": "extra-member-undeclared",
+      "file": "cases/extra-member-undeclared.lua"
+    },
+    {
+      "id": "extra-member-declared",
+      "file": "cases/extra-member-declared.lua"
+    },
+    {
+      "id": "missing-member",
+      "file": "cases/missing-member.lua"
+    },
+    {
+      "id": "package-moved-declared",
+      "file": "cases/package-moved-declared.lua"
+    },
+    {
+      "id": "package-moved-undeclared",
+      "file": "cases/package-moved-undeclared.lua"
+    },
+    {
+      "id": "second-suite-declared",
+      "file": "cases/second-suite-declared.lua"
+    },
+    {
+      "id": "second-suite-undeclared",
+      "file": "cases/second-suite-undeclared.lua"
+    },
+    {
+      "id": "unknown-suite",
+      "file": "cases/unknown-suite.lua"
+    },
+    {
+      "id": "missing-suite",
+      "file": "cases/missing-suite.lua"
+    },
+    {
+      "id": "missing-source",
+      "file": "cases/missing-source.lua"
+    },
+    {
+      "id": "omitted-language",
+      "file": "cases/omitted-language.lua"
+    },
+    {
+      "id": "duplicate-package",
+      "file": "cases/duplicate-package.lua"
+    },
+    {
+      "id": "duplicate-case",
+      "file": "cases/duplicate-case.lua"
+    },
+    {
+      "id": "unreadable-manifest",
+      "file": "cases/unreadable-manifest.lua"
+    },
+    {
+      "id": "changed-experience",
+      "file": "cases/changed-experience.lua"
+    },
+    {
+      "id": "experience-no-suite",
+      "file": "cases/experience-no-suite.lua"
+    },
+    {
+      "id": "experience-both-suites",
+      "file": "cases/experience-both-suites.lua"
+    },
+    {
+      "id": "pending-member-early",
+      "file": "cases/pending-member-early.lua"
+    },
+    {
+      "id": "member-single-quoted",
+      "file": "cases/member-single-quoted.lua"
+    },
+    {
+      "id": "member-path-dependency",
+      "file": "cases/member-path-dependency.lua"
+    },
+    {
+      "id": "member-renamed",
+      "file": "cases/member-renamed.lua"
+    },
+    {
+      "id": "empty-source",
+      "file": "cases/empty-source.lua"
+    },
+    {
+      "id": "validation-extra-key",
+      "file": "cases/validation-extra-key.lua"
+    },
+    {
+      "id": "extra-source",
+      "file": "cases/extra-source.lua"
+    },
+    {
+      "id": "extra-tests-file",
+      "file": "cases/extra-tests-file.lua"
+    },
+    {
+      "id": "duplicate-record",
+      "file": "cases/duplicate-record.lua"
+    },
+    {
+      "id": "commands-drift",
+      "file": "cases/commands-drift.lua"
+    },
+    {
+      "id": "checks-drift",
+      "file": "cases/checks-drift.lua"
+    },
+    {
+      "id": "duplicate-qualification-row",
+      "file": "cases/duplicate-qualification-row.lua"
+    },
+    {
+      "id": "missing-qualification-row",
+      "file": "cases/missing-qualification-row.lua"
+    },
+    {
+      "id": "duplicate-qualification-section",
+      "file": "cases/duplicate-qualification-section.lua"
+    },
+    {
+      "id": "malformed-qualification-row",
+      "file": "cases/malformed-qualification-row.lua"
+    },
+    {
+      "id": "test-expected-run",
+      "file": "cases/test-expected-run.lua"
+    },
+    {
+      "id": "test-listed-should-panic",
+      "file": "cases/test-listed-should-panic.lua"
+    },
+    {
+      "id": "test-ignored-extra",
+      "file": "cases/test-ignored-extra.lua"
+    },
+    {
+      "id": "test-should-panic-extra",
+      "file": "cases/test-should-panic-extra.lua"
+    },
+    {
+      "id": "test-doc-extra",
+      "file": "cases/test-doc-extra.lua"
+    },
+    {
+      "id": "test-shared-name",
+      "file": "cases/test-shared-name.lua"
+    },
+    {
+      "id": "test-total-mismatch",
+      "file": "cases/test-total-mismatch.lua"
+    },
+    {
+      "id": "catalog-arguments",
+      "file": "cases/catalog-arguments.lua"
+    },
+    {
+      "id": "catalog-step-failure",
+      "file": "cases/catalog-step-failure.lua"
+    },
+    {
+      "id": "receipt-missing-tool",
+      "file": "cases/receipt-missing-tool.lua"
+    },
+    {
+      "id": "receipt-refused-abi",
+      "file": "cases/receipt-refused-abi.lua"
+    },
+    {
+      "id": "receipt-refused-startup",
+      "file": "cases/receipt-refused-startup.lua"
+    },
+    {
+      "id": "receipt-refused-world",
+      "file": "cases/receipt-refused-world.lua"
+    },
+    {
+      "id": "receipt-refused-toolchain",
+      "file": "cases/receipt-refused-toolchain.lua"
+    },
+    {
+      "id": "check-missing-target",
+      "file": "cases/check-missing-target.lua"
+    },
+    {
+      "id": "guest-timeout",
+      "file": "cases/guest-timeout.lua"
+    },
+    {
+      "id": "stale-report",
+      "file": "cases/stale-report.lua"
+    },
+    {
+      "id": "diff-unicode-name",
+      "file": "cases/diff-unicode-name.lua"
+    },
+    {
+      "id": "diff-git-failure",
+      "file": "cases/diff-git-failure.lua"
+    },
+    {
+      "id": "unknown-package-language",
+      "file": "cases/unknown-package-language.lua"
+    },
+    {
+      "id": "layout-inputs-stale",
+      "file": "cases/layout-inputs-stale.lua"
+    },
+    {
+      "id": "stale-failed-receipt",
+      "file": "cases/stale-failed-receipt.lua"
+    },
+    {
+      "id": "stale-broken-receipt",
+      "file": "cases/stale-broken-receipt.lua"
+    },
+    {
+      "id": "receipt-replaced-whole",
+      "file": "cases/receipt-replaced-whole.lua"
+    },
+    {
+      "id": "catalog-nonzero-exit",
+      "file": "cases/catalog-nonzero-exit.lua"
+    },
+    {
+      "id": "pin-unknown",
+      "file": "cases/pin-unknown.lua"
+    },
+    {
+      "id": "pin-renamed",
+      "file": "cases/pin-renamed.lua"
+    },
+    {
+      "id": "line-endings-fixed",
+      "file": "cases/line-endings-fixed.lua"
+    },
+    {
+      "id": "large-disk-use",
+      "file": "cases/large-disk-use.lua"
+    },
+    {
+      "id": "failed-receipt-exit-code",
+      "file": "cases/failed-receipt-exit-code.lua"
+    },
+    {
+      "id": "nested-checkout",
+      "file": "cases/nested-checkout.lua"
+    },
+    {
+      "id": "unknown-addon-cli",
+      "file": "cases/unknown-addon-cli.lua"
+    },
+    {
+      "id": "removed-language",
+      "file": "cases/removed-language.lua"
+    },
+    {
+      "id": "result-duplicate",
+      "file": "cases/result-duplicate.lua"
+    },
+    {
+      "id": "result-missing",
+      "file": "cases/result-missing.lua"
+    },
+    {
+      "id": "result-unexpected",
+      "file": "cases/result-unexpected.lua"
+    },
+    {
+      "id": "result-none",
+      "file": "cases/result-none.lua"
+    },
+    {
+      "id": "changed-package-input",
+      "file": "cases/changed-package-input.lua"
+    },
+    {
+      "id": "changed-shared-input",
+      "file": "cases/changed-shared-input.lua"
+    },
+    {
+      "id": "unrelated-change",
+      "file": "cases/unrelated-change.lua"
+    },
+    {
+      "id": "runtime-key-refresh",
+      "file": "cases/runtime-key-refresh.lua"
+    },
+    {
+      "id": "abi-expected-run",
+      "file": "cases/abi-expected-run.lua"
+    },
+    {
+      "id": "abi-case-missing",
+      "file": "cases/abi-case-missing.lua"
+    },
+    {
+      "id": "abi-case-extra",
+      "file": "cases/abi-case-extra.lua"
+    },
+    {
+      "id": "abi-case-repeated",
+      "file": "cases/abi-case-repeated.lua"
+    },
+    {
+      "id": "abi-case-reordered",
+      "file": "cases/abi-case-reordered.lua"
+    },
+    {
+      "id": "abi-list-missing",
+      "file": "cases/abi-list-missing.lua"
+    },
+    {
+      "id": "abi-totals-changed",
+      "file": "cases/abi-totals-changed.lua"
+    },
+    {
+      "id": "abi-guest-not-run",
+      "file": "cases/abi-guest-not-run.lua"
+    },
+    {
+      "id": "abi-guest-failed",
+      "file": "cases/abi-guest-failed.lua"
+    },
+    {
+      "id": "abi-worker-case-missing",
+      "file": "cases/abi-worker-case-missing.lua"
+    },
+    {
+      "id": "abi-worker-case-extra",
+      "file": "cases/abi-worker-case-extra.lua"
+    },
+    {
+      "id": "abi-worker-control-only",
+      "file": "cases/abi-worker-control-only.lua"
+    },
+    {
+      "id": "abi-package-missing",
+      "file": "cases/abi-package-missing.lua"
+    },
+    {
+      "id": "abi-foreign-tests",
+      "file": "cases/abi-foreign-tests.lua"
+    },
+    {
+      "id": "abi-worker-block-missing",
+      "file": "cases/abi-worker-block-missing.lua"
+    },
+    {
+      "id": "abi-cargo-failed",
+      "file": "cases/abi-cargo-failed.lua"
+    },
+    {
+      "id": "stage1-role-commands-drift",
+      "file": "cases/stage1-role-commands-drift.lua"
+    },
+    {
+      "id": "stage1-fixture-case-drift",
+      "file": "cases/stage1-fixture-case-drift.lua"
+    }
+  ]
+}

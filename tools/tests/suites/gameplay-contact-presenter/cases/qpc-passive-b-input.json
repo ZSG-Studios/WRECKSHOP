@@ -1,0 +1,13 @@
+{
+  "id": "qpc-passive-b-input",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/qpc-passive-b-input.ps1",
+  "mode": "qpc",
+  "refuse": "Unavailable original A first offer and passive B.",
+  "changes": [
+    {
+      "path": "Evidence.QpcOrder.B.ObservedInputCount",
+      "op": "set",
+      "value": 1
+    }
+  ]
+}

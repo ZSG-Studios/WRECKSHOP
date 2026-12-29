@@ -1,0 +1,11 @@
+{
+  "id": "incomplete-collection",
+  "source": "tools/tests/suites/gameplay-trace/cases/incomplete-collection.ps1",
+  "reader": "worker",
+  "interrupted": false,
+  "change": [
+    "collection",
+    "fail"
+  ],
+  "expect": "completed launcher collection"
+}

@@ -1,0 +1,5 @@
+{
+    "id": "unexpected-stage-entry",
+    "extra": "blank/extra.txt",
+    "refuse": "Unexpected staged contents"
+}

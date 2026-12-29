@@ -1,0 +1,10 @@
+{
+  "id": "early-dwell-disagreement",
+  "source": "tools/tests/suites/gameplay-movement/cases/early-dwell-disagreement.ps1",
+  "mode": "EarlyMovement",
+  "change": [
+    "contacts",
+    2
+  ],
+  "expect": "host and recipient disagree at tick 144"
+}

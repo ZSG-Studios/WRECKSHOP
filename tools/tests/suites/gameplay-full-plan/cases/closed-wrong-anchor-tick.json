@@ -1,0 +1,11 @@
+{
+  "id": "closed-wrong-anchor-tick",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/closed-wrong-anchor-tick.ps1",
+  "phase": "bridge",
+  "change": [
+    "set",
+    "launch.anchorTick",
+    3001
+  ],
+  "expect": "Closed launcher anchor differs"
+}

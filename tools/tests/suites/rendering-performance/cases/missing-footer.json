@@ -1,0 +1,11 @@
+{
+  "id": "missing-footer",
+  "source": "tools/pipeline/domains/rendering/native/src/performance.rs",
+  "selector": "noFooter",
+  "expected": {
+    "authority": "Unavailable",
+    "client": "Pass",
+    "authorityReason": "Capture is missing its completion footer.",
+    "clientReason": "Stage 1 client timing gates met."
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "id": "missing-case-file",
+  "check": "manifest",
+  "omit": "cases/second.json"
+}

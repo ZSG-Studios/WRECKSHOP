@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "fixture-unowned-file",
+  "changes": [
+    [
+      "put",
+      "addons/rust/movement/shared/src/stray.rs",
+      "// stray"
+    ]
+  ],
+  "expect": [
+    "unexpected:addons/rust/movement/shared/src/stray.rs"
+  ]
+}

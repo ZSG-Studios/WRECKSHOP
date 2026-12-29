@@ -1,0 +1,13 @@
+{
+  "id": "qpc-wrong-line",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/qpc-wrong-line.ps1",
+  "mode": "qpc",
+  "refuse": "Unavailable original baseline coordinates: B",
+  "changes": [
+    {
+      "path": "Evidence.QpcOrder.B.Baseline.Line",
+      "op": "set",
+      "value": 3
+    }
+  ]
+}

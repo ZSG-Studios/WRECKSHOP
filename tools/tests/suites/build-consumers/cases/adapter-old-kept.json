@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "adapter-old-kept",
+  "changes": [
+    [
+      "put",
+      "tools/addons/dotnet/pack.mjs",
+      ""
+    ]
+  ],
+  "expect": [
+    "old:tools/addons/dotnet/pack.mjs"
+  ]
+}

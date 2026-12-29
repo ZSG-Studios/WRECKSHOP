@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "name": "gameplay-trial-terminal",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "zero-ordered-at-finish",
+      "file": "cases/zero-ordered-at-finish.json"
+    },
+    {
+      "id": "zero-premature-at-finish",
+      "file": "cases/zero-premature-at-finish.json"
+    },
+    {
+      "id": "zero-string-commit-sequence-at-finish",
+      "file": "cases/zero-string-commit-sequence-at-finish.json"
+    },
+    {
+      "id": "zero-duplicate-commit-at-finish",
+      "file": "cases/zero-duplicate-commit-at-finish.json"
+    },
+    {
+      "id": "zero-missing-commit-at-finish",
+      "file": "cases/zero-missing-commit-at-finish.json"
+    },
+    {
+      "id": "impaired-ordered-at-finish",
+      "file": "cases/impaired-ordered-at-finish.json"
+    },
+    {
+      "id": "impaired-premature-at-finish",
+      "file": "cases/impaired-premature-at-finish.json"
+    },
+    {
+      "id": "impaired-string-commit-sequence-at-finish",
+      "file": "cases/impaired-string-commit-sequence-at-finish.json"
+    },
+    {
+      "id": "impaired-duplicate-commit-at-finish",
+      "file": "cases/impaired-duplicate-commit-at-finish.json"
+    },
+    {
+      "id": "impaired-missing-commit-at-finish",
+      "file": "cases/impaired-missing-commit-at-finish.json"
+    },
+    {
+      "id": "impaired-terminal-true-order",
+      "file": "cases/impaired-terminal-true-order.json"
+    },
+    {
+      "id": "impaired-terminal-duplicate",
+      "file": "cases/impaired-terminal-duplicate.json"
+    },
+    {
+      "id": "impaired-terminal-absent",
+      "file": "cases/impaired-terminal-absent.json"
+    },
+    {
+      "id": "impaired-terminal-wrong-release",
+      "file": "cases/impaired-terminal-wrong-release.json"
+    },
+    {
+      "id": "impaired-terminal-missing-own-collect",
+      "file": "cases/impaired-terminal-missing-own-collect.json"
+    }
+  ]
+}

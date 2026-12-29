@@ -1,0 +1,10 @@
+{
+  "id": "impaired-worker-unterminated-footer",
+  "source": "tools/tests/suites/gameplay-trial-sources/cases/impaired-worker-unterminated-footer.ps1",
+  "family": "sources",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "worker-unterminated-footer",
+  "expected": "Incomplete observation log line",
+  "completions": 5
+}

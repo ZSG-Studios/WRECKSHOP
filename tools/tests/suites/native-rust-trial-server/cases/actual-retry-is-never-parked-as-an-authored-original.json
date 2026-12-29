@@ -1,0 +1,5 @@
+{
+  "id": "actual-retry-is-never-parked-as-an-authored-original",
+  "filter": "server::live::trial_application::tests::actual_retry_is_never_parked_as_an_authored_original",
+  "source": "game/server/live/cases/trial_application/actual_retry_is_never_parked_as_an_authored_original.rs"
+}

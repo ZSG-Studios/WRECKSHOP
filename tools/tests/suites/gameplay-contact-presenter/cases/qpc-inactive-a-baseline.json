@@ -1,0 +1,13 @@
+{
+  "id": "qpc-inactive-a-baseline",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/qpc-inactive-a-baseline.ps1",
+  "mode": "qpc",
+  "refuse": "Unavailable original installed baseline view: A",
+  "changes": [
+    {
+      "path": "Evidence.QpcOrder.A.Baseline.ViewInstalled",
+      "op": "set",
+      "value": false
+    }
+  ]
+}

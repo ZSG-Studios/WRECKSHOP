@@ -14,11 +14,11 @@ will put gameplay in a small editable file and keep binary conversion in
 the SDK. Players will run the packaged result without a compiler or editor.
 
 Start with the [language guide](languages/README.md) to find a movement
-addon and see how it runs. After [Windows setup](../markdowns/wasm.md), run
-one fixture from the repository root.
+addon and see how it runs. Follow the [workspace setup](../markdowns/wasm.md)
+and select one fixture from the repository root with primed caches.
 
-```powershell
-.\tools\xmake.ps1 check-addon movement-rust
+```text
+xmake ws --offline test-case native-guests/rust-shared-abi-v2
 ```
 
 The check builds the package and exercises one movement exchange protocol
@@ -34,7 +34,7 @@ selects the package by ID. Neither step runs gameplay in a live session.
 | [shaders/](shaders/README.md) | WESL placement guidance and planned host support |
 
 Keep addon code in its package under `addons/<language>/<type>/`. The
-[tooling catalog](../tools/addons/catalog.psd1) maps language IDs to build
+[tooling catalog](../tools/pipeline/domains/build/catalog.json) maps language IDs to build
 profiles. Downloaded compilers and generated modules stay under `.data/`.
 
 ## When a gameplay operation is missing

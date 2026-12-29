@@ -1,0 +1,11 @@
+{
+  "id": "native-control-receipt-host",
+  "source": "tools/tests/suites/gameplay-trace/cases/native-control-receipt-host.ps1",
+  "reader": "control",
+  "interrupted": false,
+  "change": [
+    "serverPid",
+    202
+  ],
+  "expect": "Bound native control receipt differs"
+}

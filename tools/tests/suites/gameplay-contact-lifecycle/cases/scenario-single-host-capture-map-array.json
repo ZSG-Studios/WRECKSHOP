@@ -1,0 +1,12 @@
+{
+  "id": "scenario-single-host-capture-map-array",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-single-host-capture-map-array.ps1",
+  "mode": "scenario",
+  "refuse": "original Host capture association",
+  "changes": [
+    {
+      "path": "Closure.SharedScope.Captures.Host",
+      "op": "wrap"
+    }
+  ]
+}

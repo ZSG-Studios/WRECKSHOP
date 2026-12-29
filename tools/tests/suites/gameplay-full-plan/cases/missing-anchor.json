@@ -1,0 +1,10 @@
+{
+  "id": "missing-anchor",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/missing-anchor.ps1",
+  "phase": "materialize",
+  "change": [
+    "remove",
+    "receipt.AnchorTick"
+  ],
+  "expect": "Full anchor"
+}

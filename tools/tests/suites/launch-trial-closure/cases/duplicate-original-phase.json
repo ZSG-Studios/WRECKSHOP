@@ -1,0 +1,7 @@
+{
+  "id": "duplicate-original-phase",
+  "kind": "baseline",
+  "mode": "GameplayImpaired",
+  "change": "duplicate-B",
+  "refuse": "one original role and phase for B"
+}

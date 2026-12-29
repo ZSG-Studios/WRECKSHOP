@@ -1,0 +1,5 @@
+{
+  "schema": 1,
+  "id": "linked-exclusions",
+  "expect": "excluded linked sibling preserved, owned file cleaned, reservation remained held"
+}

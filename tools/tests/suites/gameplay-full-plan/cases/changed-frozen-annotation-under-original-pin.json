@@ -1,0 +1,9 @@
+{
+  "id": "changed-frozen-annotation-under-original-pin",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/changed-frozen-annotation-under-original-pin.ps1",
+  "phase": "materialize",
+  "change": [
+    "tamper-annotation"
+  ],
+  "expect": "reviewed annotation bytes"
+}

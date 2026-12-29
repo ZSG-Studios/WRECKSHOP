@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "id": "bundle-encodes-the-envelope-byte-for-byte",
+  "native": "bundle::tests::encodes_the_envelope_byte_for_byte",
+  "source": "tools/addons/dotnet/pack/src/tests/bundle/encodes_the_envelope_byte_for_byte.rs"
+}

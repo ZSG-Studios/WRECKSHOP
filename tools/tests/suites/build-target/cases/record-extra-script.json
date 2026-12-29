@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "record-extra-script",
+  "family": "tools",
+  "action": "add",
+  "file": "git.bat",
+  "expected": [
+    "extra git.bat"
+  ]
+}

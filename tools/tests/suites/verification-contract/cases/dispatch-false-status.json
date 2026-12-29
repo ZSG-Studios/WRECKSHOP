@@ -1,0 +1,9 @@
+{
+  "id": "dispatch-false-status",
+  "check": "dispatch",
+  "selector": "alpha",
+  "mode": "false",
+  "visits": [
+    "first"
+  ]
+}

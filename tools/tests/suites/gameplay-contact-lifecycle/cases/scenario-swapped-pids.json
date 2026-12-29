@@ -1,0 +1,18 @@
+{
+  "id": "scenario-swapped-pids",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-swapped-pids.ps1",
+  "mode": "scenario",
+  "refuse": "Unavailable original slot or stream binding: A",
+  "changes": [
+    {
+      "path": "Closure.Lifetime.Children.A:1.NativePid",
+      "op": "set",
+      "value": "u32:12"
+    },
+    {
+      "path": "Closure.Lifetime.Children.B:1.NativePid",
+      "op": "set",
+      "value": "u32:11"
+    }
+  ]
+}

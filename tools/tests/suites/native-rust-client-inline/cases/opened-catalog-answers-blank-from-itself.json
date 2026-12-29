@@ -1,0 +1,7 @@
+{
+  "id": "opened-catalog-answers-blank-from-itself",
+  "filter": "runtime::addon_host::tests::opened_catalog_answers_blank_from_itself",
+  "source": "game/runtime/addon-host/tests.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

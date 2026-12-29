@@ -1,0 +1,12 @@
+{
+  "id": "gap-in-motion-window",
+  "source": "tools/tests/suites/gameplay-rejoin/cases/gap-in-motion-window.ps1",
+  "mode": "evidence",
+  "change": [
+    "omitTick",
+    3200
+  ],
+  "proof": "concurrent-same-player",
+  "expect": "Missing complete single-effect motion evidence",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/rejoin.rs"
+}

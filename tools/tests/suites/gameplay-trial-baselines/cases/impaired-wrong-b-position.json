@@ -1,0 +1,15 @@
+{
+  "id": "impaired-wrong-b-position",
+  "source": "tools/tests/suites/gameplay-trial-baselines/cases/impaired-wrong-b-position.ps1",
+  "family": "baselines",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "wrong-b-position",
+  "expected": "B baseline position",
+  "edits": [
+    {
+      "field": "B.publication.state.positionMm.1",
+      "to": 100
+    }
+  ]
+}

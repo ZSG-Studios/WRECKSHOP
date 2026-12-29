@@ -1,0 +1,9 @@
+{
+  "id": "unknown-argument",
+  "kind": "usage",
+  "flag": "--startpu",
+  "experience": "blank",
+  "refuse": [
+    "usage: wreckshop"
+  ]
+}

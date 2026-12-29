@@ -1,0 +1,7 @@
+{
+  "id": "wrapped-case-id",
+  "check": "verdict",
+  "selector": "alpha",
+  "field": "first.id",
+  "mutation": "wrap"
+}

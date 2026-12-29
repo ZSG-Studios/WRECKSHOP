@@ -61,11 +61,51 @@
     # --catalog stays these 10 lines. 'blank' is loaded from its folder, never listed here.
     Catalog = 'movement', 'movement-assemblyscript', 'movement-c', 'movement-c3', 'movement-cpp', 'movement-csharp', 'movement-luau', 'movement-odin', 'movement-rust', 'movement-zig'
 
+    # Missing an entire folder must not silently remove a migrated suite from layout.
+    # A new direct suite is discoverable without changing this baseline.
+    RequiredSuites = @(
+        'layout', 'discovery', 'verification-contract', 'workflow-scheduling',
+        'build-cache', 'build-consumers', 'build-consumers-built', 'build-dotnet-pack', 'build-linux-cpu',
+        'build-notices', 'build-run-history', 'build-target', 'build-validation-lifecycle', 'build-website',
+        'gameplay-compare', 'gameplay-contact-denial', 'gameplay-contact-encounter',
+        'gameplay-contact-lifecycle', 'gameplay-contact-presenter', 'gameplay-d29', 'gameplay-full-plan',
+        'gameplay-impairment', 'gameplay-movement', 'gameplay-observations', 'gameplay-rejoin',
+        'gameplay-replacement', 'gameplay-simulator', 'gameplay-trace', 'gameplay-trial-baselines',
+        'gameplay-trial-joint', 'gameplay-trial-occurrences', 'gameplay-trial-pair', 'gameplay-trial-retained',
+        'gameplay-trial-sources', 'gameplay-trial-terminal', 'gameplay-variants',
+        'launch-entry', 'launch-fixtures', 'launch-graph', 'launch-pins', 'launch-preflight',
+        'launch-startup', 'launch-terminal', 'launch-trial-closure', 'launch-trial-routing', 'launch-trial-rust',
+        'native-abi', 'native-guests', 'native-rust-client', 'native-rust-server', 'native-rust-trial-client',
+        'native-rust-trial-server', 'native-rust-worker-trace', 'native-world',
+        'rendering-display', 'rendering-foundry', 'rendering-frame-evidence', 'rendering-frames',
+        'rendering-performance', 'rendering-physics', 'rendering-timing'
+    )
+
     Suites = @(
         # One case per package: the shared worker fixture. Client and server execution is later.
         @{ Id = 'movement-abi-v2'; State = 'current'; Runner = 'worker'; Abi = 2; Cases = @('shared-worker-fixture') }
         # Negative controls run by 'layout' (tools/tests/discovery.ps1).
-        @{ Id = 'discovery'; State = 'current'; Runner = 'script'; Cases = @('positive-control', 'extra-member-undeclared', 'extra-member-declared', 'missing-member', 'package-moved-declared', 'package-moved-undeclared', 'second-suite-declared', 'second-suite-undeclared', 'unknown-suite', 'missing-suite', 'missing-source', 'omitted-language', 'duplicate-package', 'duplicate-case', 'unreadable-manifest', 'changed-experience', 'pending-member-early', 'pin-unknown', 'pin-renamed', 'line-endings-fixed', 'large-disk-use', 'failed-receipt-exit-code', 'nested-checkout', 'unknown-addon-cli', 'removed-language', 'member-single-quoted', 'member-path-dependency', 'member-renamed', 'empty-source', 'validation-extra-key', 'extra-source', 'extra-tests-file', 'duplicate-record', 'commands-drift', 'checks-drift', 'test-expected-run', 'test-listed-should-panic', 'test-ignored-extra', 'test-should-panic-extra', 'test-doc-extra', 'test-shared-name', 'test-total-mismatch', 'catalog-arguments', 'catalog-step-failure', 'receipt-missing-tool', 'check-missing-target', 'stale-report', 'diff-unicode-name', 'diff-git-failure', 'result-duplicate', 'result-missing', 'result-unexpected', 'result-none', 'changed-package-input', 'changed-shared-input', 'unrelated-change', 'runtime-key-refresh', 'unknown-package-language', 'layout-inputs-stale', 'stale-failed-receipt', 'catalog-nonzero-exit', 'abi-expected-run', 'abi-case-missing', 'abi-case-extra', 'abi-case-repeated', 'abi-case-reordered', 'abi-list-missing', 'abi-totals-changed', 'abi-guest-not-run', 'abi-guest-failed', 'abi-worker-case-missing', 'abi-worker-case-extra', 'abi-worker-control-only', 'abi-cargo-failed', 'stale-broken-receipt', 'receipt-replaced-whole', 'guest-timeout', 'experience-no-suite', 'experience-both-suites', 'abi-foreign-tests', 'abi-worker-block-missing', 'abi-package-missing', 'receipt-refused-toolchain', 'receipt-refused-abi', 'receipt-refused-startup', 'receipt-refused-world', 'stage1-role-commands-drift', 'stage1-fixture-case-drift') }
+        @{ Id = 'discovery'; State = 'current'; Runner = 'script'; Cases = @('positive-control', 'extra-member-undeclared', 'extra-member-declared', 'missing-member', 'package-moved-declared', 'package-moved-undeclared', 'second-suite-declared', 'second-suite-undeclared', 'unknown-suite', 'missing-suite', 'missing-source', 'omitted-language', 'duplicate-package', 'duplicate-case', 'unreadable-manifest', 'changed-experience', 'pending-member-early', 'pin-unknown', 'pin-renamed', 'line-endings-fixed', 'large-disk-use', 'failed-receipt-exit-code', 'nested-checkout', 'unknown-addon-cli', 'removed-language', 'member-single-quoted', 'member-path-dependency', 'member-renamed', 'empty-source', 'validation-extra-key', 'extra-source', 'extra-tests-file', 'duplicate-record', 'commands-drift', 'checks-drift', 'duplicate-qualification-row', 'missing-qualification-row', 'duplicate-qualification-section', 'malformed-qualification-row', 'test-expected-run', 'test-listed-should-panic', 'test-ignored-extra', 'test-should-panic-extra', 'test-doc-extra', 'test-shared-name', 'test-total-mismatch', 'catalog-arguments', 'catalog-step-failure', 'receipt-missing-tool', 'check-missing-target', 'stale-report', 'diff-unicode-name', 'diff-git-failure', 'result-duplicate', 'result-missing', 'result-unexpected', 'result-none', 'changed-package-input', 'changed-shared-input', 'unrelated-change', 'runtime-key-refresh', 'unknown-package-language', 'layout-inputs-stale', 'stale-failed-receipt', 'catalog-nonzero-exit', 'abi-expected-run', 'abi-case-missing', 'abi-case-extra', 'abi-case-repeated', 'abi-case-reordered', 'abi-list-missing', 'abi-totals-changed', 'abi-guest-not-run', 'abi-guest-failed', 'abi-worker-case-missing', 'abi-worker-case-extra', 'abi-worker-control-only', 'abi-cargo-failed', 'stale-broken-receipt', 'receipt-replaced-whole', 'guest-timeout', 'experience-no-suite', 'experience-both-suites', 'abi-foreign-tests', 'abi-worker-block-missing', 'abi-package-missing', 'receipt-refused-toolchain', 'receipt-refused-abi', 'receipt-refused-startup', 'receipt-refused-world', 'stage1-role-commands-drift', 'stage1-fixture-case-drift') }
+        @{ Id = 'layout'; State = 'current'; Runner = 'script'
+           Cases = @('required-files', 'registered-sources', 'retired-tool-paths', 'checkout-inventory',
+               'platform-entry-points', 'role-features', 'rust-test-inventory', 'xmake-menus', 'live-route-inputs',
+               'live-dispatch-targets', 'pin-routes', 'session-modes', 'incompatible-protocol', 'addon-toolchain',
+               'language-catalog', 'fixture-sdk-links') }
+        @{ Id = 'verification-contract'; State = 'current'; Runner = 'script'
+           Cases = @('ignore-nested-suite', 'select-ordered-batch', 'missing-coordinator', 'missing-case-file',
+               'wrong-suite-name', 'invalid-case-id', 'escaping-case-id', 'duplicate-case-id', 'duplicate-case-file',
+               'escaping-case-file', 'escaping-coordinator', 'unknown-suite', 'unknown-case', 'empty-selector',
+               'duplicate-suite', 'duplicate-selection', 'overlapping-suite-first', 'overlapping-case-first',
+               'wrapped-result', 'renamed-suite', 'renamed-case', 'wrong-case-file', 'missing-case', 'duplicate-case-row',
+               'unexpected-case', 'failed-suite', 'failed-case', 'missing-status', 'wrapped-status', 'wrapped-case-status',
+               'wrapped-case-id', 'wrapped-case-file', 'focused-promoted', 'focused-wrong-case', 'focused-scalar-row',
+               'registration-coverage', 'unused-inputs', 'dispatch-focused', 'dispatch-missing-verdict',
+               'dispatch-duplicate-verdict', 'dispatch-throw', 'dispatch-false-status', 'dispatch-injected-verdict',
+               'dispatch-nonzero-exit', 'dispatch-legacy-success', 'dispatch-legacy-failure', 'batch-input-map',
+               'batch-partial-verdict', 'batch-source-change', 'batch-repeated-suite',
+               'coordinator-missing-verdict', 'coordinator-duplicate-verdict', 'coordinator-nonzero-exit',
+               'batch-cancel-between-entries', 'batch-cancel-before-first', 'offline-propagation',
+               'batch-prior-source-change', 'rust-expected-panic', 'rust-ignored-case', 'rust-misplaced-panic', 'rust-removed-panic') }
         # Stage 1 data fixtures. These do not qualify the live Windows session or either role artifact.
         @{ Id = 'live-role-graph-fixture'; State = 'current'; Check = 'LIVE-01'; Runner = 'script'
            Cases = @('graphs-and-type-only-origins', 'proc-macro-rows-and-origins', 'proc-macro-malformed-row', 'proc-macro-vendored-origin-refused', 'empty-graph', 'truncated-depth', 'forbidden-closure', 'client-control-missing',
@@ -199,7 +239,7 @@
 
     # xmake's command list and the launcher's ValidateSet, compared by 'layout'.
     Commands = @{
-        Xmake = 'setup', 'doctor', 'list', 'build', 'build-client', 'build-server', 'build-incompatible-client', 'build-trial-client', 'build-trial-server', 'build-trial-incompatible-client', 'play-client', 'play-server', 'role-graph', 'live-session',
+        Xmake = 'setup', 'doctor', 'list', 'test-list', 'test-suite', 'test-case', 'test-batch', 'build', 'build-client', 'build-server', 'build-incompatible-client', 'build-trial-client', 'build-trial-server', 'build-trial-incompatible-client', 'play-client', 'play-server', 'role-graph', 'live-session',
             'live-stage', 'live-pin-snapshot', 'live-pin-verify', 'live-project-identity', 'live-pin-capture',
             'live-normalize', 'live-rejoin-review', 'live-gameplay-review', 'live-compare', 'live-performance', 'live-frames',
             'test-live-graph', 'test-live-compare', 'test-live-observations', 'test-live-performance',
@@ -207,7 +247,7 @@
             'test', 'test-server', 'run', 'catalog', 'addons', 'check', 'check-addon', 'prepare-csharp', 'test-validation-lifecycle',
             'website', 'layout', 'consumers', 'consumers-built', 'abi', 'target', 'world', 'startup', 'run-history', 'upstream', 'stale'
         XmakeLinux = 'setup', 'doctor', 'role-graph', 'build-server', 'build-worker', 'test-server', 'test-worker', 'test-world',
-            'check-rust-worker', 'startup-blank'
+            'check-rust-worker', 'startup-blank', 'test-list', 'test-suite', 'test-case', 'test-batch'
         Launcher = 'setup', 'doctor', 'list', 'build', 'build-client', 'build-server', 'build-incompatible-client', 'build-trial-client', 'build-trial-server', 'build-trial-incompatible-client', 'play-client', 'play-server', 'role-graph', 'live-normalize', 'live-rejoin-review', 'test', 'test-server', 'addons', 'check', 'check-addon', 'website',
             'layout', 'consumers', 'consumers-built', 'abi', 'target', 'world', 'startup', 'stale'
     }
@@ -745,6 +785,8 @@
         @{ Id = 'workspace/test-server/timing';    State = 'current' }
         @{ Id = 'workspace/test-server/presentation'; State = 'current' }
         @{ Id = 'workspace/test-server/focused';   State = 'current' }
+        @{ Id = 'workspace/test-server/protocol-diagnostics'; State = 'current' }
+        @{ Id = 'workspace/test-server/control-files'; State = 'current' }
         @{ Id = 'workspace/test-server/lifecycle'; State = 'current' }
         @{ Id = 'workspace/test-server/restoration-job'; State = 'current' }
         @{ Id = 'workspace/test-server/restoration-stop'; State = 'current' }
@@ -798,7 +840,16 @@
         'tools/workspace.ps1', 'tools/cargo.ps1', 'tools/wreckshop.ps1',
         'tools/consumers.ps1', 'tools/consumers-artifacts.ps1', 'tools/tests/consumers.ps1', 'tools/tests/consumers.psd1', 'tools/tests/consumers-built.ps1',
         'tools/discovery.ps1', 'tools/runs.ps1', 'tools/retention.ps1', 'tools/tests/discovery.ps1', 'tools/tests/abi.ps1',
-        'tools/tests/target.ps1', 'tools/windows/target.ps1', 'tools/windows/toolchain.ps1',
+        'tools/tests/expected.psd1', 'tools/tests/layout.ps1', 'tools/tests/register.psd1',
+        'tools/tests/run.ps1', 'tools/tests/suite-runner.ps1', 'tools/tests/suite-registry.ps1', 'tools/tests/suite-dispatch.ps1',
+        'tools/tests/suites/README.md', 'tools/tests/suites/discovery/suite.psd1',
+        'tools/tests/suites/layout/suite.psd1', 'tools/tests/suites/verification-contract/suite.psd1',
+        'tools/tests/run-history.ps1', 'tools/tests/validation-lifecycle.ps1', 'tools/windows/validation-lifecycle.ps1',
+        'tools/tests/workflow/process-preflight.ps1', 'tools/workflow/process-preflight.ps1',
+        'tools/tests/multiplayer/fixture-slot.ps1', 'tools/tests/multiplayer/session-gates.psd1',
+        'tools/tests/multiplayer/movement-vectors.psd1', 'tools/tests/target.ps1',
+        'tools/foundry/blender/tests/headless.py', 'tools/foundry/validation/make_fixtures.py',
+        'tools/foundry/validation/check_glb.py', 'tools/windows/target.ps1', 'tools/windows/toolchain.ps1',
         'tools/tests/world.ps1', 'game/shared/world/tests/expected/world.txt',
         'tools/tests/startup.ps1', 'tools/tests/ProcessTree.cs',
         'tools/live/trial-mismatch-release.ps1',

@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "retired-name",
+  "changes": [
+    [
+      "append",
+      "sdk/abi/abi.h",
+      "int egp_buffer(void);"
+    ]
+  ],
+  "expect": [
+    "retired:egp_buffer"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "id": "zero-missing-retained-finish",
+  "source": "tools/tests/suites/gameplay-trial-retained/cases/zero-missing-retained-finish.ps1",
+  "family": "retained",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "missing-retained-finish",
+  "expected": "Missing reviewed launcher observedFinish",
+  "finalTick": 1057
+}

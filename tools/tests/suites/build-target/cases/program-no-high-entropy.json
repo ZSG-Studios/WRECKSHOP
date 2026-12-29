@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "id": "program-no-high-entropy",
+  "family": "image",
+  "flags": 32864,
+  "expected": [
+    "a.exe:flags-8060"
+  ]
+}

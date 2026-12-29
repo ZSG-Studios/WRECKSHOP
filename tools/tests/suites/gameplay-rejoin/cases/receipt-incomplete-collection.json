@@ -1,0 +1,12 @@
+{
+  "id": "receipt-incomplete-collection",
+  "source": "tools/tests/suites/gameplay-rejoin/cases/receipt-incomplete-collection.ps1",
+  "mode": "receipt",
+  "change": [
+    "collection",
+    "incomplete"
+  ],
+  "proof": "crash-rejoin-inside-timeout",
+  "expect": "Collection differs from the completed variant binding",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/rejoin.rs"
+}

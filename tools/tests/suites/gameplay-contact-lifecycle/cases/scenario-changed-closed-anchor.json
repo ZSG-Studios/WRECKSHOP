@@ -1,0 +1,13 @@
+{
+  "id": "scenario-changed-closed-anchor",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-changed-closed-anchor.ps1",
+  "mode": "scenario",
+  "refuse": "same original closed pair",
+  "changes": [
+    {
+      "path": "Closure.Inputs.Anchor.AnchorTick",
+      "op": "set",
+      "value": 1001
+    }
+  ]
+}

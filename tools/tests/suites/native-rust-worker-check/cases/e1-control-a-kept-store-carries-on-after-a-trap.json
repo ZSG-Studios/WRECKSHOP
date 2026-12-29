@@ -1,0 +1,7 @@
+{
+  "id": "e1-control-a-kept-store-carries-on-after-a-trap",
+  "filter": "check::faults::e1_control_a_kept_store_carries_on_after_a_trap",
+  "source": "game/runtime/addon-worker/src/check/faults.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

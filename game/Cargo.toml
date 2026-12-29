@@ -22,6 +22,7 @@ client = [
     "bevy_rapier2d/default",
     "bevy_rapier3d/default",
     "lightyear/client",
+    "dep:serde_json",
 ]
 server = ["lightyear/server", "dep:serde_json"]
 test-incompatible-client = ["client"]

@@ -1,0 +1,10 @@
+{
+  "id": "first-return-different-body",
+  "source": "tools/tests/suites/gameplay-movement/cases/first-return-different-body.ps1",
+  "mode": "Full",
+  "change": [
+    "body",
+    10
+  ],
+  "expect": "First return lacks released control"
+}

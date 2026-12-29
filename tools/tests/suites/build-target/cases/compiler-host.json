@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "id": "compiler-host",
+  "family": "source",
+  "arguments": [
+    "-vV"
+  ],
+  "field": "host"
+}

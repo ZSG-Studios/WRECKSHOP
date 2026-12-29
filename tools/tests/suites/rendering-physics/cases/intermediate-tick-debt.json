@@ -1,0 +1,10 @@
+{
+  "id": "intermediate-tick-debt",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "intermediate-tick-debt",
+  "label": "PASS intermediate tick misreported",
+  "refusal": "recorder disagrees",
+  "fixture": "window",
+  "intervalNs": 1000000000,
+  "tick": 67
+}

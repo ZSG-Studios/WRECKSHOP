@@ -1,0 +1,18 @@
+{
+  "id": "qpc-alias-origins",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/qpc-alias-origins.ps1",
+  "mode": "qpc",
+  "refuse": "Expected distinct retained original A and B streams.",
+  "changes": [
+    {
+      "path": "Evidence.QpcOrder.B.StreamRef",
+      "op": "copy",
+      "source": "Evidence.QpcOrder.A.StreamRef"
+    },
+    {
+      "path": "Evidence.OriginalLines.B.SourceRef",
+      "op": "copy",
+      "source": "Evidence.QpcOrder.A.StreamRef"
+    }
+  ]
+}

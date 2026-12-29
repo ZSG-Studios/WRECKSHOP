@@ -1,0 +1,7 @@
+{
+  "id": "nonnumeric-body",
+  "source": "tools/pipeline/domains/rendering/native/src/frames/fixtures.rs",
+  "selector": "nonnumeric-body",
+  "label": "PASS frame nonnumeric body",
+  "refusal": "Invalid camera vector component"
+}

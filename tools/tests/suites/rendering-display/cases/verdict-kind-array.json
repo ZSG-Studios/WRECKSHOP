@@ -1,0 +1,11 @@
+{
+  "id": "verdict-kind-array",
+  "source": "tools/pipeline/domains/rendering/native/src/display.rs",
+  "selector": "verdict-kind-array",
+  "label": "PASS: array verdict kind",
+  "pointer": "/event/kind",
+  "replacement": [
+    "fullDisplaySettingsApplication"
+  ],
+  "refusal": "original request bytes"
+}

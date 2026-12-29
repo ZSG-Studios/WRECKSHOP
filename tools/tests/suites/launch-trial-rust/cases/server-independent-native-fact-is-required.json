@@ -1,0 +1,6 @@
+{
+  "id": "server-independent-native-fact-is-required",
+  "role": "server",
+  "test": "runtime::launch::gameplay_entry::fixture::tests::independent_native_fact_is_required",
+  "source": "game/runtime/launch/gameplay_fixture.rs"
+}

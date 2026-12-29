@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "id": "program-local-folder",
+  "family": "image",
+  "folder": "a.exe.local",
+  "expected": [
+    "a.exe.local:override"
+  ]
+}

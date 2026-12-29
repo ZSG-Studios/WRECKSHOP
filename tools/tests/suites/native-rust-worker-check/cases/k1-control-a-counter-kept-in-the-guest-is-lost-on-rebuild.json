@@ -1,0 +1,7 @@
+{
+  "id": "k1-control-a-counter-kept-in-the-guest-is-lost-on-rebuild",
+  "filter": "check::checkpoint::k1_control_a_counter_kept_in_the_guest_is_lost_on_rebuild",
+  "source": "game/runtime/addon-worker/src/check/checkpoint.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

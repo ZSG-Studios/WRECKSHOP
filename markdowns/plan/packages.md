@@ -2,7 +2,7 @@
 
 [Plan](README.md) · [Creator tools](editor.md) · [Runtime](runtime.md) · [Acceptance](acceptance.md)
 
-This design adapts the player and creator workflows in EGP Master §§3–5, 7, 10–11, 16, 22–23 and Technical §§4–6. The [existing catalog](../../game/runtime/addon-host/mod.rs) only reads embedded movement definitions. WRECKSHOP still needs the release format, resolver, installed library, updater and services below. Trial details such as retention counts and service providers independently.
+This design adapts the player and creator workflows in EGP Master §§3–5, 7, 10–11, 16, 22–23 and Technical §§4–6. The [development catalog](../../game/runtime/addon-host/mod.rs) supports the guest-free blank experience and movement. [Project selection](../../game/runtime/selection.rs) resolves the development inputs from disk. WRECKSHOP still needs the release format, resolver, installed library, updater and services below. Trial details such as retention counts and service providers independently.
 
 ## One package model
 

@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "consumer-note-empty",
+  "changes": [
+    [
+      "set",
+      "/Consumers/8/Note",
+      ""
+    ]
+  ],
+  "expect": [
+    "note:xmake.lua"
+  ]
+}

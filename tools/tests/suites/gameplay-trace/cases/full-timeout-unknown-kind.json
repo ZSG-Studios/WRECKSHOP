@@ -1,0 +1,11 @@
+{
+  "id": "full-timeout-unknown-kind",
+  "source": "tools/tests/suites/gameplay-trace/cases/full-timeout-unknown-kind.ps1",
+  "reader": "expiry",
+  "interrupted": false,
+  "change": [
+    "kind",
+    "unknownRetirement"
+  ],
+  "expect": "Unknown authority observation kind"
+}

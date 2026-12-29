@@ -1,0 +1,10 @@
+{
+  "id": "impaired-worker-stale-bytes",
+  "source": "tools/tests/suites/gameplay-trial-sources/cases/impaired-worker-stale-bytes.ps1",
+  "family": "sources",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "worker-stale-bytes",
+  "expected": "Worker original bytes differ",
+  "completions": 5
+}

@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "name": "gameplay-observations",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "matched-process-attempts",
+      "file": "cases/matched-process-attempts.json"
+    },
+    {
+      "id": "preserve-recipient-disagreement",
+      "file": "cases/preserve-recipient-disagreement.json"
+    },
+    {
+      "id": "missing-recipient",
+      "file": "cases/missing-recipient.json"
+    },
+    {
+      "id": "duplicate-recipient",
+      "file": "cases/duplicate-recipient.json"
+    },
+    {
+      "id": "wrong-tick",
+      "file": "cases/wrong-tick.json"
+    },
+    {
+      "id": "missing-cues",
+      "file": "cases/missing-cues.json"
+    },
+    {
+      "id": "dropped",
+      "file": "cases/dropped.json"
+    },
+    {
+      "id": "different-run",
+      "file": "cases/different-run.json"
+    },
+    {
+      "id": "wrong-worker-tick",
+      "file": "cases/wrong-worker-tick.json"
+    },
+    {
+      "id": "missing-worker",
+      "file": "cases/missing-worker.json"
+    },
+    {
+      "id": "wrong-crash-process",
+      "file": "cases/wrong-crash-process.json"
+    },
+    {
+      "id": "wrong-clean-process",
+      "file": "cases/wrong-clean-process.json"
+    },
+    {
+      "id": "wrong-clean-epoch",
+      "file": "cases/wrong-clean-epoch.json"
+    },
+    {
+      "id": "reused-clean-process",
+      "file": "cases/reused-clean-process.json"
+    },
+    {
+      "id": "missing-clean-trace",
+      "file": "cases/missing-clean-trace.json"
+    },
+    {
+      "id": "different-host-row-session",
+      "file": "cases/different-host-row-session.json"
+    }
+  ]
+}

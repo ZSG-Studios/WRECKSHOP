@@ -1,0 +1,9 @@
+{
+  "id": "qpc-one-counter-separation",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/qpc-one-counter-separation.ps1",
+  "mode": "qpc",
+  "expect": {
+    "bootstrap": 101,
+    "offer": 102
+  }
+}

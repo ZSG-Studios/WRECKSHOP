@@ -1,0 +1,21 @@
+{
+  "id": "empty",
+  "source": "tools/tests/suites/gameplay-impairment/cases/empty.ps1",
+  "domain": "impairment",
+  "operation": "schedule",
+  "events": [],
+  "policy": {
+    "seed": 1
+  },
+  "expected": {
+    "order": [],
+    "counts": {
+      "inputs": 0,
+      "dropped": 0,
+      "duplicates": 0,
+      "reorderDelays": 0,
+      "outOfOrderOriginals": 0,
+      "deliveries": 0
+    }
+  }
+}

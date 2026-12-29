@@ -1,0 +1,13 @@
+{
+  "id": "scenario-wrong-host-pid",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-wrong-host-pid.ps1",
+  "mode": "scenario",
+  "refuse": "Original presenter binding differs: A",
+  "changes": [
+    {
+      "path": "Closure.A.receipt.binding.host_process",
+      "op": "set",
+      "value": "u32:55"
+    }
+  ]
+}

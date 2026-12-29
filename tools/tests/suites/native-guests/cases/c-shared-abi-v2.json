@@ -1,0 +1,8 @@
+{
+  "id": "c-shared-abi-v2",
+  "language": "c",
+  "profile": "direct",
+  "addon": "movement-c",
+  "source": "addons/c/movement/tests/validation.toml",
+  "suite": "movement-abi-v2"
+}

@@ -2,15 +2,23 @@
 # Regenerate the Rust and website notices from the lockfiles, offline.
 # -Check writes nothing and fails when the committed notices differ, or when an engine
 # revision or guest tool version written in them differs from its pin.
+[CmdletBinding()]
 param(
     [switch] $Check,
     # Folder holding tools/rust and cache/cargo from tools/windows/setup.ps1.
     [string] $Data,
     # Cargo home holding every crate in Cargo.lock, for all platforms and features.
-    [string] $CargoHome
+    [string] $CargoHome,
+    # Read-only selection for the registered coordinator.
+    [string] $CaseId,
+    [switch] $PassThru
 )
 
 $ErrorActionPreference = 'Stop'
+if (!$Check -and ($PassThru -or $PSBoundParameters.ContainsKey('CaseId'))) {
+    throw 'Notice case selection and structured results require -Check.'
+}
+if ($PSBoundParameters.ContainsKey('CaseId') -and !$CaseId) { throw 'An empty notice case is invalid.' }
 $toolData = $Data
 . "$PSScriptRoot/workspace.ps1"
 . "$PSScriptRoot/windows/toolchain.ps1"
@@ -22,15 +30,23 @@ if (!$CargoHome) { $CargoHome = Join-Path $data 'cache/cargo' }
 $noticesPath = Join-Path $root 'THIRD-PARTY-NOTICES.md'
 $textsPath = Join-Path $root 'LICENSES/third-party/rust-crates.txt'
 
+function Get-CachedCrates([string] $HomePath) {
+    $cache = Join-Path $HomePath 'registry/cache'
+    if (Test-Path -LiteralPath $cache) {
+        foreach ($registry in Get-ChildItem -LiteralPath $cache -Directory) {
+            foreach ($file in Get-ChildItem -LiteralPath $registry.FullName -Filter '*.crate' -File) {
+                $file.Name
+            }
+        }
+    }
+}
+
 # cargo stops at the first absent crate, so name all of them first.
 function Assert-CratesCached {
     $lock = [IO.File]::ReadAllText((Join-Path $root 'Cargo.lock'))
     $pattern = 'name = "([^"]+)"\r?\nversion = "([^"]+)"\r?\nsource = "registry\+'
     $cached = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-    $cache = Join-Path $CargoHome 'registry/cache'
-    if (Test-Path -LiteralPath $cache) {
-        foreach ($file in Get-ChildItem -Path (Join-Path $cache '*/*.crate')) { [void] $cached.Add($file.Name) }
-    }
+    foreach ($name in Get-CachedCrates $CargoHome) { [void] $cached.Add($name) }
     $missing = foreach ($match in [regex]::Matches($lock, $pattern)) {
         $crate = "$($match.Groups[1].Value)-$($match.Groups[2].Value).crate"
         if (!$cached.Contains($crate)) { $crate }
@@ -38,7 +54,7 @@ function Assert-CratesCached {
     if ($missing) {
         $missing | ForEach-Object { Write-Host "Missing crate: $_" }
         Write-Host "$(@($missing).Count) locked crates are not in $CargoHome. Run cargo fetch --locked with that CARGO_HOME."
-        exit 1
+        throw "Incomplete crate cache in $CargoHome."
     }
 }
 
@@ -221,54 +237,6 @@ function Get-WebsiteList {
     Format-Groups $groups 'Source'
 }
 
-# Hand-written revisions and versions, compared with the pins they describe.
-function Get-PinMismatches([string] $Document) {
-    $text = $Document -replace '(?s)<!-- begin:(\w+) -->.*?<!-- end:\1 -->', ''
-    foreach ($source in & (Join-Path $PSScriptRoot 'upstream.ps1')) {
-        $row = [regex]::Match($text, '(?m)^\| `' + [regex]::Escape($source.Path) + '` \|.*$').Value
-        $revisions = [regex]::Matches($row, '\b[0-9a-f]{40}\b').Value
-        if ("$revisions" -cne $source.Pin) { "$($source.Path): notices say '$revisions', the pin is $($source.Pin)" }
-    }
-
-    $catalog = Import-PowerShellDataFile (Join-Path $PSScriptRoot 'windows/packages.psd1')
-    # How the notices name each catalog entry. Every entry needs a line here.
-    $labels = @{
-        xmake = 'Xmake'; zig = 'Zig'; odin = 'Odin'; wasi = 'WASI SDK'; node = 'Node\.js'; dotnet = '\.NET SDK'
-        monowasi = 'Mono WASI'; monosdk = 'Mono WASI'; monotargets = 'Mono WASI'; luauc = '`luau-compile`'
-        luau = 'Luau'; asc = 'asc'; binaryen = 'Binaryen'; long = 'long'; c3 = 'c3c'
-    }
-    $expected = @{ Rust = $pin.Version }
-    foreach ($key in $catalog.Keys) {
-        if (!$labels.ContainsKey($key)) { "packages.psd1 entry '$key' has no name in tools/notices.ps1"; continue }
-        # binaryen and long sit inside the asc folder, so their versions come from the file name.
-        $version = if ($key -in 'binaryen', 'long') {
-            [regex]::Match($catalog[$key].Url, '-(\d+(\.\d+)*)[^/]*\.tgz$').Groups[1].Value
-        } else { $catalog[$key].Directory.Split('/')[1] }
-        # The notices give only Binaryen's major version.
-        if ($key -eq 'binaryen') { $version = $version.Split('.')[0] }
-        $expected[$labels[$key]] = $version
-    }
-    $flat = $text -replace '\s+', ' '
-    foreach ($label in $expected.Keys) {
-        $found = [regex]::Matches($flat, "(?<![\w-])$label (\d[\w.-]*|dev-[\w.-]+)") |
-            ForEach-Object { $_.Groups[1].Value.TrimEnd('.') }
-        if (!$found) { "$($label -replace '\\'): the notices give no version, the pin is $($expected[$label])" }
-        foreach ($version in $found | Where-Object { $_ -cne $expected[$label] } | Select-Object -Unique) {
-            "$($label -replace '\\'): notices say $version, the pin is $($expected[$label])"
-        }
-    }
-    # The license texts for the built website must follow the website lockfile.
-    $lock = Get-Content (Join-Path $PSScriptRoot '../website/package-lock.json') -Raw | ConvertFrom-Json -AsHashtable
-    $bundle = Get-Content (Join-Path $PSScriptRoot '../LICENSES/third-party/website-bundle.txt') -Raw
-    $heads = [regex]::Matches($bundle, '(?m)^npm (\S+) (\S+) \(.*\), locked in website/package-lock\.json\r?$')
-    if (!$heads.Count) { 'website-bundle.txt names no locked package' }
-    foreach ($head in $heads) {
-        $name, $version = $head.Groups[1].Value, $head.Groups[2].Value
-        $locked = $lock.packages["node_modules/$name"].version
-        if ($locked -cne $version) { "website-bundle.txt: $name is $version, the lockfile has $locked" }
-    }
-}
-
 function Set-Block([string] $Document, [string] $Name, [string[]] $Lines) {
     $begin = "<!-- begin:$Name -->"
     $end = "<!-- end:$Name -->"
@@ -278,43 +246,31 @@ function Set-Block([string] $Document, [string] $Name, [string[]] $Lines) {
     $Document.Substring(0, $start + $begin.Length) + "`n" + ($Lines -join "`n") + "`n" + $Document.Substring($stop)
 }
 
-Assert-CratesCached
-# --all-features covers every WRECKSHOP feature. No platform filter covers every target.
-$metadata = Read-Cargo 'metadata', '--format-version', '1', '--all-features'
-$packages = @(Get-ResolvedPackages ($metadata | ConvertFrom-Json -AsHashtable -Depth 64))
-$built = Get-WindowsBuildKeys
-$windows = @($packages | Where-Object { $built.Contains("$($_.name) $($_.version)") })
-$other = @($packages | Where-Object { !$built.Contains("$($_.name) $($_.version)") })
+# Preparation is shared by both Rust comparisons. Website and pin-only checks
+# do not need a populated crate cache or an installed compiler.
+if (!$Check -or !$CaseId -or $CaseId -cin 'rust-list','rust-texts') {
+    Assert-CratesCached
+    # --all-features covers every WRECKSHOP feature. No platform filter covers every target.
+    $metadata = Read-Cargo 'metadata', '--format-version', '1', '--all-features'
+    $packages = @(Get-ResolvedPackages ($metadata | ConvertFrom-Json -AsHashtable -Depth 64))
+    if ($CaseId -cne 'rust-texts') {
+        $built = Get-WindowsBuildKeys
+        $windows = @($packages | Where-Object { $built.Contains("$($_.name) $($_.version)") })
+        $other = @($packages | Where-Object { !$built.Contains("$($_.name) $($_.version)") })
+    }
+}
+if ($Check) {
+    $result = & "$PSScriptRoot/tests/suites/build-notices/compare.ps1" -CaseId $CaseId
+    if ($PassThru) { $result }
+    return
+}
+
+# Only direct regeneration reaches either write.
 $current = [IO.File]::ReadAllText($noticesPath).Replace("`r`n", "`n")
 $document = Set-Block $current 'rust' @(Get-RustSections $windows $other)
 $document = Set-Block $document 'website' @(Get-WebsiteList)
 $texts = (@(Get-CrateTexts $packages) -join "`n").Replace("`r`n", "`n") + "`n"
-
-if (!$Check) {
-    [IO.File]::WriteAllText($noticesPath, $document)
-    [void][IO.Directory]::CreateDirectory((Split-Path -Parent $textsPath))
-    [IO.File]::WriteAllText($textsPath, $texts)
-    Write-Host "Wrote $($packages.Count) Rust packages ($($windows.Count) Windows, $($other.Count) other) and the website list."
-    exit 0
-}
-
-$stale = @()
-$committedTexts = if (Test-Path -LiteralPath $textsPath) {
-    [IO.File]::ReadAllText($textsPath).Replace("`r`n", "`n")
-} else { '' }
-foreach ($pair in @(
-        @('THIRD-PARTY-NOTICES.md', $current, $document),
-        @('LICENSES/third-party/rust-crates.txt', $committedTexts, $texts))) {
-    $name, $have, $want = $pair
-    if ($have -ceq $want) { continue }
-    $stale += $name
-    Compare-Object ($have -split "`n") ($want -split "`n") -CaseSensitive |
-        Select-Object -First 20 |
-        ForEach-Object { Write-Host "$name $($_.SideIndicator) $($_.InputObject)" }
-}
-$mismatches = @(Get-PinMismatches $current)
-$mismatches | ForEach-Object { Write-Host $_ }
-if ($stale) { Write-Host "Out of date: $($stale -join ', '). Run tools/notices.ps1." }
-if ($mismatches) { Write-Host 'Correct the revisions and versions in THIRD-PARTY-NOTICES.md by hand.' }
-if ($stale -or $mismatches) { exit 1 }
-Write-Host "Notices match the lockfiles and pins ($($packages.Count) Rust packages)."
+[IO.File]::WriteAllText($noticesPath, $document)
+[void][IO.Directory]::CreateDirectory((Split-Path -Parent $textsPath))
+[IO.File]::WriteAllText($textsPath, $texts)
+Write-Host "Wrote $($packages.Count) Rust packages ($($windows.Count) Windows, $($other.Count) other) and the website list."

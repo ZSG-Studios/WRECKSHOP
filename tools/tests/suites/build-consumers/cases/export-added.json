@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "export-added",
+  "changes": [
+    [
+      "append",
+      "sdk/abi/abi.h",
+      "int wreck_extra(void);"
+    ]
+  ],
+  "expect": [
+    "extra-export:wreck_extra"
+  ]
+}

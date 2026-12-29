@@ -1,0 +1,12 @@
+{
+  "id": "hold-later-extraction",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "hold-later-extraction",
+  "label": "PASS later extraction",
+  "refusal": null,
+  "fixture": "occurrence",
+  "intervalNs": 16666667,
+  "tick": 59,
+  "confirmationInside": true,
+  "extractionInside": false
+}

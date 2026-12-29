@@ -1,0 +1,13 @@
+{
+  "id": "missing-recipient",
+  "source": "tools/tests/suites/gameplay-contact-denial/cases/missing-recipient.ps1",
+  "mode": "witness",
+  "refuse": "Expected one commit and two confirmed deliveries",
+  "changes": [
+    {
+      "path": "Cues",
+      "op": "drop",
+      "index": 3
+    }
+  ]
+}

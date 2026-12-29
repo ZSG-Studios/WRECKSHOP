@@ -1,0 +1,9 @@
+{
+  "id": "impaired-setup-take-missing-confirmation",
+  "source": "tools/tests/suites/gameplay-trial-sources/cases/impaired-setup-take-missing-confirmation.ps1",
+  "family": "sources",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "setup-take-missing-confirmation",
+  "expected": "Unexpected setup Take in scored A source"
+}

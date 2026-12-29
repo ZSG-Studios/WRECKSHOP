@@ -1,0 +1,12 @@
+{
+  "id": "hold-different-extraction-key",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "hold-different-extraction-key",
+  "label": "PASS different extraction key",
+  "refusal": "Unmatched native extraction",
+  "fixture": "occurrence",
+  "intervalNs": 16666667,
+  "tick": 59,
+  "confirmationInside": true,
+  "extractionInside": true
+}

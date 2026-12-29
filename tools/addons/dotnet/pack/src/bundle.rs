@@ -97,38 +97,7 @@ mod tests {
         (name.to_owned(), bytes.to_vec())
     }
 
-    #[test]
-    fn encodes_the_envelope_byte_for_byte() {
-        let expected: &[u8] = &[
-            b'W', b'R', b'K', b'D', 1, 0, 0, 0, 1, 0, 0, 0, 36, 0, 0, 0, // header
-            5, 0, 0, 0, 3, 0, 0, 0, // name and image length
-            b'a', b'.', b'd', b'l', b'l', 0, 0, 0, // name, padded
-            b'M', b'Z', 7, 0, // image, padded
-        ];
-        assert_eq!(encode(&[image("a.dll", b"MZ\x07")]).unwrap(), expected);
-    }
-
-    #[test]
-    fn refuses_what_the_loader_would_refuse() {
-        let bad = [
-            (vec![], "1 to 32 images"),
-            (vec![image("a.dll", b"MZ"); 33], "1 to 32 images"),
-            (vec![image(".dll", b"MZ")], "bad assembly name"),
-            (vec![image("a..dll", b"MZ")], "bad assembly name"),
-            (vec![image("dir/a.dll", b"MZ")], "bad assembly name"),
-            (vec![image("a.dll", b"ZM")], "not an assembly"),
-        ];
-        for (images, reason) in bad {
-            let error = encode(&images).unwrap_err();
-            assert!(error.contains(reason), "expected {reason:?}, got {error:?}");
-        }
-    }
-
-    #[test]
-    fn refuses_an_oversized_bundle() {
-        let mut large = vec![0; BYTE_LIMIT - 16];
-        large[..2].copy_from_slice(b"MZ");
-        let error = encode(&[("a.dll".to_owned(), large)]).unwrap_err();
-        assert!(error.contains("guest limit"), "{error}");
-    }
+    include!("tests/bundle/encodes_the_envelope_byte_for_byte.rs");
+    include!("tests/bundle/refuses_what_the_loader_would_refuse.rs");
+    include!("tests/bundle/refuses_an_oversized_bundle.rs");
 }

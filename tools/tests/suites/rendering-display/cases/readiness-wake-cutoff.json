@@ -1,0 +1,14 @@
+{
+  "id": "readiness-wake-cutoff",
+  "source": "tools/pipeline/domains/rendering/native/src/display.rs",
+  "selector": "readiness-wake-cutoff",
+  "label": "PASS ready only at first wake",
+  "ticks": [
+    4755,
+    4756,
+    5240
+  ],
+  "watchdog": 10,
+  "waits": 1,
+  "refusal": "unavailable before the original wake"
+}

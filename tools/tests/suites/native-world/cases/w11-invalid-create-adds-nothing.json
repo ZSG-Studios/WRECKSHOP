@@ -1,0 +1,7 @@
+{
+  "id": "w11-invalid-create-adds-nothing",
+  "code": "0A-W11",
+  "profile": "world-integration",
+  "filter": "w11_invalid_create_adds_nothing",
+  "source": "game/shared/world/tests/cases/world/w11_invalid_create_adds_nothing.rs"
+}

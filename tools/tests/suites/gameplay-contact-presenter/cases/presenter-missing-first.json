@@ -1,0 +1,12 @@
+{
+  "id": "presenter-missing-first",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/presenter-missing-first.ps1",
+  "mode": "presenter",
+  "refuse": "Incomplete or unexpected presenter fields.",
+  "changes": [
+    {
+      "path": "A.receipt.first_offer",
+      "op": "erase"
+    }
+  ]
+}

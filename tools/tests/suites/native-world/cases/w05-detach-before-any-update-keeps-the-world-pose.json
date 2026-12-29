@@ -1,0 +1,7 @@
+{
+  "id": "w05-detach-before-any-update-keeps-the-world-pose",
+  "code": "0A-W05",
+  "profile": "world-integration",
+  "filter": "w05_detach_before_any_update_keeps_the_world_pose",
+  "source": "game/shared/world/tests/cases/world/w05_detach_before_any_update_keeps_the_world_pose.rs"
+}

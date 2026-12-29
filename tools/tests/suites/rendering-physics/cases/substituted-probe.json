@@ -1,0 +1,10 @@
+{
+  "id": "substituted-probe",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "substituted-probe",
+  "label": "PASS substituted original before-probe",
+  "refusal": "differs in Probe",
+  "fixture": "window",
+  "intervalNs": 16666667,
+  "tick": 59
+}

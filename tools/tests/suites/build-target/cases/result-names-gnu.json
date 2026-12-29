@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "id": "result-names-gnu",
+  "family": "source",
+  "files": [
+    "markdowns/plan/results/N0.md"
+  ],
+  "violations": 0
+}

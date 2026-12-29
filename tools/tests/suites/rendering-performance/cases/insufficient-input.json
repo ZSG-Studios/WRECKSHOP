@@ -1,0 +1,11 @@
+{
+  "id": "insufficient-input",
+  "source": "tools/pipeline/domains/rendering/native/src/performance.rs",
+  "selector": "insufficientInput",
+  "expected": {
+    "authority": "Pass",
+    "client": "Unavailable",
+    "authorityReason": "Stage 1 server timing gates met.",
+    "clientReason": "Input-to-visible sample count differs from the frozen requirement."
+  }
+}

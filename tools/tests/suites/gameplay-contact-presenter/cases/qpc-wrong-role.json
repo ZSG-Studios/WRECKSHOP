@@ -1,0 +1,13 @@
+{
+  "id": "qpc-wrong-role",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/qpc-wrong-role.ps1",
+  "mode": "qpc",
+  "refuse": "Unavailable original slot or stream binding: B",
+  "changes": [
+    {
+      "path": "Evidence.QpcOrder.B.Participant",
+      "op": "set",
+      "value": "A:1"
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "id": "cancellation-of-published-value-disposes-once",
+  "filter": "server::authority::controls::construction::tests::cancellation_of_published_value_disposes_once",
+  "source": "game/server/live/cases/construction/cancellation_of_published_value_disposes_once.rs"
+}

@@ -1,0 +1,12 @@
+{
+  "id": "clean-exit-in-crash-proof",
+  "source": "tools/tests/suites/gameplay-rejoin/cases/clean-exit-in-crash-proof.ps1",
+  "mode": "evidence",
+  "change": [
+    "exitKind",
+    "Clean"
+  ],
+  "proof": "crash-rejoin-inside-timeout",
+  "expect": "Replacement did not follow the observed crash exit",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/rejoin.rs"
+}

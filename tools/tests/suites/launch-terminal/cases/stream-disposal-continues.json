@@ -1,0 +1,10 @@
+{
+  "id": "stream-disposal-continues",
+  "stream": true,
+  "release": "client",
+  "expected": "Could not dispose A log stream; Reviewed image lease disposal failed for client",
+  "cleaned": [
+    "Host"
+  ],
+  "released": false
+}

@@ -1,0 +1,12 @@
+{
+  "id": "wrong-registry-pin",
+  "source": "tools/tests/suites/gameplay-variants/cases/wrong-registry-pin.ps1",
+  "phase": "lifecycle",
+  "proof": "concurrent-same-player",
+  "change": [
+    "registry",
+    "wrong"
+  ],
+  "expect": "registry differs",
+  "registry": "7082a572c685b94f592a929fb10654299ca419eda880b3ed4041149973c492b8"
+}

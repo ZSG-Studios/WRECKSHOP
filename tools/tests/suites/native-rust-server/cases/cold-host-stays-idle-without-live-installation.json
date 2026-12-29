@@ -1,0 +1,5 @@
+{
+  "id": "cold-host-stays-idle-without-live-installation",
+  "filter": "server::sessions::stop::tests::cold_host_stays_idle_without_live_installation",
+  "source": "game/server/sessions/cases/stop/cold_host_stays_idle_without_live_installation.rs"
+}

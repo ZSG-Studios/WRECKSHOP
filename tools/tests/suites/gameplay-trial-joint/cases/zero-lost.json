@@ -1,0 +1,16 @@
+{
+  "id": "zero-lost",
+  "source": "tools/tests/suites/gameplay-trial-joint/cases/zero-lost.ps1",
+  "family": "joint",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "lost",
+  "expected": "unavailable",
+  "finalTick": 1057,
+  "edits": [
+    {
+      "field": "result",
+      "to": "lost"
+    }
+  ]
+}

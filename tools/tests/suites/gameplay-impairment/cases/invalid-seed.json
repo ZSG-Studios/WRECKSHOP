@@ -1,0 +1,17 @@
+{
+  "id": "invalid-seed",
+  "source": "tools/tests/suites/gameplay-impairment/cases/invalid-seed.ps1",
+  "domain": "impairment",
+  "operation": "refuse",
+  "events": [
+    "e0",
+    "e1",
+    "e2",
+    "e3",
+    "e4"
+  ],
+  "policy": {
+    "seed": 0
+  },
+  "refusal": "invalid seed"
+}

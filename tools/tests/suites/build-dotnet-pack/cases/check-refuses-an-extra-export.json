@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "id": "check-refuses-an-extra-export",
+  "native": "check::tests::refuses_an_extra_export",
+  "source": "tools/addons/dotnet/pack/src/tests/check/refuses_an_extra_export.rs"
+}

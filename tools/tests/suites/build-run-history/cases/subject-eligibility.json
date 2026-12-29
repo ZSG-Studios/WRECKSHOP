@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "subject-eligibility",
+  "expect": {
+    "removed": 2,
+    "folders": 6,
+    "skipped": 1,
+    "claims": 0
+  }
+}

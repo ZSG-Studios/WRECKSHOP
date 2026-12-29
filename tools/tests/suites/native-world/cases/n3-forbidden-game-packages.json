@@ -1,0 +1,6 @@
+{
+  "id": "n3-forbidden-game-packages",
+  "code": "0A-N3",
+  "source": "game/Cargo.toml",
+  "package": "wreckshop"
+}

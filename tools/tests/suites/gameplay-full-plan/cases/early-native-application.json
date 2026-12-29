@@ -1,0 +1,10 @@
+{
+  "id": "early-native-application",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/early-native-application.ps1",
+  "phase": "closure",
+  "change": [
+    "apply-at",
+    3750
+  ],
+  "expect": "after original B baseline|predates"
+}

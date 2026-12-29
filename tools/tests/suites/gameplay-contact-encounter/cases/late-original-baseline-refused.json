@@ -1,0 +1,13 @@
+{
+  "id": "late-original-baseline-refused",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/late-original-baseline-refused.ps1",
+  "mode": "numeric",
+  "refuse": "Both original baselines must be recorded before the first offer.",
+  "changes": [
+    {
+      "path": "Evidence.CausalOrder.BBaselineOrdinal",
+      "op": "set",
+      "value": 4
+    }
+  ]
+}

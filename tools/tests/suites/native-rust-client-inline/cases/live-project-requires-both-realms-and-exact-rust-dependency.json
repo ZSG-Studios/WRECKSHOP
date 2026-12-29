@@ -1,0 +1,7 @@
+{
+  "id": "live-project-requires-both-realms-and-exact-rust-dependency",
+  "filter": "runtime::addon_host::tests::live_project_requires_both_realms_and_exact_rust_dependency",
+  "source": "game/runtime/addon-host/tests.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

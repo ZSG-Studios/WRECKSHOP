@@ -1,0 +1,9 @@
+{
+  "id": "dispatch-nonzero-exit",
+  "check": "dispatch",
+  "selector": "alpha",
+  "mode": "nonzero",
+  "visits": [
+    "first"
+  ]
+}

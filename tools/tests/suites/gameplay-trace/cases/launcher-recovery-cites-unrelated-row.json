@@ -1,0 +1,11 @@
+{
+  "id": "launcher-recovery-cites-unrelated-row",
+  "source": "tools/tests/suites/gameplay-trace/cases/launcher-recovery-cites-unrelated-row.ps1",
+  "reader": "worker",
+  "interrupted": true,
+  "change": [
+    "recovery",
+    "unrelated"
+  ],
+  "expect": "fresh post-restart commit"
+}

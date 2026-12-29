@@ -1,0 +1,8 @@
+{
+  "id": "absent-sink-is-noop",
+  "filter": "server::authority::controls::adapter_timing_tests::absent_sink_is_noop",
+  "source": "game/server/authority/controls.rs",
+  "group": "adapter-timing",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

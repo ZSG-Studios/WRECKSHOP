@@ -1,0 +1,12 @@
+{
+  "id": "qpc-baseline-record-ref-array",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/qpc-baseline-record-ref-array.ps1",
+  "mode": "qpc",
+  "refuse": "Unavailable original baseline coordinates: B",
+  "changes": [
+    {
+      "path": "Evidence.QpcOrder.B.Baseline.RecordRef",
+      "op": "wrap"
+    }
+  ]
+}

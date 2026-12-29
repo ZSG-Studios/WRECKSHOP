@@ -1,0 +1,9 @@
+{
+  "id": "duplicate-witness-field",
+  "source": "tools/tests/suites/gameplay-contact-denial/cases/duplicate-witness-field.ps1",
+  "mode": "witness-json",
+  "expect": {
+    "duplicate": "SchemaVersion"
+  },
+  "refuse": "Unexpected or duplicate witness field"
+}

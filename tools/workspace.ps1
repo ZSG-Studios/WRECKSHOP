@@ -239,7 +239,8 @@ function Invoke-LoggedCargo([string[]] $Arguments) {
 }
 
 # Invoke-Compiler with a wall-clock limit, so a hung program fails the run instead of stalling it.
-function Invoke-Bounded([int] $Seconds, [string] $Executable, [string[]] $Arguments) {
+function Invoke-Bounded([int] $Seconds, [string] $Executable, [string[]] $Arguments,
+    [Collections.IDictionary] $Observation = $null) {
     $name = [IO.Path]::GetFileName($Executable)
     $start = [Diagnostics.ProcessStartInfo]::new($Executable)
     $start.UseShellExecute = $false
@@ -250,6 +251,7 @@ function Invoke-Bounded([int] $Seconds, [string] $Executable, [string[]] $Argume
     if ($compilerLog) { "$Executable $($Arguments -join ' ')" | Add-Content -LiteralPath $compilerLog }
     $process = [Diagnostics.Process]::Start($start)
     try {
+        if ($null -ne $Observation -and $null -ne $process) { $Observation.started = 1 }
         $output = $process.StandardOutput.ReadToEndAsync()
         $errors = $process.StandardError.ReadToEndAsync()
         $finished = $process.WaitForExit($Seconds * 1000)

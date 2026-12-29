@@ -1,0 +1,30 @@
+{
+  "id": "launch-failure-category",
+  "samples": [
+    [
+      "start-native-process",
+      "native-os-error",
+      "native-os-error"
+    ],
+    [
+      "start-native-process",
+      "access-denied",
+      "access-denied"
+    ],
+    [
+      "open-logs",
+      "filesystem-io-error",
+      "filesystem-io-error"
+    ],
+    [
+      "verify-session-deadline",
+      "timeout",
+      "local-start-failure"
+    ],
+    [
+      "approved-issue-hook",
+      "native-os-error",
+      "opaque-hook-threw"
+    ]
+  ]
+}

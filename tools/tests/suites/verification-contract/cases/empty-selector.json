@@ -1,0 +1,10 @@
+{
+  "id": "empty-selector",
+  "check": "selection",
+  "selectors": [
+    "alpha",
+    "",
+    "beta"
+  ],
+  "reason": "selector"
+}

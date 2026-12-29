@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "program-microsoft-runtime",
+  "family": "image",
+  "extra": [
+    "MSVCR120.dll"
+  ],
+  "delayed": [
+    "VCRUNTIME140.dll"
+  ],
+  "expected": [
+    "a.exe:imports-msvcr120.dll",
+    "a.exe:imports-vcruntime140.dll"
+  ]
+}

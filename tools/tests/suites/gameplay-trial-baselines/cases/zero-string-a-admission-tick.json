@@ -1,0 +1,15 @@
+{
+  "id": "zero-string-a-admission-tick",
+  "source": "tools/tests/suites/gameplay-trial-baselines/cases/zero-string-a-admission-tick.ps1",
+  "family": "baselines",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "string-a-admission-tick",
+  "expected": "A admission tick",
+  "edits": [
+    {
+      "field": "A.admission.tick",
+      "to": "189"
+    }
+  ]
+}

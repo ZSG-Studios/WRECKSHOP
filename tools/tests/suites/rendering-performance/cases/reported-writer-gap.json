@@ -1,0 +1,11 @@
+{
+  "id": "reported-writer-gap",
+  "source": "tools/pipeline/domains/rendering/native/src/performance.rs",
+  "selector": "writerGap",
+  "expected": {
+    "authority": "Unavailable",
+    "client": "Pass",
+    "authorityReason": "Capture contains dropped records.",
+    "clientReason": "Stage 1 client timing gates met."
+  }
+}

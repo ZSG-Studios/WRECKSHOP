@@ -1,0 +1,11 @@
+{
+  "id": "missing-admission-point",
+  "source": "tools/tests/suites/gameplay-replacement/cases/missing-admission-point.ps1",
+  "change": [
+    "omit-point",
+    3
+  ],
+  "expect": "presentation",
+  "events": "unchecked",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/replacement.rs"
+}

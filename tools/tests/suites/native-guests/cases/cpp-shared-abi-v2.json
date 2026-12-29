@@ -1,0 +1,8 @@
+{
+  "id": "cpp-shared-abi-v2",
+  "language": "cpp",
+  "profile": "direct",
+  "addon": "movement-cpp",
+  "source": "addons/cpp/movement/tests/validation.toml",
+  "suite": "movement-abi-v2"
+}

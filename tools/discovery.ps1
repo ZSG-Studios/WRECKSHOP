@@ -206,9 +206,21 @@ function Test-Commands([string] $Root, [hashtable] $Inventory) {
 # delivery.md "Qualification order" against the check list: ID, lead and stage.
 function Test-Checks([string] $Root, [hashtable] $Inventory) {
     $plan = Get-Content -LiteralPath "$Root/markdowns/plan/delivery.md" -Raw
-    $section = [regex]::Match($plan, '(?s)## Qualification order(.*?)\n## ').Groups[1].Value
-    $rows = foreach ($match in [regex]::Matches($section, '(?m)^\| \[([^\]]+)\]\([^)]*\) \|[^|]*\| ([^|]+?) \| (\d+) \|')) {
+    $sections = [regex]::Matches($plan, '(?ms)^## Qualification order[ \t]*\r?\n(.*?)(?=^## |\z)')
+    if ($sections.Count -ne 1) { return 'inventory: expected one qualification section' }
+    $section = $sections[0].Groups[1].Value
+    $table = [regex]::Matches($section, '(?m)^\| \[([^\]\r\n]+)\]\([^\r\n)]*\) \|[^|\r\n]*\| ([^|\r\n]+?) \| (\d+) \|')
+    if ([regex]::Matches($section, '(?m)^[ \t]*\|[ \t]*\[').Count -ne $table.Count) {
+        'inventory: malformed qualification row'
+    }
+    $rows = foreach ($match in $table) {
         "$($match.Groups[1].Value)|$($match.Groups[2].Value)|$($match.Groups[3].Value)"
+    }
+    # A repeated row still matches both membership checks below. Check multiplicity by ID.
+    $seenChecks = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($row in $rows) {
+        $checkId = $row.Split('|')[0]
+        if (!$seenChecks.Add($checkId)) { "inventory: duplicate qualification row $checkId" }
     }
     $listed = $Inventory.Checks | ForEach-Object { "$($_.Id)|$($_.Lead)|$($_.Stage)" }
     foreach ($row in $rows) { if ($row -cnotin $listed) { "inventory: missing check $row" } }
@@ -269,6 +281,22 @@ function Compare-Inventory([string] $Root, [hashtable] $Inventory) {
     }
 }
 
+# Freeze the supported movement packages independently of the selected children.
+function Compare-MovementSelection([object[]] $Packages, [string[]] $Languages) {
+    $supported = 'rust', 'c', 'cpp', 'zig', 'odin', 'c3', 'assemblyscript', 'csharp', 'luau'
+    $selected = if ($Languages) { $Languages } else { $supported }
+    foreach ($language in $selected) {
+        if ($language -cnotin $supported) { "inventory: unsupported movement language $language"; continue }
+        $matchesForLanguage = @($Packages | Where-Object {
+            $_.Id -ceq "movement-$language" -and $_.Language -ceq $language -and
+            $_.Suite -ceq 'movement-abi-v2' -and $_.State -ceq 'current'
+        })
+        if ($matchesForLanguage.Count -ne 1) {
+            "inventory: expected one current movement package for $language"
+        }
+    }
+}
+
 # Every expected key exactly as often as it is listed. Used for matrix children,
 # script cases and Cargo test names.
 function Compare-Cases([string[]] $Expected, [string[]] $Executed) {
@@ -300,12 +328,16 @@ function Read-CargoTests([string[]] $Lines) {
         } elseif ($line -cmatch '^running (\d+) tests?$') {
             $block = [pscustomobject]@{ Announced = [int]$Matches[1]; Tests = [Collections.Generic.List[object]]::new(); Total = $null; Filtered = 0 }
             $blocks += $block
-        } elseif ($block -and $line -cmatch '^test (.+?) \.\.\. (ok|FAILED|ignored)(?:, (.*))?$') {
+        } elseif ($block -and $line -cmatch '^test (.+?) \.\.\. (ok|FAILED|ignored)(?:(?<=ignored), (.+))?$') {
             $block.Tests.Add([pscustomobject]@{
                 Name = ($Matches[1] -creplace ' - should panic$', ''); Status = $Matches[2]; Reason = $Matches[3] })
-        } elseif ($block -and $line -cmatch '^test result: .*? (\d+) passed; (\d+) failed; (\d+) ignored; (?:\d+ measured; )?(\d+) filtered out') {
-            $block.Total = [int]$Matches[1] + [int]$Matches[2] + [int]$Matches[3]
-            $block.Filtered = [int]$Matches[4]
+        } elseif ($block -and $line -cmatch '^test result: (ok|FAILED)\. (\d+) passed; (\d+) failed; (\d+) ignored; (?:(\d+) measured; )?(\d+) filtered out(?:; finished in \d+(?:\.\d+)?s)?$') {
+            $block.Total = [int]$Matches[2] + [int]$Matches[3] + [int]$Matches[4]
+            $block.Filtered = [int]$Matches[6]
+            $block | Add-Member -NotePropertyName Summary -NotePropertyValue @{
+                Verdict = $Matches[1]; Passed = [int]$Matches[2]; Failed = [int]$Matches[3]
+                Ignored = [int]$Matches[4]; Measured = [int]$Matches[5]
+            }
             $block = $null
         }
     }
@@ -342,6 +374,12 @@ function Compare-CargoTests([string[]] $Lines, [hashtable] $Inventory, [switch] 
     $executed = @()
     $skipped = @()
     $counts = @{ passed = 0; failed = 0; ignored = 0; filtered = 0 }
+    if (@($Lines -cmatch '^test result:').Count -ne $read.Blocks.Count) {
+        $problems += 'results: expected one Cargo summary per test block'
+    }
+    if (@($Lines -cmatch '^test .+? \.\.\. ').Count -ne @($read.Blocks | ForEach-Object { $_.Tests }).Count) {
+        $problems += 'results: unrecognized or misplaced Cargo test row'
+    }
     if ($read.Binaries.Count -ne $read.Blocks.Count) {
         $problems += "results: $($read.Binaries.Count) test binaries but $($read.Blocks.Count) result blocks"
     }
@@ -350,6 +388,11 @@ function Compare-CargoTests([string[]] $Lines, [hashtable] $Inventory, [switch] 
         $binary = if ($index -lt $read.Binaries.Count) { $read.Binaries[$index] } else { 'unknown' }
         if ($null -eq $block.Total -or $block.Total -ne $block.Tests.Count -or $block.Announced -ne $block.Tests.Count) {
             $problems += "results: ${binary} lists $($block.Tests.Count) tests, Cargo announced $($block.Announced) and totalled $($block.Total)"
+        } elseif ($block.Summary.Verdict -cne 'ok' -or $block.Summary.Measured -ne 0 -or
+            $block.Summary.Passed -ne @($block.Tests | Where-Object Status -ceq 'ok').Count -or
+            $block.Summary.Failed -ne @($block.Tests | Where-Object Status -ceq 'FAILED').Count -or
+            $block.Summary.Ignored -ne @($block.Tests | Where-Object Status -ceq 'ignored').Count) {
+            $problems += "results: ${binary} Cargo verdict or status counts disagree with the test rows"
         }
         $counts.filtered += $block.Filtered
         foreach ($test in $block.Tests) {
@@ -429,6 +472,9 @@ function Get-RecordHash([hashtable] $Inventory, [string] $AddonId) {
     $text = foreach ($table in $record, $suite) {
         foreach ($key in $table.Keys | Sort-Object) { "$key=$(@($table[$key]) -join ',')" }
     }
+    # A change to the common wire cases changes the meaning of a guest pass.
+    $wire = ($Inventory.Suites | Where-Object Id -ceq 'worker-abi').Cases -cmatch '^[VR]\d+$'
+    $text += "wire=$($wire -join ',')"
     return Get-TextHash ($text -join "`n")
 }
 
@@ -443,7 +489,11 @@ function Get-AddonInputs([hashtable] $Record, [string] $Profile) {
     Get-BuildInputs
     $Record.Path
     'game/runtime/addon-worker', 'game/runtime/bindings', 'engine/wasmtime'
-    'tools/addons/build.ps1', 'tools/addons/catalog.psd1'
+    'tools/addons/build.ps1', 'tools/addons/catalog.psd1', 'tools/tests/abi.ps1'
+    'tools/tests/suites/native-abi/checks.ps1', 'tools/tests/suites/native-abi/evidence.ps1'
+    foreach ($case in 'guest-wire-order', 'guest-recovery-totals', 'guest-terminal') {
+        "tools/tests/suites/native-abi/cases/$case.ps1"
+    }
     switch ($Profile) {
         'direct' {
             'tools/addons/direct.ps1'
@@ -466,18 +516,46 @@ function Get-LayoutInputs([hashtable] $Inventory) {
     'Cargo.toml', 'Cargo.lock', '.cargo', 'engine', 'tools', 'game', 'addons', 'experiences', 'sdk', 'markdowns/plan/delivery.md'
 }
 
-# The target check reads every source file outside engine/ and the programs built from all of them.
+function Get-CheckoutFiles([string] $Root) {
+    $encoding = [Console]::OutputEncoding
+    [Console]::OutputEncoding = [Text.Encoding]::UTF8
+    try {
+        $text = @(git -C $Root ls-files -z --cached --others --exclude-standard -- . ':!engine' ':!LICENSES') -join "`n"
+        if ($LASTEXITCODE) { throw "consumers: git ls-files failed in $Root" }
+    } finally { [Console]::OutputEncoding = $encoding }
+    $text.Split([char]0, [StringSplitOptions]::RemoveEmptyEntries) |
+        Where-Object { Test-Path -LiteralPath "$Root/$_" -PathType Leaf } |
+        Sort-Object -Unique -CaseSensitive
+}
+
+# Target and R0 read checkout-wide sources. Keep directory hashing for their
+# fixed inputs and include other tracked and new files without scanning ignored
+# dependency caches such as website/node_modules.
+function Get-CheckoutInputs([string] $Root, [string[]] $Known) {
+    $covered = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($path in $Known) {
+        if ($covered.Add($path)) { $path }
+    }
+    foreach ($file in Get-CheckoutFiles $Root) {
+        if (!$covered.Contains($file) -and !$covered.Contains($file.Split('/')[0])) { $file }
+    }
+}
+
 function Get-TargetInputs([string] $Root) {
-    Get-WorkspaceInputs
-    'documents', 'editor', 'markdowns', 'sdk', 'tools', 'xmake.lua'
-    git -C $Root ls-files website
+    $known = @(Get-WorkspaceInputs) + @('documents', 'editor', 'markdowns', 'sdk', 'tools', 'xmake.lua')
+    Get-CheckoutInputs $Root $known
 }
 
 # Compares one stored receipt with the checkout.
 function Get-ReceiptState([string] $Root, [hashtable] $Inventory, $Receipt) {
     $inputs = @{}
     if ($Receipt.inputs) { foreach ($entry in $Receipt.inputs.PSObject.Properties) { $inputs[$entry.Name] = $entry.Value } }
-    $state = Get-ResultState $Root $inputs @($Receipt.inputPaths)
+    $paths = @($Receipt.inputPaths)
+    if ($Receipt.subject -cin 'workspace/target','workspace/consumers' -and $paths.Count) {
+        try { $paths = @(Get-CheckoutInputs $Root $paths) }
+        catch { return "stale: $($_.Exception.Message)" }
+    }
+    $state = Get-ResultState $Root $inputs $paths
     if ($state -eq 'current' -and $Receipt.addon -and
         (Get-RecordHash $Inventory $Receipt.addon) -cne $Receipt.recordSha256) {
         return 'stale: tools/tests/expected.psd1 record'

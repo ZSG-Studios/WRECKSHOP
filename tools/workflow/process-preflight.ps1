@@ -3,7 +3,7 @@
 function Get-ProcessPreflightDecision {
     param(
         [object[]] $Rows,
-        [bool] $InventoryComplete,
+        [object] $InventoryComplete,
         [int] $CurrentProcessId,
         [string] $ProjectRoot
     )
@@ -17,28 +17,42 @@ function Get-ProcessPreflightDecision {
         executed = 0
         passed = 0
     }
-    if (!$InventoryComplete -or $null -eq $Rows -or !$ProjectRoot -or $CurrentProcessId -le 0) { return $result }
+    if ($InventoryComplete -isnot [bool] -or !$InventoryComplete -or $null -eq $Rows -or
+        [string]::IsNullOrWhiteSpace($ProjectRoot) -or $CurrentProcessId -le 0) { return $result }
 
-    $native = 'cargo.exe','rustc.exe','xmake.exe','wreckshop.exe','wreckshop-worker.exe'
+    $native = 'cargo.exe','rustc.exe','xmake.exe','wreckshop.exe','wreckshop-worker.exe','wreckshop-client-incompatible.exe'
     $shells = 'pwsh.exe','powershell.exe'
     $comparison = [StringComparison]::OrdinalIgnoreCase
     $conflict = $false
     try {
         foreach ($item in $Rows) {
-            if ($null -eq $item -or !$item.Name) { return $result }
+            if ($null -eq $item -or $item.Name -isnot [string] -or [string]::IsNullOrWhiteSpace($item.Name)) { return $result }
             if ($item.Name -notin $native -and $item.Name -notin $shells) { continue }
-            if ($item.ProcessId -eq $CurrentProcessId) { continue }
-            if (!$item.ExecutablePath -or !$item.CommandLine) {
-                $result.reason = if (!$item.ExecutablePath -and !$item.CommandLine) { 'missing-both' }
-                    elseif (!$item.ExecutablePath) { 'missing-ExecutablePath' }
+            $id = $item.ProcessId
+            if (($id -isnot [int] -and $id -isnot [uint32] -and $id -isnot [long]) -or $id -le 0) { return $result }
+            if ($id -eq $CurrentProcessId) { continue }
+            if ($item -is [Collections.IDictionary]) {
+                $path = $item['ExecutablePath']
+                $command = $item['CommandLine']
+            } else {
+                $path = ($item.PSObject.Properties['ExecutablePath'])?.Value
+                $command = ($item.PSObject.Properties['CommandLine'])?.Value
+            }
+            if (($null -ne $path -and $path -isnot [string]) -or
+                ($null -ne $command -and $command -isnot [string])) { return $result }
+            $noPath = [string]::IsNullOrWhiteSpace($path)
+            $noCommand = [string]::IsNullOrWhiteSpace($command)
+            if ($noPath -or $noCommand) {
+                $result.reason = if ($noPath -and $noCommand) { 'missing-both' }
+                    elseif ($noPath) { 'missing-ExecutablePath' }
                     else { 'missing-CommandLine' }
                 return $result
             }
             if ($item.Name -in $native) {
-                if ($item.ExecutablePath.StartsWith($ProjectRoot, $comparison) -or
-                    $item.CommandLine.Contains($ProjectRoot, $comparison)) { $conflict = $true }
-            } elseif ($item.CommandLine.Contains($ProjectRoot, $comparison) -and
-                $item.CommandLine -match '(tools[\\/](cargo|wreckshop|xmake)\.ps1)') { $conflict = $true }
+                if ($path.StartsWith($ProjectRoot, $comparison) -or
+                    $command.Contains($ProjectRoot, $comparison)) { $conflict = $true }
+            } elseif ($command.Contains($ProjectRoot, $comparison) -and
+                $command -match '(tools[\\/](cargo|wreckshop|xmake)\.ps1)') { $conflict = $true }
         }
     } catch {
         # Never return inventory exceptions or their attached process metadata.

@@ -21,9 +21,12 @@ Blender's bundled glTF 2.0 exporter.
    texture appearance, clip list, and motion.
 
 ```powershell
-$foundryOutput = '.data/testing/foundry/0'
-New-Item -ItemType Directory -Path $foundryOutput -Force | Out-Null
-blender --background --factory-startup --offline-mode --command extension build --source-dir tools/foundry/blender --output-dir $foundryOutput
+$foundryOutput = Join-Path $PWD ('.data/testing/foundry/0/' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $foundryOutput -ErrorAction Stop | Out-Null
+$blender = (Get-Command blender -ErrorAction Stop).Source
+$foundryZip = Join-Path $foundryOutput 'wreckshop_foundry.zip'
+& $blender --background --factory-startup --offline-mode --command extension build --source-dir tools/foundry/blender --output-filepath $foundryZip
+if ($LASTEXITCODE -ne 0) { throw 'Foundry extension build failed' }
 ```
 
 The GLB uses Y up and carries object names, parent/child relationships, UVs,
@@ -44,18 +47,40 @@ keys. Prepare a separate export mesh if the asset depends on baked modifiers.
 
 ## Headless check
 
-Run this from the repository root after building the ZIP. The command uses an
-isolated Blender profile and installs the extension without saving preferences.
-The fixture creates a prop and a constrained deformation rig, then reads the
-GLB bytes to check geometry, clips, and skinning.
+After [batch release](../../../markdowns/team.md#repair-batch-rule), use the
+[registered Foundry suite](../validation/README.md#registered-suite).
+The Windows shell example below documents the original manual procedure.
+Keep installed extension and checkout operator results separate.
+
+The [rendering-foundry suite](../validation/README.md#registered-suite) builds
+and installs once for all nine installed-extension cases. For the native
+entry point, continue in the same PowerShell session after building the ZIP. Use the fresh
+output directory once. The offline check installs the extension in an isolated
+profile. It checks per-vertex UV and morph assignments, clips, and the exported
+mesh's attachment and weights on its deformation joint. The separate
+[source operator checks](../validation/README.md) exercise different fixtures.
 
 ```powershell
-$foundryOutput = (Resolve-Path '.data/testing/foundry/0').Path
-$env:BLENDER_USER_RESOURCES = $foundryOutput
-$env:BLENDER_USER_CONFIG = Join-Path $foundryOutput 'config'
-$env:BLENDER_USER_EXTENSIONS = Join-Path $foundryOutput 'extensions'
-$env:BLENDER_USER_SCRIPTS = Join-Path $foundryOutput 'scripts'
-$env:BLENDER_USER_DATAFILES = Join-Path $foundryOutput 'datafiles'
-blender --background --factory-startup --offline-mode --command extension install-file --repo user_default --no-prefs (Join-Path $foundryOutput 'wreckshop_foundry-0.1.0.zip')
-blender --background --factory-startup --offline-mode --python-exit-code 1 --python tools/foundry/blender/tests/headless.py -- $foundryOutput
+$previous = @{}
+try {
+    foreach ($key in 'RESOURCES','CONFIG','EXTENSIONS','SCRIPTS','DATAFILES') {
+        $name = "BLENDER_USER_$key"
+        $previous[$name] = [Environment]::GetEnvironmentVariable($name)
+        $path = if ($key -eq 'RESOURCES') { $foundryOutput } else { Join-Path $foundryOutput $key.ToLowerInvariant() }
+        [Environment]::SetEnvironmentVariable($name, $path)
+    }
+    $zip = (Resolve-Path $foundryZip -ErrorAction Stop).Path
+    & $blender --background --factory-startup --offline-mode --command extension install-file --repo user_default --no-prefs $zip
+    if ($LASTEXITCODE -ne 0) { throw 'Foundry extension installation failed' }
+    & $blender --background --factory-startup --offline-mode --python-exit-code 1 --python tools/foundry/blender/tests/headless.py -- $foundryOutput
+    if ($LASTEXITCODE -ne 0) { throw 'Foundry installed extension check failed' }
+} finally {
+    foreach ($name in $previous.Keys) { [Environment]::SetEnvironmentVariable($name, $previous[$name]) }
+}
 ```
+
+Append `--case installed-rig-skin` after `$foundryOutput` on the
+`headless.py` line to select only rig attachment and weights. Omit the
+selector for all installed cases. Each run needs a fresh directory.
+The package excludes tests. Run the script from the checkout so it can use
+the [shared fixture reader](../validation/foundry_glb.py).

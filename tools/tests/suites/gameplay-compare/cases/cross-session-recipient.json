@@ -1,0 +1,14 @@
+{
+  "id": "cross-session-recipient",
+  "source": "tools/tests/suites/gameplay-compare/cases/cross-session-recipient.ps1",
+  "change": [
+    "set",
+    "b-entry",
+    "B",
+    "sessionId",
+    "other-session"
+  ],
+  "expect": "b-entry/B:1 recipient provenance mismatch",
+  "authority": 25,
+  "recipients": 44
+}

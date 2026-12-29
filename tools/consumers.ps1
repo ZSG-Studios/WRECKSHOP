@@ -4,7 +4,7 @@
 . "$PSScriptRoot/consumers-artifacts.ps1"
 
 # Rows the plan and Server's review require. The check holds them, so editing the list alone fails.
-$requiredConsumers = @(1..16 | ForEach-Object { 'C{0:D2}' -f $_ }) + @(1..143 | ForEach-Object { 'D{0:D2}' -f $_ })
+$requiredConsumers = @(1..16 | ForEach-Object { 'C{0:D2}' -f $_ }) + @(1..337 | ForEach-Object { 'D{0:D2}' -f $_ })
 $requiredScenarios = 'identity', 'impairment', 'rejoin'
 $requiredCases = @(1..5 | ForEach-Object { "R4-IDENTITY-0$_" }) + @(1..6 | ForEach-Object { "R4-IMPAIRMENT-0$_" }) +
     @(1..7 | ForEach-Object { "R4-REJOIN-0$_" })
@@ -59,18 +59,6 @@ function Get-ConsumerList([string] $Path = "$PSScriptRoot/tests/consumers.psd1")
     return Import-PowerShellDataFile -LiteralPath $Path
 }
 
-function Get-CheckoutFiles([string] $Root) {
-    $encoding = [Console]::OutputEncoding
-    [Console]::OutputEncoding = [Text.Encoding]::UTF8
-    try {
-        $text = @(git -C $Root ls-files -z --cached --others --exclude-standard -- . ':!engine' ':!LICENSES') -join "`n"
-        if ($LASTEXITCODE) { throw "consumers: git ls-files failed in $Root" }
-    } finally { [Console]::OutputEncoding = $encoding }
-    $text.Split([char]0, [StringSplitOptions]::RemoveEmptyEntries) |
-        Where-Object { Test-Path -LiteralPath "$Root/$_" -PathType Leaf } |
-        Sort-Object -Unique -CaseSensitive
-}
-
 function Test-Covered([string] $File, [object[]] $Rows) {
     foreach ($row in $Rows) {
         if ($row.Path.EndsWith('/') ? $File.StartsWith($row.Path, [StringComparison]::Ordinal) : $File -ceq $row.Path) {
@@ -106,6 +94,146 @@ function Test-Consumers([string] $Root, [hashtable] $List, [hashtable] $Inventor
     }
 }
 
+function Get-LatestConsumerRun([string] $Root, [string] $Subject, [string] $Label) {
+    # Look for starts, not just completed receipts. New-RunId adds the numeric
+    # collision suffix before the optional label. Retain the earlier UTC format.
+    $attempts = foreach ($tree in 'logs', 'testing', 'validation') {
+        $folder = "$Root/.data/$tree/$subject"
+        if (!(Test-Path -LiteralPath $folder)) { continue }
+        Get-ChildItem -LiteralPath $folder -Directory -Force -ErrorAction Stop | ForEach-Object Name
+    }
+    $runs = foreach ($name in @($attempts | Sort-Object -Unique -CaseSensitive)) {
+        $format = 'yyyy-MM-dd_HH-mm-ss'
+        $sequence = 1
+        if ($name -cmatch '^(\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d)(?:_(\d{2,}))?(?:-(?=[a-z0-9-]{1,40}$)(?<RunLabel>[a-z0-9]+(?:-[a-z0-9]+)*))?$') {
+            $stamp = $Matches[1]
+            if ($Matches[2]) { $sequence = [long]$Matches[2] }
+        } elseif ($name -cmatch '^(\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d\.\d{3}Z)-[0-9a-f]{8}(?:-(?=[a-z0-9-]{1,40}$)(?<RunLabel>[a-z0-9]+(?:-[a-z0-9]+)*))?$') {
+            $format = 'yyyy-MM-ddTHH-mm-ss.fffZ'
+            $stamp = $Matches[1]
+        } else { throw "consumers: unrecognized $Label run directory" }
+        $start = [datetime]::ParseExact($stamp, $format, [cultureinfo]::InvariantCulture, 'AssumeUniversal, AdjustToUniversal')
+        [pscustomobject]@{ Name = $name; RunLabel = [string]$Matches.RunLabel; Start = $start; Sequence = $sequence; Format = $format; Stamp = $stamp }
+    }
+    $latest = @($runs | Sort-Object Start, Sequence -Descending | Select-Object -First 2)
+    if (!$latest.Count) { throw "consumers: run $Label first" }
+    $run = $latest[0]
+    # Collision suffixes increase only for the same label. Inspect all starts at the latest stamp.
+    if (($latest.Count -gt 1 -and $run.Start -eq $latest[1].Start -and $run.Sequence -eq $latest[1].Sequence) -or
+        @($runs | Where-Object { $_.Start -eq $run.Start -and $_.RunLabel -cne $run.RunLabel }).Count) {
+        throw "consumers: ambiguous newest $Label attempt"
+    }
+    return $run
+}
+
+# Check the original JSON timestamps before ConvertFrom-Json can infer the local offset.
+function Read-ConsumerRun([string] $Root, [string] $Subject, [string] $Label) {
+    $run = Get-LatestConsumerRun $Root $Subject $Label
+    $path = ".data/validation/$Subject/$($run.Name)/result.json"
+    try {
+        $bytes = [IO.File]::ReadAllBytes("$Root/$path")
+        $text = [Text.UTF8Encoding]::new($false, $true).GetString($bytes)
+        $json = [Text.Json.JsonDocument]::Parse($text, [Text.Json.JsonDocumentOptions]::new())
+        try {
+            if ($json.RootElement.ValueKind -ne [Text.Json.JsonValueKind]::Object) { throw 'Expected one receipt object' }
+            $times = foreach ($field in 'startedAt', 'finishedAt') {
+                $value = $json.RootElement.GetProperty($field)
+                if ($value.GetString() -cnotmatch '(?:Z|[+-]\d{2}:\d{2})\z') { throw 'Missing UTC offset' }
+                $value.GetDateTimeOffset()
+            }
+        } finally { $json.Dispose() }
+        $receipt = $text | ConvertFrom-Json -NoEnumerate -ErrorAction Stop
+    } catch { throw "consumers: newest $Label receipt missing or unreadable" }
+    if ($receipt.run -isnot [string] -or $receipt.subject -isnot [string] -or
+        $receipt.run -cne $run.Name -or $receipt.subject -cne $Subject -or
+        $receipt.command -isnot [array] -or $receipt.command.Count -lt 2 -or
+        $receipt.command.Where({ $_ -isnot [string] }).Count -or $receipt.command[0] -cne 'tools/wreckshop.ps1' -or
+        $times[0].UtcDateTime.ToString($run.Format, [cultureinfo]::InvariantCulture) -cne $run.Stamp -or
+        $times[1] -lt $times[0] -or $times[1] -gt [datetimeoffset]::UtcNow) {
+        throw "consumers: mismatched $Label run, source or target"
+    }
+    [pscustomobject]@{
+        Receipt = $receipt; Path = $path; Run = $run
+        Sha = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes))
+    }
+}
+
+# Match the launcher command before trusting a guest receipt. The launcher records the
+# original selector names (including aliases and comma-separated language lists).
+function Test-GuestSelection([string] $Root, [string[]] $Command, [string] $Language) {
+    $action = $Command[1]
+    if ($action -notin 'addons', 'check', 'check-addon', 'abi') { return $false }
+    $index = 2
+    if ($action -eq 'check-addon') {
+        if ($Command[$index] -cne "movement-$Language") { return $false }
+        $index++
+    }
+    if ($Command[$index] -ceq '-Language') {
+        if ($action -notin 'addons','check') { return $false }
+        $catalog = Import-PowerShellDataFile -LiteralPath "$Root/tools/addons/catalog.psd1"
+        $target = @($catalog.Targets | Where-Object Id -ceq $Language)
+        if ($target.Count -ne 1) { return $false }
+        $index++
+        $selected = $false
+        while ($index -lt $Command.Count -and !$Command[$index].StartsWith('-')) {
+            foreach ($value in $Command[$index].Split(',')) {
+                if ($value.Trim() -in $target[0].Id, $target[0].Name, $target[0].Alias) { $selected = $true }
+            }
+            $index++
+        }
+        if (!$selected) { return $false }
+    }
+    foreach ($flag in '-Offline', '-Rebuild', '-KeepRuns', '-RunLabel') {
+        if ($index -ge $Command.Count -or $Command[$index] -cne $flag) { continue }
+        $index++
+        if ($flag -cin '-KeepRuns', '-RunLabel') {
+            if ($index -ge $Command.Count -or !$Command[$index] -or $Command[$index].StartsWith('-')) { return $false }
+            $index++
+        }
+    }
+    return $index -eq $Command.Count
+}
+
+# Each product can come from its own build. Reconstruct the required inputs from its package.
+function Get-ConsumerGuestReceipt([string] $Root, [hashtable] $Inventory, $Product) {
+    $language = $Product.Language
+    $id = "movement-$language"
+    $subject = "addons/$language/movement"
+    $packages = @($Inventory.Packages | Where-Object {
+        $_.State -ceq 'current' -and $_.Id -ceq $id -and $_.Path -ceq $subject -and $_.Language -ceq $language
+    })
+    if ($packages.Count -ne 1) { throw "consumers: expected one current $id package" }
+    $attempt = Read-ConsumerRun $Root $subject $id
+    $built = $attempt.Receipt
+    if ($built.result -isnot [string] -or $built.result -cne 'pass' -or
+        ($built.exitCode -isnot [int] -and $built.exitCode -isnot [long]) -or $built.exitCode -ne 0) {
+        throw "consumers: the latest $id build did not pass"
+    }
+    $required = @(Get-AddonInputs $packages[0] $Product.Profile)
+    if (!(Test-GuestSelection $Root $built.command $language) -or
+        $built.addon -isnot [string] -or $built.addon -cne $id -or
+        $built.profile -isnot [string] -or $built.profile -cne $Product.Profile -or
+        $built.language -isnot [string] -or $built.language -cne $language -or
+        $built.inputPaths -isnot [array] -or $built.inputPaths.Where({ $_ -isnot [string] }).Count -or
+        (Compare-Cases $required $built.inputPaths)) {
+        throw "consumers: $id receipt identity or input coverage differs"
+    }
+    $digests = @($built.recordSha256, $built.artifactSha256, $built.moduleSha256)
+    if ($built.inputs -isnot [pscustomobject] -or $built.recordSha256 -isnot [string] -or
+        $built.artifactSha256 -isnot [string] -or $built.moduleSha256 -isnot [string] -or
+        @($built.inputs.PSObject.Properties | Where-Object {
+            $_.Value -isnot [string] -or $_.Value -cnotmatch '\A[0-9A-Fa-f]{64}\z'
+        }).Count -or $digests.Where({ $_ -isnot [string] -or $_ -cnotmatch '\A[0-9A-Fa-f]{64}\z' }).Count) {
+        throw "consumers: $id receipt has invalid digests"
+    }
+    $state = Get-ReceiptState $Root $Inventory $built
+    if ($state -cne 'current') { throw "consumers: $id receipt is $state" }
+    if ((Get-FileHash -LiteralPath "$Root/$($attempt.Path)").Hash -cne $attempt.Sha) {
+        throw "consumers: $id receipt changed during validation"
+    }
+    return $built
+}
+
 # Only the live consumers entry calls this. Keep the recorded selector in Git
 # and resolve it once in a private list before the ordinary per-row checks.
 function Resolve-ConsumerResult([string] $Root, [hashtable] $List, [hashtable] $Inventory) {
@@ -120,48 +248,14 @@ function Resolve-ConsumerResult([string] $Root, [hashtable] $List, [hashtable] $
         throw 'consumers: all seven checks and three rewrites must name workspace/consumers-built'
     }
 
-    # Look for starts, not just completed receipts. New-RunId adds the numeric
-    # collision suffix before the optional label. Retain the earlier UTC format.
-    $attempts = foreach ($tree in 'logs', 'testing', 'validation') {
-        $folder = "$Root/.data/$tree/$subject"
-        if (!(Test-Path -LiteralPath $folder)) { continue }
-        Get-ChildItem -LiteralPath $folder -Directory -Force -ErrorAction Stop | ForEach-Object Name
-    }
-    $runs = foreach ($name in @($attempts | Sort-Object -Unique -CaseSensitive)) {
-        $format = 'yyyy-MM-dd_HH-mm-ss'
-        $sequence = 1
-        if ($name -cmatch '^(\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d)(?:_(\d{2,}))?(?:-(?=[a-z0-9-]{1,40}$)[a-z0-9]+(?:-[a-z0-9]+)*)?$') {
-            $stamp = $Matches[1]
-            if ($Matches[2]) { $sequence = [long]$Matches[2] }
-        } elseif ($name -cmatch '^(\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d\.\d{3}Z)-[0-9a-f]{8}(?:-(?=[a-z0-9-]{1,40}$)[a-z0-9]+(?:-[a-z0-9]+)*)?$') {
-            $format = 'yyyy-MM-ddTHH-mm-ss.fffZ'
-            $stamp = $Matches[1]
-        } else { throw 'consumers: unrecognized consumers-built run directory' }
-        $start = [datetime]::ParseExact($stamp, $format, [cultureinfo]::InvariantCulture, 'AssumeUniversal, AdjustToUniversal')
-        [pscustomobject]@{ Name = $name; Start = $start; Sequence = $sequence; Format = $format; Stamp = $stamp }
-    }
-    $latest = @($runs | Sort-Object Start, Sequence -Descending | Select-Object -First 2)
-    if (!$latest.Count) { throw 'consumers: run consumers-built first' }
-    $run = $latest[0]
-    if ($latest.Count -gt 1 -and $run.Start -eq $latest[1].Start -and $run.Sequence -eq $latest[1].Sequence) {
-        throw 'consumers: ambiguous newest consumers-built attempt'
-    }
-
-    $path = ".data/validation/$subject/$($run.Name)/result.json"
-    try {
-        $bytes = [IO.File]::ReadAllBytes("$Root/$path")
-        $receipt = [Text.Encoding]::UTF8.GetString($bytes) | ConvertFrom-Json -ErrorAction Stop
-        $start = [datetimeoffset]$receipt.startedAt
-        $end = [datetimeoffset]$receipt.finishedAt
-    } catch { throw 'consumers: newest consumers-built receipt missing or unreadable' }
-    $sha = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes))
+    $attempt = Read-ConsumerRun $Root $subject 'consumers-built'
+    $receipt = $attempt.Receipt
+    $run = $attempt.Run
+    $path = $attempt.Path
+    $sha = $attempt.Sha
     $target = (Import-PowerShellDataFile -LiteralPath "$Root/tools/windows/rust.psd1").Target
-    if ($receipt.run -isnot [string] -or $receipt.subject -isnot [string] -or
-        $receipt.source.commit -isnot [string] -or $receipt.command -isnot [array] -or
+    if ($receipt.source.commit -isnot [string] -or
         $receipt.source.target -isnot [string] -or $receipt.build.target -isnot [string] -or
-        $receipt.run -cne $run.Name -or $receipt.subject -cne $subject -or
-        $start.UtcDateTime.ToString($run.Format, [cultureinfo]::InvariantCulture) -cne $run.Stamp -or
-        $end -lt $start -or $end -gt [datetimeoffset]::UtcNow -or
         $receipt.source.commit -cnotmatch '^[0-9a-f]{40}$' -or !$target -or
         $receipt.source.target -cne $target -or $receipt.build.target -cne $target -or
         $receipt.command[0] -cne 'tools/wreckshop.ps1' -or $receipt.command[1] -cne 'consumers-built') {
@@ -172,6 +266,7 @@ function Resolve-ConsumerResult([string] $Root, [hashtable] $List, [hashtable] $
         $receipt.counts.passed, $receipt.counts.failed, $receipt.counts.skipped)
     if ($numbers.Where({ $_ -isnot [long] -and $_ -isnot [int] }).Count -or
         $receipt.result -isnot [string] -or $receipt.checks -isnot [array] -or
+        $receipt.checks.Where({ $_ -isnot [string] }).Count -or
         $receipt.result -cne 'pass' -or $receipt.exitCode -ne 0 -or
         $receipt.counts.expected -ne $count -or $receipt.counts.executed -ne $count -or
         $receipt.counts.passed -ne $count -or $receipt.counts.failed -ne 0 -or
@@ -180,6 +275,7 @@ function Resolve-ConsumerResult([string] $Root, [hashtable] $List, [hashtable] $
         throw 'consumers: newest consumers-built run did not pass all seven checks'
     }
     if ($receipt.inputPaths -isnot [array] -or $receipt.expected -isnot [string] -or
+        $receipt.inputPaths.Where({ $_ -isnot [string] }).Count -or
         (Compare-Cases @(Get-LayoutInputs $Inventory) $receipt.inputPaths)) {
         throw 'consumers: consumers-built input coverage differs from the launcher'
     }

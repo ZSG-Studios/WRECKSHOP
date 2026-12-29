@@ -1,0 +1,10 @@
+{
+  "id": "zero-joins-finish-and-local-ledgers",
+  "source": "tools/tests/suites/gameplay-trial-joint/cases/zero-joins-finish-and-local-ledgers.ps1",
+  "family": "joint",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "joins-finish-and-local-ledgers",
+  "expected": "proved",
+  "finalTick": 1057
+}

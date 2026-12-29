@@ -1,0 +1,6 @@
+{
+  "id": "server-exact-released-value-projects-the-actual-collect",
+  "role": "server",
+  "test": "server::authority::trial_observer::tests::exact_released_value_projects_the_actual_collect",
+  "source": "game/server/authority/cases/trial_observer_tests/exact_released_value_projects_the_actual_collect.rs"
+}

@@ -1,0 +1,5 @@
+{
+  "id": "missed-application-is-observed-without-late-application-or-progression",
+  "filter": "server::sessions::presentation::tests::missed_application_is_observed_without_late_application_or_progression",
+  "source": "game/server/sessions/cases/presentation/missed_application_is_observed_without_late_application_or_progression.rs"
+}

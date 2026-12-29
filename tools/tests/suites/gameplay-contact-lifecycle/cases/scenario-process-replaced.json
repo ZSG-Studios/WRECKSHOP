@@ -1,0 +1,13 @@
+{
+  "id": "scenario-process-replaced",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-process-replaced.ps1",
+  "mode": "scenario",
+  "refuse": "original B:1 capture association",
+  "changes": [
+    {
+      "path": "Closure.Lifetime.Children.B:1.Process",
+      "op": "set",
+      "value": 42
+    }
+  ]
+}

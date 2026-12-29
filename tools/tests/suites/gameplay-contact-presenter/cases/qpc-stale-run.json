@@ -1,0 +1,13 @@
+{
+  "id": "qpc-stale-run",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/qpc-stale-run.ps1",
+  "mode": "qpc",
+  "refuse": "Unavailable independently verified Windows QPC domain.",
+  "changes": [
+    {
+      "path": "Evidence.QpcOrder.Domain.Run",
+      "op": "set",
+      "value": 83
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "id": "slot-projection-closed-a-slot-row-changed",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/slot-projection-closed-a-slot-row-changed.ps1",
+  "phase": "closed",
+  "mode": "slot",
+  "refuse": "original A slot fact changed",
+  "changes": [
+    {
+      "path": "Registration.A.SlotSequence",
+      "op": "set",
+      "value": "u64:9007199254740992"
+    },
+    {
+      "path": "Rows.1.sequence",
+      "op": "set",
+      "value": "u64:9007199254740992"
+    }
+  ]
+}

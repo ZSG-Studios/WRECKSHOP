@@ -1,0 +1,12 @@
+{
+  "id": "zero-changed-lane-commit-sequence",
+  "source": "tools/tests/suites/gameplay-trial-retained/cases/zero-changed-lane-commit-sequence.ps1",
+  "family": "retained",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "changed-lane-commit-sequence",
+  "expected": "Selected finish differs in LaneCommitSequence",
+  "finalTick": 1057,
+  "field": "LaneCommitSequence",
+  "change": "increment"
+}

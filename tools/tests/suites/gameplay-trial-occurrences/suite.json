@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "name": "gameplay-trial-occurrences",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "zero-reconciles-originals-retry-and-copies",
+      "file": "cases/zero-reconciles-originals-retry-and-copies.json"
+    },
+    {
+      "id": "impaired-reconciles-originals-retry-and-copies",
+      "file": "cases/impaired-reconciles-originals-retry-and-copies.json"
+    },
+    {
+      "id": "impaired-missing-selected-finish",
+      "file": "cases/impaired-missing-selected-finish.json"
+    },
+    {
+      "id": "impaired-ordinary-stop-substitution",
+      "file": "cases/impaired-ordinary-stop-substitution.json"
+    },
+    {
+      "id": "impaired-no-delivery-observation",
+      "file": "cases/impaired-no-delivery-observation.json"
+    },
+    {
+      "id": "impaired-raw-from-known-failed-append",
+      "file": "cases/impaired-raw-from-known-failed-append.json"
+    },
+    {
+      "id": "impaired-unknown-local-outcome",
+      "file": "cases/impaired-unknown-local-outcome.json"
+    },
+    {
+      "id": "impaired-pending-completion",
+      "file": "cases/impaired-pending-completion.json"
+    },
+    {
+      "id": "impaired-copy-substituted-with-retry",
+      "file": "cases/impaired-copy-substituted-with-retry.json"
+    },
+    {
+      "id": "impaired-missing-final-b",
+      "file": "cases/impaired-missing-final-b.json"
+    }
+  ]
+}

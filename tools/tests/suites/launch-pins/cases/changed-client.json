@@ -1,0 +1,5 @@
+{
+    "id": "changed-client",
+    "replacement": "changed client",
+    "refuse": "Built client artifact differs"
+}

@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "program-imports-without-size",
+  "family": "image",
+  "offsets": [
+    212,
+    308
+  ],
+  "value": 0,
+  "expected": [
+    "a.exe:imports-legacy",
+    "a.exe:imports-msvcrt.dll"
+  ]
+}

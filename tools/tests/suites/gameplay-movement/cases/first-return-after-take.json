@@ -1,0 +1,10 @@
+{
+  "id": "first-return-after-take",
+  "source": "tools/tests/suites/gameplay-movement/cases/first-return-after-take.ps1",
+  "mode": "Full",
+  "change": [
+    "retired",
+    2021
+  ],
+  "expect": "First return lacks ordered B retirement"
+}

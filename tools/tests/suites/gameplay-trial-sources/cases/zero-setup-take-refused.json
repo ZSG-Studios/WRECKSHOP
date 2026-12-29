@@ -1,0 +1,10 @@
+{
+  "id": "zero-setup-take-refused",
+  "source": "tools/tests/suites/gameplay-trial-sources/cases/zero-setup-take-refused.ps1",
+  "family": "sources",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "setup-take-refused",
+  "expected": "Setup Take lacks successful on-target settlement",
+  "refusal": "Some(\"NotOwner\")"
+}

@@ -1,0 +1,231 @@
+{
+  "schema": 1,
+  "name": "gameplay-trace",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "disconnect-and-sparse-worker-restart",
+      "file": "cases/disconnect-and-sparse-worker-restart.json"
+    },
+    {
+      "id": "independent-disagreement-preserved",
+      "file": "cases/independent-disagreement-preserved.json"
+    },
+    {
+      "id": "baseline-replay-remains-visible",
+      "file": "cases/baseline-replay-remains-visible.json"
+    },
+    {
+      "id": "bounded-interruption-prefix-and-fresh-commit",
+      "file": "cases/bounded-interruption-prefix-and-fresh-commit.json"
+    },
+    {
+      "id": "launcher-and-sidecar-without-legacy-receipt",
+      "file": "cases/launcher-and-sidecar-without-legacy-receipt.json"
+    },
+    {
+      "id": "native-validator-copies-and-unchanged-state",
+      "file": "cases/native-validator-copies-and-unchanged-state.json"
+    },
+    {
+      "id": "full-native-timeout-retirement",
+      "file": "cases/full-native-timeout-retirement.json"
+    },
+    {
+      "id": "incomplete-collection",
+      "file": "cases/incomplete-collection.json"
+    },
+    {
+      "id": "wrong-client-attempt",
+      "file": "cases/wrong-client-attempt.json"
+    },
+    {
+      "id": "missing-worker-footer",
+      "file": "cases/missing-worker-footer.json"
+    },
+    {
+      "id": "wrong-worker-pid",
+      "file": "cases/wrong-worker-pid.json"
+    },
+    {
+      "id": "wrong-worker-tick",
+      "file": "cases/wrong-worker-tick.json"
+    },
+    {
+      "id": "missing-launcher-interruption-receipt",
+      "file": "cases/missing-launcher-interruption-receipt.json"
+    },
+    {
+      "id": "wrong-interrupted-child-exit",
+      "file": "cases/wrong-interrupted-child-exit.json"
+    },
+    {
+      "id": "uncommitted-prefix",
+      "file": "cases/uncommitted-prefix.json"
+    },
+    {
+      "id": "unproven-prefix-gap",
+      "file": "cases/unproven-prefix-gap.json"
+    },
+    {
+      "id": "missing-fresh-commit",
+      "file": "cases/missing-fresh-commit.json"
+    },
+    {
+      "id": "missing-complete-host-stop",
+      "file": "cases/missing-complete-host-stop.json"
+    },
+    {
+      "id": "missing-view-observation",
+      "file": "cases/missing-view-observation.json"
+    },
+    {
+      "id": "missing-peer-expiry",
+      "file": "cases/missing-peer-expiry.json"
+    },
+    {
+      "id": "missing-qualification-row",
+      "file": "cases/missing-qualification-row.json"
+    },
+    {
+      "id": "refused-already-exited",
+      "file": "cases/refused-already-exited.json"
+    },
+    {
+      "id": "qualification-wrong-requested-incarnation",
+      "file": "cases/qualification-wrong-requested-incarnation.json"
+    },
+    {
+      "id": "qualification-unrelated-tick",
+      "file": "cases/qualification-unrelated-tick.json"
+    },
+    {
+      "id": "qualification-wrong-exit",
+      "file": "cases/qualification-wrong-exit.json"
+    },
+    {
+      "id": "unrelated-qualification-in-normal-run",
+      "file": "cases/unrelated-qualification-in-normal-run.json"
+    },
+    {
+      "id": "launcher-recovery-cites-unrelated-row",
+      "file": "cases/launcher-recovery-cites-unrelated-row.json"
+    },
+    {
+      "id": "native-validator-arming-only",
+      "file": "cases/native-validator-arming-only.json"
+    },
+    {
+      "id": "native-control-receipt-scope",
+      "file": "cases/native-control-receipt-scope.json"
+    },
+    {
+      "id": "native-control-receipt-host",
+      "file": "cases/native-control-receipt-host.json"
+    },
+    {
+      "id": "native-validator-unproven-result",
+      "file": "cases/native-validator-unproven-result.json"
+    },
+    {
+      "id": "native-validator-unrelated-request",
+      "file": "cases/native-validator-unrelated-request.json"
+    },
+    {
+      "id": "native-validator-duplicate",
+      "file": "cases/native-validator-duplicate.json"
+    },
+    {
+      "id": "native-validator-authority-change",
+      "file": "cases/native-validator-authority-change.json"
+    },
+    {
+      "id": "native-validator-recipient-change",
+      "file": "cases/native-validator-recipient-change.json"
+    },
+    {
+      "id": "full-timeout-canonical-kind-mislabeled",
+      "file": "cases/full-timeout-canonical-kind-mislabeled.json"
+    },
+    {
+      "id": "full-timeout-canonical-omitted",
+      "file": "cases/full-timeout-canonical-omitted.json"
+    },
+    {
+      "id": "full-timeout-canonical-sample-duplicated",
+      "file": "cases/full-timeout-canonical-sample-duplicated.json"
+    },
+    {
+      "id": "full-timeout-canonical-alias-duplicates-predicate",
+      "file": "cases/full-timeout-canonical-alias-duplicates-predicate.json"
+    },
+    {
+      "id": "full-timeout-missing-native-retirement",
+      "file": "cases/full-timeout-missing-native-retirement.json"
+    },
+    {
+      "id": "full-timeout-missing-receipt",
+      "file": "cases/full-timeout-missing-receipt.json"
+    },
+    {
+      "id": "full-timeout-at-exclusive-cutoff",
+      "file": "cases/full-timeout-at-exclusive-cutoff.json"
+    },
+    {
+      "id": "full-timeout-unknown-kind",
+      "file": "cases/full-timeout-unknown-kind.json"
+    },
+    {
+      "id": "full-timeout-unknown-cause",
+      "file": "cases/full-timeout-unknown-cause.json"
+    },
+    {
+      "id": "full-timeout-missing-idle",
+      "file": "cases/full-timeout-missing-idle.json"
+    },
+    {
+      "id": "full-timeout-short-idle",
+      "file": "cases/full-timeout-short-idle.json"
+    },
+    {
+      "id": "full-timeout-duplicate-retirement",
+      "file": "cases/full-timeout-duplicate-retirement.json"
+    },
+    {
+      "id": "full-timeout-retired-before-admission",
+      "file": "cases/full-timeout-retired-before-admission.json"
+    },
+    {
+      "id": "full-timeout-replacement-before-retirement",
+      "file": "cases/full-timeout-replacement-before-retirement.json"
+    },
+    {
+      "id": "full-timeout-receipt-disagrees",
+      "file": "cases/full-timeout-receipt-disagrees.json"
+    },
+    {
+      "id": "full-timeout-reversed-b-admissions",
+      "file": "cases/full-timeout-reversed-b-admissions.json"
+    },
+    {
+      "id": "full-timeout-a-admitted-after-b",
+      "file": "cases/full-timeout-a-admitted-after-b.json"
+    },
+    {
+      "id": "full-timeout-late-prior-retirement",
+      "file": "cases/full-timeout-late-prior-retirement.json"
+    },
+    {
+      "id": "full-timeout-wrong-first-admission-ordinal",
+      "file": "cases/full-timeout-wrong-first-admission-ordinal.json"
+    },
+    {
+      "id": "full-timeout-wrong-launched-a-ordinal",
+      "file": "cases/full-timeout-wrong-launched-a-ordinal.json"
+    },
+    {
+      "id": "full-timeout-phase-disagrees",
+      "file": "cases/full-timeout-phase-disagrees.json"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "id": "scenario-unmapped",
+  "changes": [
+    [
+      "omit-group",
+      "rejoin"
+    ]
+  ],
+  "expect": [
+    "scenarios",
+    "group:rejoin",
+    "case:R4-REJOIN-01",
+    "case:R4-REJOIN-02",
+    "case:R4-REJOIN-03",
+    "case:R4-REJOIN-04",
+    "case:R4-REJOIN-05",
+    "case:R4-REJOIN-06",
+    "case:R4-REJOIN-07"
+  ]
+}

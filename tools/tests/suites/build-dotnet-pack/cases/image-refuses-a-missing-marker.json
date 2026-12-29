@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "id": "image-refuses-a-missing-marker",
+  "native": "image::tests::refuses_a_missing_marker",
+  "source": "tools/addons/dotnet/pack/src/tests/image/refuses_a_missing_marker.rs"
+}

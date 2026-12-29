@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "build-path-planted",
+  "bad": [
+    "D:\\work\\repo\\src\\driver.c",
+    "c:/work/driver.c",
+    "C:\\driver.c",
+    "\\\\buildhost\\share\\driver.c",
+    "/home/builder/src/driver.c",
+    "/Users/builder/src/driver.c",
+    "/mnt/d/work/driver.c",
+    "/c/Users/builder/driver.c",
+    "/root/src/driver.c",
+    "D:\\\\work\\\\repo\\\\driver.c",
+    "\\\\?\\UNC\\buildhost\\share\\driver.c"
+  ],
+  "clean": [
+    "mono/src/driver.c",
+    "/_/src/Program.cs",
+    "https://example.com/home/page/",
+    "R:\\Sg|p5rL"
+  ]
+}

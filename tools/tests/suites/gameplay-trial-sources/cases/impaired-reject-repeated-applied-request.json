@@ -1,0 +1,13 @@
+{
+  "id": "impaired-reject-repeated-applied-request",
+  "source": "tools/tests/suites/gameplay-trial-sources/cases/impaired-reject-repeated-applied-request.ps1",
+  "family": "sources",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "reject-repeated-applied-request",
+  "expected": "impaired repeated applied motion request",
+  "replace": [
+    1,
+    2
+  ]
+}

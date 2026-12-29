@@ -1,0 +1,6 @@
+{
+  "id": "catalog-changed",
+  "kind": "catalog",
+  "list": true,
+  "drop_first": "movement"
+}

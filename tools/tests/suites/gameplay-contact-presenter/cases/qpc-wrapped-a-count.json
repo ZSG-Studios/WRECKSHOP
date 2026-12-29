@@ -1,0 +1,12 @@
+{
+  "id": "qpc-wrapped-a-count",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/qpc-wrapped-a-count.ps1",
+  "mode": "qpc",
+  "refuse": "Original A input inventory differs from the contact script.",
+  "changes": [
+    {
+      "path": "Evidence.QpcOrder.A.ObservedInputCount",
+      "op": "wrap"
+    }
+  ]
+}

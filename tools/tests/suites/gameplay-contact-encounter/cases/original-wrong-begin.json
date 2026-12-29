@@ -1,0 +1,13 @@
+{
+  "id": "original-wrong-begin",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/original-wrong-begin.ps1",
+  "mode": "numeric",
+  "refuse": "External verdicts do not bind distinct begins",
+  "changes": [
+    {
+      "path": "Evidence.RestoredBeginRef",
+      "op": "set",
+      "value": "authority:5"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "id": "invalid-input-id",
+  "source": "tools/tests/suites/gameplay-impairment/cases/invalid-input-id.ps1",
+  "domain": "impairment",
+  "operation": "refuse",
+  "events": [
+    "invalid/id"
+  ],
+  "policy": {
+    "seed": 1
+  },
+  "refusal": "Event IDs must be unique opaque synthetic IDs"
+}

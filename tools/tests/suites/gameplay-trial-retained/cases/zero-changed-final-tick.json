@@ -1,0 +1,12 @@
+{
+  "id": "zero-changed-final-tick",
+  "source": "tools/tests/suites/gameplay-trial-retained/cases/zero-changed-final-tick.ps1",
+  "family": "retained",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "changed-final-tick",
+  "expected": "Selected finish differs in FinalTick",
+  "finalTick": 1057,
+  "field": "FinalTick",
+  "change": "increment"
+}

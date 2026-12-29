@@ -1,0 +1,12 @@
+{
+  "id": "scenario-launcher-continuity-missing",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-launcher-continuity-missing.ps1",
+  "mode": "scenario",
+  "refuse": "launcher lifetime ContinuityRef",
+  "changes": [
+    {
+      "path": "Closure.Lifetime.ContinuityRef",
+      "op": "erase"
+    }
+  ]
+}

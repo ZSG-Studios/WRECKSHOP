@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "adapter-new-file",
+  "changes": [
+    [
+      "put",
+      "sdk/runtimes/luau/more.c",
+      "// more"
+    ]
+  ],
+  "expect": [
+    "undecided:sdk/runtimes/luau/more.c"
+  ]
+}

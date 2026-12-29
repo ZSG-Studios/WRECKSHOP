@@ -1,0 +1,5 @@
+{
+  "id": "stalled-writer-reports-lost-range-without-changing-outcomes",
+  "filter": "shared::diagnostics::tests::stalled_writer_reports_lost_range_without_changing_outcomes",
+  "source": "game/shared/diagnostics/cases/tests/stalled_writer_reports_lost_range_without_changing_outcomes.rs"
+}

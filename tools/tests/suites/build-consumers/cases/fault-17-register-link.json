@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "fault-17-register-link",
+  "changes": [
+    [
+      "register",
+      "edit",
+      "#graphics",
+      "#native-and-guest-foundation"
+    ]
+  ],
+  "expect": [
+    "links"
+  ]
+}

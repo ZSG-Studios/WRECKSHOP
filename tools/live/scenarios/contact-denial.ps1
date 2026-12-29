@@ -353,6 +353,12 @@ function Complete-LiveContactDenialScenarioFromSlots($Scenario, $EarlyA, $Header
     $order=$Closure.Inputs.Evidence.QpcOrder
     foreach ($item in $a,$b) {
         $role=$item.Participant.Substring(0,1)
+        # Both coordinates are Host ticks. The original slot precedes publication,
+        # including when the first state is published during registration's tick.
+        $baselineTick=$roles[$role].BaselineTick
+        if ($baselineTick -isnot [long] -or $baselineTick -lt 1 -or [uint64]$item.Fact.tick -gt [uint64]$baselineTick) {
+            throw "Closed original $role baseline precedes its slot or lacks a typed tick."
+        }
         if ($roles[$role].Process -ne $item.Process -or $roles[$role].Peer -ne $item.Fact.peer -or
             $roles[$role].Epoch -ne $item.Fact.epoch -or $order[$role].SlotWitnessRef -cne $item.SlotWitnessRef) {
             throw "Closed original $role presenter association differs from its slot fact."

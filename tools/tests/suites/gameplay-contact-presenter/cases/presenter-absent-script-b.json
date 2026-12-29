@@ -1,0 +1,12 @@
+{
+  "id": "presenter-absent-script-b",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/presenter-absent-script-b.ps1",
+  "mode": "presenter",
+  "refuse": "Incomplete or unexpected presenter fields.",
+  "changes": [
+    {
+      "path": "B.receipt.binding.script_sha256",
+      "op": "erase"
+    }
+  ]
+}

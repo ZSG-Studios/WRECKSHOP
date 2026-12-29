@@ -1,0 +1,11 @@
+{
+  "id": "disabled-timer",
+  "source": "tools/tests/suites/gameplay-replacement/cases/disabled-timer.ps1",
+  "change": [
+    "/host/2/nativeSnapshot/timerState",
+    "disabled"
+  ],
+  "expect": "snapshot",
+  "events": "unchecked",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/replacement.rs"
+}

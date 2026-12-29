@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "id": "git-missing",
+  "family": "cargo",
+  "search": [],
+  "command": "git",
+  "expected": "missing"
+}

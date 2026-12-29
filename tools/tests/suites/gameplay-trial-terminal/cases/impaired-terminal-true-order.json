@@ -1,0 +1,51 @@
+{
+  "id": "impaired-terminal-true-order",
+  "source": "tools/tests/suites/gameplay-trial-terminal/cases/impaired-terminal-true-order.ps1",
+  "family": "terminal",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "terminal-true-order",
+  "expected": "pass",
+  "finalTick": 2057,
+  "order": [
+    2,
+    4,
+    3,
+    0,
+    1,
+    5
+  ],
+  "ticks": [
+    2006,
+    2008,
+    2012,
+    2013,
+    2015,
+    2016
+  ],
+  "sequences": [
+    37,
+    48,
+    54,
+    62,
+    67,
+    71
+  ],
+  "target": 2,
+  "pair": [
+    {
+      "leg": "impaired",
+      "effects": 4,
+      "samples": 58,
+      "cue": 2017,
+      "final": 2057
+    },
+    {
+      "leg": "zero",
+      "effects": 5,
+      "samples": 58,
+      "cue": 1016,
+      "final": 1057
+    }
+  ]
+}

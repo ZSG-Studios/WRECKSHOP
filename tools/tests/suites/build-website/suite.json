@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "name": "build-website",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "homepage",
+      "file": "cases/homepage.json"
+    },
+    {
+      "id": "rust-guide",
+      "file": "cases/rust-guide.json"
+    },
+    {
+      "id": "search-index",
+      "file": "cases/search-index.json"
+    },
+    {
+      "id": "missing-lock-receipt",
+      "file": "cases/missing-lock-receipt.json"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "id": "foreign-clock-epoch",
+  "source": "tools/tests/suites/gameplay-replacement/cases/foreign-clock-epoch.ps1",
+  "change": [
+    "/host/3/nativePoint/clockEpoch",
+    6
+  ],
+  "expect": "clock differs",
+  "events": "unchecked",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/replacement.rs"
+}

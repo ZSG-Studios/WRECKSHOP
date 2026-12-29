@@ -1,0 +1,8 @@
+{
+    "id": "proc-macro-vendored-origin-refused",
+    "rows": [
+        "4bevy_derive v0.20.1+wreckshop (proc-macro)|",
+        "4bevy_derive v0.20.1+wreckshop (proc-macro) ({root}/not-vendored/bevy_derive)|"
+    ],
+    "refuse": "bevy_derive must resolve from vendored Bevy."
+}

@@ -1,0 +1,10 @@
+{
+  "id": "closed-recovery",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "closed-recovery",
+  "label": "PASS lossless byte-backed original window through first zero debt",
+  "refusal": null,
+  "fixture": "closed",
+  "intervalNs": 16666667,
+  "tick": 59
+}

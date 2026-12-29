@@ -1,0 +1,12 @@
+{
+  "id": "scenario-missing-a-capture",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-missing-a-capture.ps1",
+  "mode": "scenario",
+  "refuse": "original A:1 capture association",
+  "changes": [
+    {
+      "path": "Closure.Lifetime.Children.A:1.Process",
+      "op": "erase"
+    }
+  ]
+}

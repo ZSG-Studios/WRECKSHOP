@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "id": "fault-10-rewrite-kept",
+  "changes": [
+    [
+      "put",
+      "tools/addons/dotnet/pack.mjs",
+      ""
+    ],
+    [
+      "set",
+      "/Adapters/6/Decision",
+      "keep"
+    ],
+    [
+      "field",
+      "/Adapters/6",
+      "Reason",
+      "Works."
+    ]
+  ],
+  "expect": [
+    "adapter:tools/addons/dotnet/pack.mjs"
+  ]
+}

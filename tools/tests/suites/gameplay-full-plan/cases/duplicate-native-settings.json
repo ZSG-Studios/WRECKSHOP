@@ -1,0 +1,9 @@
+{
+  "id": "duplicate-native-settings",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/duplicate-native-settings.ps1",
+  "phase": "settings",
+  "change": [
+    "duplicate-native"
+  ],
+  "expect": "Missing or duplicate"
+}

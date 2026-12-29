@@ -1,0 +1,2309 @@
+{
+  "schema": 1,
+  "Consumers": [
+    {
+      "Id": "M001",
+      "Path": "tools/pipeline/core/build.lua",
+      "Disposition": "keep",
+      "Note": "Routes the portable workspace build and verification inventory."
+    },
+    {
+      "Id": "M002",
+      "Path": "tools/pipeline/core/command_options.lua",
+      "Disposition": "keep",
+      "Note": "Routes the portable workspace build and verification inventory."
+    },
+    {
+      "Id": "M003",
+      "Path": "tools/pipeline/core/commands.lua",
+      "Disposition": "keep",
+      "Note": "Routes the portable workspace build and verification inventory."
+    },
+    {
+      "Id": "M004",
+      "Path": "tools/pipeline/core/verification_sources.lua",
+      "Disposition": "keep",
+      "Note": "Routes the portable workspace build and verification inventory."
+    },
+    {
+      "Id": "M005",
+      "Path": "tools/pipeline/domains/backlog/abi_evidence.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the backlog pipeline."
+    },
+    {
+      "Id": "M006",
+      "Path": "tools/pipeline/domains/backlog/guest_compile.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the backlog pipeline."
+    },
+    {
+      "Id": "M007",
+      "Path": "tools/pipeline/domains/backlog/guests.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the backlog pipeline."
+    },
+    {
+      "Id": "M008",
+      "Path": "tools/pipeline/domains/backlog/managed.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the backlog pipeline."
+    },
+    {
+      "Id": "M009",
+      "Path": "tools/pipeline/domains/build/catalog.json",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the build pipeline."
+    },
+    {
+      "Id": "M010",
+      "Path": "tools/pipeline/domains/build/consumers_native/src/built.rs",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the build pipeline."
+    },
+    {
+      "Id": "M011",
+      "Path": "tools/pipeline/domains/build/consumers_native/src/consumers.rs",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the build pipeline."
+    },
+    {
+      "Id": "M012",
+      "Path": "tools/pipeline/domains/build/consumers_native/src/history_cases.rs",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the build pipeline."
+    },
+    {
+      "Id": "M013",
+      "Path": "tools/pipeline/domains/build/consumers_native/src/receipts.rs",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the build pipeline."
+    },
+    {
+      "Id": "M014",
+      "Path": "tools/pipeline/domains/build/consumers_native/src/surfaces.rs",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the build pipeline."
+    },
+    {
+      "Id": "M015",
+      "Path": "tools/pipeline/domains/build/cpu.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the build pipeline."
+    },
+    {
+      "Id": "M016",
+      "Path": "tools/pipeline/domains/build/freshness.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the build pipeline."
+    },
+    {
+      "Id": "M017",
+      "Path": "tools/pipeline/domains/build/history.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the build pipeline."
+    },
+    {
+      "Id": "M018",
+      "Path": "tools/pipeline/domains/build/lifecycle-native/src/slots.rs",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the build pipeline."
+    },
+    {
+      "Id": "M019",
+      "Path": "tools/pipeline/domains/build/lifecycle-native/src/website.rs",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the build pipeline."
+    },
+    {
+      "Id": "M020",
+      "Path": "tools/pipeline/domains/build/pack.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the build pipeline."
+    },
+    {
+      "Id": "M021",
+      "Path": "tools/pipeline/domains/build/workspace.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the build pipeline."
+    },
+    {
+      "Id": "M022",
+      "Path": "tools/pipeline/domains/gameplay/compare/checkpoints.json",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the gameplay pipeline."
+    },
+    {
+      "Id": "M023",
+      "Path": "tools/pipeline/domains/gameplay/compare/lanes.json",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the gameplay pipeline."
+    },
+    {
+      "Id": "M024",
+      "Path": "tools/pipeline/domains/gameplay/contact/lifecycle.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the gameplay pipeline."
+    },
+    {
+      "Id": "M025",
+      "Path": "tools/pipeline/domains/gameplay/plan/annotation.json",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the gameplay pipeline."
+    },
+    {
+      "Id": "M026",
+      "Path": "tools/pipeline/domains/gameplay/plan/checks.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the gameplay pipeline."
+    },
+    {
+      "Id": "M027",
+      "Path": "tools/pipeline/domains/gameplay/plan/display.json",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the gameplay pipeline."
+    },
+    {
+      "Id": "M028",
+      "Path": "tools/pipeline/domains/gameplay/plan/materialize.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the gameplay pipeline."
+    },
+    {
+      "Id": "M029",
+      "Path": "tools/pipeline/domains/gameplay/plan/receipt.json",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the gameplay pipeline."
+    },
+    {
+      "Id": "M030",
+      "Path": "tools/pipeline/domains/gameplay/plan/stock.json",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the gameplay pipeline."
+    },
+    {
+      "Id": "M031",
+      "Path": "tools/pipeline/domains/gameplay/session/checks.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the gameplay pipeline."
+    },
+    {
+      "Id": "M032",
+      "Path": "tools/pipeline/domains/gameplay/session/lifetime.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the gameplay pipeline."
+    },
+    {
+      "Id": "M033",
+      "Path": "tools/pipeline/domains/gameplay/session/movement.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the gameplay pipeline."
+    },
+    {
+      "Id": "M034",
+      "Path": "tools/pipeline/domains/gameplay/session/native/src/dispatch.rs",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the gameplay pipeline."
+    },
+    {
+      "Id": "M035",
+      "Path": "tools/pipeline/domains/gameplay/session/native/src/rejoin.rs",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the gameplay pipeline."
+    },
+    {
+      "Id": "M036",
+      "Path": "tools/pipeline/domains/gameplay/session/native/src/replacement.rs",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the gameplay pipeline."
+    },
+    {
+      "Id": "M037",
+      "Path": "tools/pipeline/domains/gameplay/session/replacement.json",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the gameplay pipeline."
+    },
+    {
+      "Id": "M038",
+      "Path": "tools/pipeline/domains/gameplay/session/sources.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the gameplay pipeline."
+    },
+    {
+      "Id": "M039",
+      "Path": "tools/pipeline/domains/gameplay/session/trace.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the gameplay pipeline."
+    },
+    {
+      "Id": "M040",
+      "Path": "tools/pipeline/domains/gameplay/trial/closed.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the gameplay pipeline."
+    },
+    {
+      "Id": "M041",
+      "Path": "tools/pipeline/domains/gameplay/trial/pair.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the gameplay pipeline."
+    },
+    {
+      "Id": "M042",
+      "Path": "tools/pipeline/domains/gameplay/trial/projection.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the gameplay pipeline."
+    },
+    {
+      "Id": "M043",
+      "Path": "tools/pipeline/domains/launch/fixtures.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the launch pipeline."
+    },
+    {
+      "Id": "M044",
+      "Path": "tools/pipeline/domains/launch/outcome.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the launch pipeline."
+    },
+    {
+      "Id": "M045",
+      "Path": "tools/pipeline/domains/launch/pins.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the launch pipeline."
+    },
+    {
+      "Id": "M046",
+      "Path": "tools/pipeline/domains/launch/pins_cases.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the launch pipeline."
+    },
+    {
+      "Id": "M047",
+      "Path": "tools/pipeline/domains/launch/play.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the launch pipeline."
+    },
+    {
+      "Id": "M048",
+      "Path": "tools/pipeline/domains/launch/public.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the launch pipeline."
+    },
+    {
+      "Id": "M049",
+      "Path": "tools/pipeline/domains/launch/stage.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the launch pipeline."
+    },
+    {
+      "Id": "M050",
+      "Path": "tools/pipeline/domains/launch/startup.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the launch pipeline."
+    },
+    {
+      "Id": "M051",
+      "Path": "tools/pipeline/domains/launch/startup_checks.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the launch pipeline."
+    },
+    {
+      "Id": "M052",
+      "Path": "tools/pipeline/domains/launch/startup_packages.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the launch pipeline."
+    },
+    {
+      "Id": "M053",
+      "Path": "tools/pipeline/domains/launch/startup_prepare.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the launch pipeline."
+    },
+    {
+      "Id": "M054",
+      "Path": "tools/pipeline/domains/launch/trial_closure.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the launch pipeline."
+    },
+    {
+      "Id": "M055",
+      "Path": "tools/pipeline/domains/rendering/native/src/display/plan.rs",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the rendering pipeline."
+    },
+    {
+      "Id": "M056",
+      "Path": "tools/pipeline/domains/rendering/native/src/frames.rs",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the rendering pipeline."
+    },
+    {
+      "Id": "M057",
+      "Path": "tools/pipeline/domains/rendering/native/src/frames/control.rs",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the rendering pipeline."
+    },
+    {
+      "Id": "M058",
+      "Path": "tools/pipeline/domains/rendering/native/src/frames/fixtures.rs",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the rendering pipeline."
+    },
+    {
+      "Id": "M059",
+      "Path": "tools/pipeline/domains/rendering/native/src/frames/scene.rs",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the rendering pipeline."
+    },
+    {
+      "Id": "M060",
+      "Path": "tools/pipeline/domains/rendering/native/src/physics/capture.rs",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the rendering pipeline."
+    },
+    {
+      "Id": "M061",
+      "Path": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the rendering pipeline."
+    },
+    {
+      "Id": "M062",
+      "Path": "tools/pipeline/domains/rendering/native/src/physics/fixtures/mutations.rs",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the rendering pipeline."
+    },
+    {
+      "Id": "M063",
+      "Path": "tools/pipeline/domains/verification/discovery/abi.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the verification pipeline."
+    },
+    {
+      "Id": "M064",
+      "Path": "tools/pipeline/domains/verification/discovery/cargo.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the verification pipeline."
+    },
+    {
+      "Id": "M065",
+      "Path": "tools/pipeline/domains/verification/discovery/evidence.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the verification pipeline."
+    },
+    {
+      "Id": "M066",
+      "Path": "tools/pipeline/domains/verification/discovery/inventory.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the verification pipeline."
+    },
+    {
+      "Id": "M067",
+      "Path": "tools/pipeline/domains/verification/discovery/metadata.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the verification pipeline."
+    },
+    {
+      "Id": "M068",
+      "Path": "tools/pipeline/domains/verification/discovery/sample.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the verification pipeline."
+    },
+    {
+      "Id": "M069",
+      "Path": "tools/pipeline/domains/verification/discovery/sandbox.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the verification pipeline."
+    },
+    {
+      "Id": "M070",
+      "Path": "tools/pipeline/domains/verification/discovery/stage.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the verification pipeline."
+    },
+    {
+      "Id": "M071",
+      "Path": "tools/tests/expected.json",
+      "Disposition": "keep",
+      "Note": "Freezes package and fixture coverage for verification."
+    },
+    {
+      "Id": "M072",
+      "Path": "tools/tests/register.json",
+      "Disposition": "keep",
+      "Note": "Freezes package and fixture coverage for verification."
+    },
+    {
+      "Id": "M073",
+      "Path": "tools/tests/suites/build-consumers/cases/adapter-api-empty.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M074",
+      "Path": "tools/tests/suites/build-consumers/cases/adapter-decision-empty.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M075",
+      "Path": "tools/tests/suites/build-consumers/cases/adapter-new-file.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M076",
+      "Path": "tools/tests/suites/build-consumers/cases/adapter-old-kept.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M077",
+      "Path": "tools/tests/suites/build-consumers/cases/adapter-removed-early.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M078",
+      "Path": "tools/tests/suites/build-consumers/cases/built-export-extra.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M079",
+      "Path": "tools/tests/suites/build-consumers/cases/commented-anchor.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M080",
+      "Path": "tools/tests/suites/build-consumers/cases/consumer-new-file.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M081",
+      "Path": "tools/tests/suites/build-consumers/cases/export-added.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M082",
+      "Path": "tools/tests/suites/build-consumers/cases/export-renamed.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M083",
+      "Path": "tools/tests/suites/build-consumers/cases/fault-01-bundle-tag.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M084",
+      "Path": "tools/tests/suites/build-consumers/cases/fault-02-managed-names.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M085",
+      "Path": "tools/tests/suites/build-consumers/cases/fault-03-abi-constant.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M086",
+      "Path": "tools/tests/suites/build-consumers/cases/fault-04-script-export.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M087",
+      "Path": "tools/tests/suites/build-consumers/cases/fault-05-worker-flag.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M088",
+      "Path": "tools/tests/suites/build-consumers/cases/fault-06-generic-consumer.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M089",
+      "Path": "tools/tests/suites/build-consumers/cases/fault-07-reader-in-addons.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M090",
+      "Path": "tools/tests/suites/build-consumers/cases/fault-08-register-source.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M091",
+      "Path": "tools/tests/suites/build-consumers/cases/fault-10-rewrite-kept.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M092",
+      "Path": "tools/tests/suites/build-consumers/cases/fault-11-done-with-readme.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M093",
+      "Path": "tools/tests/suites/build-consumers/cases/fault-12-rewrite-owner.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M094",
+      "Path": "tools/tests/suites/build-consumers/cases/fault-14-shim-to-rewrite.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M095",
+      "Path": "tools/tests/suites/build-consumers/cases/fault-15-bridge-method.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M096",
+      "Path": "tools/tests/suites/build-consumers/cases/fault-18-unprefixed-export.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M097",
+      "Path": "tools/tests/suites/build-consumers/cases/fault-19-retired-export.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M098",
+      "Path": "tools/tests/suites/build-consumers/cases/fault-20-no-memory.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M099",
+      "Path": "tools/tests/suites/build-consumers/cases/fixture-unowned-file.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M100",
+      "Path": "tools/tests/suites/build-consumers/cases/open-work.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M101",
+      "Path": "tools/tests/suites/build-consumers/cases/retired-consumer-back.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M102",
+      "Path": "tools/tests/suites/build-consumers/cases/retired-consumer-named.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M103",
+      "Path": "tools/tests/suites/build-consumers/cases/retired-name.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M104",
+      "Path": "tools/tests/suites/build-consumers/cases/revision-setting-commented.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M105",
+      "Path": "tools/tests/suites/build-consumers/cases/scope-narrowed.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M106",
+      "Path": "tools/tests/suites/build-consumers/consumers.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M107",
+      "Path": "tools/tests/suites/build-consumers/fixtures.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M108",
+      "Path": "tools/tests/suites/build-consumers/inventory.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M109",
+      "Path": "tools/tests/suites/build-consumers/migration.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-consumers suite fixture or requirement."
+    },
+    {
+      "Id": "M110",
+      "Path": "tools/tests/suites/build-dotnet-pack/cases/bundle-encodes-the-envelope-byte-for-byte.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-dotnet-pack suite fixture or requirement."
+    },
+    {
+      "Id": "M111",
+      "Path": "tools/tests/suites/build-dotnet-pack/cases/bundle-refuses-an-oversized-bundle.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-dotnet-pack suite fixture or requirement."
+    },
+    {
+      "Id": "M112",
+      "Path": "tools/tests/suites/build-dotnet-pack/cases/bundle-refuses-what-the-loader-would-refuse.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-dotnet-pack suite fixture or requirement."
+    },
+    {
+      "Id": "M113",
+      "Path": "tools/tests/suites/build-dotnet-pack/cases/check-accepts-the-matching-bundle.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-dotnet-pack suite fixture or requirement."
+    },
+    {
+      "Id": "M114",
+      "Path": "tools/tests/suites/build-dotnet-pack/cases/check-accepts-the-whole-mono-abi.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-dotnet-pack suite fixture or requirement."
+    },
+    {
+      "Id": "M115",
+      "Path": "tools/tests/suites/build-dotnet-pack/cases/check-escapes-a-name-from-the-input.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-dotnet-pack suite fixture or requirement."
+    },
+    {
+      "Id": "M116",
+      "Path": "tools/tests/suites/build-dotnet-pack/cases/check-refuses-a-missing-changed-or-reordered-assembly.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-dotnet-pack suite fixture or requirement."
+    },
+    {
+      "Id": "M117",
+      "Path": "tools/tests/suites/build-dotnet-pack/cases/check-refuses-a-missing-changed-or-reordered-framework.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-dotnet-pack suite fixture or requirement."
+    },
+    {
+      "Id": "M118",
+      "Path": "tools/tests/suites/build-dotnet-pack/cases/check-refuses-a-missing-export.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-dotnet-pack suite fixture or requirement."
+    },
+    {
+      "Id": "M119",
+      "Path": "tools/tests/suites/build-dotnet-pack/cases/check-refuses-a-start-function.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-dotnet-pack suite fixture or requirement."
+    },
+    {
+      "Id": "M120",
+      "Path": "tools/tests/suites/build-dotnet-pack/cases/check-refuses-a-truncated-bundle.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-dotnet-pack suite fixture or requirement."
+    },
+    {
+      "Id": "M121",
+      "Path": "tools/tests/suites/build-dotnet-pack/cases/check-refuses-a-wrong-export-signature.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-dotnet-pack suite fixture or requirement."
+    },
+    {
+      "Id": "M122",
+      "Path": "tools/tests/suites/build-dotnet-pack/cases/check-refuses-a-wrong-import.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-dotnet-pack suite fixture or requirement."
+    },
+    {
+      "Id": "M123",
+      "Path": "tools/tests/suites/build-dotnet-pack/cases/check-refuses-a-wrong-tag-version-and-padding.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-dotnet-pack suite fixture or requirement."
+    },
+    {
+      "Id": "M124",
+      "Path": "tools/tests/suites/build-dotnet-pack/cases/check-refuses-an-extra-export.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-dotnet-pack suite fixture or requirement."
+    },
+    {
+      "Id": "M125",
+      "Path": "tools/tests/suites/build-dotnet-pack/cases/check-refuses-an-oversized-bundle.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-dotnet-pack suite fixture or requirement."
+    },
+    {
+      "Id": "M126",
+      "Path": "tools/tests/suites/build-dotnet-pack/cases/check-refuses-truncated-and-oversized-modules.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-dotnet-pack suite fixture or requirement."
+    },
+    {
+      "Id": "M127",
+      "Path": "tools/tests/suites/build-dotnet-pack/cases/check-refuses-wrong-memory-limits.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-dotnet-pack suite fixture or requirement."
+    },
+    {
+      "Id": "M128",
+      "Path": "tools/tests/suites/build-dotnet-pack/cases/files-lists-no-more-than-the-limit.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-dotnet-pack suite fixture or requirement."
+    },
+    {
+      "Id": "M129",
+      "Path": "tools/tests/suites/build-dotnet-pack/cases/files-read-stops-past-the-limit.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-dotnet-pack suite fixture or requirement."
+    },
+    {
+      "Id": "M130",
+      "Path": "tools/tests/suites/build-dotnet-pack/cases/files-skips-a-link.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-dotnet-pack suite fixture or requirement."
+    },
+    {
+      "Id": "M131",
+      "Path": "tools/tests/suites/build-dotnet-pack/cases/image-accepts-only-plain-assembly-names.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-dotnet-pack suite fixture or requirement."
+    },
+    {
+      "Id": "M132",
+      "Path": "tools/tests/suites/build-dotnet-pack/cases/image-packs-a-small-module-to-the-expected-bytes.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-dotnet-pack suite fixture or requirement."
+    },
+    {
+      "Id": "M133",
+      "Path": "tools/tests/suites/build-dotnet-pack/cases/image-refuses-a-marker-with-another-body.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-dotnet-pack suite fixture or requirement."
+    },
+    {
+      "Id": "M134",
+      "Path": "tools/tests/suites/build-dotnet-pack/cases/image-refuses-a-missing-marker.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-dotnet-pack suite fixture or requirement."
+    },
+    {
+      "Id": "M135",
+      "Path": "tools/tests/suites/build-dotnet-pack/cases/image-refuses-an-oversized-module.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-dotnet-pack suite fixture or requirement."
+    },
+    {
+      "Id": "M136",
+      "Path": "tools/tests/suites/build-dotnet-pack/cases/image-refuses-another-import-count.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-dotnet-pack suite fixture or requirement."
+    },
+    {
+      "Id": "M137",
+      "Path": "tools/tests/suites/build-dotnet-pack/cases/image-refuses-too-many-sections.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-dotnet-pack suite fixture or requirement."
+    },
+    {
+      "Id": "M138",
+      "Path": "tools/tests/suites/build-dotnet-pack/cases/image-refuses-truncated-and-foreign-files.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-dotnet-pack suite fixture or requirement."
+    },
+    {
+      "Id": "M139",
+      "Path": "tools/tests/suites/build-dotnet-pack/cases/image-updates-an-existing-data-count.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-dotnet-pack suite fixture or requirement."
+    },
+    {
+      "Id": "M140",
+      "Path": "tools/tests/suites/build-dotnet-pack/cases/main-refuses-an-argument-that-is-not-unicode.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-dotnet-pack suite fixture or requirement."
+    },
+    {
+      "Id": "M141",
+      "Path": "tools/tests/suites/build-dotnet-pack/cases/output-removes-only-the-failed-output-it-created.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-dotnet-pack suite fixture or requirement."
+    },
+    {
+      "Id": "M142",
+      "Path": "tools/tests/suites/build-dotnet-pack/harness.ps1",
+      "Disposition": "keep",
+      "Note": "Preserves the build-dotnet-pack suite fixture or requirement."
+    },
+    {
+      "Id": "M143",
+      "Path": "tools/tests/suites/build-linux-cpu/cases/check-rust-worker.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-linux-cpu suite fixture or requirement."
+    },
+    {
+      "Id": "M144",
+      "Path": "tools/tests/suites/build-linux-cpu/cases/startup-blank.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-linux-cpu suite fixture or requirement."
+    },
+    {
+      "Id": "M145",
+      "Path": "tools/tests/suites/build-website/cases/rust-guide.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-website suite fixture or requirement."
+    },
+    {
+      "Id": "M146",
+      "Path": "tools/tests/suites/discovery/cases/abi-case-extra.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M147",
+      "Path": "tools/tests/suites/discovery/cases/abi-case-missing.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M148",
+      "Path": "tools/tests/suites/discovery/cases/abi-case-reordered.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M149",
+      "Path": "tools/tests/suites/discovery/cases/abi-case-repeated.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M150",
+      "Path": "tools/tests/suites/discovery/cases/abi-expected-run.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M151",
+      "Path": "tools/tests/suites/discovery/cases/abi-guest-failed.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M152",
+      "Path": "tools/tests/suites/discovery/cases/abi-guest-not-run.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M153",
+      "Path": "tools/tests/suites/discovery/cases/abi-list-missing.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M154",
+      "Path": "tools/tests/suites/discovery/cases/abi-totals-changed.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M155",
+      "Path": "tools/tests/suites/discovery/cases/catalog-arguments.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M156",
+      "Path": "tools/tests/suites/discovery/cases/catalog-nonzero-exit.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M157",
+      "Path": "tools/tests/suites/discovery/cases/changed-experience.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M158",
+      "Path": "tools/tests/suites/discovery/cases/changed-package-input.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M159",
+      "Path": "tools/tests/suites/discovery/cases/changed-shared-input.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M160",
+      "Path": "tools/tests/suites/discovery/cases/duplicate-case.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M161",
+      "Path": "tools/tests/suites/discovery/cases/duplicate-package.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M162",
+      "Path": "tools/tests/suites/discovery/cases/duplicate-record.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M163",
+      "Path": "tools/tests/suites/discovery/cases/empty-source.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M164",
+      "Path": "tools/tests/suites/discovery/cases/experience-both-suites.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M165",
+      "Path": "tools/tests/suites/discovery/cases/experience-no-suite.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M166",
+      "Path": "tools/tests/suites/discovery/cases/extra-source.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M167",
+      "Path": "tools/tests/suites/discovery/cases/extra-tests-file.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M168",
+      "Path": "tools/tests/suites/discovery/cases/guest-timeout.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M169",
+      "Path": "tools/tests/suites/discovery/cases/missing-source.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M170",
+      "Path": "tools/tests/suites/discovery/cases/missing-suite.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M171",
+      "Path": "tools/tests/suites/discovery/cases/omitted-language.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M172",
+      "Path": "tools/tests/suites/discovery/cases/package-moved-declared.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M173",
+      "Path": "tools/tests/suites/discovery/cases/package-moved-undeclared.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M174",
+      "Path": "tools/tests/suites/discovery/cases/pending-member-early.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M175",
+      "Path": "tools/tests/suites/discovery/cases/receipt-refused-startup.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M176",
+      "Path": "tools/tests/suites/discovery/cases/runtime-key-refresh.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M177",
+      "Path": "tools/tests/suites/discovery/cases/second-suite-declared.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M178",
+      "Path": "tools/tests/suites/discovery/cases/second-suite-undeclared.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M179",
+      "Path": "tools/tests/suites/discovery/cases/stale-report.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M180",
+      "Path": "tools/tests/suites/discovery/cases/unknown-package-language.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M181",
+      "Path": "tools/tests/suites/discovery/cases/unknown-suite.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M182",
+      "Path": "tools/tests/suites/discovery/cases/unreadable-manifest.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M183",
+      "Path": "tools/tests/suites/discovery/cases/unrelated-change.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M184",
+      "Path": "tools/tests/suites/discovery/cases/validation-extra-key.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M185",
+      "Path": "tools/tests/suites/discovery/fixture-inventory.ps1",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M186",
+      "Path": "tools/tests/suites/gameplay-compare/cases/stale-movement-revision.json",
+      "Disposition": "keep",
+      "Note": "Preserves the gameplay-compare suite fixture or requirement."
+    },
+    {
+      "Id": "M187",
+      "Path": "tools/tests/suites/gameplay-compare/suite.json",
+      "Disposition": "keep",
+      "Note": "Preserves the gameplay-compare suite fixture or requirement."
+    },
+    {
+      "Id": "M188",
+      "Path": "tools/tests/suites/gameplay-full-plan/cases/early-movement-refuses-full-review.json",
+      "Disposition": "keep",
+      "Note": "Preserves the gameplay-full-plan suite fixture or requirement."
+    },
+    {
+      "Id": "M189",
+      "Path": "tools/tests/suites/gameplay-full-plan/suite.json",
+      "Disposition": "keep",
+      "Note": "Preserves the gameplay-full-plan suite fixture or requirement."
+    },
+    {
+      "Id": "M190",
+      "Path": "tools/tests/suites/gameplay-movement/cases/early-dwell-disagreement.json",
+      "Disposition": "keep",
+      "Note": "Preserves the gameplay-movement suite fixture or requirement."
+    },
+    {
+      "Id": "M191",
+      "Path": "tools/tests/suites/gameplay-movement/cases/early-entry-disagreement.json",
+      "Disposition": "keep",
+      "Note": "Preserves the gameplay-movement suite fixture or requirement."
+    },
+    {
+      "Id": "M192",
+      "Path": "tools/tests/suites/gameplay-movement/cases/first-return-after-take.json",
+      "Disposition": "keep",
+      "Note": "Preserves the gameplay-movement suite fixture or requirement."
+    },
+    {
+      "Id": "M193",
+      "Path": "tools/tests/suites/gameplay-movement/cases/first-return-different-body.json",
+      "Disposition": "keep",
+      "Note": "Preserves the gameplay-movement suite fixture or requirement."
+    },
+    {
+      "Id": "M194",
+      "Path": "tools/tests/suites/gameplay-movement/cases/first-return-duplicate-motion.json",
+      "Disposition": "keep",
+      "Note": "Preserves the gameplay-movement suite fixture or requirement."
+    },
+    {
+      "Id": "M195",
+      "Path": "tools/tests/suites/gameplay-movement/cases/first-return-extra-before-leave.json",
+      "Disposition": "keep",
+      "Note": "Preserves the gameplay-movement suite fixture or requirement."
+    },
+    {
+      "Id": "M196",
+      "Path": "tools/tests/suites/gameplay-movement/cases/first-return-extra-before-leave.ps1",
+      "Disposition": "keep",
+      "Note": "Preserves the gameplay-movement suite fixture or requirement."
+    },
+    {
+      "Id": "M197",
+      "Path": "tools/tests/suites/gameplay-movement/cases/first-return-lagging-client.json",
+      "Disposition": "keep",
+      "Note": "Preserves the gameplay-movement suite fixture or requirement."
+    },
+    {
+      "Id": "M198",
+      "Path": "tools/tests/suites/gameplay-movement/cases/first-return-no-retirement.json",
+      "Disposition": "keep",
+      "Note": "Preserves the gameplay-movement suite fixture or requirement."
+    },
+    {
+      "Id": "M199",
+      "Path": "tools/tests/suites/gameplay-movement/cases/first-return-retirement.json",
+      "Disposition": "keep",
+      "Note": "Preserves the gameplay-movement suite fixture or requirement."
+    },
+    {
+      "Id": "M200",
+      "Path": "tools/tests/suites/gameplay-movement/cases/first-return-stale-owner.json",
+      "Disposition": "keep",
+      "Note": "Preserves the gameplay-movement suite fixture or requirement."
+    },
+    {
+      "Id": "M201",
+      "Path": "tools/tests/suites/gameplay-movement/cases/five-movement-checkpoints.json",
+      "Disposition": "keep",
+      "Note": "Preserves the gameplay-movement suite fixture or requirement."
+    },
+    {
+      "Id": "M202",
+      "Path": "tools/tests/suites/gameplay-movement/cases/lane-wrong-outward.json",
+      "Disposition": "keep",
+      "Note": "Preserves the gameplay-movement suite fixture or requirement."
+    },
+    {
+      "Id": "M203",
+      "Path": "tools/tests/suites/gameplay-movement/cases/lane-wrong-snapshot.json",
+      "Disposition": "keep",
+      "Note": "Preserves the gameplay-movement suite fixture or requirement."
+    },
+    {
+      "Id": "M204",
+      "Path": "tools/tests/suites/gameplay-movement/cases/protocol-movement-checkpoints.json",
+      "Disposition": "keep",
+      "Note": "Preserves the gameplay-movement suite fixture or requirement."
+    },
+    {
+      "Id": "M205",
+      "Path": "tools/tests/suites/gameplay-movement/cases/six-lane-boundaries.json",
+      "Disposition": "keep",
+      "Note": "Preserves the gameplay-movement suite fixture or requirement."
+    },
+    {
+      "Id": "M206",
+      "Path": "tools/tests/suites/gameplay-movement/run.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the gameplay-movement suite fixture or requirement."
+    },
+    {
+      "Id": "M207",
+      "Path": "tools/tests/suites/gameplay-movement/suite.json",
+      "Disposition": "keep",
+      "Note": "Preserves the gameplay-movement suite fixture or requirement."
+    },
+    {
+      "Id": "M208",
+      "Path": "tools/tests/suites/gameplay-rejoin/cases/before-first-eligible-confirmation.json",
+      "Disposition": "keep",
+      "Note": "Preserves the gameplay-rejoin suite fixture or requirement."
+    },
+    {
+      "Id": "M209",
+      "Path": "tools/tests/suites/gameplay-rejoin/cases/confirmed-after-target.json",
+      "Disposition": "keep",
+      "Note": "Preserves the gameplay-rejoin suite fixture or requirement."
+    },
+    {
+      "Id": "M210",
+      "Path": "tools/tests/suites/gameplay-rejoin/cases/confirmed-at-target.json",
+      "Disposition": "keep",
+      "Note": "Preserves the gameplay-rejoin suite fixture or requirement."
+    },
+    {
+      "Id": "M211",
+      "Path": "tools/tests/suites/gameplay-rejoin/cases/first-eligible-confirmation.json",
+      "Disposition": "keep",
+      "Note": "Preserves the gameplay-rejoin suite fixture or requirement."
+    },
+    {
+      "Id": "M212",
+      "Path": "tools/tests/suites/gameplay-rejoin/cases/last-confirmation-before-target.json",
+      "Disposition": "keep",
+      "Note": "Preserves the gameplay-rejoin suite fixture or requirement."
+    },
+    {
+      "Id": "M213",
+      "Path": "tools/tests/suites/gameplay-rejoin/cases/latest-confirmation-at-dispatch.json",
+      "Disposition": "keep",
+      "Note": "Preserves the gameplay-rejoin suite fixture or requirement."
+    },
+    {
+      "Id": "M214",
+      "Path": "tools/tests/suites/gameplay-rejoin/cases/missing-replacement-motion.json",
+      "Disposition": "keep",
+      "Note": "Preserves the gameplay-rejoin suite fixture or requirement."
+    },
+    {
+      "Id": "M215",
+      "Path": "tools/tests/suites/gameplay-rejoin/cases/stale-motion-generation.json",
+      "Disposition": "keep",
+      "Note": "Preserves the gameplay-rejoin suite fixture or requirement."
+    },
+    {
+      "Id": "M216",
+      "Path": "tools/tests/suites/gameplay-trace/cases/missing-view-observation.json",
+      "Disposition": "keep",
+      "Note": "Preserves the gameplay-trace suite fixture or requirement."
+    },
+    {
+      "Id": "M217",
+      "Path": "tools/tests/suites/launch-fixtures/cases/compare-row-order.json",
+      "Disposition": "keep",
+      "Note": "Preserves the launch-fixtures suite fixture or requirement."
+    },
+    {
+      "Id": "M218",
+      "Path": "tools/tests/suites/launch-fixtures/cases/observations-and-projection-rows.json",
+      "Disposition": "keep",
+      "Note": "Preserves the launch-fixtures suite fixture or requirement."
+    },
+    {
+      "Id": "M219",
+      "Path": "tools/tests/suites/launch-fixtures/cases/rejoin-plans-and-receipts.json",
+      "Disposition": "keep",
+      "Note": "Preserves the launch-fixtures suite fixture or requirement."
+    },
+    {
+      "Id": "M220",
+      "Path": "tools/tests/suites/launch-fixtures/cases/trace-verdicts.json",
+      "Disposition": "keep",
+      "Note": "Preserves the launch-fixtures suite fixture or requirement."
+    },
+    {
+      "Id": "M221",
+      "Path": "tools/tests/suites/launch-pins/cases/changed-staged-byte.json",
+      "Disposition": "keep",
+      "Note": "Preserves the launch-pins suite fixture or requirement."
+    },
+    {
+      "Id": "M222",
+      "Path": "tools/tests/suites/launch-startup/cases/catalog-changed.json",
+      "Disposition": "keep",
+      "Note": "Preserves the launch-startup suite fixture or requirement."
+    },
+    {
+      "Id": "M223",
+      "Path": "tools/tests/suites/launch-startup/cases/catalog-movement-assemblyscript.json",
+      "Disposition": "keep",
+      "Note": "Preserves the launch-startup suite fixture or requirement."
+    },
+    {
+      "Id": "M224",
+      "Path": "tools/tests/suites/launch-startup/cases/catalog-movement-c.json",
+      "Disposition": "keep",
+      "Note": "Preserves the launch-startup suite fixture or requirement."
+    },
+    {
+      "Id": "M225",
+      "Path": "tools/tests/suites/launch-startup/cases/catalog-movement-c3.json",
+      "Disposition": "keep",
+      "Note": "Preserves the launch-startup suite fixture or requirement."
+    },
+    {
+      "Id": "M226",
+      "Path": "tools/tests/suites/launch-startup/cases/catalog-movement-cpp.json",
+      "Disposition": "keep",
+      "Note": "Preserves the launch-startup suite fixture or requirement."
+    },
+    {
+      "Id": "M227",
+      "Path": "tools/tests/suites/launch-startup/cases/catalog-movement-csharp.json",
+      "Disposition": "keep",
+      "Note": "Preserves the launch-startup suite fixture or requirement."
+    },
+    {
+      "Id": "M228",
+      "Path": "tools/tests/suites/launch-startup/cases/catalog-movement-luau.json",
+      "Disposition": "keep",
+      "Note": "Preserves the launch-startup suite fixture or requirement."
+    },
+    {
+      "Id": "M229",
+      "Path": "tools/tests/suites/launch-startup/cases/catalog-movement-odin.json",
+      "Disposition": "keep",
+      "Note": "Preserves the launch-startup suite fixture or requirement."
+    },
+    {
+      "Id": "M230",
+      "Path": "tools/tests/suites/launch-startup/cases/catalog-movement-rust.json",
+      "Disposition": "keep",
+      "Note": "Preserves the launch-startup suite fixture or requirement."
+    },
+    {
+      "Id": "M231",
+      "Path": "tools/tests/suites/launch-startup/cases/catalog-movement-zig.json",
+      "Disposition": "keep",
+      "Note": "Preserves the launch-startup suite fixture or requirement."
+    },
+    {
+      "Id": "M232",
+      "Path": "tools/tests/suites/launch-startup/cases/catalog-movement.json",
+      "Disposition": "keep",
+      "Note": "Preserves the launch-startup suite fixture or requirement."
+    },
+    {
+      "Id": "M233",
+      "Path": "tools/tests/suites/launch-startup/cases/catalog-unknown.json",
+      "Disposition": "keep",
+      "Note": "Preserves the launch-startup suite fixture or requirement."
+    },
+    {
+      "Id": "M234",
+      "Path": "tools/tests/suites/launch-startup/cases/fallback-movement.json",
+      "Disposition": "keep",
+      "Note": "Preserves the launch-startup suite fixture or requirement."
+    },
+    {
+      "Id": "M235",
+      "Path": "tools/tests/suites/launch-startup/cases/guest-required.json",
+      "Disposition": "keep",
+      "Note": "Preserves the launch-startup suite fixture or requirement."
+    },
+    {
+      "Id": "M236",
+      "Path": "tools/tests/suites/launch-startup/cases/linked-package.json",
+      "Disposition": "keep",
+      "Note": "Preserves the launch-startup suite fixture or requirement."
+    },
+    {
+      "Id": "M237",
+      "Path": "tools/tests/suites/launch-startup/cases/manifest-oversized.json",
+      "Disposition": "keep",
+      "Note": "Preserves the launch-startup suite fixture or requirement."
+    },
+    {
+      "Id": "M238",
+      "Path": "tools/tests/suites/launch-startup/cases/missing-mode.json",
+      "Disposition": "keep",
+      "Note": "Preserves the launch-startup suite fixture or requirement."
+    },
+    {
+      "Id": "M239",
+      "Path": "tools/tests/suites/launch-startup/cases/missing-profile.json",
+      "Disposition": "keep",
+      "Note": "Preserves the launch-startup suite fixture or requirement."
+    },
+    {
+      "Id": "M240",
+      "Path": "tools/tests/suites/launch-startup/cases/mode-mismatch.json",
+      "Disposition": "keep",
+      "Note": "Preserves the launch-startup suite fixture or requirement."
+    },
+    {
+      "Id": "M241",
+      "Path": "tools/tests/suites/launch-startup/cases/reserved-id.json",
+      "Disposition": "keep",
+      "Note": "Preserves the launch-startup suite fixture or requirement."
+    },
+    {
+      "Id": "M242",
+      "Path": "tools/tests/suites/launch-startup/cases/undeclared-addon.json",
+      "Disposition": "keep",
+      "Note": "Preserves the launch-startup suite fixture or requirement."
+    },
+    {
+      "Id": "M243",
+      "Path": "tools/tests/suites/launch-startup/cases/unused-addon.json",
+      "Disposition": "keep",
+      "Note": "Preserves the launch-startup suite fixture or requirement."
+    },
+    {
+      "Id": "M244",
+      "Path": "tools/tests/suites/launch-startup/cases/wrong-realm.json",
+      "Disposition": "keep",
+      "Note": "Preserves the launch-startup suite fixture or requirement."
+    },
+    {
+      "Id": "M245",
+      "Path": "tools/tests/suites/launch-startup/suite.json",
+      "Disposition": "keep",
+      "Note": "Preserves the launch-startup suite fixture or requirement."
+    },
+    {
+      "Id": "M246",
+      "Path": "tools/tests/suites/layout/cases/addon-toolchain.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the layout suite fixture or requirement."
+    },
+    {
+      "Id": "M247",
+      "Path": "tools/tests/suites/layout/cases/fixture-sdk-links.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the layout suite fixture or requirement."
+    },
+    {
+      "Id": "M248",
+      "Path": "tools/tests/suites/layout/cases/live-dispatch-targets.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the layout suite fixture or requirement."
+    },
+    {
+      "Id": "M249",
+      "Path": "tools/tests/suites/layout/cases/platform-entry-points.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the layout suite fixture or requirement."
+    },
+    {
+      "Id": "M250",
+      "Path": "tools/tests/suites/native-abi/cases/guest-inventory.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the native-abi suite fixture or requirement."
+    },
+    {
+      "Id": "M251",
+      "Path": "tools/tests/suites/native-abi/cases/guest-terminal.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the native-abi suite fixture or requirement."
+    },
+    {
+      "Id": "M252",
+      "Path": "tools/tests/suites/native-abi/cases/worker-unit-tests.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the native-abi suite fixture or requirement."
+    },
+    {
+      "Id": "M253",
+      "Path": "tools/tests/suites/native-guests/cases/assemblyscript-shared-abi-v2.json",
+      "Disposition": "keep",
+      "Note": "Preserves the native-guests suite fixture or requirement."
+    },
+    {
+      "Id": "M254",
+      "Path": "tools/tests/suites/native-guests/cases/c-shared-abi-v2.json",
+      "Disposition": "keep",
+      "Note": "Preserves the native-guests suite fixture or requirement."
+    },
+    {
+      "Id": "M255",
+      "Path": "tools/tests/suites/native-guests/cases/c3-shared-abi-v2.json",
+      "Disposition": "keep",
+      "Note": "Preserves the native-guests suite fixture or requirement."
+    },
+    {
+      "Id": "M256",
+      "Path": "tools/tests/suites/native-guests/cases/cpp-shared-abi-v2.json",
+      "Disposition": "keep",
+      "Note": "Preserves the native-guests suite fixture or requirement."
+    },
+    {
+      "Id": "M257",
+      "Path": "tools/tests/suites/native-guests/cases/csharp-shared-abi-v2.json",
+      "Disposition": "keep",
+      "Note": "Preserves the native-guests suite fixture or requirement."
+    },
+    {
+      "Id": "M258",
+      "Path": "tools/tests/suites/native-guests/cases/luau-shared-abi-v2.json",
+      "Disposition": "keep",
+      "Note": "Preserves the native-guests suite fixture or requirement."
+    },
+    {
+      "Id": "M259",
+      "Path": "tools/tests/suites/native-guests/cases/odin-shared-abi-v2.json",
+      "Disposition": "keep",
+      "Note": "Preserves the native-guests suite fixture or requirement."
+    },
+    {
+      "Id": "M260",
+      "Path": "tools/tests/suites/native-guests/cases/rust-shared-abi-v2.json",
+      "Disposition": "keep",
+      "Note": "Preserves the native-guests suite fixture or requirement."
+    },
+    {
+      "Id": "M261",
+      "Path": "tools/tests/suites/native-guests/cases/zig-shared-abi-v2.json",
+      "Disposition": "keep",
+      "Note": "Preserves the native-guests suite fixture or requirement."
+    },
+    {
+      "Id": "M262",
+      "Path": "tools/tests/suites/rendering-frames/cases/contact-after-movement.json",
+      "Disposition": "keep",
+      "Note": "Preserves the rendering-frames suite fixture or requirement."
+    },
+    {
+      "Id": "M263",
+      "Path": "tools/tests/suites/rendering-frames/cases/held-frame-pair.json",
+      "Disposition": "keep",
+      "Note": "Preserves the rendering-frames suite fixture or requirement."
+    },
+    {
+      "Id": "M264",
+      "Path": "tools/tests/suites/rendering-frames/cases/movement-window.json",
+      "Disposition": "keep",
+      "Note": "Preserves the rendering-frames suite fixture or requirement."
+    },
+    {
+      "Id": "M265",
+      "Path": "tools/tests/suites/rendering-frames/suite.json",
+      "Disposition": "keep",
+      "Note": "Preserves the rendering-frames suite fixture or requirement."
+    },
+    {
+      "Id": "M266",
+      "Path": "tools/pipeline/domains/backlog/managed.cs",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the backlog pipeline."
+    },
+    {
+      "Id": "M267",
+      "Path": "tools/pipeline/domains/build/cache.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the build pipeline."
+    },
+    {
+      "Id": "M268",
+      "Path": "tools/pipeline/domains/build/consumers.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the build pipeline."
+    },
+    {
+      "Id": "M269",
+      "Path": "tools/pipeline/domains/build/consumers_bridge.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the build pipeline."
+    },
+    {
+      "Id": "M270",
+      "Path": "tools/pipeline/domains/build/consumers_native/src/controls.rs",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the build pipeline."
+    },
+    {
+      "Id": "M271",
+      "Path": "tools/pipeline/domains/build/guests.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the build pipeline."
+    },
+    {
+      "Id": "M272",
+      "Path": "tools/pipeline/domains/build/website.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the build pipeline."
+    },
+    {
+      "Id": "M273",
+      "Path": "tools/pipeline/domains/gameplay/session/checkpoints.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the gameplay pipeline."
+    },
+    {
+      "Id": "M274",
+      "Path": "tools/pipeline/domains/gameplay/session/rejoin-plans.json",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the gameplay pipeline."
+    },
+    {
+      "Id": "M275",
+      "Path": "tools/pipeline/domains/gameplay/session/workers.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the gameplay pipeline."
+    },
+    {
+      "Id": "M276",
+      "Path": "tools/pipeline/domains/launch/capture.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the launch pipeline."
+    },
+    {
+      "Id": "M277",
+      "Path": "tools/pipeline/domains/launch/native/src/main.rs",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the launch pipeline."
+    },
+    {
+      "Id": "M278",
+      "Path": "tools/pipeline/domains/rendering/native/src/display/public.rs",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the rendering pipeline."
+    },
+    {
+      "Id": "M279",
+      "Path": "tools/tests/suites/build-cache/cases/managed-packer-inputs.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-cache suite fixture or requirement."
+    },
+    {
+      "Id": "M280",
+      "Path": "tools/tests/suites/build-cache/cases/runtime-rename.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-cache suite fixture or requirement."
+    },
+    {
+      "Id": "M281",
+      "Path": "tools/tests/suites/build-cache/cases/steam-catalog.json",
+      "Disposition": "keep",
+      "Note": "Preserves the build-cache suite fixture or requirement."
+    },
+    {
+      "Id": "M282",
+      "Path": "tools/tests/suites/discovery/cases/removed-language.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M283",
+      "Path": "tools/tests/suites/discovery/cases/unknown-addon-cli.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the discovery suite fixture or requirement."
+    },
+    {
+      "Id": "M284",
+      "Path": "tools/tests/suites/launch-fixtures/transcript.json",
+      "Disposition": "keep",
+      "Note": "Preserves the launch-fixtures suite fixture or requirement."
+    },
+    {
+      "Id": "M285",
+      "Path": "tools/tests/suites/native-rust-server/cases/control-is-stable-order-and-missing-movement-is-neutral.json",
+      "Disposition": "keep",
+      "Note": "Preserves the native-rust-server suite fixture or requirement."
+    },
+    {
+      "Id": "M286",
+      "Path": "tools/tests/suites/native-rust-server/cases/duplicate-commit-and-second-prepare-do-not-repeat-movement.json",
+      "Disposition": "keep",
+      "Note": "Preserves the native-rust-server suite fixture or requirement."
+    },
+    {
+      "Id": "M287",
+      "Path": "tools/tests/suites/native-rust-server/suite.json",
+      "Disposition": "keep",
+      "Note": "Preserves the native-rust-server suite fixture or requirement."
+    },
+    {
+      "Id": "M288",
+      "Path": "tools/pipeline/core/slot.lua",
+      "Disposition": "keep",
+      "Note": "Routes the portable workspace build and verification inventory."
+    },
+    {
+      "Id": "M289",
+      "Path": "tools/pipeline/domains/build/README.md",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the build pipeline."
+    },
+    {
+      "Id": "M290",
+      "Path": "tools/pipeline/domains/gameplay/session/denial_receipts.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the gameplay pipeline."
+    },
+    {
+      "Id": "M291",
+      "Path": "tools/pipeline/domains/gameplay/session/display.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the gameplay pipeline."
+    },
+    {
+      "Id": "M292",
+      "Path": "tools/pipeline/domains/gameplay/session/normalize.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the gameplay pipeline."
+    },
+    {
+      "Id": "M293",
+      "Path": "tools/pipeline/domains/gameplay/session/viewer.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the gameplay pipeline."
+    },
+    {
+      "Id": "M294",
+      "Path": "tools/pipeline/domains/gameplay/session/viewer_review.lua",
+      "Disposition": "keep",
+      "Note": "Reads or checks guest and movement data in the gameplay pipeline."
+    },
+    {
+      "Id": "M295",
+      "Path": "tools/tests/suites/layout/cases/xmake-menus.lua",
+      "Disposition": "keep",
+      "Note": "Preserves the layout suite fixture or requirement."
+    },
+    {
+      "Id": "M296",
+      "Path": "tools/tests/suites/native-rust-client-inline/cases/folder-and-embedded-movement-definitions-agree.json",
+      "Disposition": "keep",
+      "Note": "Preserves the native-rust-client-inline suite fixture or requirement."
+    },
+    {
+      "Id": "M297",
+      "Path": "tools/tests/suites/native-rust-client-inline/cases/movement-resolves-both-realms-and-all-language-variants.json",
+      "Disposition": "keep",
+      "Note": "Preserves the native-rust-client-inline suite fixture or requirement."
+    },
+    {
+      "Id": "M298",
+      "Path": "tools/tests/suites/native-rust-client-inline/cases/movement-session-stream-boundaries.json",
+      "Disposition": "keep",
+      "Note": "Preserves the native-rust-client-inline suite fixture or requirement."
+    },
+    {
+      "Id": "M299",
+      "Path": "tools/tests/suites/native-rust-client-inline/cases/movement-session-vectors.json",
+      "Disposition": "keep",
+      "Note": "Preserves the native-rust-client-inline suite fixture or requirement."
+    },
+    {
+      "Id": "M300",
+      "Path": "tools/tests/suites/native-rust-client-inline/suite.json",
+      "Disposition": "keep",
+      "Note": "Preserves the native-rust-client-inline suite fixture or requirement."
+    },
+    {
+      "Id": "M301",
+      "Path": "tools/tests/suites/native-rust-worker-check/cases/movement-session-stream-boundaries.json",
+      "Disposition": "keep",
+      "Note": "Preserves the native-rust-worker-check suite fixture or requirement."
+    },
+    {
+      "Id": "M302",
+      "Path": "tools/tests/suites/native-rust-worker-check/cases/movement-session-vectors.json",
+      "Disposition": "keep",
+      "Note": "Preserves the native-rust-worker-check suite fixture or requirement."
+    },
+    {
+      "Id": "M303",
+      "Path": "tools/tests/suites/native-rust-worker-check/suite.json",
+      "Disposition": "keep",
+      "Note": "Preserves the native-rust-worker-check suite fixture or requirement."
+    },
+    {
+      "Id": "M304",
+      "Path": "tools/pipeline/domains/build/slot_driver.lua",
+      "Disposition": "keep",
+      "Note": "Dispatches registered guest checks into isolated validation slots."
+    },
+    {
+      "Id": "M305",
+      "Path": "tools/pipeline/domains/build/consumers_native/src/slot.rs",
+      "Disposition": "keep",
+      "Note": "Confirms the slot owner and active job before writing build evidence."
+    },
+    {
+      "Id": "M306",
+      "Path": "tools/pipeline/core/data.lua",
+      "Disposition": "keep",
+      "Note": "Checks dispatch, inputs or results against the current verification registry."
+    },
+    {
+      "Id": "M307",
+      "Path": "tools/pipeline/core/entry.lua",
+      "Disposition": "keep",
+      "Note": "Checks dispatch, inputs or results against the current verification registry."
+    },
+    {
+      "Id": "M308",
+      "Path": "tools/pipeline/core/platform.lua",
+      "Disposition": "keep",
+      "Note": "Checks dispatch, inputs or results against the current verification registry."
+    },
+    {
+      "Id": "M309",
+      "Path": "tools/pipeline/core/registry.lua",
+      "Disposition": "keep",
+      "Note": "Checks dispatch, inputs or results against the current verification registry."
+    },
+    {
+      "Id": "M310",
+      "Path": "tools/pipeline/core/runner.lua",
+      "Disposition": "keep",
+      "Note": "Checks dispatch, inputs or results against the current verification registry."
+    },
+    {
+      "Id": "M311",
+      "Path": "tools/pipeline/core/server_selection.lua",
+      "Disposition": "keep",
+      "Note": "Checks dispatch, inputs or results against the current verification registry."
+    },
+    {
+      "Id": "M312",
+      "Path": "tools/pipeline/core/verification_inputs.lua",
+      "Disposition": "keep",
+      "Note": "Checks dispatch, inputs or results against the current verification registry."
+    },
+    {
+      "Id": "M313",
+      "Path": "tools/pipeline/domains/build/cargo.lua",
+      "Disposition": "keep",
+      "Note": "Pins a build provider used to produce or verify guest and host evidence."
+    },
+    {
+      "Id": "M314",
+      "Path": "tools/pipeline/domains/build/consumers_native/Cargo.lock",
+      "Disposition": "keep",
+      "Note": "Binds the offline consumer and history evidence helper."
+    },
+    {
+      "Id": "M315",
+      "Path": "tools/pipeline/domains/build/consumers_native/Cargo.toml",
+      "Disposition": "keep",
+      "Note": "Binds the offline consumer and history evidence helper."
+    },
+    {
+      "Id": "M316",
+      "Path": "tools/pipeline/domains/build/consumers_native/src/history.rs",
+      "Disposition": "keep",
+      "Note": "Binds the offline consumer and history evidence helper."
+    },
+    {
+      "Id": "M317",
+      "Path": "tools/pipeline/domains/build/consumers_native/src/main.rs",
+      "Disposition": "keep",
+      "Note": "Binds the offline consumer and history evidence helper."
+    },
+    {
+      "Id": "M318",
+      "Path": "tools/pipeline/domains/build/environment.lua",
+      "Disposition": "keep",
+      "Note": "Pins a build provider used to produce or verify guest and host evidence."
+    },
+    {
+      "Id": "M319",
+      "Path": "tools/pipeline/domains/build/files.lua",
+      "Disposition": "keep",
+      "Note": "Pins a build provider used to produce or verify guest and host evidence."
+    },
+    {
+      "Id": "M320",
+      "Path": "tools/pipeline/domains/build/guest_tools.lua",
+      "Disposition": "keep",
+      "Note": "Pins a build provider used to produce or verify guest and host evidence."
+    },
+    {
+      "Id": "M321",
+      "Path": "tools/pipeline/domains/build/installation.lua",
+      "Disposition": "keep",
+      "Note": "Pins a build provider used to produce or verify guest and host evidence."
+    },
+    {
+      "Id": "M322",
+      "Path": "tools/pipeline/domains/build/lifecycle-native/Cargo.lock",
+      "Disposition": "keep",
+      "Note": "Binds the native validation lifecycle, selected slot or its evidence."
+    },
+    {
+      "Id": "M323",
+      "Path": "tools/pipeline/domains/build/lifecycle-native/Cargo.toml",
+      "Disposition": "keep",
+      "Note": "Binds the native validation lifecycle, selected slot or its evidence."
+    },
+    {
+      "Id": "M324",
+      "Path": "tools/pipeline/domains/build/lifecycle-native/src/driver.rs",
+      "Disposition": "keep",
+      "Note": "Binds the native validation lifecycle, selected slot or its evidence."
+    },
+    {
+      "Id": "M325",
+      "Path": "tools/pipeline/domains/build/lifecycle-native/src/inventory.rs",
+      "Disposition": "keep",
+      "Note": "Binds the native validation lifecycle, selected slot or its evidence."
+    },
+    {
+      "Id": "M326",
+      "Path": "tools/pipeline/domains/build/lifecycle-native/src/main.rs",
+      "Disposition": "keep",
+      "Note": "Binds the native validation lifecycle, selected slot or its evidence."
+    },
+    {
+      "Id": "M327",
+      "Path": "tools/pipeline/domains/build/lifecycle-native/src/notices.rs",
+      "Disposition": "keep",
+      "Note": "Binds the native validation lifecycle, selected slot or its evidence."
+    },
+    {
+      "Id": "M328",
+      "Path": "tools/pipeline/domains/build/lifecycle-native/src/scenarios.rs",
+      "Disposition": "keep",
+      "Note": "Binds the native validation lifecycle, selected slot or its evidence."
+    },
+    {
+      "Id": "M329",
+      "Path": "tools/pipeline/domains/build/lifecycle-native/src/storage.rs",
+      "Disposition": "keep",
+      "Note": "Binds the native validation lifecycle, selected slot or its evidence."
+    },
+    {
+      "Id": "M330",
+      "Path": "tools/pipeline/domains/build/lifecycle.lua",
+      "Disposition": "keep",
+      "Note": "Pins a build provider used to produce or verify guest and host evidence."
+    },
+    {
+      "Id": "M331",
+      "Path": "tools/pipeline/domains/build/lifecycle_bridge.lua",
+      "Disposition": "keep",
+      "Note": "Pins a build provider used to produce or verify guest and host evidence."
+    },
+    {
+      "Id": "M332",
+      "Path": "tools/pipeline/domains/build/notices.lua",
+      "Disposition": "keep",
+      "Note": "Pins a build provider used to produce or verify guest and host evidence."
+    },
+    {
+      "Id": "M333",
+      "Path": "tools/pipeline/domains/build/process.lua",
+      "Disposition": "keep",
+      "Note": "Pins a build provider used to produce or verify guest and host evidence."
+    },
+    {
+      "Id": "M334",
+      "Path": "tools/pipeline/domains/build/proof.lua",
+      "Disposition": "keep",
+      "Note": "Pins a build provider used to produce or verify guest and host evidence."
+    },
+    {
+      "Id": "M335",
+      "Path": "tools/pipeline/domains/build/provenance.json",
+      "Disposition": "keep",
+      "Note": "Records current engine paths and prior subtree history."
+    },
+    {
+      "Id": "M336",
+      "Path": "tools/pipeline/domains/build/roles.lua",
+      "Disposition": "keep",
+      "Note": "Pins a build provider used to produce or verify guest and host evidence."
+    },
+    {
+      "Id": "M337",
+      "Path": "tools/pipeline/domains/build/slot_sdk.lua",
+      "Disposition": "keep",
+      "Note": "Pins a build provider used to produce or verify guest and host evidence."
+    },
+    {
+      "Id": "M338",
+      "Path": "tools/pipeline/domains/build/suite.lua",
+      "Disposition": "keep",
+      "Note": "Pins a build provider used to produce or verify guest and host evidence."
+    },
+    {
+      "Id": "M339",
+      "Path": "tools/pipeline/domains/build/target.lua",
+      "Disposition": "keep",
+      "Note": "Pins a source used to qualify the target product."
+    },
+    {
+      "Id": "M340",
+      "Path": "tools/pipeline/domains/build/target_bindings.lua",
+      "Disposition": "keep",
+      "Note": "Pins a source used to qualify the target product."
+    },
+    {
+      "Id": "M341",
+      "Path": "tools/pipeline/domains/build/target_cargo.lua",
+      "Disposition": "keep",
+      "Note": "Pins a source used to qualify the target product."
+    },
+    {
+      "Id": "M342",
+      "Path": "tools/pipeline/domains/build/target_checkout.lua",
+      "Disposition": "keep",
+      "Note": "Pins a source used to qualify the target product."
+    },
+    {
+      "Id": "M343",
+      "Path": "tools/pipeline/domains/build/target_fixtures.lua",
+      "Disposition": "keep",
+      "Note": "Pins a source used to qualify the target product."
+    },
+    {
+      "Id": "M344",
+      "Path": "tools/pipeline/domains/build/target_image.lua",
+      "Disposition": "keep",
+      "Note": "Pins a source used to qualify the target product."
+    },
+    {
+      "Id": "M345",
+      "Path": "tools/pipeline/domains/build/target_pe.lua",
+      "Disposition": "keep",
+      "Note": "Pins a source used to qualify the target product."
+    },
+    {
+      "Id": "M346",
+      "Path": "tools/pipeline/domains/build/target_policy.lua",
+      "Disposition": "keep",
+      "Note": "Pins a source used to qualify the target product."
+    },
+    {
+      "Id": "M347",
+      "Path": "tools/pipeline/domains/build/target_source.lua",
+      "Disposition": "keep",
+      "Note": "Pins a source used to qualify the target product."
+    },
+    {
+      "Id": "M348",
+      "Path": "tools/pipeline/domains/build/target_starts.lua",
+      "Disposition": "keep",
+      "Note": "Pins a source used to qualify the target product."
+    },
+    {
+      "Id": "M349",
+      "Path": "tools/pipeline/domains/build/target_tools.lua",
+      "Disposition": "keep",
+      "Note": "Pins a source used to qualify the target product."
+    },
+    {
+      "Id": "M350",
+      "Path": "tools/pipeline/domains/build/unix.lua",
+      "Disposition": "keep",
+      "Note": "Pins a build provider used to produce or verify guest and host evidence."
+    },
+    {
+      "Id": "M351",
+      "Path": "tools/pipeline/domains/build/upstream.lua",
+      "Disposition": "keep",
+      "Note": "Pins a build provider used to produce or verify guest and host evidence."
+    },
+    {
+      "Id": "M352",
+      "Path": "tools/pipeline/domains/verification/contract_batch.lua",
+      "Disposition": "keep",
+      "Note": "Exercises the verification registry and its selected-case contract."
+    },
+    {
+      "Id": "M353",
+      "Path": "tools/pipeline/domains/verification/contract_dispatch.lua",
+      "Disposition": "keep",
+      "Note": "Exercises the verification registry and its selected-case contract."
+    },
+    {
+      "Id": "M354",
+      "Path": "tools/pipeline/domains/verification/contract_fixtures.lua",
+      "Disposition": "keep",
+      "Note": "Exercises the verification registry and its selected-case contract."
+    },
+    {
+      "Id": "M355",
+      "Path": "tools/pipeline/domains/verification/contract_registry.lua",
+      "Disposition": "keep",
+      "Note": "Exercises the verification registry and its selected-case contract."
+    },
+    {
+      "Id": "M356",
+      "Path": "tools/tests/server-groups.json",
+      "Disposition": "keep",
+      "Note": "Pins the registered server groups used by the workspace and verification core."
+    },
+    {
+      "Id": "M357",
+      "Path": "tools/tests/suites/build-cache/run.lua",
+      "Disposition": "keep",
+      "Note": "Binds the build-cache coordinator."
+    },
+    {
+      "Id": "M358",
+      "Path": "tools/tests/suites/build-cache/suite.json",
+      "Disposition": "keep",
+      "Note": "Binds the build-cache case inventory."
+    },
+    {
+      "Id": "M359",
+      "Path": "tools/tests/suites/build-consumers-built/run.lua",
+      "Disposition": "keep",
+      "Note": "Binds the build-consumers-built coordinator."
+    },
+    {
+      "Id": "M360",
+      "Path": "tools/tests/suites/build-consumers-built/suite.json",
+      "Disposition": "keep",
+      "Note": "Binds the build-consumers-built case inventory."
+    },
+    {
+      "Id": "M361",
+      "Path": "tools/tests/suites/build-consumers/run.lua",
+      "Disposition": "keep",
+      "Note": "Binds the build-consumers coordinator."
+    },
+    {
+      "Id": "M362",
+      "Path": "tools/tests/suites/build-consumers/suite.json",
+      "Disposition": "keep",
+      "Note": "Binds the build-consumers case inventory."
+    },
+    {
+      "Id": "M363",
+      "Path": "tools/tests/suites/build-dotnet-pack/run.lua",
+      "Disposition": "keep",
+      "Note": "Binds the build-dotnet-pack coordinator."
+    },
+    {
+      "Id": "M364",
+      "Path": "tools/tests/suites/build-dotnet-pack/suite.json",
+      "Disposition": "keep",
+      "Note": "Binds the build-dotnet-pack case inventory."
+    },
+    {
+      "Id": "M365",
+      "Path": "tools/tests/suites/build-linux-cpu/run.lua",
+      "Disposition": "keep",
+      "Note": "Binds the build-linux-cpu coordinator."
+    },
+    {
+      "Id": "M366",
+      "Path": "tools/tests/suites/build-linux-cpu/suite.json",
+      "Disposition": "keep",
+      "Note": "Binds the build-linux-cpu case inventory."
+    },
+    {
+      "Id": "M367",
+      "Path": "tools/tests/suites/build-notices/run.lua",
+      "Disposition": "keep",
+      "Note": "Binds the build-notices coordinator."
+    },
+    {
+      "Id": "M368",
+      "Path": "tools/tests/suites/build-notices/suite.json",
+      "Disposition": "keep",
+      "Note": "Binds the build-notices case inventory."
+    },
+    {
+      "Id": "M369",
+      "Path": "tools/tests/suites/build-run-history/run.lua",
+      "Disposition": "keep",
+      "Note": "Binds the build-run-history coordinator."
+    },
+    {
+      "Id": "M370",
+      "Path": "tools/tests/suites/build-run-history/suite.json",
+      "Disposition": "keep",
+      "Note": "Binds the build-run-history case inventory."
+    },
+    {
+      "Id": "M371",
+      "Path": "tools/tests/suites/build-target/run.lua",
+      "Disposition": "keep",
+      "Note": "Binds the build-target coordinator."
+    },
+    {
+      "Id": "M372",
+      "Path": "tools/tests/suites/build-target/suite.json",
+      "Disposition": "keep",
+      "Note": "Binds the build-target case inventory."
+    },
+    {
+      "Id": "M373",
+      "Path": "tools/tests/suites/build-validation-lifecycle/run.lua",
+      "Disposition": "keep",
+      "Note": "Binds the build-validation-lifecycle coordinator."
+    },
+    {
+      "Id": "M374",
+      "Path": "tools/tests/suites/build-validation-lifecycle/suite.json",
+      "Disposition": "keep",
+      "Note": "Binds the build-validation-lifecycle case inventory."
+    },
+    {
+      "Id": "M375",
+      "Path": "tools/tests/suites/build-website/run.lua",
+      "Disposition": "keep",
+      "Note": "Binds the build-website coordinator."
+    },
+    {
+      "Id": "M376",
+      "Path": "tools/tests/suites/build-website/suite.json",
+      "Disposition": "keep",
+      "Note": "Binds the build-website case inventory."
+    },
+    {
+      "Id": "M377",
+      "Path": "tools/pipeline/domains/build/consumers_native/src/outputs.rs",
+      "Disposition": "keep",
+      "Note": "Checks retained Cargo and website artifacts, including the movement-rust guide."
+    },
+    {
+      "Id": "M378",
+      "Path": "tools/pipeline/domains/build/private_files.lua",
+      "Disposition": "keep",
+      "Note": "Packages the private-files helper and binds it to the workspace and harness receipts."
+    },
+    {
+      "Id": "M379",
+      "Path": "tools/pipeline/domains/build/slot_metadata.lua",
+      "Disposition": "keep",
+      "Note": "Binds layout metadata to the active case and checks immutability of the workspace including the managed addon packer."
+    },
+    {
+      "Id": "M380",
+      "Path": "tools/pipeline/domains/build/slot_private.lua",
+      "Disposition": "keep",
+      "Note": "Admits only the selected workspace's reviewed private-files packaging and harness handoff."
+    },
+    {
+      "Id": "M381",
+      "Path": "tools/pipeline/domains/build/lifecycle-native/src/private_image.rs",
+      "Disposition": "keep",
+      "Note": "Checks the selected private-files source, ownership, published images and latest build receipt."
+    },
+    {
+      "Id": "M382",
+      "Path": "tools/pipeline/domains/build/slot_unix.lua",
+      "Disposition": "keep",
+      "Note": "Binds the supported Unix operations and reviewed host tools to the selected lifecycle."
+    },
+    {
+      "Id": "M383",
+      "Path": "tools/pipeline/domains/build/slot_install.lua",
+      "Disposition": "keep",
+      "Note": "Checks offline installation inputs and binds job-local setup and doctor results."
+    },
+    {
+      "Id": "M384",
+      "Path": "tools/pipeline/domains/build/lifecycle-native/src/unix_driver.rs",
+      "Disposition": "keep",
+      "Note": "Provides reviewed Linux and macOS host bindings for the shared lifecycle driver."
+    }
+  ]
+}

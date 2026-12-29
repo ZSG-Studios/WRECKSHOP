@@ -1,0 +1,199 @@
+{
+  "schema": 1,
+  "name": "gameplay-trial-baselines",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "zero-accepts-bound-original-baselines",
+      "file": "cases/zero-accepts-bound-original-baselines.json"
+    },
+    {
+      "id": "zero-malformed-a-baseline",
+      "file": "cases/zero-malformed-a-baseline.json"
+    },
+    {
+      "id": "zero-late-b-baseline",
+      "file": "cases/zero-late-b-baseline.json"
+    },
+    {
+      "id": "zero-wrong-initial-position-and-contacts",
+      "file": "cases/zero-wrong-initial-position-and-contacts.json"
+    },
+    {
+      "id": "zero-missing-b-registration",
+      "file": "cases/zero-missing-b-registration.json"
+    },
+    {
+      "id": "zero-missing-b-admission-tick",
+      "file": "cases/zero-missing-b-admission-tick.json"
+    },
+    {
+      "id": "zero-string-a-admission-tick",
+      "file": "cases/zero-string-a-admission-tick.json"
+    },
+    {
+      "id": "zero-late-b-admission",
+      "file": "cases/zero-late-b-admission.json"
+    },
+    {
+      "id": "zero-missing-a-admission",
+      "file": "cases/zero-missing-a-admission.json"
+    },
+    {
+      "id": "zero-b-first-snapshot-not-baseline",
+      "file": "cases/zero-b-first-snapshot-not-baseline.json"
+    },
+    {
+      "id": "zero-missing-a-snapshots",
+      "file": "cases/zero-missing-a-snapshots.json"
+    },
+    {
+      "id": "zero-wrong-b-baseline-line",
+      "file": "cases/zero-wrong-b-baseline-line.json"
+    },
+    {
+      "id": "zero-replacement-b-attempt",
+      "file": "cases/zero-replacement-b-attempt.json"
+    },
+    {
+      "id": "zero-wrong-a-process",
+      "file": "cases/zero-wrong-a-process.json"
+    },
+    {
+      "id": "zero-foreign-b-phase",
+      "file": "cases/zero-foreign-b-phase.json"
+    },
+    {
+      "id": "zero-wrong-body",
+      "file": "cases/zero-wrong-body.json"
+    },
+    {
+      "id": "zero-wrong-b-epoch",
+      "file": "cases/zero-wrong-b-epoch.json"
+    },
+    {
+      "id": "zero-b-admitted-after-baseline",
+      "file": "cases/zero-b-admitted-after-baseline.json"
+    },
+    {
+      "id": "zero-missed-a-deadline",
+      "file": "cases/zero-missed-a-deadline.json"
+    },
+    {
+      "id": "zero-wrong-b-publication-peer",
+      "file": "cases/zero-wrong-b-publication-peer.json"
+    },
+    {
+      "id": "zero-untyped-b-revision",
+      "file": "cases/zero-untyped-b-revision.json"
+    },
+    {
+      "id": "zero-wrong-b-position",
+      "file": "cases/zero-wrong-b-position.json"
+    },
+    {
+      "id": "zero-missing-a-owner-field",
+      "file": "cases/zero-missing-a-owner-field.json"
+    },
+    {
+      "id": "zero-b-publication-before-admission",
+      "file": "cases/zero-b-publication-before-admission.json"
+    },
+    {
+      "id": "impaired-accepts-bound-original-baselines",
+      "file": "cases/impaired-accepts-bound-original-baselines.json"
+    },
+    {
+      "id": "impaired-malformed-a-baseline",
+      "file": "cases/impaired-malformed-a-baseline.json"
+    },
+    {
+      "id": "impaired-late-b-baseline",
+      "file": "cases/impaired-late-b-baseline.json"
+    },
+    {
+      "id": "impaired-wrong-initial-position-and-contacts",
+      "file": "cases/impaired-wrong-initial-position-and-contacts.json"
+    },
+    {
+      "id": "impaired-missing-b-registration",
+      "file": "cases/impaired-missing-b-registration.json"
+    },
+    {
+      "id": "impaired-missing-b-admission-tick",
+      "file": "cases/impaired-missing-b-admission-tick.json"
+    },
+    {
+      "id": "impaired-string-a-admission-tick",
+      "file": "cases/impaired-string-a-admission-tick.json"
+    },
+    {
+      "id": "impaired-late-b-admission",
+      "file": "cases/impaired-late-b-admission.json"
+    },
+    {
+      "id": "impaired-missing-a-admission",
+      "file": "cases/impaired-missing-a-admission.json"
+    },
+    {
+      "id": "impaired-b-first-snapshot-not-baseline",
+      "file": "cases/impaired-b-first-snapshot-not-baseline.json"
+    },
+    {
+      "id": "impaired-missing-a-snapshots",
+      "file": "cases/impaired-missing-a-snapshots.json"
+    },
+    {
+      "id": "impaired-wrong-b-baseline-line",
+      "file": "cases/impaired-wrong-b-baseline-line.json"
+    },
+    {
+      "id": "impaired-replacement-b-attempt",
+      "file": "cases/impaired-replacement-b-attempt.json"
+    },
+    {
+      "id": "impaired-wrong-a-process",
+      "file": "cases/impaired-wrong-a-process.json"
+    },
+    {
+      "id": "impaired-foreign-b-phase",
+      "file": "cases/impaired-foreign-b-phase.json"
+    },
+    {
+      "id": "impaired-wrong-body",
+      "file": "cases/impaired-wrong-body.json"
+    },
+    {
+      "id": "impaired-wrong-b-epoch",
+      "file": "cases/impaired-wrong-b-epoch.json"
+    },
+    {
+      "id": "impaired-b-admitted-after-baseline",
+      "file": "cases/impaired-b-admitted-after-baseline.json"
+    },
+    {
+      "id": "impaired-missed-a-deadline",
+      "file": "cases/impaired-missed-a-deadline.json"
+    },
+    {
+      "id": "impaired-wrong-b-publication-peer",
+      "file": "cases/impaired-wrong-b-publication-peer.json"
+    },
+    {
+      "id": "impaired-untyped-b-revision",
+      "file": "cases/impaired-untyped-b-revision.json"
+    },
+    {
+      "id": "impaired-wrong-b-position",
+      "file": "cases/impaired-wrong-b-position.json"
+    },
+    {
+      "id": "impaired-missing-a-owner-field",
+      "file": "cases/impaired-missing-a-owner-field.json"
+    },
+    {
+      "id": "impaired-b-publication-before-admission",
+      "file": "cases/impaired-b-publication-before-admission.json"
+    }
+  ]
+}

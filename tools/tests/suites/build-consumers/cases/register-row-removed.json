@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "id": "register-row-removed",
+  "changes": [
+    [
+      "register",
+      "remove",
+      "",
+      ""
+    ]
+  ],
+  "expect": [
+    "missing-row",
+    "count:Scene"
+  ]
+}

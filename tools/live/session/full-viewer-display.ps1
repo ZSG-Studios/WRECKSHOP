@@ -216,6 +216,7 @@ function Confirm-LiveD29PublicCapture {
             $pub = Get-LiveViewerDisplayOne @($rows | Where-Object {
                 $_.kind -ceq 'publishState' -and $_.tick -eq $priorTick -and $_.peer -eq $bound.Peer -and $_.epoch -eq $bound.Epoch
             }) "$role D29 prior publication"
+            Assert-LiveViewerDisplayPublishOrder $pub $prior
             $sample = $Recipients[$role].Observations.snapshots[[string]$priorTick]
             if ($pub.sequence -ge $wake.sequence -or
                 (Get-LiveViewerDisplayInteger $sample.tick "$role prior confirmation tick") -ne $priorTick -or
@@ -237,6 +238,7 @@ function Confirm-LiveD29PublicCapture {
             (Get-LiveViewerDisplayInteger $appliedCommit.snapshot.bodyId 'application body') -ne $body) {
             throw 'D29 application tick lacks a committed observation'
         }
+        Assert-LiveViewerDisplayPublishOrder $outcome $appliedCommit
         $previousApplied = $outcome.sequence
         @{
             Accepted=$true; Signal=$case.Signal; SourceOrdinal=$decision.sequence; Tick=$decision.targetTick

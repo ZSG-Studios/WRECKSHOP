@@ -1,0 +1,13 @@
+{
+  "id": "peer-projection-missing-independent-ref",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/peer-projection-missing-independent-ref.ps1",
+  "phase": "early",
+  "mode": "peer",
+  "refuse": "Connected reference differs",
+  "changes": [
+    {
+      "path": "Registration.A.ConnectedRef",
+      "op": "erase"
+    }
+  ]
+}

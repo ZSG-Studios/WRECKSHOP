@@ -1,0 +1,6 @@
+{
+  "id": "server-impaired-exact-releases-keep-retry-separate-and-observed",
+  "role": "server",
+  "test": "shared::trial::trial_ledger::tests::impaired_exact_releases_keep_retry_separate_and_observed",
+  "source": "game/shared/trial/cases/trial_ledger/impaired_exact_releases_keep_retry_separate_and_observed.rs"
+}

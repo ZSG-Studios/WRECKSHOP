@@ -1,0 +1,13 @@
+{
+  "id": "old-begin-cue",
+  "source": "tools/tests/suites/gameplay-contact-denial/cases/old-begin-cue.ps1",
+  "mode": "witness",
+  "refuse": "Restored cue mismatch at Host",
+  "changes": [
+    {
+      "path": "Cues.1.BeginRef",
+      "op": "set",
+      "value": "edge-63"
+    }
+  ]
+}

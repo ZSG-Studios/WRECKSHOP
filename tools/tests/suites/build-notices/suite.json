@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "name": "build-notices",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "rust-list",
+      "file": "cases/rust-list.json"
+    },
+    {
+      "id": "rust-texts",
+      "file": "cases/rust-texts.json"
+    },
+    {
+      "id": "website-list",
+      "file": "cases/website-list.json"
+    },
+    {
+      "id": "upstream-revisions",
+      "file": "cases/upstream-revisions.json"
+    },
+    {
+      "id": "tool-versions",
+      "file": "cases/tool-versions.json"
+    },
+    {
+      "id": "website-bundle",
+      "file": "cases/website-bundle.json"
+    },
+    {
+      "id": "literal-cache-home",
+      "file": "cases/literal-cache-home.json"
+    }
+  ]
+}

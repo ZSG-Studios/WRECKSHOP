@@ -1,0 +1,7 @@
+{
+  "id": "p1-one-worker-ascending",
+  "code": "0A-P1",
+  "source": "game/shared/world/examples/world-probe.rs",
+  "workers": 1,
+  "order": "ascending"
+}

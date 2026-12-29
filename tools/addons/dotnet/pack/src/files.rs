@@ -97,41 +97,7 @@ mod tests {
         std::os::unix::fs::symlink(target, link).unwrap();
     }
 
-    #[test]
-    fn read_stops_past_the_limit() {
-        let folder = Folder::new("read");
-        folder.write("a.dll");
-        let file = folder.0.join("a.dll");
-        assert_eq!(read(&file, 5).unwrap(), b"MZ123");
-        let error = read(&file, 4).unwrap_err();
-        assert!(error.contains("exceeds 4 bytes"), "{error}");
-    }
-
-    #[test]
-    fn lists_no_more_than_the_limit() {
-        let folder = Folder::new("list");
-        for name in ["b.dll", "a.DLL", "c.txt"] {
-            folder.write(name);
-        }
-        assert_eq!(assemblies(&folder.0, 2).unwrap(), ["a.DLL", "b.dll"]);
-        let error = assemblies(&folder.0, 1).unwrap_err();
-        assert!(error.contains("more than 1 assemblies"), "{error}");
-    }
-
-    /// Unix links to a file, which a check that follows links would list.
-    /// Windows uses a junction, since a file link needs a system setting.
-    #[test]
-    fn skips_a_link() {
-        let folder = Folder::new("link");
-        let target = Folder::new("target");
-        folder.write("a.dll");
-        target.write("c.dll");
-        let to = if cfg!(windows) {
-            target.0.clone()
-        } else {
-            target.0.join("c.dll")
-        };
-        link(&to, &folder.0.join("b.dll"));
-        assert_eq!(assemblies(&folder.0, 2).unwrap(), ["a.dll"]);
-    }
+    include!("tests/files/read_stops_past_the_limit.rs");
+    include!("tests/files/lists_no_more_than_the_limit.rs");
+    include!("tests/files/skips_a_link.rs");
 }

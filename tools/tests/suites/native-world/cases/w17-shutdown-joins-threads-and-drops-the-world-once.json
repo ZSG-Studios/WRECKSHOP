@@ -1,0 +1,7 @@
+{
+  "id": "w17-shutdown-joins-threads-and-drops-the-world-once",
+  "code": "0A-W17",
+  "profile": "world-lib",
+  "filter": "world::tests::w17_shutdown_joins_threads_and_drops_the_world_once",
+  "source": "game/shared/world/src/cases/world/w17_shutdown_joins_threads_and_drops_the_world_once.rs"
+}

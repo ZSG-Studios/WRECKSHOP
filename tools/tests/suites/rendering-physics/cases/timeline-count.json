@@ -1,0 +1,10 @@
+{
+  "id": "timeline-count",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "timeline-count",
+  "label": "PASS independent timeline mismatch",
+  "refusal": "Lightyear visits",
+  "fixture": "window",
+  "intervalNs": 1000000000,
+  "tick": 67
+}

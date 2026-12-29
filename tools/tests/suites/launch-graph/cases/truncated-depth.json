@@ -1,0 +1,8 @@
+{
+    "id": "truncated-depth",
+    "depths": [
+        0,
+        2
+    ],
+    "refuse": "Unexpected Cargo tree depth"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "cue-missing-publication",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/cue-missing-publication.ps1",
+  "mode": "cue",
+  "refuse": "Expected two publications",
+  "changes": [
+    {
+      "path": "Journal.Rows",
+      "op": "drop",
+      "index": 6
+    },
+    {
+      "path": "Journal.Rows.6.sequence",
+      "op": "set",
+      "value": 6
+    }
+  ]
+}

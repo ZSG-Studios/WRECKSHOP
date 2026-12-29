@@ -1,0 +1,51 @@
+{
+  "id": "clean-and-crash-stop-refusals",
+  "roles": [
+    "Host",
+    "A",
+    "B",
+    "Blank",
+    "Incompatible",
+    "BClean",
+    "BCrash"
+  ],
+  "nonzero": 9,
+  "epoch": 1,
+  "crashVerdict": "crash-exit",
+  "clean": {
+    "Host": {
+      "output": ["host_stop phase=requested", "host_stop phase=complete"],
+      "verdict": "host-complete",
+      "invalid": "Host requested/complete diagnostics missing or out of order"
+    },
+    "Blank": {
+      "output": ["client_leave phase=local_exit scope=no_session epoch=none"],
+      "verdict": "blank-local-exit"
+    },
+    "Incompatible": {
+      "output": ["client_leave phase=local_exit scope=no_session epoch=none"],
+      "verdict": "protocol-local-exit"
+    },
+    "client": {
+      "output": ["client_leave phase=requested scope=local epoch=1 tick=123", "client_leave phase=disconnected scope=local epoch=1"],
+      "verdict": "client-local-disconnect",
+      "tick": 123,
+      "retirement": "pending independent observation",
+      "wrongDisconnect": "client_leave phase=disconnected scope=local epoch=2",
+      "wrongTick": "client_leave phase=requested scope=local epoch=1 tick=9223372036854775808"
+    }
+  },
+  "refusals": [
+    "has no active attempt",
+    "quit marker appeared before the stop request",
+    "needs an independently observed baseline before clean leave",
+    "stop deadline elapsed before pixel evidence",
+    "exited before the requested Clean",
+    "exited before the requested Crash",
+    "did not stop within its deadline",
+    "stop logs did not drain",
+    "leave request does not match the observed epoch",
+    "disconnect did not follow the matching leave request",
+    "local exit diagnostic missing or ambiguous"
+  ]
+}

@@ -273,7 +273,7 @@ function New-PK39FullDisplayReview {
         $review.ScratchDirectory -match '(?:^|\\)\.{1,2}(?:\\|$)') {
         throw 'Missing or displaced reviewed Full anchor or original scratch path.'
     }
-    if ($review.PlannerSha256 -cne 'F57B45E55D4F140EF92A3B0B5335E5C0991C527BD70400AE4EF75E57B48DEB06' -or
+    if ($review.PlannerSha256 -cne 'B4C80F6B380601F0E4BFE2BDC5174B362FF1548392D58CC971BFC3595F3F491E' -or
         $review.InputSha256 -cne '6439D21CA7DC98C8FBE012DB7F101994743CA3B52F0E6E2C6E0450F01B01FE54' -or
         $review.ScenarioSha256 -cne '71925F8791A25B3FFA221246EC30FD965DDEBFB7650C060CAA31BABE9C72CCC7' -or
         $review.ExpectedSha256 -cne '1F10D9FA5DE7F553E5071427FD91A59FF7401ABD5474738ABA0AECAD9EC76FE4') {

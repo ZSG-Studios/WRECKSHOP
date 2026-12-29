@@ -1,0 +1,7 @@
+{
+  "id": "missing-case",
+  "check": "verdict",
+  "selector": "alpha",
+  "field": "cases",
+  "mutation": "drop-last"
+}

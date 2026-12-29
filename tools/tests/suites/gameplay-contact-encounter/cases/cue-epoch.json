@@ -1,0 +1,13 @@
+{
+  "id": "cue-epoch",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/cue-epoch.ps1",
+  "mode": "cue",
+  "refuse": "Recipient order or epoch",
+  "changes": [
+    {
+      "path": "Clients.B.Rows.3.epoch",
+      "op": "set",
+      "value": 1
+    }
+  ]
+}

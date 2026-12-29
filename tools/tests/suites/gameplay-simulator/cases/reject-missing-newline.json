@@ -1,0 +1,13 @@
+{
+  "id": "reject-missing-newline",
+  "source": "tools/tests/suites/gameplay-simulator/cases/reject-missing-newline.ps1",
+  "domain": "simulator",
+  "operation": "reader",
+  "command": "self-test",
+  "profile": "seeded",
+  "oracle": "qa4.json",
+  "exitCode": 0,
+  "mutation": "strip-newline",
+  "refusal": "Simulator self-test output is missing the final newline.",
+  "native_source": "tools/tests/multiplayer/simulator/main.rs"
+}

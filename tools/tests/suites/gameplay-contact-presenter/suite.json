@@ -1,0 +1,323 @@
+{
+  "schema": 1,
+  "name": "gameplay-contact-presenter",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "qpc-one-counter-separation",
+      "file": "cases/qpc-one-counter-separation.json"
+    },
+    {
+      "id": "qpc-boundary-equality",
+      "file": "cases/qpc-boundary-equality.json"
+    },
+    {
+      "id": "qpc-reversed-a",
+      "file": "cases/qpc-reversed-a.json"
+    },
+    {
+      "id": "qpc-overlap",
+      "file": "cases/qpc-overlap.json"
+    },
+    {
+      "id": "qpc-overflow",
+      "file": "cases/qpc-overflow.json"
+    },
+    {
+      "id": "qpc-mixed-frequency",
+      "file": "cases/qpc-mixed-frequency.json"
+    },
+    {
+      "id": "qpc-different-boot",
+      "file": "cases/qpc-different-boot.json"
+    },
+    {
+      "id": "qpc-foreign-domain",
+      "file": "cases/qpc-foreign-domain.json"
+    },
+    {
+      "id": "qpc-stale-run",
+      "file": "cases/qpc-stale-run.json"
+    },
+    {
+      "id": "qpc-missing-slot",
+      "file": "cases/qpc-missing-slot.json"
+    },
+    {
+      "id": "qpc-swapped-slot",
+      "file": "cases/qpc-swapped-slot.json"
+    },
+    {
+      "id": "qpc-alias-origins",
+      "file": "cases/qpc-alias-origins.json"
+    },
+    {
+      "id": "qpc-wrong-role",
+      "file": "cases/qpc-wrong-role.json"
+    },
+    {
+      "id": "qpc-lost-occurrence",
+      "file": "cases/qpc-lost-occurrence.json"
+    },
+    {
+      "id": "qpc-missing-sample",
+      "file": "cases/qpc-missing-sample.json"
+    },
+    {
+      "id": "qpc-tampered-interval",
+      "file": "cases/qpc-tampered-interval.json"
+    },
+    {
+      "id": "qpc-wrong-line",
+      "file": "cases/qpc-wrong-line.json"
+    },
+    {
+      "id": "qpc-missing-handoff",
+      "file": "cases/qpc-missing-handoff.json"
+    },
+    {
+      "id": "qpc-same-producer-reversed",
+      "file": "cases/qpc-same-producer-reversed.json"
+    },
+    {
+      "id": "qpc-shifted-offer",
+      "file": "cases/qpc-shifted-offer.json"
+    },
+    {
+      "id": "qpc-changed-script",
+      "file": "cases/qpc-changed-script.json"
+    },
+    {
+      "id": "qpc-ordinal-only",
+      "file": "cases/qpc-ordinal-only.json"
+    },
+    {
+      "id": "qpc-no-a-inputs",
+      "file": "cases/qpc-no-a-inputs.json"
+    },
+    {
+      "id": "qpc-missing-a-input",
+      "file": "cases/qpc-missing-a-input.json"
+    },
+    {
+      "id": "qpc-extra-a-input",
+      "file": "cases/qpc-extra-a-input.json"
+    },
+    {
+      "id": "qpc-wrapped-a-count",
+      "file": "cases/qpc-wrapped-a-count.json"
+    },
+    {
+      "id": "qpc-offer-on-cue-line",
+      "file": "cases/qpc-offer-on-cue-line.json"
+    },
+    {
+      "id": "qpc-passive-b-input",
+      "file": "cases/qpc-passive-b-input.json"
+    },
+    {
+      "id": "qpc-underflow",
+      "file": "cases/qpc-underflow.json"
+    },
+    {
+      "id": "qpc-inactive-a-baseline",
+      "file": "cases/qpc-inactive-a-baseline.json"
+    },
+    {
+      "id": "qpc-missing-b-installation",
+      "file": "cases/qpc-missing-b-installation.json"
+    },
+    {
+      "id": "qpc-false-b-installation",
+      "file": "cases/qpc-false-b-installation.json"
+    },
+    {
+      "id": "qpc-wrong-offer-eligibility",
+      "file": "cases/qpc-wrong-offer-eligibility.json"
+    },
+    {
+      "id": "qpc-missing-offer-eligibility",
+      "file": "cases/qpc-missing-offer-eligibility.json"
+    },
+    {
+      "id": "qpc-displaced-physical-confirmation",
+      "file": "cases/qpc-displaced-physical-confirmation.json"
+    },
+    {
+      "id": "qpc-displaced-physical-offer-line",
+      "file": "cases/qpc-displaced-physical-offer-line.json"
+    },
+    {
+      "id": "qpc-missing-physical-offer",
+      "file": "cases/qpc-missing-physical-offer.json"
+    },
+    {
+      "id": "qpc-zero-qpc",
+      "file": "cases/qpc-zero-qpc.json"
+    },
+    {
+      "id": "qpc-negative-qpc",
+      "file": "cases/qpc-negative-qpc.json"
+    },
+    {
+      "id": "qpc-domain-clock-array",
+      "file": "cases/qpc-domain-clock-array.json"
+    },
+    {
+      "id": "qpc-sample-domain-array",
+      "file": "cases/qpc-sample-domain-array.json"
+    },
+    {
+      "id": "qpc-slot-review-ref-array",
+      "file": "cases/qpc-slot-review-ref-array.json"
+    },
+    {
+      "id": "qpc-baseline-record-ref-array",
+      "file": "cases/qpc-baseline-record-ref-array.json"
+    },
+    {
+      "id": "qpc-offer-script-ref-array",
+      "file": "cases/qpc-offer-script-ref-array.json"
+    },
+    {
+      "id": "qpc-physical-offer-ref-array",
+      "file": "cases/qpc-physical-offer-ref-array.json"
+    },
+    {
+      "id": "presenter-original-pair",
+      "file": "cases/presenter-original-pair.json"
+    },
+    {
+      "id": "presenter-failed-run",
+      "file": "cases/presenter-failed-run.json"
+    },
+    {
+      "id": "presenter-missing-result",
+      "file": "cases/presenter-missing-result.json"
+    },
+    {
+      "id": "presenter-missing-receipt",
+      "file": "cases/presenter-missing-receipt.json"
+    },
+    {
+      "id": "presenter-wrong-instance",
+      "file": "cases/presenter-wrong-instance.json"
+    },
+    {
+      "id": "presenter-replacement",
+      "file": "cases/presenter-replacement.json"
+    },
+    {
+      "id": "presenter-wrong-process",
+      "file": "cases/presenter-wrong-process.json"
+    },
+    {
+      "id": "presenter-wrong-epoch",
+      "file": "cases/presenter-wrong-epoch.json"
+    },
+    {
+      "id": "presenter-wrong-slot",
+      "file": "cases/presenter-wrong-slot.json"
+    },
+    {
+      "id": "presenter-boot",
+      "file": "cases/presenter-boot.json"
+    },
+    {
+      "id": "presenter-prefilled",
+      "file": "cases/presenter-prefilled.json"
+    },
+    {
+      "id": "presenter-absent-clock",
+      "file": "cases/presenter-absent-clock.json"
+    },
+    {
+      "id": "presenter-wrong-width",
+      "file": "cases/presenter-wrong-width.json"
+    },
+    {
+      "id": "presenter-extra-baseline",
+      "file": "cases/presenter-extra-baseline.json"
+    },
+    {
+      "id": "presenter-false-view",
+      "file": "cases/presenter-false-view.json"
+    },
+    {
+      "id": "presenter-wrong-position",
+      "file": "cases/presenter-wrong-position.json"
+    },
+    {
+      "id": "presenter-wrong-owner",
+      "file": "cases/presenter-wrong-owner.json"
+    },
+    {
+      "id": "presenter-wrong-script",
+      "file": "cases/presenter-wrong-script.json"
+    },
+    {
+      "id": "presenter-unexpected-b",
+      "file": "cases/presenter-unexpected-b.json"
+    },
+    {
+      "id": "presenter-passive",
+      "file": "cases/presenter-passive.json"
+    },
+    {
+      "id": "presenter-missing-first",
+      "file": "cases/presenter-missing-first.json"
+    },
+    {
+      "id": "presenter-writer",
+      "file": "cases/presenter-writer.json"
+    },
+    {
+      "id": "presenter-eligibility",
+      "file": "cases/presenter-eligibility.json"
+    },
+    {
+      "id": "presenter-confirmation",
+      "file": "cases/presenter-confirmation.json"
+    },
+    {
+      "id": "presenter-physical",
+      "file": "cases/presenter-physical.json"
+    },
+    {
+      "id": "presenter-bounds",
+      "file": "cases/presenter-bounds.json"
+    },
+    {
+      "id": "presenter-overlap",
+      "file": "cases/presenter-overlap.json"
+    },
+    {
+      "id": "presenter-missing-owner",
+      "file": "cases/presenter-missing-owner.json"
+    },
+    {
+      "id": "presenter-untyped-position",
+      "file": "cases/presenter-untyped-position.json"
+    },
+    {
+      "id": "presenter-wrong-role",
+      "file": "cases/presenter-wrong-role.json"
+    },
+    {
+      "id": "presenter-absent-script-b",
+      "file": "cases/presenter-absent-script-b.json"
+    },
+    {
+      "id": "presenter-later-offer",
+      "file": "cases/presenter-later-offer.json"
+    },
+    {
+      "id": "presenter-incomplete-b",
+      "file": "cases/presenter-incomplete-b.json"
+    },
+    {
+      "id": "presenter-both-errors",
+      "file": "cases/presenter-both-errors.json"
+    }
+  ]
+}

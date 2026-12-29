@@ -1,0 +1,12 @@
+{
+  "id": "impaired-changed-host-process",
+  "source": "tools/tests/suites/gameplay-trial-retained/cases/impaired-changed-host-process.ps1",
+  "family": "retained",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "changed-host-process",
+  "expected": "Selected finish differs in HostProcess",
+  "finalTick": 2057,
+  "field": "HostProcess",
+  "change": "increment"
+}

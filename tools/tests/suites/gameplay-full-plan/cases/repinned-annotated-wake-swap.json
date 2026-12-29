@@ -1,0 +1,11 @@
+{
+  "id": "repinned-annotated-wake-swap",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/repinned-annotated-wake-swap.ps1",
+  "phase": "bridge",
+  "change": [
+    "repin",
+    "FullDisplay.Requests.1.WakeTick",
+    4241
+  ],
+  "expect": "independently reconstructed plan differs"
+}

@@ -83,7 +83,7 @@ function Start-ControlFileWorker([string]$Directory,[string]$Role,[string]$Backe
     if(!(Get-Item -LiteralPath $Directory -Force).PSIsContainer){throw 'Control-file directory refused'}
     $digest=[Security.Cryptography.SHA256]::Create()
     try{$hash=([BitConverter]::ToString($digest.ComputeHash([Text.Encoding]::UTF8.GetBytes($BackendSource)))).Replace('-','')}finally{$digest.Dispose()}
-    if($hash -cne '1763E0DFF1F28CEEC191A34A9AE8A3D9C85CDF4B92F2D895B47F95FF752B9B51'){throw 'Control-file backend differs'}
+    if($hash -cne '8952215E72D8894CA64E69F8C7E926C407F92D395F48695E5A6B38664C62BF21'){throw 'Control-file backend differs'}
     foreach($expression in @('[Console]::OpenStandardInput()','[Console]::OpenStandardOutput()')){
         if(([regex]::Matches($BackendSource,[regex]::Escape($expression))).Count -ne 1){throw 'Backend stream binding ambiguous'}
     }

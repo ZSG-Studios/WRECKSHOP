@@ -1,0 +1,14 @@
+{
+  "id": "slot-projection-missing-a-slot",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/slot-projection-missing-a-slot.ps1",
+  "phase": "early",
+  "mode": "slot",
+  "refuse": "exactly one",
+  "changes": [
+    {
+      "path": "prefix",
+      "op": "drop",
+      "index": 1
+    }
+  ]
+}

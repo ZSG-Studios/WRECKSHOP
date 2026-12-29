@@ -1,0 +1,11 @@
+{
+  "id": "full-timeout-missing-native-retirement",
+  "source": "tools/tests/suites/gameplay-trace/cases/full-timeout-missing-native-retirement.ps1",
+  "reader": "expiry",
+  "interrupted": false,
+  "change": [
+    "retirement",
+    "missing"
+  ],
+  "expect": "authoritative B:2 timeout"
+}

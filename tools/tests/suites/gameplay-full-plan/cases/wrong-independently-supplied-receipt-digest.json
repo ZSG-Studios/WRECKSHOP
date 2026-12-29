@@ -1,0 +1,9 @@
+{
+  "id": "wrong-independently-supplied-receipt-digest",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/wrong-independently-supplied-receipt-digest.ps1",
+  "phase": "bridge",
+  "change": [
+    "bad-receipt-pin"
+  ],
+  "expect": "reviewed materialization receipt bytes"
+}

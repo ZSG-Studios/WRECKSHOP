@@ -1,0 +1,13 @@
+[package]
+name = "wreckshop-test-simulator"
+version = "0.1.0"
+edition = "2021"
+publish = false
+autobins = false
+
+[[bin]]
+name = "wreckshop-test-simulator"
+path = "main.rs"
+
+[workspace]
+resolver = "2"

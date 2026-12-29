@@ -1,0 +1,16 @@
+{
+  "id": "zero-refused",
+  "source": "tools/tests/suites/gameplay-trial-joint/cases/zero-refused.ps1",
+  "family": "joint",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "refused",
+  "expected": "unavailable",
+  "finalTick": 1057,
+  "edits": [
+    {
+      "field": "result",
+      "to": "refused"
+    }
+  ]
+}

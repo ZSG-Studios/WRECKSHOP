@@ -1,0 +1,16 @@
+{
+  "id": "zero-early-finished",
+  "source": "tools/tests/suites/gameplay-trial-joint/cases/zero-early-finished.ps1",
+  "family": "joint",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "early-finished",
+  "expected": "Selected Host finish tick differs",
+  "finalTick": 1057,
+  "edits": [
+    {
+      "field": "tick",
+      "to": 1056
+    }
+  ]
+}

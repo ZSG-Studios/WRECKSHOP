@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "id": "missing-lock-receipt",
+  "file": "website/package-lock.json",
+  "result": "fail",
+  "exit": 1
+}

@@ -1,0 +1,6 @@
+{
+  "id": "installed-interrupted-export",
+  "source": "tools/foundry/blender/tests/installed_cases/interrupted_export.py",
+  "selector": "installed-interrupted-export",
+  "phase": "installed"
+}

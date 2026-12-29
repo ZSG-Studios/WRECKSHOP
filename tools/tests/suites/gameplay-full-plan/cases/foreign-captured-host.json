@@ -1,0 +1,11 @@
+{
+  "id": "foreign-captured-host",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/foreign-captured-host.ps1",
+  "phase": "settings",
+  "change": [
+    "set",
+    "journal.Header.process",
+    101
+  ],
+  "expect": "original Host capture"
+}

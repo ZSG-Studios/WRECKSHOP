@@ -1,0 +1,10 @@
+{
+  "id": "impaired-worker-original-bytes-and-completions",
+  "source": "tools/tests/suites/gameplay-trial-sources/cases/impaired-worker-original-bytes-and-completions.ps1",
+  "family": "sources",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "worker-original-bytes-and-completions",
+  "expected": "pass",
+  "completions": 5
+}

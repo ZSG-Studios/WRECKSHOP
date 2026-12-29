@@ -1,0 +1,10 @@
+{
+  "id": "responsive-client-during-hold",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "responsive-client-during-hold",
+  "label": "PASS responsive client frame during original Host stall",
+  "refusal": null,
+  "fixture": "window",
+  "intervalNs": 16666667,
+  "tick": 67
+}

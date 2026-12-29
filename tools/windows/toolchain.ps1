@@ -82,19 +82,35 @@ function Compare-ToolRecord([string] $Folder, [string] $Pins, [string[]] $Parts)
 function Install-ToolFolder([string] $Folder, [string] $Pins, [scriptblock] $Install) {
     $findings = @(Compare-ToolRecord $Folder $Pins)
     if (!$findings) { return }
-    $findings | Select-Object -First 20 | Out-Host
-    if ($findings.Count -gt 20) { Write-Host "$($findings.Count - 20) more differences in $Folder" }
-    $partial = "$Folder.partial"
-    $replaced = "$Folder.replaced"
-    foreach ($leftover in $partial, $replaced) {
-        if (Test-Path -LiteralPath $leftover) { Remove-Item -LiteralPath $leftover -Recurse -Force }
+    [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($Folder))
+    # Only a writer needs the lock. Never clear another installation's partial or backup.
+    $writer = [IO.FileStream]::new("$Folder.install", [IO.FileMode]::CreateNew, [IO.FileAccess]::Write,
+        [IO.FileShare]::None, 4096, [IO.FileOptions]::DeleteOnClose)
+    try {
+        $findings = @(Compare-ToolRecord $Folder $Pins)
+        if (!$findings) { return }
+        $findings | Select-Object -First 20 | Out-Host
+        if ($findings.Count -gt 20) { Write-Host "$($findings.Count - 20) more differences in $Folder" }
+        $stem = if ($null -ne $validationSlot) { $Folder } else { "$Folder.$([guid]::NewGuid().ToString('N'))" }
+        $partial = "$stem.partial"
+        $replaced = "$stem.replaced"
+        if ((Test-Path -LiteralPath $partial) -or (Test-Path -LiteralPath $replaced)) {
+            throw "Unfinished tool installation at $stem"
+        }
+        [void][IO.Directory]::CreateDirectory($partial)
+        & $Install $partial
+        Write-ToolRecord $partial $Pins
+        $previous = Test-Path -LiteralPath $Folder
+        if ($previous) { [IO.Directory]::Move($Folder, $replaced) }
+        try { [IO.Directory]::Move($partial, $Folder) }
+        catch {
+            if ($previous -and !(Test-Path -LiteralPath $Folder)) { [IO.Directory]::Move($replaced, $Folder) }
+            throw
+        }
+        if ($previous) { Remove-Item -LiteralPath $replaced -Recurse -Force }
+    } finally {
+        $writer.Dispose()
     }
-    [void][IO.Directory]::CreateDirectory($partial)
-    & $Install $partial
-    Write-ToolRecord $partial $Pins
-    if (Test-Path -LiteralPath $Folder) { [IO.Directory]::Move($Folder, $replaced) }
-    [IO.Directory]::Move($partial, $Folder)
-    if (Test-Path -LiteralPath $replaced) { Remove-Item -LiteralPath $replaced -Recurse -Force }
 }
 
 function Install-ToolPackage([string] $Name) {

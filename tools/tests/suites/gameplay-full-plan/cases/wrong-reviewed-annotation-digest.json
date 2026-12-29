@@ -1,0 +1,9 @@
+{
+  "id": "wrong-reviewed-annotation-digest",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/wrong-reviewed-annotation-digest.ps1",
+  "phase": "materialize",
+  "change": [
+    "bad-annotation-pin"
+  ],
+  "expect": "reviewed annotation bytes"
+}

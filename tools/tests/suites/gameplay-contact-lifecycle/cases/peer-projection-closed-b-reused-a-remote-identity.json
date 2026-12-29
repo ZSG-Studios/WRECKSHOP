@@ -1,0 +1,24 @@
+{
+  "id": "peer-projection-closed-b-reused-a-remote-identity",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/peer-projection-closed-b-reused-a-remote-identity.ps1",
+  "phase": "closed",
+  "mode": "peer",
+  "refuse": "aliases an original",
+  "changes": [
+    {
+      "path": "Clients.B.PeerRows.1.localId",
+      "op": "set",
+      "value": "u64:9007199254740993"
+    },
+    {
+      "path": "Registration.B.ConnectedLocalId",
+      "op": "set",
+      "value": "u64:9007199254740993"
+    },
+    {
+      "path": "Rows.2.remoteId",
+      "op": "set",
+      "value": "u64:9007199254740993"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "id": "original-shifted-b-cue-line",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/original-shifted-b-cue-line.ps1",
+  "mode": "numeric",
+  "refuse": "Original cue line differs for B",
+  "changes": [
+    {
+      "path": "Clients.B.Rows.2.line",
+      "op": "set",
+      "value": 7
+    },
+    {
+      "path": "Clients.B.Rows.3.line",
+      "op": "set",
+      "value": 8
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "id": "select-ordered-batch",
+  "check": "selection",
+  "selectors": [
+    "beta/second",
+    "alpha"
+  ],
+  "expected": [
+    "beta/second",
+    "alpha/first",
+    "alpha/second"
+  ]
+}

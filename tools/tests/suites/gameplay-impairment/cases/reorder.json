@@ -1,0 +1,35 @@
+{
+  "id": "reorder",
+  "source": "tools/tests/suites/gameplay-impairment/cases/reorder.ps1",
+  "domain": "impairment",
+  "operation": "schedule",
+  "events": [
+    "e0",
+    "e1",
+    "e2",
+    "e3",
+    "e4"
+  ],
+  "policy": {
+    "seed": 1,
+    "reorderPer10000": 3000,
+    "reorderDelayTicks": 5
+  },
+  "expected": {
+    "order": [
+      "e1@1/0",
+      "e2@2/0",
+      "e3@3/0",
+      "e0@5/0",
+      "e4@9/0"
+    ],
+    "counts": {
+      "inputs": 5,
+      "dropped": 0,
+      "duplicates": 0,
+      "reorderDelays": 2,
+      "outOfOrderOriginals": 1,
+      "deliveries": 5
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "fault-04-script-export",
+  "changes": [
+    [
+      "replace",
+      "tools/pipeline/domains/backlog/guest_compile.lua",
+      ",--export=wreck_load",
+      ""
+    ]
+  ],
+  "expect": [
+    "anchor:script runtime export flags"
+  ]
+}

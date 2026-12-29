@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "id": "check-refuses-truncated-and-oversized-modules",
+  "native": "check::tests::refuses_truncated_and_oversized_modules",
+  "source": "tools/addons/dotnet/pack/src/tests/check/refuses_truncated_and_oversized_modules.rs"
+}

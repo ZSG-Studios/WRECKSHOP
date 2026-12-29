@@ -1,0 +1,12 @@
+{
+  "id": "hold-different-selected-frame-sequence",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "hold-different-selected-frame-sequence",
+  "label": "PASS different selected frame sequence",
+  "refusal": "Wrong frame sequence",
+  "fixture": "occurrence",
+  "intervalNs": 16666667,
+  "tick": 59,
+  "confirmationInside": true,
+  "extractionInside": true
+}

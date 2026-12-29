@@ -1,0 +1,9 @@
+{
+  "id": "changed-scenario-bytes",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/changed-scenario-bytes.ps1",
+  "phase": "materialize",
+  "change": [
+    "tamper-stock"
+  ],
+  "expect": "reviewed scenario bytes"
+}

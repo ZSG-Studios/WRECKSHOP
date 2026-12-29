@@ -1,0 +1,13 @@
+{
+  "id": "cue-replacement",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/cue-replacement.ps1",
+  "mode": "cue",
+  "refuse": "Wrong original recipient",
+  "changes": [
+    {
+      "path": "Binding.Roles.B.Attempt",
+      "op": "set",
+      "value": 2
+    }
+  ]
+}

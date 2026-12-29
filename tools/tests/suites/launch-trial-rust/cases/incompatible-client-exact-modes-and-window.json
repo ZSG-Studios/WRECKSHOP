@@ -1,0 +1,6 @@
+{
+  "id": "incompatible-client-exact-modes-and-window",
+  "role": "incompatible-client",
+  "test": "runtime::launch::gameplay::tests::exact_modes_and_window",
+  "source": "game/runtime/launch/gameplay.rs"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "scenario-launcher-closure-does-not-match",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-launcher-closure-does-not-match.ps1",
+  "mode": "scenario",
+  "refuse": "original run/session closure",
+  "changes": [
+    {
+      "path": "Closure.Lifetime.CaptureRef",
+      "op": "set",
+      "value": "different-closure"
+    }
+  ]
+}

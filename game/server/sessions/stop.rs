@@ -231,184 +231,36 @@ mod tests {
 
     #[test]
     fn cold_host_stays_idle_without_live_installation() {
-        let mut host = headless();
-        let period = Duration::from_nanos(16_666_667);
-        let world = host.world_mut();
-        assert_eq!(world.resource::<Time<Fixed>>().timestep(), period);
-        assert_eq!(world.resource::<TickDuration>().0, period);
-        assert_eq!(
-            *world.resource::<State<SessionState>>().get(),
-            SessionState::Idle
-        );
-        assert_eq!(world.resource::<Tick>().committed(), 0);
-        assert!(!world.contains_resource::<Worker>());
-        assert_eq!(world.query::<&Session>().iter(world).count(), 0);
+        include!("cases/stop/cold_host_stays_idle_without_live_installation.rs")
     }
 
     #[test]
     fn headless_host_catches_up_without_losing_ticks_and_closes_once() {
-        let mut host = headless();
-        host.world_mut()
-            .resource_mut::<NextState<SessionState>>()
-            .set(SessionState::Open);
-        host.update();
-        let world = host.world_mut();
-        assert_eq!(world.query::<&Session>().iter(world).count(), 1);
-        host.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs(1)));
-        host.update();
-        let tick = host.world().resource::<Tick>();
-        assert_eq!((tick.committed(), tick.outstanding()), (8, 52));
-        host.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO));
-        for _ in 0..7 {
-            host.update();
-        }
-        let tick = host.world().resource::<Tick>();
-        assert_eq!((tick.committed(), tick.outstanding()), (60, 0));
-        host.world_mut()
-            .resource_mut::<NextState<SessionState>>()
-            .set(SessionState::Closed);
-        host.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs(1)));
-        host.update();
-        let world = host.world_mut();
-        assert_eq!(world.query::<&Session>().iter(world).count(), 0);
-        assert_eq!(world.resource::<Tick>().committed(), 60);
+        include!("cases/stop/headless_host_catches_up_without_losing_ticks_and_closes_once.rs")
     }
 
     #[test]
     fn authoritative_clock_admits_irregular_minute() {
-        let mut host = open_clock();
-        // Each independent group is exactly 100 ms and owes six ticks.
-        for group in 1..=600 {
-            for (milliseconds, nanos) in
-                [(7, 7_000_000), (11, 1_333_333), (29, 13_666_666), (53, 0)]
-            {
-                update_clock(&mut host, milliseconds);
-                assert_phase(&host, nanos);
-                assert_eq!(
-                    host.world().resource::<Time<Virtual>>().delta(),
-                    Duration::from_millis(milliseconds)
-                );
-            }
-            assert_clock(&host, group * 6, 0);
-        }
-        let trace = host.world().resource::<Trace>();
-        assert_eq!(trace.dropped(), 0);
-        assert!(trace.records().iter().map(|row| row.tick).eq(1..=3600));
+        include!("cases/stop/authoritative_clock_admits_irregular_minute.rs")
     }
 
     #[test]
     fn authoritative_clock_drains_stall_with_new_arrivals() {
-        let mut host = open_clock();
-        update_clock(&mut host, 1000);
-        assert_clock(&host, 8, 52);
-        assert_phase(&host, 0);
-        // These inputs add 100 ms, or six more due ticks, while servicing debt.
-        for (milliseconds, completed, debt, nanos) in [
-            (4, 16, 44, 4_000_000),
-            (11, 24, 36, 15_000_000),
-            (25, 32, 30, 6_666_666),
-            (7, 40, 22, 13_666_666),
-            (13, 48, 15, 10_000_000),
-            (20, 56, 8, 13_333_333),
-            (20, 64, 2, 0),
-            (0, 66, 0, 0),
-        ] {
-            update_clock(&mut host, milliseconds);
-            assert_clock(&host, completed, debt);
-            assert_phase(&host, nanos);
-        }
-        let trace = host.world().resource::<Trace>();
-        assert_eq!(trace.dropped(), 0);
-        assert!(trace.records().iter().map(|row| row.tick).eq(1..=66));
+        include!("cases/stop/authoritative_clock_drains_stall_with_new_arrivals.rs")
     }
 
     #[test]
     fn stock_clock_misses_sixtieth_tick_after_stall() {
-        let mut host = App::new();
-        host.add_plugins((
-            MinimalPlugins,
-            bevy::state::app::StatesPlugin,
-            ServerPlugins::default(),
-        ))
-        .init_resource::<FixedVisits>()
-        .add_systems(FixedLast, observe_fixed);
-        host.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO));
-        host.finish();
-        host.cleanup();
-        host.update();
-        update_clock(&mut host, 1000);
-        let world = host.world();
-        // Stock Bevy clamps virtual time to 250 ms. The stock Lightyear
-        // duration fits 14 whole steps into that interval.
-        assert_eq!(world.resource::<FixedVisits>().0, 14);
-        assert_eq!(world.resource::<LocalTimeline>().tick().0, 14);
+        include!("cases/stop/stock_clock_misses_sixtieth_tick_after_stall.rs")
     }
 
     #[test]
     fn solo_pause_preserves_fraction_and_shared_clock_refuses_pause() {
-        let mut solo = open_clock();
-        solo.init_resource::<SoloClock>();
-        update_clock(&mut solo, 10);
-        assert_phase(&solo, 10_000_000);
-        solo.world_mut()
-            .resource_mut::<SoloClock>()
-            .set_paused(true);
-        update_clock(&mut solo, 0);
-        update_clock(&mut solo, 600);
-        assert_clock(&solo, 0, 0);
-        assert_phase(&solo, 10_000_000);
-        solo.world_mut()
-            .resource_mut::<SoloClock>()
-            .set_paused(false);
-        update_clock(&mut solo, 400);
-        assert_clock(&solo, 0, 0);
-        assert_phase(&solo, 10_000_000);
-        update_clock(&mut solo, 6);
-        assert_clock(&solo, 0, 0);
-        assert_phase(&solo, 16_000_000);
-        update_clock(&mut solo, 1);
-        assert_clock(&solo, 1, 0);
-        assert_phase(&solo, 333_333);
-
-        // Enter pause just across a boundary. Keep the whole tick owed.
-        update_clock(&mut solo, 16);
-        assert_clock(&solo, 1, 0);
-        assert_phase(&solo, 16_333_333);
-        solo.world_mut()
-            .resource_mut::<SoloClock>()
-            .set_paused(true);
-        update_clock(&mut solo, 1);
-        assert_clock(&solo, 1, 1);
-        assert_phase(&solo, 666_666);
-        solo.world_mut()
-            .resource_mut::<SoloClock>()
-            .set_paused(false);
-        update_clock(&mut solo, 0);
-        assert_clock(&solo, 2, 0);
-        assert_phase(&solo, 666_666);
-
-        let mut shared = open_clock();
-        shared.world_mut().spawn(Server);
-        shared.init_resource::<SoloClock>();
-        shared
-            .world_mut()
-            .resource_mut::<SoloClock>()
-            .set_paused(true);
-        update_clock(&mut shared, 0);
-        update_clock(&mut shared, 1000);
-        assert_clock(&shared, 8, 52);
-        assert_phase(&shared, 0);
+        include!("cases/stop/solo_pause_preserves_fraction_and_shared_clock_refuses_pause.rs")
     }
 
     #[test]
     fn operator_stop_requires_closed_session_transport_and_clean_worker() {
-        use SessionState::{Closed, Open};
-        assert_eq!(complete(Some(true), Some(true), true, Closed), Ok(true));
-        assert_eq!(complete(Some(true), Some(true), true, Open), Ok(false));
-        assert_eq!(complete(Some(true), Some(true), false, Closed), Ok(false));
-        assert_eq!(complete(None, Some(true), true, Closed), Ok(false));
-        assert!(complete(Some(false), Some(true), true, Closed).is_err());
-        assert_eq!(complete(Some(true), None, true, Closed), Ok(false));
-        assert!(complete(Some(true), Some(false), true, Closed).is_err());
+        include!("cases/stop/operator_stop_requires_closed_session_transport_and_clean_worker.rs")
     }
 }

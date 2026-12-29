@@ -481,102 +481,16 @@ mod tests {
         assert!(error.contains(reason), "expected {reason:?}, got {error:?}");
     }
 
-    #[test]
-    fn accepts_the_whole_mono_abi() {
-        image(&Module::default().bytes(), FRAMEWORK).unwrap();
-    }
-
-    #[test]
-    fn refuses_a_missing_export() {
-        let mut module = Module::default();
-        module.exports.pop();
-        refused(&module.bytes(), "missing export wreck_managed_ticks");
-    }
-
-    #[test]
-    fn refuses_an_extra_export() {
-        let mut module = Module::default();
-        module.exports.push(("copy_passive", 0));
-        refused(&module.bytes(), "unexpected export copy_passive");
-    }
-
-    #[test]
-    fn refuses_a_wrong_export_signature() {
-        let mut module = Module::default();
-        module.exports[3].1 = 1;
-        refused(&module.bytes(), "wrong signature for export wreck_buffer");
-    }
-
-    #[test]
-    fn refuses_a_wrong_import() {
-        for (import, reason) in [
-            (("env", "environ_get", 3), "unexpected import module env"),
-            ((WASI, "sock_open", 3), "unexpected WASI import sock_open"),
-            (
-                (WASI, "environ_get", 1),
-                "wrong signature for import environ_get",
-            ),
-        ] {
-            let module = Module {
-                import,
-                ..Module::default()
-            };
-            refused(&module.bytes(), reason);
-        }
-    }
-
-    #[test]
-    fn refuses_wrong_memory_limits() {
-        // No maximum, a 512-page maximum and no initial page.
-        for memory in [vec![0, 2], vec![1, 2, 0x80, 0x04], vec![1, 0, 0x80, 0x08]] {
-            let reason = if memory[1] == 0 {
-                "missing initial memory"
-            } else {
-                "at most 1024 pages"
-            };
-            let module = Module {
-                memory,
-                ..Module::default()
-            };
-            refused(&module.bytes(), reason);
-        }
-    }
-
-    #[test]
-    fn refuses_a_start_function() {
-        let module = Module {
-            start: true,
-            ..Module::default()
-        };
-        refused(&module.bytes(), "unexpected implicit startup");
-    }
-
-    #[test]
-    fn refuses_a_missing_changed_or_reordered_framework() {
-        // One assembly left out, one byte changed and two swapped.
-        for segment in [&b"onethree"[..], b"onetwothreE", b"twoonethree"] {
-            let module = Module {
-                segment: segment.to_vec(),
-                ..Module::default()
-            };
-            refused(&module.bytes(), "framework segment");
-        }
-    }
-
-    #[test]
-    fn refuses_truncated_and_oversized_modules() {
-        let module = Module::default().bytes();
-        refused(&module[..module.len() - 1], "invalid module");
-        refused(&vec![0; IMAGE_LIMIT + 1], "exceeds");
-    }
-
-    #[test]
-    fn escapes_a_name_from_the_input() {
-        let mut module = Module::default();
-        module.exports.push(("a\n\u{1b}b", 0));
-        let error = image(&module.bytes(), FRAMEWORK).unwrap_err();
-        assert_eq!(error, r"unexpected export a\n\u{1b}b");
-    }
+    include!("tests/check/accepts_the_whole_mono_abi.rs");
+    include!("tests/check/refuses_a_missing_export.rs");
+    include!("tests/check/refuses_an_extra_export.rs");
+    include!("tests/check/refuses_a_wrong_export_signature.rs");
+    include!("tests/check/refuses_a_wrong_import.rs");
+    include!("tests/check/refuses_wrong_memory_limits.rs");
+    include!("tests/check/refuses_a_start_function.rs");
+    include!("tests/check/refuses_a_missing_changed_or_reordered_framework.rs");
+    include!("tests/check/refuses_truncated_and_oversized_modules.rs");
+    include!("tests/check/escapes_a_name_from_the_input.rs");
 
     /// `a.dll` holding `MZ1` and `b.dll` holding `MZ22`.
     const BUNDLE: &[u8] = &[
@@ -594,49 +508,9 @@ mod tests {
         assert!(error.contains(reason), "expected {reason:?}, got {error:?}");
     }
 
-    #[test]
-    fn accepts_the_matching_bundle() {
-        bundle(BUNDLE, &sources()).unwrap();
-    }
-
-    #[test]
-    fn refuses_a_missing_changed_or_reordered_assembly() {
-        let mut missing = sources();
-        missing.pop();
-        refused_bundle(BUNDLE, &missing, "lists 2 assemblies, expected 1");
-        let mut changed = sources();
-        changed[1].1[3] = b'3';
-        refused_bundle(BUNDLE, &changed, "assembly b.dll changed");
-        let mut reordered = sources();
-        reordered.reverse();
-        refused_bundle(BUNDLE, &reordered, "expected assembly b.dll, found a.dll");
-    }
-
-    #[test]
-    fn refuses_a_truncated_bundle() {
-        // Cut in the header, then in the last image with a matching size field.
-        refused_bundle(&BUNDLE[..10], &sources(), "truncated");
-        let mut cut = BUNDLE[..52].to_vec();
-        cut[12] = 52;
-        refused_bundle(&cut, &sources(), "truncated");
-        refused_bundle(&BUNDLE[..52], &sources(), "size field is wrong");
-    }
-
-    #[test]
-    fn refuses_a_wrong_tag_version_and_padding() {
-        for (at, reason) in [
-            (0, "wrong tag"),
-            (4, "unknown bundle version"),
-            (29, "nonzero padding"),
-        ] {
-            let mut bytes = BUNDLE.to_vec();
-            bytes[at] = 9;
-            refused_bundle(&bytes, &sources(), reason);
-        }
-    }
-
-    #[test]
-    fn refuses_an_oversized_bundle() {
-        refused_bundle(&vec![0; BUNDLE_LIMIT + 1], &sources(), "exceeds");
-    }
+    include!("tests/check/accepts_the_matching_bundle.rs");
+    include!("tests/check/refuses_a_missing_changed_or_reordered_assembly.rs");
+    include!("tests/check/refuses_a_truncated_bundle.rs");
+    include!("tests/check/refuses_a_wrong_tag_version_and_padding.rs");
+    include!("tests/check/refuses_an_oversized_bundle.rs");
 }

@@ -1,0 +1,10 @@
+{
+  "id": "zero-accepts-bound-original-baselines",
+  "source": "tools/tests/suites/gameplay-trial-baselines/cases/zero-accepts-bound-original-baselines.ps1",
+  "family": "baselines",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "accepts-bound-original-baselines",
+  "expected": "pass",
+  "edits": []
+}

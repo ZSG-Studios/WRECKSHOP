@@ -1,0 +1,12 @@
+{
+  "id": "scenario-participant-array",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-participant-array.ps1",
+  "mode": "scenario",
+  "refuse": "original B:1 capture association",
+  "changes": [
+    {
+      "path": "Closure.Lifetime.Children.B:1.Participant",
+      "op": "wrap"
+    }
+  ]
+}

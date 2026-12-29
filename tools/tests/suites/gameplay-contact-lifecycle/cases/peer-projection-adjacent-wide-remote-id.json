@@ -1,0 +1,14 @@
+{
+  "id": "peer-projection-adjacent-wide-remote-id",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/peer-projection-adjacent-wide-remote-id.ps1",
+  "phase": "early",
+  "mode": "peer",
+  "refuse": "Host slot remoteId",
+  "changes": [
+    {
+      "path": "Rows.1.remoteId",
+      "op": "set",
+      "value": "u64:9007199254740992"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "id": "cargo-config-edited",
+  "family": "cargo",
+  "action": "edited",
+  "expected": [
+    "main/.cargo/config.toml"
+  ]
+}

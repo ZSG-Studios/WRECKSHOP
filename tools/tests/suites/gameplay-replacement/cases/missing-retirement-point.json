@@ -1,0 +1,11 @@
+{
+  "id": "missing-retirement-point",
+  "source": "tools/tests/suites/gameplay-replacement/cases/missing-retirement-point.ps1",
+  "change": [
+    "omit-point",
+    2
+  ],
+  "expect": "presentation",
+  "events": "unchecked",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/replacement.rs"
+}

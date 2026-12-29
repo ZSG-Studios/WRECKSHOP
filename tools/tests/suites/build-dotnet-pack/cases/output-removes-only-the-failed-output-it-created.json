@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "id": "output-removes-only-the-failed-output-it-created",
+  "native": "output::tests::removes_only_the_failed_output_it_created",
+  "source": "tools/addons/dotnet/pack/src/tests/output/removes_only_the_failed_output_it_created.rs"
+}

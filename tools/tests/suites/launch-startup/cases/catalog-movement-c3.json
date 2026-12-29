@@ -1,0 +1,6 @@
+{
+  "id": "catalog-movement-c3",
+  "kind": "catalog",
+  "item": "movement-c3",
+  "line": "addon movement-c3 0.1.0 | client and server: addons/c3/movement/shared/src"
+}

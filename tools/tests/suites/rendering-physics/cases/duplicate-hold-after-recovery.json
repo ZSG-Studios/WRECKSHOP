@@ -1,0 +1,10 @@
+{
+  "id": "duplicate-hold-after-recovery",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "duplicate-hold-after-recovery",
+  "label": "PASS duplicate native hold after first zero debt",
+  "refusal": "exactly one EN67 hold",
+  "fixture": "closed",
+  "intervalNs": 16666667,
+  "tick": 59
+}

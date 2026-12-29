@@ -1,0 +1,12 @@
+{
+  "id": "impaired-changed-kind",
+  "source": "tools/tests/suites/gameplay-trial-retained/cases/impaired-changed-kind.ps1",
+  "family": "retained",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "changed-kind",
+  "expected": "Selected finish differs in Kind",
+  "finalTick": 2057,
+  "field": "Kind",
+  "change": "other"
+}

@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "linker-other-stack",
+  "family": "source",
+  "file": ".cargo/config.toml",
+  "replace": "--stack=1048576",
+  "expected": [
+    "--stack=8388608"
+  ]
+}

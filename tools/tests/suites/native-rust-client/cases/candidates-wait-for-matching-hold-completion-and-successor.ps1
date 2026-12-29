@@ -1,0 +1,1 @@
+Select-NativeRustTest 'client::rendering::frame_control::tests::candidates_wait_for_matching_hold_completion_and_successor' 'game/client/rendering/cases/frame_control/candidates_wait_for_matching_hold_completion_and_successor.rs' 'wreckshop'

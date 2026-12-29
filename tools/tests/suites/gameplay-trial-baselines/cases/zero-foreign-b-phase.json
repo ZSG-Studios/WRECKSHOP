@@ -1,0 +1,15 @@
+{
+  "id": "zero-foreign-b-phase",
+  "source": "tools/tests/suites/gameplay-trial-baselines/cases/zero-foreign-b-phase.ps1",
+  "family": "baselines",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "foreign-b-phase",
+  "expected": "B phase signal",
+  "edits": [
+    {
+      "field": "B.phase.signal",
+      "to": "b-first-join"
+    }
+  ]
+}

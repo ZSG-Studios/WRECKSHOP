@@ -1,0 +1,13 @@
+{
+  "id": "slot-projection-unlinked-a-capture",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/slot-projection-unlinked-a-capture.ps1",
+  "phase": "early",
+  "mode": "slot",
+  "refuse": "match original A:1",
+  "changes": [
+    {
+      "path": "Registration.A.Peer",
+      "op": "erase"
+    }
+  ]
+}

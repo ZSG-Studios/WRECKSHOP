@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "compile-changed-linker",
+  "family": "tools",
+  "action": "linker",
+  "commands": [
+    [
+      "build"
+    ],
+    [
+      "guest"
+    ]
+  ],
+  "expected": [
+    "changed lib/rustlib/target/bin/rust-lld.exe",
+    "extra lib/rustlib/target/bin/foreign.dll"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "zero-original-baselines",
+  "kind": "baseline",
+  "mode": "GameplayZero",
+  "expect": {
+    "A": {
+      "process": 9,
+      "line": 2
+    },
+    "B": {
+      "process": 10,
+      "tick": 105
+    }
+  }
+}

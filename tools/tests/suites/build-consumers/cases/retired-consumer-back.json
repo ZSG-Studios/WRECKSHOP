@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "id": "retired-consumer-back",
+  "changes": [
+    [
+      "put",
+      "addons/javascript/movement/addon.toml",
+      ""
+    ],
+    [
+      "put",
+      "addons/typescript/movement/shared/src/addon.ts",
+      ""
+    ],
+    [
+      "put",
+      "sdk/runtimes/quickjs/adapter.c",
+      ""
+    ]
+  ],
+  "expect": [
+    "retired-file:addons/javascript/movement/addon.toml",
+    "retired-file:addons/typescript/movement/shared/src/addon.ts",
+    "retired-file:sdk/runtimes/quickjs/adapter.c"
+  ],
+  "contains": true
+}

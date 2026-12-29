@@ -1,0 +1,14 @@
+{
+  "id": "missing-worker",
+  "source": "tools/tests/suites/gameplay-observations/cases/missing-worker.ps1",
+  "domain": "observations",
+  "fixture": "observations.json",
+  "mutation": {
+    "action": "remove",
+    "path": [
+      "workers",
+      2
+    ]
+  },
+  "refusal": "Missing declared worker trace"
+}

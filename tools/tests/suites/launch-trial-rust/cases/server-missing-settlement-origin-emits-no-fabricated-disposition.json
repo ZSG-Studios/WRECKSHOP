@@ -1,0 +1,6 @@
+{
+  "id": "server-missing-settlement-origin-emits-no-fabricated-disposition",
+  "role": "server",
+  "test": "server::live::trial_application::tests::missing_settlement_origin_emits_no_fabricated_disposition",
+  "source": "game/server/live/cases/trial_application/missing_settlement_origin_emits_no_fabricated_disposition.rs"
+}

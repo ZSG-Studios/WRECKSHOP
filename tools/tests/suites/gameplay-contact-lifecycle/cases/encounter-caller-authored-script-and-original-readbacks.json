@@ -1,0 +1,9 @@
+{
+  "id": "encounter-caller-authored-script-and-original-readbacks",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/encounter-caller-authored-script-and-original-readbacks.ps1",
+  "mode": "caller",
+  "expect": {
+    "lines": 12,
+    "passive": "B:1"
+  }
+}

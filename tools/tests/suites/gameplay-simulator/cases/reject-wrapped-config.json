@@ -1,0 +1,13 @@
+{
+  "id": "reject-wrapped-config",
+  "source": "tools/tests/suites/gameplay-simulator/cases/reject-wrapped-config.ps1",
+  "domain": "simulator",
+  "operation": "reader",
+  "command": "self-test",
+  "profile": "seeded",
+  "oracle": "qa4.json",
+  "exitCode": 0,
+  "mutation": "wrap-config",
+  "refusal": "seeded config must be one object.",
+  "native_source": "tools/tests/multiplayer/simulator/main.rs"
+}

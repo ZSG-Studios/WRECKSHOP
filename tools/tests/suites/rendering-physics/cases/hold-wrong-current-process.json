@@ -1,0 +1,12 @@
+{
+  "id": "hold-wrong-current-process",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "hold-wrong-current-process",
+  "label": "PASS wrong current process",
+  "refusal": "Capture identity mismatch",
+  "fixture": "occurrence",
+  "intervalNs": 16666667,
+  "tick": 59,
+  "confirmationInside": true,
+  "extractionInside": true
+}

@@ -1,0 +1,13 @@
+{
+  "id": "scenario-duplicate-pid",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-duplicate-pid.ps1",
+  "mode": "scenario",
+  "refuse": "Original presenter child differs: B:1",
+  "changes": [
+    {
+      "path": "Closure.Lifetime.Children.B:1.NativePid",
+      "op": "set",
+      "value": "u32:11"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "id": "server-absent-then-one-selection-is-nonblocking-and-single-use",
+  "role": "server",
+  "test": "runtime::launch::gameplay_entry::fixture::tests::absent_then_one_selection_is_nonblocking_and_single_use",
+  "source": "game/runtime/launch/gameplay_fixture.rs"
+}

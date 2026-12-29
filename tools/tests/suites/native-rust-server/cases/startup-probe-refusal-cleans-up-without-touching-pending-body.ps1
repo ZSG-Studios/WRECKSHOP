@@ -1,0 +1,1 @@
+Select-NativeRustTest 'server::simulation::solve_probe::tests::startup_probe_refusal_cleans_up_without_touching_pending_body' 'game/server/simulation/cases/solve_probe/startup_probe_refusal_cleans_up_without_touching_pending_body.rs' 'WindowsServerFirstFenceSolveProbeUnitTests'

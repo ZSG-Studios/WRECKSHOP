@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "program-missing-steam",
+  "family": "image",
+  "extra": [
+    "steam_api64.dll"
+  ],
+  "expected": [
+    "a.exe:lacks-steam_api64.dll"
+  ]
+}

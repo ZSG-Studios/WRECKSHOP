@@ -1,0 +1,10 @@
+{
+  "id": "impaired-worker-duplicate-footer",
+  "source": "tools/tests/suites/gameplay-trial-sources/cases/impaired-worker-duplicate-footer.ps1",
+  "family": "sources",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "worker-duplicate-footer",
+  "expected": "Unexpected row before final worker footer",
+  "completions": 5
+}

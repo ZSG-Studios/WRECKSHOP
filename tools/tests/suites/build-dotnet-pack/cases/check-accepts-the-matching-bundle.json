@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "id": "check-accepts-the-matching-bundle",
+  "native": "check::tests::accepts_the_matching_bundle",
+  "source": "tools/addons/dotnet/pack/src/tests/check/accepts_the_matching_bundle.rs"
+}

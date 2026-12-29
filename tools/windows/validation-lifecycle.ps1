@@ -156,6 +156,10 @@ function Complete-SlotLifecycle([string]$OwnerRoot,[string]$Slot,[string]$PlanSh
         $bytes = [IO.File]::ReadAllBytes($planFile)
         if ([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)) -cne $PlanSha) { throw 'Plan digest differs' }
         $plan = [Text.UTF8Encoding]::new($false,$true).GetString($bytes) | ConvertFrom-Json
+        if ($plan.PSObject.Properties['scopeSha'] -or $plan.PSObject.Properties['terminalSha'] -or
+            $plan.PSObject.Properties['ownerRootSha256']) {
+            throw 'Native teardown plans require completion through the native validation lifecycle'
+        }
         if ($plan.slot -cne $Slot -or $plan.job -cne $ticket.job -or $plan.phase -cne $registration.phase -or
             $plan.outcome -cnotin @('passed','failed','interrupted') -or $plan.diagnostics -cnotmatch '\A[a-z0-9-]{1,40}\.json\z') {
             throw 'Require exact last-consumer and retained-diagnostics plan'
@@ -258,6 +262,10 @@ function Get-ApprovedSlotScope([string]$Ledger,$Ticket) {
     $bytes=[IO.File]::ReadAllBytes($file)
     if ([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)) -cne $Ticket.scopeSha) { throw 'Unapproved cleanup scope' }
     $scope=[Text.UTF8Encoding]::new($false,$true).GetString($bytes) | ConvertFrom-Json
+    if ($scope.PSObject.Properties['requirePlanApproval'] -or $scope.PSObject.Properties['slotTools'] -or
+        $scope.PSObject.Properties['privateHelper']) {
+        throw 'This reviewed scope requires the native validation lifecycle'
+    }
     if ($scope.job -cne $Ticket.job -or $scope.slot -cne $Ticket.slot -or $scope.phase -cne $Ticket.phase -or
         $scope.mode -cnotin @('preview','apply')) { throw 'Wrong scope owner, phase or mode' }
     $paths=@($scope.roots)+@($scope.retain | Where-Object { $_ })
@@ -279,16 +287,27 @@ function Invoke-SlotFinish([string]$OwnerRoot,[string]$Slot) {
         $terminal=Read-SlotRecord (Join-Path $ledger "$Slot-terminal.json")
         $base=Join-Path $OwnerRoot ".data/tmp/validation-$Slot"
         $planFile=Join-Path $ledger "$Slot.plan.json"
-        if (!(Test-Path -LiteralPath $planFile)) {
+        if (Test-Path -LiteralPath (Join-Path $ledger "$Slot.pending.json")) {
+            throw 'Interrupted teardown requires the independently released plan digest'
+        }
+        $fresh = !(Test-Path -LiteralPath $planFile)
+        if ($fresh) {
             $rows=@(foreach ($file in Get-SlotInventory $base $scope | Where-Object kind -CEQ owned-file) {
                 @{path=$file.relative;bytes=$file.bytes;sha256=(Get-FileHash -LiteralPath $file.fullName).Hash}
             })
-            Write-SlotRecord $planFile @{slot=$Slot;job=$ticket.job;phase=$ticket.phase;outcome=$terminal.outcome;diagnostics="$Slot-terminal.json";files=$rows}
+            $proposed = @{slot=$Slot;job=$ticket.job;phase=$ticket.phase;outcome=$terminal.outcome;diagnostics="$Slot-terminal.json";files=$rows}
+            $expected = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData(
+                [Text.Encoding]::UTF8.GetBytes(($proposed | ConvertTo-Json -Depth 5))))
+            Write-SlotRecord $planFile $proposed
         }
+        Assert-SlotOrdinary $planFile -File
         $digest=(Get-FileHash -LiteralPath $planFile).Hash
         if ($scope.mode -eq 'preview') {
             Write-Host "Teardown held in preview: $Slot plan $digest"
             return
+        }
+        if (!$fresh -or $digest -cne $expected) {
+            throw 'Existing or changed plan requires an independently released digest'
         }
     } finally { $lock.Dispose() }
     Complete-SlotLifecycle $OwnerRoot $Slot $digest
@@ -312,10 +331,12 @@ function Invoke-SlotConsumer([string]$OwnerRoot,[string]$Slot,[string]$Job,[scri
             $global:LASTEXITCODE=0
             try {
                 & $Command *>&1 | ForEach-Object { $logWriter.WriteLine("$_"); Write-Host "$_" }
-                $exitCode=$LASTEXITCODE
+                # Match the scope reset above. A caller can have a stale local LASTEXITCODE.
+                $exitCode=$global:LASTEXITCODE
+                if ($exitCode -isnot [int]) { throw 'Validation consumer returned no native status.' }
             } catch {
                 $failure=$_
-                $exitCode=if ($LASTEXITCODE) { $LASTEXITCODE } else { 1 }
+                $exitCode=if ($global:LASTEXITCODE -is [int] -and $global:LASTEXITCODE) { $global:LASTEXITCODE } else { 1 }
                 $logWriter.WriteLine("$_")
             }
         } finally { $logWriter.Dispose() }
@@ -351,6 +372,9 @@ function Repair-SlotLifecycle([string]$OwnerRoot,[string]$Slot,[string]$ScopeSha
                 if (Get-ChildItem -LiteralPath $base -Force) { throw 'Unregistered slot has contents; preserve it' }
             }
             if ($scope.mode -cne 'apply') { throw 'Registration recovery held in preview' }
+            foreach ($suffix in @('.pending.json','.plan.json','-terminal.json','.running.json')) {
+                if (Test-Path -LiteralPath (Join-Path $ledger "$Slot$suffix")) { throw 'Unregistered teardown remains unresolved' }
+            }
             Write-SlotRecord (Join-Path $ledger "$Slot.finished.json") @{slot=$Slot;job=$ticket.job;status='finished';outcome='unregistered';logicalBytesThisAttempt=0}
             return
         }

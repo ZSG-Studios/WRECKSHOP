@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "planted-git",
+  "family": "cargo",
+  "paths": [
+    "zig",
+    "node"
+  ],
+  "command": "git",
+  "expected": "original"
+}

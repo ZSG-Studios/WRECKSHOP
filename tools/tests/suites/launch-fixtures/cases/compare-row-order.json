@@ -1,0 +1,32 @@
+{
+  "id": "compare-row-order",
+  "siblings": [
+    {
+      "name": "gameplay-compare",
+      "rows": [
+        {"id":"accept-25-authority-and-44-recipient-samples","value":"positive"},
+        {"id":"missing-b-entry-recipient","value":"missing"},
+        {"id":"duplicate-a-baseline-recipient","value":"duplicate"},
+        {"id":"wrong-recipient-tick","value":"wrong-tick"},
+        {"id":"cross-session-recipient","value":"cross-session"},
+        {"id":"wrong-body","value":"wrong-body"},
+        {"id":"wrong-epoch","value":"wrong-epoch"},
+        {"id":"reused-clean-process","value":"reused-clean-process"},
+        {"id":"aliased-clean-process","value":"aliased-clean-process"},
+        {"id":"reused-process","value":"reused-process"},
+        {"id":"hidden-position-leak","value":"hidden-position-leak"},
+        {"id":"hidden-contact-cue","value":"hidden-contact-cue"},
+        {"id":"wrong-owner","value":"wrong-owner"},
+        {"id":"partial-effect","value":"partial-effect"},
+        {"id":"wrong-recovery-step","supplemental":true},
+        {"id":"stale-movement-revision","supplemental":true},
+        {"id":"rejoin-cue","value":"rejoin-cue"},
+        {"id":"repeat-contact","value":"repeat-contact"},
+        {"id":"string-body-revision","value":"bad-number"},
+        {"id":"dropped-trace-records","value":"loss"},
+        {"id":"missing-loss-accounting","value":"missing-loss-accounting"},
+        {"id":"wrong-platform","value":"wrong-platform"}
+      ]
+    }
+  ]
+}

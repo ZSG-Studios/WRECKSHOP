@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "record-changed-byte",
+  "family": "tools",
+  "action": "overwrite",
+  "file": "lib/libc/advapi32.def",
+  "expected": [
+    "changed lib/libc/advapi32.def"
+  ]
+}

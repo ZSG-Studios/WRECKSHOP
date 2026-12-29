@@ -1,0 +1,12 @@
+{
+  "id": "scenario-distinct-pids-and-wide-captures",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-distinct-pids-and-wide-captures.ps1",
+  "mode": "scenario",
+  "expect": {
+    "captures": [
+      5000000001,
+      5000000002,
+      5000000003
+    ]
+  }
+}

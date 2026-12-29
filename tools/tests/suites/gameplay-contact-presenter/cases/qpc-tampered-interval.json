@@ -1,0 +1,13 @@
+{
+  "id": "qpc-tampered-interval",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/qpc-tampered-interval.ps1",
+  "mode": "qpc",
+  "refuse": "Unavailable exact retained QPC bounds.",
+  "changes": [
+    {
+      "path": "Evidence.QpcOrder.B.Baseline.Upper",
+      "op": "set",
+      "value": 100
+    }
+  ]
+}

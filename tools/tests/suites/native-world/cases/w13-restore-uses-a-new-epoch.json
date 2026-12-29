@@ -1,0 +1,7 @@
+{
+  "id": "w13-restore-uses-a-new-epoch",
+  "code": "0A-W13",
+  "profile": "world-integration",
+  "filter": "w13_restore_uses_a_new_epoch",
+  "source": "game/shared/world/tests/cases/world/w13_restore_uses_a_new_epoch.rs"
+}

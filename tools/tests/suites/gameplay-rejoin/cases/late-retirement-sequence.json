@@ -1,0 +1,12 @@
+{
+  "id": "late-retirement-sequence",
+  "source": "tools/tests/suites/gameplay-rejoin/cases/late-retirement-sequence.ps1",
+  "mode": "evidence",
+  "change": [
+    "retirement",
+    34
+  ],
+  "proof": "concurrent-same-player",
+  "expect": "Missing replacement retirement before timeout",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/rejoin.rs"
+}

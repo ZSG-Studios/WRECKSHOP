@@ -1,0 +1,13 @@
+{
+  "id": "original-missing-host-stop",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/original-missing-host-stop.ps1",
+  "mode": "numeric",
+  "refuse": "Contact authority terminal Host row differs",
+  "changes": [
+    {
+      "path": "Journal.Rows.57.kind",
+      "op": "set",
+      "value": "missing"
+    }
+  ]
+}

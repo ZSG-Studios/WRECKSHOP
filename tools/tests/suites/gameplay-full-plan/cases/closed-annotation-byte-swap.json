@@ -1,0 +1,9 @@
+{
+  "id": "closed-annotation-byte-swap",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/closed-annotation-byte-swap.ps1",
+  "phase": "bridge",
+  "change": [
+    "swap-wake"
+  ],
+  "expect": "Materialized Full plan bytes differ"
+}

@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "name": "launch-terminal",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "startup-stop-preserves-failure",
+      "file": "cases/startup-stop-preserves-failure.json"
+    },
+    {
+      "id": "stream-disposal-continues",
+      "file": "cases/stream-disposal-continues.json"
+    },
+    {
+      "id": "image-disposal-withholds-release",
+      "file": "cases/image-disposal-withholds-release.json"
+    },
+    {
+      "id": "finalizer-throw-withholds-release",
+      "file": "cases/finalizer-throw-withholds-release.json"
+    },
+    {
+      "id": "clean-teardown",
+      "file": "cases/clean-teardown.json"
+    },
+    {
+      "id": "manifest-failure-preserves-primary",
+      "file": "cases/manifest-failure-preserves-primary.json"
+    },
+    {
+      "id": "receipt-failure-preserves-primary",
+      "file": "cases/receipt-failure-preserves-primary.json"
+    },
+    {
+      "id": "receipt-downgrade",
+      "file": "cases/receipt-downgrade.json"
+    },
+    {
+      "id": "clean-publication",
+      "file": "cases/clean-publication.json"
+    }
+  ]
+}

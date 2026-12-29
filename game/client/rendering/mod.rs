@@ -14,6 +14,8 @@ mod frame_probe;
 mod frame_writer;
 mod hud;
 mod lane;
+#[cfg(all(windows, debug_assertions))]
+mod late_frames;
 mod observation;
 mod screenshot;
 
@@ -33,6 +35,10 @@ pub(super) fn frame_control_presentation(app: &mut App) {
         && std::env::var("WRECKSHOP_FRAME_CONTROL").is_ok_and(|value| value == "1")
         && std::env::var_os("WRECKSHOP_FRAME_DIR").is_some()
         && std::env::var_os("WRECKSHOP_CLIENT_CAPTURE").is_some();
+    #[cfg(all(windows, debug_assertions))]
+    if armed {
+        app.insert_resource(late_frames::Armed);
+    }
     configure_presentation(app, armed);
 }
 

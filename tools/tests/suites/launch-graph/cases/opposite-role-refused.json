@@ -1,0 +1,5 @@
+{
+    "id": "opposite-role-refused",
+    "features": "client,server",
+    "refuse": "wreckshop enables the opposite role client"
+}

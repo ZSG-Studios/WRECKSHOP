@@ -1,0 +1,7 @@
+{
+  "id": "direct-guests-cannot-import-host-functions",
+  "filter": "check::tests::direct_guests_cannot_import_host_functions",
+  "source": "game/runtime/addon-worker/src/check.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

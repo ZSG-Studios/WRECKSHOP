@@ -1,0 +1,11 @@
+{
+  "id": "native-settings-for-another-b-peer",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/native-settings-for-another-b-peer.ps1",
+  "phase": "settings",
+  "change": [
+    "set",
+    "journal.Rows.1.bPeer",
+    13
+  ],
+  "expect": "independently reviewed verdict"
+}

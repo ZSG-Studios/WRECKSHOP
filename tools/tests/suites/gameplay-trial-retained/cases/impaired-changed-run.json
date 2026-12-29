@@ -1,0 +1,12 @@
+{
+  "id": "impaired-changed-run",
+  "source": "tools/tests/suites/gameplay-trial-retained/cases/impaired-changed-run.ps1",
+  "family": "retained",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "changed-run",
+  "expected": "Selected finish differs in Run",
+  "finalTick": 2057,
+  "field": "Run",
+  "change": "increment"
+}

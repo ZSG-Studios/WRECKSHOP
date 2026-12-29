@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "id": "retired-language-target",
+  "reject": [
+    "javascript",
+    "TypeScript"
+  ],
+  "lists": [
+    "Languages",
+    "Targets"
+  ]
+}

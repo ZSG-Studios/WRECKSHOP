@@ -1,0 +1,5 @@
+{
+  "id": "only-explicit-player-loses-position",
+  "filter": "server::authority::presentation::tests::only_explicit_player_loses_position",
+  "source": "game/server/authority/cases/presentation/only_explicit_player_loses_position.rs"
+}

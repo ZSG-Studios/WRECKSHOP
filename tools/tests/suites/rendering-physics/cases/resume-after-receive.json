@@ -1,0 +1,10 @@
+{
+  "id": "resume-after-receive",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "resume-after-receive",
+  "label": "PASS resume after receive completed",
+  "refusal": "hold resumes after receive completed",
+  "fixture": "window",
+  "intervalNs": 1000000000,
+  "tick": 67
+}

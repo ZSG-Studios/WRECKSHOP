@@ -1,0 +1,13 @@
+{
+  "id": "scenario-capture-wrong-width",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-capture-wrong-width.ps1",
+  "mode": "scenario",
+  "refuse": "original Host capture association",
+  "changes": [
+    {
+      "path": "Closure.Lifetime.Children.Host.Process",
+      "op": "set",
+      "value": "u32:9"
+    }
+  ]
+}

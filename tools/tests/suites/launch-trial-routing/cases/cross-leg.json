@@ -1,0 +1,10 @@
+{
+  "id": "cross-leg",
+  "mode": "GameplayZero",
+  "run": "2026-12-29_00-00-00-gameplay-zero",
+  "selection": {
+    "mode": "GameplayImpaired",
+    "run": "2026-12-29_00-00-00_02-gameplay-impaired"
+  },
+  "refuse": "Gameplay trial stage identity differs from its selected mode."
+}

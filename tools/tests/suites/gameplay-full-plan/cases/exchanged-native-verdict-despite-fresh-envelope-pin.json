@@ -1,0 +1,11 @@
+{
+  "id": "exchanged-native-verdict-despite-fresh-envelope-pin",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/exchanged-native-verdict-despite-fresh-envelope-pin.ps1",
+  "phase": "bridge",
+  "change": [
+    "set",
+    "envelope.Application.AuthorityHeader.process",
+    101
+  ],
+  "expect": "original Host capture"
+}

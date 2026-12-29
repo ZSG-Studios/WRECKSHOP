@@ -1,0 +1,23 @@
+{
+    "schema": 1,
+    "name": "layout",
+    "coordinator": "run.lua",
+    "cases": [
+        {"id": "required-files", "file": "cases/required-files.lua"},
+        {"id": "registered-sources", "file": "cases/registered-sources.lua"},
+        {"id": "retired-tool-paths", "file": "cases/retired-tool-paths.lua"},
+        {"id": "checkout-inventory", "file": "cases/checkout-inventory.lua"},
+        {"id": "platform-entry-points", "file": "cases/platform-entry-points.lua"},
+        {"id": "role-features", "file": "cases/role-features.lua"},
+        {"id": "rust-test-inventory", "file": "cases/rust-test-inventory.lua"},
+        {"id": "xmake-menus", "file": "cases/xmake-menus.lua"},
+        {"id": "live-route-inputs", "file": "cases/live-route-inputs.lua"},
+        {"id": "live-dispatch-targets", "file": "cases/live-dispatch-targets.lua"},
+        {"id": "pin-routes", "file": "cases/pin-routes.lua"},
+        {"id": "session-modes", "file": "cases/session-modes.lua"},
+        {"id": "incompatible-protocol", "file": "cases/incompatible-protocol.lua"},
+        {"id": "addon-toolchain", "file": "cases/addon-toolchain.lua"},
+        {"id": "language-catalog", "file": "cases/language-catalog.lua"},
+        {"id": "fixture-sdk-links", "file": "cases/fixture-sdk-links.lua"}
+    ]
+}

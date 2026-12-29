@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "id": "result-current",
+  "check": "exports-built",
+  "changed": "game/main.rs",
+  "harness": "evidence.exe",
+  "wrong": "startup-catalog"
+}

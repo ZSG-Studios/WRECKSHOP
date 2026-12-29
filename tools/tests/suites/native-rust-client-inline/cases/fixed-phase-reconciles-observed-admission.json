@@ -1,0 +1,7 @@
+{
+  "id": "fixed-phase-reconciles-observed-admission",
+  "filter": "client::rendering::frame_probe::tests::fixed_phase_reconciles_observed_admission",
+  "source": "game/client/rendering/frame_probe.rs",
+  "source_hold": "reserved-writer",
+  "windows_only": false
+}

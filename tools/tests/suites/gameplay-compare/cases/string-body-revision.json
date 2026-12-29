@@ -1,0 +1,14 @@
+{
+  "id": "string-body-revision",
+  "source": "tools/tests/suites/gameplay-compare/cases/string-body-revision.ps1",
+  "change": [
+    "set",
+    "b-entry",
+    "B",
+    "revision",
+    "9"
+  ],
+  "expect": "b-entry/B:1 invalid revision",
+  "authority": 25,
+  "recipients": 44
+}

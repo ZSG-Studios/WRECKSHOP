@@ -1,0 +1,11 @@
+{
+  "id": "refused-native-settings",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/refused-native-settings.ps1",
+  "phase": "settings",
+  "change": [
+    "set",
+    "journal.Rows.1.result",
+    "refused"
+  ],
+  "expect": "positive integer|refused or malformed"
+}

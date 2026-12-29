@@ -1,0 +1,11 @@
+{
+  "id": "native-refusal-at-closure",
+  "source": "tools/tests/suites/gameplay-full-plan/cases/native-refusal-at-closure.ps1",
+  "phase": "closure",
+  "change": [
+    "set",
+    "envelope.Application.Event.status",
+    "refused"
+  ],
+  "expect": "not accepted"
+}

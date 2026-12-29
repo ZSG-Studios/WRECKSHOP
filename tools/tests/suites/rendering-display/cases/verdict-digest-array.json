@@ -1,0 +1,9 @@
+{
+  "id": "verdict-digest-array",
+  "source": "tools/pipeline/domains/rendering/native/src/display.rs",
+  "selector": "verdict-digest-array",
+  "label": "PASS: array verdict request digest",
+  "pointer": "/event/requestSha256",
+  "wrapOriginal": true,
+  "refusal": "original request bytes"
+}

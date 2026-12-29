@@ -1,0 +1,10 @@
+{
+  "id": "zero-matching-retained-finish",
+  "source": "tools/tests/suites/gameplay-trial-retained/cases/zero-matching-retained-finish.ps1",
+  "family": "retained",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "matching-retained-finish",
+  "expected": "pass",
+  "finalTick": 1057
+}

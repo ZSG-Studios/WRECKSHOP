@@ -1,0 +1,1 @@
+Select-NativeRustTest 'shared::trial::gameplay_fixture::cases::both_local_legs_account_genuine_supplied_phase_facts' 'game/shared/trial/cases/gameplay_fixture_cases/both_local_legs_account_genuine_supplied_phase_facts.rs' 'supplemental'

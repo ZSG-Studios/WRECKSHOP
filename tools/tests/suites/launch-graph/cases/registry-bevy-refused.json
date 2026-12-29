@@ -1,0 +1,5 @@
+{
+    "id": "registry-bevy-refused",
+    "row": "1bevy v0.1.0|bevy_log,bevy_state,multi_threaded,std",
+    "refuse": "bevy must resolve from engine/bevy"
+}

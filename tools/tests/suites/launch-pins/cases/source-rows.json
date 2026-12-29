@@ -1,0 +1,19 @@
+{
+    "id": "source-rows",
+    "status": [
+        "?? game/b.rs",
+        " M game/a.rs"
+    ],
+    "rows": [
+        {
+            "path": "game/a.rs",
+            "state": " M",
+            "sha256": "CA978112CA1BBDCAFAC231B39A23DC4DA786EFF8147C4E72B9807785AFEE48BB"
+        },
+        {
+            "path": "game/b.rs",
+            "state": "??",
+            "sha256": "3E23E8160039594A33894F6564E1B1348BBD7A0088D42C4ACB73EEAED59C009D"
+        }
+    ]
+}

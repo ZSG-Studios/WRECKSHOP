@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "id": "image-packs-a-small-module-to-the-expected-bytes",
+  "native": "image::tests::packs_a_small_module_to_the_expected_bytes",
+  "source": "tools/addons/dotnet/pack/src/tests/image/packs_a_small_module_to_the_expected_bytes.rs"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "wrong-client-attempt",
+  "source": "tools/tests/suites/gameplay-trace/cases/wrong-client-attempt.ps1",
+  "reader": "worker",
+  "interrupted": false,
+  "change": [
+    "process",
+    103
+  ],
+  "expect": "mismatched observed scenario checkpoint"
+}

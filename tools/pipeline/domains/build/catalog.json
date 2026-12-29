@@ -1,0 +1,155 @@
+{
+  "schema": 1,
+  "Targets": [
+    {
+      "Id": "rust",
+      "Name": "Rust",
+      "Profile": "direct",
+      "Tool": "rustc",
+      "Sources": [
+        "addon.rs",
+        "bridge.rs"
+      ]
+    },
+    {
+      "Id": "c",
+      "Name": "C",
+      "Profile": "direct",
+      "Tool": "WASI Clang",
+      "Sources": [
+        "addon.c",
+        "bridge.c"
+      ]
+    },
+    {
+      "Id": "cpp",
+      "Name": "C++",
+      "Profile": "direct",
+      "Tool": "WASI Clang++",
+      "Sources": [
+        "addon.cpp",
+        "bridge.cpp"
+      ]
+    },
+    {
+      "Id": "zig",
+      "Name": "Zig",
+      "Profile": "direct",
+      "Tool": "Zig",
+      "Sources": [
+        "addon.zig",
+        "bridge.zig"
+      ]
+    },
+    {
+      "Id": "odin",
+      "Name": "Odin",
+      "Profile": "direct",
+      "Tool": "Odin",
+      "Sources": [
+        "addon.odin"
+      ]
+    },
+    {
+      "Id": "c3",
+      "Name": "C3",
+      "Profile": "direct",
+      "Tool": "c3c",
+      "Sources": [
+        "addon.c3"
+      ]
+    },
+    {
+      "Id": "assemblyscript",
+      "Name": "AssemblyScript",
+      "Profile": "direct",
+      "Tool": "asc",
+      "Sources": [
+        "addon.ts"
+      ]
+    },
+    {
+      "Id": "csharp",
+      "Name": "C#",
+      "Alias": "cs",
+      "Profile": "dotnet",
+      "Tool": ".NET 11",
+      "File": "addon.wrkd",
+      "Sources": [
+        "Wreck.Addon.csproj",
+        "addon.cs",
+        "FeatureChecks.cs",
+        "Gameplay/Wreck.Gameplay.csproj",
+        "Gameplay/MovementRule.cs"
+      ]
+    },
+    {
+      "Id": "luau",
+      "Name": "Luau",
+      "Profile": "luau",
+      "Tool": "luau-compile",
+      "File": "addon.luac",
+      "Sources": [
+        "addon.luau"
+      ]
+    }
+  ],
+  "Assemblies": [
+    "Wreck.Addon.dll",
+    "Wreck.Gameplay.dll",
+    "Wreck.Managed.Sdk.dll"
+  ],
+  "wire": [
+    "V1",
+    "V2",
+    "V3",
+    "V4",
+    "V5",
+    "V6",
+    "V7",
+    "V8",
+    "V9",
+    "V10",
+    "V11",
+    "V12",
+    "V13",
+    "V14",
+    "V15",
+    "V16",
+    "R1",
+    "R2",
+    "R3",
+    "R4",
+    "R5",
+    "R6",
+    "R7",
+    "R8",
+    "R9",
+    "R10",
+    "R11",
+    "R12",
+    "R13",
+    "R14",
+    "R15",
+    "R16",
+    "R17",
+    "R18",
+    "R19",
+    "R20",
+    "R21",
+    "R22",
+    "R23",
+    "R24",
+    "R25",
+    "R26",
+    "R27",
+    "R28",
+    "R29",
+    "R30",
+    "R31",
+    "R32",
+    "R33",
+    "R34",
+    "R35"
+  ]
+}

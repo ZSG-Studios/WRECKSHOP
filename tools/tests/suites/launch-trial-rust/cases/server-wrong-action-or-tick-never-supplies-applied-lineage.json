@@ -1,0 +1,6 @@
+{
+  "id": "server-wrong-action-or-tick-never-supplies-applied-lineage",
+  "role": "server",
+  "test": "server::authority::trial_observer::tests::wrong_action_or_tick_never_supplies_applied_lineage",
+  "source": "game/server/authority/cases/trial_observer_tests/wrong_action_or_tick_never_supplies_applied_lineage.rs"
+}

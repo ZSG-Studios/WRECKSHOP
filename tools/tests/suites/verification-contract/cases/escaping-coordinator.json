@@ -1,0 +1,6 @@
+{
+  "id": "escaping-coordinator",
+  "check": "manifest",
+  "field": "coordinator",
+  "value": "../beta/run.lua"
+}

@@ -1,0 +1,16 @@
+{
+  "id": "dropped",
+  "source": "tools/tests/suites/gameplay-observations/cases/dropped.ps1",
+  "domain": "observations",
+  "fixture": "observations.json",
+  "mutation": {
+    "action": "set",
+    "path": [
+      "workers",
+      1,
+      "droppedRecords"
+    ],
+    "value": 1
+  },
+  "refusal": "Unsupported schema or dropped records in worker trace"
+}

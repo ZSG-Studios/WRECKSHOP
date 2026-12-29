@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "guest-tool-failure",
+  "source": "tools/pipeline/domains/build/guest_tools.lua",
+  "controls": [
+    {
+      "language": "rust",
+      "required": "compiler"
+    },
+    {
+      "language": "c",
+      "required": "linker"
+    }
+  ]
+}

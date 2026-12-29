@@ -1,0 +1,14 @@
+{
+  "id": "physical-contact-to-cue-publications",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/physical-contact-to-cue-publications.ps1",
+  "mode": "physical",
+  "expect": {
+    "contact": 45,
+    "publish": [
+      47,
+      48
+    ],
+    "commit": 46,
+    "begin": 44
+  }
+}

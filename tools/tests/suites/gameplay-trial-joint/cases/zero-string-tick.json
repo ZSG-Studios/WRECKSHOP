@@ -1,0 +1,16 @@
+{
+  "id": "zero-string-tick",
+  "source": "tools/tests/suites/gameplay-trial-joint/cases/zero-string-tick.ps1",
+  "family": "joint",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "string-tick",
+  "expected": "Malformed or mismatched selected Host finish",
+  "finalTick": 1057,
+  "edits": [
+    {
+      "field": "tick",
+      "to": "1057"
+    }
+  ]
+}

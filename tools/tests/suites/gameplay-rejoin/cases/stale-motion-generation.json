@@ -1,0 +1,12 @@
+{
+  "id": "stale-motion-generation",
+  "source": "tools/tests/suites/gameplay-rejoin/cases/stale-motion-generation.ps1",
+  "mode": "evidence",
+  "change": [
+    "generation",
+    8
+  ],
+  "proof": "concurrent-same-player",
+  "expect": "Wrong generation or movement request settled",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/rejoin.rs"
+}

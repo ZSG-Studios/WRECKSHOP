@@ -1,0 +1,291 @@
+{
+  "schema": 1,
+  "name": "build-consumers",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "positive-control",
+      "file": "cases/positive-control.json"
+    },
+    {
+      "id": "register-row-removed",
+      "file": "cases/register-row-removed.json"
+    },
+    {
+      "id": "register-row-removed-both",
+      "file": "cases/register-row-removed-both.json"
+    },
+    {
+      "id": "register-row-duplicated",
+      "file": "cases/register-row-duplicated.json"
+    },
+    {
+      "id": "register-disposition-empty",
+      "file": "cases/register-disposition-empty.json"
+    },
+    {
+      "id": "register-anchor-broken",
+      "file": "cases/register-anchor-broken.json"
+    },
+    {
+      "id": "consumer-new-file",
+      "file": "cases/consumer-new-file.json"
+    },
+    {
+      "id": "consumer-file-deleted",
+      "file": "cases/consumer-file-deleted.json"
+    },
+    {
+      "id": "consumer-row-removed",
+      "file": "cases/consumer-row-removed.json"
+    },
+    {
+      "id": "consumer-note-empty",
+      "file": "cases/consumer-note-empty.json"
+    },
+    {
+      "id": "fixture-unowned-file",
+      "file": "cases/fixture-unowned-file.json"
+    },
+    {
+      "id": "adapter-new-file",
+      "file": "cases/adapter-new-file.json"
+    },
+    {
+      "id": "adapter-decision-empty",
+      "file": "cases/adapter-decision-empty.json"
+    },
+    {
+      "id": "adapter-api-empty",
+      "file": "cases/adapter-api-empty.json"
+    },
+    {
+      "id": "adapter-removed-early",
+      "file": "cases/adapter-removed-early.json"
+    },
+    {
+      "id": "adapter-old-kept",
+      "file": "cases/adapter-old-kept.json"
+    },
+    {
+      "id": "scenario-unmapped",
+      "file": "cases/scenario-unmapped.json"
+    },
+    {
+      "id": "scenario-case-missing",
+      "file": "cases/scenario-case-missing.json"
+    },
+    {
+      "id": "scenario-case-repeated",
+      "file": "cases/scenario-case-repeated.json"
+    },
+    {
+      "id": "scenario-case-incomplete",
+      "file": "cases/scenario-case-incomplete.json"
+    },
+    {
+      "id": "scenario-texts-replaced",
+      "file": "cases/scenario-texts-replaced.json"
+    },
+    {
+      "id": "scenario-texts-swapped",
+      "file": "cases/scenario-texts-swapped.json"
+    },
+    {
+      "id": "scenario-stages-changed",
+      "file": "cases/scenario-stages-changed.json"
+    },
+    {
+      "id": "scenario-group-changed",
+      "file": "cases/scenario-group-changed.json"
+    },
+    {
+      "id": "scenario-number-changed",
+      "file": "cases/scenario-number-changed.json"
+    },
+    {
+      "id": "export-added",
+      "file": "cases/export-added.json"
+    },
+    {
+      "id": "export-renamed",
+      "file": "cases/export-renamed.json"
+    },
+    {
+      "id": "built-export-extra",
+      "file": "cases/built-export-extra.json"
+    },
+    {
+      "id": "built-bytes-differ",
+      "file": "cases/built-bytes-differ.json"
+    },
+    {
+      "id": "anchor-removed",
+      "file": "cases/anchor-removed.json"
+    },
+    {
+      "id": "result-current",
+      "file": "cases/result-current.json"
+    },
+    {
+      "id": "open-work",
+      "file": "cases/open-work.json"
+    },
+    {
+      "id": "archive-exposed",
+      "file": "cases/archive-exposed.json"
+    },
+    {
+      "id": "product-dropped",
+      "file": "cases/product-dropped.json"
+    },
+    {
+      "id": "refusal-reason",
+      "file": "cases/refusal-reason.json"
+    },
+    {
+      "id": "bad-modules",
+      "file": "cases/bad-modules.json"
+    },
+    {
+      "id": "fault-01-bundle-tag",
+      "file": "cases/fault-01-bundle-tag.json"
+    },
+    {
+      "id": "fault-02-managed-names",
+      "file": "cases/fault-02-managed-names.json"
+    },
+    {
+      "id": "fault-03-abi-constant",
+      "file": "cases/fault-03-abi-constant.json"
+    },
+    {
+      "id": "fault-04-script-export",
+      "file": "cases/fault-04-script-export.json"
+    },
+    {
+      "id": "fault-05-worker-flag",
+      "file": "cases/fault-05-worker-flag.json"
+    },
+    {
+      "id": "fault-06-generic-consumer",
+      "file": "cases/fault-06-generic-consumer.json"
+    },
+    {
+      "id": "fault-07-reader-in-addons",
+      "file": "cases/fault-07-reader-in-addons.json"
+    },
+    {
+      "id": "fault-08-register-source",
+      "file": "cases/fault-08-register-source.json"
+    },
+    {
+      "id": "fault-09-register-disposition",
+      "file": "cases/fault-09-register-disposition.json"
+    },
+    {
+      "id": "fault-10-rewrite-kept",
+      "file": "cases/fault-10-rewrite-kept.json"
+    },
+    {
+      "id": "fault-11-done-with-readme",
+      "file": "cases/fault-11-done-with-readme.json"
+    },
+    {
+      "id": "fault-12-rewrite-owner",
+      "file": "cases/fault-12-rewrite-owner.json"
+    },
+    {
+      "id": "fault-13-heavy-passed",
+      "file": "cases/fault-13-heavy-passed.json"
+    },
+    {
+      "id": "fault-14-shim-to-rewrite",
+      "file": "cases/fault-14-shim-to-rewrite.json"
+    },
+    {
+      "id": "fault-15-bridge-method",
+      "file": "cases/fault-15-bridge-method.json"
+    },
+    {
+      "id": "fault-16-wasi-import",
+      "file": "cases/fault-16-wasi-import.json"
+    },
+    {
+      "id": "fault-17-register-link",
+      "file": "cases/fault-17-register-link.json"
+    },
+    {
+      "id": "fault-18-unprefixed-export",
+      "file": "cases/fault-18-unprefixed-export.json"
+    },
+    {
+      "id": "fault-19-retired-export",
+      "file": "cases/fault-19-retired-export.json"
+    },
+    {
+      "id": "fault-20-no-memory",
+      "file": "cases/fault-20-no-memory.json"
+    },
+    {
+      "id": "build-path-planted",
+      "file": "cases/build-path-planted.json"
+    },
+    {
+      "id": "commented-anchor",
+      "file": "cases/commented-anchor.json"
+    },
+    {
+      "id": "scope-narrowed",
+      "file": "cases/scope-narrowed.json"
+    },
+    {
+      "id": "bad-message-weakened",
+      "file": "cases/bad-message-weakened.json"
+    },
+    {
+      "id": "failed-receipt",
+      "file": "cases/failed-receipt.json"
+    },
+    {
+      "id": "hung-program",
+      "file": "cases/hung-program.json"
+    },
+    {
+      "id": "retired-name",
+      "file": "cases/retired-name.json"
+    },
+    {
+      "id": "real-folder-planted",
+      "file": "cases/real-folder-planted.json"
+    },
+    {
+      "id": "real-folder-msys",
+      "file": "cases/real-folder-msys.json"
+    },
+    {
+      "id": "commented-powershell",
+      "file": "cases/commented-powershell.json"
+    },
+    {
+      "id": "result-name",
+      "file": "cases/result-name.json"
+    },
+    {
+      "id": "retired-consumer-back",
+      "file": "cases/retired-consumer-back.json"
+    },
+    {
+      "id": "retired-consumer-named",
+      "file": "cases/retired-consumer-named.json"
+    },
+    {
+      "id": "retired-language-target",
+      "file": "cases/retired-language-target.json"
+    },
+    {
+      "id": "revision-setting-commented",
+      "file": "cases/revision-setting-commented.json"
+    }
+  ]
+}

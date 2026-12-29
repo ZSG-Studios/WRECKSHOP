@@ -27,6 +27,30 @@ function Assert-LiveSessionStage($Pins, $Stage, $Images, [string] $Root) {
     }
 }
 
+# Keep the original session failure first even if publishing either record fails.
+function Publish-LiveSessionResult($RunPaths, $Manifest, $Receipt, $Failure) {
+    $Receipt.launcher = 'launcher.json'
+    $Receipt.launcherSha256 = $null
+    try {
+        $path = Join-Path $RunPaths.validation $Receipt.launcher
+        $Manifest | ConvertTo-Json -Depth 32 -WarningAction Stop | Set-Content -LiteralPath $path -Encoding utf8 -ErrorAction Stop
+        $Receipt.launcherSha256 = (Get-FileHash -LiteralPath $path -ErrorAction Stop).Hash
+    } catch {
+        $Failure = (@($Failure, 'Launcher manifest publication failed') | Where-Object { $_ }) -join '; '
+    }
+    $Receipt.exitCode = if ($Failure) { 1 } else { 0 }
+    $Receipt.result = if ($Failure) { 'fail' } else { 'pass' }
+    if ($Failure) { $Receipt.error = $Failure }
+    try { $null = Write-RunReceipt $RunPaths $Receipt }
+    catch {
+        return (@($Failure, 'Session receipt publication failed') | Where-Object { $_ }) -join '; '
+    }
+    if ($Failure) { return $Failure }
+    if ($Receipt.result -cne 'pass' -or $Receipt.exitCode -isnot [int] -or $Receipt.exitCode -ne 0) {
+        return 'Session receipt rejected the result'
+    }
+}
+
 function Write-LiveMaterializedPlan($Plan, [string] $Validation) {
     $path = Join-Path $Validation 'materialized-plan.json'
     $utf8 = [Text.UTF8Encoding]::new($false)
@@ -128,15 +152,78 @@ function Set-LiveSessionAdmissions($Context, $Admissions, [string[]] $Roles) {
     if ($players.ContainsKey('A') -and $players.A -eq $players.B) { throw 'Authority capture bound both clients to the same player' }
 }
 
-function Set-LiveObservedAdmissions($Context, $Admissions, $Retirements) {
+function Confirm-LiveFirstReturn($First, $Entry, $Next, $Actor, $Retirements, $Effects, $Fresh, $Away) {
+    # Local disconnect and Host retirement are separate observations. Preserve the native reason.
+    $rows = @($Retirements | Where-Object epoch -EQ $Entry.epoch)
+    # A leaving client reports its last confirmation and can trail the Host's recovery checkpoint.
+    $actions = @($Effects | Where-Object {
+        $_.tick -gt $Fresh -and $_.tick -le $Away
+    })
+    if ($First.stopDiagnostics.verdict -cne 'client-local-disconnect' -or $First.stopDiagnostics.epoch -ne $Entry.epoch -or
+        !$First.stopDiagnostics.requestedTick -or $rows.Count -ne 1 -or $actions.Count -ne 2) {
+        throw 'First return lacks the local leave, unique Host retirement or two intervening actions'
+    }
+    $retired = $rows[0]
+    $take,$move = $actions
+    foreach ($item in $retired,$take,$move) {
+        foreach ($key in 'tick','sequence','peer','epoch','player') {
+            if (($item[$key] -isnot [long] -and $item[$key] -isnot [int]) -or $item[$key] -lt 1) {
+                throw 'First return has an invalid native action or retirement field'
+            }
+        }
+    }
+    foreach ($row in $actions) {
+        foreach ($key in 'targetTick','bodyId','inputSequence') {
+            if (($row[$key] -isnot [long] -and $row[$key] -isnot [int]) -or $row[$key] -lt 1) {
+                throw 'First return has an invalid applied input coordinate'
+            }
+        }
+    }
+    if (!$take.Contains('beforeOwner') -or $null -ne $take.beforeOwner -or
+        $take.bodyId -ne $move.bodyId -or $take.inputSequence -ge $move.inputSequence -or
+        ($move.requestId -isnot [long] -and $move.requestId -isnot [int]) -or $move.requestId -lt 1 -or
+        ($move.beforeXMm -isnot [long] -and $move.beforeXMm -isnot [int]) -or
+        ($move.afterXMm -isnot [long] -and $move.afterXMm -isnot [int])) {
+        throw 'First return lacks released control and a linked motion on the same body'
+    }
+    if ($retired.peer -ne $Entry.peer -or $retired.player -ne $Entry.player -or
+        $retired.reason -isnot [string] -or $retired.reason -cnotin 'unknown','clean' -or
+        $retired.tick -lt $Fresh -or $retired.tick -lt $First.stopDiagnostics.requestedTick -or $retired.tick -gt $take.tick -or
+        $retired.sequence -le $Entry.sequence -or $retired.sequence -ge $take.sequence -or
+        $take.tick -le $First.stopDiagnostics.requestedTick -or
+        $take.action -cne 'take' -or $take.afterOwner -ne $Actor.player -or $take.tick -ge $move.tick -or
+        $take.sequence -ge $move.sequence -or $move.action -cne 'right' -or $move.afterXMm - $move.beforeXMm -ne 10 -or
+        $move.sequence -ge $Next.sequence -or $Next.player -ne $Entry.player -or $Next.peer -eq $Entry.peer) {
+        throw 'First return lacks ordered B retirement and A control and movement before readmission'
+    }
+    foreach ($row in $actions) {
+        if ($row.peer -ne $Actor.peer -or $row.epoch -ne $Actor.epoch -or $row.player -ne $Actor.player -or
+            $row.targetTick -ne $row.tick) { throw 'First return action does not match original A' }
+    }
+    @{retirement=$retired.sequence; reason=$retired.reason; take=$take.sequence; move=$move.sequence}
+}
+
+function Set-LiveObservedAdmissions($Context, $Admissions, $Retirements, $Effects) {
     Set-LiveSessionAdmissions $Context $Admissions @('A','B','BClean','BCrash')
     $children = @($Context.children | ForEach-Object { $_.record })
+    $first = @($children | Where-Object role -CEQ 'B')[0]
+    $originalA = @($children | Where-Object role -CEQ 'A')[0]
+    $away = @($Context.phases | Where-Object signal -CEQ 'b-clean-away')
+    $fresh = @($Context.phases | Where-Object signal -CEQ 'fresh-worker-control')
+    if ($fresh.Count -ne 1 -or $away.Count -ne 1 -or $fresh[0].role -cne 'Host' -or $away[0].role -cne 'Host' -or
+        !$fresh[0].process -or $fresh[0].process -ne $away[0].process -or
+        !$fresh[0].tick -or $fresh[0].tick -ge $away[0].tick) {
+        throw 'First return lacks ordered Host recovery and away checkpoints'
+    }
     $expiry = @($Context.phases | Where-Object signal -CEQ 'b-crash-away')
     $old = @($children | Where-Object role -CEQ 'BClean')[0]
     if ($expiry.Count -ne 1 -or !$expiry[0].peerRetirement -or $expiry[0].peerRetirement.process -ne $old.identity -or
         $expiry[0].peerRetirement.peer -ne $old.peer -or $expiry[0].peerRetirement.admissionSequence -ne $old.admissionSequence) {
         throw 'Peer retirement differs from the completed attempt binding'
     }
+    $first.stopDiagnostics.retirementEvidence = Confirm-LiveFirstReturn $first `
+        (Get-LiveObservedAdmission $Admissions $first.baselineEpoch) (Get-LiveObservedAdmission $Admissions $old.baselineEpoch) `
+        (Get-LiveObservedAdmission $Admissions $originalA.baselineEpoch) $Retirements $Effects $fresh[0].tick $away[0].tick
     $observed = $expiry[0].peerRetirement
     $retired = @($Retirements | Where-Object epoch -EQ $old.baselineEpoch)
     if ($retired.Count -ne 1) { throw 'Peer retirement is missing or duplicated in the completed trace' }

@@ -202,7 +202,9 @@ function Invoke-LiveSessionTrialAfterHost {
     try {
         Start-LiveSessionClient $Context A A 1 $scriptPath $scriptDigest -GameplayFixture
         Wait-LiveSignal $Context 'supplemental-a-baseline' $adapter.Signals['supplemental-a-baseline']
-        Wait-LiveSignal $Context $adapter.BeforeB $adapter.Signals[$adapter.BeforeB]
+        # As for ordinary A, count only the unelapsed lead before the anchored observation.
+        $waitSeconds = Get-LivePreStartWaitSeconds (Get-LiveHostTick $Context) $trial.AnchorTick
+        Wait-LiveSignal $Context $adapter.BeforeB $adapter.Signals[$adapter.BeforeB] -Seconds $waitSeconds
         Start-LiveSessionClient $Context B B 1 $null $null -GameplayFixture
         Wait-LiveSignal $Context 'supplemental-b-baseline' $adapter.Signals['supplemental-b-baseline']
     } finally { $Context.Remove('trialClientStart') }
@@ -949,14 +951,15 @@ try {
         $attempt = $context.launchAttempt
         Set-LiveLaunchFailureKind $attempt $_.Exception
         $failure = "$failure ($($attempt.role) attempt $($attempt.attempt), $($attempt.substep))"
-    } elseif ($_.Exception.Message -match '^(Missing observed phase|[A-Z] exited early|Session deadline|Missing recorder output|Missing approved launcher hook|Observation passed|Missing joined framebuffer|Authority capture|Host requested|Blank local exit|Peer retirement|Variant |Replacement |Early movement |Protocol |Control evidence |Offline local |Lane limit )') {
+    } elseif ((Test-LiveRoleFailureMessage $_.Exception.Message) -or
+        $_.Exception.Message -match '^(Missing observed phase|Session deadline|Missing recorder output|Missing approved launcher hook|Observation passed|Missing joined framebuffer|Authority capture|Host requested|Peer retirement|Variant |Replacement |Early movement |Protocol |Control evidence |Offline local |Lane limit )') {
         $failure = $_.Exception.Message
     }
 } finally {
     $cleanupErrors = @()
     try { Find-LiveWorker $context }
     catch { $cleanupErrors += 'Could not verify the current worker during teardown' }
-    $cleanupErrors += @(Close-LiveProcessesAndImages $context)
+    $cleanupErrors += @(Complete-LiveRoleTeardown $context)
     $context.ContactSupervisorRawResult = Close-LiveContactSupervisorObservation $context
     $context.ContactOriginalScopeRawResult = Get-LiveContactOriginalScopeObservation $context
     Close-LiveContactDenialProspectiveSource $context
@@ -980,6 +983,13 @@ try {
             $cleanup.status = 'returned'
         } catch {
             $cleanup.status = 'failed'
+            $cleanupCategory=$context.hookContext.cleanupFailureCategory
+            $cleanup.failureCategory=if ($cleanupCategory -is [string] -and $cleanupCategory -cin @(
+                'cleanup-helper-close-failed','cleanup-child-unresolved','cleanup-process-visibility-or-liveness-refused',
+                'cleanup-original-file-verification-refused','cleanup-directory-inventory-refused',
+                'cleanup-original-recheck-or-removal-refused','cleanup-directory-removal-refused','cleanup-deadline-exceeded')) {
+                $cleanupCategory
+            } else { 'cleanup-unclassified' }
             $cleanupErrors += 'Approved connection cleanup did not complete'
         } finally { $cleanup.finishedUtc = [DateTime]::UtcNow.ToString('o') }
     }
@@ -1018,6 +1028,7 @@ try {
         schemaVersion=1; subject=$subject; mode=$Mode; runId=$runId; sessionId=$identity
         scope=switch ($Mode) {
             Full { 'windows-live' }
+            H11 { 'windows-live-h11' }
             EarlyMovement { 'windows-live-early-movement' }
             RejoinVariant { 'windows-live-rejoin-variant' }
             Protocol { 'windows-live-protocol' }
@@ -1084,9 +1095,7 @@ try {
         }
         $manifest.trialHandoff = $facts
     }
-    $manifest | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $paths.validation 'launcher.json') -Encoding utf8
-    $receipt.exitCode = if ($failure) { 1 } else { 0 }
-    $receipt.result = if ($failure) { 'fail' } else { 'pass' }
+    # Publish both records only after composing all terminal metadata.
     $receipt.launchFailure = $manifest.launchFailure
     $receipt.mode = $Mode
     $receipt.evidenceLayer = switch ($Mode) {
@@ -1110,14 +1119,11 @@ try {
     $receipt.variantCollection = $manifest.variantCollection
     $receipt.variantCollectionSha256 = $manifest.variantCollectionSha256
     $receipt.variantRegistrySha256 = $manifest.variantRegistrySha256
-    $receipt.launcher = 'launcher.json'
-    $receipt.launcherSha256 = (Get-FileHash -LiteralPath (Join-Path $paths.validation $receipt.launcher)).Hash
     $receipt.sessionId = $identity
     $receipt.materializedPlan = $manifest.materializedPlan
     $receipt.materializedPlanSha256 = $planDigest
     if ($manifest.trialHandoff) { $receipt.trialHandoff = $manifest.trialHandoff }
-    if ($failure) { $receipt.error = $failure }
-    Write-RunReceipt $paths $receipt
+    $failure = Publish-LiveSessionResult $paths $manifest $receipt $failure
 }
 if ($failure) { throw $failure }
 Get-Item -LiteralPath (Join-Path $paths.validation 'launcher.json')

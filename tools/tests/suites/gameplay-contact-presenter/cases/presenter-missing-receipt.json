@@ -1,0 +1,12 @@
+{
+  "id": "presenter-missing-receipt",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/presenter-missing-receipt.ps1",
+  "mode": "presenter",
+  "refuse": "A capture unavailable",
+  "changes": [
+    {
+      "path": "A.receipt",
+      "op": "erase"
+    }
+  ]
+}

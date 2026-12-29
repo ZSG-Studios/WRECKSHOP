@@ -12,6 +12,17 @@ function Get-LiveViewerDisplayOne([object[]]$Matches, [string]$Label) {
     $Matches[0]
 }
 
+# The Host writes the applied marker and outbound state during FixedUpdate.
+# The same tick's laneCommit is captured later, in FixedPostUpdate.
+function Assert-LiveViewerDisplayPublishOrder($Observation, $Commit) {
+    if ((Get-LiveViewerDisplayInteger $Observation.tick 'published tick') -ne
+            (Get-LiveViewerDisplayInteger $Commit.tick 'published commit tick') -or
+        (Get-LiveViewerDisplayInteger $Observation.sequence 'published sequence') -ge
+            (Get-LiveViewerDisplayInteger $Commit.sequence 'published commit sequence')) {
+        throw 'Viewer display observation must precede its same-tick commit'
+    }
+}
+
 function Assert-LiveViewerDisplaySnapshot($State, $Canonical, [int]$X, [int]$Contacts, [bool]$Client) {
     if ($State.positionMm -isnot [array] -or $State.positionMm.Count -ne 3) {
         throw 'Missing viewer display position'
@@ -142,6 +153,7 @@ function Confirm-LiveViewerDisplay {
             $pub=Get-LiveViewerDisplayOne @($rows | Where-Object {
                 $_.kind -ceq 'publishState' -and $_.peer -eq $bound.Peer -and $_.epoch -eq $bound.Epoch -and $_.tick -eq $tick
             }) "$role $($check.Signal) publication"
+            Assert-LiveViewerDisplayPublishOrder $pub $commit
             $view=$Recipients[$role].Observations.snapshots[[string]$tick]
             if ($pub.sequence -le $row.sequence -or !$view -or $view.tick -ne $tick -or $view.epoch -ne $bound.Epoch -or
                 (Get-LiveViewerDisplayInteger $view.line "$role original observation line") -le 0) {

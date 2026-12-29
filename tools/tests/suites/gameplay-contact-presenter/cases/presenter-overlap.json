@@ -1,0 +1,17 @@
+{
+  "id": "presenter-overlap",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/presenter-overlap.ps1",
+  "mode": "presenter",
+  "refuse": "Unavailable strict baseline-before-offer QPC separation.",
+  "changes": [
+    {
+      "path": "B.receipt.baseline.counter",
+      "op": "set",
+      "value": {
+        "raw": 101,
+        "lower": 100,
+        "upper": 102
+      }
+    }
+  ]
+}

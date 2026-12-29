@@ -147,6 +147,10 @@ pub(super) fn install(app: &mut App) {
     let trace_cutoff = control.is_some();
     if let Some(control) = control {
         app.insert_resource(control);
+        #[cfg(all(windows, debug_assertions))]
+        if app.world().contains_resource::<super::late_frames::Armed>() {
+            super::late_frames::install(app);
+        }
         frame_probe::install(app, directory);
     }
     app.insert_resource(ready);

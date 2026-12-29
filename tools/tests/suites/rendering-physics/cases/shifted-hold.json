@@ -1,0 +1,10 @@
+{
+  "id": "shifted-hold",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "shifted-hold",
+  "label": "PASS shifted hold to next update",
+  "refusal": "exactly one EN67 hold",
+  "fixture": "window",
+  "intervalNs": 16666667,
+  "tick": 59
+}

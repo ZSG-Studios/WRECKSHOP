@@ -1,0 +1,11 @@
+{
+  "id": "qualification-wrong-exit",
+  "source": "tools/tests/suites/gameplay-trace/cases/qualification-wrong-exit.ps1",
+  "reader": "worker",
+  "interrupted": true,
+  "change": [
+    "qualificationExit",
+    11
+  ],
+  "expect": "matching actual child exit"
+}

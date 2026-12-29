@@ -1,0 +1,11 @@
+{
+  "id": "missing-presentation",
+  "source": "tools/pipeline/domains/rendering/native/src/performance.rs",
+  "selector": "withheldPresentation",
+  "expected": {
+    "authority": "Pass",
+    "client": "Unavailable",
+    "authorityReason": "Stage 1 server timing gates met.",
+    "clientReason": "Required frame measurements are unavailable."
+  }
+}

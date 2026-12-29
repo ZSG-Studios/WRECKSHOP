@@ -1,0 +1,17 @@
+{
+  "id": "missing-cues",
+  "source": "tools/tests/suites/gameplay-observations/cases/missing-cues.ps1",
+  "domain": "observations",
+  "fixture": "observations.json",
+  "mutation": {
+    "action": "remove",
+    "path": [
+      "clients",
+      2,
+      "rows",
+      1,
+      "cueIds"
+    ]
+  },
+  "refusal": "Invalid observation snapshot or missing cueIds"
+}

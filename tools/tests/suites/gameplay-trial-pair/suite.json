@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "name": "gameplay-trial-pair",
+  "coordinator": "run.lua",
+  "cases": [
+    {
+      "id": "compare-both-original-legs",
+      "file": "cases/compare-both-original-legs.json"
+    }
+  ]
+}

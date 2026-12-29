@@ -1,0 +1,13 @@
+{
+  "id": "composed-missing-original-b-cue",
+  "source": "tools/tests/suites/gameplay-contact-encounter/cases/composed-missing-original-b-cue.ps1",
+  "mode": "numeric",
+  "refuse": "Incomplete delivery",
+  "changes": [
+    {
+      "path": "Clients.B.Rows",
+      "op": "drop",
+      "index": 3
+    }
+  ]
+}

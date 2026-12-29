@@ -349,83 +349,13 @@ mod tests {
         assert!(error.contains(reason), "expected {reason:?}, got {error:?}");
     }
 
-    #[test]
-    fn packs_a_small_module_to_the_expected_bytes() {
-        assert_eq!(pack(&linked(), 1, FRAMEWORK).unwrap(), expected());
-    }
-
-    #[test]
-    fn updates_an_existing_data_count() {
-        let mut sections = vec![TYPES, IMPORTS_M_F, FUNCTIONS, MEMORY, EXPORTS];
-        sections.extend([&[12u8, 1, 1][..], CODE_TRAP, DATA_ONE]);
-        assert_eq!(pack(&join(&sections), 1, FRAMEWORK).unwrap(), expected());
-    }
-
-    #[test]
-    fn refuses_another_import_count() {
-        refused(&linked(), 22, "has 1 imports, not 22");
-    }
-
-    #[test]
-    fn refuses_a_missing_marker() {
-        let exports: &[u8] = &[7, 10, 1, 6, b'm', b'e', b'm', b'o', b'r', b'y', 2, 0];
-        let module = join(&[
-            TYPES,
-            IMPORTS_M_F,
-            FUNCTIONS,
-            MEMORY,
-            exports,
-            CODE_TRAP,
-            DATA_ONE,
-        ]);
-        refused(&module, 1, "no copy_passive export");
-    }
-
-    #[test]
-    fn refuses_a_marker_with_another_body() {
-        // `end` alone, without `unreachable`.
-        let code: &[u8] = &[10, 4, 1, 2, 0, 0x0B];
-        let module = join(&[
-            TYPES,
-            IMPORTS_M_F,
-            FUNCTIONS,
-            MEMORY,
-            EXPORTS,
-            code,
-            DATA_ONE,
-        ]);
-        refused(&module, 1, "not the trapping placeholder");
-    }
-
-    #[test]
-    fn refuses_too_many_sections() {
-        // `linked` has seven sections. Each empty custom section adds one.
-        let with_custom = |count: usize| {
-            let mut module = linked();
-            module.extend([0, 1, 0].repeat(count));
-            module
-        };
-        pack(&with_custom(SECTION_LIMIT - 7), 1, FRAMEWORK).unwrap();
-        refused(&with_custom(SECTION_LIMIT - 6), 1, "more than 128 sections");
-    }
-
-    #[test]
-    fn refuses_truncated_and_foreign_files() {
-        let module = linked();
-        refused(&module[..module.len() - 1], 1, "invalid linked module");
-        refused(b"MZ", 1, "not a core Wasm module");
-    }
-
-    #[test]
-    fn refuses_an_oversized_module() {
-        refused(&vec![0; LINKED_LIMIT], 1, "reaches");
-    }
-
-    #[test]
-    fn accepts_only_plain_assembly_names() {
-        assert!(is_file_name("System.Runtime.dll"));
-        for name in [".dll", "../a.dll", "a\\b.dll", "a.exe", "é.dll"] {
-            assert!(!is_file_name(name), "{name}");
-        }
-    }
+    include!("tests/image/packs_a_small_module_to_the_expected_bytes.rs");
+    include!("tests/image/updates_an_existing_data_count.rs");
+    include!("tests/image/refuses_another_import_count.rs");
+    include!("tests/image/refuses_a_missing_marker.rs");
+    include!("tests/image/refuses_a_marker_with_another_body.rs");
+    include!("tests/image/refuses_too_many_sections.rs");
+    include!("tests/image/refuses_truncated_and_foreign_files.rs");
+    include!("tests/image/refuses_an_oversized_module.rs");
+    include!("tests/image/accepts_only_plain_assembly_names.rs");
 }

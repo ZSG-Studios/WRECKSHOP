@@ -1,0 +1,7 @@
+{
+  "id": "w23-detach-of-a-sheared-pose-is-refused",
+  "code": "0A-W23",
+  "profile": "world-integration",
+  "filter": "w23_detach_of_a_sheared_pose_is_refused",
+  "source": "game/shared/world/tests/cases/world/w23_detach_of_a_sheared_pose_is_refused.rs"
+}

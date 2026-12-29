@@ -1,0 +1,8 @@
+{
+  "id": "manifest-failure-preserves-primary",
+  "publication": "manifest",
+  "primary": "Host exited early with code 1",
+  "expected": "Host exited early with code 1; Launcher manifest publication failed",
+  "code": 1,
+  "hash": 0
+}

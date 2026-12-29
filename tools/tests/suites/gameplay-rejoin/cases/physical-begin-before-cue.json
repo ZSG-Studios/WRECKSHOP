@@ -1,0 +1,53 @@
+{
+  "id": "physical-begin-before-cue",
+  "source": "tools/tests/suites/gameplay-rejoin/cases/physical-begin-before-cue.ps1",
+  "mode": "dispatch",
+  "change": [
+    "contact",
+    3063,
+    3064
+  ],
+  "proof": "crash-rejoin-inside-timeout",
+  "expect": "pass",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/dispatch.rs",
+  "rows": [
+    {
+      "kind": "laneCommit",
+      "tick": 3063,
+      "sequence": 10,
+      "began": true,
+      "snapshot": {
+        "bodyId": 9
+      }
+    },
+    {
+      "kind": "validatedWorkerReply",
+      "tick": 3064,
+      "sequence": 11,
+      "requestId": 8,
+      "incarnation": 1,
+      "direction": 1,
+      "contactAck": true,
+      "contact": {
+        "bodyId": 9,
+        "beginTick": 3063,
+        "cueId": 7
+      }
+    },
+    {
+      "kind": "committedCue",
+      "id": 7,
+      "tick": 3064,
+      "sequence": 12
+    },
+    {
+      "kind": "laneCommit",
+      "tick": 3064,
+      "sequence": 14,
+      "began": false,
+      "snapshot": {
+        "bodyId": 9
+      }
+    }
+  ]
+}

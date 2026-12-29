@@ -1,0 +1,14 @@
+{
+  "id": "encounter-caller-aliased-readback",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/encounter-caller-aliased-readback.ps1",
+  "phase": "closed",
+  "mode": "caller",
+  "refuse": "Original presenter binding differs: B",
+  "changes": [
+    {
+      "path": "Closure.B",
+      "op": "copy",
+      "source": "Closure.A"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "id": "zero-reject-wrong-independent-callback",
+  "source": "tools/tests/suites/gameplay-trial-sources/cases/zero-reject-wrong-independent-callback.ps1",
+  "family": "sources",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "reject-wrong-independent-callback",
+  "expected": "Independent native Collect inventory differs",
+  "sequence": 999999
+}

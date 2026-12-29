@@ -1,0 +1,8 @@
+{
+  "id": "focused-promoted",
+  "check": "verdict",
+  "selector": "alpha/second",
+  "field": "scope",
+  "mutation": "set",
+  "value": "suite"
+}

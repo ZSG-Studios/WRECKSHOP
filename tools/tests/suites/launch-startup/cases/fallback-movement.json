@@ -1,0 +1,8 @@
+{
+  "id": "fallback-movement",
+  "kind": "startup",
+  "experience": "movement",
+  "guest_free": true,
+  "requested": "blank",
+  "caught": "loaded movement, requested blank"
+}

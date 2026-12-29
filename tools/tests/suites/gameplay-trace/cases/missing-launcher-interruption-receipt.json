@@ -1,0 +1,11 @@
+{
+  "id": "missing-launcher-interruption-receipt",
+  "source": "tools/tests/suites/gameplay-trace/cases/missing-launcher-interruption-receipt.ps1",
+  "reader": "worker",
+  "interrupted": true,
+  "change": [
+    "interruption",
+    false
+  ],
+  "expect": "launcher worker interruption receipt"
+}

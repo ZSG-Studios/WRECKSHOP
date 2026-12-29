@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "id": "fault-08-register-source",
+  "changes": [
+    [
+      "register",
+      "edit",
+      "egp-project/demos/egp_demo/egp_demo.tscn",
+      "invented/path.tscn"
+    ]
+  ],
+  "expect": [
+    "missing-row",
+    "unknown-row"
+  ]
+}

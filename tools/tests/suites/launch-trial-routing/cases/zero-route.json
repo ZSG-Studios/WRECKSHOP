@@ -1,0 +1,11 @@
+{
+  "id": "zero-route",
+  "mode": "GameplayZero",
+  "run": "2026-12-29_00-00-00-gameplay-zero",
+  "expect": {
+    "mode": "GameplayZero",
+    "feature": "gameplay-trial",
+    "projectSchema": 3,
+    "finalOffset": 57
+  }
+}

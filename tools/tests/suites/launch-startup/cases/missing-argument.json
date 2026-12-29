@@ -1,0 +1,8 @@
+{
+  "id": "missing-argument",
+  "kind": "usage",
+  "flag": "--startup",
+  "refuse": [
+    "usage: wreckshop"
+  ]
+}

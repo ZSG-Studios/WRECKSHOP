@@ -1,0 +1,11 @@
+{
+  "id": "seeded-witness",
+  "source": "tools/tests/suites/gameplay-simulator/cases/seeded-witness.ps1",
+  "domain": "simulator",
+  "operation": "witness",
+  "profile": "seeded",
+  "command": "self-test",
+  "exitCode": 0,
+  "oracle": "qa4.json",
+  "native_source": "tools/tests/multiplayer/simulator/main.rs"
+}

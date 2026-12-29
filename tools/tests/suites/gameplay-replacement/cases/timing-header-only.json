@@ -1,0 +1,10 @@
+{
+  "id": "timing-header-only",
+  "source": "tools/tests/suites/gameplay-replacement/cases/timing-header-only.ps1",
+  "change": [
+    "header-only"
+  ],
+  "expect": "pending",
+  "events": "headerRead",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/replacement.rs"
+}

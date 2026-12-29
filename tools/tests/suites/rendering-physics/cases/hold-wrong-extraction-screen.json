@@ -1,0 +1,12 @@
+{
+  "id": "hold-wrong-extraction-screen",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "hold-wrong-extraction-screen",
+  "label": "PASS wrong extraction screen",
+  "refusal": "Unmatched native extraction",
+  "fixture": "occurrence",
+  "intervalNs": 16666667,
+  "tick": 59,
+  "confirmationInside": true,
+  "extractionInside": true
+}

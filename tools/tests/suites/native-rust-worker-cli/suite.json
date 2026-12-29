@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "name": "native-rust-worker-cli",
+  "coordinator": "run.lua",
+  "cases": [
+    {"id": "a-failed-check-ends-the-worker-with-an-error", "file": "cases/a-failed-check-ends-the-worker-with-an-error.json"}
+  ]
+}

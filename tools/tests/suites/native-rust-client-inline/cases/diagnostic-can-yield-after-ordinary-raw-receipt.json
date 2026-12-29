@@ -1,0 +1,7 @@
+{
+  "id": "diagnostic-can-yield-after-ordinary-raw-receipt",
+  "filter": "client::rendering::screenshot::tests::diagnostic_can_yield_after_ordinary_raw_receipt",
+  "source": "game/client/rendering/screenshot.rs",
+  "source_hold": "reserved-writer",
+  "windows_only": false
+}

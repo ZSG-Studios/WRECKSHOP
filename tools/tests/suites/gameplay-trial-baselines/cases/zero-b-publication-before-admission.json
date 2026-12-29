@@ -1,0 +1,15 @@
+{
+  "id": "zero-b-publication-before-admission",
+  "source": "tools/tests/suites/gameplay-trial-baselines/cases/zero-b-publication-before-admission.ps1",
+  "family": "baselines",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "b-publication-before-admission",
+  "expected": "B baseline state",
+  "edits": [
+    {
+      "field": "B.publication.sequence",
+      "to": 2
+    }
+  ]
+}

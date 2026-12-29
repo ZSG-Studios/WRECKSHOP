@@ -1,0 +1,15 @@
+{
+  "id": "impaired-late-b-admission",
+  "source": "tools/tests/suites/gameplay-trial-baselines/cases/impaired-late-b-admission.ps1",
+  "family": "baselines",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "late-b-admission",
+  "expected": "B admission tick",
+  "edits": [
+    {
+      "field": "B.admission.tick",
+      "to": 1996
+    }
+  ]
+}

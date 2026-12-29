@@ -1,0 +1,12 @@
+{
+  "id": "zero-changed-source-sequence",
+  "source": "tools/tests/suites/gameplay-trial-retained/cases/zero-changed-source-sequence.ps1",
+  "family": "retained",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "changed-source-sequence",
+  "expected": "Selected finish differs in SourceSequence",
+  "finalTick": 1057,
+  "field": "SourceSequence",
+  "change": "increment"
+}

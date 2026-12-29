@@ -1,0 +1,7 @@
+{
+  "id": "w12-snapshot-holds-only-live-objects",
+  "code": "0A-W12",
+  "profile": "world-integration",
+  "filter": "w12_snapshot_holds_only_live_objects",
+  "source": "game/shared/world/tests/cases/world/w12_snapshot_holds_only_live_objects.rs"
+}

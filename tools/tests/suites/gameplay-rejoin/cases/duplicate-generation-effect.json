@@ -1,0 +1,12 @@
+{
+  "id": "duplicate-generation-effect",
+  "source": "tools/tests/suites/gameplay-rejoin/cases/duplicate-generation-effect.ps1",
+  "mode": "evidence",
+  "change": [
+    "duplicate",
+    67
+  ],
+  "proof": "concurrent-same-player",
+  "expect": "Missing complete single-effect motion evidence",
+  "native_source": "tools/pipeline/domains/gameplay/session/native/src/rejoin.rs"
+}

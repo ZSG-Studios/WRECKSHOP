@@ -1,0 +1,15 @@
+{
+  "id": "impaired-missing-tick",
+  "source": "tools/tests/suites/gameplay-trial-joint/cases/impaired-missing-tick.ps1",
+  "family": "joint",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "missing-tick",
+  "expected": "Malformed or mismatched selected Host finish",
+  "finalTick": 2057,
+  "edits": [
+    {
+      "field": "tick"
+    }
+  ]
+}

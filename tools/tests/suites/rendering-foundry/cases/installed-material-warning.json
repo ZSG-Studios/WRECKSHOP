@@ -1,0 +1,6 @@
+{
+  "id": "installed-material-warning",
+  "source": "tools/foundry/blender/tests/installed_cases/material_warning.py",
+  "selector": "installed-material-warning",
+  "phase": "installed"
+}

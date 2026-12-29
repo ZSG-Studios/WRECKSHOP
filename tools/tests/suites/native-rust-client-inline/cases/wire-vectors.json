@@ -1,0 +1,7 @@
+{
+  "id": "wire-vectors",
+  "filter": "runtime::bindings::live::tests::wire_vectors",
+  "source": "game/runtime/bindings/live/tests.rs",
+  "source_hold": "daybreak",
+  "windows_only": false
+}

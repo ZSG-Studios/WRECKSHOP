@@ -1,0 +1,10 @@
+{
+  "id": "writer-gap-invalidation",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "writer-gap-invalidation",
+  "label": "PASS exact writer gap invalidates affected sequence window",
+  "refusal": null,
+  "fixture": "gap",
+  "intervalNs": 1000000000,
+  "tick": 67
+}

@@ -1,0 +1,10 @@
+{
+  "id": "shared-ticks-carry-and-recovery",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "shared-ticks-carry-and-recovery",
+  "label": "PASS composed original role wire rows, tick identity, carry and recovery",
+  "refusal": null,
+  "fixture": "window",
+  "intervalNs": 1000000000,
+  "tick": 67
+}

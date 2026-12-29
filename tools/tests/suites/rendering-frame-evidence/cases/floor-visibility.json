@@ -1,0 +1,7 @@
+{
+  "id": "floor-visibility",
+  "source": "tools/pipeline/domains/rendering/native/src/frames/fixtures.rs",
+  "selector": "floor-visibility",
+  "label": "PASS frame missing floor",
+  "refusal": "floor was absent"
+}
