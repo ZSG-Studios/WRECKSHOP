@@ -1,1 +1,0 @@
-Select-NativeRustTest 'server::live::timing::tests::stalled_tick_recorder_preserves_committed_lane_and_solves' 'game/server/live/cases/timing/stalled_tick_recorder_preserves_committed_lane_and_solves.rs' 'WindowsServerFirstFenceTimingUnitTests'

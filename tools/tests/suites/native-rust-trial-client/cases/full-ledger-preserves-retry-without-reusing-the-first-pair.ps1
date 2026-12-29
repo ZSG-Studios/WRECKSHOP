@@ -1,1 +1,0 @@
-Select-NativeRustTest 'shared::trial::tests::full_ledger_preserves_retry_without_reusing_the_first_pair' 'game/shared/trial/cases/tests/full_ledger_preserves_retry_without_reusing_the_first_pair.rs' 'supplemental'

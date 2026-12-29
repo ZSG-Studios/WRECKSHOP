@@ -1,1 +1,0 @@
-Select-NativeRustTest 'shared::physics::lane::tests::sensor_edges_use_start_pose_before_the_committed_target' 'game/shared/physics/lane/cases/tests/sensor_edges_use_start_pose_before_the_committed_target.rs' 'wreckshop'

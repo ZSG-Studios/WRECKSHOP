@@ -108,8 +108,9 @@ verified Xmake 3.1.3 outside the directory setup will populate. Follow the
 [host prerequisites and archive pins](tools/pipeline/domains/build/README.md#bootstrap).
 For this shell only, set `XMAKE_GLOBALDIR` and `XMAKE_CONFIGDIR` to the
 absolute paths of `.data/cache/xmake` and `.data/build/xmake` in the
-checkout. Restore previous values when finished. Legacy bootstrap scripts
-are for rollback only.
+checkout. Restore previous values when finished. The [previous bootstrap
+and test scripts](https://github.com/ZSG-Studios/WRECKSHOP/tree/305459cd8e103b65a2d7c4fe1e402a0e373acfe4/tools)
+remain in Git for comparison and rollback.
 
 To explore the checkout before installing Cargo or a guest SDK, use
 `xmake ws list` for addon languages and `xmake ws test-list` for registered

@@ -1,1 +1,0 @@
-Select-NativeRustTest 'shared::trial::local_fixture::tests::missed_original_cannot_be_relabelled_as_copy' 'game/shared/trial/cases/local_fixture/missed_original_cannot_be_relabelled_as_copy.rs' 'supplemental'

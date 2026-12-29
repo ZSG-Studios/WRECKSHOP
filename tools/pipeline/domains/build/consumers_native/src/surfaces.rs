@@ -154,7 +154,7 @@ pub fn inspect(s:&Snapshot,out:&mut Findings)->Result<()>{
             let deny=concat!("\"boa_engine\", \"rquick","js\", \"mlua\"");
             retired(&raw.replacen(deny,"",1))
         }else{retired(raw)};
-        if !matches!(path.as_str(),"tools/consumers.ps1"|"game/runtime/addon-host/tests.rs")&&retired_name{out.insert(format!("retired-name:{path}"));}
+        if path!="game/runtime/addon-host/tests.rs"&&retired_name{out.insert(format!("retired-name:{path}"));}
         for symbol in old.find_iter(raw){out.insert(format!("retired:{}",symbol.as_str()));}
         found.extend(symbols.find_iter(raw).map(|m|m.as_str()));
     }

@@ -1,1 +1,0 @@
-Select-NativeRustTest 'server::sessions::presentation::tests::missed_application_is_observed_without_late_application_or_progression' 'game/server/sessions/cases/presentation/missed_application_is_observed_without_late_application_or_progression.rs' 'ServerSessionPresentationUnitTests'

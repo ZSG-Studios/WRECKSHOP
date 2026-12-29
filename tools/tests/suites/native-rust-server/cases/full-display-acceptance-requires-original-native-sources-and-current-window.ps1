@@ -1,1 +1,0 @@
-Select-NativeRustTest 'server::sessions::presentation::tests::full_display_acceptance_requires_original_native_sources_and_current_window' 'game/server/sessions/cases/presentation/full_display_acceptance_requires_original_native_sources_and_current_window.rs' 'ServerSessionPresentationUnitTests'

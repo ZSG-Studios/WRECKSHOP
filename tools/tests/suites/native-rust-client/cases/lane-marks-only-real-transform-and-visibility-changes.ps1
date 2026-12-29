@@ -1,1 +1,0 @@
-Select-NativeRustTest 'client::rendering::lane::tests::lane_marks_only_real_transform_and_visibility_changes' 'game/client/rendering/cases/lane/lane_marks_only_real_transform_and_visibility_changes.rs' 'wreckshop'

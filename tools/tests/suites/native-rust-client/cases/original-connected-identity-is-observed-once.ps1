@@ -1,1 +1,0 @@
-Select-NativeRustTest 'client::play::peer_observation::tests::original_connected_identity_is_observed_once' 'game/client/play/cases/peer_observation/original_connected_identity_is_observed_once.rs' 'WindowsClientPeerObservationUnitTests'

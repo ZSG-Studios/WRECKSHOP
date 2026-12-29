@@ -10,7 +10,7 @@ credits each contributor. The prototype workwear and shoes use MakeHuman
 under CC0.
 
 The Rust and website lists are generated from the lockfiles. After a dependency
-change, run `tools/notices.ps1`. `tools/notices.ps1 -Check` fails when the
+change, run `xmake ws notices generate`. `xmake ws notices check` fails when the
 lists no longer match, or when an engine revision or tool version written here
 differs from its pin.
 
@@ -218,9 +218,9 @@ The `MIT / Apache-2.0` label of that crate covers its Rust code only.
 
 ## Guest toolchains and runtimes
 
-The compilers are downloaded by `tools/windows/setup.ps1` from the pins in
-[packages.psd1](tools/windows/packages.psd1) and
-[rust.psd1](tools/windows/rust.psd1). None is stored in this repository. Built
+The Windows setup task uses the pins in
+[packages.json](tools/pipeline/backends/windows/packages.json) and
+[rust.json](tools/pipeline/backends/windows/rust.json). None of the compilers is stored in this repository. Built
 guest modules are not stored either. Whoever distributes a built guest
 distributes the code in the third column and must include its license.
 
@@ -341,7 +341,7 @@ in `sdk/runtimes/` and the sources in `tools/addons/` call the public
 interfaces of Luau and Mono. These files come from the EGP-Wasm project,
 see [open items](#open-items): the Luau adapter; `reactor.c`,
 `defer.h`, `framework.s`, `network-deny.c` and `noncrypto.h` in
-`sdk/runtimes/dotnet`; `bindings.ps1` and `bindings.proj` in `tools/addons/dotnet`; and
+`sdk/runtimes/dotnet`; `bindings.proj` in `tools/addons/dotnet`; and
 `tools/addons/dotnet/pack`, rewritten in Rust from that project's
 `pack.mjs` and `validate.mjs`.
 

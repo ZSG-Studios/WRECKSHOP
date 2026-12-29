@@ -1,1 +1,0 @@
-Select-NativeRustTest 'shared::trial::tests::retry_without_an_original_invocation_is_never_promoted' 'game/shared/trial/cases/tests/retry_without_an_original_invocation_is_never_promoted.rs' 'supplemental'

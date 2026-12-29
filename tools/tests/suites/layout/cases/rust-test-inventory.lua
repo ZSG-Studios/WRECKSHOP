@@ -101,15 +101,5 @@ function check(ctx, row, work_dir)
         table.insert(incomplete, gap.name .. " (" .. #gap.filters .. " missing, first " .. gap.filters[1] .. ")")
     end
     assert(#incomplete == 0, "Incomplete native server registrations: " .. table.concat(incomplete, ", "))
-    if os.isfile(path.join(ctx.root, "tools/wreckshop.ps1")) then
-        local launcher = ctx.layout.source(ctx, "tools/wreckshop.ps1")
-        local legacy = assert(launcher:match("\n    %$serverGroups = %[ordered%]@{\n(.-)\n    }\n"),
-                              "Missing compatibility selector table")
-        local compatibility = {}
-        for key, module in legacy:gmatch("([%w_]+)%s*=%s*'(server::[%w_:]+)::'") do
-            table.insert(compatibility, key .. "=" .. module)
-        end
-        ctx.layout.same(wanted, compatibility, "Windows compatibility selector")
-    end
     return true
 end

@@ -48,7 +48,7 @@ impl Sources {
                 sources.$kind.push($folder.to_owned());
             };
         }
-        // The same language IDs as tools/addons/catalog.psd1.
+        // The same language IDs as tools/pipeline/domains/build/catalog.json.
         macro_rules! movement {
             ($($language:literal),+) => {
                 $(embed!(

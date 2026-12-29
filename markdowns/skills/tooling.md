@@ -76,8 +76,11 @@ a menu entry. A missing provider or unimplemented handler blocks that step.
    Keep unverified legacy inputs for comparison. Never silently fall back
    to a script, a different compiler, a network download in offline mode
    or another machine's evidence.
-3. Reserve the old Windows and Linux bootstraps, PowerShell launchers and
-   PSD1 inputs for rollback. Keep original inputs and receipts intact.
+3. Use the [rollback snapshot](https://github.com/ZSG-Studios/WRECKSHOP/tree/305459cd8e103b65a2d7c4fe1e402a0e373acfe4/tools)
+   for historical PowerShell and PSD1 inputs. Keep original receipts intact.
+   Leave retired files out of the active tree. When replacing a tool, remove
+   superseded callers, update inventories and guides, and record parity gaps
+   in the same change.
    Use the [isolated lifecycle](../organization.md#validation-scope-and-recovery)
    for a selected step on an eligible host. It requires a working primary toolchain
    and locked helper inputs. The controller supplies child paths and

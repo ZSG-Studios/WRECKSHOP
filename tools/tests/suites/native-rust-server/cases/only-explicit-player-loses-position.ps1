@@ -1,1 +1,0 @@
-Select-NativeRustTest 'server::authority::presentation::tests::only_explicit_player_loses_position' 'game/server/authority/cases/presentation/only_explicit_player_loses_position.rs' 'ServerAuthorityPresentationUnitTests'

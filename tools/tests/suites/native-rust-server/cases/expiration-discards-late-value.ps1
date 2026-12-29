@@ -1,1 +1,0 @@
-Select-NativeRustTest 'server::authority::controls::construction::tests::expiration_discards_late_value' 'game/server/live/cases/construction/expiration_discards_late_value.rs' 'WindowsServerRestorationJobUnitTests'

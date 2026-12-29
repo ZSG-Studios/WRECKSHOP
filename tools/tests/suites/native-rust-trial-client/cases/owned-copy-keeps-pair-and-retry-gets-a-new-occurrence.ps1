@@ -1,1 +1,0 @@
-Select-NativeRustTest 'shared::trial::tests::owned_copy_keeps_pair_and_retry_gets_a_new_occurrence' 'game/shared/trial/cases/tests/owned_copy_keeps_pair_and_retry_gets_a_new_occurrence.rs' 'supplemental'

@@ -199,13 +199,13 @@ failure in the existing handoff.
 
 | Boundary | What to inspect |
 | --- | --- |
-| Test inventory | [Discovery](../tools/pipeline/core/registry.lua) can identify an unported directory by `suite.psd1`. [Layout](../tools/tests/suites/layout/cases/) also compares retained compatibility files. A check that reads text still depends on that file if the read is mandatory. |
+| Test inventory | [Discovery](../tools/pipeline/core/registry.lua) reads suite manifests. [Layout](../tools/tests/suites/layout/cases/) checks the active inputs. Historical script names in migration records identify the original cases only. |
 | Build inputs | Follow [build dispatch](../tools/pipeline/core/build.lua) into the named domain. Include [consumer source checks](../tools/pipeline/domains/build/consumers_native/src/surfaces.rs), [target policy](../tools/pipeline/domains/build/target_source.lua), compiler records, native helpers and locked dependencies. The C# revision-setting check reads [managed.lua](../tools/pipeline/domains/backlog/managed.lua). |
 | Launch and review | [Launch dispatch](../tools/pipeline/core/launch.lua) resolves separate providers for play, staging, sessions, [gameplay review](../tools/pipeline/domains/gameplay/live.lua) and [rendering review](../tools/pipeline/domains/rendering/live.lua). A missing provider blocks that command. Keep the [original scenarios](../tools/live/scenarios/), reviewed hooks and independent receipts until their exact replacements are qualified. |
 | Offline fixtures | A [gameplay case](../tools/pipeline/domains/gameplay/coordinator.lua) can carry the old script path as provenance. Process preflight can recognize an old shell command as a conflict. Neither observation establishes that a script ran. |
 | Runtime | [Connection files](../game/shared/networking/connection/files.rs), [issuer](../game/server/authority/issuer.rs) and [control files](../game/server/authority/control_files.rs) use [native process handling](../game/shared/networking/connection/private_process.rs) and Daybreak's [private-files helper](../tools/pipeline/domains/daybreak/native/). Check the [published helper and receipt](../tools/pipeline/domains/build/README.md#handoffs) beside the correct role or test harness. |
 | Live admission | The [session launcher](../tools/pipeline/domains/launch/session.lua) calls [Daybreak's provider](../tools/pipeline/domains/daybreak/launch.lua) through `prepare`. [Role supervision](../tools/pipeline/domains/launch/live_roles.lua) rechecks the reviewed helper digest, role evidence and provider admission before start. Follow the [mode limits](../tools/live/scenarios/README.md#first-playable-scenario). Helper installation alone grants no live approval. |
 
-Keep legacy Windows and Linux bootstraps, launchers and slot scripts for
-rollback only. Compare command behavior, checked inputs, role artifacts and counts
-before retiring a caller. Record native qualification separately for each platform.
+Use the [archived tooling](https://github.com/ZSG-Studios/WRECKSHOP/tree/305459cd8e103b65a2d7c4fe1e402a0e373acfe4/tools)
+for rollback and comparison. Compare command behavior, checked inputs,
+role artifacts and counts. Record native qualification separately for each platform.

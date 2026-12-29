@@ -1,1 +1,0 @@
-Select-NativeRustTest 'server::sessions::presentation::tests::authored_display_steps_apply_only_at_the_exact_tick_in_order' 'game/server/sessions/cases/presentation/authored_display_steps_apply_only_at_the_exact_tick_in_order.rs' 'ServerSessionPresentationUnitTests'

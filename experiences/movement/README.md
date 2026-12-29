@@ -117,7 +117,7 @@ must yield no entry or exit for the same crossing.
    for capture requirements.
 
 The [scripted checkpoint schedule](../../tools/pipeline/domains/gameplay/plan/stock.json)
-samples after the movement bursts. The [legacy ABI reference vectors](../../tools/tests/multiplayer/movement-vectors.psd1)
+samples after the movement bursts. The [legacy ABI reference vectors](https://github.com/ZSG-Studios/WRECKSHOP/blob/305459cd8e103b65a2d7c4fe1e402a0e373acfe4/tools/tests/multiplayer/movement-vectors.psd1)
 also use −70 mm for an inside sample and +80 mm for an outside sample. Those
 are separate reference positions from the scripted +10 mm and +100 mm
 checkpoints. The [recipient comparison schedule](../../tools/pipeline/domains/gameplay/compare/checkpoints.json)

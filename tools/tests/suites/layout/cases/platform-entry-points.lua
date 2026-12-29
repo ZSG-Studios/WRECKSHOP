@@ -10,9 +10,5 @@ function check(ctx, row, work_dir)
     end
     local pins = "tools/pipeline/domains/launch/pins.lua"
     l.pattern(l.source(ctx, pins), 'local subject%s*=%s*"experiences/movement/multiplayer"', pins)
-    local session = "tools/live/session.ps1"
-    if os.isfile(path.join(ctx.root, session)) then
-        l.pattern(l.source(ctx, session), "%$subject%s*=%s*'experiences/movement/multiplayer'", session)
-    end
     return true
 end

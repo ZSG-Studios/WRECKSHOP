@@ -17,7 +17,6 @@ end
 local function unread(file)
     return file:match("^engine/") or file:match("^LICENSES/") or file:match("^markdowns/plan/results/.*%.md$")
         or file == "Cargo.lock" or file == "website/package-lock.json" or file == "THIRD-PARTY-NOTICES.md"
-        or file == "tools/windows/gnu-names.psd1" or file == "tools/tests/target.ps1"
 end
 
 local function exceptions(root)
@@ -46,18 +45,6 @@ local function exceptions(root)
                                   table.concat(rust.ImportLibraries, " "), packages.zig.Hash}, " ")
         keep("tools/pipeline/backends/windows/backlog-tools.json", '"pin": "' .. pin .. '"')
     end
-    -- Rollback sources are still scanned as text while present.
-    local tool = "tools/windows/toolchain.ps1"
-    keep(tool, 'Invoke-Compiler "$($paths.zig)/zig.exe" cc --target=' .. legacy:gsub("%-pc", "") ..
-               " '-E' '-P' -w -x c " .. string.char(96))
-    keep(tool, 'Invoke-Compiler "$($paths.zig)/zig.exe" dll' .. 'tool -m i386:x86-64 -d $source -l $library')
-    keep(tool, '$definitions = "$($paths.zig)/lib/libc/' .. component:sub(6) .. '"')
-    keep(tool, 'if (Test-Path -LiteralPath $library) { throw "' .. component .. ' already carries lib$Name.a. Remove $Name from rust.psd1." }')
-    keep("tools/windows/rust.psd1", "'" .. component .. "' = '" .. hash_value .. "'")
-    keep("tools/windows/rust.psd1", "# Windows libraries that locked crates link by name and " .. component .. " does not carry.")
-    keep("tools/tests/expected.psd1", "'tools/windows/rust.psd1' = 'cargo', 'rustc', 'rustfmt', 'rust-std', '" .. component .. "', 'wasm-std'")
-    keep("tools/windows/setup.ps1", "'" .. component .. [[' = "$libraries/self-contained/libunwind.a"]])
-    keep("tools/windows/target.ps1", "$name = $item.Name -replace '^" .. component .. "-'")
     return allowed
 end
 

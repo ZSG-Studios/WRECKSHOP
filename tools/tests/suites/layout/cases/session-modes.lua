@@ -23,13 +23,5 @@ function check(ctx, row, work_dir)
     local review = l.source(ctx, native):gsub("%s+", "")
     l.contains(review, 'matches!(role,"A"|"B"|"BClean"|"BCrash")', native)
     l.contains(review, 'role=="Blank"', native)
-    local session = "tools/live/session.ps1"
-    if os.isfile(path.join(ctx.root, session)) then
-        l.contains(l.source(ctx, session), "[ValidateSet('" .. table.concat(modes, "','") .. "')][string] $Mode = 'Full',", session)
-    end
-    local frames = "tools/tests/multiplayer/frames.ps1"
-    if os.isfile(path.join(ctx.root, frames)) then
-        l.contains(l.source(ctx, frames), "[ValidateSet('Blank', 'A', 'B', 'BClean', 'BCrash', IgnoreCase = $false)]", frames)
-    end
     return true
 end

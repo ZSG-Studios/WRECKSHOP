@@ -1,1 +1,0 @@
-Select-NativeRustTest 'shared::diagnostics::wire::peer_wire_tests::ambiguous_game_peer_row_contains_no_inferred_identity' 'game/shared/diagnostics/cases/wire/ambiguous_game_peer_row_contains_no_inferred_identity.rs' 'SharedPeerWireUnitTests'

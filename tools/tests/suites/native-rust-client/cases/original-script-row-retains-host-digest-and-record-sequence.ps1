@@ -1,1 +1,0 @@
-Select-NativeRustTest 'shared::diagnostics::wire::script_load_wire_tests::original_script_row_retains_host_digest_and_record_sequence' 'game/shared/diagnostics/cases/wire/original_script_row_retains_host_digest_and_record_sequence.rs' 'WindowsSharedScriptLoadWireUnitTests'

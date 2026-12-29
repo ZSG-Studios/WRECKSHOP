@@ -1,1 +1,0 @@
-Select-NativeRustTest 'server::sessions::presentation::tests::full_display_refuses_different_run_viewer_and_exclusive_fence' 'game/server/sessions/cases/presentation/full_display_refuses_different_run_viewer_and_exclusive_fence.rs' 'ServerSessionPresentationUnitTests'

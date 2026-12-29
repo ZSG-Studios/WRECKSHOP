@@ -1,1 +1,0 @@
-Select-NativeRustTest 'server::live::trial_fixture::tests::missing_observation_does_not_suppress_authored_release' 'game/server/live/cases/trial_fixture/missing_observation_does_not_suppress_authored_release.rs' 'supplemental'

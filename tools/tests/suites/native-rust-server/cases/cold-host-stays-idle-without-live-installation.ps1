@@ -1,1 +1,0 @@
-Select-NativeRustTest 'server::sessions::stop::tests::cold_host_stays_idle_without_live_installation' 'game/server/sessions/cases/stop/cold_host_stays_idle_without_live_installation.rs' 'ServerSessionUnitTests'

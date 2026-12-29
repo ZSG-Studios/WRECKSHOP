@@ -1,1 +1,0 @@
-Select-NativeRustTest 'client::play::peer_observation::tests::full_width_public_identity_and_conflict_are_bounded' 'game/client/play/cases/peer_observation/full_width_public_identity_and_conflict_are_bounded.rs' 'WindowsClientPeerObservationUnitTests'

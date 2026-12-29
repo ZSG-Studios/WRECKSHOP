@@ -1,1 +1,0 @@
-Select-NativeRustTest 'server::sessions::stop::tests::authoritative_clock_admits_irregular_minute' 'game/server/sessions/cases/stop/authoritative_clock_admits_irregular_minute.rs' 'ServerSessionUnitTests'

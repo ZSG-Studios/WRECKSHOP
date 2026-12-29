@@ -1,1 +1,0 @@
-Select-NativeRustTest 'shared::physics::lane::tests::accepted_directions_are_single_steps_clamped_at_both_ends' 'game/shared/physics/lane/cases/tests/accepted_directions_are_single_steps_clamped_at_both_ends.rs' 'wreckshop'

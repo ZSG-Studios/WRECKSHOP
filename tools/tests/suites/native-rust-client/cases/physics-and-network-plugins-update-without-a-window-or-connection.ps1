@@ -1,1 +1,0 @@
-Select-NativeRustTest 'tests::physics_and_network_plugins_update_without_a_window_or_connection' 'game/cases/main/physics_and_network_plugins_update_without_a_window_or_connection.rs' 'wreckshop'

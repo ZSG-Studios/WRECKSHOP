@@ -1,1 +1,0 @@
-Select-NativeRustTest 'shared::trial::gameplay_input::tests::repeated_projection_preserves_each_real_occurrence' 'game/shared/trial/cases/gameplay_input/repeated_projection_preserves_each_real_occurrence.rs' 'supplemental'

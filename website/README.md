@@ -11,8 +11,7 @@ Use the [workspace bootstrap](../markdowns/skills/tooling.md#bootstrap-and-trans
 The site needs the pinned Node toolchain and cached locked npm inputs
 for offline builds. Stage verified tool archives and the locked Cargo
 cache for the [native build helper](../tools/pipeline/domains/build/lifecycle_bridge.lua).
-Cargo cache preparation does not populate npm. Keep the old Windows
-script for rollback only.
+Cargo cache preparation does not populate npm.
 
 ```text
 xmake ws --offline setup

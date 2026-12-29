@@ -1,1 +1,0 @@
-Select-NativeRustTest 'server::authority::presentation::tests::hidden_contact_preserves_visible_player_state_and_genuine_cue' 'game/server/authority/cases/presentation/hidden_contact_preserves_visible_player_state_and_genuine_cue.rs' 'ServerAuthorityPresentationUnitTests'

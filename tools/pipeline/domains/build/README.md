@@ -3,8 +3,8 @@
 Use the root `xmake ws` task in a full Git checkout. Windows x64 is the first
 qualification host. Linux x64 and Apple silicon macOS have source support
 pending native qualification. A host never claims a run for a different OS
-or CPU. Preserve the independent rollback scripts, caches and evidence until a
-separate parity decision. The execution hold applies to the examples below.
+or CPU. Preserve the [rollback snapshot](https://github.com/ZSG-Studios/WRECKSHOP/tree/305459cd8e103b65a2d7c4fe1e402a0e373acfe4/tools),
+caches and evidence until a separate parity decision. The execution hold applies to the examples below.
 
 ## Bootstrap
 

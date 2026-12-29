@@ -27,14 +27,5 @@ function check(ctx, row, work_dir)
             ctx.layout.source(ctx, "tools/pipeline/domains/daybreak/" .. name .. ".lua")
         end
     end
-    for _, file in ipairs({
-        "scenarios/first-playable.psd1", "scenarios/plan.ps1", "scenarios/input.ps1",
-        "session/trial-anchor.ps1", "session/trial-application-plan.ps1", "session/retained-trial-plan.ps1",
-        "trial-mismatch-release.ps1", "session/trial-selection.ps1", "session/trial-handoff.ps1",
-        "session/managed-trial-observers.ps1", "session/trial-public-finish.ps1", "session/trial-launcher-closure.ps1"
-    }) do
-        local adapter = "tools/live/" .. file
-        if os.isfile(path.join(ctx.root, adapter)) then ctx.layout.source(ctx, adapter) end
-    end
     return true
 end

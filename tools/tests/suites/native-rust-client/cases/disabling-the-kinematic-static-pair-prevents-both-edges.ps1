@@ -1,1 +1,0 @@
-Select-NativeRustTest 'shared::physics::lane::tests::disabling_the_kinematic_static_pair_prevents_both_edges' 'game/shared/physics/lane/cases/tests/disabling_the_kinematic_static_pair_prevents_both_edges.rs' 'wreckshop'

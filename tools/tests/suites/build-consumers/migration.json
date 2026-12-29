@@ -2304,6 +2304,12 @@
       "Path": "tools/pipeline/domains/build/lifecycle-native/src/unix_driver.rs",
       "Disposition": "keep",
       "Note": "Provides reviewed Linux and macOS host bindings for the shared lifecycle driver."
+    },
+    {
+      "Id": "M385",
+      "Path": "tools/pipeline/domains/launch/collection.lua",
+      "Disposition": "keep",
+      "Note": "Collects launch evidence and checks the movement multiplayer subject."
     }
   ]
 }

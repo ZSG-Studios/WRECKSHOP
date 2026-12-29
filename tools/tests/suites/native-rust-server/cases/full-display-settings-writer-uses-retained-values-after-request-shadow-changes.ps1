@@ -1,1 +1,0 @@
-Select-NativeRustTest 'server::live::observations::full_display_settings_writer_uses_retained_values_after_request_shadow_changes' 'game/server/live/cases/observations/full_display_settings_writer_uses_retained_values_after_request_shadow_changes.rs' 'ServerLivePresentationUnitTests'

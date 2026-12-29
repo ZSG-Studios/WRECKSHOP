@@ -114,8 +114,5 @@ function check(ctx, row, work_dir)
     for _, name in ipairs({"source_rows", "verify_source", "project_identity", "public_identity"}) do
         l.contains(pins, "function " .. name .. "(", pin_source)
     end
-    if os.isfile(path.join(ctx.root, "tools/wreckshop.ps1")) then
-        l.pattern(l.source(ctx, "tools/wreckshop.ps1"), "%$Command%s+%-eq%s+'live%-normalize'", "tools/wreckshop.ps1")
-    end
     return true
 end

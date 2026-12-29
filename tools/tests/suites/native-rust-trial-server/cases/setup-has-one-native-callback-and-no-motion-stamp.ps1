@@ -1,1 +1,0 @@
-Select-NativeRustTest 'server::live::gameplay::tests::setup_has_one_native_callback_and_no_motion_stamp' 'game/server/live/cases/gameplay/setup_has_one_native_callback_and_no_motion_stamp.rs' 'supplemental'

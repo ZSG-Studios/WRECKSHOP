@@ -1,1 +1,0 @@
-Select-NativeRustTest 'server::authority::controls::construction::tests::constructor_failure_is_delivered_once' 'game/server/live/cases/construction/constructor_failure_is_delivered_once.rs' 'WindowsServerRestorationJobUnitTests'

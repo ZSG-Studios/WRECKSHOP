@@ -1,1 +1,0 @@
-Select-NativeRustTest 'server::sessions::presentation::tests::ordinary_app_has_no_selected_display_resource' 'game/server/sessions/cases/presentation/ordinary_app_has_no_selected_display_resource.rs' 'ServerSessionPresentationUnitTests'

@@ -1,1 +1,0 @@
-Select-NativeRustTest 'client::play::capture::tests::frame_control_last_reader_sees_current_sample_and_reset_counts' 'game/client/play/cases/capture/frame_control_last_reader_sees_current_sample_and_reset_counts.rs' 'wreckshop'

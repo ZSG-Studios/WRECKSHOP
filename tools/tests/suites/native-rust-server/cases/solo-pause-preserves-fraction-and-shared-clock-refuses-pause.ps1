@@ -1,1 +1,0 @@
-Select-NativeRustTest 'server::sessions::stop::tests::solo_pause_preserves_fraction_and_shared_clock_refuses_pause' 'game/server/sessions/cases/stop/solo_pause_preserves_fraction_and_shared_clock_refuses_pause.rs' 'ServerSessionUnitTests'

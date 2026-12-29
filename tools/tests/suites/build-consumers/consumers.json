@@ -1326,7 +1326,7 @@
     },
     {
       "Id": "D134",
-      "Path": "tools/live/session/private/full-data-scope.cs",
+      "Path": "tools/pipeline/domains/daybreak/native/src/full_data.rs",
       "Disposition": "keep",
       "Note": "Names the Full movement fixture data scope."
     },

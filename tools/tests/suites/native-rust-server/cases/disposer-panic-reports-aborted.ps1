@@ -1,1 +1,0 @@
-Select-NativeRustTest 'server::authority::controls::construction::tests::disposer_panic_reports_aborted' 'game/server/live/cases/construction/disposer_panic_reports_aborted.rs' 'WindowsServerRestorationJobUnitTests'

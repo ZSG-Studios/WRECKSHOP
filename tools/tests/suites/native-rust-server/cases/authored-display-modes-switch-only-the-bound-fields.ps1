@@ -1,1 +1,0 @@
-Select-NativeRustTest 'server::authority::presentation::tests::authored_display_modes_switch_only_the_bound_fields' 'game/server/authority/cases/presentation/authored_display_modes_switch_only_the_bound_fields.rs' 'ServerAuthorityPresentationUnitTests'

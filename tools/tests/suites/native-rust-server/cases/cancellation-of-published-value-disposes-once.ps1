@@ -1,1 +1,0 @@
-Select-NativeRustTest 'server::authority::controls::construction::tests::cancellation_of_published_value_disposes_once' 'game/server/live/cases/construction/cancellation_of_published_value_disposes_once.rs' 'WindowsServerRestorationJobUnitTests'

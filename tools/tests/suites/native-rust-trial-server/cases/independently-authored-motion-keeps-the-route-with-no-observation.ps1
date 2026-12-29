@@ -1,1 +1,0 @@
-Select-NativeRustTest 'server::live::trial_application::tests::independently_authored_motion_keeps_the_route_with_no_observation' 'game/server/live/cases/trial_application/independently_authored_motion_keeps_the_route_with_no_observation.rs' 'supplemental'

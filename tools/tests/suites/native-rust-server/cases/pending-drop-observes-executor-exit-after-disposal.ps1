@@ -1,1 +1,0 @@
-Select-NativeRustTest 'server::authority::controls::construction::tests::pending_drop_observes_executor_exit_after_disposal' 'game/server/live/cases/construction/pending_drop_observes_executor_exit_after_disposal.rs' 'WindowsServerRestorationJobUnitTests'

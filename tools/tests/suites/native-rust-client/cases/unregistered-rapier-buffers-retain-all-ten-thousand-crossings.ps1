@@ -1,1 +1,0 @@
-Select-NativeRustTest 'shared::physics::lane::tests::unregistered_rapier_buffers_retain_all_ten_thousand_crossings' 'game/shared/physics/lane/cases/tests/unregistered_rapier_buffers_retain_all_ten_thousand_crossings.rs' 'wreckshop'

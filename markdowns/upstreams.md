@@ -210,8 +210,8 @@ See [Local patches](#local-patches) for every change to upstream source.
 
 Use the same pinned Cargo environment to inspect the dependency tree
 and the two development features. Keep the workspace admission and
-output checks in force. On legacy Windows routes `tools/cargo.ps1`
-provides the environment and accepts the arguments following `cargo`.
+output checks in force. The [Cargo adapter](../tools/pipeline/domains/build/cargo.lua)
+defines the workspace environment.
 
 ```text
 cargo tree --locked --workspace

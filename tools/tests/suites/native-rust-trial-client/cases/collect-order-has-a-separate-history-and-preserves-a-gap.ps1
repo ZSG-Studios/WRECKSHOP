@@ -1,1 +1,0 @@
-Select-NativeRustTest 'shared::trial::local_fixture::tests::collect_order_has_a_separate_history_and_preserves_a_gap' 'game/shared/trial/cases/local_fixture/collect_order_has_a_separate_history_and_preserves_a_gap.rs' 'supplemental'

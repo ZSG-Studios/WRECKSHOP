@@ -1,1 +1,0 @@
-Select-NativeGuest 'assemblyscript' 'direct'

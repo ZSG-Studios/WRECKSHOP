@@ -42,8 +42,8 @@ before starting the invalid-scale check. A generation receipt confirms the
 files were written. A separate conformance receipt is required for a GLB pass.
 Failed native operations emit a failure marker and leave their logs and any
 files already written available for diagnosis.
-The [PowerShell coordinator](../../tests/suites/rendering-foundry/run.ps1)
-remains available for Windows rollback with its original `Blender` input.
+The [suite coordinator](../../tests/suites/rendering-foundry/run.lua)
+routes the selected case to its registered implementation.
 
 ## Native source commands
 

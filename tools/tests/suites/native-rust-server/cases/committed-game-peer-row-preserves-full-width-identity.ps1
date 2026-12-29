@@ -1,1 +1,0 @@
-Select-NativeRustTest 'shared::diagnostics::wire::peer_wire_tests::committed_game_peer_row_preserves_full_width_identity' 'game/shared/diagnostics/cases/wire/committed_game_peer_row_preserves_full_width_identity.rs' 'SharedPeerWireUnitTests'

@@ -1,1 +1,0 @@
-Select-NativeRustTest 'shared::trial::local_fixture::tests::two_frozen_release_lists_preserve_the_owned_context' 'game/shared/trial/cases/local_fixture/two_frozen_release_lists_preserve_the_owned_context.rs' 'supplemental'

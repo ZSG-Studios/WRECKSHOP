@@ -19,6 +19,8 @@ function run(ctx, name, domain, expected)
         seen[row.id] = true
         local initial = hash.sha256(file)
         local spec = data.read(file)
+        -- The original path identifies the pre-migration case in Git. Only the
+        -- selected JSON file is read and hashed for this run.
         local original = "tools/tests/suites/" .. name .. "/cases/" .. row.id .. ".ps1"
         assert(spec.id == row.id and spec.source == original, "case identity or original source differs")
         data.write(path.join(work, "gameplay-input.json"), {

@@ -1,1 +1,0 @@
-Select-NativeRustTest 'runtime::startup::tests::a_task_cancelled_before_it_ran_counts_until_its_values_drop' 'game/runtime/cases/startup/a_task_cancelled_before_it_ran_counts_until_its_values_drop.rs' 'wreckshop'

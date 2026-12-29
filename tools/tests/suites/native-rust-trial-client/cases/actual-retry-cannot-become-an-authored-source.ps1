@@ -1,1 +1,0 @@
-Select-NativeRustTest 'shared::trial::gameplay_fixture::cases::actual_retry_cannot_become_an_authored_source' 'game/shared/trial/cases/gameplay_fixture_cases/actual_retry_cannot_become_an_authored_source.rs' 'supplemental'

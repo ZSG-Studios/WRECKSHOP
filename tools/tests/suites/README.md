@@ -99,7 +99,12 @@ including executed and passed counts. Grouped `test-server` receipts also
 bind ordered selectors and exact filters. Package commands `test-worker`,
 `test-world` and ungrouped Unix `test-server` require a package receipt
 with the exact host inventory, ordered cases and matching counts. Refuse an
-unreviewed server inventory. Keep these receipts separate from the registered
+unreviewed server inventory. `NativeServerUnitTestsByHost` selects the
+server debug profile. It includes the common binary tests outside `client::`,
+server groups and individual portable cases from mixed groups. Some group
+names retain the original Windows suite name even when Rust compiles those
+tests on both Unix hosts. Native execution remains separately qualified.
+Keep these receipts separate from the registered
 `native-rust-*` and `native-world` suites and from workspace acceptance.
 
 ### Host tools for launch and evidence readers
@@ -277,5 +282,6 @@ Scope is `case` or `suite`. Return rows in the selected order. When using
 must match `ctx.run_id`. The master rechecks source pins and cancellation
 before publishing a selection. Keep diagnostics separate. Native receipts
 govern external artifacts. Avoid host switches in case files. Use the
-shared platform resolver and dedicated host backends. Legacy scripts and
-data remain for rollback while qualification is outstanding.
+shared platform resolver and dedicated host backends. Git revision
+`305459cd8e103b65a2d7c4fe1e402a0e373acfe4` preserves the retired scripts
+and data for rollback. Their historical results do not qualify the current suites.

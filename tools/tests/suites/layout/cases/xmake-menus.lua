@@ -144,9 +144,5 @@ function check(ctx, row, work_dir)
     end
     ctx.layout.contains(ctx.layout.source(ctx, "tools/pipeline/core/entry.lua"),
                         "commands.route(ctx, flags, subject, legacy_linux)", "tools/pipeline/core/entry.lua")
-    local adapter = "tools/xmake.ps1"
-    if os.isfile(path.join(ctx.root, adapter)) then
-        ctx.layout.pattern(ctx.layout.source(ctx, adapter), "&%s+%$xmake%s+ws%s+%-P%s+%$root%f[^%w_]", adapter)
-    end
     return true
 end

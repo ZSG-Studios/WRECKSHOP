@@ -1,1 +1,0 @@
-Select-NativeRustTest 'shared::physics::lane::tests::message_maintenance_clears_each_buffer_in_both_dimensions' 'game/shared/physics/lane/cases/tests/message_maintenance_clears_each_buffer_in_both_dimensions.rs' 'wreckshop'

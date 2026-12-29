@@ -8,7 +8,6 @@ local retired = {
 -- fallback following the current-directory lookup may name its old trailer.
 local original = "libraries" .. "/wasmtime"
 local trailer = "$record = Invoke-SourceGit log -1 '--grep=^git-subtree-dir: " .. original .. "/*$' '--format=%b' HEAD"
-local compatibility_assertion = "$_.Line.Trim() -cne '" .. trailer:gsub("'", "''") .. "'"
 local lookups = {
     ["pipeline/domains/build/upstream.lua"] = {
         "local function history(folder)",
@@ -26,19 +25,13 @@ local lookups = {
     }
 }
 
-local function stale(relative, text)
+local function stale(text)
     for raw in text:gmatch("[^\r\n]+") do
-        local trimmed = raw:match("^%s*(.-)%s*$")
-        local history = relative == "upstream.ps1" and trimmed == trailer
-        local assertion = relative == "tests/suites/layout/cases/retired-tool-paths.ps1"
-                          and trimmed == compatibility_assertion
-        if not history and not assertion then
-            local line = raw:lower():gsub("\\", "/")
-            for parent, names in pairs(retired) do
-                if line:find(parent .. "/", 1, true) then
-                    for _, name in ipairs(names) do
-                        if line:find("%f[%w_]" .. parent .. "/" .. name .. "%f[^%w_%-]") then return raw end
-                    end
+        local line = raw:lower():gsub("\\", "/")
+        for parent, names in pairs(retired) do
+            if line:find(parent .. "/", 1, true) then
+                for _, name in ipairs(names) do
+                    if line:find("%f[%w_]" .. parent .. "/" .. name .. "%f[^%w_%-]") then return raw end
                 end
             end
         end
@@ -46,13 +39,12 @@ local function stale(relative, text)
 end
 
 local function controls()
-    assert(not stale("upstream.ps1", trailer) and stale("another.ps1", trailer))
-    assert(stale("upstream.ps1", trailer .. " " .. original))
-    for file, lookup in pairs(lookups) do
+    assert(stale(trailer) and stale(trailer .. " " .. original))
+    for _, lookup in pairs(lookups) do
         local source = table.concat(lookup, "\n")
-        assert(not stale(file, source), "Rejected current Git history lookup")
-        assert(stale(file, source .. "\n" .. original .. "/src"), "Accepted a retired live directory")
-        assert(stale(file, source .. "\n" .. trailer), "Accepted a legacy fallback in a portable reader")
+        assert(not stale(source), "Rejected current Git history lookup")
+        assert(stale(source .. "\n" .. original .. "/src"), "Accepted a retired live directory")
+        assert(stale(source .. "\n" .. trailer), "Accepted a legacy fallback in a portable reader")
     end
 end
 
@@ -102,7 +94,7 @@ function check(ctx, row, work_dir)
         for _, file in ipairs(os.files(path.join(tools, "**." .. extension))) do
             if ctx.cancelled() then raise("Layout scan cancelled") end
             local relative = ctx.layout.relative(file, tools)
-            local raw = stale(relative, io.readfile(file))
+            local raw = stale(io.readfile(file))
             if raw then raise("Stale tooling path in %s: %s", relative, raw) end
         end
     end

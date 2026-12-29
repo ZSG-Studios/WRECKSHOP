@@ -83,15 +83,27 @@ impl Snapshot {
         let mut ids=BTreeSet::new();
         let mut covered=BTreeSet::new();
         let added=array(&self.migration["Consumers"])?;
-        require!(self.migration["schema"]==1&&added.len()==384&&added.iter().enumerate().all(|(n,row)|
+        require!(self.migration["schema"]==1&&added.len()==385&&added.iter().enumerate().all(|(n,row)|
             row["Id"]==format!("M{:03}",n+1)&&row["Disposition"]=="keep"&&!field(row,"Path").ends_with('/')),
             "supplemental consumer inventory changed");
+        // Retain the historical IDs for the R0 controls. Only the exact rows
+        // retired from 305459cd may be absent from the current checkout.
+        let mut retired_rows=Vec::new();
         for row in rows.iter().chain(added) {
             let path=string(&row["Path"])?;
             let id=string(&row["Id"])?;
             if !ids.insert(id)||!covered.insert(path) {out.insert(format!("duplicate:{id}"));}
             if !matches!(field(row,"Disposition"),"keep"|"rename"|"migrate")||field(row,"Note").trim().is_empty(){out.insert(format!("note:{path}"));}
-            if path.ends_with('/') {
+            if path.ends_with(".ps1") || path.ends_with(".psd1") {
+                retired_rows.push(format!("{id} {path} {} {}",field(row,"Disposition"),field(row,"Holds")));
+                if self.files.contains_key(path){out.insert(format!("old:{path}"));}
+                if let Some(needle)=row["Holds"].as_str(){
+                    let driver="tools/pipeline/domains/build/slot_driver.lua";
+                    if !self.files.get(driver).is_some_and(|src|code(driver,src).contains(needle)){
+                        out.insert(format!("holds:{driver}"));
+                    }
+                }
+            }else if path.ends_with('/') {
                 if !matches!(path,"markdowns/"|"documents/"){out.insert("scope".into());}
                 if !self.files.keys().any(|f|f.starts_with(path)){out.insert(format!("missing:{path}"));}
             }else if let Some(raw)=self.files.get(path){
@@ -99,6 +111,9 @@ impl Snapshot {
                     if !code(path,raw).contains(needle){out.insert(format!("holds:{path}"));}
                 }
             }else{out.insert(format!("missing:{path}"));}
+        }
+        if sha(retired_rows.join("\n"))!="C4077F9A58AAB0C2A9AD922BB4260E5D3771D91F0FC6ED3E23781D4BBF046336"{
+            out.insert("retired consumer inventory".into());
         }
         for (letter,n) in [("C",16),("D",337)] {
             for i in 1..=n {let id=format!("{letter}{i:02}");if !ids.contains(id.as_str()){out.insert(format!("required:{id}"));}}
@@ -144,6 +159,7 @@ impl Snapshot {
                 let active="tools/pipeline/domains/backlog/managed.lua";
                 self.files.get(active).is_some_and(|src|code(active,src).contains("Build-ManagedPayload"))
             }else if path.ends_with("bindings.ps1"){
+                if self.files.contains_key(path){out.insert(format!("old:{path}"));}
                 self.files.contains_key("tools/pipeline/domains/backlog/managed.cs")
             }else{
                 self.files.contains_key(path)
