@@ -49,6 +49,19 @@ use crate::{
     WinitSettings, WinitUserEvent, WINIT_WINDOWS,
 };
 
+/// Optional observation of calls made by the Winit runner. Insert before running the app.
+#[derive(Resource, Default, Clone, Copy)]
+pub struct WinitUpdateObservation {
+    /// One-based ordinal of the current call to App::update.
+    pub ordinal: u64,
+    /// Window and callback entry when a RedrawRequested event directly drove this update.
+    pub redraw: Option<(Entity, Instant)>,
+    /// Instant immediately before the current App::update call.
+    pub entered: Option<Instant>,
+    /// Last completed update ordinal and the instant after App::update returned.
+    pub returned: Option<(u64, Instant)>,
+}
+
 /// Persistent state that is used to run the [`App`] according to the current
 /// [`UpdateMode`].
 pub(crate) struct WinitAppRunnerState {
@@ -211,13 +224,16 @@ impl ApplicationHandler<WinitUserEvent> for WinitAppRunnerState {
         window_id: WindowId,
         event: WindowEvent,
     ) {
+        let redraw_at = (matches!(&event, WindowEvent::RedrawRequested)
+            && self.world().contains_resource::<WinitUpdateObservation>())
+        .then(Instant::now);
         self.window_event_received = true;
 
         #[cfg_attr(
             not(target_os = "windows"),
             expect(unused_mut, reason = "only needs to be mut on windows for now")
         )]
-        let mut manual_run_redraw_requested = false;
+        let mut manual_redraw_window = None;
 
         WINIT_WINDOWS.with_borrow(|winit_windows| {
             ACCESS_KIT_ADAPTERS.with_borrow_mut(|access_kit_adapters| {
@@ -440,7 +456,7 @@ impl ApplicationHandler<WinitUserEvent> for WinitAppRunnerState {
                             // Have the startup behavior run in about_to_wait, which prevents issues with
                             // invisible window creation. https://github.com/bevyengine/bevy/issues/18027
                             if self.startup_forced_updates == 0 {
-                                manual_run_redraw_requested = true;
+                                manual_redraw_window = Some(window);
                             }
                         }
                     }
@@ -456,8 +472,8 @@ impl ApplicationHandler<WinitUserEvent> for WinitAppRunnerState {
             });
         });
 
-        if manual_run_redraw_requested {
-            self.redraw_requested(_event_loop);
+        if let Some(window) = manual_redraw_window {
+            self.redraw_requested(_event_loop, redraw_at.map(|at| (window, at)));
         }
     }
 
@@ -490,7 +506,7 @@ impl ApplicationHandler<WinitUserEvent> for WinitAppRunnerState {
         //       while preserving the iOS fix in https://github.com/bevyengine/bevy/pull/11245
         //       The monitor sync logic likely belongs in monitor event handlers and not here.
         #[cfg(not(target_os = "windows"))]
-        self.redraw_requested(event_loop);
+        self.redraw_requested(event_loop, None);
 
         // Have the startup behavior run in about_to_wait, which prevents issues with
         // invisible window creation. https://github.com/bevyengine/bevy/issues/18027
@@ -511,7 +527,7 @@ impl ApplicationHandler<WinitUserEvent> for WinitAppRunnerState {
                     || self.window_event_received
                     || headless_or_all_invisible())
             {
-                self.redraw_requested(event_loop);
+                self.redraw_requested(event_loop, None);
             }
         }
     }
@@ -533,7 +549,11 @@ impl ApplicationHandler<WinitUserEvent> for WinitAppRunnerState {
 }
 
 impl WinitAppRunnerState {
-    fn redraw_requested(&mut self, event_loop: &ActiveEventLoop) {
+    fn redraw_requested(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        redraw: Option<(Entity, Instant)>,
+    ) {
         let mut redraw_message_cursor = MessageCursor::<RequestRedraw>::default();
         let mut close_message_cursor = MessageCursor::<WindowCloseRequested>::default();
 
@@ -640,7 +660,7 @@ impl WinitAppRunnerState {
             // If no windows are visible, redraw calls will never succeed, which results in no app update calls being performed.
             // This is a temporary solution, full solution is mentioned here: https://github.com/bevyengine/bevy/issues/1343#issuecomment-770091684
             if !self.ran_update_since_last_redraw || all_invisible {
-                self.run_app_update();
+                self.run_app_update(redraw);
                 #[cfg(feature = "custom_cursor")]
                 self.update_cursors(event_loop);
                 #[cfg(not(feature = "custom_cursor"))]
@@ -792,13 +812,30 @@ impl WinitAppRunnerState {
         handle_event && self.lifecycle.is_active()
     }
 
-    fn run_app_update(&mut self) {
+    fn run_app_update(&mut self, redraw: Option<(Entity, Instant)>) {
         self.reset_on_update();
 
         self.forward_bevy_events();
 
         if self.app.plugins_state() == PluginsState::Cleaned {
+            let ordinal = self
+                .world_mut()
+                .get_resource_mut::<WinitUpdateObservation>()
+                .map(|mut sample| {
+                    sample.ordinal = sample.ordinal.wrapping_add(1);
+                    sample.redraw = redraw;
+                    sample.entered = Some(Instant::now());
+                    sample.ordinal
+                });
             self.app.update();
+            if let Some(ordinal) = ordinal {
+                let returned = Instant::now();
+                if let Some(mut sample) =
+                    self.world_mut().get_resource_mut::<WinitUpdateObservation>()
+                {
+                    sample.returned = Some((ordinal, returned));
+                }
+            }
         }
     }
 
