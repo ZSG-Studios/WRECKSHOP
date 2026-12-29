@@ -41,12 +41,29 @@ function confirm(ctx, selection, result)
         local names = package_tests.package_case_names(ctx, inventory)
         local files = import("tools.pipeline.domains.build.files", {rootdir=ctx.root, anonymous=true})
         local subject = ctx.command == "test-server" and "workspace/test-server-ungrouped" or "workspace/" .. ctx.command
+        local package = ({["test-worker"]="wreckshop-worker", ["test-world"]="wreckshop-world",
+                          ["test-server"]="wreckshop"})[ctx.command]
+        local cargo = result.cargoCommand
+        local target = assert(ctx.package_target,"Missing native package target")
+        assert(data.is_array(cargo) and type(result.platform) == "string" and result.platform ~= "" and
+               result.platform == target.triple and type(target.output) == "string" and path.is_absolute(target.output) and
+               data.is_object(result.build) and result.build.target == result.platform and
+               result.build.role == ctx.command, "Incomplete package test command binding")
+        local expected_command = {"cargo","test","--locked","--offline","--target",target.triple,
+                                  "--target-dir",target.output,"-p",package}
+        if ctx.command == "test-server" then
+            table.join2(expected_command, {"--no-default-features","--features","server"})
+        end
+        assert(#cargo == #expected_command, "Package test command length differs")
+        for index, value in ipairs(expected_command) do
+            assert(cargo[index] == value, "Package test command differs at argument " .. index)
+        end
+        local invoked = table.join({"xmake","ws",ctx.command},ctx.args or {},{"--offline"})
+        assert(data.is_array(result.command) and #result.command == #invoked,"Missing package launcher arguments")
+        for index,value in ipairs(invoked) do
+            assert(result.command[index] == value,"Package launcher argument differs at " .. index)
+        end
         assert(result.subject == subject and result.offline == true and
-               data.is_array(result.command) and result.command[1] == "xmake" and
-               result.command[2] == "ws" and result.command[3] == ctx.command and
-               data.is_array(result.cargoCommand) and result.cargoCommand[1] == "cargo" and
-               result.cargoCommand[2] == "test" and result.cargoCommand[3] == "--locked" and
-               result.cargoCommand[4] == "--offline" and
                data.is_array(result.cases) and #result.cases == #names and #names > 0 and
                result.caseSha256 == files.digest(table.concat(names, "\n")) and
                result.counts.expected == #names and result.counts.executed == #names and

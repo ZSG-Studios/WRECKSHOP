@@ -17,7 +17,7 @@ local function one(rows, name, value)
 end
 
 local function key(row)
-    return row.incarnation .. "/" .. row.requestId
+    return identity.decimal(row.incarnation) .. "/" .. identity.decimal(row.requestId)
 end
 
 local function unique(index, id, row)
@@ -89,7 +89,7 @@ end
 local function prefix(s, worker, ready, loss, cutoff)
     local faults = {module=true,trap=true,fuel=true,deadline=true,refused=true,internal=true}
     for _,row in ipairs(worker.rows) do
-        local e = s.exchanges[key(row)]
+        local e = s.exchanges[identity.decimal(row.incarnation) .. "/" .. row.requestId]
         assert(e and e.workerPid == worker.pid and e.requestTick == row.requestTick and e.tick < cutoff
             and e.sequence > ready.sequence and e.sequence < loss.sequence, "Invalid interrupted worker prefix")
         local lane = s.journal.commits[e.tick]

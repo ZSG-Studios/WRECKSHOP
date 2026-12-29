@@ -52,6 +52,10 @@ function replacement(original,replacement,obs,presentation,by_tick)
         local expiry=positive(obs,retired.oldExpiryNs)
         assert(greater(expiry,admitted_ns),"original admission outside observed expiry")
     end
+    local original_point=old.nativePoint
+    if not present(original_point) then return end
+    assert(original_point.kind=="event-point" and original_point.retirementRef==null and retired.timeoutSeconds==10,
+        "original native admission point or timeout differs")
     local s,r,a=retired.nativeSnapshot,retired.nativePoint,admitted.nativePoint
     if not present(s) or not present(r) or not present(a) then return end
     if s.timerState~="active" then
@@ -61,7 +65,7 @@ function replacement(original,replacement,obs,presentation,by_tick)
     if not present(a.retirementRef) then return end
     assert(s.kind=="in-force-at-retirement" and r.kind=="event-point" and a.kind=="event-point" and
         a.retirementRef==retired.sequence,"missing in-force native timer or actual event point")
-    for _,row in ipairs({s,r,a}) do
+    for _,row in ipairs({old,original_point,admitted,s,r,a}) do
         local instance,clock_epoch=positive(obs,row.clockInstance),positive(obs,row.clockEpoch)
         if not instance or not clock_epoch then return end
         assert(instance==obs.decimal(old.clockInstance) and clock_epoch==obs.decimal(old.clockEpoch),
@@ -69,7 +73,10 @@ function replacement(original,replacement,obs,presentation,by_tick)
     end
     if not present(s.deadlineBits) or not present(r.bits) or not present(a.bits) then return end
     local deadline,retirement,admission=bits(s.deadlineBits),bits(r.bits),bits(a.bits)
-    assert(retirement<=admission and retirement<deadline and admission<deadline,"replacement outside original exclusive native expiry")
+    local original_bits=bits(original_point.bits)
+    local original_ns=positive(obs,old.elapsedNs);if not original_ns then return end
+    assert(original_bits<=retirement and not greater(original_ns,retired_ns) and
+        retirement<=admission and retirement<deadline and admission<deadline,"replacement outside original exclusive native expiry")
     return {kind="original-native-replacement",original=old,retired=retired,admitted=admitted,
         originalRef=admitted.originalRef,originalRaw=admitted.originalRaw,tick=admitted.tick,
         native={OriginalRef=old.sequence,RetirementRef=retired.sequence,AdmissionRef=admitted.sequence,
@@ -149,4 +156,66 @@ function verify(plan,records,phases,obs)
     assert(cues==plan.Expected.NewCueCount,"replacement received an unregistered historical cue")
     return {status="original-rejoin-sources-retained",native=native.originalRef,presentation=presentation,
         originalStop=old.stop,replacementStop=new.stop,appliedDisplacements=moves}
+end
+-- Project only facts already retained by the original native reader. This is
+-- NOT a rejoin-collection.json: the independent launcher observer and complete
+-- event/lifecycle ordering remain mandatory and cannot be inferred here.
+function native_sources(plan,records,phases,obs)
+    assert(plan.Mode=="RejoinVariant" and (plan.Variant=="crash-rejoin-inside-timeout" or
+        plan.Variant=="concurrent-same-player"),"unselected original rejoin projection")
+    local host,old,new=assert(records.Host),assert(records.B),assert(records.BClean)
+    assert(host.authority_header and host.authority_end and host.run==host.session and
+        old.run==host.run and old.session==host.session and new.run==host.run and new.session==host.session and
+        old.attempt==1 and new.attempt==2 and host.identity~=old.identity and host.identity~=new.identity and
+        old.identity~=new.identity,"closed original rejoin sources unavailable")
+    local name=plan.Variant=="concurrent-same-player" and "overlap-retired-old-generation" or
+        "replacement-retired-old-peer-before-timeout"
+    local retained=assert(phases[name],"original native replacement phase missing")
+    local actual=assert(replacement(old,new,obs,assert(phases["replacement-attempt"]),plan.AnchorTick+210),
+        "original native replacement evidence unavailable")
+    assert(retained.original==actual.original and retained.retired==actual.retired and retained.admitted==actual.admitted,
+        "replacement projection substituted its original journal occurrences")
+    local before,retired,admitted=actual.original,actual.retired,actual.admitted
+    assert(obs.journal[before.sequence]==before and obs.journal[retired.sequence]==retired and
+        obs.journal[admitted.sequence]==admitted,"native projection does not use original journal rows")
+    local claim={Schema=2,Domain="native-binary64-seconds",OriginalRef=before.sequence,RetirementRef=retired.sequence,
+        AdmissionRef=admitted.sequence,DeadlineBits=actual.native.DeadlineBits,
+        RetirementBits=actual.native.RetirementBits,AdmissionBits=actual.native.AdmissionBits}
+    local binding={Run=host.run,Session=host.session,Host=host.identity,OldProcess=old.identity,NewProcess=new.identity,
+        ClockInstance=before.clockInstance,ClockEpoch=before.clockEpoch,Player=before.player,
+        OldPeer=before.peer,NewPeer=admitted.peer,OldEpoch=before.epoch,NewEpoch=admitted.epoch}
+    local host_replacement={OriginalProcess=old.identity,ReplacementProcess=new.identity,HostProcess=host.identity,
+        OriginalEpoch=before.epoch,OriginalPeer=before.peer,OriginalTick=before.tick,
+        ReplacementEpoch=admitted.epoch,ReplacementPeer=admitted.peer,Player=before.player,
+        ClockInstance=before.clockInstance,ClockEpoch=before.clockEpoch,Reason=retired.reason,
+        RetirementSequence=retired.sequence,RetirementTick=retired.tick,RetiredAtNs=retired.elapsedNs,
+        ActivationSequence=admitted.sequence,ActivationTick=admitted.tick,ActivatedAtNs=admitted.elapsedNs,
+        EvidenceId=admitted.originalRef,Claim=claim}
+    return {ProofId=plan.Variant,NativeStatus="before",
+        NativeExpiry={Binding=binding,Claim=claim,JournalSha256=hash.sha256(host.authority):upper()},
+        HostReplacement=host_replacement}
+end
+
+-- Exact source locator used by session.lifetime.presentation; this is only a
+-- retained frame reference, never an observation of process liveness or time.
+function frame_reference(records,phases,obs)
+    local old,new=assert(records.B),assert(records.BClean)
+    local presented=assert(phases["replacement-attempt"])
+    local baseline,drawn=assert(presented.baseline),assert(presented.frame)
+    assert(new.replacement_baseline==baseline and new.visual==drawn and baseline.process==new.identity and
+        new.attempt==2 and old.identity~=new.identity and drawn.process==new.identity and
+        presented.originalRef==drawn.originalRef and presented.originalRaw==drawn.originalRaw and
+        drawn.extractionLine>baseline.line and drawn.readbackLine>drawn.extractionLine,
+        "original replacement frame sources differ")
+    local frame=tonumber(drawn.frame)
+    assert(type(drawn.frame)=="string" and drawn.frame:match("^[1-9]%d*$") and frame and
+        frame<=9007199254740991 and string.format("%.0f",frame)==drawn.frame,
+        "original replacement frame counter is not lossless")
+    local tick=tonumber(drawn.tick:match("^Some%((%d+)%)$"))
+    assert(tick and tick==presented.tick and tick>=baseline.tick and drawn.epoch=="Some("..baseline.epoch..")",
+        "original replacement frame confirmation differs")
+    return {Process=new.identity,Attempt=new.attempt,Epoch=obs.data.decode(baseline.epoch,"original frame epoch"),
+        BaselineTick=baseline.tick,Tick=tick,Frame=frame,BaselineLine=baseline.line,
+        ExtractionLine=drawn.extractionLine,ReadbackLine=drawn.readbackLine,
+        EvidenceId="replacement-frame-"..drawn.frame.."-line-"..drawn.readbackLine}
 end

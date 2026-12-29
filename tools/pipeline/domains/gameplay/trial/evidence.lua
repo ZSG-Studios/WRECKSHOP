@@ -3,8 +3,8 @@
 -- preserve all non-integral JSON tokens without ever treating one as a tick.
 local function number(p,raw)
     if raw:match("^%-?%d+$") and not raw:match("^%-?0%d") then
-        local n=tonumber(raw)
-        if n>=-9007199254740991 and n<=9007199254740991 then return n end
+        local digits=raw:sub(1,1)=="-" and raw:sub(2) or raw
+        if #digits<16 or (#digits==16 and digits<="9007199254740991") then return tonumber(raw) end
     else
         local mantissa=raw:gsub("[eE][%+%-]?%d+$","")
         assert(not mantissa:match("^%-?0%d") and
@@ -12,7 +12,9 @@ local function number(p,raw)
     end
     local atom=p.interned[raw]
     if not atom then
-        atom=p.general and {[false]=raw} or {}
+        -- A JSON object cannot supply this key. Structural comparisons must
+        -- distinguish numeric atoms from each other and from empty objects.
+        atom={[false]=raw}
         p.interned[raw],p.lexemes[atom]=atom,raw
     end
     return atom
@@ -21,17 +23,25 @@ end
 function init(p)
     p.lexemes,p.interned={},{}
     local h=p.common
+    local function capture_id(v)
+        local raw=p.lexemes[v]
+        if not raw then return h.integer(v) end
+        return p.interned[raw]==v and raw:match("^[1-9]%d*$")~=nil and
+            (#raw<19 or (#raw==19 and raw<="9223372036854775807"))
+    end
     p.common=h.clone(h,{
+        capture_id=capture_id,
         integer=function(v,minimum)
-            local raw=p.lexemes[v]
-            if not raw then return h.integer(v,minimum) end
-            return raw:match("^[1-9]%d*$") and (#raw<19 or (#raw==19 and raw<="9223372036854775807"))
+            if not p.lexemes[v] then return h.integer(v,minimum) end
+            return capture_id(v)
         end,
         decimal=function(v) return p.lexemes[v] or h.decimal(v) end,
         identifier=function(s)
             if not s then return nil end
-            assert(s:match("^%d+$"),"invalid public id")
-            return number(p,s)
+            assert(s:match("^[1-9]%d*$"),"invalid public id")
+            local v=number(p,s)
+            assert(capture_id(v),"public id outside signed 64-bit range")
+            return v
         end
     })
 end

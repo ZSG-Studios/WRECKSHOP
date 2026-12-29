@@ -97,8 +97,9 @@ local function workspace(ctx,e,entry,work,logs,inventory)
         return
     end
     local parser = lane(ctx,"domains.verification.discovery.cargo")
-    local verdict = parser.verdict(err.."\n"..out,parser.names(inventory,ctx.host,false),inventory.IgnoredTests,0)
+    local verdict = parser.verdict(err.."\n"..out,parser.names(inventory,ctx.host,false),inventory.IgnoredTests,entry.exitCode)
     entry.counts,entry.skipped = verdict.counts,verdict.skipped
+    entry.logs = {stdout=e.files.file_hash(path.join(logs,"test.log")),stderr=e.files.file_hash(path.join(logs,"cargo.stderr"))}
     entry.build.artifacts,entry.build.artifactPaths = harnesses(ctx,e,err)
     entry.build.privateHelper = assert(e.private_test,"missing workspace private-files handoff")
     if ctx.slot then e.private_slot.record_test(entry) end

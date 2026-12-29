@@ -17,6 +17,21 @@ end
 
 function verify_native(expiry,old,ret,new,src)
     local b,c=expiry.Binding,expiry.Claim
+    assert(old.kind=="admittedPeer" and ret.kind=="retiredPeer" and new.kind=="admittedPeer" and
+        old.sequence<ret.sequence and ret.sequence<new.sequence and ret.reason=="replacement" and
+        ret.peer==old.peer and ret.epoch==old.epoch and ret.player==old.player and
+        old.peer~=new.peer and old.epoch~=new.epoch and old.player==new.player,"wrong replacement lineage")
+    assert(ret.timeoutSeconds==10,"wrong replacement timeout")
+    -- An additional Host elapsed-clock observation can contradict the native
+    -- witness, but cannot supply it. Never compare elapsedNs to binary64 bits.
+    local function earlier(left,right)
+        assert(src.positive(left) and src.positive(right),"invalid elapsed observation")
+        local x,y=identity.decimal(left),identity.decimal(right)
+        return #x<#y or (#x==#y and x<y)
+    end
+    if ret.oldExpiryNs~=null then
+        assert(earlier(new.elapsedNs,ret.oldExpiryNs),"contradictory elapsed expiry")
+    end
     assert(c.Schema==2 and c.Domain=="native-binary64-seconds" and c.OriginalRef==old.sequence and
         c.RetirementRef==ret.sequence and c.AdmissionRef==new.sequence,"wrong lifecycle references")
     assert(b.OldPeer==old.peer and b.NewPeer==new.peer and b.OldEpoch==old.epoch and
@@ -39,10 +54,13 @@ function verify_native(expiry,old,ret,new,src)
     local deadline,retired,admitted=bits(s.deadlineBits),bits(r.bits),bits(a.bits)
     assert(deadline==c.DeadlineBits and retired==c.RetirementBits and admitted==c.AdmissionBits,
         "native instants differ from claim")
-    assert(bits(original.bits)<=retired and old.elapsedNs<=ret.elapsedNs and ret.elapsedNs<=new.elapsedNs,
+    assert(bits(original.bits)<=retired and not earlier(ret.elapsedNs,old.elapsedNs) and not earlier(new.elapsedNs,ret.elapsedNs),
         "original admission or retirement out of order")
     assert(retired<=admitted and admitted<deadline,"replacement outside exclusive native timeout")
-    return true
+    -- Retain the observed timer separately from the launcher's claim.
+    return true,{ClockInstance=s.clockInstance,ClockEpoch=s.clockEpoch,TimeoutSeconds=ret.timeoutSeconds,
+        OriginalRef=old.sequence,RetirementRef=ret.sequence,AdmissionRef=new.sequence,
+        OriginalBits=original.bits,RetirementBits=retired,AdmissionBits=admitted,DeadlineBits=deadline}
 end
 
 local function matched(j,role,client,tick,src)
@@ -123,7 +141,7 @@ function verify(proof,c,j,original,replacement,scripts,frame,src)
         ret.player==old.player and ret.reason=="replacement" and old.sequence<ret.sequence and ret.sequence<new.sequence and
         old.tick<=hold and hold<=ret.tick and ret.tick<=new.tick and
         new.tick<=baseline.tick and baseline.tick<=anchor+210,"ambiguous or late replacement")
-    verify_native(c.NativeExpiry,old,ret,new,src)
+    local _,timer=verify_native(c.NativeExpiry,old,ret,new,src)
     local b=c.NativeExpiry.Binding
     local h=c.HostReplacement
     assert(h.OriginalEpoch==old.epoch and h.OriginalPeer==old.peer and h.OriginalTick==old.tick and
@@ -136,14 +154,15 @@ function verify(proof,c,j,original,replacement,scripts,frame,src)
         assert(h.Claim[key]==c.NativeExpiry.Claim[key],"replacement claim differs at "..key)
     end
     assert(frame.Process==b.NewProcess and frame.Epoch==new.epoch and frame.BaselineLine==baseline.line and
-        frame.BaselineTick==baseline.tick,"replacement frame cites another baseline")
+        frame.BaselineTick==baseline.tick and frame.Tick>=baseline.tick and frame.Tick<=anchor+210,
+        "replacement frame cites another baseline or misses cutoff")
     local held,heldLink=matched(j,old,original,hold,src)
     local first,baseLink=matched(j,new,replacement,baseline.tick,src)
     local body=held.bodyId
     assert(heldLink.Publication<ret.sequence and held.owner==old.player and held.positionMm[1]==100 and
         held.contacts==1 and first.owner==null and first.bodyId==body and first.positionMm[1]==100 and
         first.contacts==1,"wrong holding state or replacement baseline")
-    local refs={Lifecycle={Presentation=frame,ObserverSha256=c.ObserverSha256,OriginalAdmission=old.sequence,
+    local refs={NativeTimer=timer,Lifecycle={Presentation=frame,ObserverSha256=c.ObserverSha256,OriginalAdmission=old.sequence,
         Retirement=ret.sequence,ReplacementAdmission=new.sequence,Barrier=h.EvidenceId,
         ReplacementStartOrder=c.Lifecycle.ReplacementStartOrder,OriginalExitOrder=c.Lifecycle.OriginalExitOrder,
         ReplacementAttemptOrder=c.Lifecycle.ReplacementAttemptOrder},Hold=heldLink,Ticks={}}

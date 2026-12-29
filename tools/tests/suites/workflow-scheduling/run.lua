@@ -6,11 +6,11 @@ function run(ctx)
     local runner = import("core.runner", {rootdir = base, anonymous = true})
     local domain = import("domains.scheduling.queue_handoff", {rootdir = base, anonymous = true})
     local declared = registry.read(ctx.suite_dir)
-    if ctx.name ~= "workflow-scheduling" or declared.name ~= ctx.name or #declared.cases ~= 100 then
-        raise("workflow-scheduling requires the 100 registered cases in suite.json")
+    if ctx.name ~= "workflow-scheduling" or declared.name ~= ctx.name or #declared.cases ~= 109 then
+        raise("workflow-scheduling requires the 109 registered cases in suite.json")
     end
     local full = ctx.scope == "suite"
-    if (not full and ctx.scope ~= "case") or #ctx.cases ~= (full and 100 or 1) then
+    if (not full and ctx.scope ~= "case") or #ctx.cases ~= (full and 109 or 1) then
         raise("Incomplete workflow-scheduling selection for %s", tostring(ctx.scope))
     end
     local expected = {}

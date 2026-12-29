@@ -197,7 +197,7 @@ impl Tree {
         Ok((created, exited))
     }
 
-    pub fn observed_utc_times(&self) -> io::Result<(String, String)> {
+    pub fn observed_utc_times(&self) -> io::Result<(String, String, u64, u64)> {
         fn utc(ticks: u64) -> io::Result<String> {
             let file = FileTime { low: ticks as u32, high: (ticks >> 32) as u32 };
             let mut time = SystemTime::default();
@@ -210,7 +210,7 @@ impl Tree {
         }
 
         let (created, exited) = self.observed_times()?;
-        Ok((utc(created)?, utc(exited)?))
+        Ok((utc(created)?, utc(exited)?, created, exited))
     }
 
     pub fn is_test_client(image: &Path, incompatible: bool) -> bool {

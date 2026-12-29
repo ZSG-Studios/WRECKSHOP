@@ -100,6 +100,10 @@ local function publish_logs(root,joined)
     end
     -- Keep physical worker logs under their original names. A file alone
     -- cannot supply a process birth, owned exit or interruption verdict.
+    for _,worker in ipairs(joined.workers) do
+        local evidence = worker.lifetime
+        copy(path.join(root,evidence.sourceLeaf),evidence.sourceLeaf,evidence.sha256,"Worker")
+    end
     for _,file in ipairs(os.files(path.join(root,"worker.log*"))) do
         local name = path.filename(file)
         if name == "worker.log" or name:match("^worker%.log%.incarnation%-[1-9]%d*$") then
@@ -189,8 +193,28 @@ function compose(ctx,input,closed,core)
     end
     assert(roles.Host and table.empty(facts),"Unmatched original process")
     for role in pairs(retained.records) do assert(roles[role],"Unmatched retained process") end
+    local lifetimes = import("tools.pipeline.domains.launch.worker_lifetimes",opts)
+    joined.workers = lifetimes.publish(root,roles.Host,retained,data)
     local leaves = publish_logs(root,joined)
     joined.phases = phases(data,retained.phases,leaves,roles)
+    if input.mode == "Full" then
+        local interruption = import("tools.pipeline.domains.launch.worker_interruption",opts)
+        joined.workerInterruption = interruption.publish(root,joined,roles.Host,retained,materialized,data)
+        for _,source in ipairs({record,closed,retained}) do
+            if source.workerInterruption ~= nil and source.workerInterruption ~= json.purenull then
+                local previous = transfer(source.workerInterruption,data)
+                for key,value in pairs(previous) do
+                    assert(joined.workerInterruption[key] == value,"Conflicting original worker interruption at " .. key)
+                end
+            end
+        end
+    elseif input.mode == "ContactDenial" then
+        local contact = import("tools.pipeline.domains.launch.contact",opts)
+        contact.compose(input.contact,joined,roles,retained,data)
+    elseif input.mode == "RejoinVariant" then
+        local rejoin = import("tools.pipeline.domains.launch.rejoin",opts)
+        rejoin.compose(ctx,input,joined,roles,retained,materialized,data)
+    end
     original(file,digest)
     original(plan,planDigest)
     return joined,data.write

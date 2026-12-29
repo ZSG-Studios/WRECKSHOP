@@ -102,6 +102,15 @@
     {"id":"failure-pin-ending","file":"cases/failure-pin-ending.lua"},
     {"id":"scope-pin-ending","file":"cases/scope-pin-ending.lua"},
     {"id":"input-pin-ending","file":"cases/input-pin-ending.lua"},
-    {"id":"receipt-pin-ending","file":"cases/receipt-pin-ending.lua"}
+    {"id":"receipt-pin-ending","file":"cases/receipt-pin-ending.lua"},
+    {"id":"dispatch-bundle","file":"cases/dispatch-bundle.lua"},
+    {"id":"dispatch-helper-only","file":"cases/dispatch-helper-only.lua"},
+    {"id":"dispatch-permissions","file":"cases/dispatch-permissions.lua"},
+    {"id":"dispatch-thread","file":"cases/dispatch-thread.lua"},
+    {"id":"dispatch-pickup","file":"cases/dispatch-pickup.lua"},
+    {"id":"dispatch-recovery","file":"cases/dispatch-recovery.lua"},
+    {"id":"dispatch-missed","file":"cases/dispatch-missed.lua"},
+    {"id":"dispatch-denied","file":"cases/dispatch-denied.lua"},
+    {"id":"dispatch-restart","file":"cases/dispatch-restart.lua"}
   ]
 }

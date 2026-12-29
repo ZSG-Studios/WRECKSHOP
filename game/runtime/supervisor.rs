@@ -1,6 +1,9 @@
 //! Process and transport lifecycle for one Stage 1 server worker.
 //! The caller owns committed state and decides whether to accept a reply.
 
+#[cfg(windows)]
+mod lifetime;
+
 use super::bindings::{
     Record,
     live::{self, Envelope, Frame, Handshake, Load, Session},
@@ -604,6 +607,8 @@ impl Signals {
 
 struct Worker {
     child: Child,
+    #[cfg(windows)]
+    lifetime: Option<lifetime::Observation>,
     outbound: SyncSender<Frame>,
     written: Receiver<io::Result<()>>,
     inbound: Receiver<io::Result<Frame>>,
@@ -643,6 +648,10 @@ impl Worker {
             Some(spawned.is_ok()),
         );
         let mut child = spawned.map_err(|error| Failure::Launch(error.kind()))?;
+        #[cfg(windows)]
+        let lifetime = config.trace_file.as_deref().and_then(|base| {
+            lifetime::Observation::start(base, incarnation, &child)
+        });
         let mut stdin = child.stdin.take().expect("piped worker stdin");
         let mut stdout = child.stdout.take().expect("piped worker stdout");
         let (outbound, writes) = mpsc::sync_channel(1);
@@ -676,6 +685,10 @@ impl Worker {
 
         if let Err(error) = threads {
             terminate(&mut child);
+            #[cfg(windows)]
+            if let Some(observation) = lifetime {
+                observation.finish(&mut child);
+            }
             return Err(Failure::Launch(error.kind()));
         }
 
@@ -686,6 +699,8 @@ impl Worker {
         };
         Ok(Self {
             child,
+            #[cfg(windows)]
+            lifetime,
             outbound,
             written,
             inbound,
@@ -943,6 +958,10 @@ impl Worker {
 impl Drop for Worker {
     fn drop(&mut self) {
         terminate(&mut self.child);
+        #[cfg(windows)]
+        if let Some(observation) = self.lifetime.take() {
+            observation.finish(&mut self.child);
+        }
     }
 }
 

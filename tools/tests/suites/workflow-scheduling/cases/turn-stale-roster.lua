@@ -28,5 +28,20 @@ function run(t)
     if live.turn().Deferred.B ~= "parent-unresolved" then return false end
     live.b.Parallel.Parent, live.b.EligibleOwners = "Daybreak", {"Daybreak"}
     review.AvailableOwners = {"Daybreak"}
-    return live.turn().Plan.ByOwner.Daybreak == "B"
+    if live.turn().Plan.ByOwner.Daybreak ~= "B" then return false end
+
+    -- The two Validation chats have different titles and queue keys.
+    for _, role in ipairs({"Validation", "Foundry Validation"}) do
+        local pair = t.fixture("turn_fixtures")
+        pair.directory = pair.directory .. "\n| Foundry | Foundry Validation | Imports |\n| Workflow | Validation | Gates |"
+        pair.roster = pair.roster:gsub("## Warden workflow support",
+            "| WRECKSHOP · Foundry · Validation | `foundry-id` | model | root |\n## Warden workflow support")
+            .. "\n| WRECKSHOP · Workflow · Validation | `workflow-id` | model | root |"
+        pair.review.RosterPin = t.api.pin(pair.roster)
+        pair.review.Work, pair.review.Released = {pair.b}, pair.b.Requires
+        pair.review.AvailableOwners = {role}
+        pair.b.Parallel.Parent, pair.b.EligibleOwners = role, {role}
+        if pair.turn().Plan.ByOwner[role] ~= "B" then return false end
+    end
+    return true
 end

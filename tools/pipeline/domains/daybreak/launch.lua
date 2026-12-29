@@ -9,7 +9,7 @@ local function ordinary(file)
     local p=file;while p~=path.directory(p) do assert(not os.islink(p),"redirected provider path");p=path.directory(p) end
     return file
 end
-function prepare(ctx,input,flags,deadline)
+local function prepare_owned(ctx,input,flags,deadline,data,special)
     assert(ctx.host=="windows" and not ctx.offline and not ctx.slot and type(deadline)=="number","ordinary Windows primary session required")
     local opt={rootdir=ctx.root,anonymous=true}
     local core=import("tools.pipeline.core.data",opt)
@@ -34,7 +34,7 @@ function prepare(ctx,input,flags,deadline)
         assert(hash.sha256(file):upper()==flags["variant-registry-sha256"],"original variant registry changed")
         input.registry=core.read(file)
     end
-    assert(input.mode=="Full" or input.mode=="EarlyMovement" or input.mode=="H11" or input.mode=="OfflineLocal" or input.mode=="LaneLimit" or input.mode=="RejoinVariant" or input.mode=="Protocol","held or unreviewed session selection")
+    assert(special or input.mode=="Full" or input.mode=="EarlyMovement" or input.mode=="H11" or input.mode=="OfflineLocal" or input.mode=="LaneLimit" or input.mode=="RejoinVariant" or input.mode=="Protocol","held or unreviewed session selection")
     for _,field in ipairs({"WRECKSHOP_ORDINARY_FULL_SELECTION","WRECKSHOP_CONTACT_DENIAL_SELECTION","WRECKSHOP_H11_SELECTION"}) do
         assert(not os.getenv(field),"inherited fixture selection conflicts with original setup")
     end
@@ -55,7 +55,7 @@ function prepare(ctx,input,flags,deadline)
         assert(row.Role=="server" or row.Role=="client" or row.Role=="worker","unrelated role artifact")
         assert(not images[row.Role] and row.Sha256==pins.ArtifactSha256[row.Role] and type(row.Path)=="string" and
             not path.is_absolute(row.Path),"ambiguous original role image")
-        images[row.Role]=ordinary(path.absolute(row.Path,ctx.root))
+        images[row.Role]=ordinary(input.trialImages and assert(input.trialImages[row.Role]) or path.absolute(row.Path,ctx.root))
         assert(os.isfile(images[row.Role]) and hash.sha256(images[row.Role]):upper()==row.Sha256,"changed original role image")
     end
     assert(images.server and images.client and images.worker and path.directory(images.server)==path.directory(images.worker),"original role image set incomplete")
@@ -65,19 +65,19 @@ function prepare(ctx,input,flags,deadline)
         assert(bound.receiptSha256==pins.RoleBuildSha256[name],"original package receipt differs")
     end
     local run_root=path.directory(path.absolute(flags["pins-file"],ctx.root))
-    local stage=ordinary(path.join(run_root,"stage"))
+    local stage=ordinary(input.trialRoot and path.join(input.trialRoot,"stage") or path.join(run_root,"stage"))
     local manifest=path.join(stage,"stage.json")
     assert(os.isdir(stage) and os.isfile(manifest) and hash.sha256(manifest):upper()==pins.StageManifestSha256,"original staged setup changed")
     local public=import("tools.pipeline.domains.launch.public",opt)
     local source_pins=import("tools.pipeline.domains.launch.pins",opt)
     local packages=import("tools.pipeline.domains.launch.stage",opt)
     local role_paths={}
-    for name,file in pairs(public.images(e)) do
+    for name,file in pairs(input.trialImages or public.images(e)) do
         assert(images[name]==file,"role path differs from original platform-owned publication")
         role_paths[name]=path.relative(file,ctx.root):gsub("\\","/")
     end
     local function verify_stage()
-        local checked=source_pins.verify_stage(ctx.root,manifest,role_paths,public.stage_target(e))
+        local checked=source_pins.verify_stage(ctx.root,manifest,role_paths,public.stage_target(e),input.trialRoute)
         assert(checked.ManifestSha256==pins.StageManifestSha256,"original stage receipt changed")
         source_pins.verify_identity(checked.ProjectIdentity,pins.ProtocolSha256)
         if input.mode=="Protocol" then
@@ -110,7 +110,7 @@ function prepare(ctx,input,flags,deadline)
     end
     local subject=stock.Subject;assert(subject=="experiences/movement/multiplayer","wrong gameplay subject")
     -- Prospective local capture allocations only. They confer no admission, lifetime or scope evidence.
-    local label="live-"..hash.uuid4():gsub("-",""):lower()
+    local label=input.trialRoot and path.filename(input.trialRoot) or "live-"..hash.uuid4():gsub("-",""):lower()
     if input.mode=="Full" and input.d29.Case=="FullDisplay" then
         label=path.filename(run_root)
         assert(label:match("^%d%d%d%d%-%d%d%-%d%d_%d%d%-%d%d%-%d%d[_%d]*%-s1%-full%d+$"),"original selected Full stage/run label required")
@@ -118,17 +118,18 @@ function prepare(ctx,input,flags,deadline)
     local run=tonumber(hash.uuid4():gsub("-",""):sub(1,7),16)+1
     local captures={Host=run+1,A=run+2,B=run+3,BClean=run+4,BCrash=run+5,Blank=run+6,Incompatible=run+7}
     local frame_root=ordinary(path.join(ctx.work_dir,"frames"));assert(not os.exists(frame_root));os.mkdir(frame_root)
-    local obs=import("tools.pipeline.domains.daybreak.observations",opt).open(ctx,core)
+    local obs=import("tools.pipeline.domains.daybreak.observations",opt).open(ctx,core,data)
     local visual=import("tools.pipeline.domains.daybreak.frames",opt)
     local outcomes=import("tools.pipeline.domains.daybreak.outcomes",opt)
     local rejoin=import("tools.pipeline.domains.daybreak.rejoin",opt)
     local protocol=import("tools.pipeline.domains.daybreak.protocol",opt)
     local session_order=import("tools.pipeline.domains.daybreak.session_order",opt)
     local worker_completion=import("tools.pipeline.domains.daybreak.worker_completion",opt)
+    local worker_evidence=import("tools.pipeline.domains.daybreak.worker_evidence",opt)
     local barrier_evidence=import("tools.pipeline.domains.daybreak.barrier_evidence",opt)
     local connection=import("tools.pipeline.domains.daybreak.connection",opt).open(ctx,e,images.server,pins.PrivateHelperSha256,deadline,
         {image=pins.ArtifactSha256.server,receipt=pins.RoleBuildSha256.server,exercise=input.mode=="Full" and input.d29.Case or nil})
-    local provider={images=images,scope=({Full="windows-live-full",H11="windows-live-h11",EarlyMovement="windows-live-early-movement",OfflineLocal="windows-live-offline-local",LaneLimit="windows-live-lane-limit",RejoinVariant="windows-live-rejoin-variants",Protocol="windows-live-protocol"})[input.mode]}
+    local provider={images=images,scope=special and special.scope or ({Full="windows-live-full",H11="windows-live-h11",EarlyMovement="windows-live-early-movement",OfflineLocal="windows-live-offline-local",LaneLimit="windows-live-lane-limit",RejoinVariant="windows-live-rejoin-variants",Protocol="windows-live-protocol"})[input.mode]}
     if input.mode=="Protocol" then
         provider.incompatible=ordinary(path.join(e.role_root,"client","wreckshop-client-incompatible"..e.suffix))
         assert(os.isfile(provider.incompatible) and hash.sha256(provider.incompatible):upper()==input.incompatible,"original incompatible image pin differs")
@@ -172,6 +173,7 @@ function prepare(ctx,input,flags,deadline)
     local endpoint=flags.bind or "127.0.0.1:24061"
     local prepared=pcall(function()
     connection.prepare(endpoint)
+    if special then special.initialize({ctx=ctx,input=input,flags=flags,e=e,images=images,connection=connection,records=records,requests=requests,finished=finished,original_attempts=original_attempts,phases=phases,obs=obs,run=run,captures=captures,label=label,stock=stock,stage=stage,provider=provider,budget=budget,scan=scan,build=build,pins=pins,core=core,worker_starts=worker_starts,worker_stops=worker_stops}) end
     if input.mode=="Full" then
         if input.d29.Case=="FullDisplay" then
             full_io=import("tools.pipeline.domains.daybreak.full_io",opt).open(ctx,e,function()
@@ -274,6 +276,7 @@ function prepare(ctx,input,flags,deadline)
         assert(os.isdir(cwd) and not os.islink(cwd),"original staged working directory missing")
         local request={argv=argv,cwd=cwd,envs=env,quit=quit,trace=trace,issuedEvidenceId=issue_reference,ticket=role~="Host" and role~="Blank" and argv[5] or nil,
             launched=step and {Role=role,Attempt=attempt,Script=step.Script,ScriptSha256=step.ScriptSha256} or nil}
+        if special then special.role_request(role,request) end
         connection.expect(role);requests[role]=request
         return request
     end
@@ -327,7 +330,7 @@ function prepare(ctx,input,flags,deadline)
         assert(running.schema==1 and running.pid==pid and type(pid)=="number" and pid>0,"original native acquisition missing")
         local r={role=role,attempt=attempt,pid=pid,identity=captures[role],run=run,session=run,directory=directory,
             stdout=path.join(directory,"stdout.log"),stderr=path.join(directory,"stderr.log"),capture=requests[role].trace,
-            authority=requests[role].trace..".authority.jsonl",issuedEvidenceId=requests[role].issuedEvidenceId,frames=requests[role].envs.WRECKSHOP_FRAME_DIR,native_capture=running.capture}
+            authority=requests[role].trace..".authority.jsonl",workerLog=requests[role].envs.WRECKSHOP_WORKER_LOG,issuedEvidenceId=requests[role].issuedEvidenceId,frames=requests[role].envs.WRECKSHOP_FRAME_DIR,native_capture=running.capture}
         assert(connection.register(r));records[role]=r
         original_launch_attempt(role,attempt,pid,directory,r.native_capture,false);budget()
         return true
@@ -364,7 +367,12 @@ function prepare(ctx,input,flags,deadline)
     end
     local barrier_count,barrier_lines=0,{}
     function provider.confirm_barrier(name,role,attempt,pid,capture,limit)
-        budget();local r=assert(records[role]);local signal=provider.plan and (provider.plan.Signals[name] or provider.runtime_signals[name])
+        budget();local r=assert(records[role])
+        if special then
+            assert(r.attempt==attempt and r.pid==pid and r.native_capture==capture and limit==deadline,"original selected barrier context differs")
+            return special.barrier(name,r,assert(provider.ops))
+        end
+        local signal=provider.plan and (provider.plan.Signals[name] or provider.runtime_signals[name])
         if (name=="protocol-host-after" or name=="protocol-a-after") and not signal then
             scan();local refusal=assert(phases["protocol-refusal"])
             local after=math.max(records.Host.latest_tick,refusal.tick)+6
@@ -572,6 +580,7 @@ function prepare(ctx,input,flags,deadline)
     function provider.execute(ops)
         assert(not executed,"original plan executed twice");executed=true
         provider.ops=ops
+        if special then return special.execute(ops) end
         ops.start("Host",1)
         if input.mode=="RejoinVariant" or input.mode=="Protocol" or input.mode=="Full" then ops.barrier("Host","host-ready") end
         if input.mode=="Full" then
@@ -660,11 +669,43 @@ function prepare(ctx,input,flags,deadline)
             provider.worker_sources=full_owner.workers(worker_starts,worker_stops,control_receipts)
         elseif input.mode=="EarlyMovement" then assert(early_verified())
         elseif input.mode=="OfflineLocal" or input.mode=="LaneLimit" then provider.outcomes=outcomes.verify(provider.plan,phases,records,obs)
-        elseif input.mode=="RejoinVariant" then provider.outcomes=rejoin.verify(provider.plan,records,phases,obs)
+        elseif input.mode=="RejoinVariant" then
+            provider.outcomes=rejoin.verify(provider.plan,records,phases,obs)
+            provider.rejoinObservations=rejoin.native_sources(provider.plan,records,phases,obs)
+            provider.rejoinObservations.FrameReference=rejoin.frame_reference(records,phases,obs)
+            provider.rejoinObservations.SchemaVersion=1
+            provider.rejoinObservations.RunId=label;provider.rejoinObservations.SessionId=run
+            provider.rejoinObservations.HostProcess=records.Host.identity;provider.rejoinObservations.AnchorTick=provider.plan.AnchorTick
+            local old=assert(original_attempts.B).source;local replacement=assert(original_attempts.BClean).source
+            assert(old.pid==records.B.pid and replacement.pid==records.BClean.pid and old.capture==records.B.native_capture and
+                replacement.capture==records.BClean.native_capture,"original rejoin handle observation binding differs")
+            provider.rejoinObservations.ProcessHandleObservations={Clock="windows-filetime",
+                Original=old.lifetime,Replacement=replacement.lifetime,OriginalLiveness=old.observations,
+                OriginalCapture=old.capture,ReplacementCapture=replacement.capture,
+                OriginalTerminalSha256=records.B.terminalSha256,ReplacementTerminalSha256=records.BClean.terminalSha256}
+            provider.rejoinObservations.CollectionComplete=false
+            provider.rejoinObservations.ObserverStatus="unavailable; original monotonic process observations required"
+            local source=path.join(ctx.work_dir,"rejoin-source-observations.json")
+            obs.data.write(source,provider.rejoinObservations)
+            provider.rejoinSource={path=source,sha256=hash.sha256(source):upper()}
         elseif input.mode=="Protocol" then provider.outcomes=protocol.verify(provider.plan,records,phases,obs,pins.ProtocolSha256,input.diagnosticProjectSha256) end
-        if input.mode~="RejoinVariant" and input.mode~="Protocol" and input.mode~="Full" then
-            local common=worker_completion.check_completion({mode=input.mode,interrupted=false,executed=executed,verified=verified,
-                plan=provider.plan,records=records,finished=finished,closedRoles=rows,workerOccurrences=worker_occurrences})
+        local report=worker_evidence.read(records.Host,obs,worker_starts,worker_stops,records.Host.workerLog)
+        assert(report and report.host.pid==records.Host.pid,"original worker lifetime Host differs")
+        provider.unobservedWorkerAttempts=report.unobservedAttempts
+        assert(type(report.unobservedAttempts)=="table" and #report.unobservedAttempts==0,"original worker attempts lack independent lifetime observations")
+        if records.Host.birthId~=nil then assert(records.Host.birthId==report.host.birthId,"original Host birth changed") end
+        records.Host.birthId=report.host.birthId
+        -- The ordinary pure checker handles genuinely clean originals. Full's
+        -- explicitly qualified loss is separate and retains its real nonzero OS exit.
+        assert(input.mode=="Full" or #report.qualifiedFullRows==0,"unselected worker lifetime loss")
+        local lifetime=worker_completion.check_lifetimes(report.workerEvidence)
+        assert(lifetime.ok,"original independent worker lifetime join refused")
+        provider.workerEvidence=report.workerEvidence;provider.workerHost=report.host
+        provider.workerLifetimes=report.allProcesses;provider.workerLifetimeSources=report.sources
+        provider.qualifiedWorkerLifetimes=report.qualifiedFullRows
+        if special then assert(special.complete(rows)==true,"original selected completion unavailable") elseif input.mode~="RejoinVariant" and input.mode~="Protocol" and input.mode~="Full" then
+            local common=worker_completion.check_completion({mode=input.mode,interrupted=false,sessionCancelled=ctx.cancelled(),executed=executed,verified=verified,
+                plan=provider.plan,records=records,finished=finished,closedRoles=rows,workerOccurrences=worker_occurrences,workerEvidence=provider.workerEvidence})
             assert(common.ok,"original common completion projection refused")
         end
         input.verify()
@@ -677,16 +718,21 @@ function prepare(ctx,input,flags,deadline)
         end
         for _,receipt in ipairs(control_receipts) do assert(hash.sha256(receipt.sourcePath):upper()==receipt.sha256,"original native control receipt changed") end
         for _,worker in ipairs(provider.worker_sources or {}) do assert(hash.sha256(worker.source):upper()==worker.sha256,"original native worker source changed") end
+        for _,source in ipairs(provider.workerLifetimeSources or {}) do assert(hash.sha256(source.path):upper()==source.sha256,"original worker lifetime source changed") end
+        if provider.rejoinSource then assert(hash.sha256(provider.rejoinSource.path):upper()==provider.rejoinSource.sha256,"original rejoin source changed") end
         obs.data.write(path.join(ctx.work_dir,"daybreak-collection.json"),{schemaVersion=1,scope=provider.scope,runId=label,sessionId=run,
             mode=input.mode,planSha256=hash.sha256(path.join(ctx.work_dir,"materialized-plan.json")):upper(),
             status="original-collection-only; independent-closed-review-required",LifetimeReview=json.purenull,SharedScopeReview=json.purenull,
             d29StartupBinding=provider.d29StartupBinding,fullDisplayApplication=provider.fullDisplayApplication,fullReviewPlan=provider.fullReviewPlan,
-            phases=phases,records=records,workerOccurrences=worker_occurrences,workerStarts=worker_starts,workerStops=worker_stops,controls=control_receipts,workerSources=provider.worker_sources,outcomes=provider.outcomes,runtimeSignals=provider.runtime_signals,requestedLabel=flags.label})
+            contact=provider.contactOriginals,phases=phases,records=records,workerOccurrences=worker_occurrences,workerStarts=worker_starts,workerStops=worker_stops,controls=control_receipts,workerSources=provider.worker_sources,workerHost=provider.workerHost,unobservedWorkerAttempts=provider.unobservedWorkerAttempts,workerLifetimes=provider.workerLifetimes,workerLifetimeSources=provider.workerLifetimeSources,
+            qualifiedWorkerLifetimes=provider.qualifiedWorkerLifetimes,rejoinObservations=provider.rejoinObservations,rejoinSource=provider.rejoinSource,outcomes=provider.outcomes,runtimeSignals=provider.runtime_signals,requestedLabel=flags.label})
         if ctx.launch_record then
             local file=path.join(ctx.work_dir,"daybreak-collection.json")
             ctx.launch_record.daybreakEvidence={path=path.relative(file,ctx.work_dir):gsub("\\","/"),
                 sha256=hash.sha256(file):upper(),status="collection-only; independent-closed-review-required",
                 LifetimeReview=json.purenull,SharedScopeReview=json.purenull}
+        if special then return special.closed(closed) end
+        return closed
         end
         verified=true
         return true
@@ -703,21 +749,27 @@ function prepare(ctx,input,flags,deadline)
             assert(hash.sha256(path.join(r.directory,"terminal.json")):upper()==r.terminalSha256 and
                 hash.sha256(r.stdout):upper()==r.stdoutSha256 and hash.sha256(r.stderr):upper()==r.stderrSha256 and
                 hash.sha256(r.source_file):upper()==r.sourceSha256,"original closed source changed before publisher handoff")
-            table.insert(processes,{role=role,attempt=r.attempt,identity=r.identity,pid=r.pid,
+            table.insert(processes,{role=role,attempt=r.attempt,identity=r.identity,pid=r.pid,birthId=r.birthId,
                 nativeCapture=r.native_capture,frameControlRequested=r.frameControlRequested,stop=r.stop_mode,stopDiagnostics=r.stop,
                 exit=terminal.code,stdout=r.stdout,stderr=r.stderr,trace=r.capture,
                 authority=role=="Host" and r.authority or nil,terminalSha256=r.terminalSha256,
                 stdoutSha256=r.stdoutSha256,stderrSha256=r.stderrSha256,sourceSha256=r.sourceSha256,
                 startedAt=json.purenull})
         end
-        return {schemaVersion=1,subject=stock.Subject,runId=label,sessionId=run,mode=input.mode,
+        for _,source in ipairs(provider.workerLifetimeSources or {}) do assert(hash.sha256(source.path):upper()==source.sha256,"original worker lifetime source changed before handoff") end
+        if provider.rejoinSource then assert(hash.sha256(provider.rejoinSource.path):upper()==provider.rejoinSource.sha256,"original rejoin observation source changed before handoff") end
+        local closed={schemaVersion=1,subject=stock.Subject,runId=label,sessionId=run,mode=input.mode,
             scope=provider.scope,evidenceLayer="collection-only; independent-closed-review-required",
             materializedPlanSha256=hash.sha256(path.join(ctx.work_dir,"materialized-plan.json")):upper(),
             anchorTick=provider.plan.AnchorTick,anchorSourceTick=provider.plan.AnchorSourceTick,
             anchorLeadTicks=provider.plan.AnchorLeadTicks,processes=processes,
-            phases=phases,controls=control_receipts,d29StartupBinding=provider.d29StartupBinding,
+            phases=phases,controls=control_receipts,workerSources=provider.worker_sources,
+            workerHost=provider.workerHost,unobservedWorkerAttempts=provider.unobservedWorkerAttempts,workerLifetimes=provider.workerLifetimes,workerLifetimeSources=provider.workerLifetimeSources,qualifiedWorkerLifetimes=provider.qualifiedWorkerLifetimes,
+            variant=input.variant,variantRegistrySha256=flags["variant-registry-sha256"],rejoinObservations=provider.rejoinObservations,rejoinSource=provider.rejoinSource,d29StartupBinding=provider.d29StartupBinding,
             fullDisplayApplication=provider.fullDisplayApplication,fullReviewPlan=provider.fullReviewPlan,
             LifetimeReview=json.purenull,SharedScopeReview=json.purenull}
+        if special then return special.closed(closed) end
+        return closed
     end
     function provider.drain_workers()
         local rows=connection.closed_roles()
@@ -748,4 +800,15 @@ function prepare(ctx,input,flags,deadline)
         return true
     end
     return provider
+end
+function prepare(ctx,input,flags,deadline)
+    return prepare_owned(ctx,input,flags,deadline)
+end
+function prepare_trial(ctx,input,flags,deadline,data)
+    local special=import("tools.pipeline.domains.daybreak.trial_startup",{rootdir=ctx.root,anonymous=true}).prepare_trial(ctx,input,flags,deadline,data)
+    return prepare_owned(ctx,input,flags,deadline,data,special)
+end
+function prepare_contact(ctx,input,flags,deadline,data)
+    local special=import("tools.pipeline.domains.daybreak.contact_startup",{rootdir=ctx.root,anonymous=true}).prepare_contact(ctx,input,flags,deadline,data)
+    return prepare_owned(ctx,input,flags,deadline,data,special)
 end

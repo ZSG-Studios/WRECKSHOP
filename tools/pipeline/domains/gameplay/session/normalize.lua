@@ -16,6 +16,14 @@ local function intake(ctx,flags,directory,src,data)
         s[key:lower()]=data.decode(raw,name)
     end
     local l,r,p=s.launcher,s.receipt,s.plan
+    if l.command=="live-session" then
+        assert(l.schema==1 and l.result=="pass" and l.released==true and
+            l.evidenceLayer=="launcher-collection" and data.is_object(l.logSha256) and
+            r.sessionId==l.sessionId and
+            l.materializedPlan=="materialized-plan.json" and r.materializedPlan==l.materializedPlan,
+            "missing closed portable launcher sources")
+        s.logSha256=l.logSha256
+    end
     assert(r.launcherSha256==s.pins.Launcher and l.materializedPlanSha256==s.pins.Plan and
         r.materializedPlanSha256==s.pins.Plan and l.schemaVersion==1 and l.scope=="windows-live" and
         l.subject=="experiences/movement/multiplayer" and r.subject==l.subject and r.run==l.runId and
@@ -157,6 +165,14 @@ end
 function run(ctx,flags,directory,src,data,dir)
     local opt={rootdir=dir,anonymous=true}
     local state=intake(ctx,flags,directory,src,data)
+    if state.launcher.command=="live-session" then
+        import("session.worker_lifetimes",opt).verify(state,directory,src)
+    else
+        for _,worker in ipairs(state.launcher.workers or {}) do
+            assert(not data.is_object(worker.lifetime) or worker.lifetime.sourceLeaf==nil,
+                "Portable worker evidence lacks its live-session receipt")
+        end
+    end
     local host=state.records.Host
     local name=host.trace..".authority.jsonl"
     assert(host.authority==nil or host.authority==null or host.authority=="" or host.authority==name)
@@ -176,6 +192,9 @@ function run(ctx,flags,directory,src,data,dir)
         result=full(ctx,flags,state,src,dir,opt)
     end
     for file,pin in pairs(state.files) do
+        if state.logSha256 and path.directory(file)==state.logs then
+            assert(state.logSha256[path.filename(file)]==pin,"different original launcher log")
+        end
         assert(not ctx.cancelled() and not os.islink(file) and hash.sha256(file):upper()==pin,"source changed during normalization")
     end
     return result

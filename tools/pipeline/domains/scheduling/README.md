@@ -1,0 +1,88 @@
+# MAIN dispatch handoff
+
+[MAIN's scheduling procedure](../../../../markdowns/team.md#parallel-assignment)
+owns the schedule. Use this adapter only in an active, authorized source
+assignment turn after independent review and verification. Until then MAIN
+matches manually. The Lua module never contacts chats, wakes workers, polls,
+writes the queue, starts a test or grants permission.
+
+## Active MAIN turn
+
+Use `xmake ws --inputs=<private-request.json> schedule` in the primary checkout.
+Keep inputs and output private under the existing Stage One execution directory.
+MAIN is the sole writer. Each request contains `Stage: 1`, `Revision`, `Parent`
+and exactly one of `Review` or `Event`. For a reconciled first import only,
+use revision zero, parent `initial`, `Fresh: true` and the complete verified
+delivery history in `Review.Delivery.Ledger`. Include the cumulative
+`Review.Events` array. Subsequent reviews omit Ledger and Previous.
+Use the returned Revision and Parent for the next request. The coordinator
+stores a numbered snapshot alongside MAIN's existing handoff before returning
+`Result.Handoff.Ready`. It reads the current queue and roster directly.
+
+After checking authority and current reservations, MAIN delivers only new
+envelopes through the app. Submit each real observation below as an Event
+request. On completion refresh claims and availability and submit the changed
+Review immediately. On interrupted output inspect the newest saved snapshot,
+use its canonical API fingerprint as Parent, and reconcile actual delivery
+before continuing. Never reconstruct a missing revision by resending.
+The command does not start a chat. For authorized local helpers, delegate
+in the parent turn and include their claims in the review without a chat send.
+
+## Prepare one handoff per parent
+
+Supply the usual [review](queue_handoff.lua) from the current checkout.
+Omit `previous` after a restart or format change. Reconcile the same
+schedule's claims and delivery history before resuming. Omit `Delivery`
+for an advisory plan only. For delivery, MAIN supplies these facts.
+
+| Record | Required facts |
+| --- | --- |
+| `review.Delivery` | `By = "MAIN"`, absolute `Root`, `Stage`, `BatchId`, `QueuePin`, `RosterPin` matching this review and `AuthorityPin` for the current user decision. Require explicit `ActiveTurn`, `Reconciled`, `Delegation` and `CrossChat` true. Only `Helpers = true` permits helper seats. |
+| `Delivery.Targets[queueKey]` | Verify the exact project, role, current thread and permission independently. Record `Thread`, the observed turn before delivery in `BeforeTurn`, and `Verified = true`. The thread must match the current roster. Exclude Warden-reserved deliveries. |
+| `Delivery.Ledger` | The full stage history saved with the schedule. Use an empty object only for a verified fresh start. Preserve every attempt. Rebuild missing history from real records before setting `Reconciled`. |
+| Each work row's `Dispatch` | `By = "MAIN"`, `Approved = true`, `Reserved = true`, the exact `InputPin`, and text fields `Objective`, `Reviewer`, `Stop` and `Record`. Identify the existing handoff. Bind the revision and allowed outputs in the reviewed scope. Keep the reviewer independent. |
+
+```lua
+local api = import("queue_handoff", {rootdir = scheduling_dir, anonymous = true}).create(root)
+local turn = api.turn(review, previous)
+if turn.Reconcile or not turn.Handoff then return end
+local ledger = turn.Handoff.Ledger
+local envelopes = turn.Handoff.Ready
+```
+
+MAIN saves the entire returned ledger in the existing assignment record
+**before** any delivery. Do not act on a failed save, stale copy or prior
+proposal. Check current authorization and inputs immediately before each
+app action. Deliver each new envelope's `Message` once to its exact `Thread`
+through the authorized active turn. The envelope includes every selected
+primary and helper slice for that owner. A helper-only owner gets one
+envelope as well. Never send the raw plan in addition. Record any blocker
+in `Held`, `Deferred` or `Plan.Unmatched` with the next trigger.
+
+## Apply real observations
+
+Submit `api.observe_delivery(ledger, event)` once per envelope for an app
+receipt or denial, using any one of its slices. Submit starts, missed
+pickups and releases per slice. Persist the returned replacement before
+the next transition. A nil result means reconcile and keep the previous
+record. Each event needs the `Envelope` pin, slice `Attempt`, `Id`,
+`InputPin`, `Owner`, `Thread`, `State`, independently reviewed
+`ProofPin` and `Verified = true`. The attempt binds the frozen work and
+thread. MAIN must check the underlying records. A digest cannot do that.
+
+| State | Evidence |
+| --- | --- |
+| READY | Created by intake. Persisted attempts cannot be offered again on restart. |
+| SENT | App receipt with `DeliveryId`. One observation marks all slices in the same envelope sent together. |
+| WORKING | Same `DeliveryId`, `NewTurn = true`, distinct `Turn`, separate proof of `Kind = "action"` or `"dated-handoff"` matching this slice. Confirm each helper's actual start separately. |
+| RELEASED | After pickup, supply the matching `DeliveryId`, separate return evidence and `Released = true` after actual writer release. Retain result evidence and update `Completed` separately. |
+| MISSED | Only on confirmed non-start and actual release. Supply `NoStart = true`, `Released = true` and the matching `DeliveryId` if previously sent. Use proof distinct from the app receipt. Remove only that released claim. Refresh availability and replan. The missed route is excluded for that slice. |
+| DENIED | Preserve the actual denial and stop the entire unsent envelope. Never resend, relay or reassign it. A restriction after confirmed delivery cannot release a writer. |
+
+On unknown delivery or a missing reply, keep the outstanding attempt.
+Check the actual thread, root, dependencies and disposition on the next
+authorized change. Reconcile pending and promised capacity once before
+each turn. Keep claims even when the inputs or roster change. A confirmed
+start does not supply independent coverage, a result or a test release.
+See the [synthetic caller](../../../tests/suites/workflow-scheduling/dispatch_fixtures.lua)
+for the record shapes.

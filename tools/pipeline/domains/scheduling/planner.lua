@@ -145,6 +145,9 @@ function install(api)
         local budget = args.FreeHelpers
         if budget == nil then budget = 0 end
         local slots = allocation(api, args.HelperSlots, budget)
+        -- Validate even unused allocations. Withhold seats without changing
+        -- the priority of work that actually requires a primary owner.
+        if args.PrimaryOnly == true then slots = {} end
         local allocated = {}
         for _, key in ipairs(api.sorted_keys(slots)) do
             allocated[#allocated + 1] = {Parent = key, Count = slots[key]}

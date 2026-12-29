@@ -11,13 +11,33 @@ limits. Record any exception in the owning handoff. Verify pickup from
 actual work and consolidate results once without polling. Cross-chat
 messaging requires separate explicit authorization.
 
+### Dispatch during an authorized stage
+
+On a worker return, compare the actual delivered files with the requested
+outcome before releasing its claim. If a checker landed without its producer,
+keep the original issue open and schedule the missing producer immediately.
+In the same active turn, MAIN matches newly ready work against free owners
+and authorized helper capacity. Start the independent work before waiting.
+When cross-chat delivery is unavailable, use permitted in-thread subagents
+for disjoint work within the current owner's scope. Keep restricted work
+with its authorized owner. Do not resend or route around a denied action.
+
+Record the actual start or the precise dependency and next trigger for
+every ready slice in the existing schedule. A proposed assignment or a
+completed review alone cannot establish pickup. Before ending an authorized
+turn, reconcile any newly returned work and account for unstarted slices.
+This procedure runs inside an active turn. It does not wake an idle chat.
+
 ## Role directory
 
-WRECKSHOP has 32 core Codex roles, three Workflow helpers and three Daybreak helpers.
+WRECKSHOP has 44 permanent Codex chats, including 32 core roles and three
+each in Workflow, Daybreak support, Foundry and Art.
 The four control chats use
 `WRECKSHOP · <role>`, except Daybreak, titled `WRECKSHOP · Daybreak · Lead`.
 Keep its queue key `Daybreak`. Worker titles use `WRECKSHOP · <team> · <role>`.
-The role is the queue key. Confirm the local project, thread ID, actual
+Use `Foundry Validation` for `WRECKSHOP · Foundry · Validation` and keep
+`Validation` for Workflow. Other worker roles use their names as queue keys.
+Confirm the local project, thread ID, actual
 Git root, branch, model and latest turn before assignment. Store the IDs
 and any working directory overrides in the ignored local roster. Rebuild
 that roster from the live project when missing. Never recreate a former
@@ -52,6 +72,12 @@ checkout, swap projects or create substitute chats for a paused role.
 | Studio | Rendering & UI | Bevy graphics, camera rendering, game UI and display checks |
 | Studio | Editor | Standalone editor, authoring lifecycle and viewport integration |
 | Studio | Assets & Shaders | Imports, asset pipelines, WESL and shader fixtures |
+| Foundry | Bevy Import | Bevy import of authored content |
+| Foundry | Blender Export | Blender export of authored content |
+| Foundry | Foundry Validation | Import and export conformance |
+| Art | Characters | Character assets |
+| Art | Materials | Material assets |
+| Art | Props | Prop assets |
 | Build | Tooling & Builds | Workspace tasks, build integration, capacity and orchestration |
 | Build | Toolchains | Pinned compilers, setup, toolchain cache and target readiness |
 | Build | Dependencies | Lockfiles, dependency inventory and notices |

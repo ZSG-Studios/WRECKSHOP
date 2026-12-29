@@ -11,6 +11,8 @@ local function titles(directory)
                 local title = team .. " · " .. key
                 if team == "Control" then
                     title = key == "Daybreak" and "Daybreak · Lead" or key
+                elseif team == "Foundry" and key == "Foundry Validation" then
+                    title = "Foundry · Validation"
                 end
                 names["WRECKSHOP · " .. title] = {key = key, workflow = team == "Workflow"}
             end

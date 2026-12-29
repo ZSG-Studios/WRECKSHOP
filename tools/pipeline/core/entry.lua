@@ -108,6 +108,18 @@ local function dispatch(root, legacy_linux, fixture, cancelled)
     end
     if not fixture then primary() end
     if not command then raise("Specify a supported workspace command") end
+    if command == "schedule" then
+        assert(not fixture and not legacy_linux and not subject and flags.inputs,
+               "Use xmake ws --inputs=<review.json> schedule in the primary checkout")
+        for key in pairs(flags) do
+            assert(key == "inputs" or key == "offline", "Unexpected scheduling option: " .. key)
+        end
+        local request, file, digest = read_inputs(root, flags.inputs)
+        local bridge = import("domains.scheduling.coordinator",
+                              {rootdir=path.join(root, "tools", "pipeline"), anonymous=true})
+        bridge.run(root, request, file, digest)
+        return
+    end
     if legacy_linux and os.host() ~= "linux" then raise("Use the native Linux compatibility task on Linux") end
     if fixture then assert(command ~= "test-list", "Unexpected isolated listing") end
     if test_routes[command] then

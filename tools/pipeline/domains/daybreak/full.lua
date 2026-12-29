@@ -127,7 +127,12 @@ function open(ctx,input,core,obs,records,phases,run,host,label,io_owner)
         end
         for key,start in pairs(starts) do
             local inc=obs.decimal(start.incarnation);local pid=obs.decimal(start.workerPid)
-            local file=path.join(ctx.work_dir,"worker.log.incarnation-"..inc);local rows={};local footer
+            assert(inc~="0" and pid~="0" and key==pid.."/"..inc and start.kind=="workerReady" and
+                obs.journal[start.sequence]==start,"original worker readiness occurrence differs")
+            -- Match supervisor::FIRST_INCARNATION, not first observed Ready:
+            -- failed spawn/load attempts also consume its process-global counter.
+            local leaf=inc=="1" and "worker.log" or "worker.log.incarnation-"..inc
+            local file=path.join(ctx.work_dir,leaf);local rows={};local footer
             closed_lines(file,function(line,n,ref)
                 local row=obs.data.decode(line,"original Full worker source");row.originalRef=ref
                 assert(row.schemaVersion==1 and obs.decimal(row.incarnation)==inc and obs.decimal(row.pid)==pid,"Full worker source belongs to another original")
@@ -143,7 +148,7 @@ function open(ctx,input,core,obs,records,phases,run,host,label,io_owner)
             local stop=stops[key]
             if stop and stop.clean then assert(footer and footer.complete and footer.droppedRecords==0 and footer.writtenRecords==#rows and footer.attemptedRecords==#rows,"original clean worker footer incomplete")
             else assert(interrupted(start,stop,obs),"original unclean worker lacks actual deliberate qualification") end
-            table.insert(evidence,{pid=start.workerPid,incarnation=start.incarnation,source=file,sha256=hash.sha256(file):upper(),
+            table.insert(evidence,{pid=start.workerPid,incarnation=start.incarnation,source=file,sourceLeaf=leaf,sha256=hash.sha256(file):upper(),
                 ready=start.originalRef,stop=stop and stop.originalRef or json.purenull,footer=footer or json.purenull,complete=footer and footer.complete or false})
         end
         if input.d29.Case=="AddonDenial" then

@@ -7,6 +7,11 @@ local function wait(role,name) return {"barrier",role,name} end
 local host,ready,a = start("Host",1),wait("Host","host-ready"),start("A",1)
 local leave_a,leave_host = stop("A"),stop("Host")
 local ordinary = {host,a,start("B",1),stop("B"),leave_a,leave_host}
+local selected = {
+    host,ready,wait("Host","supplemental-host-bound"),a,wait("A","supplemental-a-baseline"),
+    wait("A","supplemental-a-owned"),start("B",1),wait("B","supplemental-b-baseline"),
+    wait("Host","supplemental-drain"),stop("B"),leave_a,leave_host
+}
 local baseline = wait("B","variant-original-first-baseline")
 local original = wait("B","original-holds-after-entry")
 local frame = wait("BClean","replacement-attempt")
@@ -14,6 +19,8 @@ local joined = wait("BClean","replacement-first-baseline")
 
 local orders = {
     EarlyMovement = ordinary, OfflineLocal = ordinary, LaneLimit = ordinary,
+    GameplayZero = selected, GameplayImpaired = selected,
+    ContactDenial = {host,ready,a,wait("A","contact-a-owned"),start("B",1),stop("B"),leave_a,leave_host},
     H11 = {host,a,leave_a,leave_host},
     Full = {
         host,ready,start("Blank",1),wait("Blank","blank-menu-camera"),stop("Blank"),

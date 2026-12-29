@@ -45,7 +45,20 @@ local function observation(contents)
     return result
 end
 
-function resolve(data, context)
+local function original(context, leaf, pins)
+    local file = path.join(context.dir,leaf)
+    if pins then
+        assert(os.isfile(file) and not os.islink(file),"Missing original selected baseline " .. leaf)
+    end
+    local raw = io.readfile(file,{encoding="binary"})
+    if pins then
+        local bytes = import("core.base.bytes")
+        assert(hash.sha256(bytes(raw)):upper() == pins[leaf],"Changed original selected baseline " .. leaf)
+    end
+    return raw
+end
+
+function resolve(data, context, pins)
     assert((context.mode == "GameplayZero" or context.mode == "GameplayImpaired") and maps.empty(context.active),
            "Selected baselines require a closed gameplay trial.")
     local proof = {}
@@ -61,12 +74,11 @@ function resolve(data, context)
                record.trace == stem .. ".trace.jsonl" and record.stop == "Clean" and phase.role == role and
                phase.attempt == record.attempt and phase.process == record.identity and phase.log == record.log and
                phase.epoch == record.baselineEpoch, "Selected baseline registration differs for " .. role .. ".")
-        local trace = path.join(context.dir, record.trace)
-        local header = data.decode(io.readfile(trace, {encoding = "binary"}):match("^([^\n]+)"), trace)
+        local header = data.decode(original(context,record.trace,pins):match("^([^\n]+)"), record.trace)
         assert(header.kind == "capture" and header.schemaVersion == 1 and header.role == "client" and
                header.runId == context.identity and header.sessionId == context.identity and header.process == record.identity,
                "Selected baseline capture identity differs for " .. role .. ".")
-        local stdout = observation(io.readfile(path.join(context.dir, record.log), {encoding = "binary"}))
+        local stdout = observation(original(context,record.log,pins))
         assert(stdout.line == phase.line and stdout.epoch == phase.epoch and stdout.tick == phase.tick,
                "Selected baseline differs from the original stdout for " .. role .. ".")
         proof[role] = {Record = record, Phase = phase, Header = header}

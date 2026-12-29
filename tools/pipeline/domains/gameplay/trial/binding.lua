@@ -81,7 +81,7 @@ end
 function inspect(p,leg,s)
     local h,ioe=p.common,p.evidence
     local rev=s.Reviewed
-    assert(rev.Leg==leg and h.integer(rev.Run) and h.integer(rev.Host) and type(rev.RunId)=="string"
+    assert(rev.Leg==leg and h.capture_id(rev.Run) and h.capture_id(rev.Host) and type(rev.RunId)=="string"
         and #rev.RunId>0 and h.integer(rev.LauncherAnchor) and rev.LauncherAnchor<=9007199254740991-869,
         "missing reviewed leg, session, Host or anchor")
     check_paths(p,s,rev)
@@ -105,17 +105,22 @@ function inspect(p,leg,s)
     assert(p.data.is_array(launcher.processes) and #launcher.processes==3 and
         p.data.is_array(launcher.workers) and #launcher.workers==1,"missing unique role terminals")
     local records={Authority=launcher.processes[1],A=launcher.processes[2],B=launcher.processes[3],Worker=launcher.workers[1]}
+    local seen={}
     for role,record in pairs(records) do
         local pin=s[role].Sha256
         assert(pin==m.Originals[role] and pin==refs.Originals[role] and pin==meta.Origins[role].Sha256,
             "different original "..role)
-        assert(h.integer(record.identity) and record.identity==m.Processes[role] and record.exit==0 and
+        assert(h.capture_id(record.identity) and not seen[record.identity] and record.identity==m.Processes[role]
+               and h.matches(meta.Origins[role],{Run=rev.Run,Session=rev.Run,Process=record.identity}) and record.exit==0 and
                type(record.exitedAt)=="string" and #record.exitedAt>0 and record.role==(role=="Authority" and "Host" or role),
                "wrong original terminal "..role)
+        seen[record.identity]=true
         assert((role=="Authority" and record.authority==leaves.Authority) or
             (role~="Authority" and record.log==leaves[role]),"wrong original log "..role)
         if role=="Worker" then
             assert(h.integer(record.pid) and record.pid==meta.Worker.pid,"wrong worker PID")
+            assert(record.sha256==pin and h.integer(record.incarnation) and record.incarnation==meta.Worker.incarnation,
+                "launcher worker log or incarnation differs from the reviewed original")
         else assert(record.stop=="Clean","missing clean stop for "..role) end
     end
     local worker,reason=p.disk.worker_rows(h,meta.Worker,ioe.lines(p,s.Worker,"Worker"))

@@ -686,8 +686,19 @@ Retain a returned settled `Checkpoint` only after recording dispositions.
 A proposal is never a checkpoint. An unchanged settled plan needs no
 repeat dispatch. Idle eligible capacity alongside ready work is a defect.
 
-For a new proposal MAIN takes the union of `Plan.ByOwner` and `Plan.ByHelper` keys for one
-dispatch per parent under existing authority. Start the assigned primary
+At every release, remaining ready work goes to available authorized helpers
+in the active parent turn immediately. Reserve distinct paths and record
+each actual start and return in the existing handoff. Local delegation
+does not depend on cross-chat delivery. Keep restricted work with its owner.
+
+For cross-chat assignments under explicit authority, after verification
+use the [active-turn coordinator](../tools/pipeline/domains/scheduling/README.md).
+MAIN submits the reviewed queue on each changed dependency and before waiting.
+The coordinator records the union of `Plan.ByOwner` and `Plan.ByHelper`
+as one envelope per parent. Deliver each new `Handoff.Ready` envelope
+once through the authorized app, record its receipt and record each
+actual start and return separately. Reconcile uncertain delivery before
+another offer. Never replay a saved message. Start the assigned primary
 and helper slices together, including helper-only assignments. Bind each
 slice to one writer and exact paths within the parent's reservation.
 The parent retains ownership and integration. Record actual starts,

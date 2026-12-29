@@ -104,7 +104,7 @@ local function journal(null, at_expiry, closed)
             clockInstance=4, clockEpoch=5, nativePoint={kind="event-point", bits="4010000000000000",
                 clockInstance=4, clockEpoch=5, retirementRef=null}},
         {kind="retiredPeer", sequence=2, tick=806, peer=501, epoch=701, player=40, elapsedNs=700,
-            reason="replacement", oldExpiryNs=null, nativeSnapshot={kind="in-force-at-retirement", timerState="active",
+            reason="replacement", timeoutSeconds=10, oldExpiryNs=null, nativeSnapshot={kind="in-force-at-retirement", timerState="active",
                 deadlineBits="4024000000000000", clockInstance=4, clockEpoch=5},
             nativePoint={kind="event-point", bits="4022000000000000", clockInstance=4, clockEpoch=5}},
         {kind="admittedPeer", sequence=3, tick=807, peer=502, epoch=702, player=40, elapsedNs=750,
@@ -140,7 +140,8 @@ local function authority(rows, null, held, deadline, presentation, closed)
     end
     assert(old.kind == "admittedPeer" and old.epoch == 701 and old.player == 40 and old.peer == 501
         and retired.kind == "retiredPeer" and retired.peer == old.peer and retired.epoch == old.epoch
-        and retired.player == old.player and retired.reason == "replacement" and retired.oldExpiryNs == null
+        and retired.player == old.player and retired.reason == "replacement" and retired.timeoutSeconds == 10
+        and retired.oldExpiryNs == null
         and new.kind == "admittedPeer" and new.epoch == presentation.Epoch and new.epoch > old.epoch
         and new.player == old.player and new.peer == 502 and new.peer ~= old.peer
         and old.tick <= held and held <= retired.tick and retired.tick <= new.tick and new.tick <= deadline
@@ -184,6 +185,9 @@ local function clock_controls(null,held,cutoff)
         assert(not ok and tostring(err):find(reason,1,true),"missing native refusal for "..key)
     end
     assert(inspect())
+    reject(rows[3],"timeoutSeconds",11,"wrong replacement timeout")
+    reject(rows[3],"oldExpiryNs",rows[4].elapsedNs,"contradictory elapsed expiry")
+    reject(rows[3],"peer",502,"wrong replacement lineage")
     reject(rows[2].nativePoint,"clockEpoch",6,"unrelated clock")
     reject(rows[4],"clockInstance",8,"unrelated clock")
     reject(rows[2].nativePoint,"retirementRef",2,"unexpected retirement reference")
@@ -423,7 +427,9 @@ local function lifecycle(data, spec, plan, registry, work, crash, null)
         assert(verdict == "pass" and same(s.Claim,claim) and closed[2].epoch == s.Processes[2].epoch
             and closed[4].epoch == s.Processes[3].epoch and s.NativeStatus == "provisional")
         for n,row in ipairs(s.HostReplacement) do assert(same(row,closed[n]), "Changed completed authority") end
-        s.NativeExpiry, s.NativeStatus = {Claim=claim, JournalSha256=hash.sha256(terminal)}, "before"
+        s.NativeExpiry, s.NativeStatus = {Claim=claim, JournalSha256=hash.sha256(terminal),
+            Binding={OldPeer=501,NewPeer=502,OldEpoch=701,NewEpoch=702,Player=40,
+                ClockInstance=4,ClockEpoch=5}}, "before"
         data.write(observer,{kind="offline-fixture", SchemaVersion=1, ProofId=s.ProofId, RunId=s.RunId, SessionId=122,
             HostProcess=22, Original=s.Processes[2], Replacement=s.Processes[3], Rows=s.Rows})
         s.ObserverSha256 = hash.sha256(observer)
@@ -436,6 +442,13 @@ local function lifecycle(data, spec, plan, registry, work, crash, null)
     assert(saved.ProofId == spec.proof and saved.RunId == spec.id and saved.CollectionComplete == (result == "pass"))
     if saved.CollectionComplete then
         assert(saved.NativeStatus == "before" and saved.ObserverSha256 == hash.sha256(observer))
+        local terminal = path.join(work,"closed-authority.json")
+        local closed = data.read(terminal)
+        assert(hash.sha256(terminal)==saved.NativeExpiry.JournalSha256 and same(saved.HostReplacement[2],closed[2])
+            and same(saved.HostReplacement[3],closed[3]) and same(saved.HostReplacement[4],closed[4]))
+        local options={rootdir=os.scriptdir(),anonymous=true}
+        local live=import("review_motion",options)
+        assert(live.verify_native(saved.NativeExpiry,closed[2],closed[3],closed[4],import("sources",options)))
     else assert(saved.NativeStatus ~= "before" and not saved.NativeExpiry) end
     return result
 end

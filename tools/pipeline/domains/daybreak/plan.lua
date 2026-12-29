@@ -171,7 +171,8 @@ function make(ctx,input,stock,anchor,source_tick)
             input.registry.TickRateHz==60 and input.registry.InputLeadTicks==6,"original variant registry differs")
         local selected=assert(input.registry.Variants[input.variant])
         assert(#selected.steps==11 and selected.scripts.BOriginal and selected.scripts.BReplacement,"original variant inventory differs")
-        p.Variant=input.variant;p.Expected=copy(selected.expected);p.BeforeB="original-holds-after-entry"
+        p.Variant=input.variant;p.ProofId=input.variant;p.TimeoutSeconds=input.registry.TimeoutSeconds
+        p.Expected=copy(selected.expected);p.BeforeB="original-holds-after-entry"
         for _,name in ipairs({"BOriginal","BReplacement"}) do
             p.Scripts[name]=publish(path.join(directory,name..".txt"),m.script(selected.scripts[name],anchor))
         end
@@ -189,6 +190,9 @@ function make(ctx,input,stock,anchor,source_tick)
                 local role=({BOriginal="B",BReplacement="BClean"})[row.Role] or row.Role
                 local kind=row.Signal=="host-ready" and "HostReady" or row.ByTick and
                     (role=="Host" and "NativeBeforeExpiry" or "FirstBaseline") or "ConfirmedTick"
+                local public_kinds={["host-ready"]="HostReady",["replacement-first-baseline"]="FirstBaseline",
+                    ["replacement-retired-old-peer-before-timeout"]="ReplacementInsideTimeout",["overlap-retired-old-generation"]="ConcurrentReplacement"}
+                row.Kind=public_kinds[row.Signal] or "ConfirmedTick"
                 p.Signals[row.Signal]={Kind=kind,SourceRole=role,Tick=row.Tick,ByTick=row.ByTick}
             end
         end

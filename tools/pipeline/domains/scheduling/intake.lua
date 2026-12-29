@@ -3,6 +3,7 @@
 local parallel = import("parallel", {rootdir = os.scriptdir(), anonymous = true})
 local coverage = import("coverage", {rootdir = os.scriptdir(), anonymous = true})
 local roles = import("roles", {rootdir = os.scriptdir(), anonymous = true})
+local delivery = import("delivery", {rootdir = os.scriptdir(), anonymous = true})
 
 local function exact_text(value)
     return type(value) == "string" and value ~= "" and not value:find("^%s") and not value:find("%s$")
@@ -191,6 +192,10 @@ local function available_owners(review, busy, members)
 end
 
 function install(api)
+    function api.observe_delivery(ledger, event)
+        return delivery.observe(api, ledger, event)
+    end
+
     function api.file_set(paths)
         return file_set(api, paths)
     end
@@ -217,24 +222,43 @@ function install(api)
         if #api.sorted_keys(members) == 0 then return hold end
         local view = api.view(queue, review.Stage, roster, review.OwnerFacts, review.Released)
         if not view.Valid or view.CurrentStage ~= review.Stage then return hold end
+        local handoff, excluded
+        if review.Delivery ~= nil then
+            -- Materialize outstanding attempts before checking claims or paths.
+            -- Mutate only a private copy, never the reviewed input or ledger.
+            review = api.clone(review)
+            handoff, excluded = delivery.recover(api, review, members, previous)
+            if not handoff then return hold end
+        elseif previous and previous.DeliveryHistory ~= nil then
+            return hold
+        end
         local state = reservations(api, review)
         if not state then return hold end
         -- Assess all originals before filtering claimed, blocked or completed
         -- rows. Never let a partial schedule masquerade as full coverage.
         local groups, holds, unidentified, consumed, observed =
             parallel.assess(api, review, state.writes, previous, members)
+        if handoff then
+            for id, reason in pairs(handoff.Held) do holds[id] = reason end
+        end
         local ready = eligible_work(api, review, state, holds)
         if not ready then return hold end
+        if handoff then
+            ready = delivery.eligible(api, review, members, ready, handoff, excluded, state.deferred)
+        end
         view.Routing = api.fingerprint({Source = view.Routing, Members = members,
+                                        Delivery = handoff ~= nil,
                                         Assignments = groups, Unidentified = unidentified})
         local free, supervisors = available_owners(review, state.busy, members)
         local result = api.dispatch({
             View = view, Previous = previous, Work = ready, AvailableOwners = free,
+            PrimaryOnly = handoff ~= nil and review.Delivery.Helpers ~= true,
             HelperOnlyParents = supervisors, HelperSlots = review.HelperSlots, FreeHelpers = review.FreeHelpers
         })
         local plan, checkpoint = result.Plan, nil
         local counts = coverage.summarize(api, review, groups, plan, unidentified)
         if not counts then return hold end
+        if handoff then delivery.prepare(api, review, plan, ready, handoff) end
         if not plan or (#api.sorted_keys(plan.ByOwner) == 0 and #api.sorted_keys(plan.ByHelper) == 0) then
             -- Retain only after documenting actual blockers. An unclaimed
             -- proposal never becomes a settled checkpoint.
@@ -242,9 +266,15 @@ function install(api)
             if not checkpoint then return hold end
             checkpoint.Settled, checkpoint.WorkflowRows, checkpoint.Rechecks = true, nil, api.clone(consumed)
             checkpoint.ObservedEvents = api.clone(observed)
+            if handoff then
+                checkpoint.DeliveryHistory = {}
+                for key, item in pairs(handoff.Ledger) do
+                    checkpoint.DeliveryHistory[key] = {Count=#item.Events, Pin=api.fingerprint(item.Events)}
+                end
+            end
         end
         return {Reconcile = false, Plan = plan, Checkpoint = checkpoint, Deferred = state.deferred,
                 Assignments = groups, Unidentified = unidentified, Rechecks = consumed,
-                ObservedEvents = observed, Coverage = counts}
+                ObservedEvents = observed, Coverage = counts, Handoff = handoff}
     end
 end

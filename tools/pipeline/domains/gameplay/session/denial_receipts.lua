@@ -1,4 +1,5 @@
 -- Public evidence pointers only. This reader never opens a control channel.
+local identity = import("identity",{rootdir=os.scriptdir(),anonymous=true})
 local definitions = {
     {"addon-disabled",1120,"nativeHostOperation"},
     {"movement-denied",1200,"nativeHostOperation"},
@@ -45,9 +46,10 @@ local function outcomes(s, indexed)
                 "Repeated or out-of-window Host refusal")
             seen[id] = true
             if request then
-                local exchange = s.exchanges[c.workerIncarnation .. "/" .. request]
-                event.requestId = tonumber(request)
-                assert(s.src.positive(event.requestId) and exchange and exchange.tick == event.tick
+                event.requestId = s.data.decode(request,"Host refusal request ID")
+                assert(s.src.positive(event.requestId) and s.src.positive(c.workerIncarnation), "Invalid Host refusal request identity")
+                local exchange = s.exchanges[identity.decimal(c.workerIncarnation) .. "/" .. identity.decimal(event.requestId)]
+                assert(exchange and exchange.tick == event.tick
                     and exchange.outcome == "reply" and exchange.returnedRequestId == event.requestId
                     and exchange.returnedIncarnation == exchange.incarnation, "Missing original exchange for Host refusal")
                 event.workerExchangeSequence = exchange.sequence

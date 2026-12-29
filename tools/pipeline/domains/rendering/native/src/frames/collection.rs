@@ -167,7 +167,14 @@ pub(super) fn load(root: &Path, role: &str) -> Result<Snapshot> {
         && launcher["command"] == "live-session" && launcher["schema"] == 1 && launcher["result"] == "pass"
         && launcher["released"] == true && launcher["host"] == "windows" && launcher["target"] == "windows"
         && launcher["arch"] == "x86_64", "Expected a closed original Windows session");
-    let bytes = ordinary_file(&root.join("daybreak-collection.json"))?;
+    let collection_path = root.join("daybreak-collection.json");
+    let bytes = if launcher["evidenceLayer"] == "launcher-collection" {
+        let evidence = &launcher["daybreakEvidence"];
+        ensure!(evidence["path"] == "daybreak-collection.json", "Foreign original collection path");
+        original(&collection_path, &evidence["sha256"])?
+    } else {
+        ordinary_file(&collection_path)?
+    };
     let collection = strict::parse(std::str::from_utf8(&bytes)?)?;
     let scope = match text(&collection, "mode")? {
         "Full" => "windows-live-full",

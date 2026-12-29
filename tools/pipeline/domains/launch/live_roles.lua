@@ -11,8 +11,17 @@ function supervise(ctx,process,input,provider,deadline,collect)
     local record = ctx.launch_record
     local started, ordered, active = {}, {}, {}
     local concurrent = input.mode == "RejoinVariant" and input.variant == "concurrent-same-player"
-    local extended = input.mode == "Full" or input.mode == "Protocol" or input.mode == "RejoinVariant"
-    local first, collection
+    local observer, observed, rejoin
+    if input.mode == "RejoinVariant" then
+        observer = import("tools.pipeline.domains.gameplay.session.rejoin_observer",opts)
+        rejoin = import("tools.pipeline.domains.launch.rejoin",opts)
+        observed = observer.begin(input.variant)
+        ctx.rejoinObserved = observed
+    end
+    local contact = input.contact and import("tools.pipeline.domains.launch.contact",opts)
+    local extended = input.trial or contact or input.mode == "Full" or input.mode == "Protocol" or input.mode == "RejoinVariant"
+    local first, collection, host_selection
+    local trial = input.trial and import("tools.pipeline.domains.launch.trial_session",opts)
     local function fail(why)
         first = first or why
         raise("%s",why)
@@ -90,14 +99,16 @@ function supervise(ctx,process,input,provider,deadline,collect)
         if role == "BClean" then
             if concurrent then
                 local original = assert(active.B,"Missing original for overlap")
-                assert(original.handle.observe_client("before-replacement",original.pid),
-                       "Original client not live at replacement start")
+                observed.BeforeReplacementLive = original.handle.observe_client("before-replacement",original.pid)
+                assert(observed.BeforeReplacementLive,"Original client not live at replacement start")
                 check()
             else prior("B",input.mode == "Full" and "client-local-disconnect" or "crash-exit") end
         elseif role == "BCrash" then prior("BClean","crash-exit")
         elseif role == "B" and input.mode == "Protocol" then prior("Incompatible","protocol-local-exit")
         elseif role == "A" and input.mode == "Full" then prior("Blank","blank-local-exit") end
+        if trial and role ~= "Host" then assert(host_selection,"Missing selected Host acceptance before client start") end
         local request = provider.request(role,attempt)
+        local verify_trial = trial and trial.prepare_request(input,role,request,host_selection)
         local envs = request.envs
         local name = role == "Host" and "server" or "client"
         local image, expected = provider.images[name], input.pins.ArtifactSha256[name]
@@ -129,7 +140,10 @@ function supervise(ctx,process,input,provider,deadline,collect)
                    "Changed role package receipt")
             budget()
             verify_script = status.script_guard(role,attempt,queued_script,request.launched)
+            if observed then rejoin.script(observed,role,attempt,queued_script,request.launched) end
+            if contact then contact.request(input.contact,role,attempt,queued_script,request.launched) end
             assert(provider.confirm_start(role,attempt,request) == true,"Role admission unavailable")
+            if verify_trial then verify_trial() end
             assert(request.argv[1] == queued_image and status.script_argument(request.argv) == queued_script,
                    "Queued role arguments changed during admission")
             if verify_script then verify_script() end
@@ -138,6 +152,9 @@ function supervise(ctx,process,input,provider,deadline,collect)
             check()
         end
         local dir = path.join(ctx.work_dir,role)
+        if observed and role == "BClean" and not concurrent then
+            observer.sample(observed,"ReplacementStarting",started.B)
+        end
         local handle = process.start(ctx,{argv=request.argv, cwd=request.cwd, envs=envs, dir=dir,
             verify=verify, deadline=deadline, timeout_ms=math.max(1,math.floor(deadline-os.mclock())),
             allow_failure=true,logs_only=true,stream_status=true,lifecycle=channel,
@@ -172,6 +189,7 @@ function supervise(ctx,process,input,provider,deadline,collect)
         child.may_exit = role == "Incompatible"
         -- Preserve actual acquisition before a cancellation admission refusal.
         assert(provider.started(role,attempt,child.pid,dir) == true,"Unconfirmed role observation")
+        if observed then observer.event(observed,"start",child) end
         check()
         if input.mode == "H11" and role == "A" then
             status.check_h11(provider.plan,hash.sha256,request.launched,provider.scope)
@@ -188,10 +206,21 @@ function supervise(ctx,process,input,provider,deadline,collect)
                proof.attempt == child.attempt and proof.pid == child.pid and proof.capture == child.capture and
                type(child.capture) == "string" and type(proof.sha256) == "string" and
                #proof.sha256 == 64 and proof.sha256:match("^[0-9A-F]+$"),"Unbound independent role barrier")
+        if contact then contact.barrier(input.contact,proof) end
+        if trial and name == "supplemental-host-bound" then
+            host_selection = trial.host_acceptance(input,proof.selection,child.pid,child.capture,proof.sha256)
+        end
+        if observed then
+            observer.event(observed,"barrier",child,name,nil,proof.sha256)
+            if name == "replacement-attempt" then
+                observer.sample(observed,"FrameJoined",child,nil,proof.sha256)
+            end
+        end
         if concurrent and name == "replacement-attempt" then
             local original = assert(active.B)
-            assert(original.handle.observe_client("after-frame",original.pid),
-                   "Original did not remain live through replacement presentation")
+            local live = original.handle.observe_client("after-frame",original.pid)
+            assert(live,"Original did not remain live through replacement presentation")
+            observer.sample(observed,"OriginalLive",original,not live)
             original.may_exit = true
         end
         local attempt = child.handle.attempt
@@ -205,7 +234,9 @@ function supervise(ctx,process,input,provider,deadline,collect)
         record.phase = "request-stop"
         if mode == "CleanIfRunning" then
             assert(child.may_exit,"Unreviewed conditional stop")
-            mode = child.handle.observe_client("before-cleanup",child.pid) and "Clean" or "ObservedExit"
+            local live = child.handle.observe_client("before-cleanup",child.pid)
+            if observed then observed.BeforeCleanupLive = live end
+            mode = live and "Clean" or "ObservedExit"
             child.may_exit = false
         end
         if mode ~= "ObservedExit" then
@@ -220,6 +251,10 @@ function supervise(ctx,process,input,provider,deadline,collect)
         while not child.handle.poll(50) do check_peers(role) end
         local terminal = finish(role)
         assert(terminal.pid == child.pid,"Role identity changed")
+        if observed and role == "B" and mode == "Crash" then
+            local exit = child.handle.attempt
+            observer.sample(observed,"OriginalExited",child,exit.closed == true and exit.exitSha256 ~= nil,exit.exitSha256)
+        end
         check()
         local attempt = child.handle.attempt
         local evidence
@@ -253,6 +288,7 @@ function supervise(ctx,process,input,provider,deadline,collect)
         attempt.stop = evidence
         check()
         assert(provider.stopped(role,child.pid,mode,evidence) == true,"Missing independent stop observation")
+        if observed then observer.event(observed,"stop",child,nil,mode) end
         child.confirmed = true
         check()
     end
@@ -260,6 +296,13 @@ function supervise(ctx,process,input,provider,deadline,collect)
         assert(type(provider.release)=="function" and type(provider.drain_workers)=="function",
                "Missing reviewed cleanup provider")
         budget()
+        if trial then
+            assert(type(provider.closed_collection) == "function" and type(provider.confirm_barrier) == "function",
+                   "Missing selected Host and original Worker observation bindings")
+            for role,image in pairs(input.trialImages) do
+                assert(provider.images[role] == image,"Selected provider image differs from reviewed stage")
+            end
+        end
         record.phase = "session-plan"
         input.verify()
         local perform,complete = role_order.bind(input)
@@ -302,7 +345,10 @@ function supervise(ctx,process,input,provider,deadline,collect)
         input.verify()
         budget()
     end)
-    if not ok then first = first or ctx.launch_failure or ("Session failed during " .. record.phase) end
+    if not ok then
+        first = first or ctx.launch_failure or ("Session failed during " .. record.phase)
+        record.primaryFailure = {phase=record.phase,reason=first}
+    end
     -- Signal all owned trees before waiting for any one of them.
     local children = {}
     for _, item in ipairs(ordered) do
@@ -326,11 +372,13 @@ function supervise(ctx,process,input,provider,deadline,collect)
             }}})
         end
     end
+    local cleanup_started = os.mclock()
     local final = status.teardown(first,children,{{reason="Worker cleanup incomplete",
         action=function() return provider.drain_workers() == true end}}, function()
         if provider.release() ~= true then return "session roles" end
     end)
+    record.teardownMs = os.mclock() - cleanup_started
     record.released,record.cleaned = final.released,data.array(final.cleaned)
     if final.failure then ctx.launch_failure = final.failure; raise("%s",final.failure) end
-    return true, collection
+    return true, collection, host_selection
 end

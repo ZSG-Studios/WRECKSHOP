@@ -9,6 +9,18 @@
       "State": "current"
     },
     {
+      "Id": "workspace/test-worker",
+      "State": "current"
+    },
+    {
+      "Id": "workspace/test-world",
+      "State": "current"
+    },
+    {
+      "Id": "workspace/test-server-ungrouped",
+      "State": "current"
+    },
+    {
       "Id": "workspace/test-server/timing",
       "State": "current"
     },

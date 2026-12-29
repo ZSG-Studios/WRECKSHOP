@@ -336,6 +336,9 @@ local function validator_outcomes(s,h,controls)
     assert(host.stderr==stem..".stderr.log","Missing owned host validator stderr capture")
     local groups,identities={},{}
     lines(log_text(s,host.stderr),function(line,lineNo)
+        if s.launcher.command=="live-session" then
+            assert(not line:find("worker_lifetime_unavailable",1,true),"Incomplete native worker lifetime evidence")
+        end
         if not line:match("^host_validator_fixture ") then return end
         local name,tick,target,seq=line:match("^host_validator_fixture control=(expired%-generation) tick=([1-9]%d*) target=([1-9]%d*) sequence=([1-9]%d*) refusal=Some%(Stale%)$")
         local request
@@ -347,8 +350,9 @@ local function validator_outcomes(s,h,controls)
         local id=request and ("worker/"..request) or (name.."/"..seq)
         tick,target=tonumber(tick),tonumber(target)
         integer(tick,"validator tick")
+        local request_id = request and s.data.decode(request,"Host refusal request ID")
         if request then
-            integer(tonumber(request),"validator request ID")
+            integer(request_id,"validator request ID")
         else
             integer(target,"validator target tick")
             integer(tonumber(seq),"validator input sequence")
@@ -358,7 +362,7 @@ local function validator_outcomes(s,h,controls)
             "Duplicate or out-of-window host validator fixture outcome")
         identities[id]=true
         local event={line=lineNo,control=name,tick=tick,targetTick=target,inputSequence=tonumber(seq),
-                     requestId=tonumber(request),refusal=request and "Reply" or "Stale"}
+                     requestId=request_id,refusal=request and "Reply" or "Stale"}
         if request then
             local e=h.worker[key(c.workerIncarnation,request)]
             assert(e and e.tick==tick and e.outcome=="reply" and e.returnedRequestId==event.requestId
@@ -503,6 +507,10 @@ local function interrupted(s,h,out,entries,byId,receiptFile)
         and missing(event.returnedRequestId) and missing(event.returnedIncarnation)
         and event.tick<=h.ticks["worker-interrupted"] and lane and not missing(lane.beforeXMm) and lane.beforeXMm==lane.afterXMm,
         "Unproven worker interruption or committed effect at interrupted tick")
+    if s.launcher.command=="live-session" then
+        assert(lane.sequence==observed.interruptedCommitSequence and missing(lane.requestId),
+            "Interrupted worker commit differs from its original receipt")
+    end
     if receiptFile then
         local proof={schemaVersion=1,kind="worker-interrupted",runId=s.launcher.runId,sessionId=s.launcher.sessionId,
             authorityProcess=host.identity,workerPid=q.workerPid,incarnation=q.incarnation,requestId=q.requestId,
@@ -574,6 +582,10 @@ local function completion(s,h,out,lost,record,ready,stop,row,seq,isLost)
     if lost and inc==lost.observed.replacementIncarnation and record.identity==lost.observed.replacementProcess
         and e.sequence==lost.observed.recoveredExchangeSequence and ready.sequence>lost.loss.sequence
         and e.tick>h.ticks["worker-interrupted"] and e.tick<=h.ticks["fresh-worker-control"] and commit then
+        if s.launcher.command=="live-session" then
+            assert(e.requestId==lost.observed.recoveredRequestId and e.requestTick==lost.observed.recoveredRequestTick
+                and lane.sequence==lost.observed.recoveredCommitSequence,"Worker recovery differs from its original receipt")
+        end
         out.interruptedWorker.restart={incarnation=inc,process=process,requestId=row.requestId,hostTick=e.tick}
     end
     for _,sample in ipairs(h.samples) do
@@ -607,6 +619,11 @@ local function worker_file(s,h,out,byPid,lost,name)
     assert(record and not h.seen[inc] and (name=="worker.log" or name=="worker.log.incarnation-"..decimal(inc))
         and last.schemaVersion==1 and ready and ready.workerPid==last.pid,
         "Missing complete worker footer or worker identity mismatch")
+    if s.launcher.command=="live-session" then
+        local expected=inc==1 and "worker.log" or "worker.log.incarnation-"..decimal(inc)
+        assert(record.incarnation==inc and name==expected and s.files[path.join(s.logs,name)]==s.logSha256[name],
+            "Worker completion stream differs from its native lifetime")
+    end
     h.seen[inc],byPid[last.pid]=true,nil
     local isLost=lost and inc==lost.q.incarnation
     if isLost then

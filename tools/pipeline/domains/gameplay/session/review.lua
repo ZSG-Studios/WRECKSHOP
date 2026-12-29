@@ -43,7 +43,8 @@ local function copied(ctx,proof,request,src,data,dir)
         (registry.LegacySources[p.RegistrySha256]==true and p.Comparers["session/rejoin-plans.json"]==current),
         "unreviewed variant registry")
     hashes["session/rejoin-plans.json"]=current
-    assert(registry.SchemaVersion==1 and registry.TickRateHz==60 and registry.InputLeadTicks==6 and registry.TimeoutSeconds==10)
+    assert(registry.SchemaVersion==1 and registry.Scope=="windows-live-rejoin-variants" and registry.Experience=="movement"
+        and registry.TickRateHz==60 and registry.InputLeadTicks==6 and registry.TimeoutSeconds==10)
     captured.declared=registry.Variants[proof]
     return captured,hashes
 end
@@ -77,10 +78,21 @@ local function closed(proof,raw,p,data,src)
     local result = data.decode(raw.Result,"result")
     local l = data.decode(raw.Launcher,"launcher")
     local c = data.decode(raw.Collection,"collection")
+    if l.command~=nil then
+        assert(l.command=="live-session" and l.schema==1 and l.released==true and l.result=="pass"
+            and l.evidenceLayer=="rejoin-variant-collection" and l.collectionScope=="windows-live-rejoin-variants"
+            and l.host=="windows" and l.target=="windows" and data.is_object(l.logSha256),
+            "incomplete portable rejoin release")
+        assert(data.is_object(l.variantScriptSha256) and
+            l.variantScriptSha256.BOriginal==p.BOriginalScriptSha256 and
+            l.variantScriptSha256.BReplacement==p.BReplacementScriptSha256,
+            "launched rejoin scripts differ from independently pinned originals")
+    end
     assert(result.result=="pass" and result.exitCode==0 and result.coverage==proof and result.mode=="RejoinVariant"
         and result.evidenceLayer=="rejoin-variant-collection" and data.is_array(result.skipped) and #result.skipped==0
         and result.launcher=="launcher.json" and result.variantCollection=="rejoin-collection.json"
         and result.materializedPlan=="materialized-plan.json" and l.schemaVersion==1 and l.variant==proof
+        and result.subject=="experiences/movement/multiplayer" and data.is_array(l.processes) and #l.processes==3
         and l.scope=="windows-live-rejoin-variant" and l.mode==result.mode and l.subject==result.subject
         and result.run==p.RunId and l.runId==p.RunId and result.sessionId==p.SessionId and l.sessionId==p.SessionId
         and result.launcherSha256==p.LauncherSha256 and l.materializedPlan==result.materializedPlan
@@ -126,7 +138,11 @@ function verify(ctx,proof,request,src,data,dir)
         declared,import("plan.materialize",opt),raw,src)
     for name,pair in pairs({Host={"Host","trace"},Journal={"Host","authority"},BOriginalCapture={"B","trace"},
         BReplacementCapture={"BClean","trace"},BOriginalLog={"B","log"},BReplacementLog={"BClean","log"}}) do
-        assert(path.filename(request.Paths[name])==records[pair[1]][pair[2]],"producer basename differs for " .. name)
+        local leaf=records[pair[1]][pair[2]]
+        assert(path.filename(request.Paths[name])==leaf,"producer basename differs for " .. name)
+        if launcher.command then
+            assert(launcher.logSha256[leaf]==p[name.."Sha256"],"portable source differs for "..name)
+        end
     end
     for _,name in ipairs({"Host","BOriginalCapture","BReplacementCapture","BOriginalLog","BReplacementLog"}) do
         assert(raw[name]:sub(-1)=="\n" and #raw[name]<=67108864,"incomplete or oversized original source "..name)
@@ -138,16 +154,24 @@ function verify(ctx,proof,request,src,data,dir)
     local observer=data.decode(raw.Observer,"observer")
     assert(observer.SchemaVersion==1 and observer.ProofId==proof and observer.RunId==p.RunId and
         observer.SessionId==p.SessionId and observer.HostProcess==p.Roles.Host and observer.Clock=="launcher-stopwatch")
+    if launcher.command then
+        assert(observer.TicksPerSecond==1000,"portable launcher stopwatch must use milliseconds")
+    end
     local lifetime=import("session.lifetime",opt)
     local life,frame=lifetime.verify(proof,observer,records,logs,captures,c)
     for _,k in ipairs({"OriginalProcess","ReplacementProcess","OriginalStartOrder","OriginalExitOrder",
         "ReplacementStartOrder","ReplacementAttemptOrder","OriginalExitKind"}) do
         assert(life[k]~=nil and life[k]==c.Lifecycle[k],"independent lifecycle differs at " .. k)
     end
-    local j=src.journal(raw.Journal,data,p.SessionId,p.Roles.Host)
+    -- Permit an untimed declaration only when its unique matching activation follows.
+    local j=src.journal(raw.Journal,data,p.SessionId,p.Roles.Host,true)
     assert(j.footer.lastTick>=c.AnchorTick+254,"journal closes before the final rejoin tick")
     local motion=import("session.review_motion",opt)
     local obs=motion.verify(proof,c,j,src.client(logs.B,data),src.client(logs.BClean,data),scripts,frame,src)
+    -- The process witness is on the launcher clock, never the Host timer.
+    local witness={Clock=observer.Clock,TicksPerSecond=observer.TicksPerSecond}
+    for _,row in ipairs(observer.Rows) do witness[row.Kind]=row.At end
+    obs.SourceRefs.ProcessClock=witness
     obs.Lifecycle=life
     obs.ProofId,obs.RunId,obs.SessionId,obs.HostProcess=proof,p.RunId,p.SessionId,p.Roles.Host
     obs.AuthorityJournalSha256,obs.AnchorTick,obs.DroppedRecords=p.JournalSha256,launcher.anchorTick,j.footer.droppedRecords
@@ -157,6 +181,11 @@ function verify(ctx,proof,request,src,data,dir)
     data.write(output,obs)
     assert(os.filesize(output)<=8388608,"oversized independent observation")
     local verified=data.read(output)
+    for _,name in ipairs({"NativeTimer","ProcessClock"}) do
+        for key,value in pairs(obs.SourceRefs[name]) do
+            assert(verified.SourceRefs[name][key]==value,"changed "..name.." observation at "..key)
+        end
+    end
     assert(verified.ProofId==proof and verified.RunId==p.RunId and verified.SessionId==p.SessionId and
         verified.HostProcess==p.Roles.Host and verified.AuthorityJournalSha256==p.JournalSha256 and
         verified.Lifecycle.OriginalProcess==p.Roles.B and verified.Lifecycle.ReplacementProcess==p.Roles.BClean and

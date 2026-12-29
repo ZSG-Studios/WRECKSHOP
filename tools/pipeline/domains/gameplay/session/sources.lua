@@ -83,12 +83,12 @@ function header(h,session,process,role)
            h.runId == session and h.sessionId == session,"public capture identity differs for " .. role)
 end
 
-function journal(raw,data,session,process,display)
+function journal(raw,data,session,process,display,run)
     assert(raw:sub(-1) == "\n", "unterminated authority input")
     local all = rows(raw,data)
     local h,t = all[1],all[#all]
     assert(h.kind == "authorityCapture" and h.schemaVersion == 1 and h.process == process and
-           h.runId == session and h.sessionId == session and #all >= 3, "authority trace identity mismatch")
+           h.runId == (run or session) and h.sessionId == session and #all >= 3, "authority trace identity mismatch")
     assert(t.kind == "end" and t.complete == true and t.stopComplete == true and t.attempted == #all-2 and
            t.written == t.attempted and t.incompleteTicks == 0 and t.workerTelemetryDrops == 0 and t.droppedRecords == 0,
            "missing complete authority footer")
@@ -187,6 +187,34 @@ function client(log,data)
     assert(c.baseline and c.view and c.view.epoch==c.baseline.epoch and c.snapshots[c.view.tick] and
            c.snapshots[c.view.tick].bodyId==c.view.bodyId,"missing client view or matching confirmed snapshot")
     return c
+end
+
+-- Read only already released public originals. Custody, slot and common
+-- Windows scope review stay with the caller. No launch or guest verdict.
+local contact_dir=path.join(os.scriptdir(),"../contact")
+function contact_originals(data,selection,anchor,opening,closed)
+    local live=import("live",{rootdir=contact_dir,anonymous=true})
+    local function original(ref)
+        assert(data.is_object(ref) and pin(ref.Sha256),"missing independent ContactDenial pin")
+        return (read(ref.Path,ref.Sha256,false,67108864))
+    end
+    local function copy(record)
+        local out={}
+        for k,v in pairs(record) do out[k]=v end
+        return out
+    end
+    local first=copy(opening)
+    first.Authority,first.Capture,first.Script=original(opening.Authority),original(opening.Capture),original(opening.Script)
+    if closed==nil then return live.prefix(data,selection,anchor,first) end
+    local last=copy(closed)
+    last.Authority,last.Script=original(closed.Authority),original(closed.Script)
+    for _,role in ipairs({"A","B"}) do
+        local entry=copy(closed[role])
+        entry.Log,entry.Capture=original(entry.Log),original(entry.Capture)
+        if entry.Presenter~=nil then entry.Presenter=original(entry.Presenter) end
+        last[role]=entry
+    end
+    return live.review(data,selection,anchor,first,last)
 end
 
 function effect(j,e,admission,client)

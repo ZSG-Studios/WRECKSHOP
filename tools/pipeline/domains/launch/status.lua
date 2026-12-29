@@ -201,6 +201,36 @@ function cleanup(first, steps)
     return first, not failed
 end
 
+-- Keep the primary outcome separate from cleanup. Only these stable public
+-- dispositions cross the provider boundary, never raw exceptions or paths.
+local cleanup_kinds = {
+    ["original worker closure remains unconfirmed"]="worker-closure",
+    ["original Full data cleanup unresolved"]="full-data",
+    ["original observation handle closure unresolved"]="observer",
+    ["original private connection cleanup unresolved"]="connection"
+}
+
+function cleanup_observation(preparation,release)
+    local report = {}
+    if type(preparation) == "table" and preparation.primary == "failed" then
+        report.preparation = "failed"
+        report.preparationCleanup = preparation.cleanup_complete == true and "complete" or "unconfirmed"
+    end
+    if type(release) == "table" then
+        report.release = release.complete == true and "complete" or "unconfirmed"
+        local failures = {}
+        if type(release.failures) == "table" then
+            for _,name in ipairs(release.failures) do
+                failures[cleanup_kinds[name] or "unclassified"] = true
+            end
+        end
+        if not table.empty(failures) then
+            report.release,report.unresolved = "unconfirmed",failures
+        end
+    end
+    if not table.empty(report) then return report end
+end
+
 function teardown(first, children, workers, release)
     local observed = {}
     for index=#children,1,-1 do

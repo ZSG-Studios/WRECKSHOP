@@ -6,9 +6,10 @@ local sources = {
     "gameplay/plan/stock.json","gameplay/plan/materialize.lua","gameplay/plan/pins.json",
     "gameplay/plan/display.json","gameplay/compare/checkpoints.json",
     "launch/stage.lua","launch/session.lua","launch/process.lua","launch/live_roles.lua",
-    "launch/status.lua","launch/trial_routing.lua","launch/trial_profile.lua",
+    "launch/status.lua","launch/role_order.lua","launch/trial_routing.lua","launch/trial_profile.lua",
     "launch/trial_release.lua","launch/trial_session.lua","launch/trial_baselines.lua",
-    "launch/trial_authority.lua","launch/pins.lua","launch/capture.lua",
+    "launch/trial_authority.lua","launch/trial_worker.lua","launch/worker_lifetimes.lua",
+    "launch/pins.lua","launch/capture.lua","gameplay/trial/common.lua","gameplay/trial/disk.lua",
     "gameplay/session/trace.lua","gameplay/trial/finish.lua",
     "gameplay/session/identity.lua","gameplay/trial/evidence.lua"
 }

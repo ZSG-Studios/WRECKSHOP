@@ -359,6 +359,7 @@ function start(ctx, request)
         if attempt.closed and exited and type(exited.startedAt) == "string" and type(exited.exitedAt) == "string" then
             assert(exited.startedAt < exited.exitedAt,"Invalid original supervisor UTC lifetime")
             attempt.startedAt, attempt.exitedAt = exited.startedAt, exited.exitedAt
+            attempt.birthId, attempt.exitTime = exited.birthId, exited.exitTime
             attempt.exitSha256 = exit_sha
         end
         local reason = {}

@@ -61,6 +61,92 @@ local function join(ref,kind,counter,process,epoch,frequency)
     return s
 end
 
+-- Native client_d29_presenter_v1 is JSON. The fixture's width tags, false
+-- placeholders and pre-encoded digest are never valid native inputs.
+local null=import("core.base.json",{anonymous=true}).purenull
+local function fields(data,t,n)
+    assert(data.is_object(t) and size(t)==n,"unexpected ContactDenial presenter shape")
+end
+
+local function script_digest(data,bytes)
+    assert(data.is_array(bytes) and #bytes==32,"missing original script digest bytes")
+    local hex={}
+    for i,b in ipairs(bytes) do
+        assert(type(b)=="number" and b%1==0 and b>=0 and b<=255,"invalid script digest byte")
+        hex[i]=string.format("%02X",b)
+    end
+    return table.concat(hex)
+end
+
+local function coordinate(data,ref,kind,counter,child,epoch,frequency)
+    fields(data,ref,5)
+    fields(data,counter,3)
+    return join(ref,kind,counter,child.Process,epoch,frequency)
+end
+
+function native(data,scenario,joined,clients)
+    local f,children=joined.Inputs,joined.Lifetime.Children
+    local sel,q=scenario.Selection,f.Evidence.QpcOrder
+    local pids={}
+    assert(size(children)==3,"expected the three original ContactDenial children")
+    for _,who in ipairs({"Host","A:1","B:1"}) do
+        local pid=children[who].NativePid
+        assert(type(pid)=="number" and pid>0 and pid%1==0 and pid<=4294967295 and not pids[pid],
+            "missing or duplicate native participant PID")
+        pids[pid]=true
+    end
+    for i,role in ipairs({"A","B"}) do
+        local client,child=clients[role],children[role..":1"]
+        local emitted=client.presenter
+        fields(data,emitted,2)
+        fields(data,emitted.result,1)
+        assert(emitted.result.Ok==null,"missing original successful presenter return")
+        local p=emitted.receipt
+        fields(data,p,5)
+        local id,base,raw=p.binding,p.baseline,client.baseline
+        fields(data,id,8)
+        fields(data,base,4)
+        fields(data,base.state,6)
+        assert(id.run==sel.Run and id.session==sel.Session and id.windows_instance==sel.WindowsInstance and
+            id.host_process==children.Host.NativePid and id.client_process==child.NativePid and
+            id.role==role and id.attempt==1 and p.additional_baselines==0 and base.epoch==raw.epoch and
+            p.frequency==q.Domain.Frequency and type(p.frequency)=="number" and p.frequency%1==0 and
+            p.frequency>0 and p.frequency<=9007199254740991,"foreign or incomplete presenter binding")
+        local state=base.state
+        assert(state.tick==raw.tick and state.body_id==raw.bodyId and state.owner==raw.owner and
+            state.revision==raw.revision and state.contacts==raw.contacts and
+            data.is_array(state.position_mm) and #state.position_mm==3,"original baseline state differs")
+        for axis=1,3 do
+            assert(state.position_mm[axis]==raw.positionMm[axis],"original baseline position differs")
+        end
+        local card=clone(q[role])
+        assert(size(card)==(i==1 and 11 or 10) and card.ObservedInputCount==#client.inputs,
+            "independent QPC card or client input count differs")
+        q[role]=card
+        card.Process,card.Epoch=child.Process,base.epoch
+        card.AdditionalBaselines,card.FirstOfferCount=p.additional_baselines,p.first_offer==null and 0 or 1
+        local applied=coordinate(data,card.Baseline,"PostBaseline",base.counter,child,base.epoch,p.frequency)
+        applied.Tick,applied.BodyId,applied.ViewInstalled=raw.tick,f.Baselines[i].BodyId,base.view_installed
+        card.Baseline=applied
+        if role=="B" then
+            assert(id.script_sha256==null and p.first_offer==null,"passive B supplied script or offer")
+        else
+            local o,input=p.first_offer,client.inputs[1]
+            fields(data,o,5)
+            fields(data,o.intent,4)
+            assert(o.intent.epoch==input.epoch and o.intent.action=="Take" and input.action=="take" and
+                o.intent.sequence==input.sequence and o.intent.target_tick==input.targetTick and
+                o.confirmed_tick==input.confirmedTick and card.FirstOffer.Line==input.line,
+                "native Take differs from original physical offer")
+            local offer=coordinate(data,card.FirstOffer,"PreOffer",o.counter,child,o.intent.epoch,p.frequency)
+            offer.AfterTick,offer.ConfirmedTick=o.after_tick,o.confirmed_tick
+            offer.Sequence,offer.TargetTick=o.intent.sequence,o.intent.target_tick
+            offer.Action,offer.WriterReturned,offer.ScriptSha256=input.action,o.writer_returned,script_digest(data,id.script_sha256)
+            card.FirstOffer=offer
+        end
+    end
+end
+
 function review(m,runs)
     local issues={}
     for _,role in ipairs({"A","B"}) do

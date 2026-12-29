@@ -129,7 +129,14 @@ function run(ctx)
         return domain("roles").run(ctx,e)
     end
     if command == "build" or command == "test" or command == "test-server" or
-       command == "test-world" or command == "test-worker" then return domain("workspace").run(ctx,e) end
+       command == "test-world" or command == "test-worker" then
+        if command == "test-worker" or command == "test-world" or
+           (command == "test-server" and not ctx.subject and e.explicit_target) then
+            -- Capture backend selections before invoking Cargo. The receipt cannot choose them.
+            ctx.package_target = {triple=e.target_triple,output=e.output}
+        end
+        return domain("workspace").run(ctx,e)
+    end
     if command == "addons" or command == "check" or command == "check-addon" or command == "package" then
         return domain("guests").run(ctx,e)
     end

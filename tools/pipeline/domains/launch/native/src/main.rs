@@ -128,7 +128,8 @@ fn observe(tree: &mut platform::Tree, dir: &Path, deadline: Instant, parent: u32
             #[cfg(target_os = "windows")]
             let times = if live {
                 tree.observed_utc_times()
-                    .map(|(started, exited)| format!(r#","startedAt":"{started}","exitedAt":"{exited}""#))
+                    .map(|(started, exited, birth, end)| format!(
+                        r#","startedAt":"{started}","exitedAt":"{exited}","birthId":"{birth}","exitTime":"{end}""#))
                     .unwrap_or_default()
             } else {
                 String::new()

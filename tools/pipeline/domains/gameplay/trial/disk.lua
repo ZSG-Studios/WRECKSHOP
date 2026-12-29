@@ -222,7 +222,7 @@ local function check_framing(p,root,files,work)
         return reader.lines(context,{Path=file.file,Sha256=file.sha},role)
     end
     local function observations(file)
-        return workers.observation_rows({logs=work,data=p.data},path.filename(file.file))
+        return workers.observation_rows({logs=work,data=p.data,files={}},path.filename(file.file))
     end
     local function expect_refusal(action,reason)
         local refusal

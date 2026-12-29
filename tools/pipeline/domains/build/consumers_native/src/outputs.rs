@@ -76,16 +76,92 @@ fn verify_image(ctx:&Context,row:&V,dir:&Path)->Result<()> {
 fn cargo_images(ctx:&Context,run:&str)->Result<BTreeMap<String,PathBuf>> {
     let file=ctx.data.join("logs/workspace/test").join(run).join("cargo.stderr");
     ordinary(&file)?;
+    Ok(cargo_announcements(ctx,&fs::read_to_string(file)?)?.0)
+}
+
+fn cargo_announcements(ctx:&Context,stderr:&str)->Result<(BTreeMap<String,PathBuf>,Vec<String>)> {
     let mut images=BTreeMap::new();
+    let mut order=Vec::new();
     let running=Regex::new(r"^\s*Running .*?\((.+)\)\s*$")?;
-    for line in fs::read_to_string(file)?.lines(){
+    for line in stderr.lines(){
         if let Some(captures)=running.captures(line){
             let image=ctx.root.join(&captures[1]);
             let name=image.file_name().and_then(|v|v.to_str()).ok_or("invalid Cargo image name")?;
+            order.push(name.to_owned());
             require!(images.insert(name.to_owned(),image).is_none(),"duplicate Cargo image");
+        }else if let Some(name)=line.trim().strip_prefix("Doc-tests "){
+            order.push(format!("doc:{}",name.trim()));
         }
     }
-    Ok(images)
+    Ok((images,order))
+}
+
+// Cargo announces binaries on stderr. Each announcement owns the next
+// stdout block, including zero-test doctests which have no retained image.
+fn cargo_verdict(order:&[String],suffix:&str,stdout:&str,cases:&BTreeSet<String>)->Result<()> {
+    let start=Regex::new(r"^running ([0-9]+) tests?$")?;
+    let end=Regex::new(r"^test result: ok\. ([0-9]+) passed; 0 failed; 0 ignored; (?:0 measured; )?0 filtered out(?:; finished in [0-9]+(?:\.[0-9]+)?s)?$")?;
+    let mut announced=order.iter();
+    let mut binaries=BTreeSet::new();
+    let mut docs=BTreeSet::new();
+    let mut remaining=cases.clone();
+    let mut block:Option<(&str,usize,usize)>=None;
+    for line in stdout.lines(){
+        if let Some(header)=start.captures(line){
+            require!(block.is_none(),"unterminated Cargo test block");
+            let count=header[1].parse::<usize>()?;
+            let image=announced.next().ok_or("missing Cargo test announcement")?;
+            let binary=if let Some(doc)=image.strip_prefix("doc:"){
+                require!(count==0&&binaries.contains(doc)&&docs.insert(doc),"unexpected Cargo doctest {doc}");
+                doc
+            }else{
+                let (binary,hash)=image.strip_suffix(suffix).and_then(|v|v.rsplit_once('-')).ok_or("invalid Cargo image")?;
+                require!(hash.len()==16&&hash.bytes().all(|c|c.is_ascii_hexdigit()&&!c.is_ascii_uppercase())&&
+                    count>0&&binaries.insert(binary),"invalid or duplicate Cargo binary {image}");
+                binary
+            };
+            block=Some((binary,count,0));
+        }else if line.starts_with("test result:"){
+            let (_,count,seen)=block.take().ok_or("unexpected Cargo test summary")?;
+            let summary=end.captures(line).ok_or("failed, skipped or malformed Cargo test summary")?;
+            require!(count==seen&&summary[1].parse::<usize>()?==count,"Cargo test counts disagree");
+        }else if line.starts_with("test "){
+            let (binary,_,seen)=block.as_mut().ok_or("unexpected Cargo test row")?;
+            let label=line.strip_prefix("test ").and_then(|v|v.strip_suffix(" ... ok")).ok_or("Cargo test did not pass")?;
+            let name=label.strip_suffix(" - should panic").unwrap_or(label);
+            require!(remaining.remove(&format!("{binary}: {name}")),"unexpected or repeated Cargo test {binary}: {name}");
+            *seen+=1;
+        }else{
+            require!(!line.starts_with("running ")&&!line.trim_start().starts_with("Running ")&&
+                !line.trim_start().starts_with("Doc-tests "),"malformed or misplaced Cargo announcement");
+        }
+    }
+    require!(block.is_none()&&announced.next().is_none()&&remaining.is_empty(),"incomplete Cargo test output");
+    Ok(())
+}
+
+pub(super) fn cargo_harnesses(ctx:&Context,row:&V,cases:&BTreeSet<String>,output:&Path)->Result<()> {
+    let subject=string(&row["subject"])?;
+    let log=ctx.data.join("logs").join(subject).join(string(&row["run"])?);
+    let retained=|stream:&str|->Result<String>{
+        let file=if subject=="workspace/test"&&stream=="stdout"{log.join("test.log")}else{log.join(format!("cargo.{stream}"))};
+        ordinary(&file)?;
+        let bytes=fs::read(file)?;
+        require!(row["logs"][stream]==sha(&bytes),"changed {subject} {stream}");
+        Ok(String::from_utf8(bytes)?)
+    };
+    let stderr=retained("stderr")?;
+    require!(!stderr.lines().any(|line|line.starts_with("test ")||line.starts_with("running ")),
+        "unexpected test result on Cargo stderr");
+    let (images,order)=cargo_announcements(ctx,&stderr)?;
+    cargo_verdict(&order,string(&ctx.request["suffix"])?,&retained("stdout")?,cases)?;
+    verify_harnesses(ctx,row,&images,output)?;
+    if matches!(subject,"workspace/test"|"workspace/test-server-ungrouped") {
+        let helper:V=serde_json::from_reader(private_file(&log.join("private-files.json"))?)?;
+        require!(helper==row["build"]["privateHelper"],"inconsistent Cargo helper evidence");
+        private_helper(ctx,row,output)?;
+    }
+    Ok(())
 }
 
 fn server_images(ctx:&Context,row:&V)->Result<BTreeMap<String,PathBuf>> {
@@ -136,9 +212,6 @@ pub(super) fn harnesses(ctx:&Context,row:&V)->Result<()> {
 }
 
 fn harness_directory(ctx:&Context,row:&V)->Result<PathBuf> {
-    let hashes=row["build"]["artifacts"].as_object().ok_or("no test artifacts")?;
-    let paths=row["build"]["artifactPaths"].as_object().ok_or("no test artifact paths")?;
-    require!(!hashes.is_empty() && hashes.len()==paths.len(),"incomplete test artifact map");
     let run=string(&row["run"])?;
     let (images,output,log)=if row["subject"]=="workspace/test" {
         (cargo_images(ctx,run)?,native_root(ctx)?.join("debug/deps"),ctx.data.join("logs/workspace/test").join(run))
@@ -150,6 +223,14 @@ fn harness_directory(ctx:&Context,row:&V)->Result<PathBuf> {
     };
     let retained:V=serde_json::from_reader(private_file(&log.join("private-files.json"))?)?;
     require!(retained==row["build"]["privateHelper"],"inconsistent private helper evidence");
+    verify_harnesses(ctx,row,&images,&output)?;
+    Ok(output)
+}
+
+fn verify_harnesses(ctx:&Context,row:&V,images:&BTreeMap<String,PathBuf>,output:&Path)->Result<()> {
+    let hashes=row["build"]["artifacts"].as_object().ok_or("no test artifacts")?;
+    let paths=row["build"]["artifactPaths"].as_object().ok_or("no test artifact paths")?;
+    require!(!hashes.is_empty() && hashes.len()==paths.len(),"incomplete test artifact map");
     require!(output.starts_with(&ctx.data)&&images.len()==hashes.len(),"missing or extra harnesses");
     // Cargo may hard-link its images. Check the bytes once per shared server executable.
     let mut verified=BTreeMap::new();
@@ -157,7 +238,7 @@ fn harness_directory(ctx:&Context,row:&V)->Result<PathBuf> {
         let relative=string(paths.get(id).ok_or("missing test artifact path")?)?;
         safe(relative)?;
         let file=ctx.data.join(relative);
-        require!(file.parent()==Some(output.as_path()) && images.get(id)==Some(&file) &&
+        require!(file.parent()==Some(output) && images.get(id)==Some(&file) &&
             relative.ends_with(string(&ctx.request["suffix"])?),"wrong executable path {id}");
         if !verified.contains_key(relative) {
             let actual=digest(&file)?;
@@ -171,8 +252,7 @@ fn harness_directory(ctx:&Context,row:&V)->Result<PathBuf> {
         }
         require!(verified[relative]==string(expected)?,"stale executable {id}");
     }
-    // Every image above must share the producer's exact debug/deps folder.
-    Ok(output)
+    Ok(())
 }
 
 // Only the selected receipt writer calls this after authenticating the scope,
@@ -309,6 +389,99 @@ fn helper_fixture(ctx:&Context,test:&mut V)->Result<()> {
     Ok(())
 }
 
+fn cargo_controls(ctx:&Context,source_image:&Path,template:&V)->Result<()> {
+    let source="tools/tests/expected.json";
+    let inventory=json!({"UnitTests":{"world":["a"],"wreckshop_world":["b"],"wreckshop":["ordinary"]},
+        "HostUnitGroups":{"windows":["SharedPeerWireUnitTests","WindowsOnly"],"linux":["SharedPeerWireUnitTests"]},
+        "SharedPeerWireUnitTests":["wire"],"WindowsOnly":["windows"]});
+    publish(&ctx.root.join(source),&inventory)?;
+    let log=ctx.data.join("logs/workspace/test-world/fixture");
+    let output=native_root(ctx)?;
+    let deps=output.join("fixture/debug/deps");
+    directory(&deps)?;
+    directory(&log)?;
+    let mut record=json!({"schema":1,"run":"fixture","subject":"workspace/test-world","stage":"test-world","offline":true,"platform":"fixture",
+        "command":["xmake","ws","test-world","--offline"],
+        "cargoCommand":["cargo","test","--locked","--offline","--target","fixture","--target-dir",output,"-p","wreckshop-world"],
+        "build":{"target":"fixture","role":"test-world","features":"default","linkerSha256":sha("linker"),
+            "artifacts":{},"artifactPaths":{}},"logs":{},"inputs":{},
+        "counts":{"expected":2,"executed":2,"passed":2},"skipped":[],
+        "cases":["world: a","wreckshop_world: b"],"caseSha256":sha("world: a\nwreckshop_world: b")});
+    record["inputs"][source]=json!(digest(&ctx.root.join(source))?);
+    let mut stderr=String::new();
+    let mut stdout=String::new();
+    for (binary,case) in [("world","a"),("wreckshop_world","b")] {
+        let name=format!("{binary}-0123456789abcdef.exe");
+        let relative=format!("build/fixture/debug/deps/{name}");
+        let image=ctx.data.join(&relative);
+        fs::copy(source_image,&image)?;
+        record["build"]["artifacts"][name.as_str()]=json!(digest(&image)?);
+        record["build"]["artifactPaths"][name.as_str()]=json!(relative);
+        stderr.push_str(&format!("Running tests/{binary}.rs (.data/{relative})\n"));
+        stdout.push_str(&format!("running 1 test\ntest {case} ... ok\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out\n"));
+    }
+    stderr.push_str("   Doc-tests wreckshop_world\n");
+    stdout.push_str("running 0 tests\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 filtered out\n");
+    for (stream,text) in [("stdout",&stdout),("stderr",&stderr)] {
+        fs::File::create_new(log.join(format!("cargo.{stream}")))?.write_all(text.as_bytes())?;
+        record["logs"][stream]=json!(sha(text));
+    }
+    let check=|row:&V|cargo_receipt(ctx,row);
+    check(&record)?;
+    for key in ["/counts/passed","/cases/1","/skipped","/cargoCommand/9","/logs/stdout","/logs/stderr"] {
+        let mut invalid=record.clone();
+        *invalid.pointer_mut(key).ok_or("missing package fixture field")?=V::Null;
+        require!(check(&invalid).is_err(),"accepted invalid package field {key}");
+    }
+    let wrong=stdout.replace("test a ... ok","test b ... ok");
+    fs::write(log.join("cargo.stdout"),&wrong)?;
+    let mut crossed=record.clone();
+    crossed["logs"]["stdout"]=json!(sha(&wrong));
+    require!(check(&crossed).is_err(),"crossed test case accepted with matching log hash");
+    fs::write(log.join("cargo.stdout"),&stdout)?;
+    fs::write(deps.join("world-0123456789abcdef.exe"),"changed")?;
+    require!(check(&record).is_err(),"changed package binary accepted");
+
+    // The ordinary workspace uses test.log and debug/deps without an explicit target.
+    let log=ctx.data.join("logs/workspace/test/ordinary");
+    let mut workspace=json!({"schema":1,"run":"ordinary","subject":"workspace/test","stage":"catalog","offline":true,
+        "platform":"fixture","command":["cargo","test","--workspace","--locked","--offline"],
+        "build":{"target":"fixture","role":"test","features":"default","artifacts":{},"artifactPaths":{},
+            "privateHelper":template["build"]["privateHelper"]},"inputs":template["inputs"],
+        "counts":{"expected":5,"executed":5,"passed":5},"skipped":[],"logs":{}});
+    workspace["inputs"][source]=record["inputs"][source].clone();
+    publish(&log.join("private-files.json"),&workspace["build"]["privateHelper"])?;
+    let mut headers=String::new();
+    for binary in ["wreckshop","world","wreckshop_world"] {
+        let name=format!("{binary}-0123456789abcdef.exe");
+        let relative=format!("build/debug/deps/{name}");
+        let image=ctx.data.join(&relative);
+        fs::copy(source_image,&image)?;
+        workspace["build"]["artifacts"][name.as_str()]=json!(digest(&image)?);
+        workspace["build"]["artifactPaths"][name.as_str()]=json!(relative);
+        headers.push_str(&format!("Running tests/{binary}.rs (.data/{relative})\n"));
+    }
+    headers.push_str("   Doc-tests wreckshop_world\n");
+    let full=format!("running 3 tests\ntest ordinary ... ok\ntest wire ... ok\ntest windows ... ok\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 filtered out\n{stdout}");
+    fs::File::create_new(log.join("cargo.stderr"))?.write_all(headers.as_bytes())?;
+    fs::File::create_new(log.join("test.log"))?.write_all(full.as_bytes())?;
+    workspace["logs"]=json!({"stderr":sha(headers),"stdout":sha(&full)});
+    check(&workspace)?;
+    for (field,value) in [("/counts/executed",json!(4)),("/skipped",json!(["wire"])),("/logs/stdout",json!(sha(""))),
+        ("/build/features",json!("default,steam"))] {
+        let mut invalid=workspace.clone();
+        *invalid.pointer_mut(field).ok_or("missing workspace fixture field")?=value;
+        require!(check(&invalid).is_err(),"invalid workspace field accepted {field}");
+    }
+    for changed in [full.replace("test windows ... ok","test ordinary ... ok"),
+                    full.replace("test wire ... ok","test wire ... ignored"),full.replace("3 passed","2 passed")] {
+        fs::write(log.join("test.log"),&changed)?;
+        workspace["logs"]["stdout"]=json!(sha(&changed));
+        require!(check(&workspace).is_err(),"wrong workspace verdict accepted with matching log hash");
+    }
+    Ok(())
+}
+
 pub(super) fn controls(ctx:&Context,spec:&V)->Result<()> {
     let root=ctx.work.join("test [images]");
     let data=root.join(".data");
@@ -345,6 +518,7 @@ pub(super) fn controls(ctx:&Context,spec:&V)->Result<()> {
     require!(harnesses(&fixture,&test).is_err(),"helper in another directory accepted");
     fs::copy(&image,&sibling)?;
     harnesses(&fixture,&test)?;
+    cargo_controls(&fixture,&image,&test)?;
     for key in ["file","target","manifestSha256","lockSha256","inputsSha256","compilerSha256","linkerSha256","sha256"] {
         let mut invalid=test.clone();
         invalid["build"]["privateHelper"][key]=V::Null;

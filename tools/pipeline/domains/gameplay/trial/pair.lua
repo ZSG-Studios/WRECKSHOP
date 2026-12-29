@@ -37,6 +37,7 @@ end
 
 function leg(p,x,m,refs,leg)
     local h=p.common
+    local capture_id=p.live and h.capture_id or h.integer
     assert(x.Leg==leg and x.Profile==h.policy(leg).mode and x.Feature=="gameplay-trial" and x.ProtocolSchema==3,
         "incorrect selected gameplay profile")
     assert(h.integer(m.LauncherAnchor) and m.Anchor==m.LauncherAnchor+812 and m.FinalTick==m.Anchor+57 and
@@ -49,14 +50,14 @@ function leg(p,x,m,refs,leg)
     for _,role in ipairs({"Authority","Worker","A","B"}) do
         local digest=m.Originals[role]
         local pid=m.Processes[role]
-        assert(h.integer(pid) and not distinct[pid] and type(digest)=="string" and #digest==64 and
+        assert(capture_id(pid) and not distinct[pid] and type(digest)=="string" and #digest==64 and
             digest:match("^[0-9A-F]+$") and digest==refs.Originals[role] and
             h.matches(x.Origins[role],{Sha256=digest,Run=m.Run,Session=m.Session,Process=pid,Complete=true,Dropped=0}),
             "original identity or digest differs for "..role)
         distinct[pid]=true
     end
     assert(h.matches(x.Identity,{Run=m.Run,Session=m.Session,Host=m.Processes.Authority,Worker=m.Processes.Worker})
-        and h.integer(m.Run) and h.integer(m.Session) and x.Origins.Authority.Capture==m.AuthorityCapture,
+        and capture_id(m.Run) and capture_id(m.Session) and x.Origins.Authority.Capture==m.AuthorityCapture,
         "wrong trial capture binding")
     for _,role in ipairs({"A","B"}) do
         assert(h.matches(x["Client"..role],{Process=m.Processes[role],Epoch=m.Epochs[role],

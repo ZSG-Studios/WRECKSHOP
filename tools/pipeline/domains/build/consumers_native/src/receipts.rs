@@ -101,10 +101,118 @@ fn current_snapshot(ctx:&Context,row:&V)->Result<()>{
     }
     Ok(())
 }
+// Reconstruct the producer's exact Cargo selection from the current checkout.
+// The history registry lists subjects, while expected.json owns the libtest names.
+fn cargo_cases(inventory:&V,role:&str,host:&str)->Result<BTreeSet<String>>{
+    let units=&inventory["UnitTests"];
+    let mut names=BTreeSet::new();
+    let mut append=|binary:&str,rows:&V,common:bool|->Result<()>{
+        let cases=array(rows)?;
+        require!(!cases.is_empty(),"empty package selection for {binary}");
+        for case in cases {
+            let name=string(case)?;
+            if common {
+                if name.starts_with("client::"){continue}
+                require!(name.starts_with("runtime::")||name.starts_with("shared::")||name.starts_with("tests::"),
+                    "unclassified common test {name}");
+            }
+            require!(!name.trim().is_empty()&&names.insert(format!("{binary}: {name}")),"invalid or repeated package test {name}");
+        }
+        Ok(())
+    };
+    match role {
+        "test"=>{
+            for (binary,rows) in units.as_object().ok_or("missing workspace unit inventory")? {
+                append(binary,rows,false)?;
+            }
+            let mut groups=BTreeSet::new();
+            for value in array(&inventory["HostUnitGroups"][host])? {
+                let group=string(value)?;
+                require!(groups.insert(group),"repeated workspace group {group}");
+                append("wreckshop",&inventory[group],false)?;
+            }
+            require!(groups.contains("SharedPeerWireUnitTests"),"missing shared peer wire group");
+        },
+        "test-worker"=>for binary in ["wreckshop_worker","cli"] {append(binary,&units[binary],false)?;},
+        "test-world"=>for binary in ["wreckshop_world","world"] {append(binary,&units[binary],false)?;},
+        "test-server"=>{
+            require!(matches!(host,"linux"|"macos"),"ungrouped server tests require a Unix host");
+            let profile=&inventory[string(&inventory["NativeServerUnitTestsByHost"][host])?];
+            append("wreckshop",&units["wreckshop"],true)?;
+            for group in array(&profile["groups"])? {append("wreckshop",&inventory[string(group)?],false)?;}
+            append("wreckshop",&profile["individual"],false)?;
+        },
+        _=>return Err("unknown native package".into())
+    }
+    Ok(names)
+}
+
+fn cargo_receipt(ctx:&Context,row:&V)->Result<()>{
+    let (role,package)=match string(&row["subject"])? {
+        "workspace/test"=>("test",None),
+        "workspace/test-worker"=>("test-worker",Some("wreckshop-worker")),
+        "workspace/test-world"=>("test-world",Some("wreckshop-world")),
+        "workspace/test-server-ungrouped"=>("test-server",Some("wreckshop")),
+        _=>return Err("unknown Cargo test subject".into())
+    };
+    let build=&row["build"];
+    let host=string(&ctx.request["host"])?;
+    let target=string(&ctx.request["target"])?;
+    safe(target)?;
+    let output=if host=="linux" && role=="test-world" {
+        // This harness has its own Cargo target root, separate from the headless suite.
+        let world=ctx.data.join("target/world");
+        ordinary(&world)?;
+        require!(world.is_dir(),"missing Linux world output directory");
+        world
+    }else{outputs::native_root(ctx)?};
+    require!(slot::primary()&&row["schema"]==1&&row["offline"]==true&&build["role"]==role&&
+        build["target"]==target&&row["platform"]==target,"changed Cargo test role or target for {role}");
+    let source="tools/tests/expected.json";
+    let bytes=fs::read(ctx.root.join(source))?;
+    require!(row["inputs"][source]==sha(&bytes),"Cargo inventory changed during review");
+    let cases=cargo_cases(&serde_json::from_slice(&bytes)?,role,host)?;
+    let deps=if let Some(package)=package {
+        let server=role=="test-server";
+        let mut cargo=json!(["cargo","test","--locked","--offline","--target",target,"--target-dir",output,"-p",package]);
+        if server {
+            cargo.as_array_mut().ok_or("invalid Cargo command")?.extend([json!("--no-default-features"),json!("--features"),json!("server")]);
+        }
+        let launcher=array(&row["command"])?;
+        require!(launcher.len()>=4&&launcher[0]=="xmake"&&launcher[1]=="ws"&&launcher[2]==role&&
+            launcher[launcher.len()-1]=="--offline"&&row["stage"]==role&&row["cargoCommand"]==cargo&&
+            build["features"]==(if server {"server, no default features"} else {"default"})&&
+            build["linkerSha256"]==digest(Path::new(string(&ctx.request["linker"])?))?,
+            "changed package command or linker for {role}");
+        let names:Vec<_>=cases.iter().map(String::as_str).collect();
+        require!(row["cases"]==json!(names)&&row["caseSha256"]==sha(names.join("\n")),"changed package case selection");
+        output.join(target).join("debug/deps")
+    }else{
+        let command=match string(&build["features"])? {
+            "default"=>json!(["cargo","test","--workspace","--locked","--offline"]),
+            "default,steam"=>json!(["cargo","test","--workspace","--features","wreckshop/steam","--locked","--offline"]),
+            _=>return Err("unknown workspace test features".into())
+        };
+        require!(row["command"]==command&&row["stage"]=="catalog","changed or incomplete workspace test command");
+        output.join("debug/deps")
+    };
+    let total=cases.len();
+    require!(total>0&&row["counts"]==json!({"expected":total,"executed":total,"passed":total})&&
+        (row["skipped"]==json!([])||row["skipped"]==json!({}))&&row.get("error").is_none()&&
+        row.get("success").is_none_or(|value|value.as_bool()==Some(true))&&
+        ["failed","ignored","blocked","cancelled","diagnostic","incomplete","unstarted"].iter()
+            .all(|key|row.get(*key).is_none_or(|value|value.as_bool()==Some(false)||value.as_u64()==Some(0))),
+        "incomplete Cargo test verdict");
+    outputs::cargo_harnesses(ctx,row,&cases,&deps)
+}
+
 fn current_inputs(ctx:&Context,row:&V)->Result<()>{
     current_snapshot(ctx,row)?;
     let subject=string(&row["subject"])?;
-    if subject=="workspace/test" || subject.starts_with("workspace/test-server/") {outputs::harnesses(ctx,row)?;}
+    if matches!(subject,"workspace/test"|"workspace/test-worker"|"workspace/test-world"|"workspace/test-server-ungrouped"){
+        return cargo_receipt(ctx,row)
+    }
+    if subject.starts_with("workspace/test-server/") {outputs::harnesses(ctx,row)?;}
     if subject=="website/build" {outputs::website(ctx,row)?;}
     if matches!(row["subject"].as_str(),Some("workspace/build"|"game/runtime/addon-worker/build")){
         let folder=outputs::native_root(ctx)?.join("debug");
@@ -437,7 +545,8 @@ pub fn controls(ctx:&Context,id:&str,spec:&V)->Result<V>{
                 foreign[key]=json!("foreign");
                 require!(history::owner(&foreign).is_err(),"primary receipt accepted {key}");
             }
-            for subject in ["workspace/build","workspace/test","workspace/test-server/focused","game/runtime/addon-worker/build"]{
+            for subject in ["workspace/build","workspace/test","workspace/test-server/focused","game/runtime/addon-worker/build",
+                "workspace/test-worker","workspace/test-world","workspace/test-server-ungrouped"]{
                 require!(workspace_roots(&json!({"subject":subject,"inputPaths":["Cargo.toml"]}),"windows").is_err(),
                     "incomplete source inventory accepted for {subject}");
             }

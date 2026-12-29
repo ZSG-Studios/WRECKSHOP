@@ -1,5 +1,6 @@
--- Project the same independent begin/exit/begin facts from synthetic Host and client rows.
+-- Compare the public begin/exit/begin vector for both retained and fixture inputs.
 local json = import("core.base.json", {anonymous=true})
+local ids=import("identity",{rootdir=path.join(os.scriptdir(),"../session"),anonymous=true})
 local function present(x)
     return type(x)=="string" and x:find("%S") ~= nil
 end
@@ -58,6 +59,83 @@ local function compare(v, w)
         seen[c.SourceRef]=true
     end
     return nil,{authority=i,cue=w.Cues[1].Id,schema=w.SchemaVersion}
+end
+
+-- Journal and recipients have already passed the original public stream readers.
+-- Filter only the lane window. Replay, extra cues and extra recipients anywhere
+-- in the closed encounter must still be visible to the cardinality checks.
+function native(data,v,plan,f,j,clients)
+    local b,e=f.Binding,f.Evidence
+    local body,t=ids.decimal(b.BodyId),plan.AnchorTick
+    local first,last=plan.FirstAuthorityTick,plan.FinalAuthorityTick
+    assert(b.Role=="A:1" and b.Player==b.Roles.A.Player and b.AnchorTick==t and body~="0" and
+        e.BodyId==b.BodyId and e.AnchorTick==t and e.HostObservationRef==plan.HostObservationRef and
+        e.RunId==plan.RunId and e.Run==b.Run and e.Session==b.Session and e.HostProcess==b.HostProcess and
+        j.footer.lastTick>=last,"wrong or incomplete ContactDenial episode")
+    local authority,publications,ack={},{}
+    local x=-100
+    for _,r in ipairs(j.rows) do
+        if r.kind=="laneCommit" and r.tick>=first and r.tick<=last then
+            local s=r.snapshot
+            assert(r.tick==first+#authority and r.snapshotStatus=="observed" and data.is_object(s) and
+                s.bodyId==b.BodyId and s.owner==b.Player and data.is_array(s.positionMm) and #s.positionMm==3 and
+                r.beforeXMm==x and r.afterXMm==s.positionMm[1] and r.contacts==s.contacts and
+                type(r.began)=="boolean" and type(r.ended)=="boolean" and type(r.overlapping)=="boolean" and
+                not (r.began and r.ended),"incomplete or inconsistent contact lane")
+            x=r.afterXMm
+            authority[#authority+1]={Tick=r.tick,BodyId=body,Owner=b.Role,Xmm=x,Ymm=s.positionMm[2],
+                Zmm=s.positionMm[3],Hits=s.contacts,Inside=r.overlapping,EdgeRef="authority:"..r.sequence,
+                Edge=r.began and "begin" or (r.ended and "exit" or "none")}
+        elseif r.kind=="validatedWorkerReply" then
+            assert(r.contact~=nil,"missing native contact field")
+            if r.contact~=json.purenull then
+                assert(not ack and data.is_object(r.contact),"extra or malformed contact acknowledgement")
+                ack=r
+            end
+        elseif r.kind=="publishCue" then
+            publications[#publications+1]=r
+        end
+    end
+    assert(#authority==52 and #j.cues==1 and ack and #publications==2,"incomplete or replayed contact episode")
+    local cue,begin,commit=j.cues[1],j.commits[t+102],j.commits[t+103]
+    assert(begin.began and ack.contactAck==true and ack.tick==t+103 and cue.tick==ack.tick and
+        ack.contact.beginTick==begin.tick and ack.contact.bodyId==b.BodyId and ack.contact.cueId==cue.id and
+        begin.sequence<ack.sequence and ack.sequence<cue.sequence,"wrong restored contact occurrence")
+    local cues,deliveries={},{}
+    local function add(who,source)
+        cues[#cues+1]={Role=who,Id=ids.decimal(cue.id),BodyId=body,CommittedTick=cue.tick,
+            BeginRef="authority:"..begin.sequence,SourceRef=source}
+    end
+    add("Host","authority:"..cue.sequence)
+    for _,role in ipairs({"A","B"}) do
+        local client,who,lines=clients[role],b.Roles[role],e.OriginalLines[role]
+        local publication
+        for _,p in ipairs(publications) do
+            if p.peer==who.Peer and p.epoch==who.Epoch then
+                assert(not publication,"duplicate contact publication")
+                publication=p
+            end
+        end
+        assert(publication and publication.id==cue.id and publication.tick==cue.tick and
+            cue.sequence<publication.sequence and publication.sequence<commit.sequence,
+            "missing publication before restored lane commit")
+        local delivery=client.cues[1]
+        assert(#client.cues==1 and delivery.id==cue.id and delivery.tick==cue.tick and
+            delivery.deliveredThrough>=cue.tick and delivery.deliveredThrough<=last and
+            delivery.line==lines.CueLine and delivery.line>lines.BaselineLine,"wrong original cue delivery")
+        local through=0
+        for tick,snapshot in pairs(client.snapshots) do
+            assert(snapshot.bodyId==b.BodyId and snapshot.epoch==who.Epoch,"foreign recipient snapshot")
+            through=math.max(through,tick)
+        end
+        assert(through>=last,"recipient stopped before final contact sample")
+        deliveries[role]={Line=delivery.line,DeliveredThrough=delivery.deliveredThrough,PublishSequence=publication.sequence}
+        add(role..":1",role..":1:"..ids.decimal(who.Process)..":"..delivery.line)
+    end
+    local reason=compare(v,{AnchorTick=t,BodyId=body,Authority=authority,Evidence=e,Cues=cues})
+    assert(not reason,reason)
+    return {Authority=authority,Cues=cues,ContactSequence=ack.sequence,Deliveries=deliveries,
+        GuestVerdict="Missing-Daybreak"}
 end
 
 -- Detect duplicate names in the serialized object before a JSON decoder can collapse them.

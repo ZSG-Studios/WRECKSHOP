@@ -74,7 +74,8 @@ function run(ctx)
     prepare(ctx)
     local record = {schema=1, command=ctx.command, host=ctx.host, target=ctx.target, arch=ctx.target_arch,
                     phase="before-launch", result="incomplete", processes=data.array()}
-    ctx.launch_record = record
+    ctx.launch_record,ctx.write_collection,ctx.launch_failure = record,nil,nil
+    ctx.daybreak_preparation_result,ctx.daybreak_release_result = nil,nil
     local function current()
         assert(not ctx.cancelled(), "Cancelled")
         if ctx.input_file then assert(hash.sha256(ctx.input_file) == ctx.input_digest, "Launch inputs changed") end
@@ -96,6 +97,9 @@ function run(ctx)
         current()
         return results[1]
     end)
+    if ctx.command == "live-session" then
+        record.providerCleanup = status.cleanup_observation(ctx.daybreak_preparation_result,ctx.daybreak_release_result)
+    end
     record.result = ok and "pass" or "fail"
     local primary
     if not ok then primary = ctx.launch_failure or (ctx.command .. " failed during " .. record.phase) end
@@ -105,12 +109,20 @@ function run(ctx)
         write(file,manifest)
         return hash.sha256(file):upper()
     end,function(receipt)
+        local write = data.write
         if ctx.write_collection and receipt.launcherSha256 then
             receipt.subject,receipt.run,receipt.mode = record.subject,record.runId,record.mode
+            receipt.sessionId = record.sessionId
             receipt.evidenceLayer = record.evidenceLayer
             receipt.materializedPlan,receipt.materializedPlanSha256 = record.materializedPlan,record.materializedPlanSha256
+            if record.mode == "RejoinVariant" and receipt.result == "pass" then
+                receipt.coverage,receipt.skipped = record.variant,data.array()
+                receipt.variantRegistrySha256 = record.variantRegistrySha256
+                receipt.variantCollection,receipt.variantCollectionSha256 = record.variantCollection,record.variantCollectionSha256
+            end
+            write = ctx.write_collection
         end
-        data.write(path.join(ctx.work_dir,"result.json"),receipt)
+        write(path.join(ctx.work_dir,"result.json"),receipt)
         return true
     end)
     if first then raise("%s [%s]",first,ctx.work_dir) end

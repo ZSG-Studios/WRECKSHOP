@@ -48,11 +48,13 @@ local function sample(s, domain, owner, kind)
     if s.Lower~=s.Raw-1 or s.Upper~=s.Raw+1 then return "Unavailable exact retained QPC bounds." end
 end
 
-function review(m,f)
+-- The producer's after_tick and the independently observed confirmed_tick
+-- are separate facts. Both must match the authored first eligibility.
+local function ordered(f,script,digest,first,target)
     local e,b=f.Evidence,f.Binding
     local q=e.QpcOrder
     if not q or e.CausalOrder or e.LaunchOrder then return "Expected one independent Windows QPC order witness." end
-    if #f.Scripts~=1 or f.Scripts[1].Bytes~=m.v.script or f.Scripts[1].Sha256~=m.v.scriptSha256 then
+    if #f.Scripts~=1 or f.Scripts[1].Bytes~=script or f.Scripts[1].Sha256~=digest then
         return "Expected exactly one matching A:1 script and passive B:1."
     end
     local d=q.Domain
@@ -85,15 +87,15 @@ function review(m,f)
     if same(q.A.SlotWitnessRef,q.B.SlotWitnessRef) or q.A.Player==q.B.Player or q.A.Epoch==q.B.Epoch then
         return "Unavailable distinct original slot witnesses."
     end
-    local _,count=m.v.script:gsub("\n","")
+    local _,count=script:gsub("\n","")
     if q.A.ObservedInputCount~=count then return "Original A input inventory differs from the contact script." end
     local offer=q.A.FirstOffer
     local err=sample(offer,d,q.A,"PreOffer")
     if err then return err end
     if q.B.ObservedInputCount~=0 or q.B.FirstOffer or offer.WriterReturned~=true or offer.Line<=q.A.Baseline.Line
         or not text(offer.RecordRef) or offer.RecordRef==f.Baselines[1].SourceRef or offer.RecordRef==f.Baselines[2].SourceRef
-        or offer.Sequence~=1 or offer.AfterTick~=1024 or offer.ConfirmedTick~=1024 or offer.TargetTick~=1030
-        or offer.Action~="take" or offer.ScriptSha256~=m.v.scriptSha256 then
+        or offer.Sequence~=1 or offer.AfterTick~=first or offer.ConfirmedTick~=first or offer.TargetTick~=target
+        or offer.Action~="take" or offer.ScriptSha256~=digest then
         return "Unavailable original A first offer and passive B."
     end
     local retained=e.OriginalLines.A
@@ -107,10 +109,22 @@ function review(m,f)
         return "Unavailable distinct retained QPC samples."
     end
     if a.Upper>=offer.Lower or b.Upper>=offer.Lower then return "Unavailable strict baseline-before-offer QPC separation." end
+    return nil,{bootstrap=b.Upper,offer=offer.Lower,after=offer.AfterTick,confirmed=offer.ConfirmedTick,
+        evidence="JoinedWindowsQpcOriginalStreams"}
+end
+
+function native(f,plan)
+    local first=plan.FirstOfferTick
+    local why,order=ordered(f,plan.ClientA.Bytes,plan.ClientA.Sha256,first,first+plan.InputLeadTicks)
+    assert(not why,why)
+    return order
+end
+
+function review(m,f)
+    local why,order=ordered(f,m.v.script,m.v.scriptSha256,1024,1030)
+    if why then return why end
     local reason,result=m.physics.review(m,f,"joined",{})
     if reason then return reason end
-    result.bootstrap,result.offer=b.Upper,offer.Lower
-    result.after,result.confirmed=offer.AfterTick,offer.ConfirmedTick
-    result.evidence="JoinedWindowsQpcOriginalStreams"
+    for key,value in pairs(order) do result[key]=value end
     return nil,result
 end

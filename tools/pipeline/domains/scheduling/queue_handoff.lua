@@ -26,6 +26,11 @@
 -- authority and free capacity separately. Resolve parent-unresolved with
 -- an eligible permanent integrator, retaining old claims until release.
 -- Lower-level plan and dispatch functions do not perform roster intake.
+-- With reviewed Delivery authority, api.turn also returns Handoff.Ready
+-- addressed to exact roster threads. Persist Handoff.Ledger before an
+-- active MAIN turn delivers once per parent. Record each observed outcome
+-- through api.observe_delivery(ledger, event). See README.md in this folder.
+-- Without Delivery this remains a proposal only. Nothing here sends a chat.
 local json = import("core.base.json", {anonymous = true})
 
 local function sorted_keys(values)

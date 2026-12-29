@@ -78,10 +78,10 @@ struct AppHistory {
     first: Option<(u32, u128)>,
     app: VecDeque<AppRow>,
     render: VecDeque<RenderRow>,
-    // Bevy resources require Sync. Only the app thread receives from this channel.
+    // Last drains normally. Extraction can pick up a prior render after an error.
     incoming: Mutex<Receiver<RenderRow>>,
     dropped: Arc<AtomicU64>,
-    reported: bool,
+    error_bevy: Option<u32>,
 }
 
 #[derive(Resource)]
@@ -129,7 +129,7 @@ pub(super) fn install(app: &mut App) {
         render: VecDeque::with_capacity(HISTORY),
         incoming: Mutex::new(incoming),
         dropped,
-        reported: false,
+        error_bevy: None,
     })
     .add_systems(First, app_first)
     .add_systems(
@@ -184,15 +184,15 @@ fn app_last(
             window,
         },
     );
-    let incoming = history.incoming.get_mut().expect("only app receives");
+    let incoming = history.incoming.get_mut().expect("late frame receiver poisoned");
     for row in incoming.try_iter().take(HISTORY) {
         keep_recent(&mut history.render, row);
     }
     let failed = exits.read().any(AppExit::is_error);
-    if !failed || history.reported {
+    if !failed || history.error_bevy.is_some() {
         return;
     }
-    history.reported = true;
+    history.error_bevy = Some(frame.0);
     let dropped = history.dropped.load(Ordering::Relaxed);
     eprintln!(
         "client_late_frame_history error_bevy={} app_rows={} render_rows={} render_rows_dropped={dropped}",
@@ -222,8 +222,30 @@ fn extract(
     frame: Extract<Res<FrameCount>>,
     sample: Extract<Option<Res<FrameControlSample>>>,
     capture: Extract<Option<Res<Capture>>>,
+    app: Extract<Res<AppHistory>>,
     mut history: ResMut<RenderHistory>,
 ) {
+    // A pipelined render can finish after the error frame's Last drain.
+    // At extraction its preceding Render schedule has returned. Keep the
+    // original error snapshot and report only newly available matched rows.
+    if app.error_bevy == Some(frame.0)
+        && let Ok(incoming) = app.incoming.try_lock()
+    {
+        for row in incoming.try_iter().take(HISTORY) {
+            if !app.app.iter().any(|a| a.key == Some(row.key))
+                || app.render.iter().any(|r| r.key == row.key)
+            {
+                continue;
+            }
+            eprintln!(
+                "client_late_render_tail error_bevy={} bevy={} pf1={} epoch={} extract_ns={} before_windows_ns={:?} after_windows_ns={:?} primary_acquired={:?} render_return_ns={}",
+                frame.0,
+                row.key.bevy, row.key.pf1, row.key.epoch,
+                row.extract_ns, row.before_windows_ns, row.after_windows_ns,
+                row.primary_acquired, row.render_return_ns,
+            );
+        }
+    }
     history.pending = FrameKey::current(frame.0, sample.as_deref(), capture.as_deref()).map(|key| RenderRow {
         key,
         extract_ns: history.origin.elapsed().as_nanos(),

@@ -1,5 +1,5 @@
--- All facts are synthetic closed records. Neither launcher authority nor guest
--- evidence can be inferred from a correlation between fixture identifiers.
+-- Keep fixture generation separate from the public slot and lifetime joins.
+local ids=import("identity",{rootdir=path.join(os.scriptdir(),"../session"),anonymous=true})
 local participants={"Host","A:1","B:1"}
 local roles={"A","B"}
 local function clone(t)
@@ -180,6 +180,11 @@ end
 
 -- Compare decimal occurrences as strings, retaining adjacent IDs above 2^53.
 local function decimal(value,allow_zero)
+    if type(value)=="table" then
+        local raw=value[false]
+        if type(raw)=="string" and raw:match("^[1-9]%d*$") and
+            (#raw<20 or (#raw==20 and raw<="18446744073709551615")) then return raw end
+    end
     if allow_zero and (value==0 or value=="u64:0") then return "0" end
     if type(value)=="number" and value>0 and value%1==0 and value<9007199254740992 then
         return string.format("%.0f",value)
@@ -203,7 +208,7 @@ local function slot(s,i,v,r)
     end
     if type(r)~="table" or not decimal(r.tick) then return "gamePlayerSlot tick" end
     if type(a)~="table" or a.RunId~=sel.RunId or a.Participant~=role..":1" or a.SlotReviewRef~=sel.SlotReviewRef
-        or type(a.Process)~="number" or not decimal(a.Process) or a.Process==sel.HostProcess
+        or (type(a.Process)~="number" and not ids.wide(a.Process)) or not decimal(a.Process) or a.Process==sel.HostProcess
         or r.kind~="gamePlayerSlot" or r.slot~=i or not decimal(r.epoch) or not decimal(r.peer)
         or decimal(a.Epoch)~=decimal(r.epoch) or decimal(a.Peer)~=decimal(r.peer)
         or a.Player~=sel["Player"..role] or r.player~=a.Player or before(decimal(r.tick),decimal(s.Anchor.ObservedTick)) then
@@ -300,6 +305,22 @@ local function projections(m,s,mode,phase,reopen)
         if not s.Closure.A or not s.Closure.B then return "Both original completed" end
         if s.embeddedB then return "separate original completed" end
     end
+end
+
+-- Live callers supply the actual retained prefix and closed records. No
+-- fixture, late reconstruction of the prefix or mutating control is run.
+function original(s,v)
+    local why=prefix({v=v},s,"caller")
+    assert(not why,why)
+    return snapshot(s)
+end
+
+function closed(s,v)
+    local why=projections({v=v},s,"caller","closed",false)
+    assert(not why,why)
+    local reason,joined=lifetime(s)
+    assert(not reason,reason)
+    return joined
 end
 
 -- Keep each additional check in its original positive lifecycle case.

@@ -195,7 +195,7 @@
     "rendering-physics": 68,
     "rendering-timing": 2,
     "verification-contract": 61,
-    "workflow-scheduling": 100
+    "workflow-scheduling": 109
   },
   "RequiredSuites": [
     "layout",

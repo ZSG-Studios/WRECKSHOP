@@ -1,9 +1,9 @@
 -- Original public observations only. An allocated capture label is not a PID or a gameplay identity.
 local bytes=import("core.base.bytes",{anonymous=true})
 local pcall=import("lib.lua.pcall",{anonymous=true})
-function open(ctx,core)
+function open(ctx,core,supplied_data)
     local id=import("tools.pipeline.domains.gameplay.session.identity",{rootdir=ctx.root,anonymous=true})
-    local data=id.codec(path.join(ctx.root,"tools/pipeline/domains/gameplay"),core)
+    local data=supplied_data or id.codec(path.join(ctx.root,"tools/pipeline/domains/gameplay"),core)
     local null=import("core.base.json",{anonymous=true}).purenull
     local readers,clients,commits,admissions,links,journal={}, {},{}, {},{},{}
     local function decimal(v) return id.decimal(v) end

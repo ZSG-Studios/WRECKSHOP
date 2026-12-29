@@ -20,14 +20,21 @@ local function check_mode(ctx, flags, mode)
     for _,key in ipairs({"ordinary-full-fixture-sha256","contact-denial-fixture-sha256","variant-registry-sha256"}) do
         assert(not flags[key] or pin(flags[key]), "Expected uppercase reviewed fixture identity")
     end
-    if mode == "ContactDenial" then
-        refuse(ctx,"ContactDenial is held pending the original fixture and observation owner release.")
-    end
     local local_mode = os.getenv("WRECKSHOP_LOCAL_QUALIFICATION")
     local frame, timing = os.getenv("WRECKSHOP_FRAME_CONTROL"), os.getenv("WRECKSHOP_LIVE_UPDATE_TIMING")
+    if mode == "ContactDenial" then
+        assert(pin(flags["contact-denial-fixture-sha256"]) and not flags["ordinary-full-fixture-sha256"] and
+               not flags.variant and not frame and not timing and not local_mode,
+               "Expected only the separate reviewed ContactDenial selection")
+    end
     if mode == "H11" then assert(timing == "1" and not frame,"H11 requires its separate explicit update timing and no frame control") end
     if mode == "LaneLimit" then assert(not local_mode and not frame and not timing,"Unexpected LaneLimit opt-in") end
     if mode == "OfflineLocal" then assert(not local_mode,"Unexpected local qualification opt-in") end
+    if mode == "GameplayZero" or mode == "GameplayImpaired" then
+        assert(not local_mode and not frame and not timing and not flags.variant and
+               not flags["ordinary-full-fixture-sha256"] and not flags["contact-denial-fixture-sha256"],
+               "Unexpected ordinary opt-in for selected gameplay")
+    end
     return tonumber(timeout)*1000, frame == "1"
 end
 
@@ -46,35 +53,41 @@ local function reviewed(ctx,flags,subject,mode,opts)
     local pins = data.decode(raw,"reviewed pins")
     assert(hash.sha256(file) == digest,"Session pins changed")
     local trial = mode == "GameplayZero" or mode == "GameplayImpaired"
-    if trial or mode == "LaneLimit" or mode == "OfflineLocal" or mode == "H11" or mode == "Full" then
+    if trial or mode == "LaneLimit" or mode == "OfflineLocal" or mode == "H11" or mode == "Full" or mode == "ContactDenial" then
         assert(scenario == path.join(plan,"stock.json"), "Expected the reviewed stock scenario")
     end
     if trial then
         local label = mode == "GameplayZero" and "gameplay-zero" or "gameplay-impaired"
-        local profile = pins.TrialProfile
+        assert(path.filename(file) == "live.pins.json","Expected selected stage-adjacent pins")
+        local profile, artifacts = pins.TrialProfile, pins.ArtifactSha256
         assert((not flags.label or flags.label == label) and data.is_object(profile) and profile.Mode == mode and
                profile.Feature == "gameplay-trial" and profile.ProjectSchema == 3 and profile.FinalOffset == 57 and
-               pin(profile.SupplementalGameplayProfileSha256) and pin(pins.ArtifactSha256.module),
-               "Missing selected schema 3 gameplay profile and guest pin")
+               pin(profile.SupplementalGameplayProfileSha256) and data.is_object(artifacts) and
+               pin(artifacts.client) and pin(artifacts.server) and pin(artifacts.worker) and pin(artifacts.module),
+               "Missing selected schema 3 gameplay profile or selected role and guest pins")
+        assert(pin(pins.TrialMismatchSha256) and pin(pins.TrialMismatchReleaseSha256) and
+               pins.TrialMismatchSha256 ~= artifacts.client and pins.TrialMismatchSha256 ~= artifacts.server and
+               pins.TrialMismatchSha256 ~= artifacts.worker and pins.TrialMismatchSha256 ~= artifacts.module,
+               "Missing distinct selected schema 4 release pins")
         assert(hash.sha256(scenario):upper() == pins.ScenarioSha256,"Trial scenario changed")
         local profiles = import("tools.pipeline.domains.launch.trial_profile",opts)
         local reader = import("tools.pipeline.domains.launch.pins",opts)
         local routing = import("tools.pipeline.domains.launch.trial_routing",opts)
         assert(routing.integer_tokens(raw) and profiles.matches(ctx.root,profile,mode,data,reader),
                "Trial profile source or typed fields differ")
-        local selection = import("tools.pipeline.domains.launch.trial_session",opts)
-        ctx.launch_failure = "Supplemental gameplay collection awaits an approved producer and observation route"
-        selection.collect()
-        raise("Gameplay trial collection cannot start")
+        assert(hash.sha256(file) == digest and hash.sha256(scenario):upper() == pins.ScenarioSha256,
+               "Selected trial input changed before producer handoff")
+    else
+        assert(not pins.TrialProfile and not pins.TrialMismatchSha256 and not pins.TrialMismatchReleaseSha256,
+               "Trial pins require explicit gameplay trial mode")
     end
-    assert(not pins.TrialProfile and not pins.TrialMismatchSha256 and not pins.TrialMismatchReleaseSha256,
-           "Trial pins require explicit gameplay trial mode")
     local hook = ordinary(flags["connection-hooks"])
     local planner = ordinary(path.join(plan,"materialize.lua"))
     local reader = import("tools.pipeline.domains.launch.pins",opts)
     assert(type(pins.Commit) == "string" and #pins.Commit == 40 and pins.Commit:match("^[0-9a-f]+$") and
            data.is_array(pins.SourceInputs),"Missing reviewed product revision or source rows")
     local variant = flags.variant
+    local registry_sha = flags["variant-registry-sha256"]
     local incompatible = flags["incompatible-sha256"] and flags["incompatible-sha256"]:upper()
     local function verify()
         assert(hash.sha256(file) == digest and hash.sha256(scenario):upper() == pins.ScenarioSha256 and
@@ -98,19 +111,23 @@ local function reviewed(ctx,flags,subject,mode,opts)
             end
         elseif mode == "RejoinVariant" then
             local path_to_registry = ordinary(flags["variant-registry-file"])
+            assert(hash.sha256(path_to_registry):upper() == registry_sha,"Rejoin registry changed before read")
             local registry = data.read(path_to_registry)
-            assert(hash.sha256(path_to_registry):upper() == flags["variant-registry-sha256"] and
+            assert(hash.sha256(path_to_registry):upper() == registry_sha and
+                   flags["variant-registry-sha256"] == registry_sha and
                    variant == flags.variant and registry.SchemaVersion == 1 and
                    registry.Scope == "windows-live-rejoin-variants" and registry.Experience == "movement" and
                    registry.TickRateHz == 60 and registry.InputLeadTicks == 6 and registry.TimeoutSeconds == 10 and
                    data.is_object(registry.Variants[variant]) and data.is_array(registry.Variants[variant].steps) and
                    #registry.Variants[variant].steps == 11 and data.is_object(registry.Variants[variant].scripts),
                    "Unknown or changed reviewed variant")
+            return registry
         end
     end
-    verify()
-    return {mode=mode,pins=pins,pinsSha256=digest:upper(),scenario=scenario,verify=verify,
-            variant=variant,incompatible=incompatible}
+    local registry = verify()
+    return {mode=mode,trial=trial,trialRoot=trial and path.directory(file) or nil,
+            pins=pins,pinsSha256=digest:upper(),scenario=scenario,verify=verify,
+            variant=variant,registry=registry,variantRegistrySha256=registry_sha,incompatible=incompatible}
 end
 
 function run(ctx,flags,subject)
@@ -126,6 +143,7 @@ function run(ctx,flags,subject)
     local backend = import("tools.pipeline.backends." .. ctx.host .. ".launch",opts)
     if not backend.graphical_session() then refuse(ctx,"First graphical session requires Windows x64") end
     local input = reviewed(ctx,flags,subject,mode,opts)
+    ctx.rejoinObserved = nil
     if mode == "Full" then
         -- Claims only. Never derive an exercise from a missing display flag.
         local full = import("tools.pipeline.domains.gameplay.plan.full",opts)
@@ -140,7 +158,24 @@ function run(ctx,flags,subject)
         refuse(ctx,"Reviewed Daybreak connection, role admission and observation provider unavailable")
     end
     local owner = import("tools.pipeline.domains.daybreak.launch",opts)
-    assert(type(owner.prepare) == "function", "Missing reviewed session provider")
+    local prepare, trial, trial_data = owner.prepare
+    if mode == "ContactDenial" then
+        prepare = owner.prepare_contact
+        if type(prepare) ~= "function" then
+            refuse(ctx,"ContactDenial is held pending the original fixture and observation owner release.")
+        end
+        local contact = import("tools.pipeline.domains.launch.contact",opts)
+        input.contact = contact.selected(flags["contact-denial-fixture-sha256"],import("tools.pipeline.core.data",opts))
+        trial_data = input.contact.data
+    elseif input.trial then
+        prepare = owner.prepare_trial
+        if type(prepare) ~= "function" then
+            refuse(ctx,"Supplemental gameplay collection awaits the reviewed Daybreak selected startup provider")
+        end
+        trial = import("tools.pipeline.domains.launch.trial_session",opts)
+        trial_data = trial.codec(import("tools.pipeline.core.data",opts))
+    end
+    assert(type(prepare) == "function", "Missing reviewed session provider")
     local process = import("tools.pipeline.domains.launch.process",opts)
     process.prepare(ctx)
     local public = import("tools.pipeline.domains.launch.public",opts)
@@ -156,14 +191,22 @@ function run(ctx,flags,subject)
     end
     -- Keep Git work outside gameplay timing and after teardown on the success path.
     source("before")
+    if trial then trial.bind_stage(ctx,input,process.environment(ctx),public,pins) end
     local roles = import("tools.pipeline.domains.launch.live_roles",opts)
     local deadline = os.mclock() + timeout
     record.phase = "approved-session-preparation"
-    local ok, provider = pcall(owner.prepare,ctx,input,flags,deadline)
+    local ok, provider = pcall(prepare,ctx,input,flags,deadline,trial_data)
     if not ok or type(provider) ~= "table" then refuse(ctx,"Approved session preparation failed") end
-    local result, collection = roles.supervise(ctx,process,input,provider,deadline,true)
+    local result, collection, host_selection = roles.supervise(ctx,process,input,provider,deadline,true)
     assert(result == true,"Missing final session verdict")
     source("after")
+    if input.trial then
+        record.phase = "verify-final-trial-stage"
+        trial.bind_stage(ctx,input,process.environment(ctx),public,pins)
+        record.phase = "publish-original-trial-collection"
+        record.trialCollection = trial.publish(ctx,input,trial_data,collection,host_selection)
+        return result
+    end
     record.phase = "publish-original-collection"
     local publisher = import("tools.pipeline.domains.launch.collection",opts)
     local core = import("tools.pipeline.core.data",opts)

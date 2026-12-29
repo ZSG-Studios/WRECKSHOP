@@ -33,6 +33,14 @@ local function test_teardown(status,spec)
         return spec.release
     end)
     assert(result.failure == spec.expected and result.released == spec.released, "wrong release decision")
+    local observed = status.cleanup_observation({primary="failed",cleanup_complete=false},
+        {complete=false,failures={"original private connection cleanup unresolved","private detail"}})
+    assert(observed.preparation == "failed" and observed.preparationCleanup == "unconfirmed" and
+        observed.release == "unconfirmed" and observed.unresolved.connection and observed.unresolved.unclassified and
+        not observed.unresolved["private detail"],"Lost or unsanitized provider cleanup")
+    assert(status.cleanup_observation(nil,nil) == nil and
+        status.cleanup_observation(nil,{complete=true,failures={}}).release == "complete",
+        "Missing provider cleanup mistaken for an observed clean exit")
     assert(table.concat(result.cleaned,"|") == table.concat(spec.cleaned,"|"), "invalid cleanup claim")
     for _, key in ipairs({"Host","A","Host-out","Host-err","A-out","A-err","worker"}) do
         assert(calls[key], "earlier error prevented cleanup of " .. key)
