@@ -203,6 +203,9 @@ impl Phase {
                 Err("paired client release arrived before readiness")
             }
             Self::WaitingForFrame if frame_ready => Ok(Self::WaitingForRelease),
+            Self::WaitingForRelease if released && !frame_ready => {
+                Err("paired client lost its drawable primary window before release")
+            }
             Self::WaitingForRelease if released => Ok(Self::Finished),
             _ => Ok(self),
         }
