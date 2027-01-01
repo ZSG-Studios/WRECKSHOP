@@ -127,6 +127,7 @@ pub(super) enum Observation {
         reading: crate::server::authority::peer_timing::NativeReading,
         retirement_ref: Option<u64>,
     },
+    ReplacementTransportClosed(super::NativeJoin),
     NativeRetiredPeer {
         retirement: super::PeerRetirement,
         timing: RetirementTiming,
@@ -1125,6 +1126,11 @@ fn row(writer: &mut impl Write, row: Sequenced) -> io::Result<()> {
                 optional(retirement_ref)
             )?;
         }
+        Observation::ReplacementTransportClosed(join) => write!(
+            writer,
+            ",\"kind\":\"replacementTransportClosed\",\"oldPeer\":{},\"oldEpoch\":{},\"newPeer\":{},\"newEpoch\":{},\"player\":{}",
+            join.old_peer, join.old_epoch, join.new_peer, join.new_epoch, join.player
+        )?,
         Observation::NativeRetiredPeer {
             retirement,
             timing,
@@ -1851,6 +1857,7 @@ fn write(
                         | Observation::ViewerDisplay { .. }
                         | Observation::ViewerDisplaySettings { .. }
                         | Observation::GamePlayerSlot { .. }
+                        | Observation::ReplacementTransportClosed(_)
                 );
                 row(&mut writer, record)?;
                 written += 1;

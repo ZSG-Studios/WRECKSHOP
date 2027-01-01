@@ -254,6 +254,25 @@ function verify_tick_references(ticks,retained,data)
     end
 end
 
+-- The independent result must never grant closure from a changed publication
+-- or from an otherwise passing rejoin with no positive closure observation.
+function verify_transport_reference(expected,retained,data)
+    local problem="old transport closure differs on reread"
+    if expected==nil then
+        assert(retained==nil,problem)
+        return "unavailable"
+    end
+    assert(data.is_object(retained),problem)
+    for key,value in pairs(expected) do
+        assert(retained[key]==value,problem)
+    end
+    for key in pairs(retained) do
+        assert(expected[key]~=nil,problem)
+    end
+    assert(retained.Status=="observed" or retained.Status=="unavailable",problem)
+    return retained.Status
+end
+
 function read_observation(output,src,data)
     local raw,digest=src.read(output,nil,false,8388608)
     return data.decode(raw,"independent observations"),digest
@@ -321,8 +340,16 @@ function verify(ctx,proof,request,src,data,dir)
     local motion=import("session.review_motion",opt)
     local originals
     if proof==moving then originals=moving_originals(raw,p,launcher,records,observer,data,src,lifetime,j) end
+    local transport
+    if proof=="concurrent-same-player" and current_registry then
+        local recipient=one(c.Phases,function(row)
+            return row.signal=="variant-replacement-final-recipient"
+        end,"final replacement recipient")
+        transport={session=p.SessionId,records=records,recipient=recipient,
+            beforeCleanup=c.Events[life.OriginalExitOrder-1],exitOrder=life.OriginalExitOrder}
+    end
     local obs=motion.verify(proof,c,j,src.client(logs.B,data),src.client(logs.BClean,data),scripts,frame,src,
-        logs.A and src.client(logs.A,data),originals,current_registry)
+        logs.A and src.client(logs.A,data),originals,current_registry,transport)
     -- The process witness is on the launcher clock, never the Host timer.
     local witness={Clock=observer.Clock,TicksPerSecond=observer.TicksPerSecond}
     for _,row in ipairs(observer.Rows) do witness[row.Kind]=row.At end
@@ -348,6 +375,8 @@ function verify(ctx,proof,request,src,data,dir)
         assert(verified.SourceRefs.OriginalBaseline[key]==value,"original B baseline differs on reread")
     end
     verify_tick_references(obs.SourceRefs.Ticks,verified.SourceRefs.Ticks,data)
+    local transport_status=verify_transport_reference(obs.SourceRefs.OldTransportClosure,
+        verified.SourceRefs.OldTransportClosure,data)
     if records.A then
         local a=verified.SourceRefs.OriginalA
         assert(a.Process==records.A.identity and a.Epoch==records.A.baselineEpoch
@@ -374,5 +403,6 @@ function verify(ctx,proof,request,src,data,dir)
         "independent evidence differs from closed binding")
     return {ProofId=proof,RunId=p.RunId,SessionId=p.SessionId,EvidenceLayer="independent-rejoin-comparison",
             Result="pass",ResultSha256=p.ResultSha256,LauncherSha256=p.LauncherSha256,CollectionSha256=p.CollectionSha256,
+            TransportClosureStatus=proof=="concurrent-same-player" and transport_status or nil,
             JournalSha256=p.JournalSha256,EvidenceSha256=evidenceSha256,ComparerSha256=hashes,ReviewedInputs=p}
 end

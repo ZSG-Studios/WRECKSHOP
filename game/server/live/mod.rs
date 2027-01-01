@@ -6,7 +6,10 @@ use std::{
 };
 
 use bevy::{ecs::message::MessageCursor, prelude::*};
-use lightyear::prelude::server::{NetcodeConfig, NetcodeServer, Started, Stopped};
+use lightyear::prelude::{
+    Disconnected, DisconnectedReason, LinkOf, PeerId, RemoteId,
+    server::{ClientOf, NetcodeConfig, NetcodeServer, Started, Stopped},
+};
 
 use crate::{
     runtime::{
@@ -943,7 +946,9 @@ fn install_recorder(app: &mut App) -> Result<(), String> {
         .map_err(|error| format!("could not open authority timing capture: {error}"))?;
     let sink = Sink::open(&PathBuf::from(sidecar), identity, timing_path.as_deref())
         .map_err(|error| format!("could not open authority gameplay capture: {error}"))?;
-    app.insert_resource(recorder).insert_resource(sink);
+    app.insert_resource(recorder)
+        .insert_resource(sink)
+        .add_observer(observe_replacement_transport_close);
     #[cfg(all(windows, debug_assertions))]
     if let Some(hz) = crate::shared::diagnostics::windows_qpc_frequency() {
         app.insert_resource(super::simulation::PreApplyClock(hz));
@@ -1467,6 +1472,115 @@ fn sample_lane(
         ended: contact.ended,
         overlapping: contact.overlapping,
     });
+}
+
+/// A one-shot journal association on the retiring native link itself.
+#[derive(Component)]
+struct PendingReplacementClose {
+    attempt: u64,
+    join: Option<NativeJoin>,
+    sample: ReplacementTransportSample,
+    initiated: bool,
+}
+
+#[derive(Clone, Copy)]
+struct ReplacementTransportSample {
+    endpoint: Entity,
+    update: u64,
+    native_seconds: u64,
+}
+
+impl ReplacementTransportSample {
+    fn belongs_to(self, stamp: &lightyear::netcode::server_plugin::TimingStamp) -> bool {
+        self.update == stamp.update && self.native_seconds == stamp.native_seconds.to_bits()
+    }
+}
+
+pub(in crate::server) fn mark_replacement_transport(
+    commands: &mut Commands,
+    old: Entity,
+    attempt: u64,
+    join: NativeJoin,
+) {
+    commands.queue(move |world: &mut World| {
+        if !world.contains_resource::<Sink>() {
+            return;
+        }
+        let Some(endpoint) = world.get::<LinkOf>(old).map(|link| link.endpoint) else {
+            return;
+        };
+        if world.get::<RemoteId>(old).map(|remote| remote.0) != Some(PeerId::Netcode(attempt)) {
+            return;
+        }
+        let Some((_, stamp)) = world
+            .get::<NetcodeServer>(endpoint)
+            .and_then(|server| server.connection_timing(old))
+        else {
+            return;
+        };
+        let sample = ReplacementTransportSample {
+            endpoint,
+            update: stamp.update,
+            native_seconds: stamp.native_seconds.to_bits(),
+        };
+        world.entity_mut(old).insert(PendingReplacementClose {
+            attempt,
+            join: Some(join),
+            sample,
+            initiated: false,
+        });
+    });
+}
+
+/// Queued immediately after this link's existing Disconnect. A native receive
+/// update cannot run between the two readings of the same server cache.
+pub(in crate::server) fn confirm_replacement_transport(commands: &mut Commands, old: Entity) {
+    commands.queue(move |world: &mut World| {
+        let Some(pending) = world.get::<PendingReplacementClose>(old) else {
+            return;
+        };
+        let sample = pending.sample;
+        let Some(server) = world.get::<NetcodeServer>(sample.endpoint) else {
+            return;
+        };
+        if server
+            .timeout_observations()
+            .is_some_and(|batch| sample.belongs_to(batch.stamp))
+            && server.connection_timing(old).is_none()
+        {
+            if let Some(mut pending) = world.get_mut::<PendingReplacementClose>(old) {
+                pending.initiated = true;
+            }
+        }
+    });
+}
+
+fn observe_replacement_transport_close(
+    trigger: On<Add<Disconnected>>,
+    mut links: Query<(&mut PendingReplacementClose, &RemoteId, &Disconnected), With<ClientOf>>,
+    facts: Res<Messages<AuthorityFact>>,
+    mut journal: ResMut<FactJournal>,
+    mut sink: Option<ResMut<Sink>>,
+) {
+    let Some(sink) = sink.as_deref_mut() else {
+        return;
+    };
+    let Ok((mut pending, remote, disconnected)) = links.get_mut(trigger.entity) else {
+        return;
+    };
+    let Some(join) = pending.join.take() else {
+        return;
+    };
+    if !pending.initiated
+        || remote.0 != PeerId::Netcode(pending.attempt)
+        || !matches!(&disconnected.reason, DisconnectedReason::ByPeer(None))
+    {
+        return;
+    }
+
+    // The successful replacement wrote its activation before the native close.
+    journal.drain(sink, &facts);
+    sink.record(Observation::ReplacementTransportClosed(join));
 }
 
 /// One cursor over authority facts, shared by the fixed step and the drain that

@@ -387,7 +387,18 @@ fn collect(
                             if let Ok(mut entity) = commands.get_entity(old) {
                                 entity.remove::<Audience>();
                             }
+                            if old_id.player == id.player {
+                                crate::server::live::mark_replacement_transport(
+                                    &mut commands,
+                                    old,
+                                    old_id.attempt,
+                                    join,
+                                );
+                            }
                             commands.trigger(Disconnect { entity: old });
+                            if old_id.player == id.player {
+                                crate::server::live::confirm_replacement_transport(&mut commands, old);
+                            }
                         }
                     }
                     #[cfg(all(windows, debug_assertions))]

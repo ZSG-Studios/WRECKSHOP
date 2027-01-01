@@ -263,9 +263,105 @@ local function killed_b_capture_partial_tail()
     end)
 end
 
+local function old_transport_closure()
+    local old={peer=41,epoch=2,player=9,sequence=10}
+    local new={peer=51,epoch=3,player=9,sequence=30}
+    local close={kind="replacementTransportClosed",oldPeer=41,oldEpoch=2,
+        newPeer=51,newEpoch=3,player=9,sequence=31}
+    local header={kind="authorityCapture",schemaVersion=1,process=6,runId=7,sessionId=7}
+    local original={role="B",identity=11,attempt=1,pid=71,capture="old",baselineEpoch=2,stop="Clean"}
+    local replacement={role="BClean",identity=12,attempt=2,pid=72,capture="new",baselineEpoch=3,log="client-b-clean.log"}
+    local phase={signal="variant-replacement-final-recipient",role="BClean",process=12,
+        attempt=2,epoch=3,log=replacement.log,tick=554,line=20}
+    local alive={Kind="Barrier",Signal="original-stop-state",EvidenceId="process-state",
+        State="Running",Role="BOriginal",Process=11,Attempt=1,Order=14}
+    local context={session=7,records={Host={role="Host",identity=6},B=original,BClean=replacement},
+        recipient=phase,beforeCleanup=alive,exitOrder=15}
+    local final={Publication=50,Tick=554,RecipientLine=20}
+    local function proof(rows)
+        return motion.old_transport_closure({header=header,admissions={[2]=old,[3]=new},rows=rows},
+            old,new,final,context)
+    end
+    local got=proof({close})
+    assert(got.Status=="observed" and got.ClosureSequence==31 and got.OriginalAdmission==10 and
+        got.ReplacementAdmission==30 and got.BeforePublication==50 and got.FinalRecipientLine==20 and
+        got.OriginalProcess==11 and got.BeforeCleanupOrder==14)
+    local data=import("data",{rootdir=path.join(os.scriptdir(),"../../../core"),anonymous=true})
+    assert(review.verify_transport_reference(got,proof({close}),data)=="observed")
+    local missing=proof({})
+    assert(review.verify_transport_reference(missing,proof({}),data)=="unavailable")
+    assert(review.verify_transport_reference(nil,nil,data)=="unavailable")
+    local changed=proof({close})
+    changed.ClosureSequence=32
+    refuses("old transport closure differs on reread",function()
+        review.verify_transport_reference(got,changed,data)
+    end)
+    refuses("old transport closure differs on reread",function()
+        review.verify_transport_reference(got,nil,data)
+    end)
+    refuses("old transport closure differs on reread",function()
+        review.verify_transport_reference(nil,got,data)
+    end)
+    refuses("old transport closure differs on reread",function()
+        review.verify_transport_reference(missing,got,data)
+    end)
+    changed=proof({close})
+    changed.Foreign=true
+    refuses("old transport closure differs on reread",function()
+        review.verify_transport_reference(got,changed,data)
+    end)
+    assert(proof({}).Reason=="missing completed old link observation")
+    close.kind="retiredPeer"
+    assert(proof({close}).Status=="unavailable")
+    close.kind="replacementTransportClosed"
+    for _,ordinal in ipairs({50,51}) do
+        close.sequence=ordinal
+        assert(proof({close}).Reason=="closure not ordered before witnessed final publication")
+    end
+    for _,ordinal in ipairs({29,30}) do
+        close.sequence=ordinal
+        refuses("replaced link closure did not follow admission",function() proof({close}) end)
+    end
+    close.sequence=31
+    for _,field in ipairs({"oldPeer","oldEpoch","newPeer","newEpoch","player"}) do
+        local value=close[field]
+        close[field]=value+1
+        refuses("foreign replaced link closure",function() proof({close}) end)
+        close[field]=value
+    end
+    refuses("duplicate replaced link closure",function() proof({close,close}) end)
+    header.process=60
+    refuses("wrong overlap Host stream",function() proof({close}) end)
+    header.process=6
+    header.sessionId=70
+    refuses("wrong overlap Host stream",function() proof({close}) end)
+    header.sessionId=7
+    original.baselineEpoch=3
+    refuses("wrong overlap original role or epoch",function() proof({close}) end)
+    original.baselineEpoch=2
+    phase.epoch=2
+    refuses("invalid overlap final recipient boundary",function() proof({close}) end)
+    phase.epoch=3
+    phase.line=21
+    refuses("invalid overlap final recipient boundary",function() proof({close}) end)
+    phase.line=20
+    alive.State="Exited"
+    assert(proof({close}).Reason=="original process not observed alive before cleanup")
+    alive.State="Running"
+    original.stop="ObservedExit"
+    assert(proof({close}).Status=="unavailable")
+    original.stop="Clean"
+    alive.Process=12
+    refuses("wrong original before-cleanup witness",function() proof({close}) end)
+    alive.Process=11
+    alive.Order=13
+    refuses("wrong original before-cleanup witness",function() proof({close}) end)
+end
+
 function check(name)
     local scenarios={registry=registry,baseline=baseline,retirement=retirement,killed_b_capture_partial_tail=killed_b_capture_partial_tail}
     local fn=assert(scenarios[name],"unknown rejoin reader case")
     fn()
+    if name=="retirement" then old_transport_closure() end
     return true
 end

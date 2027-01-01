@@ -82,6 +82,63 @@ local function sequence(value)
     return type(value)=="number" and value>0 and value<=9007199254740991 and value%1==0
 end
 
+-- This is a separate WS-216 observation on an otherwise valid concurrent
+-- review. A late or absent event supplies no transport-completion credit.
+function old_transport_closure(j,old,new,final,context)
+    local header,records=j.header,context.records
+    local host,original,replacement=records.Host,records.B,records.BClean
+    assert(header.kind=="authorityCapture" and header.schemaVersion==1 and
+        host.role=="Host" and header.process==host.identity and
+        header.runId==context.session and header.sessionId==context.session,
+        "wrong overlap Host stream")
+    assert(j.admissions[old.epoch]==old and j.admissions[new.epoch]==new and
+        old.player==new.player and old.peer~=new.peer and old.epoch~=new.epoch and
+        original.role=="B" and original.attempt==1 and original.baselineEpoch==old.epoch and
+        replacement.role=="BClean" and replacement.attempt==2 and replacement.baselineEpoch==new.epoch and
+        original.identity~=replacement.identity and original.pid~=replacement.pid and original.capture~=replacement.capture,
+        "wrong overlap original role or epoch")
+    local phase=context.recipient
+    assert(phase and phase.signal=="variant-replacement-final-recipient" and
+        phase.role==replacement.role and phase.attempt==replacement.attempt and
+        phase.process==replacement.identity and phase.epoch==new.epoch and phase.log==replacement.log and
+        phase.tick==final.Tick and phase.line==final.RecipientLine and
+        sequence(new.sequence) and sequence(final.Publication) and new.sequence<final.Publication,
+        "invalid overlap final recipient boundary")
+    local close
+    for _,row in ipairs(j.rows) do
+        if row.kind=="replacementTransportClosed" then
+            assert(not close,"duplicate replaced link closure")
+            assert(row.oldPeer==old.peer and row.oldEpoch==old.epoch and
+                row.newPeer==new.peer and row.newEpoch==new.epoch and row.player==new.player,
+                "foreign replaced link closure")
+            assert(sequence(row.sequence) and new.sequence<row.sequence,
+                "replaced link closure did not follow admission")
+            close=row
+        end
+    end
+    if not close then
+        return {Status="unavailable",Reason="missing completed old link observation"}
+    end
+    if close.sequence>=final.Publication then
+        return {Status="unavailable",Reason="closure not ordered before witnessed final publication",
+            ClosureSequence=close.sequence}
+    end
+    -- The lifecycle reader already checks this barrier in the ordered original
+    -- history, immediately before the clean original exit and after the final recipient.
+    local alive,exit_order=context.beforeCleanup,context.exitOrder
+    if original.stop~="Clean" or not alive or alive.State~="Running" then
+        return {Status="unavailable",Reason="original process not observed alive before cleanup",
+            ClosureSequence=close.sequence}
+    end
+    assert(alive.Kind=="Barrier" and alive.Signal=="original-stop-state" and alive.EvidenceId=="process-state" and
+        alive.Role=="BOriginal" and alive.Attempt==original.attempt and alive.Process==original.identity and
+        sequence(alive.Order) and sequence(exit_order) and alive.Order+1==exit_order,
+        "wrong original before-cleanup witness")
+    return {Status="observed",ClosureSequence=close.sequence,OriginalAdmission=old.sequence,
+        ReplacementAdmission=new.sequence,BeforePublication=final.Publication,FinalRecipientLine=phase.line,
+        OriginalProcess=original.identity,BeforeCleanupOrder=alive.Order}
+end
+
 function verify_publication_order(previousCommit,publication,currentCommit)
     assert(sequence(publication) and sequence(currentCommit) and publication<currentCommit and
         (previousCommit==nil or (sequence(previousCommit) and previousCommit<publication)),
@@ -290,7 +347,7 @@ local function moving_release(j,a,client,body,tick,x,src)
         BeforeCommit=before.sequence,Commit=after.sequence}
 end
 
-function verify(proof,c,j,original,replacement,scripts,frame,src,observerA,movingOriginals,require_last_receive)
+function verify(proof,c,j,original,replacement,scripts,frame,src,observerA,movingOriginals,require_last_receive,transport)
     local anchor=c.AnchorTick
     local hold,take,move,finish=anchor+94,anchor+220,anchor+240,anchor+254
     local moving=proof=="crash-rejoin-moving-owner"
@@ -451,6 +508,9 @@ function verify(proof,c,j,original,replacement,scripts,frame,src,observerA,movin
         prev,previousLink=state,link
     end
     verify_final_retirement(j.retired[new.epoch],finish,previousLink.Publication,src)
+    if concurrent and transport then
+        refs.OldTransportClosure=old_transport_closure(j,old,new,previousLink,transport)
+    end
     assert(prev.revision>first.revision,"missing revised replacement state")
     local final=replacement.snapshots[finish]
     return {Host={
