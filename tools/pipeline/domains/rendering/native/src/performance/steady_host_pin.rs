@@ -5,6 +5,9 @@ use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 use std::{fs, path::Path};
 
+#[path = "paired_measurement_fixture.rs"]
+mod paired_measurement_fixture;
+
 const HOST_MISMATCH: &str = "Host PF1 capture differs from the closed collection.";
 
 fn write_json(path: &Path, record: &Value) -> Result<String> {
@@ -72,6 +75,8 @@ pub(super) fn exercise(fixtures: &Fixtures, work: &Path) -> Result<Value> {
     }))?;
 
     close_fixture(&run, &original, &plan_sha)?;
+    let original_launcher = strict::digest(&fs::read(run.join("launcher.json"))?);
+    let original_result = strict::digest(&fs::read(run.join("result.json"))?);
     let manifest = timing::steady_manifest(&run)?;
     ensure!(manifest["runId"] == 11 && manifest["sessionId"] == 22
         && manifest["authority"]["process"] == 1
@@ -114,7 +119,13 @@ pub(super) fn exercise(fixtures: &Fixtures, work: &Path) -> Result<Value> {
     close_fixture(&run, &original, &plan_sha)?;
     ensure!(timing::steady_manifest(&run)? == manifest, "Restored Steady manifest differs");
 
-    Ok(json!({"synthetic":true, "originalManifest":true, "changedHost":HOST_MISMATCH,
+    let pair = paired_measurement_fixture::exercise(&run, work);
+    ensure!(strict::digest(&fs::read(run.join("launcher.json"))?) == original_launcher
+        && strict::digest(&fs::read(run.join("result.json"))?) == original_result
+        && timing::steady_manifest(&run)? == manifest,
+        "Original Steady fixture was not restored byte-for-byte after paired verification");
+    let pair = pair?;
+    Ok(json!({"synthetic":true, "pairedMeasurement":pair, "originalManifest":true, "changedHost":HOST_MISMATCH,
         "absentHost":"missing traceSha256","crossedHost":HOST_MISMATCH,
         "crossedClient":"B capture differs from the closed collection."}))
 }

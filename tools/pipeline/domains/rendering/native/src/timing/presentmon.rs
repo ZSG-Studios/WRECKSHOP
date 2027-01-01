@@ -9,8 +9,10 @@ const HEADER: &str = concat!(
 );
 
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) struct Sample {
+pub(crate) struct Sample<'a> {
     pub cpu_qpc: u64,
+    pub present_mode: &'a str,
+    pub sync_interval: i32,
     pub latency_ns: Option<u64>,
     pub displayed_ns: Option<u64>,
 }
@@ -40,7 +42,7 @@ fn display_ns(raw: &str) -> Result<u64> {
         .context("Display metric exceeds u64 nanoseconds")
 }
 
-pub(crate) fn read(csv: &str, pid: u32) -> Result<Vec<Sample>> {
+pub(crate) fn read(csv: &str, pid: u32) -> Result<Vec<Sample<'_>>> {
     ensure!(pid != 0, "Expected a nonzero target PID");
     let mut lines = csv.strip_prefix('\u{feff}').unwrap_or(csv).lines();
     ensure!(
@@ -52,7 +54,7 @@ pub(crate) fn read(csv: &str, pid: u32) -> Result<Vec<Sample>> {
     let mut previous = 0;
     let mut samples = Vec::new();
     for (index, line) in lines.enumerate() {
-        let sample = (|| -> Result<Sample> {
+        let sample = (|| -> Result<Sample<'_>> {
             let fields: Vec<_> = line.split(',').collect();
             let [app, process, address, runtime, sync, flags, tearing, mode, qpc, frame,
                 busy, wait, latency, displayed, animation_error, animation_time, flip_delay] =
@@ -97,7 +99,7 @@ pub(crate) fn read(csv: &str, pid: u32) -> Result<Vec<Sample>> {
                 identity = Some((app, chain, runtime, mode));
             }
 
-            sync.parse::<i32>().context("Invalid PresentMon sync interval")?;
+            let sync_interval = sync.parse::<i32>().context("Invalid PresentMon sync interval")?;
             flags.parse::<i32>().map(|_| ()).or_else(|_| flags.parse::<u32>().map(|_| ()))
                 .context("Invalid PresentMon present flags")?;
             ensure!(matches!(tearing, "0" | "1"), "Invalid PresentMon AllowsTearing");
@@ -129,7 +131,7 @@ pub(crate) fn read(csv: &str, pid: u32) -> Result<Vec<Sample>> {
                     (Some(latency), Some(duration))
                 }
             };
-            Ok(Sample { cpu_qpc, latency_ns, displayed_ns })
+            Ok(Sample { cpu_qpc, present_mode: mode, sync_interval, latency_ns, displayed_ns })
         })()
         .with_context(|| format!("PresentMon CSV line {}", index + 2))?;
         samples.push(sample);

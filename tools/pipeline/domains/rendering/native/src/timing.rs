@@ -1,7 +1,10 @@
 //! PF1 evidence shared by synthetic refusal controls and the live-manifest route.
+pub(crate) mod presentmon_health;
+pub(crate) mod presentmon_health_readback;
 pub(crate) mod capture;
 pub(crate) mod grades;
 pub(crate) mod presentation;
+pub(crate) mod presentation_pair;
 pub(crate) mod presentmon;
 pub(crate) mod snapshot;
 
@@ -325,6 +328,13 @@ pub(crate) fn steady_presentation(
     evidence: Option<VerifiedSteadyPresentation<'_>>,
 ) -> Result<Value> {
     let steady = steady_sources(run_dir)?;
+    steady_presentation_from_sources(&steady, evidence)
+}
+
+fn steady_presentation_from_sources(
+    steady: &SteadySources,
+    evidence: Option<VerifiedSteadyPresentation<'_>>,
+) -> Result<Value> {
     let Some(evidence) = evidence else {
         return Ok(json!({
             "scope": "steady-os-presentation",
