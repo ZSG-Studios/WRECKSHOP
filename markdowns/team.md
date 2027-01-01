@@ -9,8 +9,9 @@ Use the [project skill](../.agents/skills/wreckshop-workflow/SKILL.md) to find t
 
 MAIN records the user request, limits, finish condition and permitted actions in
 `.data/team/Queue.md`. Distinguish delegation, cross-chat delivery, monitoring,
-nudges and refill. A one-off assignment ends with its handoff. If sending is
-unavailable, record the undelivered assignment and keep authorized work moving.
+nudges and refill. A one-off assignment ends after the [owner's update](#same-turn-issue-updates)
+and the requested result. If sending is unavailable, record the undelivered
+assignment and keep authorized work moving.
 Use [Short wakes](plan/delivery.md#short-wakes) for authorized direct-chat
 and cross-chat delivery. Keep work scope and instructions in the assigned
 file, including assignments without an issue ID.
@@ -33,7 +34,7 @@ verification differ.
 | Owner | Responsibility |
 | --- | --- |
 | MAIN | Architecture, scope, integration decisions, queue and acceptance |
-| Voice | Voice-mode planning with the user, decisions and open questions |
+| Voice | Write confirmed planning and rule changes directly in the project, resolve open questions with the user |
 | Warden | Check MAIN, audit and repair authorized workflows, handle assigned Git checkpoints |
 | Watchdog | Track changed operational intake, exact pickups and preauthorized transfers for MAIN |
 | Engine | Bevy, Rapier, Wasmtime integration and upstream patches |
@@ -50,9 +51,13 @@ verification differ.
 Voice handles planning outside dispatch, worker checks and refill. Check
 [recorded decisions](plan/decisions.md) and later user directions before
 reopening any saved question, including in `Execution/voice-questions.md`.
-Keep unresolved choices in the originating handoff. In a user-requested
-discussion, Voice takes remaining questions one at a time and summarizes
-the answers. MAIN records confirmed decisions and updates the plan.
+Keep issue-specific decisions and open questions in the owning issue folder.
+Voice writes confirmed changes to the relevant versioned plan or rule in
+the same turn, checks the affected references and records its own issue work.
+Keep proposals separate from decisions. MAIN coordinates implementation
+and acceptance. A chat message or private memory cannot change a project rule.
+Follow [Voice to MAIN](plan/delivery.md#voice-to-main) for changes that
+require coordination. Keep routine conversation out of MAIN's context.
 
 Daybreak takes precedence for sensitive work only. MAIN resolves overlaps before
 work begins, including shared manifests, lockfiles and host registration.
@@ -125,10 +130,14 @@ an accepted milestone or final handoff. No timer or background job is needed.
 Use ignored `.data/team/`. On a fresh checkout create missing records only as
 needed, starting inactive with an empty queue. Rebuild Sessions from verified
 live identities. Preserve existing records and reconcile them before resuming.
+When machine or chat history is unavailable, [recover from the published
+revision](plan/delivery.md#recover-on-another-pc). Public issue work needs
+no prior roster, private queue or paired session.
 
 | File | Sole writer | Contents |
 | --- | --- | --- |
 | Sessions.md | MAIN | Project, root, thread or session IDs, roles, models and path exceptions |
+| Execution/Voice.md | Voice | Keyed user decision changes and operational references for MAIN |
 | Queue.md | MAIN | Scope, assignment and issue locators, reservations, release conditions and acceptance decisions |
 | Execution/Status.md | MAIN | Operational stage gates and links to authoritative receipts and issue folders |
 | Execution/Dispatch.md | MAIN | READY tasks reserved exclusively for Warden delivery |
@@ -158,9 +167,9 @@ live identities. Preserve existing records and reconcile them before resuming.
 3. Record READY, SENT and WORKING separately. Require a matching new turn and
    evidence of pickup against the assignment. A queued message, active chat
    title or old reply is insufficient. Record unknown status if inaccessible.
-4. Workers stay inside their assignment. Update the owning record when work
-   materially changes, with evidence or the missing input, provider and
-   recheck trigger. Flag NEED_NEXT near the end of an authorized chain.
+4. Workers stay inside their assignment. Apply [same-turn issue updates](#same-turn-issue-updates)
+   on discovery, repair, review and verification. Flag NEED_NEXT near the
+   end of an authorized chain.
    Release completed writer reservations. Keep inputs and artifacts reserved
    for remaining consumers.
 5. The coordinating owner checks new or changed assigned results and verifies
@@ -179,8 +188,8 @@ execution work. A general request to proceed or release testing grants none.
 
 Before releasing each command, record its specialist operator, independent
 reviewer, input revision, outputs and stop condition in the existing queue.
-Toolchains handles setup, Packaging handles packages, Tooling & Builds handles
-builds, and the assigned QA or domain specialist runs validation and live
+Build & Tooling owns setup, packaging and builds. The assigned QA or
+domain specialist runs validation and live
 sessions. Name a qualified alternate if needed. The operator confirms pickup,
 checks admission, runs and supervises the job and returns the original receipt.
 The responsible specialist integrates repairs through verification.
@@ -378,11 +387,62 @@ MAIN edits product files only on explicit user direction.
 
 ## Completion notices
 
+### Same-turn issue updates
+
+This rule applies to every worker, including solo work, audits, cleanup,
+planning and work that starts without an issue. A clean inspection needs
+no new issue. Every actionable finding goes through the following steps.
+
+1. **Identify the issue before editing.** Match the failure and required
+   proof against the [issue folders](#issue-records). Reuse the matching ID
+   or allocate a new one on discovery. Warden coordinates IDs in a swarm.
+   Name the overview writer and reserve each supporting file for its writer
+   alongside the affected source. Keep unrelated files available.
+   For a new issue, initialize all four [issue records](#issue-records)
+   before taking the first baseline. On each detail page, follow the heading
+   and backlink with a dated fact about the finding, scope, proposed review
+   or proof still needed. Mark unknowns explicitly. Headings and links alone
+   fail intake. Initialization cannot count as review or verification.
+2. **Capture the starting point.** Use the [public workflow commands](../tools/workflow/main/README.md#issue-records)
+   in the current checkout. Run `issue-start` for the ID and assigned phase
+   immediately before appending to its record. The baseline covers the
+   whole folder. Keep source work parallel and sequence only the short
+   start, append and finish steps for writers in the same folder. Use
+   a fresh baseline for each phase. Never recreate a missing baseline
+   after the edit.
+3. **Write as you work.** The person or chat doing the work records its
+   own result in the same turn. The repairer writes the failure, cause and
+   integrated change in `repair.md`. The reviewer records the inputs, scope
+   and verdict in `review.md`. The verifier records the actual check, result
+   and remaining proof in `verification.md`. The overview writer keeps the
+   state, owner, next action and history current. If a step cannot run, name
+   the missing input, who supplies it and the event that permits a retry.
+4. **Check the update before returning.** Run `issue-finish` with the same
+   ID, phase and original baseline. The coordinator checks the returned
+   pointer and revision against the assigned file and the actual work.
+   Reject completion for a missing, unchanged, cosmetic, unrelated or stale
+   update. A changed task revision, an ended turn or a released file alone
+   cannot satisfy this check. Require it for direct returns and scheduled
+   work before recording completion. If a check is unavailable, preserve
+   the work and record the missing proof immediately. Keep the assignment
+   open until a valid check covers the update.
+5. **Keep ownership through proof.** An update proves only that the record
+   changed. Apply [repair checkoff](#repair-checkoff) before closure. On a
+   failed check or interruption, resume the same issue at its first missing
+   step. Release shared resources safely even when the issue remains open.
+   Warden verifies and indexes the record. Never rely on another chat to
+   reconstruct the work from messages.
+
 ### Follow-through check
 
 1. Read the latest instruction against the original requested outcome.
    Act on direct requests. Answer questions directly. Respect a narrowed
    scope or stop. Reuse consent for the same action and destination.
+   For a factual question, follow the evidence to an answer in the same
+   turn. Check original records, logs and the responsible code as relevant.
+   If a lookup fails, check other authorized sources. Distinguish configured
+   behavior from what actually ran. Never require another prompt to finish
+   the inquiry. A progress update cannot substitute for an answer.
 2. Use the existing handoff to check each requested outcome against the
    actual work. Distinguish assigned, started, proposed, integrated and
    verified. Confirm changes in the owning files. A count of registered
@@ -395,6 +455,9 @@ MAIN edits product files only on explicit user direction.
    concurrent completions and omit completed history from remaining-work
    answers. Never infer a defect count from review labels, or automatic
    pickup from manual dispatch. Correct inaccurate claims explicitly.
+   If the evidence still cannot resolve a question, give the verified
+   portion, the precise missing fact and what prevents obtaining it.
+   Never repeat an unchanged status or guess to fill an evidence gap.
 
 ### Repair checkoff
 
@@ -479,6 +542,64 @@ and monitoring limits.
 
 ## Continuous loop when requested
 
+### Startup and missed checks
+
+On an authorized monitoring start or resume, MAIN records the scope,
+stop condition and current Watchdog and Warden bindings in the existing
+queue. Reconcile any surviving turns before waking an idle owner. Use
+[short wakes](plan/delivery.md#short-wakes) within messaging authority.
+Verify each owner's first dated result in its [local record](#local-records)
+against the current assignment. A restored chat, sent message or previous
+session's timestamp cannot establish coverage.
+
+During active work, handle changes immediately. Watchdog checks changed
+handoffs and missing pickups. Warden checks changed review, closure and
+index evidence. MAIN handles scheduling and releases. Deliver only the
+changed pointer to the responsible owner when authorized. Deduplicate by
+assignment, revision and event. A targeted check does not reset the next
+full pass. Keep each authorized turn active through bounded waits.
+
+For each full pass, set the next deadline from its actual completion UTC
+plus the [role's interval](#monitoring-intervals). Before waiting or taking
+another block of work, subtract the current UTC time, the time needed to
+complete and record the next pass and the scheduling margin from that
+deadline. Use observed durations under current load. After a miss, increase
+the allowance by at least the observed excess for the recovery checks.
+Recompute after each block. Never add a full interval after processing.
+
+Warden checks this budget between closures and before a long review,
+validation or archive step. If the next step cannot fit, split it at a
+safe boundary or run the full changed-record audit early. Keep running
+jobs intact and resume the saved step without repeating completed work.
+When a duration is unknown, use bounded steps and check the clock between
+them. Record the audit's actual completion, inputs checked, elapsed time,
+excess and next deadline in the existing record, even on a quiet pass.
+
+At each reconciliation, MAIN checks the latest actual Watchdog and Warden
+passes. Watchdog tracks MAIN's last reconciliation. Warden checks MAIN
+on its normal pass. If MAIN is overdue, Watchdog handles the recovery
+notice to MAIN. Warden takes over only if Watchdog is also unavailable.
+Watchdog never contacts workers or takes over dispatch.
+
+When an interval expires without a result, record the gap and last
+verified time. Within authorized monitoring, messaging and nudge scope,
+the responsible owner checks the current turn and sends one recovery
+wake to the idle chat without waiting for a user prompt. Deduplicate
+against the existing handoff by role, assignment and last verified pass.
+Do not interrupt an active turn or retry a denied send. Reconcile missed
+changes once. Use the late full pass as the new baseline. Require two
+successive full-pass intervals within the limit before reporting recovery.
+A further miss restarts that count. Keep every recorded gap. Preserve live jobs,
+holds and existing ownership. If no wake is available, record the pending
+pickup and continue independent work. Never count a missed pass as completed.
+
+If every turn ends, events and files cannot wake the team. Report the
+uncovered interval at the next authorized pickup. Do not promise unattended
+recovery without an independently verified wake mechanism. A pause, stop
+or stage boundary ends monitoring and cancels pending recovery wakes.
+
+### Monitoring intervals
+
 - MAIN acts on completion and failure immediately. The **once per live
   minute** reconciliation catches missing events. MAIN alone checks core
   product turns against assignments. On each event, reconcile the affected
@@ -536,9 +657,9 @@ and monitoring limits.
   state. Never interrupt active work, wake completed work without new scope,
   retry a denial or send routine reports. Record restrictions locally.
 - **Every five minutes** each checks its own goal during its normal pass.
-  MAIN checks Warden's last observation. Reuse Warden's existing MAIN check.
-  If both sessions stop, no live checks run. Do not schedule
-  substitutes. On return reconcile turns, jobs, revisions and evidence first.
+  Reuse the [startup and missed checks](#startup-and-missed-checks)
+  observations. Do not schedule substitutes. On return reconcile turns,
+  jobs, revisions and evidence first.
   Never reset goals or override user pauses, budget limits, actual platform
   restrictions or Daybreak's scoped security holds. A consumer referral does
   not stop Daybreak's independent assessment or permitted work.
@@ -546,6 +667,12 @@ and monitoring limits.
   reservations. Report the feature, verified result, remaining work and blocker.
 
 ## Build capacity and acceptance
+
+For each Rust build or test that uses Bevy, the operator identifies the
+compatible Cargo target before release. MAIN checks the proposed reuse
+or the specific reason a cold build is required. Apply
+[Bevy build reuse](skills/tooling.md#bevy-build-reuse) on retries too.
+Use the existing job record. Keep each run's logs and receipts separate.
 
 Functional work has no global slot, build-count limit or queue position.
 Start disjoint eligible work together after applicable holds clear. A queue
@@ -597,8 +724,8 @@ task. A displayed summary can lag both sections. Use the controlling decision,
 actual turn, running jobs, changed inputs and original evidence. Preserve
 holds on conflict. Neither a stale timestamp nor an app exit proves completion.
 
-Use the same chats. If local records are missing, reconstruct the minimum
-needed state from the open list, verified project chats, source and receipts.
+Reuse surviving chats. If local records or chats are missing, follow
+[recovery on another PC](plan/delivery.md#recover-on-another-pc).
 Do not duplicate an active assignment or assume an old authorization is
 still active. On an authorized resume, continue from the first incomplete
 step. A closed app may interrupt execution. Do not count missed passes.
@@ -606,8 +733,11 @@ step. A closed app may interrupt execution. Do not count missed passes.
 ### Issue records
 
 Use one canonical folder at `markdowns/issues/WS-###/` for every issue.
-On intake assign or reuse a stable ID. Its named writer creates and maintains
-`README.md`, `repair.md`, `review.md` and `verification.md` through closure.
+On intake assign or reuse a stable ID. One accountable lead maintains the
+overview and coordinates one writer per file at a time. The repairer,
+independent reviewer and verifier record their own results under
+[same-turn issue updates](#same-turn-issue-updates). Serialize only the
+folder baseline, append and finish operations. Keep independent work moving.
 
 Begin `README.md` with `# WS-### — short title` and
 `[Issue register](../../issues.md)`. Give the actual stage as
@@ -721,18 +851,22 @@ grouping and does not trigger a timer, daemon or independent release.
 
 ### Backlog limit
 
-Target zero open issues. The limit is 16. Count distinct unresolved IDs in
-the [open register](issues.md), including issues awaiting proof. Reconcile
-new findings immediately. MAIN and Warden check the count on intake, recovery,
-dispatch, release and closure using the same register and queue.
+Count distinct unresolved IDs in the authorized stage, including issues
+awaiting proof. Reconcile the [open register](issues.md) with the canonical
+issue folders on intake, recovery, dispatch, release and closure. MAIN and
+Warden include new findings immediately even while the derived index lags.
+Show other stages separately in the same register. Deferred future issues
+neither trigger nor prolong the active stage's repair-only hold. Never
+move an issue to another stage to change this count.
 
 At 16 or more, stop unrelated work and new feature intake. Direct available
-owners to the existing issues until the count reaches zero. Continue the
+owners to the existing issues until that stage reaches zero. Continue the
 investigations, fixes, independent reviews, builds, checks and cleanup
 needed to resolve those issues. Prioritize shared causes and release every
 independent repair or proof that is ready. Dropping below 16 during recovery
 does not end it. Record entry and exit in the current queue. A real scope
-restriction remains in force.
+restriction remains in force. Clearing this hold does not grant stage
+acceptance, authorize a new stage or release any other hold.
 
 Never hide a new defect to meet the limit. At capacity, fix a new finding
 immediately with its owner. Record any excess truthfully in the same register
@@ -744,20 +878,54 @@ source edit or diagnostic cannot lower it.
 
 ### Verification order
 
-At pickup and every change, identify the smallest decisive check for each
-open ID. Prioritize all fixes that can be verified without running the game.
-Start those owners together and give ready checks the first eligible
-resources. Use matching ordinary results first. Otherwise group independent
-unit, script, tool, package, build and replay checks by their actual inputs.
-Verify the original failure condition and the expected successful path.
-Record the observed result, independent review and closure promptly in
-the issue folder.
+At every pickup, release and handback, give actual verification and
+[repair checkoff](#repair-checkoff) priority over more planning, staffing
+or status collection. Use this order for each independent issue in parallel.
 
-For mixed issues, finish the non-game part now and keep the exact remaining
-live requirement open. Reserve game launches for evidence that cannot be
-obtained otherwise. Do not use live preparation to delay a ready non-game
-check, or count a fixture as evidence of real gameplay. Recheck priorities
-whenever a dependency clears or a check fails.
+1. If matching evidence already proves the fix, review it and complete
+   checkoff now. During a swarm the owner records the result and Warden
+   verifies closure without waiting for the next periodic audit.
+2. Otherwise, as soon as the [repair batch rule](#repair-batch-rule)
+   permits, MAIN releases the decisive check. The operator applies the
+   [invocation check](#invocation-check), starts it in the same scheduling
+   pass and records the actual start and terminal receipt. An unstarted
+   command needs the exact unmet condition, owner and next trigger.
+3. On failure, preserve the original result and repair the affected path.
+   Run the reviewed regression and required dependent checks on the new
+   inputs. Continue unrelated releases. On success, check off every issue
+   whose full proof is satisfied, even if other cases are still running.
+4. Use spare capacity for the next repairs, reviews and preflight.
+   Track actual starts, passes, failures, verified closures and remaining
+   proof separately. Assigned chats, proposed commands, a clean parse and
+   a diagnostic run cannot substitute for passing execution.
+
+At pickup and every change, map each open issue to the required evidence.
+Reuse matching results. For work outside the multiplayer loop, run the
+smallest decisive check. Keep mixed issues open until all required evidence
+passes. A fixture cannot prove real gameplay.
+
+### Multiplayer repair loop
+
+After an affected repair, default to the [full Windows multiplayer suite](plan/acceptance.md#first-playable-decision).
+
+1. MAIN groups the reviewed steps into one conditional release under the
+   [repair batch rule](#repair-batch-rule). Map each required case to its
+   actual inputs and predecessors. Run a separate focused check only for a
+   direct prerequisite or an observation the suite cannot supply.
+2. Start independent checks together. Give the multiplayer path first use
+   of the next available shared resource. Preserve running jobs. An unrelated
+   offline result, issue update or acknowledgement cannot hold up launch.
+3. Advance from compatible builds through staging, visible sessions and
+   validation automatically on verified predecessor results. Use one Xmake
+   entry for the scripted run. Until integrated, operators follow the same
+   order with existing commands. Recheck current authority, holds and inputs
+   at each [invocation](#invocation-check). Give advance notice before each
+   graphical case without requiring a reply.
+4. On failure, preserve the original result and stop only affected successors.
+   After repair and review, resume at the first invalidated step with fresh
+   outputs. Reuse unaffected proof. Count every required case, including
+   unstarted cases. Keep diagnostics, failures and missing proof separate
+   from passing evidence. Independent review and MAIN acceptance still apply.
 
 ### Repair batch rule
 
@@ -773,18 +941,14 @@ Run ready groups alongside unrelated repairs. Repeat repair and verification
 on affected paths, reusing matching passing evidence. Before acceptance,
 cover every required case, including all missing or invalidated results.
 
-Work through the register in waves of five issues. In verification order,
-pick the first five whose fixes and checks can run together. Record the IDs,
-owners and proof required for each in the current batch. Run repairs in
-parallel, review the integrated changes, then run independent checks together.
-Share one invocation when it proves several issues. Count each issue once,
-verify its original failure separately and check it off as soon as it passes.
-Return failures to the same owners for repair and a focused rerun. Prepare
-the next five during verification and refill as soon as each independent
-assignment or check is eligible. Work that depends on the current batch
-starts after its required review and handback.
-If fewer than five are eligible, run those now. A missing prerequisite
-affects only the work that depends on it.
+Release every ready independent check in the same scheduling pass.
+Group only by shared inputs and dependencies. No fixed issue count,
+staffing target or unrelated review gates a release. Record each ID,
+owner and required proof. Share an invocation when it proves several
+issues, verify each original failure separately and check off each
+verified resolution immediately. Return failures to their owners for
+repair and the applicable rerun. Refill capacity as each dependency clears.
+Sequence only actual conflicts under [build capacity](#build-capacity-and-acceptance).
 
 Before pairing fixes with running checks, compare planned writes against
 the inputs the producer reads and rechecks at completion. Include directory
@@ -819,9 +983,10 @@ handoffs, account for work before the cutoff and keep cancellation, drain and
 closure evidence distinct. If retained evidence cannot prove a path, record
 the exact missing case with its owner and reviewer in the current batch.
 
-Review the combined source once before release. Collect results into
-one batch record and audit the complete results together once, preserving
-independent reviewers and each case's verdict. Reuse matching checks.
+Review each group's combined source before its release. Record results
+in one batch record as they arrive. Preserve independent reviewers and
+each case's verdict. Reconcile the full set for acceptance without
+delaying individual checkoffs. Reuse matching checks.
 Report a failure immediately and stop dependent starts. Identify the
 affected cases, shared inputs and reason. Review only the changes and
 affected dependencies before releasing them again.
@@ -898,13 +1063,26 @@ incomplete cases visible in the combined result.
    the expected refusal and unchanged state are observed. A different refusal,
    absent evidence or unexpected acceptance fails the control. For a
    deliberately faulty fixture, require the precise predeclared discrepancy.
-   On a new failure withdraw only dependent unstarted checks, including
-   those sharing an invalidated prerequisite. Preserve running jobs and
-   collect all their results. Continue independent releases. Fix each
-   distinct defect with its owner. Review and release the smallest decisive
-   check on corrected inputs before repeating dependent work.
-   Warden audits release and start times in its existing
-   pass, recording any premature start separately.
+   On a new failure, follow [resume after a failure](#resume-after-a-failure).
+   Warden audits release and start times in its existing pass, recording any
+   premature start separately.
+
+#### Resume after a failure
+
+1. Preserve the failed receipt, full original selection and passing receipts.
+   Pause only unstarted work that depends on the failure or invalidated inputs.
+   Keep running jobs and independently released work in place.
+2. The owning specialist diagnoses and repairs the affected path promptly.
+   Independently review the installed correction and identify changed inputs
+   and predecessor receipts. Record the next eligible action and its owner.
+3. Once MAIN releases the corrected inputs, apply the
+   [invocation check](#invocation-check). Start a fresh linked run at the first
+   failed or invalidated prerequisite. Retry only affected checks. Reuse only
+   complete passing receipts whose inputs and predecessors still match.
+4. Resume pending successors as their verified prerequisites clear. Distinguish
+   reused proof from fresh execution. A failed retry returns to diagnosis.
+   User stops, cancellation, and applicable approval and release gates remain
+   in force. Full acceptance requires evidence for every mandatory case.
 
 ### Invocation check
 
@@ -970,6 +1148,90 @@ one-off diagnostic exception. Keep one register and one combined review.
    an unchanged inconclusive run. Diagnostic results cannot close an issue,
    count as a passing test or replace ordinary verification.
 
+### Specialist lifecycle
+
+Use the [16 base roles](plan/delivery.md#base-team-and-specialist-chats)
+and one project-wide pool of **up to 16 temporary specialist chats**.
+During authorized work, MAIN manages the pool through the existing queue
+at dispatch, completion and recovery. No separate timer or second queue.
+
+1. **Offload by default.** Start independent repairs, reviews and checks
+   together as soon as their own prerequisites clear. Use a specialist
+   for each distinct deliverable that can proceed in parallel. Keep
+   working on the parent's part. Never wait for a full batch or create
+   unnecessary work to fill slots.
+2. **Reserve once.** Match the project, assignment, role and current
+   inputs against existing work. Count each reserved, starting, active,
+   paused or retiring temporary chat once across all parents. Pending
+   creates and restores count immediately. Reserve available slots in
+   the existing schedule before dispatch. If capacity is unknown, reconcile
+   it first. When full, keep eligible work with free base owners or take
+   the next ready item as a slot clears. Respect lower platform limits.
+3. **Start and confirm.** Reuse the matching assignment when present.
+   Otherwise create a project chat in the existing checkout named
+   `WRECKSHOP · <issue ID> · <task>`. Use the assignment key for work
+   without an issue. Give each worker a distinct scope, files, expected
+   result and reviewer. Send a [short wake](plan/delivery.md#short-wakes)
+   to its record. Verify actual pickup. On an ambiguous creation result,
+   check the live roster before retrying.
+4. **Retire promptly.** Require the [owner's update](#same-turn-issue-updates),
+   review and passing proof for the assigned scope. Preserve its public
+   record and original evidence. Confirm release of jobs and reservations
+   and actual pickup of any continuing responsibility. Archive the
+   finished temporary chat immediately using the [chat archive labels](#chat-archive-labels).
+   Verify removal from the active list before reusing the slot.
+   A failed archive retains its slot.
+   If the larger issue is open, archive the finished assignment as
+   `KEEP` after verified handoff. Restore it only for a concrete need.
+   A completed review or preflight never proves the underlying fix.
+   Never retire a base role, paused assignment or unfinished repair this way.
+5. **Resume without duplicates.** If a verified match needs to resume,
+   reserve a slot before unarchiving it. Recheck scope, holds, inputs
+   and ownership. Restore the active title before dispatch. When history
+   is unavailable, recover from the issue folder. A restored chat carries
+   no previous grant.
+
+### Chat archive labels
+
+MAIN applies this rule at an authorized chat archive, handoff or restore.
+It changes only the chat title. Keep the [issue records](#issue-records),
+daily ZIPs and original evidence intact. The [specialist lifecycle](#specialist-lifecycle)
+still determines when a chat may retire.
+
+1. **Identify the chat.** Match the local chat ID to the assignment and
+   any owning issue folder. Preserve the original title and task wording.
+   For a single issue, keep its ID immediately after `WRECKSHOP ·`, adding
+   it once if missing. Keep the existing role or assignment name for a
+   broader chat. Never infer an issue from a similar title.
+2. **Choose one prefix.** Default to `KEEP · ` for open or uncertain work,
+   useful history, expected follow-up and chats spanning several issues.
+   Use `DEL · ` only when the issue is verified closed, its repair, review
+   and passing evidence are recoverable without the chat, all jobs and
+   reservations are released, and no dependency or expected follow-up
+   remains. A completed subtask alone is insufficient. Neither prefix
+   authorizes deletion. Deletion requires a separate explicit user request.
+3. **Apply and verify.** Replace any existing archive prefix instead of
+   stacking prefixes. Rename before archiving, then verify the title,
+   chat ID and archived state. Record the result in the existing local
+   handoff. If a change fails, preserve the chat and record the pending
+   step. Keep it out of dispatch and retain its slot until retirement is
+   confirmed. Repeating a completed operation leaves the title unchanged.
+4. **Recheck on change.** At verified closure, MAIN checks any earlier
+   `KEEP` chats for that issue against the same deletion review criteria.
+   When an issue reopens or a dependency returns,
+   immediately treat its archived chats as `KEEP` and replace any `DEL`
+   prefix. If renaming is unavailable, record the correction for the next
+   authorized opportunity. Recheck the issue before any deletion review.
+   Browsing history grants no assignment. On authorized return to active
+   service, remove the prefix, verify the restored title and binding,
+   and follow the normal pickup rules.
+
+| Example title | Reason |
+| --- | --- |
+| `KEEP · WRECKSHOP · WS-123 · Client retry` | The task passed but the issue still needs live proof. |
+| `DEL · WRECKSHOP · WS-123 · Client retry` | The issue later passed all checks and nothing depends on the chat. |
+| `KEEP · WRECKSHOP · Voice · Previous` | The historical chat covers several decisions. |
+
 ### Parallel assignment
 
 Every WRECKSHOP owner, including specialist leads, applies this rule at
@@ -978,8 +1240,8 @@ handoff, completion and changed dependency. Use the existing assignment
 record. Check only changes since the preceding decision. A status question
 does not start new work.
 
-MAIN and the regular project owners operate this workflow without the
-temporary pipeline repair chats. At retirement use the [source family
+Apply the [specialist lifecycle](#specialist-lifecycle) to independent work.
+At retirement use the [source family
 map](testing.md#first-party-ownership-map) to identify a regular recipient.
 Preserve issue IDs, original failure times, changes, review status and
 next proof in their [issue folders](#issue-records). Keep reservations and
@@ -1168,8 +1430,9 @@ or user direction. Use the existing loop and records only.
 
 ### Automatic issue assignment
 
-During a user-authorized issue loop, schedule every finding on discovery.
-The reporting owner records it at once in the assigned issue folder.
+Apply [same-turn issue updates](#same-turn-issue-updates) to every finding,
+including work outside a scheduled issue loop. During an authorized loop,
+schedule each finding on discovery.
 Warden derives the open list from those folders and reconciles missed
 intake at the next pass. Reuse an existing ID for the same failure. MAIN dispatches
 product work and Warden dispatches workflow repairs. Name one dispatcher

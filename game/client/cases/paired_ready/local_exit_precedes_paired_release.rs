@@ -23,6 +23,12 @@ fn local_exit_precedes_paired_release() {
                 release: PathBuf::new(),
                 connecting: PathBuf::new(),
                 marker: marker_text(70, 70, "B", 73, 1234),
+                #[cfg(all(
+                    windows,
+                    debug_assertions,
+                    not(any(feature = "gameplay-trial", feature = "test-incompatible-client"))
+                ))]
+                layout_role: None,
             },
             phase: Phase::WaitingForRelease,
             entity,

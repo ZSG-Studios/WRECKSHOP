@@ -1,0 +1,7 @@
+{
+  "id": "request-cutoff-distinguishes-formation-dequeue-and-late-drain",
+  "filter": "runtime::supervisor::tests::request_cutoff_distinguishes_formation_dequeue_and_late_drain",
+  "source": "game/runtime/cases/supervisor/request_cutoff_distinguishes_formation_dequeue_and_late_drain.rs",
+  "group": "adapter-timing",
+  "windows_only": false
+}

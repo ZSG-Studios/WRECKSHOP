@@ -165,7 +165,8 @@
       "WindowsSharedScriptLoadWireUnitTests",
       "WindowsClientPresenterUnitTests",
       "WindowsRuntimeSelectionUnitTests",
-      "WindowsSteadyInitialUnitTests"
+      "WindowsSteadyInitialUnitTests",
+      "WindowsPairedInitialUnitTests"
     ],
     "linux": [
       "SharedPeerWireUnitTests"
@@ -191,7 +192,7 @@
     "gameplay-contact-encounter": 43,
     "gameplay-contact-lifecycle": 147,
     "gameplay-contact-presenter": 82,
-    "gameplay-d29": 11,
+    "gameplay-d29": 13,
     "gameplay-full-plan": 71,
     "gameplay-impairment": 16,
     "gameplay-movement": 16,
@@ -208,13 +209,13 @@
     "gameplay-trial-sources": 47,
     "gameplay-trial-terminal": 16,
     "gameplay-variants": 24,
-    "launch-entry": 39,
+    "launch-entry": 41,
     "launch-fixtures": 16,
     "launch-graph": 14,
     "launch-pins": 20,
     "launch-preflight": 33,
     "launch-startup": 40,
-    "launch-terminal": 67,
+    "launch-terminal": 74,
     "launch-trial-closure": 29,
     "launch-trial-routing": 14,
     "launch-trial-rust": 98,
@@ -222,8 +223,8 @@
     "native-abi": 6,
     "native-guests": 9,
     "native-rust-client": 39,
-    "native-rust-client-inline": 77,
-    "native-rust-server": 196,
+    "native-rust-client-inline": 79,
+    "native-rust-server": 235,
     "native-rust-trial-client": 31,
     "native-rust-trial-server": 9,
     "native-rust-worker-check": 80,
@@ -238,7 +239,7 @@
     "rendering-performance": 29,
     "rendering-physics": 69,
     "rendering-timing": 2,
-    "verification-contract": 64,
+    "verification-contract": 70,
     "workflow-scheduling": 109
   },
   "RequiredSuites": [
@@ -943,7 +944,16 @@
     "server::live::observations::full_display_settings_writer_uses_retained_values_after_request_shadow_changes",
     "server::live::observations::lane_commit_preserves_pre_apply_clock_without_motion",
     "server::live::observations::idle_writer_flushes_rows_before_finish",
-    "server::live::observations::dropped_sink_writes_every_accepted_row"
+    "server::live::observations::dropped_sink_writes_every_accepted_row",
+    "server::live::observations::persistence_unarmed_footer_preserves_ordinary_bytes",
+    "server::live::observations::protocol_queue_ledger_bounds_and_serializes_attempts",
+    "server::live::observations::native_protocol_stages_serialize_bounded_snapshot_as_incomplete",
+    "server::live::observations::native_protocol_stage_missing_snapshot_retains_unknowns",
+    "server::live::observations::native_protocol_stage_refuses_invalid_id_and_occupied_output",
+    "server::live::observations::protocol_queue_arm_preserves_ordinary_rows",
+    "server::live::observations::protocol_queue_distinguishes_full_disconnected_and_unarmed",
+    "server::live::observations::protocol_queue_ninth_attempt_does_not_drop_capture_row",
+    "server::live::observations::protocol_queue_footer_handoff_retains_actual_loss"
   ],
   "WindowsServerRestorationAdapterUnitTests": [
     "server::authority::controls::restoration::tests::restoration_pending_returns_without_second_start",
@@ -1240,6 +1250,7 @@
       "client::paired_ready::tests::marker_binds_original_attempt_and_preserves_trace_suffix",
       "client::paired_ready::tests::only_a_ready_client_can_consume_release_once",
       "client::paired_ready::tests::local_exit_precedes_paired_release",
+      "client::paired_ready::tests::paired_selection_binds_mode_role_and_layout",
       "client::play::leave::tests::connecting_close_disconnects_before_successful_exit",
       "client::play::leave::tests::connected_close_disconnects_bound_epoch_before_successful_exit",
       "client::play::capture::tests::a_failed_clock_trace_fails_the_capture",
@@ -1466,6 +1477,10 @@
     {
       "State": "current",
       "Id": "workspace/test-server/adapter-timing"
+    },
+    {
+      "State": "current",
+      "Id": "workspace/test-server/deadline-fixtures"
     },
     {
       "State": "current",
@@ -1777,7 +1792,13 @@
         "rust-removed-panic",
         "paired-trial-fixture-input-change",
         "required-manifest-lost",
-        "batch-native-result-binding"
+        "batch-native-result-binding",
+        "resume-batch-retry-failed-and-continue",
+        "resume-batch-two-failures",
+        "resume-batch-rechecks-changed-passed-input",
+        "resume-refuses-cancelled-original",
+        "resume-refuses-unqualified-original",
+        "resume-keeps-independent-batch"
       ],
       "State": "current",
       "Id": "verification-contract",
@@ -2563,7 +2584,47 @@
     "runtime::supervisor::tests::a_confined_worker_is_bounded_and_ends_with_its_job",
     "runtime::supervisor::tests::lifetime_short_write_never_finishes_the_record",
     "runtime::supervisor::tests::spawn_failure_without_child_keeps_launch_result",
-    "runtime::supervisor::tests::post_spawn_failure_keeps_child_identity_through_retirement"
+    "runtime::supervisor::tests::post_spawn_failure_keeps_child_identity_through_retirement",
+    "runtime::supervisor::tests::request_cutoff_distinguishes_formation_dequeue_and_late_drain",
+    "runtime::supervisor::tests::producer_classification_preserves_distinct_elapsed_sample",
+    "runtime::supervisor::tests::selected_trace_retains_old_raw_reply_and_next_request",
+    "runtime::supervisor::tests::selected_no_worker_uses_actual_unavailable_capture_path",
+    "runtime::supervisor::tests::unselected_expired_submit_keeps_capture_state_absent"
+  ],
+  "WindowsServerDeadlineInstallerUnitTests": [
+    "server::live::deadline_installer_tests::deadline_installer_invalid_intent",
+    "server::live::deadline_installer_tests::deadline_installer_missing_recorder",
+    "server::live::deadline_installer_tests::deadline_installer_missing_sink",
+    "server::live::deadline_installer_tests::deadline_installer_crossed_capture",
+    "server::live::deadline_installer_tests::deadline_installer_crossed_trace",
+    "server::live::deadline_installer_tests::deadline_installer_crossed_root",
+    "server::live::deadline_installer_tests::deadline_installer_occupied_sidecar",
+    "server::live::deadline_installer_tests::deadline_installer_single_arm",
+    "server::live::deadline_installer_tests::deadline_recorder_default_no_trace"
+  ],
+  "WindowsServerWorkerLaunchFixtureUnitTests": [
+    "runtime::supervisor::tests::worker_launch_drops_selected_host_operand_on_initial_and_replacement",
+    "runtime::supervisor::tests::worker_launch_preserves_ordinary_environment_on_initial_and_replacement",
+    "runtime::supervisor::tests::worker_launch_selection_respects_platform_key_casing"
+  ],
+  "WindowsProtocolDeadlineStartupUnitTests": [
+    "runtime::launch::protocol_deadline_startup::eligible::typed_controls::entry_absence_and_unsupported_or_mixed_shapes_use_actual_helper",
+    "runtime::launch::protocol_deadline_startup::eligible::typed_controls::every_closed_field_is_required_typed_and_unique",
+    "runtime::launch::protocol_deadline_startup::eligible::typed_controls::constants_and_distinct_live_identity_domains_are_bound",
+    "runtime::launch::protocol_deadline_startup::eligible::typed_controls::actual_decoder_exercises_inclusive_window_and_point_boundaries",
+    "runtime::launch::protocol_deadline_startup::eligible::typed_controls::digest_decoder_and_actual_image_comparator_refuse_mismatches",
+    "runtime::launch::protocol_deadline_startup::eligible::typed_controls::actual_context_helper_binds_stage_session_quit_and_original_trace",
+    "runtime::launch::protocol_deadline_startup::eligible::typed_controls::mixed_environment_names_refuse_case_variants"
+  ],
+  "ServerDeadlineSelectionUnitTests": [
+    "runtime::supervisor::deadline_selection_controls::shared_deadline_intent_boundaries",
+    "runtime::supervisor::deadline_selection_controls::shared_deadline_intent_identities",
+    "runtime::supervisor::deadline_selection_controls::deadline_channel_requires_native_identity",
+    "runtime::supervisor::deadline_selection_controls::deadline_channel_retains_selection_without_writer"
+  ],
+  "ServerWorkerDeadlineTimingUnitTests": [
+    "server::live::worker::timing_controls::preparation_consumes_the_original_absolute_budget",
+    "server::live::worker::timing_controls::a_dequeued_reply_must_pass_the_final_host_cutoff"
   ],
   "WindowsServerAdapterTimingUnitTests": [
     "server::authority::controls::adapter_timing_tests::absent_sink_is_noop",
@@ -2770,6 +2831,9 @@
     "runtime::launch::steady_initial_start::tests::exact_original_roles_accept_without_starting_a_client",
     "runtime::launch::steady_initial_start::tests::crossed_and_nonoriginal_start_bindings_refuse",
     "runtime::launch::steady_initial_start::delivery_tests::actual_child_birth_owner_and_capture_are_required"
+  ],
+  "WindowsPairedInitialUnitTests": [
+    "client::rendering::initial_descriptor_tests::paired_initial_layout_preserves_window_controls"
   ],
   "WindowsRuntimeSelectionUnitTests": [
     "runtime::selection::tests::a_linked_export_is_refused"

@@ -1,5 +1,5 @@
 -- Source-only inert protocol coverage. This module never starts a role or reads a profile.
-function run(ctx)
+function run(ctx,work)
     local adapter=import("tools.pipeline.domains.daybreak.session_order",{rootdir=ctx.root,anonymous=true})
     local input={mode="Protocol"}
     local plan={Steps={
@@ -70,6 +70,7 @@ function run(ctx)
     assert(plan.Steps[1].Attempt==nil and plan.Steps[8].Action=="ProbeProtocol" and
         plan.Steps[9].Attempt==2 and plan.Steps[3].Script=="original-a.txt",
         "Protocol projection/execution mutated original source selection")
+    assert(import("fixtures.protocol-provider",{rootdir=ctx.suite_dir,anonymous=true}).check(ctx,work),"Actual Protocol provider controls failed")
     -- Completion here concerns inert ordered dispatch only, never actual refusal/admission evidence.
     return true
 end

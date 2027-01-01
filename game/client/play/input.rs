@@ -656,6 +656,18 @@ mod receipt_tests {
         String::from_utf8(output).unwrap()
     }
 
+    fn assert_authored_receipt_results() {
+        let text = authored_receipt_text();
+        let lines: Vec<_> = text.lines().collect();
+        assert_eq!(lines.len(), 4);
+        check_occurrences(&lines);
+        assert!(
+            lines[3]
+                .contains("pending=1 not_appended=1 missing_formations=3 unsubmitted_originals=0")
+        );
+        assert!(lines[3].ends_with("locally_accounted=false"));
+    }
+
     #[cfg(all(feature = "client", not(feature = "test-incompatible-client")))]
     include!("cases/input/client/receipt_preserves_original_retry_and_unknown_results.rs");
     #[cfg(feature = "test-incompatible-client")]
@@ -668,6 +680,20 @@ mod receipt_tests {
         let mut output = Vec::new();
         receipt.write(&mut output, true, Some(true)).unwrap();
         String::from_utf8(output).unwrap()
+    }
+
+    fn assert_passive_and_missing_receipt_results() {
+        let text = passive_receipt_text();
+        assert_eq!(text.lines().count(), 1);
+        assert!(text.contains("mode=passive ledger=observed app_exit_ok=true pf1_closed=Some(true) formations=0 occurrences=0"));
+        assert!(text.trim_end().ends_with("locally_accounted=true"));
+
+        let mut trial = TrialFormation::new(100, true);
+        let receipt = trial.arm_receipt();
+        let mut output = Vec::new();
+        receipt.write(&mut output, false, None).unwrap();
+        assert_eq!(String::from_utf8(output).unwrap(), "client_trial_source_end segment_tick=100 mode=authored ledger=unavailable app_exit_ok=false pf1_closed=None
+");
     }
 
     #[cfg(all(feature = "client", not(feature = "test-incompatible-client")))]

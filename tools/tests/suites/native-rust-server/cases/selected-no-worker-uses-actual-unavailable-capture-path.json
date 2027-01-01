@@ -1,0 +1,7 @@
+{
+  "id": "selected-no-worker-uses-actual-unavailable-capture-path",
+  "filter": "runtime::supervisor::tests::selected_no_worker_uses_actual_unavailable_capture_path",
+  "source": "game/runtime/cases/supervisor/selected_no_worker_uses_actual_unavailable_capture_path.rs",
+  "group": "adapter-timing",
+  "windows_only": false
+}

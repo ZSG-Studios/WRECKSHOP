@@ -108,6 +108,17 @@ fn vectors() -> Vec<(Frame, Vec<u8>)> {
     ]
 }
 
+fn check_wire_vectors() {
+    for (frame, expected) in vectors() {
+        let mut bytes = Vec::new();
+        write_frame(&mut bytes, &frame).unwrap();
+        assert_eq!(bytes, expected);
+        let mut input = expected.as_slice();
+        assert_eq!(read_frame(&mut input).unwrap(), frame);
+        assert!(input.is_empty());
+    }
+}
+
 include!(concat!(
     "cases/tests/",
     env!("CARGO_PKG_NAME"),
@@ -118,6 +129,22 @@ fn check_joined_read(bytes: &[u8], cut: usize, frame: &Frame) {
     let mut input = bytes[..cut].chain(&bytes[cut..]);
     assert_eq!(&read_frame(&mut input).unwrap(), frame);
     assert_eq!(read_frame(&mut input).unwrap(), Frame::Shutdown);
+}
+
+fn check_split_and_join() {
+    for (frame, mut bytes) in vectors() {
+        let end = bytes.len();
+        bytes.extend([1, 0, 0, 0, 10]);
+        for cut in 0..=bytes.len() {
+            check_joined_read(&bytes, cut, &frame);
+            if cut < end {
+                assert_eq!(
+                    read_frame(&mut &bytes[..cut]).unwrap_err().kind(),
+                    io::ErrorKind::UnexpectedEof
+                );
+            }
+        }
+    }
 }
 
 include!(concat!(
@@ -139,6 +166,25 @@ fn reject_invalid_encodings() {
             read_frame(&mut hex(text).as_slice()).unwrap_err().kind(),
             io::ErrorKind::InvalidData
         );
+    }
+}
+
+fn check_invalid_frames() {
+    reject_invalid_encodings();
+    let mut bytes = Vec::new();
+    let mut chunk = Frame::Chunk {
+        instance: 2,
+        bytes: vec![0; 65527],
+    };
+    write_frame(&mut bytes, &chunk).unwrap();
+    assert_eq!(bytes.len(), 65540);
+    assert_eq!(read_frame(&mut bytes.as_slice()).unwrap(), chunk);
+    if let Frame::Chunk { bytes, .. } = &mut chunk {
+        bytes.push(1);
+    }
+    assert!(write_frame(&mut bytes, &chunk).is_err());
+    for length in [0, 67108865] {
+        assert!(write_frame(&mut Vec::new(), &Frame::Load(Load { length, ..LOAD })).is_err());
     }
 }
 
@@ -231,6 +277,18 @@ fn reject_incorrect_handshake() {
     );
 }
 
+fn check_session_order() {
+    assert!(Session::new(HELLO).host(&SEND).is_err());
+    reject_incorrect_handshake();
+    reject_invalid_load_sequence();
+    let mut session = ready();
+    session.host(&SEND).unwrap();
+    session.worker(&RECEIVE).unwrap();
+    session.host(&Frame::Unload { instance: 2 }).unwrap();
+    session.host(&Frame::Shutdown).unwrap();
+    assert!(session.host(&Frame::Hello(HELLO)).is_err());
+}
+
 include!(concat!(
     "cases/tests/",
     env!("CARGO_PKG_NAME"),
@@ -314,6 +372,22 @@ fn faulted() -> Session {
         })
         .unwrap();
     failed
+}
+
+fn check_correlation_and_expiry() {
+    assert!(pending().host(&SEND).is_err());
+    reject_mismatched_replies();
+    let mut session = pending();
+    assert!(!session.expire(2, 6));
+    assert!(session.expire(2, 5));
+    let current = send_after_expiry(&mut session);
+    session.worker(&current).unwrap();
+    assert!(session.worker(&current).is_err());
+    let mut late = pending();
+    assert!(late.expire(2, 5));
+    assert!(late.worker(&RECEIVE).is_err());
+    let mut failed = faulted();
+    assert!(failed.host(&SEND).is_err());
 }
 
 include!(concat!(
@@ -445,6 +519,16 @@ fn check_stream_split(bytes: &[u8], frames: &[Frame], cut: usize) {
     }
     let (left, right) = stream.into_inner();
     assert!(left.is_empty() && right.is_empty(), "split at {cut}");
+}
+
+fn check_movement_session_stream_boundaries() {
+    let (to_worker, to_host) = movement_pipes();
+    for cut in 0..=to_worker.len() {
+        check_stream_split(&to_worker, &host_frames(), cut);
+    }
+    for cut in 0..=to_host.len() {
+        check_stream_split(&to_host, &worker_frames(), cut);
+    }
 }
 
 include!(concat!(

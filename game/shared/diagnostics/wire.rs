@@ -202,6 +202,38 @@ fn encode_test_sample(record: &Record) -> String {
 #[cfg(test)]
 mod peer_wire_tests {
     use super::*;
+
+    fn assert_committed_peer_row() {
+        let record = Record {
+            #[cfg(all(windows, debug_assertions))]
+            h11_qpc: None,
+            sequence: 1,
+            elapsed: Duration::ZERO,
+            sample: Sample::GamePeerConnected {
+                local_entity: u64::MAX,
+                local_id: u64::MAX,
+            },
+        };
+        assert_eq!(
+            encode_test_sample(&record),
+            "{\"kind\":\"gamePeerConnected\",\"sequence\":1,\"elapsedNs\":0,\"localEntity\":18446744073709551615,\"localId\":18446744073709551615}\n"
+        );
+    }
+
+    fn assert_ambiguous_peer_row() {
+        let record = Record {
+            #[cfg(all(windows, debug_assertions))]
+            h11_qpc: None,
+            sequence: 2,
+            elapsed: Duration::ZERO,
+            sample: Sample::GamePeerAmbiguous,
+        };
+        assert_eq!(
+            encode_test_sample(&record),
+            "{\"kind\":\"gamePeerAmbiguous\",\"sequence\":2,\"elapsedNs\":0}\n"
+        );
+    }
+
     #[cfg(feature = "client")]
     include!("cases/wire/committed_game_peer_row_preserves_full_width_identity.rs");
     #[cfg(feature = "server")]
@@ -215,6 +247,26 @@ mod peer_wire_tests {
 #[cfg(all(test, windows, debug_assertions))]
 mod script_load_wire_tests {
     use super::*;
+
+    fn assert_original_script_row() {
+        let record = Record {
+            h11_qpc: None,
+            sequence: 9,
+            elapsed: Duration::ZERO,
+            sample: Sample::D29ScriptLoaded {
+                host_process: u64::MAX,
+                sha256: [1; 32],
+            },
+        };
+        assert_eq!(
+            encode_test_sample(&record),
+            format!(
+                "{{\"kind\":\"gameScriptLoaded\",\"sequence\":9,\"elapsedNs\":0,\"hostProcess\":18446744073709551615,\"sha256\":\"{}\"}}\n",
+                "01".repeat(32)
+            )
+        );
+    }
+
     #[cfg(feature = "client")]
     include!("cases/wire/original_script_row_retains_host_digest_and_record_sequence.rs");
     #[cfg(feature = "server")]

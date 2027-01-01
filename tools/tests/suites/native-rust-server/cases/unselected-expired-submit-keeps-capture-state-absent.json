@@ -1,0 +1,7 @@
+{
+  "id": "unselected-expired-submit-keeps-capture-state-absent",
+  "filter": "runtime::supervisor::tests::unselected_expired_submit_keeps_capture_state_absent",
+  "source": "game/runtime/cases/supervisor/unselected_expired_submit_keeps_capture_state_absent.rs",
+  "group": "adapter-timing",
+  "windows_only": false
+}

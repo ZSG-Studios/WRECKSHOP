@@ -1,0 +1,7 @@
+{
+  "id": "worker-launch-drops-selected-host-operand-on-initial-and-replacement",
+  "filter": "runtime::supervisor::tests::worker_launch_drops_selected_host_operand_on_initial_and_replacement",
+  "source": "game/runtime/cases/supervisor/worker_launch_drops_selected_host_operand_on_initial_and_replacement.rs",
+  "group": "deadline-fixtures",
+  "windows_only": true
+}

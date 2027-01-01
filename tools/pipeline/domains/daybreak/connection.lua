@@ -609,6 +609,77 @@ function open(ctx,e,server,expected,deadline,original)
         binding()
         return true
     end
+    -- Paired release performs the same package and private-file checks while
+    -- one newly owned native holder keeps their inputs unchanged. This is not
+    -- a ticket cache: the caller still issues and verifies the original ticket
+    -- after its actual A-exit/cutoff checks, and publishes only at that boundary.
+    local paired_connect_active,paired_connect_failed
+    local paired_connect_attempted={}
+    function object.with_paired_connection(role,action)
+        assert(not cleaning and not paired_connect_failed and not role_exit_unconfirmed and not holder_unconfirmed,
+            "paired connection custody unavailable")
+        assert((role=="A" or role=="B") and type(action)=="function" and
+            not paired_connect_attempted[role],"paired connection scope reused or invalid")
+        if window then window.refuse_start() end
+        assert(not paired_connect_active and not e.role_start and not hold_until,
+            "paired connection cannot replace an existing input hold")
+        paired_connect_attempted[role]=true
+        local observed=diagnostic("PairedConnection")
+        if observed then observed.role=role end
+        local owned
+        paired_connect_active=true
+        local accepted,result=pcall(function()
+            phase(observed,"holder-acquisition","entered")
+            private_build.begin_role_start(ctx,e)
+            owned=e.role_start
+            assert(owned,"paired connection needs a role input holder")
+            phase(observed,"holder-acquisition","returned")
+            phase(observed,"complete-binding","entered")
+            binding()
+            private_build.confirm_role_start(e)
+            phase(observed,"complete-binding","returned")
+            phase(observed,"original-release-sequence","entered")
+            local released=action()
+            assert(released==true,"paired connection sequence did not complete")
+            phase(observed,"original-release-sequence","returned")
+            phase(observed,"held-input-confirmation","entered")
+            assert(e.role_start==owned,"paired connection input hold replaced")
+            private_build.confirm_role_start(e)
+            phase(observed,"held-input-confirmation","returned")
+            return released
+        end)
+        -- Never close a foreign or replaced holder. A failed owned close stays
+        -- sticky even if the primary operation has already failed.
+        local closed,close_problem=true,nil
+        if owned then
+            phase(observed,"owned-holder-close","entered")
+            if e.role_start~=owned then
+                closed,close_problem=false,"paired connection input hold ended or replaced"
+            else
+                closed,close_problem=pcall(private_build.end_role_start,e)
+            end
+            if not closed then role_exit_unconfirmed=true end
+            phase(observed,"owned-holder-close",closed and "returned" or "failed")
+        end
+        paired_connect_active=nil
+        if accepted and closed then
+            accepted,result=pcall(function()
+                phase(observed,"complete-closing-binding","entered")
+                binding()
+                phase(observed,"complete-closing-binding","returned")
+                return result
+            end)
+        end
+        if observed then
+            observed.holderClosed=closed
+            if accepted and closed then returned(observed)
+            else observed.status="failed";observed.failedMs=os.mclock() end
+        end
+        if not accepted or not closed then paired_connect_failed=true end
+        if not accepted then raise("%s",result) end
+        assert(closed,"paired connection holder close unconfirmed: "..tostring(close_problem))
+        return result
+    end
     function object.expect(role)
         assert(not cleaning,"cleanup cannot acquire a role");budget()
         assert(not expected_roles[role] and not originals[role],"original role request reused")

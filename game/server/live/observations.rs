@@ -10,6 +10,162 @@ use std::{
 
 use bevy::prelude::Resource;
 
+// PRIVATE diagnostic sidecar. Serialization and file I/O run only on this
+// separately owned thread, never in exchange_inner or its deadline spin.
+#[derive(Resource)]
+pub(super) struct DeadlineCaptureSelection {
+    pub(super) selection: crate::runtime::supervisor::DeadlineSelection,
+    pub(super) output: std::path::PathBuf,
+}
+#[derive(Resource)]
+pub(super) struct DeadlineCaptureClaim;
+
+// PRIVATE proposed native-stage persistence schema. This is not a delivery
+// receipt and does not replace the ordinary authority row/footer or reader.
+#[derive(Resource)]
+pub(in crate::server) struct NativeProtocolStageCapture {
+    sender: Option<SyncSender<NativeProtocolStageMessage>>,
+    writer: Option<JoinHandle<io::Result<()>>>,
+}
+struct NativeProtocolStageMessage {
+    snapshot: Option<(Vec<crate::server::authority::protocol_diagnostics::DeliveryRow>,usize)>,
+    issuer_finish_ok: bool,
+}
+impl NativeProtocolStageCapture {
+    pub(super) fn start(path:&Path,capture:CaptureIdentity,pid:u32,birth:u64)->io::Result<Self> {
+        if !path.is_absolute() || !matches!(capture.role,crate::shared::diagnostics::Role::Authority) ||
+            capture.run_id==0 || capture.session_id==0 || capture.process==0 || pid==0 || birth==0 {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput,"native stage capture identity unavailable"));
+        }
+        let file=OpenOptions::new().write(true).create_new(true).open(path)?;
+        let (sender,receiver)=mpsc::sync_channel::<NativeProtocolStageMessage>(1);
+        let writer=thread::Builder::new().name("protocol-native-stages".into()).spawn(move || {
+            let mut out=BufWriter::new(file);
+            writeln!(out,"{{\"kind\":\"protocolNativeStages\",\"schemaVersion\":1,\"run\":\"{}\",\"session\":\"{}\",\"hostProcess\":\"{}\",\"hostPid\":{pid},\"hostBirth\":\"{birth}\",\"clock\":null}}",capture.run_id,capture.session_id,capture.process)?;
+            let received=receiver.recv().ok();
+            let issuer_finish_ok=received.as_ref().map(|value|value.issuer_finish_ok);
+            let snapshot=received.and_then(|value|value.snapshot);
+            let available=snapshot.is_some();
+            let (rows,dropped)=match snapshot {Some((rows,dropped))=>(rows,Some(dropped)),None=>(Vec::new(),None)};
+            if rows.len()>64 {return Err(io::Error::new(io::ErrorKind::InvalidData,"oversized native stage snapshot"));}
+            let written=rows.len();
+            for (index,row) in rows.into_iter().enumerate() {
+                use crate::server::authority::protocol_diagnostics::DeliveryPhase;
+                let phase=match row.phase {
+                    DeliveryPhase::IssuerRecorded=>"issuer-recorded",DeliveryPhase::IssuerRejected=>"issuer-rejected",
+                    DeliveryPhase::IssuerUnavailable=>"issuer-unavailable",DeliveryPhase::AuthenticatedMismatchPrejoin=>"authenticated-mismatch-prejoin",
+                    DeliveryPhase::AuthenticationRefused=>"authentication-refused",DeliveryPhase::AlreadyParticipating=>"already-participating",
+                    DeliveryPhase::NotAMismatch=>"not-a-mismatch",DeliveryPhase::VersionUnavailable=>"version-unavailable",
+                    DeliveryPhase::LookupMatched=>"lookup-matched",DeliveryPhase::LookupMissingOrConsumed=>"lookup-missing-or-consumed",
+                    DeliveryPhase::LookupUnavailable=>"lookup-unavailable",DeliveryPhase::FactConstructed=>"fact-constructed",
+                    DeliveryPhase::ConstructionUnavailable=>"construction-unavailable",DeliveryPhase::FactQueued=>"fact-queued",
+                    DeliveryPhase::FactNotQueued=>"fact-not-queued",
+                };
+                let binding=match row.binding {
+                    Some(value)=>{
+                        if !value.evidence_id.strip_prefix("issue-").is_some_and(|suffix|suffix.len()==32 &&
+                            suffix.bytes().all(|b|b.is_ascii_digit() || (b'a'..=b'f').contains(&b))) {
+                            return Err(io::Error::new(io::ErrorKind::InvalidData,"nonpublic native stage identity"));
+                        }
+                        format!("{{\"evidenceId\":\"{}\",\"nativeAttempt\":\"{}\",\"player\":\"{}\",\"ordinal\":\"{}\"}}",value.evidence_id,value.native_attempt,value.player,value.ordinal)
+                    }
+                    None=>"null".into(),
+                };
+                let tick=row.tick.map(|value|format!("\"{value}\"")).unwrap_or_else(||"null".into());
+                writeln!(out,"{{\"kind\":\"protocolNativeStage\",\"stagingOrdinal\":{},\"phase\":\"{phase}\",\"binding\":{binding},\"tick\":{tick},\"clock\":null}}",index+1)?;
+            }
+            let dropped=dropped.map(|value|format!("\"{value}\"")).unwrap_or_else(||"null".into());
+            let issuer=issuer_finish_ok.map(|value|value.to_string()).unwrap_or_else(||"null".into());
+            writeln!(out,"{{\"kind\":\"protocolNativeStageEnd\",\"snapshotAvailable\":{available},\"rows\":{written},\"droppedAtCut\":{dropped},\"issuerFinishOk\":{issuer},\"complete\":false,\"reason\":\"authority-footer-delivery-reader-join-unproved\"}}")?;
+            out.flush()
+        })?;
+        Ok(Self {sender:Some(sender),writer:Some(writer)})
+    }
+    pub(in crate::server) fn submit_after_issuer(mut self,
+        snapshot:Option<(Vec<crate::server::authority::protocol_diagnostics::DeliveryRow>,usize)>,issuer_finish_ok:bool)
+    {
+        // One bounded handoff after app.run and issuer.finish; never retry,
+        // block, propagate a diagnostic error or alter the original result.
+        if snapshot.as_ref().is_some_and(|(rows,_)|rows.len()>64){return;}
+        if let Some(sender)=self.sender.take(){let _=sender.try_send(NativeProtocolStageMessage {snapshot,issuer_finish_ok});}
+    }
+}
+impl Drop for NativeProtocolStageCapture {
+    fn drop(&mut self){drop(self.sender.take());drop(self.writer.take());}
+}
+#[derive(Resource)]
+pub(super) struct DeadlineSidecar {
+    stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    writer: Option<JoinHandle<io::Result<()>>>,
+}
+impl DeadlineSidecar {
+    pub(super) fn start(path:&Path,trace:std::sync::Arc<crate::runtime::supervisor::DeadlineTrace>,
+        receiver:Receiver<crate::runtime::supervisor::DeadlinePoint>)->io::Result<Self>
+    {
+        if !path.is_absolute() {return Err(io::Error::new(io::ErrorKind::InvalidInput,"absolute diagnostic sidecar required"));}
+        let file=OpenOptions::new().write(true).create_new(true).open(path)?;
+        let stop=std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let finished=std::sync::Arc::clone(&stop);
+        let selection=trace.selection();
+        let writer=thread::Builder::new().name("wreck-deadline-sidecar".into()).spawn(move || {
+            use std::sync::atomic::Ordering;
+            let mut out=BufWriter::new(file);
+            writeln!(out,"{{\"kind\":\"deadlineHeader\",\"schemaVersion\":1,\"run\":{},\"session\":{},\"hostPid\":{},\"hostBirth\":\"{}\",\"firstTick\":{},\"lastTick\":{},\"limit\":{},\"clock\":\"host-Instant-offset-from-effective-request-deadline\",\"workerBirth\":\"join-original-native-lifetime-by-pid-incarnation\"}}",
+                selection.run,selection.session,selection.host_pid,selection.host_birth,selection.first_tick,selection.last_tick,selection.limit)?;
+
+            let mut written=0u64;
+            loop {
+                let event=if finished.load(Ordering::Acquire) {
+                    match receiver.try_recv(){Ok(event)=>event,Err(_)=>break}
+                } else {
+                    match receiver.recv_timeout(Duration::from_millis(10)) {
+                        Ok(event)=>event,Err(RecvTimeoutError::Timeout)=>continue,Err(RecvTimeoutError::Disconnected)=>break,
+                    }
+                };
+                written+=1;
+                let pid=event.worker_pid.map(|value|value.to_string()).unwrap_or_else(||"null".into());
+                let observed=event.observed.map(|value|format!("{{\"request\":{},\"tick\":{},\"incarnation\":{},\"session\":{},\"instance\":{},\"owner\":{},\"generation\":{}}}",value.request,value.tick,value.incarnation,value.session,value.instance,value.owner,value.generation)).unwrap_or_else(||"null".into());
+                writeln!(out,"{{\"kind\":\"deadlinePoint\",\"sequence\":{written},\"request\":{},\"tick\":{},\"incarnation\":{},\"workerPid\":{pid},\"stage\":\"{}\",\"offsetNs\":\"{}\",\"disposition\":\"{}\",\"observed\":{observed}}}",
+                    event.envelope.request,event.envelope.tick,event.envelope.incarnation,event.stage,event.offset_ns,event.disposition)?;
+            }
+            let (attempted,dropped,local_overflow)=trace.counts();
+            let (incarnation,pid,unmatched)=trace.binding();
+            writeln!(out,"{{\"kind\":\"deadlineBindingAtCut\",\"incarnation\":{incarnation},\"workerPid\":{pid},\"unmatched\":{unmatched}}}")?;
+            // This cut does not synchronize producer quiescence. Missing points
+            // and late drains stay Unknown even when the local queue is empty.
+            writeln!(out,"{{\"kind\":\"deadlineEnd\",\"written\":{written},\"attemptedAtCut\":{attempted},\"droppedAtCut\":{dropped},\"localOverflowAtCut\":{local_overflow},\"complete\":false,\"reason\":\"owner-cut-producer-quiescence-unproved\"}}")?;
+            out.flush()
+        })?;
+        Ok(Self {stop,writer:Some(writer)})
+    }
+}
+impl Drop for DeadlineSidecar {
+    fn drop(&mut self) {
+        self.stop.store(true,std::sync::atomic::Ordering::Release);
+        // Never let a stalled diagnostic flush block ordinary role shutdown.
+        // The detached writer and missing/partial footer prove no quiescence.
+        drop(self.writer.take());
+    }
+}
+
+#[cfg(windows)]
+pub(super) fn deadline_host_identity()->io::Result<(u32,u64)> {
+    #[repr(C)] #[derive(Default)] struct FileTime {low:u32,high:u32}
+    #[link(name="kernel32")]
+    unsafe extern "system" {
+        fn GetCurrentProcess()->*mut std::ffi::c_void;
+        fn GetProcessTimes(handle:*mut std::ffi::c_void,created:*mut FileTime,
+            exited:*mut FileTime,kernel:*mut FileTime,user:*mut FileTime)->i32;
+    }
+    let [mut created,mut exited,mut kernel,mut user]=std::array::from_fn(|_|FileTime::default());
+    if unsafe {GetProcessTimes(GetCurrentProcess(),&mut created,&mut exited,&mut kernel,&mut user)}==0 {
+        return Err(io::Error::last_os_error());
+    }
+    let birth=(u64::from(created.high)<<32)|u64::from(created.low);
+    if birth==0 {return Err(io::Error::new(io::ErrorKind::InvalidData,"zero Host birth"));}
+    Ok((std::process::id(),birth))
+}
+
 use super::{
     AcknowledgedContact, CollectedInput, PeerRetirementReason, ProtocolRefusal, ReplyContact,
     TakeApplied, ValidatedWorkerReply, timing::Update,
@@ -270,6 +426,50 @@ struct Sequenced {
     observation: Observation,
 }
 
+// The capture writer carries this bounded queue ledger on the existing End message.
+const PROTOCOL_QUEUE_LIMIT: usize = 8;
+
+struct ProtocolQueueAttempt {
+    sequence: u64,
+    tick: u64,
+    evidence_id: Box<str>,
+    queued: bool,
+}
+
+struct ProtocolQueueLedger {
+    rows: Vec<ProtocolQueueAttempt>,
+    overflow: u64,
+}
+
+impl ProtocolQueueLedger {
+    fn observe(&mut self, sequence: u64, refusal: &ProtocolRefusal) -> Option<&mut ProtocolQueueAttempt> {
+        if self.rows.len() == PROTOCOL_QUEUE_LIMIT {
+            self.overflow = self.overflow.saturating_add(1);
+            return None;
+        }
+        self.rows.push(ProtocolQueueAttempt {
+            sequence,
+            tick: refusal.tick,
+            evidence_id: refusal.evidence_id.clone(),
+            queued: false,
+        });
+        self.rows.last_mut()
+    }
+
+    fn write_footer_member(&self, writer: &mut impl Write) -> io::Result<()> {
+        write!(writer, ",\"protocolQueue\":{{\"schemaVersion\":1,\"overflow\":\"{}\",\"rows\":[", self.overflow)?;
+        for (index, row) in self.rows.iter().enumerate() {
+            if index != 0 {
+                writer.write_all(b",")?;
+            }
+            let outcome = if row.queued { "queued" } else { "dropped" };
+            // ProtocolRefused originates from the existing checked ASCII ID constructor.
+            write!(writer, "{{\"sequence\":\"{}\",\"tick\":\"{}\",\"evidenceId\":\"{}\",\"outcome\":\"{outcome}\"}}", row.sequence, row.tick, row.evidence_id)?;
+        }
+        writer.write_all(b"]}")
+    }
+}
+
 enum WriterMessage {
     Row(Sequenced),
     #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
@@ -296,6 +496,7 @@ enum WriterMessage {
         source_drops: u64,
     },
     End {
+        protocol_queue: Option<ProtocolQueueLedger>,
         updates_attempted: Option<u64>,
         #[cfg(debug_assertions)]
         boot_counts: Option<(u64, u64)>,
@@ -399,6 +600,7 @@ pub(super) struct Sink {
     full_display_armed: Option<[u8; 32]>,
     sender: SyncSender<WriterMessage>,
     handle: Option<JoinHandle<io::Result<()>>>,
+    protocol_queue: Option<ProtocolQueueLedger>,
     attempted: u64,
     updates_attempted: Option<u64>,
     collect_refs: BTreeMap<u64, (CollectedInput, u64)>,
@@ -411,6 +613,7 @@ pub(super) struct Sink {
 }
 
 impl Sink {
+    pub(super) fn deadline_capture_identity(&self)->CaptureIdentity {self.identity}
     pub(super) fn open(
         path: &Path,
         identity: CaptureIdentity,
@@ -445,6 +648,7 @@ impl Sink {
             full_display_armed: None,
             sender,
             handle: Some(handle),
+            protocol_queue: None,
             attempted: 0,
             updates_attempted,
             collect_refs: BTreeMap::new(),
@@ -469,6 +673,18 @@ impl Sink {
 
     pub(super) fn record(&mut self, observation: Observation) {
         let _ = self.record_with_ref(observation);
+    }
+
+    // Wire only from the reviewed dedicated Protocol setup before any fact is recorded.
+    pub(super) fn arm_protocol_queue(&mut self) -> Result<(), &'static str> {
+        if self.protocol_queue.is_some() || self.attempted != 0 {
+            return Err("Protocol delivery capture was not armed at startup");
+        }
+        self.protocol_queue = Some(ProtocolQueueLedger {
+            rows: Vec::with_capacity(PROTOCOL_QUEUE_LIMIT),
+            overflow: 0,
+        });
+        Ok(())
     }
 
     pub(super) fn arm_full_display(&mut self, scenario: [u8; 32]) -> Result<(), &'static str> {
@@ -530,21 +746,28 @@ impl Sink {
             }),
             _ => None,
         });
-        self.sender
-            .try_send(WriterMessage::Row(Sequenced {
-                sequence: self.attempted,
-                observation,
-            }))
-            .ok()
-            .map(|()| {
-                if let (Some(sources), Some(source)) = (&mut self.full_display, source) {
-                    if sources.len() == 8192 {
-                        sources.pop_front();
-                    }
-                    sources.push_back(source);
+        let protocol_attempt = match (&mut self.protocol_queue, &observation) {
+            (Some(ledger), Observation::ProtocolRefused(refusal)) => {
+                ledger.observe(self.attempted, refusal)
+            }
+            _ => None,
+        };
+        let sent = self.sender.try_send(WriterMessage::Row(Sequenced {
+            sequence: self.attempted,
+            observation,
+        }));
+        if let Some(attempt) = protocol_attempt {
+            attempt.queued = sent.is_ok();
+        }
+        sent.ok().map(|()| {
+            if let (Some(sources), Some(source)) = (&mut self.full_display, source) {
+                if sources.len() == 8192 {
+                    sources.pop_front();
                 }
-                self.attempted
-            })
+                sources.push_back(source);
+            }
+            self.attempted
+        })
     }
 
     pub(super) fn record_collected(
@@ -760,6 +983,7 @@ impl Sink {
             .map(|boot| (boot.attempted, boot.source_drops.load(Ordering::Relaxed)))
             .filter(|&(attempted, lost)| attempted != 0 || lost != 0);
         let sent = self.sender.send(WriterMessage::End {
+            protocol_queue: self.protocol_queue.take(),
             attempted: self.attempted,
             updates_attempted: self.updates_attempted,
             #[cfg(debug_assertions)]
@@ -1940,6 +2164,7 @@ fn write(
                 }
             }
             WriterMessage::End {
+                protocol_queue,
                 attempted,
                 updates_attempted,
                 #[cfg(debug_assertions)]
@@ -1955,10 +2180,14 @@ fn write(
                     && worker_telemetry_drops == 0
                     && last_tick != 0
                     && stop_complete;
-                writeln!(
+                write!(
                     writer,
-                    "{{\"kind\":\"end\",\"attempted\":{attempted},\"written\":{written},\"droppedRecords\":{dropped},\"incompleteTicks\":{incomplete_ticks},\"workerTelemetryDrops\":{worker_telemetry_drops},\"lastTick\":{last_tick},\"stopComplete\":{stop_complete},\"complete\":{complete}}}"
+                    "{{\"kind\":\"end\",\"attempted\":{attempted},\"written\":{written},\"droppedRecords\":{dropped},\"incompleteTicks\":{incomplete_ticks},\"workerTelemetryDrops\":{worker_telemetry_drops},\"lastTick\":{last_tick},\"stopComplete\":{stop_complete},\"complete\":{complete}"
                 )?;
+                if let Some(ledger) = protocol_queue {
+                    ledger.write_footer_member(&mut writer)?;
+                }
+                writer.write_all(b"}\n")?;
                 writer.flush()?;
                 if let (Some(mut output), Some(attempted)) = (updates, updates_attempted) {
                     let dropped = attempted - updates_written;
@@ -1986,3 +2215,25 @@ fn write(
     }
     writer.flush()
 }
+
+#[cfg(test)]
+include!("cases/observations/persistence_unarmed_footer_preserves_ordinary_bytes.rs");
+#[cfg(test)]
+include!("cases/observations/protocol_queue_ledger_bounds_and_serializes_attempts.rs");
+#[cfg(test)]
+include!("cases/observations/native_protocol_stages_serialize_bounded_snapshot_as_incomplete.rs");
+#[cfg(test)]
+include!("cases/observations/native_protocol_stage_missing_snapshot_retains_unknowns.rs");
+#[cfg(test)]
+include!("cases/observations/protocol_queue_fixture.rs");
+#[cfg(test)]
+include!("cases/observations/protocol_queue_arm_preserves_ordinary_rows.rs");
+#[cfg(test)]
+include!("cases/observations/protocol_queue_distinguishes_full_disconnected_and_unarmed.rs");
+#[cfg(test)]
+include!("cases/observations/protocol_queue_ninth_attempt_does_not_drop_capture_row.rs");
+#[cfg(test)]
+include!("cases/observations/protocol_queue_footer_handoff_retains_actual_loss.rs");
+
+#[cfg(test)]
+include!("cases/observations/native_protocol_stage_refuses_invalid_id_and_occupied_output.rs");

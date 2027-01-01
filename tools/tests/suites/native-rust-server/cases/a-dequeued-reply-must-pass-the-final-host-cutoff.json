@@ -1,0 +1,7 @@
+{
+  "id": "a-dequeued-reply-must-pass-the-final-host-cutoff",
+  "filter": "server::live::worker::timing_controls::a_dequeued_reply_must_pass_the_final_host_cutoff",
+  "source": "game/server/live/cases/worker/a_dequeued_reply_must_pass_the_final_host_cutoff.rs",
+  "group": "adapter-timing",
+  "windows_only": false
+}

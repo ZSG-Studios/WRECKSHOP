@@ -48,10 +48,6 @@ function retain(ctx, subjects, current, keep)
     return request(ctx, "retain", {subjects=subjects, current=current, keep=keep or 5})
 end
 
-function run(ctx)
-    local action = ctx.command
-    if action == "history" then action = (ctx.args or {})[1] or "stale" end
-    assert(action == "stale" or action == "claim" or action == "retain" or action == "receipt",
-           "unknown history operation")
-    return request(ctx, action, ctx.inputs or {})
+function stale(ctx)
+    return request(ctx, "stale", ctx.inputs or {})
 end

@@ -1,0 +1,7 @@
+{
+  "id": "deadline-installer-crossed-trace",
+  "filter": "server::live::deadline_installer_tests::deadline_installer_crossed_trace",
+  "source": "game/server/live/cases/deadline_installer_crossed_trace.rs",
+  "group": "deadline-fixtures",
+  "windows_only": true
+}

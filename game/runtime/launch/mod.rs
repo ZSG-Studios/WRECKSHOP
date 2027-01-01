@@ -223,6 +223,9 @@ pub(crate) mod ordinary_full_fixture;
 #[cfg(all(windows, debug_assertions, feature = "server"))]
 pub(crate) mod ordinary_full_startup;
 
+// Selection validation is present on unsupported roles/builds so supplied data cannot fall through.
+pub(crate) mod protocol_deadline_startup;
+
 use std::{
     ffi::{OsStr, OsString},
     path::PathBuf,

@@ -72,9 +72,10 @@ mod tests {
 }
 
 #[cfg(all(test, feature = "client"))]
-fn observe_unavailable_replay(source: &mut super::TrialSource<0>) -> Vec<(Option<AppendKind>, u64)> {
+fn assert_unavailable_replay_route() {
     use super::{Action, AppendResult, FormedTrialIntent, Recent, TrialRequest};
     use crate::shared::networking::TrialPayload;
+    let mut source = super::TrialSource::<0>::new();
     let mut recent = Recent::default();
     let mut seen = Vec::new();
     for event in 0..2 {
@@ -87,7 +88,7 @@ fn observe_unavailable_replay(source: &mut super::TrialSource<0>) -> Vec<(Option
         let formed = FormedTrialIntent::from_result(input, source.form_result(event, input, 996));
         recent.submit(
             TrialRequest::Authored(formed),
-            source,
+            &mut source,
             |_| panic!("unexpected setup"),
             |kind, value| {
                 let item = GameplayInput::motion(kind, value.owned_for_append());
@@ -101,7 +102,16 @@ fn observe_unavailable_replay(source: &mut super::TrialSource<0>) -> Vec<(Option
             },
         );
     }
-    seen
+    assert_eq!(
+        seen,
+        [
+            (Some(AppendKind::Original), 2),
+            (Some(AppendKind::Retry), 2),
+            (Some(AppendKind::Original), 3)
+        ]
+    );
+    assert_eq!(source.losses().unavailable_pairs, 3);
+    assert!(!source.locally_accounted());
 }
 
 #[cfg(all(test, feature = "client", not(feature = "test-incompatible-client")))]

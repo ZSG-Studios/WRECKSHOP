@@ -6,6 +6,23 @@ assignment turn after independent review and verification. Until then MAIN
 matches manually. The Lua module never contacts chats, wakes workers, polls,
 writes the queue, starts a test or grants permission.
 
+## Missed checks
+
+For a [bounded recovery review](../../../../markdowns/team.md#startup-and-missed-checks),
+MAIN can supply `Review.MissedCheck` and `Review.RecoveryHistory` with the
+existing schedule request. Use the verified role, thread, assignment and
+revision pin, UTC seconds for the last pass, deadline and observation, and
+the current authority and turn facts. The [synthetic recovery case](../../../tests/suites/workflow-scheduling/cases/dispatch-recovery.lua)
+shows the fields. Keep the next full deadline independent of targeted checks.
+
+`Result.Recovery` is advisory. A wake candidate requires a fresh check of
+the live binding and permission. Before sending, reserve its key in the
+existing handoff. Supply that history on every review, keyed by role,
+assignment and last verified pass through the returned key. Any recorded
+value suppresses another wake, including a denial. Only a matching dated
+full result with a proof pin can confirm recovery. Preserve the gap even
+after pickup. With no active turn, report the uncovered interval on return.
+
 ## Active MAIN turn
 
 Use `xmake ws --inputs=<private-request.json> schedule` in the primary checkout.
@@ -29,10 +46,13 @@ After interrupted output, use the same command to recover the checked
 numbered history and parent links. For revision-only recovery, submit
 `{"Stage":1,"Recover":true}` to obtain the current Revision and Parent.
 For assignment recovery, scope the lookup to the exact target thread
-and any supplied assignment key. Return only its matching active
-envelope and slice locators from the saved ledger. Ambiguity or a
-conflicting binding must stop lookup. Recovery writes no revision
-and offers no messages or other threads' assignments.
+in the saved ledger. A bare lookup requires exactly one recorded envelope
+for that thread and at least one active slice in it. A supplied assignment
+key is a prefix matched against every recorded envelope on the thread,
+including ended envelopes. Return active slice locators only for a unique
+matching envelope. Ambiguity, a conflicting binding, or a match with no
+active slices stops lookup. Recovery writes no revision and offers no
+messages or other threads' assignments.
 The coordinator publishes completed snapshots from a sibling
 `.pending` file. A leftover temporary file is retained evidence and
 consumes no revision. Compare the returned pair with any retained receipt.
@@ -82,8 +102,10 @@ individual slices when needed.
 
 In the authorized active turn, notify the exact thread once using the
 [short-wake format](../../../../markdowns/plan/delivery.md#short-wakes).
-Resolve the proposed `Message` against the exact target thread and active
-ledger. The optional key must identify one active envelope for that thread.
+Resolve the proposed `Message` against the exact target thread and saved
+ledger. The first envelope on a thread may use a bare `Read` or `Check`.
+Each later wake includes the shortest envelope prefix that distinguishes it
+from that thread's complete history, including envelopes that have ended.
 Read the recipient's assigned file and any relevant slice anchors. Use the
 plan's explicit locator form when a shorter reference is ambiguous, and
 reconcile any conflicting binding before delivery. Apply the same process to direct-chat
@@ -94,8 +116,8 @@ and non-issue assignments. Record any blocker in `Held`, `Deferred` or
 
 Submit `api.observe_delivery(ledger, event)` once per envelope for an app
 receipt or denial, using any one of its slices. Submit starts, missed
-pickups and releases per slice. Persist the returned replacement before
-the next transition. A nil result means reconcile and keep the previous
+pickups, releases and completions per slice. Persist the returned
+replacement before the next transition. A nil result means reconcile and keep the previous
 record. Each event needs the `Envelope` pin, slice `Attempt`, `Id`,
 `InputPin`, `Owner`, `Thread`, `State`, independently reviewed
 `ProofPin` and `Verified = true`. The attempt binds the frozen work and
@@ -106,9 +128,20 @@ thread. MAIN must check the underlying records. A digest cannot do that.
 | READY | Created by intake. Persisted attempts cannot be offered again on restart. |
 | SENT | App receipt with `DeliveryId`. One observation marks all slices in the same envelope sent together. |
 | WORKING | Same `DeliveryId`, `NewTurn = true`, distinct `Turn`, separate proof of `Kind = "action"` or `"dated-handoff"` matching this slice. Confirm each helper's actual start separately. |
-| RELEASED | After pickup, supply the matching `DeliveryId`, separate return evidence and `Released = true` after actual writer release. Retain result evidence and update `Completed` separately. |
+| RELEASED | After pickup and actual writer release, supply the matching `DeliveryId`, separate return evidence and `Released = true`. Retain the result evidence. This transition releases the writer and leaves `Review.Completed` unchanged. |
+| COMPLETED | After recording `RELEASED`, submit the same `DeliveryId` and a `ProofPin` distinct from the send, pickup and release pins. Bind completion to the same ledger slice and supply its required issue and finding records. |
 | MISSED | Require `NoStart = true` and `Released = true`. For an unsent message with multiple slices, supply `WholeEnvelope = true` and verified non-delivery and release of every slice. After a send, observe each slice separately with the matching `DeliveryId` and proof distinct from the receipt. Remove the released claims, refresh availability and replan. The missed route is excluded for each released slice. |
 | DENIED | Preserve the actual denial and stop the entire unsent envelope. Never resend, relay or reassign it. A restriction after confirmed delivery cannot release a writer. |
+
+Every `COMPLETED` event supplies a `Findings` array, empty when there are
+no findings. For an issue assignment, also supply `Issue` with the
+reserved binding. Each issue or finding update includes its `Id`,
+`Phase`, exact `Start` record, `Finish` receipt with its canonical path
+and revision, and `FinishPin` from the fingerprint of that receipt.
+Persist the accepted completion in the ledger
+before setting `Review.Completed[Id] = InputPin` in a subsequent review.
+Intake checks that the completion matches the ledger, the current
+assignment binding on that input pin and the canonical issue revisions.
 
 On unknown delivery or a missing reply, keep the outstanding attempt.
 Check the actual thread, root, dependencies and disposition on the next

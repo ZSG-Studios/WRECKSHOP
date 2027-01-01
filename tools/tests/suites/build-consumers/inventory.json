@@ -77,6 +77,10 @@
       "State": "current"
     },
     {
+      "Id": "workspace/test-server/deadline-fixtures",
+      "State": "current"
+    },
+    {
       "Id": "workspace/test-server/peer-timing",
       "State": "current"
     },

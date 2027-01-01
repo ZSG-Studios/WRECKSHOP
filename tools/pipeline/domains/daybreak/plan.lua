@@ -195,6 +195,7 @@ function make(ctx,input,stock,anchor,source_tick)
         end
         assert(#p.Steps==(input.mode=="Protocol" and 10 or 9) and p.Steps[#p.Steps].Signal=="b-first-join","original early prefix inventory differs")
         if input.mode=="Protocol" then
+            p.Expected["b-first-join"].Attempt="B:2"
             p.Signals["b-first-join"].Attempt=2
             p.Signals["protocol-refusal"]={Kind="ProtocolRefusal",SourceRole="Incompatible",ByTick=p.Signals["b-first-join"].ByTick}
         end

@@ -1,0 +1,7 @@
+{
+  "id": "worker-launch-selection-respects-platform-key-casing",
+  "filter": "runtime::supervisor::tests::worker_launch_selection_respects_platform_key_casing",
+  "source": "game/runtime/cases/supervisor/worker_launch_selection_respects_platform_key_casing.rs",
+  "group": "deadline-fixtures",
+  "windows_only": true
+}

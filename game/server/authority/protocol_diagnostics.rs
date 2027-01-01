@@ -1,9 +1,86 @@
 //! Host-local diagnostic associations, never credentials or admission decisions.
 use bevy::prelude::Resource;
-use std::sync::{Arc, Mutex};
+use std::sync::{
+    Arc, Mutex, OnceLock,
+    atomic::{AtomicUsize, Ordering},
+};
 
 #[derive(Resource, Clone, Default)]
-pub(in crate::server) struct IssuedAttempts(Arc<Mutex<Vec<Issued>>>);
+pub(in crate::server) struct IssuedAttempts(
+    Arc<Mutex<Vec<Issued>>>,
+    Arc<OnceLock<DeliveryQueue>>,
+);
+
+const MAX_DELIVERY_ROWS: usize = 64;
+const MAX_UNBOUND_ROWS: usize = 24;
+
+#[derive(Clone)]
+pub(in crate::server) struct DeliveryBinding {
+    pub(in crate::server) evidence_id: String,
+    pub(in crate::server) native_attempt: u64,
+    pub(in crate::server) player: u64,
+    pub(in crate::server) ordinal: u32,
+}
+
+impl DeliveryBinding {
+    fn is_public(&self) -> bool {
+        self.evidence_id.strip_prefix("issue-").is_some_and(|suffix| {
+            suffix.len() == 32
+                && suffix.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+        })
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(in crate::server) enum DeliveryPhase {
+    IssuerRecorded,
+    IssuerRejected,
+    IssuerUnavailable,
+    AuthenticatedMismatchPrejoin,
+    AuthenticationRefused,
+    AlreadyParticipating,
+    NotAMismatch,
+    VersionUnavailable,
+    LookupMatched,
+    LookupMissingOrConsumed,
+    LookupUnavailable,
+    FactConstructed,
+    ConstructionUnavailable,
+    FactQueued,
+    FactNotQueued,
+}
+
+#[derive(Clone)]
+pub(in crate::server) struct DeliveryRow {
+    pub(in crate::server) phase: DeliveryPhase,
+    pub(in crate::server) binding: Option<DeliveryBinding>,
+    pub(in crate::server) tick: Option<u64>,
+}
+
+#[derive(Default)]
+struct DeliveryRows {
+    rows: Vec<DeliveryRow>,
+    unbound: usize,
+}
+
+#[derive(Default)]
+struct DeliveryQueue {
+    rows: Mutex<DeliveryRows>,
+    dropped: AtomicUsize,
+}
+
+pub(super) enum RefusalLookup {
+    Matched(DeliveryBinding),
+    MissingOrConsumed,
+    Unavailable,
+}
+
+#[derive(Clone, Copy)]
+enum RecordOutcome {
+    Recorded,
+    Rejected,
+    Unavailable,
+}
 struct Issued {
     attempt: u64,
     player: u64,
@@ -21,15 +98,38 @@ pub(super) fn valid_id(id: &str) -> bool {
 }
 impl IssuedAttempts {
     pub(super) fn record(&self, attempt: u64, player: u64, ordinal: u32, id: &str) -> bool {
+        let outcome = self.record_inner(attempt, player, ordinal, id);
+        if self.1.get().is_some() {
+            match outcome {
+                RecordOutcome::Recorded => self.observe(
+                    DeliveryPhase::IssuerRecorded,
+                    Some(&DeliveryBinding {
+                        evidence_id: id.to_owned(),
+                        native_attempt: attempt,
+                        player,
+                        ordinal,
+                    }),
+                    None,
+                ),
+                RecordOutcome::Rejected => self.observe(DeliveryPhase::IssuerRejected, None, None),
+                RecordOutcome::Unavailable => {
+                    self.observe(DeliveryPhase::IssuerUnavailable, None, None);
+                }
+            }
+        }
+        matches!(outcome, RecordOutcome::Recorded)
+    }
+
+    fn record_inner(&self, attempt: u64, player: u64, ordinal: u32, id: &str) -> RecordOutcome {
         if attempt == 0
             || !(1..=2).contains(&player)
             || !(1..=4).contains(&ordinal)
             || !valid_id(id)
         {
-            return false;
+            return RecordOutcome::Rejected;
         }
         let Ok(mut rows) = self.0.lock() else {
-            return false;
+            return RecordOutcome::Unavailable;
         };
         if rows.len() >= 8
             || rows.iter().any(|row| {
@@ -38,7 +138,7 @@ impl IssuedAttempts {
                     || (row.player == player && row.ordinal == ordinal)
             })
         {
-            return false;
+            return RecordOutcome::Rejected;
         }
         rows.push(Issued {
             attempt,
@@ -47,16 +147,85 @@ impl IssuedAttempts {
             evidence_id: id.to_owned(),
             refused: false,
         });
-        true
+        RecordOutcome::Recorded
     }
+
     // No waits or filesystem access in the authority schedule. Contention is unavailable evidence.
-    pub(super) fn refuse(&self, attempt: u64, player: u64) -> Option<String> {
-        let mut rows = self.0.try_lock().ok()?;
-        let row = rows
+    pub(super) fn refuse_observed(&self, attempt: u64, player: u64) -> RefusalLookup {
+        let Ok(mut rows) = self.0.try_lock() else {
+            return RefusalLookup::Unavailable;
+        };
+        let Some(row) = rows
             .iter_mut()
-            .find(|row| row.attempt == attempt && row.player == player && !row.refused)?;
+            .find(|row| row.attempt == attempt && row.player == player && !row.refused)
+        else {
+            return RefusalLookup::MissingOrConsumed;
+        };
         row.refused = true;
-        Some(row.evidence_id.clone())
+        RefusalLookup::Matched(DeliveryBinding {
+            evidence_id: row.evidence_id.clone(),
+            native_attempt: row.attempt,
+            player: row.player,
+            ordinal: row.ordinal,
+        })
+    }
+
+    #[cfg(test)]
+    pub(super) fn refuse(&self, attempt: u64, player: u64) -> Option<String> {
+        match self.refuse_observed(attempt, player) {
+            RefusalLookup::Matched(binding) => Some(binding.evidence_id),
+            _ => None,
+        }
+    }
+
+    /// The capture owner enables this for the selected Protocol run before issuance.
+    pub(in crate::server) fn enable_delivery(&self) -> bool {
+        self.1.set(DeliveryQueue::default()).is_ok()
+    }
+
+    /// The capture owner reads after both producers quiesce.
+    pub(in crate::server) fn delivery_snapshot(&self) -> Option<(Vec<DeliveryRow>, usize)> {
+        let queue = self.1.get()?;
+        let rows = queue.rows.try_lock().ok()?;
+        Some((rows.rows.clone(), queue.dropped.load(Ordering::Relaxed)))
+    }
+
+    pub(super) fn observe(
+        &self,
+        phase: DeliveryPhase,
+        binding: Option<&DeliveryBinding>,
+        tick: Option<u64>,
+    ) {
+        let Some(queue) = self.1.get() else {
+            return;
+        };
+        let binding = binding.filter(|binding| binding.is_public());
+        let Ok(mut rows) = queue.rows.try_lock() else {
+            queue.note_drop();
+            return;
+        };
+        if rows.rows.len() == MAX_DELIVERY_ROWS
+            || (binding.is_none() && rows.unbound == MAX_UNBOUND_ROWS)
+        {
+            queue.note_drop();
+            return;
+        }
+        if binding.is_none() {
+            rows.unbound += 1;
+        }
+        rows.rows.push(DeliveryRow {
+            phase,
+            binding: binding.cloned(),
+            tick,
+        });
+    }
+}
+
+impl DeliveryQueue {
+    fn note_drop(&self) {
+        let _ = self.dropped.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |count| {
+            Some(count.saturating_add(1))
+        });
     }
 }
 pub(super) fn observed_mismatch(

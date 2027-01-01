@@ -219,15 +219,6 @@ function with_harness(ctx,e,dir,options,action,binding)
     return result[1],result[2]
 end
 
--- Trial callers already retained and checked the exact Cargo compiler artifact.
--- They pass the native target root (without a target triple subdirectory).
-function with_trial_harness(ctx,e,target,executable,options,action)
-    primary(ctx,e)
-    local dir,binding = harness(ctx,e,{"test","-p","wreckshop"},target,executable)
-    assert(dir and binding,"missing original native trial harness binding")
-    return with_harness(ctx,e,dir,options,action,binding)
-end
-
 local steady_initial_protocol = "tools/pipeline/domains/launch/native/src/steady_initial_protocol.rs"
 
 -- Use the package definitions embedded by game/runtime/addon-host/sources.rs.

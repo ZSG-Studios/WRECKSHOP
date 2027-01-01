@@ -29,7 +29,7 @@ fn run() -> Result<()> {
         Some("claude") => Side::Claude,
         None | Some("help" | "--help" | "-h") => {
             println!(
-                "wreckshop-main [--root CHECKOUT] codex|claude COMMAND [arguments]\ncheck-issues: validate the public issue index and folders\ngenerate-issue-index: print the derived public index\narchive-issues: archive eligible closed issue text (Codex)\ncheck-issue-archives: verify archived issue text (Codex)\ncodex watch-issues: read one UTF-8 JSON request from stdin (up to 64 KiB, then EOF)\n{}",
+                "wreckshop-main [--root CHECKOUT] codex|claude COMMAND [arguments]\ncheck-issues: validate the public issue index and folders\ngenerate-issue-index: print the derived public index\narchive-issues: archive eligible closed issue text (Codex)\ncheck-issue-archives: verify archived issue text (Codex)\ncodex issue-start ID PHASE: read a public issue phase baseline\ncodex issue-finish ID PHASE BASELINE: verify a substantive appended record\ncodex watch-issues: read one UTF-8 JSON request from stdin (up to 64 KiB, then EOF)\n{}",
                 rpc::help()
             );
             return Ok(());
@@ -53,6 +53,17 @@ fn run() -> Result<()> {
         }
         ("check-issues" | "generate-issue-index" | "archive-issues" | "check-issue-archives", _) => {
             return Err(format!("{action} takes no arguments"));
+        }
+        ("issue-start", [id, phase]) => {
+            side.codex()?;
+            workspace::issue_phase(&root, id, phase, None)?
+        }
+        ("issue-finish", [id, phase, baseline]) => {
+            side.codex()?;
+            workspace::issue_phase(&root, id, phase, Some(baseline))?
+        }
+        ("issue-start" | "issue-finish", _) => {
+            return Err(format!("Usage: codex {action} ID PHASE{}", if action == "issue-finish" { " BASELINE" } else { "" }));
         }
         ("watch-issues", []) => {
             side.codex()?;

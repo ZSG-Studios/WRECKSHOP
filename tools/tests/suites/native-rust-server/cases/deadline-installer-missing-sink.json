@@ -1,0 +1,7 @@
+{
+  "id": "deadline-installer-missing-sink",
+  "filter": "server::live::deadline_installer_tests::deadline_installer_missing_sink",
+  "source": "game/server/live/cases/deadline_installer_missing_sink.rs",
+  "group": "deadline-fixtures",
+  "windows_only": true
+}

@@ -147,7 +147,39 @@ local function source_release(api, view, stage, generation, producer, evidence)
     return answer
 end
 
+-- One advisory decision for an observed gap. The operator owns the current
+-- binding, authority, clock and durable handoff. This never sends or retries.
+local function recovery_check(api, gap, seen)
+    if not api.is_object(gap) or not api.is_object(seen) then return {Reason="unknown"} end
+    for _, field in ipairs({"Role", "Thread", "Assignment"}) do
+        if type(gap[field]) ~= "string" or not gap[field]:find("%S") then return {Reason="unknown"} end
+    end
+    if not api.is_pin(gap.Revision) or not api.is_int(gap.LastPass) or gap.LastPass < 0
+        or not api.is_int(gap.Due) or gap.Due <= gap.LastPass or not api.is_int(gap.Now)
+        or gap.Now < gap.Due then return {Reason="not-due-or-unknown"} end
+    local key = api.fingerprint({gap.Role, gap.Assignment, gap.LastPass})
+    local result = {Key=key, From=gap.Due, Through=gap.Now, Reason="pending", Wake=false}
+    local pass = gap.Result
+    if gap.AnyTurn == false then
+        result.Reason = "uncovered"
+    elseif api.is_object(pass) and pass.Role == gap.Role and pass.Thread == gap.Thread and pass.Assignment == gap.Assignment
+        and pass.Revision == gap.Revision and api.is_pin(pass.ProofPin) and pass.Full == true
+        and api.is_int(pass.At) and pass.At >= gap.Due and pass.At <= gap.Now then
+        result.Reason, result.Through = "verified", pass.At
+    elseif gap.Control ~= "allowed" or gap.AnyTurn ~= true or gap.Authorized ~= true then
+        result.Reason = "held"
+    elseif seen[key] ~= nil then
+        result.Reason = seen[key] == "DENIED" and "denied" or "already-recorded"
+    elseif gap.State == "idle" and gap.Reconciled == true then
+        result.Reason, result.Wake = "idle", true
+    end
+    return result
+end
+
 function install(api)
+    api.recovery_check = function(gap, seen)
+        return recovery_check(api, gap, seen)
+    end
     api.resolve = function(view, event, seen)
         return resolve(api, view, event, seen)
     end

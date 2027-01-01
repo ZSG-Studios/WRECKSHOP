@@ -248,6 +248,54 @@ mod tests {
             }
         )
     }
+    // Shared decoder assertions keep the client and server leaf selectors identical.
+    fn assert_contact_denial_host_bound_to_allocated_capture() {
+        assert!(decode(&wire("Host", 12, 0, 9), 10, 11, 12).is_ok());
+        assert!(decode(&wire("Host", 13, 0, 9), 10, 11, 13).is_err());
+    }
+
+    fn assert_contact_denial_client_scope_is_full_width_correlation_only() {
+        let d = decode(&wire("A", 13, 20, u64::MAX), 10, 11, 13).unwrap();
+        assert_eq!(d.scope_token, u64::MAX);
+        assert!(decode(&wire("B", 14, 20, 9), 10, 11, 14).is_ok());
+    }
+
+    fn assert_contact_denial_rejects_original_capture_mismatch() {
+        assert!(decode(&wire("A", 13, 20, 9), 10, 11, 99).is_err());
+        assert!(decode(&wire("A", 13, 20, 9), 99, 11, 13).is_err());
+    }
+
+    fn assert_contact_denial_rejects_extra_fields_and_unknown_role() {
+        assert!(decode(&(wire("A", 13, 20, 9) + "|extra"), 10, 11, 13).is_err());
+        assert!(decode(&wire("BClean", 13, 20, 9), 10, 11, 13).is_err());
+    }
+
+    fn assert_contact_denial_rejects_wrong_vector_and_missing_script() {
+        assert!(
+            decode(
+                &wire("A", 13, 20, 9).replace(VECTOR, &"00".repeat(32)),
+                10,
+                11,
+                13
+            )
+            .is_err()
+        );
+        assert!(
+            decode(
+                &wire("A", 13, 20, 9).replace(&"AB".repeat(32), &"00".repeat(32)),
+                10,
+                11,
+                13
+            )
+            .is_err()
+        );
+    }
+
+    fn assert_contact_denial_rejects_replacement_attempt_and_zero_scope() {
+        assert!(decode(&wire("A", 13, 20, 9).replace("|A|1|", "|A|2|"), 10, 11, 13).is_err());
+        assert!(decode(&wire("A", 13, 20, 0), 10, 11, 13).is_err());
+    }
+
     #[cfg(any(feature = "client", not(feature = "server")))]
     include!("cases/contact_denial_startup/contact-denial-host-bound-to-allocated-capture.rs");
     #[cfg(all(feature = "server", not(feature = "client")))]

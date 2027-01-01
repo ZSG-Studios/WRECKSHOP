@@ -312,7 +312,7 @@ pub(crate) enum SteadyPresentationClient {
 /// Supply only from independent verification of the original role lifetime and
 /// a closed PresentMon 2.6.1 capture: selected native PID for the whole window,
 /// shared Windows QPC domain, approved options, clean terminal and accounted
-/// ETW loss, and the exact CSV bytes. Supply None if a link is unavailable.
+/// ETW loss, and the exact CSV bytes.
 pub(crate) struct VerifiedSteadyPresentation<'a> {
     pub client: SteadyPresentationClient,
     pub native_pid: std::num::NonZeroU32,
@@ -324,25 +324,10 @@ pub(crate) struct VerifiedSteadyPresentation<'a> {
 }
 
 /// OS-reported presentation for one original client in the frozen Steady window.
-pub(crate) fn steady_presentation(
-    run_dir: &Path,
-    evidence: Option<VerifiedSteadyPresentation<'_>>,
-) -> Result<Value> {
-    let steady = steady_sources(run_dir)?;
-    steady_presentation_from_sources(&steady, evidence)
-}
-
 fn steady_presentation_from_sources(
     steady: &SteadySources,
-    evidence: Option<VerifiedSteadyPresentation<'_>>,
+    evidence: VerifiedSteadyPresentation<'_>,
 ) -> Result<Value> {
-    let Some(evidence) = evidence else {
-        return Ok(json!({
-            "scope": "steady-os-presentation",
-            "verdict": "Unavailable",
-            "reason": "No independently bound, closed PresentMon capture for an original Steady client."
-        }));
-    };
     let (role, index) = match evidence.client {
         SteadyPresentationClient::A => ("A", 0),
         SteadyPresentationClient::B => ("B", 1),

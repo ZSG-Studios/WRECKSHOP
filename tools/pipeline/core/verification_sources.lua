@@ -2,10 +2,10 @@
 -- external artifacts, witness identity, native compiler outputs and logs.
 local data = import("data", {rootdir = os.scriptdir(), anonymous = true})
 
-local function add(files, file)
+local function add(files, file, label)
     local full = path.normalize(file)
     if os.islink(full) or not os.isfile(full) then raise("Missing or linked source %s", full) end
-    files[full] = true
+    files[full] = label or files[full] or true
 end
 
 local function include(files, dir, pattern)
@@ -151,8 +151,20 @@ local function collect(options, plan, files)
             native(files, root, "game/client/mod.rs")
             native(files, root, "game/client/foundry_import/imported_morphs.rs")
         end
+        if plan.name == "native-rust-server" and row.id:match("^worker%-launch%-") then
+            native(files, root, "tools/tests/suites/native-rust-server/fixtures/worker_launch_probe.rs")
+        end
         if plan.name == "native-rust-server" and row.id == "refused-full-display-step-logs-its-cause" then
             native(files, root, "game/server/live/mod.rs")
+        end
+        if plan.name == "verification-contract" and row.id == "resume-refuses-unqualified-original" then
+            local server = "tools/tests/suites/native-rust-server/"
+            local descriptor_path = server .. "cases/entry-absence-and-unsupported-or-mixed-shapes-use-actual-helper.json"
+            native(files, root, server .. "suite.json")
+            native(files, root, descriptor_path)
+            local descriptor = data.read(path.join(root, descriptor_path))
+            native(files, root, descriptor.source)
+            native(files, root, "game/runtime/launch/protocol_deadline_startup.rs")
         end
         if (plan.name == "layout" and row.id == "required-files") or
            (plan.name == "verification-contract" and row.id == "paired-trial-fixture-input-change") then
@@ -193,6 +205,19 @@ local function collect(options, plan, files)
         elseif plan.name == "launch-entry" and (row.id == "private-helper-directory-original" or
             row.id == "private-helper-release-stages") then
             private_sources(files, root)
+        elseif plan.name == "launch-entry" and
+               (row.id == "full-data-normal-ack-drain" or row.id == "full-data-ready-eof-drain") then
+            add(files, path.join(dir, "units", "full-data-native-lifecycle.lua"))
+            native(files, root, "tools/pipeline/domains/daybreak/pipe_drain.lua")
+            private_sources(files, root)
+            for _, leaf in ipairs({"wreckshop.exe", "wreckshop.exe.build.json",
+                    "wreckshop-worker.exe", "wreckshop-private-files.exe"}) do
+                native(files, root, ".data/build/live/server/" .. leaf)
+            end
+            for _, module in ipairs({"core/base/pipe.lua", "core/base/process.lua",
+                    "core/base/bytes.lua", "core/sandbox/modules/import/lib/lua/pcall.lua"}) do
+                add(files, path.join(os.programdir(), module), "<xmake>/" .. module)
+            end
         elseif plan.name == "launch-entry" and row.id == "cargo-prebuild-evidence" then
             native(files, root, "tools/pipeline/domains/build/cargo.lua")
         elseif plan.name == "launch-entry" and row.id == "trial-helper-layouts" then
@@ -300,6 +325,7 @@ local function collect(options, plan, files)
         elseif plan.name == "launch-terminal" and row.id == "control-hold-window" then
             native(files, root, "tools/pipeline/domains/daybreak/control_window.lua")
             native(files, root, "tools/pipeline/domains/build/private_files.lua")
+            native(files, root, "tools/pipeline/domains/daybreak/connection.lua")
         elseif plan.name == "launch-terminal" and row.id == "rejoin-window-hold" then
             native(files, root, "tools/pipeline/domains/daybreak/rejoin_window.lua")
         elseif plan.name == "launch-terminal" and row.id == "early-ticket" then
@@ -310,6 +336,16 @@ local function collect(options, plan, files)
                                      "daybreak/worker_completion.lua", "gameplay/session/identity.lua",
                                      "gameplay/trial/evidence.lua"}) do
                 native(files, root, "tools/pipeline/domains/" .. source)
+            end
+        elseif plan.name == "launch-terminal" and row.id == "full-provider-retirement-failure" then
+            for _, name in ipairs({"launch.lua", "full.lua", "path_guard.lua"}) do
+                native(files, root, "tools/pipeline/domains/daybreak/" .. name)
+            end
+            for _, module in ipairs({"core/sandbox/modules/import/lib/lua/pcall.lua",
+                    "core/sandbox/modules/import/lib/lua/error.lua", "core/sandbox/modules/import/lib/lua/next.lua",
+                    "core/sandbox/modules/debug.lua", "core/base/json.lua", "core/base/bytes.lua",
+                    "core/base/string.lua", "core/base/serialize.lua"}) do
+                add(files, path.join(os.programdir(), module), "<xmake>/" .. module)
             end
         elseif plan.name == "launch-terminal" and row.id == "full-b-publication-readiness" then
             native(files, root, "tools/pipeline/domains/daybreak/observations.lua")
@@ -333,6 +369,11 @@ local function collect(options, plan, files)
             end
             if row.id == "worker-lifetime-failed-cleanup" then
                 native(files, root, "tools/pipeline/domains/daybreak/worker_completion_contract.lua")
+            end
+            if row.id == "worker-lifetime-failed-cleanup" or row.id == "worker-lifetime-release-report" or
+               row.id == "worker-lifetime-role-hold-record" or row.id == "worker-lifetime-release-stages" or
+               row.id == "worker-lifetime-contact-image-wait" then
+                native(files, root, "tools/pipeline/domains/gameplay/trial/evidence.lua")
             end
             local contact = {
                 ["worker-lifetime-contact-anchor-lead"] = {"domains/daybreak/contact_startup.lua",
@@ -371,6 +412,39 @@ local function collect(options, plan, files)
             add(files, path.join(dir, "fixtures", "session-adapter-rejoin.lua"))
             native(files, root, "tools/pipeline/domains/daybreak/session_order.lua")
             native(files, root, "tools/pipeline/domains/gameplay/session/rejoin-plans.json")
+            if row.id == "session-adapter-protocol" then
+                add(files, path.join(dir, "fixtures", "protocol-provider.lua"))
+                native(files, root, "tools/pipeline/domains/daybreak/launch.lua")
+                native(files, root, "tools/pipeline/domains/daybreak/protocol.lua")
+            elseif row.id == "session-adapter-observation-refusal" then
+                native(files, root, "tools/pipeline/domains/daybreak/launch.lua")
+                native(files, root, "tools/pipeline/domains/daybreak/worker_completion.lua")
+                native(files, root, "tools/pipeline/domains/gameplay/session/identity.lua")
+            end
+        elseif plan.name == "launch-terminal" and
+               (row.id == "protocol-plan-attempt" or row.id == "protocol-authored-checkpoints") then
+            if row.id == "protocol-authored-checkpoints" then
+                native(files, root, "tools/pipeline/domains/daybreak/protocol.lua")
+            end
+            native(files, root, "tools/pipeline/domains/daybreak/plan.lua")
+            native(files, root, "tools/pipeline/domains/gameplay/plan/materialize.lua")
+            native(files, root, "tools/pipeline/domains/gameplay/plan/stock.json")
+            native(files, root, "tools/pipeline/core/data.lua")
+        elseif plan.name == "launch-terminal" and row.id == "protocol-deadline-host-controls" then
+            for _, source in ipairs({"domains/daybreak/launch.lua", "domains/daybreak/observations.lua",
+                    "domains/daybreak/path_guard.lua", "domains/daybreak/plan.lua",
+                    "domains/daybreak/session_order.lua", "domains/launch/capture.lua",
+                    "domains/launch/session.lua", "domains/gameplay/plan/stock.json",
+                    "domains/gameplay/plan/materialize.lua", "domains/gameplay/session/identity.lua",
+                    "domains/gameplay/session/sources.lua", "domains/gameplay/trial/evidence.lua",
+                    "core/data.lua"}) do
+                native(files, root, "tools/pipeline/" .. source)
+            end
+            for _, module in ipairs({"core/sandbox/modules/import/lib/lua/next.lua",
+                    "core/sandbox/modules/import/lib/lua/pcall.lua", "core/base/json.lua",
+                    "core/base/bytes.lua", "core/base/string.lua", "core/base/serialize.lua"}) do
+                add(files, path.join(os.programdir(), module), "<xmake>/" .. module)
+            end
         elseif plan.name == "launch-terminal" and row.id == "steady-mode-table" then
             for _, source in ipairs({"domains/daybreak/steady_startup.lua", "domains/launch/collection.lua",
                     "domains/gameplay/session/identity.lua", "domains/gameplay/trial/evidence.lua", "core/data.lua"}) do
@@ -384,6 +458,24 @@ local function collect(options, plan, files)
             for _, source in ipairs({"domains/launch/capture.lua", "domains/launch/status.lua",
                     "domains/gameplay/session/sources.lua", "domains/gameplay/plan/stock.json", "core/data.lua"}) do
                 native(files, root, "tools/pipeline/" .. source)
+            end
+        elseif plan.name == "launch-terminal" and
+               (row.id == "clean-stop-publication-cutoff" or row.id == "full-data-owner-drain") then
+            if row.id == "full-data-owner-drain" then
+                native(files, root, "tools/pipeline/domains/daybreak/full_io.lua")
+                native(files, root, "tools/pipeline/domains/daybreak/pipe_drain.lua")
+                for _, module in ipairs({"core/sandbox/modules/import/lib/lua/next.lua",
+                        "core/sandbox/modules/import/lib/lua/setmetatable.lua",
+                        "core/sandbox/modules/pairs.lua"}) do
+                    add(files, path.join(os.programdir(), module), "<xmake>/" .. module)
+                end
+            else
+                native(files, root, "tools/pipeline/domains/daybreak/launch.lua")
+            end
+            for _, module in ipairs({"core/sandbox/modules/import/lib/lua/error.lua",
+                    "core/sandbox/modules/import/lib/lua/pcall.lua",
+                    "core/base/string.lua", "core/base/serialize.lua"}) do
+                add(files, path.join(os.programdir(), module), "<xmake>/" .. module)
             end
         elseif plan.name == "launch-terminal" and row.id == "startup-stop-preserves-failure" then
             native(files, root, "tools/pipeline/domains/daybreak/launch.lua")
@@ -409,7 +501,8 @@ local function collect(options, plan, files)
             }) do
                 native(files, root, source)
             end
-        elseif plan.name == "gameplay-d29" and row.id == "full-display-input-from-closed-run" then
+        elseif plan.name == "gameplay-d29" and (row.id == "full-display-input-from-closed-run" or
+               row.id == "full-display-input-selected-exercise") then
             for _, source in ipairs({"domains/rendering/full_display_input.lua", "domains/gameplay/session/identity.lua",
                     "domains/gameplay/session/sources.lua", "domains/gameplay/trial/evidence.lua", "core/data.lua"}) do
                 native(files, root, "tools/pipeline/" .. source)
@@ -840,6 +933,19 @@ local function collect(options, plan, files)
     end
 end
 
+-- Resume certification for server cases must cover the shared harness code,
+-- beyond the selected physical leaf. The master measures this cohort once
+-- before dispatch and once when settling the run, not once per selector.
+function native_resume_cohort(options)
+    local build = import("tools.pipeline.domains.build.files", {rootdir=options.root, anonymous=true})
+    local paths = {"Cargo.toml", "Cargo.lock", ".cargo", "game", "engine", "addons", "experiences",
+                   "tools/pipeline/core", "tools/pipeline/domains/backlog", "tools/pipeline/domains/build",
+                   "tools/pipeline/backends/" .. options.host, "tools/pipeline/domains/daybreak/native",
+                   "tools/addons/dotnet/pack/Cargo.toml"}
+    if options.host == "windows" then table.insert(paths,"tools/windows/zig.rs") end
+    return build.fingerprint(build.snapshot(options.root,paths)):upper()
+end
+
 function capture(options, plan)
     local files = {}
     collect(options, plan, files)
@@ -850,10 +956,27 @@ function capture(options, plan)
         local supplied = options.input_file and file == path.normalize(options.input_file)
         local digest = hash.sha256(file)
         if supplied and digest ~= options.input_digest then raise("Changed test inputs before verification") end
-        local label = supplied and "<input-file>" or path.relative(file, options.root):gsub("\\", "/")
+        local label = supplied and "<input-file>" or
+                      type(files[file]) == "string" and files[file] or
+                      path.relative(file, options.root):gsub("\\", "/")
         table.insert(result, {path = label, sha256 = digest:upper()})
     end
+    if options.native_resume_cohort and plan.name == "native-rust-server" and plan.scope == "case" then
+        table.insert(result, {path="<native-server-cohort>",sha256=options.native_resume_cohort})
+    end
     return result
+end
+
+-- A reusable case in an ordinary suite gets the same source closure as its
+-- explicit selector. The master still keeps the full original suite closure.
+function case_plan(plan, row)
+    assert(plan.scope == "suite" or plan.scope == "case", "Expected a registered case plan")
+    return {name=plan.name, scope="case", suite_dir=plan.suite_dir, coordinator=plan.coordinator,
+            cases={row}, selector=plan.name .. "/" .. row.id, manifest_digest=plan.manifest_digest}
+end
+
+function capture_case(options, plan, row)
+    return capture(options, case_plan(plan, row))
 end
 
 function check(options, plan, frozen, phase)

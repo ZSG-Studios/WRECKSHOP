@@ -2,7 +2,7 @@ use super::*;
 use std::{collections::BTreeMap, process::Command};
 
 const SOURCES: &[&str] = &["website/package.json","website/package-lock.json","website/astro.config.mjs",
-    "website/src","documents","tools/pipeline/domains/build/website.lua","tools/pipeline/domains/build/lifecycle_bridge.lua",
+    "website/src","documents/index.md","documents/guides","tools/pipeline/domains/build/website.lua","tools/pipeline/domains/build/lifecycle_bridge.lua",
     "tools/pipeline/domains/build/lifecycle-native/src","tools/pipeline/domains/build/lifecycle-native/Cargo.toml",
     "tools/pipeline/domains/build/lifecycle-native/Cargo.lock",
     "tools/tests/suites/build-website/suite.json"];

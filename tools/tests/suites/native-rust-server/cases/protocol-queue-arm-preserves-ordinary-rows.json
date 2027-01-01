@@ -1,0 +1,7 @@
+{
+  "id": "protocol-queue-arm-preserves-ordinary-rows",
+  "filter": "server::live::observations::protocol_queue_arm_preserves_ordinary_rows",
+  "source": "game/server/live/cases/observations/protocol_queue_arm_preserves_ordinary_rows.rs",
+  "group": "presentation",
+  "windows_only": false
+}

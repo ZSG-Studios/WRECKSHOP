@@ -15,6 +15,16 @@ pub fn run(config: ServerConfig) -> Result<(), String> {
     run_with_app(config, || Ok(ordinary_app()))
 }
 
+// L146 typed native producer; dedicated Protocol startup owns admission.
+#[cfg(all(feature="server",windows,target_arch="x86_64",debug_assertions,not(any(feature="gameplay-trial",feature="test-incompatible-client"))))]
+pub(crate) fn run_with_deadline_capture(config:ServerConfig,selected:live::DeadlineCaptureAdmission)->Result<(),String> {
+    run_with_app(config,move || {
+        let mut app=ordinary_app();
+        app.insert_resource(selected);
+        Ok(app)
+    })
+}
+
 #[cfg(all(
     feature = "server",
     target_os = "windows",
@@ -162,10 +172,13 @@ fn run_with_app_selection(
         Ok((app, controls))
     })();
     let (mut app, controls) = or_cleanup(prepared, &mut credentials)?;
+    // Capture ownership survives App teardown; no owner waits on the writer.
+    let native_stages=app.world_mut().remove_resource::<live::NativeProtocolStageCapture>();
     let associations = app
         .world()
         .resource::<authority::issuer::IssuedAttempts>()
         .clone();
+    let stage_associations=native_stages.as_ref().map(|_|associations.clone());
     let issuer = authority::issuer::LocalIssuer::start(
         &config.session_dir,
         credentials,
@@ -174,6 +187,10 @@ fn run_with_app_selection(
     )?;
     let result = crate::app_result(app.run(), "the live authority");
     let cleanup = issuer.finish();
+    if let Some(owner)=native_stages {
+        let snapshot=stage_associations.and_then(|associations|associations.delivery_snapshot());
+        owner.submit_after_issuer(snapshot,cleanup.is_ok());
+    }
     match (result, cleanup) {
         (Ok(()), Ok(())) => Ok(()),
         (Err(error), Ok(())) => Err(error),

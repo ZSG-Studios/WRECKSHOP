@@ -2,7 +2,7 @@
 local here = os.scriptdir()
 local data = import("data", {rootdir = here, anonymous = true})
 local registry = import("registry", {rootdir = here, anonymous = true})
-local keys = {"offline", "steam", "rebuild", "language", "label", "keep", "fetch", "server-address", "connection-file", "bind", "session-dir", "connection-hooks", "pins-file", "guest-sha256", "compact-role-publication-sha256", "timeout-seconds", "mode", "ordinary-full-fixture-sha256", "contact-denial-fixture-sha256", "incompatible-sha256", "variant", "variant-registry-file", "variant-registry-sha256", "commit", "source-sha256", "scenario-file", "hook-sha256", "protocol-sha256", "log-directory", "interruption-receipt", "peer-expiry-receipt", "full-display-review-input", "full-display-review-input-sha256", "review-input", "review-input-sha256", "trial-mode", "trial-profile-sha256", "trial-mismatch-release", "trial-mismatch-release-sha256", "trial-mismatch-sha256", "role", "test-inputs", "target-os", "target-arch", "inputs", "diagnostic", "linker", "linker-sha256", "sdkroot"}
+local keys = {"offline", "steam", "rebuild", "language", "label", "keep", "fetch", "server-address", "connection-file", "bind", "session-dir", "connection-hooks", "pins-file", "guest-sha256", "compact-role-publication-sha256", "timeout-seconds", "mode", "ordinary-full-fixture-sha256", "contact-denial-fixture-sha256", "incompatible-sha256", "variant", "variant-registry-file", "variant-registry-sha256", "commit", "source-sha256", "scenario-file", "hook-sha256", "protocol-sha256", "log-directory", "interruption-receipt", "peer-expiry-receipt", "full-display-review-input", "full-display-review-input-sha256", "review-input", "review-input-sha256", "trial-mode", "trial-profile-sha256", "trial-mismatch-release", "trial-mismatch-release-sha256", "trial-mismatch-sha256", "role", "test-inputs", "resume-from", "target-os", "target-arch", "inputs", "diagnostic", "linker", "linker-sha256", "sdkroot"}
 local test_routes = {["test-list"]=true, ["test-suite"]=true, ["test-case"]=true, ["test-batch"]=true}
 
 local function primary()
@@ -124,6 +124,16 @@ local function dispatch(root, legacy_linux, fixture, cancelled)
         bridge.run(root, request, file, digest)
         return
     end
+    if flags["resume-from"] then
+        assert(not fixture and not legacy_linux and not flags.diagnostic and
+               (command == "test-batch" or command == "test-suite" or command == "test-case"),
+               "--resume-from requires a primary, non-diagnostic registered test route")
+        local id = flags["resume-from"]
+        local hex = id:gsub("-", "")
+        assert(#hex == 32 and hex:match("^%x+$") and
+               id == table.concat({hex:sub(1,8),hex:sub(9,12),hex:sub(13,16),hex:sub(17,20),hex:sub(21)}, "-"),
+               "--resume-from expects a verification run UUID")
+    end
     if legacy_linux and os.host() ~= "linux" then raise("Use the native Linux compatibility task on Linux") end
     if fixture then assert(command ~= "test-list", "Unexpected isolated listing") end
     if test_routes[command] then
@@ -132,7 +142,7 @@ local function dispatch(root, legacy_linux, fixture, cancelled)
             (subject == "launch-entry/role-verification-cost" or subject == "launch-entry/private-helper-binding-cost")
         for key in pairs(flags) do
             if key ~= "offline" and not (compact_case and key == "compact-role-publication-sha256") and not (execution and
-                (key == "target-os" or key == "target-arch" or key == "test-inputs" or key == "diagnostic"
+                (key == "target-os" or key == "target-arch" or key == "test-inputs" or key == "diagnostic" or key == "resume-from"
                     or key == "linker" or key == "linker-sha256")) then
                 raise("Unexpected --%s for %s", key, command)
             end
@@ -152,6 +162,7 @@ local function dispatch(root, legacy_linux, fixture, cancelled)
     ctx.root, ctx.command = root, command
     ctx.slot_fixture, ctx.cancelled = fixture, cancelled
     ctx.offline, ctx.diagnostic = flags.offline == true or legacy_linux == true, flags.diagnostic == true
+    ctx.resume_from = flags["resume-from"]
     ctx.inputs, ctx.input_file, ctx.input_digest = read_inputs(root, flags["test-inputs"] or flags.inputs)
     if control then control(ctx.inputs) end
     if test_routes[command] then

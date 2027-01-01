@@ -275,9 +275,11 @@ end
 
 function release_session(ctx,release)
     -- The provider publishes its optional report during release.
-    if release() ~= true then return "session roles" end
+    local ok, accepted = pcall(release)
     local report = cleanup_observation(nil,ctx.daybreak_release_result)
-    if report and report.release ~= "complete" then return "session roles" end
+    if report and report.release ~= "complete" then return nil, true end
+    if not ok then raise("Provider session release raised without an incomplete report") end
+    if accepted ~= true then return nil, true end
 end
 
 function teardown(first, children, workers, release)
@@ -290,10 +292,11 @@ function teardown(first, children, workers, release)
     end
     local workers_closed
     first, workers_closed = cleanup(first, workers)
-    local ok, fault = pcall(release)
+    local ok, fault, provider_unconfirmed = pcall(release)
     if not ok then first = append(first,"Process or image finalization did not complete")
-    elseif fault then first = append(first,"Reviewed image lease disposal failed for " .. fault) end
-    return {failure=first, cleaned=observed, released=children_closed and workers_closed and ok and not fault}
+    elseif fault then first = append(first,"Reviewed image lease disposal failed for " .. fault)
+    elseif provider_unconfirmed then first = append(first,"Provider session release remains unconfirmed") end
+    return {failure=first, cleaned=observed, released=children_closed and workers_closed and ok and not fault and not provider_unconfirmed}
 end
 
 function publish(first, manifest, write_manifest, write_receipt)

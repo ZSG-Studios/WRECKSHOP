@@ -86,17 +86,6 @@ function run_slot(ctx)
     return result
 end
 
-local function suite(ctx,selector)
-    local registry = load_module(ctx,"core.registry")
-    local runner = load_module(ctx,"core.runner")
-    local plans = registry.select_cases(registry.discover(ctx.root,true),{selector})
-    local options = table.copy(ctx)
-    options.inputs = {[plans[1].name]=table.copy(ctx.inputs)}
-    options.inputs[plans[1].name].label,options.inputs[plans[1].name].keep = nil,nil
-    options.work_dir,options.route = runner.workspace(ctx.root),ctx.command
-    return runner.execute(options,plans)
-end
-
 function run(ctx)
     assert(not ctx.slot and not ctx.data_root and not os.getenv("WRECKSHOP_VALIDATION_SLOT"), "use the isolated slot driver")
     flags(ctx)
@@ -110,9 +99,6 @@ function run(ctx)
     local platform = load_module(ctx,"core.platform").resolve(ctx.root,ctx.host,ctx.target,ctx.host_arch,ctx.target_arch)
     assert(platform.can_execute, "requested build target has no native compiler on this host")
     ctx.host,ctx.host_arch,ctx.target,ctx.target_arch = platform.host,platform.host_arch,platform.target,platform.target_arch
-    local aliases = {target="build-target",abi="native-abi",world="native-world",startup="launch-startup",
-        ["check-rust-worker"]="build-linux-cpu/check-rust-worker",["startup-blank"]="build-linux-cpu/startup-blank"}
-    if aliases[command] then return suite(ctx,aliases[command]) end
     if command == "setup" or command == "doctor" then
         local installation = domain("installation")
         installation.preflight(ctx)
@@ -127,7 +113,7 @@ function run(ctx)
     if command == "website" or command == "notices" then return domain(command).run(ctx) end
     if command == "stale" then
         assert(not ctx.subject,"stale takes no subject")
-        local state = domain("history").run(ctx)
+        local state = domain("history").stale(ctx)
         local subjects = {}
         for subject in pairs(state) do table.insert(subjects,subject) end
         table.sort(subjects)

@@ -165,6 +165,29 @@ native harness copy. A live session requires an independently reviewed
 image digest and Daybreak's provider before each role start. Preserve the
 server feature set and reuse only compatible intermediate outputs.
 
+### Bevy build reuse
+
+Use the existing compatible Cargo target and build directory for the
+selected role. Check the toolchain, target triple, profile, features,
+compiler flags and dependency inputs. Let Cargo rebuild affected units.
+Preserve reusable Bevy artifacts when game code, a helper or a receipt
+changes. A new run ID needs fresh evidence and can reuse a warm compiler
+cache. Never clean the target or change its location merely to retry.
+
+Before using an empty target, record the reason in the existing handoff.
+Valid reasons include a missing or incompatible cache, a required clean
+qualification, or a test whose runner requires isolation. Keep separate
+role publications and exclusive writers. Group compatible cases under
+one approved build where the runner supports it. Never override a required
+fresh target, skip a required test or substitute another profile's binary.
+
+Use Cargo's artifact records or compile logs to check actual reuse when
+available. Report Bevy compilation separately from game compilation,
+linking and packaging. If an unchanged build recompiles Bevy, investigate
+the target and build directories, changed inputs and cache cleanup before
+repeating it. Apply [Cargo freshness](#cargo-freshness) to the executable
+and its inputs independently of cache reuse.
+
 ### Cargo freshness
 
 Cargo decides which units to rebuild. Before crediting a cached native

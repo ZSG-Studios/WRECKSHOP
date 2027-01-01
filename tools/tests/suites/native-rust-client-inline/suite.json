@@ -79,6 +79,8 @@
     {"id":"actual-child-birth-owner-and-capture-are-required","file":"cases/actual-child-birth-owner-and-capture-are-required.json","native_source":"game/runtime/launch/steady_initial_start.rs"},
     {"id":"steady-initial-dispatch-keeps-selected-role-and-measured-work","file":"cases/steady-initial-dispatch-keeps-selected-role-and-measured-work.json","native_source":"game/runtime/launch/mod.rs"},
     {"id":"steady-initial-dispatch-propagates-projection-refusal","file":"cases/steady-initial-dispatch-propagates-projection-refusal.json","native_source":"game/runtime/launch/mod.rs"},
-    {"id":"steady-initial-projection-refuses-nonphysical-or-wrong-refresh","file":"cases/steady-initial-projection-refuses-nonphysical-or-wrong-refresh.json","native_source":"game/runtime/launch/mod.rs"}
+    {"id":"steady-initial-projection-refuses-nonphysical-or-wrong-refresh","file":"cases/steady-initial-projection-refuses-nonphysical-or-wrong-refresh.json","native_source":"game/runtime/launch/mod.rs"},
+    {"id":"paired-selection-binds-mode-role-and-layout","file":"cases/paired-selection-binds-mode-role-and-layout.json","native_source":"game/client/paired_ready.rs"},
+    {"id":"paired-initial-layout-preserves-window-controls","file":"cases/paired-initial-layout-preserves-window-controls.json","native_source":"game/client/rendering/mod.rs"}
   ]
 }

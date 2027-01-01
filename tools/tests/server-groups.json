@@ -60,8 +60,8 @@
           "prefix": "server::sessions::profiles::tests::"
         }
       ],
-      "count": 31,
-      "sha256": "B90B01BD7653FA23D64E3940BBCE694D996BB968E75CF6B94B135110FFF8B7BF"
+      "count": 40,
+      "sha256": "09C5F48F0CE66EDD5BAE90CA2E053BC961423EF0FC7E89407E3630C3970058FF"
     },
     {
       "name": "protocol-diagnostics",
@@ -163,10 +163,22 @@
         {
           "key": "ServerLiveWorkerReadyUnitTests",
           "prefix": "server::live::"
+        },
+        {
+          "key": "WindowsProtocolDeadlineStartupUnitTests",
+          "prefix": "runtime::launch::protocol_deadline_startup::eligible::typed_controls::"
+        },
+        {
+          "key": "ServerDeadlineSelectionUnitTests",
+          "prefix": "runtime::supervisor::deadline_selection_controls::"
+        },
+        {
+          "key": "ServerWorkerDeadlineTimingUnitTests",
+          "prefix": "server::live::worker::timing_controls::"
         }
       ],
-      "count": 26,
-      "sha256": "2481B5B05120236F91726B385158B821A1BCE96AF87CA35F1A8313CFA4287A21"
+      "count": 44,
+      "sha256": "BF7999A0CE94E9A1BEB8BECB8BC1BDE9D1C76DBE5E0FC1B14B55320200F69222"
     },
     {
       "name": "peer-timing",
@@ -204,6 +216,21 @@
       ],
       "count": 48,
       "sha256": "F4B5119F7FE4516EC6EAFCCB64AB94633E9D01CBEEB20486A969780C34D1B410"
+    },
+    {
+      "name": "deadline-fixtures",
+      "parts": [
+        {
+          "key": "WindowsServerDeadlineInstallerUnitTests",
+          "prefix": "server::live::deadline_installer_tests::"
+        },
+        {
+          "key": "WindowsServerWorkerLaunchFixtureUnitTests",
+          "prefix": "runtime::supervisor::tests::"
+        }
+      ],
+      "count": 12,
+      "sha256": "1F8F23DE2FE4D4ABC7AD14540BEE97DADE69FD49EA0B3AE6817412246860E943"
     }
   ]
 }

@@ -1,0 +1,7 @@
+{
+  "id": "actual-decoder-exercises-inclusive-window-and-point-boundaries",
+  "filter": "runtime::launch::protocol_deadline_startup::eligible::typed_controls::actual_decoder_exercises_inclusive_window_and_point_boundaries",
+  "source": "game/runtime/launch/cases/protocol_deadline_startup/actual_decoder_exercises_inclusive_window_and_point_boundaries.rs",
+  "group": "adapter-timing",
+  "windows_only": true
+}

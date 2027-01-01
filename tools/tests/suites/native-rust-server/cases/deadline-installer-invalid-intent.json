@@ -1,0 +1,7 @@
+{
+  "id": "deadline-installer-invalid-intent",
+  "filter": "server::live::deadline_installer_tests::deadline_installer_invalid_intent",
+  "source": "game/server/live/cases/deadline_installer_invalid_intent.rs",
+  "group": "deadline-fixtures",
+  "windows_only": true
+}

@@ -2,6 +2,8 @@
 
 [Milestones](README.md#delivery-order) · [Acceptance criteria](acceptance.md) · [Decisions](decisions.md) · [Team procedure](../team.md)
 
+Starting with only the published repository? See [Recover on another PC](#recover-on-another-pc).
+
 Use this order to decide when a result can count. Independent source work
 can start when authorized inputs exist. Every test requires the current
 [batch release](../team.md#repair-batch-rule). **Stage** is the functional decision point for
@@ -98,6 +100,119 @@ issue overview. Keep the finding, repair, review, verification and history
 in that folder. Operational handoffs carry the issue and evidence pointers,
 the active reservation and the release identity.
 
+## Recover on another PC
+
+The published revision must explain what to build, which roles own the work,
+what passed and where to resume. No private chat, old machine path or
+previous session is a prerequisite for reading or updating the public project.
+
+### What to keep in Git
+
+- **Product.** Keep source, editable inputs, manifests, dependency pins,
+  setup instructions and exact check selectors together. Update the
+  [delivery order](README.md#delivery-order), [decisions](decisions.md) and
+  [acceptance criteria](acceptance.md) when a confirmed change affects them.
+  Keep proposed changes visibly separate.
+- **People and roles.** Keep the [Codex role directory](../team-codex.md#role-directory)
+  and [Watchdog responsibilities](../team.md#watchdog-intake-and-transfers)
+  current. Preserve role names, team, responsibilities and who reviews or
+  accepts work. Use role names in public records. Session IDs belong only
+  in the local roster.
+- **Work.** Each owner follows [same-turn issue updates](../team.md#same-turn-issue-updates).
+  The overview and its supporting files must give a replacement owner the
+  cause, change, reviewed inputs, results, exact next step and outstanding
+  dependencies. For work without a finding, keep durable decisions and
+  milestone results in their existing plan sections. Do not create a second
+  issue list or a transcript per role.
+- **Checkpoint.** At the [authorized Git handoff](../team.md#git-handoff),
+  include these changes with their source and the verified index and archives.
+  Compare the published commit with the intended local commit. Name any
+  remaining local changes and missing evidence. An in-progress backup
+  preserves the recorded state without advancing acceptance.
+
+### Resume from the published revision
+
+1. Open the WRECKSHOP checkout on `main`. Verify the repository, remote,
+   revision and local edits using the [project guide](../../AGENTS.md#workspace).
+   Read the [project skill](../../.agents/skills/wreckshop-workflow/SKILL.md)
+   and the [setup instructions](../../README.md). Preserve existing work.
+   An in-place recovery needs no extra checkout or full rebuild.
+2. Read the last accepted milestone, decisions and remaining checks. Start
+   at the first unproved requirement within the authorized stage. If evidence
+   existed only on the lost computer, retain the historical result, mark
+   the missing proof and repeat only the necessary checks under a new release.
+3. Use the [issue register](../issues.md) to locate each open folder. Compare
+   its state and next step with the actual files. Rebuild the index from the
+   folders when it differs. The [public issue commands](../../tools/workflow/main/README.md#issue-records)
+   work independently of the optional two-app transfer setup. Never invent
+   a second operator or import an old assignment to satisfy a local check.
+4. Match surviving chats by project, role and current identity. Exclude
+   historical copies from dispatch even when visible in the sidebar. Apply
+   [chat archive labels](../team.md#chat-archive-labels) when restoring a
+   chat. Recover issue state from its folder even if the label is stale.
+   When the user authorizes team restoration, recreate only missing roles,
+   including Watchdog outside the worker pool. Keep paused roles paused.
+   For each role, recover its assigned issues, review duties and first
+   outstanding action from the versioned records. A new chat can resume the
+   role without reproducing its private conversation.
+5. Begin with an inactive [local queue](../team.md#local-records) if none
+   exists. Record verified live identities locally. Reconcile owners,
+   existing jobs, user limits and current inputs before assigning work.
+   Old approvals, locks, timers and test releases do not restart jobs.
+   A single authorized contributor can work from the same records.
+
+Recovery is complete when every open item has an owner and next action,
+the team can locate the relevant source and evidence, and the project
+can distinguish verified work from work needing a fresh check. Missing
+private state must never turn an unknown result into a pass.
+
+### Base team and specialist chats
+
+Use **16 base chats and at most 16 temporary specialists** across the
+project. Name base chats `WRECKSHOP · <role>`. Offload independent work
+to specialists by default under the [specialist lifecycle](../team.md#specialist-lifecycle).
+Keep only the roles below as permanent chats. A base chat can be idle.
+
+Follow [D-34](decisions.md) and the [chat archive labels](../team.md#chat-archive-labels)
+when archiving, reopening an issue or returning a chat to service.
+Keep the issue ID and task visible after the prefix. Default to `KEEP`.
+Use `DEL` only to flag a chat for separate deletion review.
+Keep permanent, rotating and historical chats separate using the
+[Codex sidebar dividers](../team-codex.md#sidebar-dividers).
+
+| Base role | Standing responsibility |
+| --- | --- |
+| MAIN | Scope, priorities, reservations, release and stage acceptance |
+| Voice | User decisions, plan and rule edits, progress answers |
+| Warden | Workflow quality, independent closure checks, index and authorized Git sync |
+| Watchdog | Changed assignments, missed pickups, authorized transfers and stale pointers |
+| Daybreak Lead | Decisions for the protected scope and its holds |
+| Daybreak Startup | Startup, selection and connection checks |
+| Daybreak Recovery | Worker lifecycle, interruption and cleanup |
+| Daybreak Evidence | Session timing, observations and retained results |
+| Engine | Shared runtime, world, physics and upstream integration |
+| Gameplay | Server, networking, simulation, experiences and game rules |
+| Client & Studio | Client, rendering, editor, Foundry and art integration |
+| Creator SDK | Contracts, language bindings, runtimes and guest examples |
+| Build & Tooling | Setup, dependencies, packaging, scheduling and build reproducibility |
+| QA Infrastructure | Test design, discovery, runners, engine suites and regressions |
+| QA Evidence | Independent result checks, performance measurements and coverage |
+| QA Release | Release verification, live sessions and final checks |
+
+Keep independent Startup, Recovery and Evidence work moving while Daybreak
+Lead decides only the affected scope. QA Infrastructure can fix a runner
+while QA Evidence checks previous results and QA Release prepares the next
+eligible run. Keep verification independent of the author. Watchdog can
+reconcile changed pointers while Warden reviews closures. Keep these
+two roles separate.
+
+When migrating the [Codex directory](../team-codex.md#role-directory),
+match existing roles to these responsibilities before creating chats.
+Retain live assignments, verify replacement pickup and retire redundant
+chats as their work clears. Update the title lookup and role checks
+together. Verify that each base role resolves once and no retired title
+can receive new work. Restore this structure on a replacement computer.
+
 ## Short wakes
 
 Send one keyword and, when needed, the shortest key that identifies the
@@ -113,8 +228,35 @@ A wake grants no new authority. Preserve active and transferred work,
 existing holds and the original assignment. Avoid duplicate dispatch,
 copied issue text and status pings. Verify pickup against the assignment
 and inputs through [Watchdog intake and transfers](../team.md#watchdog-intake-and-transfers).
+For an issue, point to its reserved phase in the [owning folder](../team.md#same-turn-issue-updates).
+The worker records the outcome there before returning.
 Follow [Warden's workflow audit](../team.md#workflow-audit) for issue and
 closure records and the [invocation check](../team.md#invocation-check) for runs.
+
+### Voice to MAIN
+
+Send only a change that requires MAIN to act. Answer questions from current
+records. Do not relay transcripts, discussion, repeated requests, progress
+summaries or instructions MAIN already has. Voice edits confirmed rules
+directly. A rule edit alone needs no message.
+
+1. Combine related decisions into one short entry in the existing ignored
+   `.data/team/Execution/Voice.md`. Give it a unique heading such as
+   `V20270101-01`. Record only the changed outcome, scope, authority,
+   exceptions, stop condition and relevant source pointers. Omit unchanged
+   fields. Reference the preceding key for a correction. Keep issue facts
+   in the issue folder and permanent decisions in the plan.
+2. When cross-chat delivery is authorized, send one line, for example
+   `Read Voice#V20270101-01`. Use the full path and heading only when
+   needed to resolve the key. An urgent stop or narrower limit takes
+   effect immediately. Send the restriction in plain words first without
+   delaying it for a file update.
+3. MAIN reads just the keyed entry and changed references, applies current
+   holds and records the key in the existing queue or handoff. Voice
+   verifies pickup there or from the resulting action. Never resend a
+   consumed key, repeat a denied send or request a routine acknowledgement.
+   If a key is missing or ambiguous, preserve existing limits and resolve
+   the reference before acting. A key cannot restart paused work.
 
 ## First run and parallel work
 
@@ -420,15 +562,15 @@ each offline command, replacing `<released-digest>` with the full digest.
 
 ```text
 xmake ws -P tools/workflow/main --offline --cli-sha256=<released-digest> codex archive-issues
-xmake ws -P tools/workflow/main --offline --cli-sha256=<released-digest> codex check-issue-archives
 xmake ws -P tools/workflow/main --offline --cli-sha256=<released-digest> codex generate-issue-index
 xmake ws -P tools/workflow/main --offline --cli-sha256=<released-digest> codex check-issues
+xmake ws -P tools/workflow/main --offline --cli-sha256=<released-digest> codex check-issue-archives
 ```
 
-Run in that order. Verify the archives before deriving the index. Capture
-generator stdout byte-for-byte in a fresh temporary file with stderr
+Run in that order. After archive creation succeeds, capture generator
+stdout byte-for-byte in a fresh temporary file with stderr
 separate. After a zero exit and review, Warden replaces the derived index
 with those exact bytes under the writer release. Preserve the prior index
 and diagnostics if generation fails. Run `check-issues` against the saved
-index and publish only after all four commands succeed and the Git handoff
-authorizes publication.
+index, then run `check-issue-archives`. Publish only after all four commands
+succeed and the Git handoff authorizes publication.

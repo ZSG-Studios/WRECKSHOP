@@ -1,0 +1,5 @@
+{
+  "id": "resume-batch-rechecks-changed-passed-input",
+  "check": "resume",
+  "mode": "passed-input-drift"
+}

@@ -1,0 +1,5 @@
+{
+  "id": "resume-keeps-independent-batch",
+  "check": "resume",
+  "mode": "independent-batch"
+}

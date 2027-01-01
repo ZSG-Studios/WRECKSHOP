@@ -62,7 +62,7 @@ end
 
 -- s is live-normalize's validated state. completions is the second result of
 -- session.workers.join. review names the independently pinned review file.
-function build(s, src, identity, completions, review)
+local function build(s, src, identity, completions, review)
     for _, key in ipairs({"Launcher", "Receipt", "Plan"}) do
         need(s.paths[key], key .. " path")
         need(s.pins[key], key .. " digest")
@@ -112,7 +112,7 @@ function build(s, src, identity, completions, review)
 end
 
 -- Writes a new file and returns the path and digest a reviewer has to confirm.
-function write(s, src, identity, completions, review, destination)
+local function write(s, src, identity, completions, review, destination)
     s.data.write(destination, build(s, src, identity, completions, review))
     return {path = destination, sha256 = hash.sha256(destination):upper()}
 end

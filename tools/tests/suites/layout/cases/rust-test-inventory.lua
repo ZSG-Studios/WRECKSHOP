@@ -16,10 +16,27 @@ local parts = {
     ["restoration-job"] = {"WindowsServerRestorationJobUnitTests"},
     ["restoration-stop"] = {"WindowsServerRestorationStopUnitTests"},
     ["restoration-adapter"] = {"WindowsServerRestorationAdapterUnitTests"},
-    ["adapter-timing"] = {"WindowsServerAdapterTimingUnitTests", "ServerSupervisorUnitTests", "ServerLiveWorkerReadyUnitTests"},
+    ["adapter-timing"] = {"WindowsServerAdapterTimingUnitTests", "ServerSupervisorUnitTests",
+                          "ServerLiveWorkerReadyUnitTests", "WindowsProtocolDeadlineStartupUnitTests",
+                          "ServerDeadlineSelectionUnitTests", "ServerWorkerDeadlineTimingUnitTests"},
     ["peer-timing"] = {"WindowsServerPeerTimingUnitTests"},
     ["native-timing"] = {"WindowsServerNativeTimingUnitTests"},
-    ["applied-input"] = {"ServerAuthorityUnitTests", "ServerPeerBoundUnitTests"}
+    ["applied-input"] = {"ServerAuthorityUnitTests", "ServerPeerBoundUnitTests"},
+    ["deadline-fixtures"] = {"WindowsServerDeadlineInstallerUnitTests", "WindowsServerWorkerLaunchFixtureUnitTests"}
+}
+
+local runtime_server_inventories = {
+    ServerSupervisorUnitTests = true,
+    WindowsProtocolDeadlineStartupUnitTests = true,
+    ServerDeadlineSelectionUnitTests = true,
+    WindowsServerWorkerLaunchFixtureUnitTests = true,
+}
+
+local worker_launch_gate = '#[cfg(all(feature = "server", not(feature = "client"), windows, target_arch = "x86_64", debug_assertions, not(any(feature = "gameplay-trial", feature = "test-incompatible-client"))))]'
+local worker_launch_files = {
+    ["cases/supervisor/worker_launch_drops_selected_host_operand_on_initial_and_replacement.rs"] = true,
+    ["cases/supervisor/worker_launch_preserves_ordinary_environment_on_initial_and_replacement.rs"] = true,
+    ["cases/supervisor/worker_launch_selection_respects_platform_key_casing.rs"] = true,
 }
 
 local contact_startup = "game/runtime/launch/contact_denial_startup.rs"
@@ -71,7 +88,9 @@ local function case_source(ctx, file, source, role)
             elseif file == "game/runtime/supervisor.rs" and relative:match("^cases/supervisor/") then
                 local windows_only = relative == "cases/supervisor/lifetime_short_write_never_finishes_the_record.rs"
                     or relative == "cases/supervisor/a_confined_worker_is_bounded_and_ends_with_its_job.rs"
-                if windows_only then
+                if worker_launch_files[relative] then
+                    assert(previous == indent .. worker_launch_gate, "Missing Windows worker launch fixture gate")
+                elseif windows_only then
                     assert(previous == indent .. "#[cfg(windows)]", "Missing Windows supervisor lifetime gate")
                 else
                     assert(not previous:match("^%s*#%[cfg"), "Unexpected supervisor case platform gate")
@@ -217,17 +236,25 @@ function check(ctx, row, work_dir)
                 expected = ctx.registry.copy(expected)
                 table.insert(expected, typed)
             end
+            if spec.additional_inventory then
+                expected = ctx.registry.copy(expected)
+                table.join2(expected, ctx.inventory[spec.additional_inventory])
+            end
             ctx.layout.same(expected, cases, spec.file .. (role and " (" .. role .. ")" or ""))
         end
         prefixes[spec.inventory] = spec.module .. "::"
-        if spec.module:match("^server::") or spec.inventory == "ServerSupervisorUnitTests" then
+        if spec.additional_inventory then
+            prefixes[spec.additional_inventory] = spec.module .. "::"
+            table.insert(wanted, spec.additional_inventory .. "=" .. spec.module)
+        end
+        if spec.module:match("^server::") or runtime_server_inventories[spec.inventory] then
             table.insert(wanted, spec.inventory .. "=" .. spec.module)
         end
     end
     local registry = ctx.data.read(path.join(ctx.root, "tools/tests/server-groups.json"))
     local selectors = import("core.server_selection", {rootdir = path.join(ctx.root, "tools/pipeline"), anonymous = true})
     local groups = selectors.inventory(ctx.root) -- enforces order, uniqueness, counts and SHA-256 pins
-    if registry.schema ~= 1 or #registry.groups ~= 12 then raise("Expected 12 server selectors") end
+    if registry.schema ~= 1 or #registry.groups ~= 13 then raise("Expected 13 server selectors") end
     for _, group in ipairs(registry.groups) do
         local expected, body = parts[group.name], groups[group.name]
         if not expected or not body or #group.parts ~= #expected then raise("Invalid selector %s", group.name) end
@@ -237,7 +264,7 @@ function check(ctx, row, work_dir)
                 raise("Unexpected inventory for %s part %d", group.name, i)
             end
             local module = assert(part.prefix:match("^([%w_:]+)::$"), "Invalid server selector prefix")
-            if module:match("^server::") or part.key == "ServerSupervisorUnitTests" then
+            if module:match("^server::") or runtime_server_inventories[part.key] then
                 table.insert(selected, part.key .. "=" .. module)
             end
             for _, name in ipairs(ctx.inventory[part.key]) do

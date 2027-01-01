@@ -1,3 +1,8 @@
+-- This coordinator performs each case through runner.run_cases.
+function resume_cases()
+    return true
+end
+
 -- The master selects cases. Fixtures use real registry, coordinator and batch APIs.
 function run(ctx)
     local pipeline = path.join(ctx.root, "tools", "pipeline")
@@ -28,6 +33,7 @@ function run(ctx)
     import("domains.verification.contract_dispatch", {rootdir = pipeline, alias = "dispatch"})
     import("domains.verification.contract_batch", {rootdir = pipeline, alias = "batch"})
     import("domains.verification.contract_rust", {rootdir = pipeline, alias = "rust"})
+    import("domains.verification.contract_resume", {rootdir = pipeline, alias = "resume"})
     local modules = {runner = runner, registry = registry, data = data, fixtures = fixtures}
     local checks = {
         nested = registration.nested, manifest = registration.manifest,
@@ -36,14 +42,15 @@ function run(ctx)
         dispatch = dispatch.check, coordinator = dispatch.coordinator,
         batch = batch.check, inputs = batch.inputs, offline = batch.offline, rust = rust.check,
         paired_trial_inputs = batch.paired_trial_inputs, native_result = batch.native_result,
-        lost_manifest = fixtures.lost_manifest
+        resume = resume.check, lost_manifest = fixtures.lost_manifest
     }
     return runner.run_cases(ctx, function(row, source, directory)
         local spec = data.read(source)
         if type(spec) ~= "table" or spec.id ~= row.id or not checks[spec.check] then
             raise("Unknown or mismatched verification contract: " .. row.id)
         end
-        checks[spec.check](fixtures.context(ctx, directory, modules), spec)
+        local fixture = fixtures.context(ctx, directory, modules)
+        checks[spec.check](fixture, spec)
         return true
     end)
 end

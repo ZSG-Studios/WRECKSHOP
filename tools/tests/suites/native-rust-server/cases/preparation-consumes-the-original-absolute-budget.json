@@ -1,0 +1,7 @@
+{
+  "id": "preparation-consumes-the-original-absolute-budget",
+  "filter": "server::live::worker::timing_controls::preparation_consumes_the_original_absolute_budget",
+  "source": "game/server/live/cases/worker/preparation_consumes_the_original_absolute_budget.rs",
+  "group": "adapter-timing",
+  "windows_only": false
+}

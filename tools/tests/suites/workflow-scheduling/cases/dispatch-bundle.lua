@@ -1,3 +1,43 @@
+local function release_writer(t, fixture, slice)
+    local release = fixture.event(slice, "RELEASED")
+    release.DeliveryId = fixture.delivery.Ledger[slice.Attempt].Events[1].DeliveryId
+    release.ProofPin, release.Released = t.scope, true
+    return fixture.record(release)
+end
+
+local function shortest_key_after(offered, prior)
+    local key = offered.Lookup
+    return type(key) == "string" and #key > 0 and offered.Envelope:sub(1, #key) == key
+        and prior.Envelope:sub(1, #key) ~= key
+        and prior.Envelope:sub(1, #key - 1) == key:sub(1, -2)
+end
+
+local function later_after_release(t)
+    local fixture = t.fixture("dispatch_fixtures")
+    fixture.review.Work = {fixture.a}
+    local original = fixture.persist().Ready[1]
+    local primary = original.Slices[1]
+    if original.Lookup ~= nil or original.Message ~= "Read" or #original.Slices ~= 1
+        or not fixture.record(fixture.sent(primary)) or not release_writer(t, fixture, primary) then return false end
+    local retired, retired_reason = fixture.lookup(original.Thread)
+    if retired or retired_reason ~= "lookup-missing" then return false end
+
+    fixture.a.InputPin, fixture.a.Dispatch.InputPin = t.waiterPin, t.waiterPin
+    local handoff = fixture.persist()
+    local later = handoff.Ready[1]
+    if #handoff.Ready ~= 1 or later.Thread ~= original.Thread or #later.Slices ~= 1
+        or later.Slices[1].Attempt == primary.Attempt or later.Slices[1].Work.InputPin ~= t.waiterPin
+        or handoff.Status[primary.Attempt] ~= "RELEASED" or not shortest_key_after(later, original)
+        or later.Message ~= "Read " .. later.Lookup then return false end
+    local stale, stale_reason = fixture.lookup(original.Thread)
+    local historical, historical_reason = fixture.lookup(original.Thread, original.Envelope)
+    local current = fixture.lookup(later.Thread, later.Lookup)
+    return not stale and stale_reason == "lookup-ambiguous"
+        and not historical and historical_reason == "lookup-missing"
+        and current and current.Envelope == later.Envelope and #current.Slices == 1
+        and current.Slices[1].Attempt == later.Slices[1].Attempt
+end
+
 function run(t)
     local layouts = {
         {PrimaryWrites = false, HelperWrites = false, Message = "Check"},
@@ -45,6 +85,9 @@ function run(t)
     if #original.Slices ~= 1 or original.Slices[1].Work.Id ~= "A"
         or original.Lookup ~= nil or original.Message ~= "Read" then return false end
     local primary = original.Slices[1]
+    local first_lookup = shared.lookup(original.Thread)
+    if not first_lookup or first_lookup.Envelope ~= original.Envelope or #first_lookup.Slices ~= 1
+        or first_lookup.Slices[1].Attempt ~= primary.Attempt then return false end
     if not shared.record(shared.sent(primary)) then return false end
     shared.review.HelperOnlyParents = {"one"}
     shared.review.HelperSlots, shared.review.FreeHelpers = {one = 1}, 1
@@ -53,10 +96,8 @@ function run(t)
     if #follow_up.Ready ~= 1 or offered.Thread ~= original.Thread or #offered.Slices ~= 1
         or follow_up.Status[primary.Attempt] ~= "WORKING" then return false end
     local key = offered.Lookup
-    if type(key) ~= "string" or #key == 0 or offered.Envelope:sub(1, #key) ~= key
-        or original.Envelope:sub(1, #key) == key
-        or original.Envelope:sub(1, #key - 1) ~= key:sub(1, -2)
-        or offered.Message ~= "Read " .. key or offered.Slices[1].Work.Id ~= "C"
+    if not shortest_key_after(offered, original) or offered.Message ~= "Read " .. key
+        or offered.Slices[1].Work.Id ~= "C"
         or offered.Slices[1].Work.Helper ~= true or offered.Slices[1].IntegrationOwner ~= "one" then
         return false
     end
@@ -101,14 +142,15 @@ function run(t)
     local malformed, record_reason = shared.lookup(original.Thread, conflicting.Envelope, conflict)
     if malformed or record_reason ~= "lookup-record" then return false end
 
-    local release = shared.event(primary, "RELEASED")
-    release.DeliveryId = shared.delivery.Ledger[primary.Attempt].Events[1].DeliveryId
-    release.ProofPin, release.Released = t.scope, true
-    if not shared.record(release) then return false end
+    if not release_writer(t, shared, primary) then return false end
+    local released_pin = t.api.fingerprint(shared.delivery.Ledger)
     local stale, stale_reason = shared.lookup(original.Thread, original.Envelope)
-    local remaining = shared.lookup(original.Thread)
-    if stale or stale_reason ~= "lookup-missing" or not remaining
-        or remaining.Envelope ~= offered.Envelope then return false end
+    local bare, bare_reason = shared.lookup(original.Thread)
+    local remaining = shared.lookup(offered.Thread, key)
+    if stale or stale_reason ~= "lookup-missing" or bare or bare_reason ~= "lookup-ambiguous"
+        or not remaining or t.api.fingerprint(remaining) ~= t.api.fingerprint(found)
+        or t.api.fingerprint(shared.delivery.Ledger) ~= released_pin then return false end
+    if not later_after_release(t) then return false end
 
     local split_file = t.fixture("dispatch_fixtures")
     split_file.split()

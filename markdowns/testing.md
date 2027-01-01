@@ -118,10 +118,19 @@ The script cannot see external holds or peer outcomes. Separate invocations
 when fresh admission is necessary. Never combine work to bypass a start
 check. Apply the [verification order](team.md#verification-order) and release
 independent groups separately when a failed selection would stop the rest.
-On failure withdraw only dependent unstarted checks. Preserve running jobs,
-independent releases, original results and teardown evidence. Reconcile expected, selected,
-executed and passing cases in one review. Unstarted, skipped and inconclusive
-requirements stay open. A diagnostic, listing or compiled target earns no pass.
+Follow [resume after a failure](team.md#resume-after-a-failure). Preserve the
+original ordered selection, results and teardown evidence. Pause only
+dependent unstarted checks. Keep running jobs and independent releases.
+After repair and independent review, use the released resume route where
+supported. Give the resumed run a fresh identity linked to the original.
+Retry the first failed or invalidated case before its pending dependents.
+Retain verified passes whose inputs and predecessors still match. Until
+resume is available for the selected check, release its existing exact
+case or batch command on the same dependency basis.
+
+Reconcile required, executed, reused, failing and pending cases against
+the original selection. Unstarted, skipped and inconclusive requirements
+stay open. A diagnostic, listing or compiled target earns no pass.
 Find the issue through the [derived issue register](issues.md). Follow
 [repair checkoff](team.md#repair-checkoff). Record the scoped verdict and
 evidence pointers in the issue folder's verification page, and update the
@@ -150,14 +159,14 @@ A family name grants no capacity or authority.
 
 | Source family | Regular routing | Source coverage |
 | --- | --- | --- |
-| Verification | Test Infrastructure with Testing & Validation for expectations | [Workspace routing](../xmake.lua), [master and registry](../tools/pipeline/core/), `layout`, `discovery` and `verification-contract`. Include command forwarding, role features, SDK links, receipts and Cargo result reconciliation. |
-| Scheduling | Warden with Workflow Coordination for intake and Tooling & Builds for platform identity | [Planner](../tools/pipeline/domains/scheduling/), [platform identity](../tools/pipeline/core/platform.lua) and `workflow-scheduling`. Synthetic intake, readiness, recovery, reservations, helper capacity, release and handoff checks grant no authority. |
-| Build | Tooling & Builds with Toolchains, Dependencies and Packaging for their inputs | [Build](../tools/pipeline/domains/build/) covers `build-*` for cache, consumers, consumers-built, dotnet-pack, linux-cpu, notices, run-history, target, validation-lifecycle and website. Include setup, compiler and linker pins, package checks, role artifacts, upstream comparison, stale receipts and isolated slot recovery. |
-| Launch | Startup & Selection with Release QA for lifecycle evidence | [Launch](../tools/pipeline/domains/launch/) covers `launch-*` for entry, fixtures, graph, pins, preflight, startup, terminal, trial-closure, trial-routing and trial-rust. Check supervised processes, scenario preparation, wrapper exit and final publication independently. |
-| Gameplay | Networking with Server and Client for their observations | [Gameplay](../tools/pipeline/domains/gameplay/) covers `gameplay-*` for compare, contact denial, encounter, lifecycle, presenter, D-29, Full plan, impairment, movement, observations, rejoin, replacement, simulator, trace, variants and trial baselines, joint, occurrences, pair, retained, sources and terminal. Preserve vector order, negative controls, checkpoint identities and live state. |
-| Rendering | Rendering & UI with Assets & Shaders for Foundry and Performance for timing | [Rendering](../tools/pipeline/domains/rendering/) covers `rendering-*` for display, foundry, frame-evidence, frames, performance, physics and timing. Preserve independent frame, camera, H11, timing, Blender operator and GLB verdicts. |
-| Backlog | Testing & Validation with Wasm Worker, SDK & Bindings and the relevant native source owner | [Native checks](../tools/pipeline/domains/backlog/) cover `native-*` for ABI, guests, Rust client (including inline), server, trial client, trial server, worker check, CLI, trace and world. Retain independent package, binary, role, feature and guest identities. |
-| Governance | Warden with Workflow Coordination for procedure and skill upkeep | Project guides, plan, skill and contributor examples. Verify changed guidance against the actual source, including the [skill checks](../.agents/skills/wreckshop-workflow/SKILL.md#maintain-this-skill). |
+| Verification | QA Infrastructure with QA Evidence for expectations | [Workspace routing](../xmake.lua), [master and registry](../tools/pipeline/core/), `layout`, `discovery` and `verification-contract`. Include command forwarding, role features, SDK links, receipts and Cargo result reconciliation. |
+| Scheduling | Warden for workflow intake and Build & Tooling for platform identity | [Planner](../tools/pipeline/domains/scheduling/), [platform identity](../tools/pipeline/core/platform.lua) and `workflow-scheduling`. Synthetic intake, readiness, recovery, reservations, helper capacity, release and handoff checks grant no authority. |
+| Build | Build & Tooling for setup, dependencies and packaging | [Build](../tools/pipeline/domains/build/) covers `build-*` for cache, consumers, consumers-built, dotnet-pack, linux-cpu, notices, run-history, target, validation-lifecycle and website. Include setup, compiler and linker pins, package checks, role artifacts, upstream comparison, stale receipts and isolated slot recovery. |
+| Launch | Build & Tooling with QA Release for lifecycle evidence and Daybreak Startup for protected startup decisions under Daybreak Lead | [Launch](../tools/pipeline/domains/launch/) covers `launch-*` for entry, fixtures, graph, pins, preflight, startup, terminal, trial-closure, trial-routing and trial-rust. Check supervised processes, scenario preparation, wrapper exit and final publication independently. |
+| Gameplay | Gameplay with Client & Studio for client observations | [Gameplay](../tools/pipeline/domains/gameplay/) covers `gameplay-*` for compare, contact denial, encounter, lifecycle, presenter, D-29, Full plan, impairment, movement, observations, rejoin, replacement, simulator, trace, variants and trial baselines, joint, occurrences, pair, retained, sources and terminal. Preserve vector order, negative controls, checkpoint identities and live state. |
+| Rendering | Client & Studio with QA Evidence for timing | [Rendering](../tools/pipeline/domains/rendering/) covers `rendering-*` for display, foundry, frame-evidence, frames, performance, physics and timing. Preserve independent frame, camera, H11, timing, Blender operator and GLB verdicts. |
+| Backlog | QA Infrastructure with Creator SDK, Engine and the relevant source owner | [Native checks](../tools/pipeline/domains/backlog/) cover `native-*` for ABI, guests, Rust client (including inline), server, trial client, trial server, worker check, CLI, trace and world. Retain independent package, binary, role, feature and guest identities. |
+| Governance | Warden for workflow and skill upkeep, Voice for confirmed decisions | Project guides, plan, skill and contributor examples. Verify changed guidance against the actual source, including the [skill checks](../.agents/skills/wreckshop-workflow/SKILL.md#maintain-this-skill). |
 
 ### Coverage beyond a suite name
 

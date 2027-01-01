@@ -78,6 +78,22 @@ mod tests {
         app
     }
 
+    fn assert_selected_registration() {
+        use lightyear::prelude::AppMessageExt;
+        let mut app = role_app();
+        register_selected_messages(&mut app);
+        assert!(app.is_message_registered::<GameplayInput>());
+        assert!(!app.is_message_registered::<InputIntent>());
+    }
+
+    fn assert_ordinary_registration() {
+        use lightyear::prelude::AppMessageExt;
+        let mut app = role_app();
+        protocol::register(&mut app);
+        assert!(app.is_message_registered::<InputIntent>());
+        assert!(!app.is_message_registered::<GameplayInput>());
+    }
+
     #[cfg(all(feature = "client", not(feature = "test-incompatible-client")))]
     include!("cases/gameplay/client/both_roles_register_the_selected_type.rs");
     #[cfg(feature = "test-incompatible-client")]

@@ -516,13 +516,85 @@ fn watch_archive_link_matches(index: &str, day: &str, today: &str) -> bool {
     found
 }
 
+fn folder_revision(issue: &Issue, baseline: Option<(usize, &str)>) -> String {
+    let mut hashes = String::new();
+    writeln!(hashes, "{}", digest(issue.overview.as_bytes())).unwrap();
+    for (index, page) in issue.details.iter().enumerate() {
+        let body = baseline.filter(|&(phase, _)| phase == index)
+            .map_or(page.as_str(), |(_, body)| body);
+        writeln!(hashes, "{}", digest(body.as_bytes())).unwrap();
+    }
+    digest(hashes.as_bytes())
+}
+
+fn substantive_addition(text: &str) -> bool {
+    let mut substantive = false;
+    if text.chars().any(|ch| ch.is_control() && !matches!(ch, '\t' | '\r' | '\n')) {
+        return false;
+    }
+    for line in text.lines().map(str::trim) {
+        if line.starts_with("# ") || line == "[Overview](README.md)"
+            || ["**Stage**", "**State**", "**Owner**", "**Next**", "**Closed UTC**",
+                "**Archive UTC**", "**Earlier archives**"].iter().any(|prefix| line.starts_with(prefix))
+        {
+            return false;
+        }
+        let words = line.trim_matches(|ch: char| !ch.is_alphanumeric());
+        if !line.starts_with(['#', '[']) && words.chars().any(char::is_alphabetic)
+            && !["unknown", "pending", "todo", "tbd", "none", "n/a"]
+                .iter().any(|placeholder| words.eq_ignore_ascii_case(placeholder))
+        {
+            substantive = true;
+        }
+    }
+    substantive
+}
+
+pub(super) fn issue_phase(root: &Path, id: &str, phase: &str, baseline: Option<&str>) -> Result<Value> {
+    let index = match phase {
+        "repair" => 0,
+        "review" => 1,
+        "verification" => 2,
+        _ => return Err("Expected phase repair, review or verification".into()),
+    };
+    let issue = load(root, id)?;
+    if issue.open.is_none() {
+        return Err(format!("{id}: issue phase requires an open issue"));
+    }
+    let path = format!("{DIRECTORY}/{id}/{}", DETAILS[index].0);
+    let page = &issue.details[index];
+    let revision = folder_revision(&issue, None);
+    let Some(baseline) = baseline else {
+        return Ok(json!({"baseline":format!("v1:{id}:{phase}:{}:{revision}", page.len()), "path": path}));
+    };
+
+    let fields: Vec<_> = baseline.split(':').collect();
+    let ["v1", bound_id, bound_phase, bytes, expected] = fields.as_slice() else {
+        return Err("Malformed issue baseline".into());
+    };
+    if *bound_id != id || *bound_phase != phase {
+        return Err("Issue baseline belongs to a different issue or phase".into());
+    }
+    let length = bytes.parse::<usize>().ok().filter(|n| n.to_string() == *bytes)
+        .ok_or("Malformed issue baseline length")?;
+    if expected.len() != 64 || !expected.bytes().all(|b| matches!(b, b'0'..=b'9' | b'A'..=b'F')) {
+        return Err("Malformed issue baseline revision".into());
+    }
+    let original = page.get(..length).ok_or("Assigned file no longer preserves its baseline")?;
+    if folder_revision(&issue, Some((index, original))) != *expected {
+        return Err("Assigned file baseline or other issue records changed".into());
+    }
+    let addition = &page[length..];
+    if !(original.ends_with('\n') || addition.starts_with(['\r', '\n']))
+        || !substantive_addition(addition)
+    {
+        return Err("Append a substantive record to the assigned issue phase file".into());
+    }
+    Ok(json!({"revision": revision, "path": path}))
+}
+
 pub(crate) fn watch_inputs(root: &Path, id: &str) -> Result<(String, bool, bool, bool)> {
     let issue = load(root, id)?;
-    let mut hashes = String::new();
-    for page in std::iter::once(&issue.overview).chain(&issue.details) {
-        writeln!(hashes, "{}", digest(page.as_bytes())).unwrap();
-    }
-
     let today = issue.dates.archive.as_ref().map(|_| archive::date::today()).transpose()?;
     let index_matches = read(root, REGISTER).is_ok_and(|index| {
         register(&index).is_ok_and(|register| register.issues.get(id) == Some(&issue.open))
@@ -537,8 +609,11 @@ pub(crate) fn watch_inputs(root: &Path, id: &str) -> Result<(String, bool, bool,
                 .is_none_or(|(day, today)| watch_archive_link_matches(&index, day, today))
     });
     let closed = issue.open.is_none();
-    let archive_matches = !closed || archive::watch_matches(root, id, &issue.overview, &issue.details)?;
-    Ok((digest(hashes.as_bytes()), closed, index_matches, archive_matches))
+    let archive_matches = match issue.dates.archive.as_deref() {
+        Some(day) => archive::watch_matches(root, id, day, &issue.overview, &issue.details)?,
+        None => true,
+    };
+    Ok((folder_revision(&issue, None), closed, index_matches, archive_matches))
 }
 
 pub(super) fn check_entry(root: &Path, index: &str, id: &str) -> Result<Issue> {

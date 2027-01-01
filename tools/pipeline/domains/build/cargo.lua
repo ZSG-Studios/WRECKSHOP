@@ -201,12 +201,46 @@ local function with_game_harness(ctx,e,private,argv,output,opt,command)
     final.started = nil
     -- with_harness can fail before it runs the command: a held lock, a failed
     -- helper publication or a changed image. That is a stop too.
-    local entered,output_text,error_text
+    local entered,output_text,error_text,case_assertion,case_exit
+    if opt.native_case_assertion then
+        final.exited = function(code)
+            case_exit = code
+            if opt.exited then opt.exited(code) end
+        end
+    end
     try {
         function()
             output_text,error_text = private.with_harness(ctx,e,dir,final,function(isolated)
                 entered = true
-                local stdout,stderr = command(isolated)
+                local stdout,stderr
+                if opt.native_case_assertion then
+                    local primary
+                    try {function() stdout,stderr = command(isolated) end,
+                         catch {function(reason) primary = tostring(reason) end}}
+                    if primary then
+                        if case_exit ~= 101 or (ctx.cancelled and ctx.cancelled()) or
+                           not os.isfile(stdout_path) or os.islink(stdout_path) or
+                           not os.isfile(stderr_path) or os.islink(stderr_path) then
+                            raise("%s", primary)
+                        end
+                        stdout = io.readfile(stdout_path, {encoding="binary"}):gsub("\r\n", "\n")
+                        stderr = io.readfile(stderr_path, {encoding="binary"})
+                        local selected = opt.native_case_assertion.filter
+                        -- A registered case must explicitly mark its body
+                        -- assertion. Untyped panics, setup and cleanup failures
+                        -- remain failures without retry authority.
+                        if not stdout:find("\nrunning 1 test\n",1,true) or
+                           not stdout:find("\ntest " .. selected .. " ... FAILED\n",1,true) or
+                           not stdout:find("\n---- " .. selected .. " stdout ----\n",1,true) or
+                           not stdout:match("panicked at [^\n]+\nWRECKSHOP_CASE_ASSERTION: [^\n]+\n") or
+                           not stdout:match("\ntest result: FAILED%. 0 passed; 1 failed; 0 ignored; 0 measured; %d+ filtered out; finished in [%d%.]+s%s*$") then
+                            raise("%s", primary)
+                        end
+                        case_assertion = primary
+                    end
+                else
+                    stdout,stderr = command(isolated)
+                end
                 local seen
                 for line in stderr:gmatch("[^\r\n]+") do
                     local file = line:match("^%s*Running .-%((.+)%)%s*$")
@@ -225,6 +259,11 @@ local function with_game_harness(ctx,e,private,argv,output,opt,command)
     if failure then
         if not entered then report_stop() end
         raise("%s",failure)
+    end
+    if case_assertion then
+        assert(e.private_test and opt.case_assertion_settled, "Native assertion custody did not settle")
+        opt.case_assertion_settled(executable,e.files.file_hash(executable))
+        raise("%s",case_assertion)
     end
     return output_text,error_text
 end

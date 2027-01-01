@@ -39,6 +39,7 @@ pub(crate) mod full_display_handoff;
 #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
 pub(crate) mod gameplay;
 mod observations;
+pub(super) use observations::NativeProtocolStageCapture;
 #[cfg(all(target_os = "windows", debug_assertions))]
 pub(super) mod ordinary_full;
 pub(in crate::server) mod restoration_diagnostics;
@@ -805,6 +806,83 @@ pub(super) fn require_reviewed_edges(app: &App) -> Result<(), String> {
     Ok(())
 }
 
+// L146 extra private reservation. No ambient selector or generic flag.
+#[cfg(all(windows,target_arch="x86_64",debug_assertions,not(any(feature="gameplay-trial",feature="test-incompatible-client"))))]
+#[derive(Resource)]
+pub(crate) struct DeadlineCaptureAdmission {
+    pub(crate) capture: CaptureIdentity,
+    pub(crate) selection: worker::DeadlineSelection,
+    pub(crate) owned_root: std::path::PathBuf,
+    pub(crate) host_trace: std::path::PathBuf,
+}
+#[cfg(all(windows,target_arch="x86_64",debug_assertions,not(any(feature="gameplay-trial",feature="test-incompatible-client"))))]
+#[derive(Resource)]
+struct AcceptedDeadlineRecorder {
+    capture:CaptureIdentity,
+    trace:std::path::PathBuf,
+}
+#[cfg(all(windows,target_arch="x86_64",debug_assertions,not(any(feature="gameplay-trial",feature="test-incompatible-client"))))]
+pub(crate) fn install_deadline_capture(app:&mut App,admitted:DeadlineCaptureAdmission)->Result<(),String> {
+    if app.world().contains_resource::<observations::DeadlineCaptureClaim>() {
+        return Err("repeated deadline capture selection".into());
+    }
+    let mut selection=admitted.selection;
+    selection.validate_intent().map_err(|_|"invalid admitted deadline intent")?;
+    let accepted=app.world().get_resource::<AcceptedDeadlineRecorder>()
+        .ok_or("actual Host recorder is unavailable")?;
+    let actual=app.world().get_resource::<Sink>().ok_or("actual Host authority Sink unavailable")?
+        .deadline_capture_identity();
+    let same_authority=|a:CaptureIdentity,b:CaptureIdentity| a.run_id==b.run_id &&
+        a.session_id==b.session_id && a.process==b.process &&
+        matches!((a.role,b.role),(Role::Authority,Role::Authority));
+    if !same_authority(actual,admitted.capture) || !same_authority(actual,accepted.capture) {
+        return Err("deadline admission differs from actual installed capture tuple".into());
+    }
+    if std::fs::canonicalize(&admitted.host_trace).map_err(|_|"admitted Host trace unavailable")? !=
+        std::fs::canonicalize(&accepted.trace).map_err(|_|"accepted Host trace unavailable")? {
+        return Err("deadline admission differs from accepted recorder trace".into());
+    }
+    if !matches!(admitted.capture.role,Role::Authority) || admitted.capture.process==0 || admitted.capture.process>i64::MAX as u64 ||
+        admitted.capture.run_id!=selection.run || admitted.capture.session_id!=selection.session ||
+        selection.host_pid!=0 || selection.host_birth!=0 ||
+        !admitted.owned_root.is_absolute() || !admitted.host_trace.is_absolute()
+    {return Err("deadline capture original association differs".into());}
+    let root=std::fs::canonicalize(&admitted.owned_root).map_err(|_|"deadline owned root unavailable")?;
+    let parent=admitted.host_trace.parent().ok_or("deadline Host trace has no parent")?;
+    if std::fs::canonicalize(parent).map_err(|_|"deadline Host trace root unavailable")?!=root {
+        return Err("deadline sidecar outside original owned root".into());
+    }
+    for ancestor in admitted.owned_root.ancestors() {
+        use std::os::windows::fs::MetadataExt;
+        let metadata=std::fs::symlink_metadata(ancestor).map_err(|_|"deadline root ancestor unavailable")?;
+        if metadata.file_attributes() & 0x400 != 0 {return Err("linked deadline root ancestor".into());}
+    }
+    let leaf=admitted.host_trace.file_name().and_then(|v|v.to_str()).ok_or("invalid deadline trace leaf")?;
+    let output=root.join(format!("{leaf}.ws310.jsonl"));
+    let stages_output=root.join(format!("{leaf}.protocol-native-stages.jsonl"));
+    {use std::os::windows::ffi::OsStrExt;
+        if [&output,&stages_output].iter().any(|p|p.as_os_str().encode_wide().count()+1>260) {
+            return Err("Protocol diagnostic sidecar exceeds260 UTF-16 units including terminator".into());
+        }
+    }
+    if output.try_exists().map_err(|_|"deadline freshness unknown")? {return Err("deadline sidecar already exists".into());}
+    if stages_output.try_exists().map_err(|_|"native stage freshness unknown")? {return Err("native stage sidecar already exists".into());}
+    let (pid,birth)=observations::deadline_host_identity().map_err(|_|"actual deadline Host identity unavailable")?;
+    selection.host_pid=pid;
+    selection.host_birth=birth;
+    let stages=observations::NativeProtocolStageCapture::start(&stages_output,actual,pid,birth)
+        .map_err(|_|"native Protocol stage writer unavailable")?;
+    app.world_mut().resource_mut::<Sink>().arm_protocol_queue()
+        .map_err(|_|"selected Protocol capture queue could not be armed")?;
+    if !app.world().resource::<super::authority::issuer::IssuedAttempts>().enable_delivery() {
+        return Err("selected native Protocol delivery adapter already enabled".into());
+    }
+    app.insert_resource(stages);
+    app.insert_resource(observations::DeadlineCaptureSelection {selection,output});
+    app.insert_resource(observations::DeadlineCaptureClaim);
+    Ok(())
+}
+
 pub(super) fn install(
     app: &mut App,
     config: &ServerConfig,
@@ -815,6 +893,10 @@ pub(super) fn install(
         return Err("host bind does not match the provisioned session endpoint".into());
     }
     install_recorder(app)?;
+    #[cfg(all(windows,target_arch="x86_64",debug_assertions,not(any(feature="gameplay-trial",feature="test-incompatible-client"))))]
+    if let Some(selected)=app.world_mut().remove_resource::<DeadlineCaptureAdmission>() {
+        install_deadline_capture(app,selected)?;
+    }
     #[cfg(all(target_os = "windows", debug_assertions))]
     ordinary_full::HostDisplay::arm_selected(app.world_mut())?;
     let instance = 1;
@@ -830,6 +912,16 @@ pub(super) fn install(
         },
     )
     .map_err(|error| format!("could not start the live worker: {error}"))?;
+
+    #[cfg(all(windows,target_arch="x86_64",debug_assertions,not(any(feature="gameplay-trial",feature="test-incompatible-client"))))]
+    if let Some(selected)=app.world_mut().remove_resource::<observations::DeadlineCaptureSelection>() {
+        let (trace,receiver)=worker::DeadlineTrace::channel(selected.selection)
+            .map_err(|error|format!("invalid deadline capture: {error}"))?;
+        let sidecar=observations::DeadlineSidecar::start(&selected.output,std::sync::Arc::clone(&trace),receiver)
+            .map_err(|error|format!("could not open deadline sidecar: {error}"))?;
+        worker.select_deadline_trace(trace).map_err(|error|format!("could not select deadline capture: {error}"))?;
+        app.insert_resource(sidecar);
+    }
 
     let endpoint = networking::start_server(
         app,
@@ -942,10 +1034,15 @@ fn install_recorder(app: &mut App) -> Result<(), String> {
         timing_path.push(".updates.jsonl");
         PathBuf::from(timing_path)
     });
-    let recorder = Recorder::open(&PathBuf::from(path), identity)
+    let accepted_trace=PathBuf::from(path);
+    let recorder = Recorder::open(&accepted_trace, identity)
         .map_err(|error| format!("could not open authority timing capture: {error}"))?;
     let sink = Sink::open(&PathBuf::from(sidecar), identity, timing_path.as_deref())
         .map_err(|error| format!("could not open authority gameplay capture: {error}"))?;
+    #[cfg(all(windows,target_arch="x86_64",debug_assertions,not(any(feature="gameplay-trial",feature="test-incompatible-client"))))]
+    if app.world().contains_resource::<DeadlineCaptureAdmission>() {
+        app.insert_resource(AcceptedDeadlineRecorder {capture:identity,trace:accepted_trace});
+    }
     app.insert_resource(recorder)
         .insert_resource(sink)
         .add_observer(observe_replacement_transport_close);
@@ -2043,4 +2140,21 @@ fn capture_tick(
             },
         );
     }
+}
+
+// PROPOSED ONLY. Append at game/server/live/mod.rs module scope after signed approvals.
+#[cfg(all(test,feature="server",windows,target_arch="x86_64",debug_assertions,not(any(feature="gameplay-trial",feature="test-incompatible-client"))))]
+mod deadline_installer_tests {
+    use super::*;
+    use std::io::Write;
+    use std::os::windows::ffi::OsStrExt;
+    include!("cases/deadline_installer_invalid_intent.rs");
+    include!("cases/deadline_installer_missing_recorder.rs");
+    include!("cases/deadline_installer_missing_sink.rs");
+    include!("cases/deadline_installer_crossed_capture.rs");
+    include!("cases/deadline_installer_crossed_trace.rs");
+    include!("cases/deadline_installer_crossed_root.rs");
+    include!("cases/deadline_installer_occupied_sidecar.rs");
+    include!("cases/deadline_installer_single_arm.rs");
+    include!("cases/deadline_recorder_default_no_trace.rs");
 }

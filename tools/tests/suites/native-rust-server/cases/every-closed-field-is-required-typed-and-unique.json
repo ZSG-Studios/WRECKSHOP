@@ -1,0 +1,7 @@
+{
+  "id": "every-closed-field-is-required-typed-and-unique",
+  "filter": "runtime::launch::protocol_deadline_startup::eligible::typed_controls::every_closed_field_is_required_typed_and_unique",
+  "source": "game/runtime/launch/cases/protocol_deadline_startup/every_closed_field_is_required_typed_and_unique.rs",
+  "group": "adapter-timing",
+  "windows_only": true
+}

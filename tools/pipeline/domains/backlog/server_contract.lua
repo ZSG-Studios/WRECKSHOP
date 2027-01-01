@@ -1,10 +1,16 @@
 -- Retain the original and supplemental selector sets across source moves.
--- The 156 additional entries also pin the group, physical status and OS gate.
-local count = 196
+-- Supplemental batches also pin the group, physical status and OS gate.
+local count = 235
 local initial = 40
 local additional = 156
+local deadline_controls = 27
+local deadline_fixtures = 12
 local initial_sha256 = "0F09ABD39410F83CC1D54886326A673B39DD7C159E57EECFE9C884FF191E0048"
 local additional_sha256 = "9FCD13F396BF2388D13633577140CAAB277723759684670D9C81E9F43972A9F8"
+
+local deadline_sha256 = "A01BE315A0D265408AFB7B3F4B397D61659271601C8553D085990F405E00FE45"
+
+local fixture_sha256 = "39D8A6929022B4526FC9D19308899FF489D0AB34A9DE2C4C1007E7CF7BCE55D2"
 
 local function groups(ctx)
     local api = import("server_selection",{rootdir=path.join(ctx.root,"tools/pipeline/core"),anonymous=true})
@@ -22,9 +28,9 @@ function index(ctx,tools)
     local dir = path.join(ctx.root,"tools/tests/suites/native-rust-server")
     local suite = tools.read_json(path.join(dir,"suite.json"))
     assert(suite.schema == 1 and suite.name == "native-rust-server" and suite.coordinator == "run.lua" and
-           #suite.cases == count and initial + additional == count,"Incomplete server registration")
+           #suite.cases == count and initial + additional + deadline_controls + deadline_fixtures == count,"Incomplete server registration")
     local sources = import("rust_source",{rootdir=os.scriptdir(),anonymous=true})
-    local required,ids,first,rest,physical = groups(ctx),{},{},{},{}
+    local required,ids,first,rest,deadline,fixtures,physical = groups(ctx),{},{},{},{},{},{}
     for i,entry in ipairs(suite.cases) do
         local label = suite.name .. "/" .. entry.id .. " [" .. entry.file .. "]"
         assert(not ctx.cancelled() and not ids[entry.id] and
@@ -44,13 +50,22 @@ function index(ctx,tools)
             table.insert(first,pin)
         else
             assert(row.group == required[row.filter] and type(row.windows_only) == "boolean",label .. " source binding")
-            table.insert(rest,table.concat({pin,row.group,"split",tostring(row.windows_only)},"="))
+            local batch = fixtures
+            if i <= initial + additional then
+                batch = rest
+            elseif i <= initial + additional + deadline_controls then
+                batch = deadline
+            end
+            table.insert(batch,table.concat({pin,row.group,"split",tostring(row.windows_only)},"="))
         end
         row.file,ids[row.id],required[row.filter] = entry.file,row,nil
     end
-    assert(table.empty(required) and #first == initial and #rest == additional and
+    assert(table.empty(required) and #first == initial and #rest == additional and #deadline == deadline_controls and
+           #fixtures == deadline_fixtures and
            tools.digest(table.concat(first,"\n")) == initial_sha256 and
-           tools.digest(table.concat(rest,"\n")) == additional_sha256,
+           tools.digest(table.concat(rest,"\n")) == additional_sha256 and
+           tools.digest(table.concat(deadline,"\n")) == deadline_sha256 and
+           tools.digest(table.concat(fixtures,"\n")) == fixture_sha256,
            "Server group, declaration, platform or original selector pin differs")
     return ids,suite.cases
 end

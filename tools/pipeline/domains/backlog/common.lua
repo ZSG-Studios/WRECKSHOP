@@ -266,6 +266,13 @@ function checked(ctx,name,argv,label,opt)
         exited=function(code)
             observed.exit_code,observed.status,observed.timed_out = code,code,false
         end}
+    if name == "cargo" and ctx.native_case_assertion and not fixture and not ctx.diagnostic and
+       ctx.name == "native-rust-server" and ctx.scope == "case" then
+        options.native_case_assertion = ctx.native_case_assertion
+        options.case_assertion_settled = function(image,digest)
+            observed.case_assertion = {filter=ctx.native_case_assertion.filter,harness=image,harness_sha256=digest}
+        end
+    end
     local stdout,stderr,failed
     try {
         function()
@@ -285,6 +292,32 @@ function checked(ctx,name,argv,label,opt)
         observed.interrupted = true
     end
     receipt("exit.json",observed)
+    if observed.case_assertion and ctx.defer_native_assertion_receipt then
+        ctx.defer_native_assertion_receipt(function()
+            try {
+                function()
+                    assert(failed and observed.exit_code == 101 and not observed.timed_out and not observed.interrupted and
+                           not ctx.cancelled(), "Native assertion did not settle cleanly")
+                    local work = path.join(ctx.work_dir,"rust-server")
+                    local request = read_json(path.join(work,"request.json"))
+                    assert(request.profile == "server" and request.scope == "case" and #request.cases == 1 and
+                           request.cases[1].filter == observed.case_assertion.filter,
+                           "Native assertion disagrees with the selected request")
+                    local case = request.cases[1]
+                    assert(case.id:match("^[a-z0-9][a-z0-9%-]*$"), "Invalid native case identity")
+                    case.result,case.diagnostic = "fail",false
+                    case.harness,case.harness_sha256 = observed.case_assertion.harness,observed.case_assertion.harness_sha256
+                    case.failureKind = "case-assertion"
+                    write_json(path.join(work,case.id,"result.json"),case)
+                    receipt("resume-cleanup.json",{verified=true,drained=true,caseId=case.id,
+                            commandSha256=sha256(path.join(dir,"command.json")),exitSha256=sha256(path.join(dir,"exit.json"))})
+                end,
+                catch {function(reason)
+                    wprint("Native assertion proof unavailable: %s", tostring(reason))
+                end}
+            }
+        end)
+    end
     if failed then raise("%s/%s failed in %s: %s",ctx.name,label,dir,failed) end
     assert(observed.started and observed.exit_code == 0 and not ctx.cancelled() and
            info.executable_sha256 == sha256(exe),ctx.name .. "/" .. label .. " incomplete or changed")

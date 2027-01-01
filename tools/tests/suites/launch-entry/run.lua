@@ -10,17 +10,28 @@ function run(ctx)
     local binding_case = "private-helper-binding-cost"
     local held_case, holder_case = binding_case .. "-held", "role-input-holder-native"
     local release_case = "private-helper-release-stages"
+    local full_data_cases = {
+        ["full-data-normal-ack-drain"]=true,
+        ["full-data-ready-eof-drain"]=true
+    }
     local scoped_case = ctx.cases[1] and ctx.cases[1].id
     local native_case = ctx.scope == "suite" and directory_case or scoped_case
     if native_case == directory_case or native_case == cost_case or native_case == binding_case
-            or native_case == held_case or native_case == holder_case or native_case == release_case then
+            or native_case == held_case or native_case == holder_case or native_case == release_case
+            or full_data_cases[native_case] then
         assert(ctx.host == "windows" and ctx.target == "windows" and
                ctx.host_arch == "x86_64" and ctx.target_arch == "x86_64" and
                ctx.offline == true and not ctx.slot and not ctx.data_root and
                not os.getenv("WRECKSHOP_VALIDATION_SLOT"),
                native_case .. " requires primary offline Windows x86_64")
     end
-    return suite.run(ctx,39,function(ctx,row,spec,case_dir)
+    return suite.run(ctx,41,function(ctx,row,spec,case_dir)
+        if full_data_cases[row.id] then
+            assert(row.native_source == "tools/tests/suites/launch-entry/cases/" .. row.id .. ".lua" and
+                   spec.kind == "native-full-data-lifecycle", "Wrong native Full-data case source or kind")
+            return import("cases." .. row.id,{rootdir=ctx.suite_dir,anonymous=true})
+                .check(ctx,row,spec,case_dir)
+        end
         if row.id == "cargo-prebuild-evidence" or row.id == "ordinary-full-option-refusals"
                 or row.id == "trial-helper-layouts" then
             assert(row.native_source == "tools/tests/suites/launch-entry/cases/" .. row.id .. ".lua",

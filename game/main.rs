@@ -85,6 +85,12 @@ pub(crate) fn validate_profile_selection(
 
 fn main() -> Result<(), String> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
+    // PRIVATE WS-310 proposal: refuse mixed/unsupported selection before legacy early returns.
+    let deadline_entry = runtime::launch::protocol_deadline_startup::validate_entry(&args);
+    #[cfg(all(windows, feature = "server"))]
+    before_dispatch(&args, deadline_entry)?;
+    #[cfg(not(all(windows, feature = "server")))]
+    deadline_entry?;
     #[cfg(all(windows, feature = "server"))]
     {
         let selection_present = [
@@ -156,6 +162,14 @@ fn main() -> Result<(), String> {
         }
         #[cfg(feature = "server")]
         Launch::Host(config) => {
+            #[cfg(all(target_os = "windows", target_arch = "x86_64", debug_assertions,
+                not(any(feature = "gameplay-trial", feature = "test-incompatible-client"))))]
+            if let Some(admitted) = server::before_start(
+                &config,
+                runtime::launch::protocol_deadline_startup::take_host(&config),
+            )? {
+                return server::run_with_deadline_capture(config, admitted);
+            }
             #[cfg(all(target_os = "windows", debug_assertions))]
             {
                 use runtime::launch::ordinary_full_startup::{

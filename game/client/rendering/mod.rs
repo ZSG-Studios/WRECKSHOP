@@ -45,6 +45,61 @@ pub(super) fn frame_control_presentation(app: &mut App) {
     configure_presentation(app, armed, default_window());
 }
 
+/// Apply layout before Winit creates either original EarlyMovement window.
+#[cfg(all(windows, debug_assertions, not(any(feature = "gameplay-trial", feature = "test-incompatible-client"))))]
+pub(super) fn place_paired_primary(mut app: App, role: Option<SteadyRole>) -> App {
+    use super::steady_projection::measure_selected_primary_projection;
+    let Some(role) = role else {
+        return app;
+    };
+    let role_name = match role {
+        SteadyRole::A => "A",
+        SteadyRole::B => "B",
+    };
+    let result = measure_selected_primary_projection().and_then(|work| {
+        let world = app.world_mut();
+        let mut primary = world.query_filtered::<
+            (&mut Window, Has<bevy::window::RawHandleWrapper>),
+            With<bevy::window::PrimaryWindow>,
+        >();
+        let Ok((mut descriptor, false)) = primary.single_mut(world) else {
+            return Err("Paired primary descriptor is missing, ambiguous or already native");
+        };
+        apply_paired_initial_layout(&mut descriptor, role, work)?;
+        Ok(work)
+    });
+    match result {
+        Ok(work) => println!(
+            "client_paired_initial_layout role={role_name} outcome=applied work={},{},{},{} dpi={}",
+            work.left, work.top, work.right, work.bottom, work.dpi,
+        ),
+        Err(reason) => println!(
+            "client_paired_initial_layout role={role_name} outcome=unavailable reason={reason}"
+        ),
+    }
+    app
+}
+
+#[cfg(all(windows, debug_assertions, not(any(feature = "gameplay-trial", feature = "test-incompatible-client"))))]
+fn apply_paired_initial_layout(
+    window: &mut Window,
+    role: SteadyRole,
+    work: MeasuredPrimaryWorkArea,
+) -> Result<(), &'static str> {
+    use super::steady_projection::{HEIGHT, WIDTH};
+    use bevy::window::{WindowMode, WindowPosition};
+    if window.mode != WindowMode::Windowed
+        || (window.physical_width(), window.physical_height()) != (WIDTH, HEIGHT)
+        || window.resolution.scale_factor_override().is_some()
+    {
+        return Err("Paired client has no eligible ordinary window descriptor");
+    }
+    let (position, decorations) = steady_window::initial_position(role, work)?;
+    window.position = WindowPosition::At(position);
+    window.decorations = decorations;
+    Ok(())
+}
+
 /// Only the selected Windows Steady client may call this before window creation.
 /// The owning launch path must refuse if its independent projection is absent.
 #[cfg(all(windows, debug_assertions, not(any(feature = "gameplay-trial", feature = "test-incompatible-client"))))]
@@ -147,4 +202,5 @@ pub fn lane_presentation(app: &mut App) {
 mod initial_descriptor_tests {
     use super::*;
     include!("cases/steady_initial_descriptor_preserves_ordinary_defaults.rs");
+    include!("cases/paired_initial_layout_preserves_window_controls.rs");
 }

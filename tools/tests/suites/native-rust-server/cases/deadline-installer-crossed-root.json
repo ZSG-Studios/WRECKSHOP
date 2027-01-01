@@ -1,0 +1,7 @@
+{
+  "id": "deadline-installer-crossed-root",
+  "filter": "server::live::deadline_installer_tests::deadline_installer_crossed_root",
+  "source": "game/server/live/cases/deadline_installer_crossed_root.rs",
+  "group": "deadline-fixtures",
+  "windows_only": true
+}

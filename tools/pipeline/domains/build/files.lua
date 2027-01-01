@@ -74,7 +74,7 @@ function unique(dir)
     return name
 end
 
-function exclusive(file, action)
+function exclusive(file, action, on_released)
     directory(path.directory(file))
     assert(not os.islink(file), "linked build claim")
     local lock = io.openlock(file)
@@ -85,12 +85,32 @@ function exclusive(file, action)
             assert(held, "build output is already owned " .. file)
             result = action()
         end,
-        catch {function (err) failure = tostring(err) end},
-        finally {function ()
-            if held then lock:unlock() end
+        catch {function (err) failure = tostring(err) end}
+    }
+    local unlocked, closed, release_error
+    if held then
+        try {
+            function ()
+                lock:unlock()
+                unlocked = true
+            end,
+            catch {function (err) release_error = tostring(err) end}
+        }
+    end
+    try {
+        function ()
             lock:close()
+            closed = true
+        end,
+        catch {function (err)
+            release_error = release_error and (release_error .. "; " .. tostring(err)) or tostring(err)
         end}
     }
+    if not closed or (held and not unlocked) then
+        local original = failure and ("; original failure: " .. failure) or ""
+        raise("Could not settle build output lock %s: %s%s", file, release_error or "unknown lock error", original)
+    end
+    if held and on_released then on_released(failure) end
     if failure then raise("%s", failure) end
     return result
 end

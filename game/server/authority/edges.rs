@@ -1,4 +1,5 @@
 //! Reviewed native adapters. No transport message or guest result is an effect.
+use super::protocol_diagnostics::{DeliveryPhase, IssuedAttempts, RefusalLookup};
 use super::*;
 use crate::server::{
     live::{
@@ -119,7 +120,7 @@ fn versions(
     mut commands: Commands,
     links: Query<(&RemoteId, &TokenUserData), (With<Connected>, With<ClientOf>)>,
     expected: Res<ProjectVersion>,
-    associations: Res<super::protocol_diagnostics::IssuedAttempts>,
+    associations: Res<IssuedAttempts>,
     mut received: MessageReader<ReceivedVersion>,
     mut facts: MessageWriter<AuthorityFact>,
     mut authority: ResMut<Authority>,
@@ -168,9 +169,11 @@ fn versions(
                 commands.entity(claim.peer).insert(approval);
             }
             _ => {
-                let pre_join = !edges.attempted.contains(&claim.peer)
-                    && authority.identity(claim.peer).is_none();
-                if authority.tick > 0
+                let participating = (!edges.attempted.contains(&claim.peer))
+                    .then(|| authority.identity(claim.peer).is_some());
+                let pre_join = participating == Some(false);
+                let tick = authority.tick;
+                let mismatch = tick > 0
                     && super::protocol_diagnostics::observed_mismatch(
                         authenticated.is_ok(),
                         pre_join,
@@ -178,24 +181,63 @@ fn versions(
                         claim.schema,
                         expected.digest,
                         claim.digest,
-                    )
-                {
-                    if let Some(id) = authenticated
-                        .as_ref()
-                        .ok()
-                        .and_then(|identity| associations.refuse(attempt, identity.player))
-                    {
-                        if let Some(fact) = AuthorityFact::protocol_refused(
-                            authority.tick,
-                            &id,
-                            expected.digest,
-                            claim.digest,
-                        ) {
-                            facts.write(fact);
+                    );
+                if mismatch {
+                    if let Ok(identity) = authenticated.as_ref() {
+                        let lookup = associations.refuse_observed(attempt, identity.player);
+                        let binding = match &lookup {
+                            RefusalLookup::Matched(binding) => Some(binding),
+                            _ => None,
+                        };
+                        associations.observe(
+                            DeliveryPhase::AuthenticatedMismatchPrejoin,
+                            binding,
+                            Some(tick),
+                        );
+                        match lookup {
+                            RefusalLookup::Matched(binding) => {
+                                let observe = |phase| {
+                                    associations.observe(phase, Some(&binding), Some(tick));
+                                };
+                                observe(DeliveryPhase::LookupMatched);
+                                if let Some(fact) = AuthorityFact::protocol_refused(
+                                    tick,
+                                    &binding.evidence_id,
+                                    expected.digest,
+                                    claim.digest,
+                                ) {
+                                    facts.write(fact);
+                                    observe(DeliveryPhase::FactConstructed);
+                                    observe(DeliveryPhase::FactQueued);
+                                } else {
+                                    observe(DeliveryPhase::ConstructionUnavailable);
+                                    observe(DeliveryPhase::FactNotQueued);
+                                }
+                            }
+                            RefusalLookup::MissingOrConsumed => associations.observe(
+                                DeliveryPhase::LookupMissingOrConsumed,
+                                None,
+                                Some(tick),
+                            ),
+                            RefusalLookup::Unavailable => associations.observe(
+                                DeliveryPhase::LookupUnavailable,
+                                None,
+                                Some(tick),
+                            ),
                         }
                     }
+                } else {
+                    let phase = if authenticated.is_err() {
+                        DeliveryPhase::AuthenticationRefused
+                    } else if participating == Some(true) {
+                        DeliveryPhase::AlreadyParticipating
+                    } else if tick > 0 && pre_join {
+                        DeliveryPhase::NotAMismatch
+                    } else {
+                        DeliveryPhase::VersionUnavailable
+                    };
+                    associations.observe(phase, None, Some(tick));
                 }
-                let tick = authority.tick;
                 expel(&mut commands, &mut authority, &mut edges, &mut facts, claim.peer, tick);
                 eprintln!("movement project compatibility refused");
             }

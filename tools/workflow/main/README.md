@@ -51,6 +51,26 @@ Use the exact issue ID from the [issue register](../../../markdowns/issues.md). 
 
 Use an existing issue ID and its exact reviewed selector when associating evidence below. Keep issue facts and history in the issue folder. Queue releases, bridge receipts and raw verification outputs retain their operational roles. When a binding points only to an off-tracker record, correct the issue reference before associating its proof.
 
+### Start from a clean checkout as Codex
+
+Use the existing primary checkout of the public WRECKSHOP sources. Read its agent guide, find the assigned open issue in the register, and read the canonical overview and relevant phase file. The issue records are versioned. Prior `.data` state, a saved roster, chat memory, and access to another chat are unnecessary for these two commands.
+
+Use the approved Windows x64 executable from the offline workflow build above. If it is missing, use that existing in-place build route under the applicable release. Take the executable path and full SHA-256 from the approved build receipt and confirm they match the file before invocation. From the checkout root, set `$main` to that executable path, `$checkout` to the checkout's absolute path, and `$id` to the actual assigned issue. Set `$phase` to exactly one of `repair`, `review`, or `verification`.
+
+```powershell
+& $main --root $checkout codex issue-start $id $phase
+```
+
+Use the returned canonical phase path and baseline. In the same turn, record the phase's substantive work in that file. For repair, identify the changed paths, behavior and remaining checks. For review, record the exact inputs reviewed, findings and disposition within the assigned review scope. For verification, record the exact checked inputs and original evidence, its outcome, and any outstanding proof. If execution is held, record the missing evidence and trigger without claiming a result. Have the overview's writer keep its status and next step current.
+
+Set `$baseline` to the exact returned baseline and finish the same issue and phase.
+
+```powershell
+& $main --root $checkout codex issue-finish $id $phase $baseline
+```
+
+Completion checks the matching phase record and returns the current revision and pointer. An unchanged file, a change only to another issue or phase, or a malformed record cannot complete the phase. These commands carry no execution or closure authority. Use the paired desk below only when a real pairing already exists and the assignment requires it. Warden reconciles the derived register and any applicable archive from canonical records under the reviewed publication procedure below.
+
 ### Daily issue archives
 
 The canonical issue folders remain readable after closure and after archive admission. The archive records the four reviewed public Markdown files as they stood at admission.
@@ -66,9 +86,9 @@ Use the reviewed Xmake task and the matching approved binary. Set `$cliSha` to t
 
 ```powershell
 & $xmake ws -P tools/workflow/main --offline "--cli-sha256=$cliSha" codex archive-issues
-& $xmake ws -P tools/workflow/main --offline "--cli-sha256=$cliSha" codex check-issue-archives
 & $xmake ws -P tools/workflow/main --offline "--cli-sha256=$cliSha" codex generate-issue-index
 & $xmake ws -P tools/workflow/main --offline "--cli-sha256=$cliSha" codex check-issues
+& $xmake ws -P tools/workflow/main --offline "--cli-sha256=$cliSha" codex check-issue-archives
 ```
 
 - `archive-issues` publishes eligible snapshots from the canonical folders and reports the UTC day and archives written. Unchanged repeats leave existing snapshots unchanged.
@@ -80,7 +100,7 @@ Xmake inherits the bridge's streams and propagates a nonzero child exit. Capture
 
 For catch-up, use explicit closure and archive dates from the canonical folders. The writer can create a missing ZIP for a finished day with verified historical closures. An existing finished-day ZIP stays immutable. Missing or differing members in it require a MAIN decision on the exact day, issue and member. Preserve its recorded date and bytes. A first admission with `**Closed UTC** Unknown` must use the actual current UTC day. The current day's ZIP can gain new closed snapshots while retaining all existing member bytes.
 
-If the UTC day changes during archive preparation, publication refuses to continue on the stale day. Keep any earlier day writes already completed, recheck actual archives and metadata, then resume only under the applicable release. After the archive writer hands back custody, run the archive check, review and save the generated index, and run the issue check.
+If the UTC day changes during archive preparation, publication refuses to continue on the stale day. Keep any earlier day writes already completed, recheck actual archives and metadata, then resume only under the applicable release. After the archive writer hands back custody, review and save the generated index, then run the issue and archive checks.
 
 ## Advisory issue reconciliation
 

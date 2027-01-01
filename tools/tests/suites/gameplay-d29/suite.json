@@ -52,6 +52,16 @@
       "id": "cue-completion-before-loss",
       "file": "cases/cue-completion-before-loss.json",
       "native_source": "tools/tests/suites/gameplay-d29/cases/cue-completion-before-loss.lua"
+    },
+    {
+      "id": "full-display-input-selected-exercise",
+      "file": "cases/full-display-input-selected-exercise.json",
+      "native_source": "tools/tests/suites/gameplay-d29/cases/full-display-input-selected-exercise.lua"
+    },
+    {
+      "id": "full-viewer-application-from-closed-run",
+      "file": "cases/full-viewer-application-from-closed-run.json",
+      "native_source": "tools/tests/suites/gameplay-d29/cases/full-viewer-application-from-closed-run.lua"
     }
   ]
 }

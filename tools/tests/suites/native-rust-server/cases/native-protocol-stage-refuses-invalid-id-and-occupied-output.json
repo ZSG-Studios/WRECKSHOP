@@ -1,0 +1,7 @@
+{
+  "id": "native-protocol-stage-refuses-invalid-id-and-occupied-output",
+  "filter": "server::live::observations::native_protocol_stage_refuses_invalid_id_and_occupied_output",
+  "source": "game/server/live/cases/observations/native_protocol_stage_refuses_invalid_id_and_occupied_output.rs",
+  "group": "presentation",
+  "windows_only": false
+}

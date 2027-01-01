@@ -1,0 +1,7 @@
+{
+  "id": "entry-absence-and-unsupported-or-mixed-shapes-use-actual-helper",
+  "filter": "runtime::launch::protocol_deadline_startup::eligible::typed_controls::entry_absence_and_unsupported_or_mixed_shapes_use_actual_helper",
+  "source": "game/runtime/launch/cases/protocol_deadline_startup/entry_absence_and_unsupported_or_mixed_shapes_use_actual_helper.rs",
+  "group": "adapter-timing",
+  "windows_only": true
+}

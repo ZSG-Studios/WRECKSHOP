@@ -1,0 +1,7 @@
+{
+  "id": "protocol-queue-ninth-attempt-does-not-drop-capture-row",
+  "filter": "server::live::observations::protocol_queue_ninth_attempt_does_not_drop_capture_row",
+  "source": "game/server/live/cases/observations/protocol_queue_ninth_attempt_does_not_drop_capture_row.rs",
+  "group": "presentation",
+  "windows_only": false
+}

@@ -1,0 +1,7 @@
+{
+  "id": "persistence-unarmed-footer-preserves-ordinary-bytes",
+  "filter": "server::live::observations::persistence_unarmed_footer_preserves_ordinary_bytes",
+  "source": "game/server/live/cases/observations/persistence_unarmed_footer_preserves_ordinary_bytes.rs",
+  "group": "presentation",
+  "windows_only": false
+}

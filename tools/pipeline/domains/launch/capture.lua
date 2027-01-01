@@ -84,9 +84,90 @@ local function dependencies(ctx, flags, pins, data, files)
     return result, plan_pins
 end
 
+function match_protocol_deadline_review(actual, expected)
+    for key,value in pairs(expected) do
+        assert(actual[key] == value,"Protocol deadline review differs at " .. key)
+    end
+    for key in pairs(actual) do
+        assert(expected[key] ~= nil,"Unexpected field in Protocol deadline review")
+    end
+end
+
+function protocol_deadline_review_path(root, file)
+    local relative = path.relative(file,root):gsub("\\","/")
+    assert(relative ~= "" and relative ~= "." and not path.is_absolute(relative) and
+           not ("/" .. relative .. "/"):find("/../",1,true),"Protocol deadline review must be in the workspace")
+    return relative
+end
+
+function protocol_deadline_context(ctx)
+    return ctx.host == "windows" and ctx.target == "windows" and ctx.host_arch == "x86_64" and
+           ctx.target_arch == "x86_64" and ctx.can_execute == true and not ctx.slot and not ctx.data_root and not ctx.offline
+end
+
+function protocol_deadline_environment()
+    local environment = os.getenvs()
+    assert(type(environment) == "table","Protocol deadline process environment unavailable")
+    local mixed = {
+        WRECKSHOP_FRAME_CONTROL=true, WRECKSHOP_PAIRED_READY=true,
+        WRECKSHOP_LOCAL_QUALIFICATION=true, WRECKSHOP_PHASE_TIMING=true,
+        WRECKSHOP_LIVE_UPDATE_TIMING=true
+    }
+    for key in pairs(environment) do
+        assert(type(key) == "string","Invalid Protocol deadline environment key")
+        local name = key:upper()
+        assert(not mixed[name] and not name:match("^WRECKSHOP_.*_SELECTION$"),
+               "Protocol deadline selection conflicts with an inherited setup")
+    end
+end
+
+function protocol_deadline_paths(root, scenario, hook)
+    assert(scenario == path.join(root,"tools/pipeline/domains/gameplay/plan/stock.json") and
+           hook == path.join(root,"tools/pipeline/domains/daybreak/connection.lua"),
+           "Protocol deadline capture requires stock and the owned connection hook")
+end
+
+function protocol_deadline_selection(ctx, review, data, pins, run, incompatible, timeout)
+    assert(data.is_object(review) and data.is_object(pins.ArtifactSha256) and
+           data.is_object(pins.RoleBuildSha256),"Missing Protocol deadline review or staged role pins")
+    local artifacts, receipts = pins.ArtifactSha256, pins.RoleBuildSha256
+    local expected = {
+        SourceSha256=pins.SourceSha256, ScenarioSha256=pins.ScenarioSha256, PlannerSha256=pins.PlannerSha256,
+        HookSha256=pins.HookSha256, ProtocolSha256=pins.ProtocolSha256, StageManifestSha256=pins.StageManifestSha256,
+        ClientSha256=artifacts.client, ServerSha256=artifacts.server, WorkerSha256=artifacts.worker,
+        ModuleSha256=artifacts.module, PrivateHelperSha256=pins.PrivateHelperSha256,
+        ClientBuildSha256=receipts.client, ServerBuildSha256=receipts.server, IncompatibleSha256=incompatible,
+        IncompatibleBuildSha256=review.IncompatibleBuildSha256
+    }
+    local sources = import("tools.pipeline.domains.gameplay.session.sources",{rootdir=ctx.root,anonymous=true})
+    for _, key in ipairs({"SourceSha256","ScenarioSha256","PlannerSha256","HookSha256","ProtocolSha256",
+                          "StageManifestSha256","ClientSha256","ServerSha256","WorkerSha256","ModuleSha256",
+                          "PrivateHelperSha256","ClientBuildSha256","ServerBuildSha256","IncompatibleSha256",
+                          "IncompatibleBuildSha256"}) do
+        assert(sources.pin(expected[key]),"Missing Protocol deadline capture digest: " .. key)
+    end
+    assert(type(timeout) == "number" and timeout % 1 == 0 and timeout >= 10 and timeout <= 3600 and
+           type(pins.Commit) == "string" and #pins.Commit == 40 and pins.Commit:match("^[0-9a-f]+$"),
+           "Invalid Protocol deadline capture bounds or revision")
+    for _, digest in pairs(artifacts) do
+        assert(incompatible ~= digest,"Protocol deadline capture requires a distinct incompatible image")
+    end
+    expected.SchemaVersion,expected.Kind,expected.Mode = 1,"SupervisedProtocolDeadlineCapture","Protocol"
+    expected.Role,expected.Attempt,expected.StageRun,expected.Commit = "Host",1,run,pins.Commit
+    local first, last, limit = review.FirstTick, review.LastTick, review.MaxPoints
+    assert(type(first) == "number" and type(last) == "number" and sources.positive(first) and
+           sources.positive(last) and last - first >= 2 and last - first <= 15 and
+           type(limit) == "number" and limit % 1 == 0 and limit >= 1 and limit <= 512,
+           "Invalid absolute Protocol deadline window or point bound")
+    expected.FirstTick,expected.LastTick,expected.MaxPoints = first,last,limit
+    expected.FirstAnchorOffset,expected.LastAnchorOffset,expected.TimeoutSeconds = 61,63,timeout
+    match_protocol_deadline_review(review,expected)
+    return expected
+end
+
 -- Embed the one independently reviewed setup the caller selected. Its bytes match the
 -- caller's pin and its terms match these inputs. Capture never writes a review itself.
-function reviewed_setup(ctx, flags, inputs, source, data)
+function reviewed_setup(ctx, flags, inputs, source, data, stage)
     local opts = {rootdir = ctx.root, anonymous = true}
     if not flags["review-input"] and not flags["contact-denial-fixture-sha256"] then return nil end
     local file = path.absolute(flags["review-input"],ctx.root)
@@ -99,6 +180,26 @@ function reviewed_setup(ctx, flags, inputs, source, data)
     local raw,sha = import("tools.pipeline.domains.gameplay.session.sources",opts).read(
         file,flags["review-input-sha256"]:upper(),false,4096)
     local supplied = data.decode(raw,"startup review")
+    if data.is_object(supplied) and supplied.Kind == "SupervisedProtocolDeadlineCapture" then
+        require_pin(ctx,protocol_deadline_context(ctx) and stage and not flags["trial-mode"] and
+                    not flags["compact-role-publication-sha256"],
+                    "Protocol deadline capture requires ordinary staged publications")
+        protocol_deadline_environment()
+        relative = protocol_deadline_review_path(ctx.root,file)
+        protocol_deadline_paths(ctx.root,path.absolute(flags["scenario-file"],ctx.root),
+                                path.absolute(flags["connection-hooks"],ctx.root))
+        local pins = {
+            Commit=source.Commit, SourceSha256=source.SourceSha256, ScenarioSha256=inputs.ScenarioSha256,
+            PlannerSha256=inputs.PlannerSha256, HookSha256=inputs.HookSha256,
+            ProtocolSha256=stage.ProjectIdentity.ProtocolSha256, StageManifestSha256=stage.ManifestSha256,
+            ArtifactSha256=stage.ArtifactSha256, PrivateHelperSha256=stage.PrivateHelper.sha256,
+            RoleBuildSha256={client=stage.PrivateHelper.client,server=stage.PrivateHelper.server}
+        }
+        local review = protocol_deadline_selection(ctx,supplied,data,pins,path.filename(stage.RunPath),
+                                                   supplied.IncompatibleSha256,supplied.TimeoutSeconds)
+        return {ProtocolDeadlineSelection=review,ProtocolDeadlineSelectionSha256=sha,
+                ProtocolDeadlineSelectionFile=relative},sha,"Protocol deadline"
+    end
     if data.is_object(supplied) and supplied.Kind == "SupervisedH11" then
         require_pin(ctx,not flags["trial-mode"] and path.absolute(flags["scenario-file"],ctx.root) ==
                     path.join(ctx.root,"tools/pipeline/domains/gameplay/plan/stock.json"),
@@ -173,7 +274,7 @@ function run(ctx, flags, subject)
     local inputs, plan_pins = dependencies(ctx, flags, pins, data, env.files)
     local profile, release
     if trial then profile,release = verify_trial(stage,source) end
-    local setup,setup_sha,setup_kind = reviewed_setup(ctx,flags,inputs,source,data)
+    local setup,setup_sha,setup_kind = reviewed_setup(ctx,flags,inputs,source,data,stage)
     local function verify_final(latest_source, latest_rows)
         phase(ctx, "recheck-pin-inputs")
         if compact then public.bind_compact(ctx,env,compact) end
@@ -194,7 +295,7 @@ function run(ctx, flags, subject)
                    "Gameplay trial profile or distinct mismatch release changed during capture")
         end
         if setup then
-            local _,current_sha = reviewed_setup(ctx,flags,latest,latest_source,data)
+            local _,current_sha = reviewed_setup(ctx,flags,latest,latest_source,data,current)
             require_pin(ctx,current_sha == setup_sha,"Original " .. setup_kind .. " setup changed during capture")
         end
     end

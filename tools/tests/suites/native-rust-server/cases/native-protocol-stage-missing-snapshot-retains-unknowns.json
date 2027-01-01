@@ -1,0 +1,7 @@
+{
+  "id": "native-protocol-stage-missing-snapshot-retains-unknowns",
+  "filter": "server::live::observations::native_protocol_stage_missing_snapshot_retains_unknowns",
+  "source": "game/server/live/cases/observations/native_protocol_stage_missing_snapshot_retains_unknowns.rs",
+  "group": "presentation",
+  "windows_only": false
+}

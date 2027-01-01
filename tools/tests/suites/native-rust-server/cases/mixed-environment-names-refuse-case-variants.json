@@ -1,0 +1,7 @@
+{
+  "id": "mixed-environment-names-refuse-case-variants",
+  "filter": "runtime::launch::protocol_deadline_startup::eligible::typed_controls::mixed_environment_names_refuse_case_variants",
+  "source": "game/runtime/launch/cases/protocol_deadline_startup/mixed_environment_names_refuse_case_variants.rs",
+  "group": "adapter-timing",
+  "windows_only": true
+}

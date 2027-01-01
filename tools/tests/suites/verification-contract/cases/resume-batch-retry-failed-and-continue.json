@@ -1,0 +1,5 @@
+{
+  "id": "resume-batch-retry-failed-and-continue",
+  "check": "resume",
+  "mode": "retry-failed-and-continue"
+}

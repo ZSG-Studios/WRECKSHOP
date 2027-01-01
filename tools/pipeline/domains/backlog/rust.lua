@@ -149,7 +149,7 @@ local function artifact(ctx, common, config, output, triple, stdout, stderr, rec
     return common.sha256(image),image,worker
 end
 
-local function with_native_receipts(common,scope,refs,selected,worker_root,operation)
+local function with_native_receipts(common,scope,refs,selected,worker_root,operation,failure_context)
     local cleanup_recorded
     local function record_fixture_cleanup(result)
         local empty = os.isdir(worker_root) and not os.islink(worker_root) and
@@ -175,16 +175,16 @@ local function with_native_receipts(common,scope,refs,selected,worker_root,opera
                     end}
                 }
             end
-            if worker_root then
-                try {
-                    function () common.write_json(path.join(scope,"failure.json"),{cases=selected,result="fail"}) end,
-                    catch {function(receipt_error)
-                        print("Could not record native failure receipt: " .. tostring(receipt_error))
-                    end}
-                }
-            else
-                common.write_json(path.join(scope,"failure.json"),{cases=selected,result="fail"})
-            end
+            try {
+                function ()
+                    local failure = {cases=selected,result="fail"}
+                    if failure_context then failure.worker_launch_fixture = failure_context end
+                    common.write_json(path.join(scope,"failure.json"),failure)
+                end,
+                catch {function(receipt_error)
+                    print("Could not record native failure receipt: " .. tostring(receipt_error))
+                end}
+            }
             raise("%s failed in %s: %s",table.concat(refs,", "),scope,tostring(reason))
         end}
     }
@@ -371,9 +371,19 @@ local function run_selected(ctx, common, spec, triple, output, records, profile,
                                  sha256=body_sha}
     end
     assert(not sibling or common.snapshot(ctx,{sibling.path}) == sibling.digest,"Sibling native inventory changed")
-    common.write_json(path.join(scope,"request.json"),{profile=profile, target=triple, cases=selected,
-                      inputs=inputs,engine_sha256=engine,scope=ctx.scope,result="incomplete",
-                      harness_input_sha256=harness_input})
+    local launch_fixture, fixture_request, fixture, fixture_binding, fixture_binding_sha, failure_context
+    if profile == "server" then
+        launch_fixture = import("tools.pipeline.domains.backlog.worker_launch_fixture", opts)
+        fixture_request = launch_fixture.request(ctx, selected)
+    end
+    local request_path = path.join(scope,"request.json")
+    common.write_json(request_path,{profile=profile,target=triple,cases=selected,inputs=inputs,
+                      engine_sha256=engine,scope=ctx.scope,result="incomplete",
+                      harness_input_sha256=harness_input,worker_launch_fixture=fixture_request})
+    if fixture_request then
+        failure_context = {phase="probe-preparation",request_sha256=common.sha256(request_path),
+                           cases=fixture_request.cases,process=fixture_request.process}
+    end
     local assets = path.join(scope,"assets")
     os.mkdir(assets)
     local envs = {BEVY_ASSET_ROOT=assets}
@@ -389,6 +399,18 @@ local function run_selected(ctx, common, spec, triple, output, records, profile,
     end
     local harness,image,worker,job,env
     with_native_receipts(common,scope,refs,selected,worker_root,function ()
+        if fixture_request then
+            fixture = launch_fixture.prepare(ctx, common, scope, triple, fixture_request)
+            assert(common.sha256(request_path) == failure_context.request_sha256, "Worker launch request changed")
+            fixture_binding = path.join(scope,fixture_request.binding)
+            assert(not os.exists(fixture_binding) and not os.islink(fixture_binding),
+                   "Worker launch fixture binding already exists")
+            common.write_json(fixture_binding,{request_sha256=failure_context.request_sha256,proof=fixture})
+            fixture_binding_sha = common.sha256(fixture_binding)
+            failure_context.binding_sha256 = fixture_binding_sha
+            failure_context.phase = "harness-preparation"
+            envs.WRECKSHOP_TEST_L198_PROBE = fixture.image
+        end
         if hold then
             local process = import("tools.pipeline.domains.launch.process",opts)
             job = table.copy(ctx)
@@ -400,7 +422,15 @@ local function run_selected(ctx, common, spec, triple, output, records, profile,
             process.prepare(job)
             env = process.environment(job)
         end
+        if fixture then
+            launch_fixture.confirm(common, fixture)
+            failure_context.phase = "cargo"
+        end
         local out, err = common.checked(ctx,"cargo",flags,"rust-" .. profile,{envs=envs})
+        if fixture then
+            failure_context.phase = "harness-readback"
+            launch_fixture.confirm(common, fixture)
+        end
         harness,image,worker = artifact(ctx,common,profile,output,triple,out,err,records)
         assert(inputs == common.snapshot(ctx,paths) and engine == common.engine(ctx),"Rust inputs changed during execution")
         if worker_root then
@@ -411,7 +441,7 @@ local function run_selected(ctx, common, spec, triple, output, records, profile,
                 end
             end
         end
-    end)
+    end,failure_context)
     local function publish(check)
         local passed = {}
         for _, item in ipairs(selected) do
@@ -422,6 +452,13 @@ local function run_selected(ctx, common, spec, triple, output, records, profile,
             if worker then
                 assert(common.sha256(worker.path) == worker.sha256,"Worker CLI executable changed")
                 item.worker = worker
+            end
+            if fixture and launch_fixture.binds(item.id) then
+                launch_fixture.confirm(common, fixture)
+                assert(common.sha256(request_path) == failure_context.request_sha256 and
+                       common.sha256(fixture_binding) == fixture_binding_sha, "Worker launch binding changed")
+                item.worker_launch_fixture = fixture
+                item.worker_launch_fixture_binding_sha256 = fixture_binding_sha
             end
             item.diagnostic = ctx.diagnostic == true
             common.write_json(path.join(scope,item.id,"result.json"),item)
@@ -443,6 +480,62 @@ local function run_selected(ctx, common, spec, triple, output, records, profile,
         return passed
     end
     return publish()
+end
+
+local focused_targets = {["client-inline"]="ci", ["worker-check"]="wc", ["trial-client"]="tc", client="cl", server="sv"}
+local focused_cases = {
+    ["native-rust-trial-client/failed-formation-preserves-the-unpaired-action"]=true,
+    ["native-rust-client/ambiguous-game-peer-row-contains-no-inferred-identity"]=true,
+    ["native-rust-client/committed-game-peer-row-preserves-full-width-identity"]=true,
+    ["native-rust-client/original-script-row-retains-host-digest-and-record-sequence"]=true,
+    ["native-rust-server/ambiguous-game-peer-row-contains-no-inferred-identity"]=true,
+    ["native-rust-server/committed-game-peer-row-preserves-full-width-identity"]=true,
+    ["native-rust-server/original-script-row-retains-host-digest-and-record-sequence"]=true,
+    ["native-rust-client-inline/contact-denial-host-bound-to-allocated-capture"]=true,
+    ["native-rust-client-inline/contact-denial-client-scope-is-full-width-correlation-only"]=true,
+    ["native-rust-client-inline/contact-denial-rejects-original-capture-mismatch"]=true,
+    ["native-rust-client-inline/contact-denial-rejects-extra-fields-and-unknown-role"]=true,
+    ["native-rust-client-inline/contact-denial-rejects-wrong-vector-and-missing-script"]=true,
+    ["native-rust-client-inline/contact-denial-rejects-replacement-attempt-and-zero-scope"]=true,
+    ["native-rust-server/contact-denial-host-bound-to-allocated-capture"]=true,
+    ["native-rust-server/contact-denial-client-scope-is-full-width-correlation-only"]=true,
+    ["native-rust-server/contact-denial-rejects-original-capture-mismatch"]=true,
+    ["native-rust-server/contact-denial-rejects-extra-fields-and-unknown-role"]=true,
+    ["native-rust-server/contact-denial-rejects-wrong-vector-and-missing-script"]=true,
+    ["native-rust-server/contact-denial-rejects-replacement-attempt-and-zero-scope"]=true
+}
+
+
+-- These paired-start cases can share the ordinary Windows client test cache.
+local warm_client_cases = {
+    ["paired-selection-binds-mode-role-and-layout"]=true,
+    ["paired-initial-layout-preserves-window-controls"]=true,
+    ["steady-initial-descriptor-preserves-ordinary-defaults"]=true,
+    ["marker-binds-original-attempt-and-preserves-trace-suffix"]=true,
+    ["only-a-ready-client-can-consume-release-once"]=true,
+    ["local-exit-precedes-paired-release"]=true
+}
+
+local function focused_case_output(ctx, common, env, target_name)
+    local run = path.directory(ctx.work_dir)
+    assert(run == path.join(ctx.root,".data/validation/verification",ctx.run_id),
+           "Focused native cases require a primary verification workspace")
+    local id = ctx.run_id:lower()
+    local name = id:gsub("-", "")
+    assert(#name == 32 and name:match("^[0-9a-f]+$") and
+           id == table.concat({name:sub(1,8),name:sub(9,12),name:sub(13,16),name:sub(17,20),name:sub(21)},"-"),
+           "Invalid focused native run ID")
+    local directory = path.join(ctx.root,".data/tmp",name)
+    local locator = path.join(run,"focused-native-target.json")
+    if not os.exists(locator) and not os.islink(locator) then
+        assert(not os.exists(directory) and not os.islink(directory),"Reused focused native target")
+        env.files.directory(directory)
+        common.write_json(locator,{directory=name})
+    end
+    assert(os.isfile(locator) and not os.islink(locator),"Invalid focused native target locator")
+    assert(common.read_json(locator).directory == name and os.isdir(directory) and not os.islink(directory),
+           "Changed focused native target ownership")
+    return path.join(directory,target_name)
 end
 
 function run_batch(ctx, records, profile, sibling, collect)
@@ -472,12 +565,35 @@ function run_batch(ctx, records, profile, sibling, collect)
         elseif profile == "worker-trace" then target_name = "wt" end
     end
     local output = path.join(ctx.root,".data/build/native-tests",triple,target_name)
+    if env.host == "windows" and ctx.scope == "case" and #records == 1 and ctx.run_id and
+       path.directory(ctx.work_dir) == path.join(ctx.root,".data/validation/verification",ctx.run_id) then
+        local row = records[1]
+        local binding = (profile == "client-inline" or profile == "worker-check") and
+                        row.source:match("^game/runtime/bindings/live/cases/tests/")
+        if binding or focused_cases[ctx.name .. "/" .. row.id] then
+            output = focused_case_output(ctx,common,env,focused_targets[profile])
+        elseif profile == "client-inline" and ctx.name == "native-rust-client-inline" and
+               ctx.target == "windows" and ctx.host_arch == "x86_64" and ctx.target_arch == "x86_64" and
+               triple == "x86_64-pc-windows-gnullvm" and warm_client_cases[row.id] then
+            output = path.join(ctx.root,".data/build/native-tests",triple,"client")
+        end
+    end
     -- Keep same-profile invocations exclusive until their harness receipts
     -- are sealed. Cargo releases its target lock before that step.
+    local pending_assertion
     return env.files.exclusive(path.join(output,"native-suite.lock"),function()
+        if ctx.native_case_assertion then
+            ctx.defer_native_assertion_receipt = function(publish)
+                assert(not pending_assertion, "Native assertion receipt already deferred")
+                pending_assertion = publish
+            end
+        end
         local passed = run_selected(ctx,common,spec,triple,output,records,profile,sibling)
         if collect then collect(passed) end
         return passed
+    end,function(failure)
+        ctx.defer_native_assertion_receipt = nil
+        if failure and pending_assertion then pending_assertion() end
     end)
 end
 

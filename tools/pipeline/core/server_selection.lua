@@ -2,7 +2,7 @@
 -- filter remains exact and a focused receipt never becomes a workspace pass.
 local data = import("data", {rootdir=os.scriptdir(), anonymous=true})
 local bytes = import("core.base.bytes", {anonymous=true})
-local order = {"timing", "presentation", "protocol-diagnostics", "control-files", "lifecycle", "restoration-job", "restoration-stop", "restoration-adapter", "adapter-timing", "peer-timing", "native-timing", "applied-input"}
+local order = {"timing", "presentation", "protocol-diagnostics", "control-files", "lifecycle", "restoration-job", "restoration-stop", "restoration-adapter", "adapter-timing", "peer-timing", "native-timing", "applied-input", "deadline-fixtures"}
 
 function inventory(root)
     local dir = path.join(root, "tools", "tests")
@@ -29,7 +29,7 @@ function inventory(root)
         groups[group.name] = cases
         total = total + #cases
     end
-    assert(total == 196, "Incomplete server test inventory")
+    assert(total == 235, "Incomplete server test inventory")
     return groups, inventory.Subjects
 end
 

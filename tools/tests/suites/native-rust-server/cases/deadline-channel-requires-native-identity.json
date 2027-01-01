@@ -1,0 +1,7 @@
+{
+  "id": "deadline-channel-requires-native-identity",
+  "filter": "runtime::supervisor::deadline_selection_controls::deadline_channel_requires_native_identity",
+  "source": "game/runtime/cases/supervisor/deadline_channel_requires_native_identity.rs",
+  "group": "adapter-timing",
+  "windows_only": false
+}

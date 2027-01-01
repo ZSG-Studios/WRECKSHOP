@@ -14,7 +14,7 @@ local function test_startup(status, spec)
     end
 end
 
-local function test_teardown(status,spec)
+local function test_teardown(status,reason_codes,spec)
     local calls, children = {}, {}
     local function dispose(key,reason,fault)
         return {reason=reason,action=function()
@@ -50,19 +50,32 @@ local function test_teardown(status,spec)
             return status.release_session(context,function()
                 count = count + 1
                 context.daybreak_release_result = report
+                if accepted == "throw" then raise("private provider detail") end
                 return accepted
             end)
         end)
-        assert(count == 1 and final.failure == expected and final.released == (expected == nil),
+        assert(count == 1 and context.daybreak_release_result == report and final.failure == expected and
+            final.released == (expected == first),
             "Session release disagrees with its original cleanup report")
     end
-    local failure = "Reviewed image lease disposal failed for session roles"
+    local failure = "Provider session release remains unconfirmed"
+    local generic_failure = "Process or image finalization did not complete"
+    local worker_unconfirmed = {complete=false,failures={"original worker closure remains unconfirmed"}}
+    assert(reason_codes.code(failure) == "provider-session-release-remains-unconfirmed" and
+        reason_codes.code("Worker cleanup incomplete; " .. failure) == "worker-cleanup-incomplete",
+        "Provider cleanup reason lost its code or displaced an earlier failure")
     release_case(true,nil,nil,nil)
     release_case(true,{complete=true,failures={}},nil,nil)
+    release_case(true,nil,"primary failure","primary failure")
+    release_case(false,nil,nil,failure)
     release_case(false,{complete=true,failures={}},nil,failure)
     release_case(true,{complete=false,failures={}},nil,failure)
     release_case(true,{complete=true,failures={"original worker closure remains unconfirmed"}},
         "primary failure","primary failure; " .. failure)
+    release_case("throw",worker_unconfirmed,"primary failure; worker cleanup incomplete",
+        "primary failure; worker cleanup incomplete; " .. failure)
+    release_case("throw",nil,nil,generic_failure)
+    release_case("throw",{complete=true,failures={}},nil,generic_failure)
     local finish_called = false
     local incomplete = status.teardown("primary failure",{{role="A",steps={{
         reason="role log did not drain",action=function() return false end}}}},{},function() finish_called=true end)
@@ -146,6 +159,9 @@ function check(ctx,row,spec,work)
     elseif spec.publication then
         test_publication(status,spec)
         if row.id == "manifest-failure-preserves-primary" then wide_failure_prefix(ctx,status,spec,work) end
-    else test_teardown(status,spec) end
+    else
+        local reason_codes = import("tools.pipeline.domains.launch.reason",{rootdir=ctx.root,anonymous=true})
+        test_teardown(status,reason_codes,spec)
+    end
     return true
 end

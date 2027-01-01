@@ -25,6 +25,7 @@ function run(ctx, count, check)
         assert(response.n > 1 or response[1] ~= nil, "case returned no value [" .. source .. "]")
         assert(response.n == 1, "case returned more than one value [" .. source .. "]")
         local evidence = response[1]
+        if runner.is_assertion_failure(evidence) then return evidence end
         if type(evidence) == "table" then
             assert(data.is_object(evidence) and not maps.empty(evidence), "missing case evidence")
             data.write(path.join(work,"launch.json"),evidence)

@@ -1,0 +1,7 @@
+{
+  "id": "worker-launch-preserves-ordinary-environment-on-initial-and-replacement",
+  "filter": "runtime::supervisor::tests::worker_launch_preserves_ordinary_environment_on_initial_and_replacement",
+  "source": "game/runtime/cases/supervisor/worker_launch_preserves_ordinary_environment_on_initial_and_replacement.rs",
+  "group": "deadline-fixtures",
+  "windows_only": true
+}

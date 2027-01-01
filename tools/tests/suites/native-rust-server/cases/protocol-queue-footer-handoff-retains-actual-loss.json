@@ -1,0 +1,7 @@
+{
+  "id": "protocol-queue-footer-handoff-retains-actual-loss",
+  "filter": "server::live::observations::protocol_queue_footer_handoff_retains_actual_loss",
+  "source": "game/server/live/cases/observations/protocol_queue_footer_handoff_retains_actual_loss.rs",
+  "group": "presentation",
+  "windows_only": false
+}

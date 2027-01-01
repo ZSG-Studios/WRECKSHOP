@@ -1,0 +1,7 @@
+{
+  "id": "digest-decoder-and-actual-image-comparator-refuse-mismatches",
+  "filter": "runtime::launch::protocol_deadline_startup::eligible::typed_controls::digest_decoder_and_actual_image_comparator_refuse_mismatches",
+  "source": "game/runtime/launch/cases/protocol_deadline_startup/digest_decoder_and_actual_image_comparator_refuse_mismatches.rs",
+  "group": "adapter-timing",
+  "windows_only": true
+}

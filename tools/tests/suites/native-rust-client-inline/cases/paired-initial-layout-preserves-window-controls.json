@@ -1,0 +1,6 @@
+{
+  "id": "paired-initial-layout-preserves-window-controls",
+  "filter": "client::rendering::initial_descriptor_tests::paired_initial_layout_preserves_window_controls",
+  "source": "game/client/rendering/cases/paired_initial_layout_preserves_window_controls.rs",
+  "windows_only": true
+}

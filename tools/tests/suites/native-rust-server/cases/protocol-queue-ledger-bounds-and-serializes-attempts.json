@@ -1,0 +1,7 @@
+{
+  "id": "protocol-queue-ledger-bounds-and-serializes-attempts",
+  "filter": "server::live::observations::protocol_queue_ledger_bounds_and_serializes_attempts",
+  "source": "game/server/live/cases/observations/protocol_queue_ledger_bounds_and_serializes_attempts.rs",
+  "group": "presentation",
+  "windows_only": false
+}

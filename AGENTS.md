@@ -2,20 +2,30 @@
 
 ## Before any test
 
-**Target zero open issues. At 16, stop unrelated work and focus on repairs
-until the register is clear.** Apply the [backlog limit](markdowns/team.md#backlog-limit)
+**Prioritize running ready tests and checking off verified fixes.** At each
+handoff apply [verification order](markdowns/team.md#verification-order).
+Use matching evidence immediately. Otherwise MAIN releases each reviewed,
+eligible check and its operator starts it in the same scheduling pass.
+Keep independent checks moving during failure repair. Measure progress by
+observed outcomes and verified closures. Staffing and preparation alone
+do not prove a fix.
+
+**At 16 unresolved issues in the authorized stage, stop unrelated work
+until that stage reaches zero.** Keep later issues visible and deferred.
+Apply the [backlog limit](markdowns/team.md#backlog-limit)
 on intake, recovery and dispatch. Keep diagnosing, fixing, reviewing, building
 and proving fixes in parallel. Preserve every finding, including any excess.
 Only verified resolutions leave the open list.
 
-**Prove fixes without launching the game first.** Immediately work through
-every issue that can close using current evidence, a focused regression,
-an isolated tool or a non-game build. Start independent work together.
-Reserve live runs for proof that requires the game. Keep mixed issues open
-until both the non-game and live requirements pass.
+**After multiplayer repairs, default to the full Windows multiplayer suite.**
+Follow the [repair loop](markdowns/team.md#multiplayer-repair-loop).
+Start each eligible step as its own prerequisites pass. Run independent
+checks alongside it. Require a separate focused run only for a genuine
+prerequisite or coverage the suite cannot supply.
 
 Complete and review the repairs affecting each check before ordinary
-verification. Release independent checks without waiting for other owners.
+verification. Release all ready checks together. Group only by shared
+inputs and dependencies. No fixed issue count limits a release.
 If diagnosis requires new evidence,
 MAIN applies [diagnostic admission](markdowns/team.md#diagnostic-admission)
 automatically within the authorized stage. Never grant acceptance from that run.
@@ -23,10 +33,13 @@ The [repair batch rule](markdowns/team.md#repair-batch-rule)
 controls every test start, including focused checks, synthetic cases, retries
 and previously queued work. Only MAIN can release the current reviewed batch.
 Check the actual release, inputs and user holds immediately before starting.
-On failure withdraw only unstarted checks that depend on the failed step or
-invalidated inputs. Preserve running jobs, original evidence and independent
-releases. Recheck the affected path after repair. Full acceptance still
-requires all mandatory evidence.
+On failure, preserve the original evidence and pause only unstarted checks
+that depend on the failed step or invalidated inputs. Keep running jobs and
+independent releases in place. Repair and independently review the affected
+path promptly. After MAIN releases the changed inputs, retest the failed or
+invalidated checks from the first affected step, then resume ready successors.
+Reuse passing receipts whose inputs and predecessors still match. Full
+acceptance requires all mandatory evidence.
 A timer, skill example or free resource never grants permission.
 
 ## Check scripts and paths before launch
@@ -66,6 +79,10 @@ A timer, skill example or free resource never grants permission.
 - For direct requests, carry out the authorized work and apply the
   [follow-through check](markdowns/team.md#follow-through-check) before
   reporting completion. Reuse existing approvals within their scope.
+- A question requires a supported answer in the same turn. Check the
+  available evidence and follow leads without another prompt. Keep working
+  through failed lookups. Report concrete findings once. Only stop short
+  when a real limit prevents further investigation, and identify that limit.
 - Follow [Short wakes](markdowns/plan/delivery.md#short-wakes) for every
   assignment wake, including work outside an issue folder. Keep the task body
   in the assigned file. On resume read only its changed inputs and reuse
@@ -74,6 +91,8 @@ A timer, skill example or free resource never grants permission.
 - Confirm the user's scope and active holds. Read the [WRECKSHOP skill](.agents/skills/wreckshop-workflow/SKILL.md)
   for project work. For status questions read only the relevant current
   records. Do not launch jobs or contact other chats to collect status.
+- Use the [startup and issue intake rule](#startup-and-issue-intake) before
+  accepting work from the public checkout.
 - Before changing anything, follow [issue recovery](markdowns/team.md#issue-recovery).
   Match the current role, stage, existing reservations and actual jobs to
   the [issue register](markdowns/issues.md), the assigned issue folder and the
@@ -118,9 +137,11 @@ untouched. Never stage them or depend on their presence for builds or tests.
   and authorizes verification and stage acceptance. Each specialist
   [integrates its own repairs](markdowns/team.md#integration-ownership).
   Warden owns workflow audits, skill maintenance and the derived issue register
-  in a swarm. The assigned issue owner writes the issue folder. In solo work
+  in a swarm. One lead owns the issue. Each contributor writes the assigned
+  phase under [same-turn issue updates](markdowns/team.md#same-turn-issue-updates). In solo work
   maintain the same folders and index. Voice handles planning and user decisions
-  outside worker rotation.
+  outside worker rotation. Follow [Voice to MAIN](markdowns/plan/delivery.md#voice-to-main)
+  for a single short pointer per actionable change. Never forward transcripts.
 - During authorized monitoring, Watchdog reconciles only changed working-set
   pointers and revisions, intake signals, pickups and original receipts. Apply
   only exact preauthorized moves or transfers and confirm destination pickup
@@ -172,7 +193,7 @@ and the editor separate from player and server. Respect the
 ## Issue records
 
 - Put all authored issue facts and history in `markdowns/issues/WS-###/`.
-  Each issue has one writer and four files. `README.md` is the self-contained
+  Each issue has four files with one writer per file at a time. `README.md` is the self-contained
   current overview. `repair.md`, `review.md` and `verification.md` hold dated
   details and link back to the overview without repeating mutable status.
   Keep raw evidence and authorizations in their original locations. Outside
@@ -189,6 +210,21 @@ and the editor separate from player and server. Respect the
   Keep the cause, correction, review scope, input identity, actual results,
   remaining proof and dated history sufficient for another owner to resume.
   Keep the public record safe and label missing facts Unknown.
+
+### Startup and issue intake
+
+- Start the public workflow in place on the verified checkout with existing
+  roles and records. Preserve existing work and holds. Do not bootstrap a
+  separate checkout, shadow backlog, synthetic identity or automatic task.
+- Follow [Same-turn issue updates](markdowns/team.md#same-turn-issue-updates)
+  before accepting issue work, including a confirmed defect found during
+  non-issue work. Use the canonical folder for issue intake and keep only
+  pointers and authority in operational records.
+- Pairing is optional for authorized local work. An actual transfer requires
+  pairing and confirmed destination pickup for the exact assignment, scope
+  and revision before accepting the transfer. Follow the
+  [transfer procedure](markdowns/team.md#watchdog-intake-and-transfers).
+  Existing ownership and holds apply until that pickup is verified.
 
 ### Daily issue archives
 
@@ -249,7 +285,8 @@ and the editor separate from player and server. Respect the
   through diagnosis, integration, verification, and checkoff. Resume any chat
   that stopped with eligible work remaining. Keep the goal active through
   mandatory holds and resume it at the first eligible step.
-- Prove the repaired path with the smallest sufficient check. Add a focused
+- Use the multiplayer repair loop for affected sessions. For other work,
+  prove the repaired path with the smallest sufficient check. Add a focused
   regression or refusal control when existing checks miss the failure. Reuse
   matching evidence and combine independent repairs before rerunning affected
   checks. For a runtime defect, require a passing execution against the changed
@@ -282,6 +319,9 @@ and the editor separate from player and server. Respect the
   Keep compatibility commands thin and preserve full-suite obligations.
 - Keep generated data under ignored `.data/`. One writer per file, Git index,
   artifact and environment. Follow [build capacity and acceptance](markdowns/team.md#build-capacity-and-acceptance).
+  [Reuse compatible Bevy artifacts](markdowns/skills/tooling.md#bevy-build-reuse)
+  on builds, tests and retries. Record why a cold build is necessary before
+  choosing one. Preserve required isolation and verify the current executable.
   Isolate mutable outputs and wait only on a named conflict or prerequisite.
   Preserve user edits, running jobs, open editors, unsaved state and loaded
   binaries. Reuse the matching session. Diagnose stale state before an authorized

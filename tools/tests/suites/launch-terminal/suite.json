@@ -7,6 +7,8 @@
       "id": "startup-stop-preserves-failure",
       "file": "cases/startup-stop-preserves-failure.json"
     },
+    {"id": "clean-stop-publication-cutoff", "file": "cases/clean-stop-publication-cutoff.json", "native_source": "tools/tests/suites/launch-terminal/units/clean-stop-publication-cutoff.lua"},
+    {"id": "full-data-owner-drain", "file": "cases/full-data-owner-drain.json", "native_source": "tools/tests/suites/launch-terminal/units/full-data-owner-drain.lua"},
     {
       "id": "stream-disposal-continues",
       "file": "cases/stream-disposal-continues.json"
@@ -43,6 +45,9 @@
     {"id": "session-adapter-moving", "file": "cases/session-adapter-moving.json", "native_source": "tools/tests/suites/launch-terminal/cases/session-adapter-moving.lua"},
     {"id": "session-adapter-concurrent", "file": "cases/session-adapter-concurrent.json", "native_source": "tools/tests/suites/launch-terminal/cases/session-adapter-concurrent.lua"},
     {"id": "session-adapter-protocol", "file": "cases/session-adapter-protocol.json", "native_source": "tools/tests/suites/launch-terminal/cases/session-adapter-protocol.lua"},
+    {"id": "protocol-barrier-failure-reporting", "file": "cases/protocol-barrier-failure-reporting.json", "native_source": "tools/tests/suites/launch-terminal/cases/protocol-barrier-failure-reporting.lua"},
+    {"id": "protocol-plan-attempt", "file": "cases/protocol-plan-attempt.json", "native_source": "tools/tests/suites/launch-terminal/units/protocol-plan-attempt.lua"},
+    {"id": "protocol-authored-checkpoints", "file": "cases/protocol-authored-checkpoints.json", "native_source": "tools/tests/suites/launch-terminal/units/protocol-authored-checkpoints.lua"},
     {"id": "session-adapter-prerequisite-refusal", "file": "cases/session-adapter-prerequisite-refusal.json", "native_source": "tools/tests/suites/launch-terminal/cases/session-adapter-prerequisite-refusal.lua"},
     {"id": "session-adapter-observation-refusal", "file": "cases/session-adapter-observation-refusal.json", "native_source": "tools/tests/suites/launch-terminal/cases/session-adapter-observation-refusal.lua"},
     {"id": "worker-lifetime-positive", "file": "cases/worker-lifetime-positive.json", "native_source": "tools/tests/suites/launch-terminal/units/worker-lifetime-positive.lua"},
@@ -64,6 +69,7 @@
     {"id": "worker-lifetime-shutdown-order", "file": "cases/worker-lifetime-shutdown-order.json", "native_source": "tools/tests/suites/launch-terminal/units/worker-lifetime-shutdown-order.lua"},
     {"id": "worker-lifetime-process-order", "file": "cases/worker-lifetime-process-order.json", "native_source": "tools/tests/suites/launch-terminal/units/worker-lifetime-process-order.lua"},
     {"id": "full-b-publication-readiness", "file": "cases/full-b-publication-readiness.json", "native_source": "tools/tests/suites/launch-terminal/units/full-b-publication-readiness.lua"},
+    {"id": "full-provider-retirement-failure", "file": "cases/full-provider-retirement-failure.json", "native_source": "tools/tests/suites/launch-terminal/units/full-provider-retirement-failure.lua"},
     {"id": "worker-interruption-closed-evidence", "file": "cases/worker-interruption-closed-evidence.json", "native_source": "tools/tests/suites/launch-terminal/units/worker-interruption-closed-evidence.lua"},
     {"id": "rejoin-owner-sequence", "file": "cases/rejoin-owner-sequence.json", "native_source": "tools/tests/suites/launch-terminal/units/rejoin-owner-sequence.lua"},
     {"id": "trial-baseline-admission-wait", "file": "cases/trial-baseline-admission-wait.json", "native_source": "tools/tests/suites/launch-terminal/units/trial-baseline-admission-wait.lua"},
@@ -96,6 +102,7 @@
     {"id": "case-without-result", "file": "cases/case-without-result.json", "native_source": "tools/tests/suites/launch-terminal/units/case-without-result.lua"},
     {"id": "rejoin-window-hold", "file": "cases/rejoin-window-hold.json", "native_source": "tools/tests/suites/launch-terminal/units/rejoin-window-hold.lua"},
     {"id": "early-ticket", "file": "cases/early-ticket.json", "native_source": "tools/tests/suites/launch-terminal/units/early-ticket.lua"},
-    {"id": "worker-lifetime-replaced-leave", "file": "cases/worker-lifetime-replaced-leave.json", "native_source": "tools/tests/suites/launch-terminal/units/worker-lifetime-replaced-leave.lua"}
+    {"id": "worker-lifetime-replaced-leave", "file": "cases/worker-lifetime-replaced-leave.json", "native_source": "tools/tests/suites/launch-terminal/units/worker-lifetime-replaced-leave.lua"},
+    {"id": "protocol-deadline-host-controls", "file": "cases/protocol-deadline-host-controls.json", "native_source": "tools/tests/suites/launch-terminal/units/protocol-deadline-host-controls.lua"}
   ]
 }

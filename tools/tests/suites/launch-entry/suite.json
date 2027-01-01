@@ -42,6 +42,8 @@
       "file": "cases/private-helper-directory-original.json",
       "native_source": "tools/tests/suites/launch-entry/cases/private-helper-directory-original.lua"
     },
+    {"id": "full-data-normal-ack-drain", "file": "cases/full-data-normal-ack-drain.json", "native_source": "tools/tests/suites/launch-entry/cases/full-data-normal-ack-drain.lua"},
+    {"id": "full-data-ready-eof-drain", "file": "cases/full-data-ready-eof-drain.json", "native_source": "tools/tests/suites/launch-entry/cases/full-data-ready-eof-drain.lua"},
     {
       "id": "rapid-terminal-stream-drain",
       "file": "cases/rapid-terminal-stream-drain.json",

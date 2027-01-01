@@ -46,7 +46,18 @@ function sources()
         {file = "game/server/authority/controls.rs", module = "server::authority::controls::adapter_timing_tests",
          inventory = "WindowsServerAdapterTimingUnitTests", modules = {"adapter_timing_tests"}},
         {file = "game/runtime/supervisor.rs", module = "runtime::supervisor::tests",
-         inventory = "ServerSupervisorUnitTests", modules = {"tests"}},
+         inventory = "ServerSupervisorUnitTests", modules = {"tests"},
+         additional_inventory = "WindowsServerWorkerLaunchFixtureUnitTests"},
+        {file = "game/runtime/launch/protocol_deadline_startup.rs",
+         module = "runtime::launch::protocol_deadline_startup::eligible::typed_controls",
+         inventory = "WindowsProtocolDeadlineStartupUnitTests", first_visibility = "pub(crate) ",
+         modules = {"eligible", "typed_controls"}},
+        {file = "game/runtime/supervisor.rs", module = "runtime::supervisor::deadline_selection_controls",
+         inventory = "ServerDeadlineSelectionUnitTests", modules = {"deadline_selection_controls"}},
+        {file = "game/server/live/worker.rs", module = "server::live::worker::timing_controls",
+         inventory = "ServerWorkerDeadlineTimingUnitTests", modules = {"timing_controls"}},
+        {file = "game/server/live/mod.rs", module = "server::live::deadline_installer_tests",
+         inventory = "WindowsServerDeadlineInstallerUnitTests", modules = {"deadline_installer_tests"}},
         {file = "game/server/live/mod.rs", module = "server::live",
          inventory = "ServerLiveWorkerReadyUnitTests", root = true},
         {file = "game/server/live/timing.rs", module = "server::live::timing::tests",
@@ -79,10 +90,13 @@ local function scope(text, spec)
     local lines = {}
     for line in (text:gsub("\r\n", "\n") .. "\n"):gmatch("([^\n]*)\n") do table.insert(lines, line) end
     local first, last, indent = 1, #lines, ""
-    for _, name in ipairs(spec.modules or {}) do
+    for index, name in ipairs(spec.modules or {}) do
         local start, finish
+        local visibility = index == 1 and spec.first_visibility or nil
+        local declaration = "^" .. indent .. (visibility or ""):gsub("([()])", "%%%1")
+            .. "mod " .. name .. "[ \t]*{[ \t]*$"
         for i = first, last do
-            if lines[i]:match("^" .. indent .. "mod " .. name .. "[ \t]*{[ \t]*$") then
+            if lines[i]:match(declaration) then
                 if start then return nil, "duplicate inline module " .. name end
                 start = i
             elseif start and not finish and lines[i]:match("^" .. indent .. "}[ \t]*$") then

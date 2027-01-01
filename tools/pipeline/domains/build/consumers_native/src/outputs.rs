@@ -371,7 +371,7 @@ pub(super) fn website(ctx:&Context,row:&V)->Result<()> {
         row["checks"]==json!(["homepage","rust-guide","search-index"]) &&
         row["logs"]==json!(["install.log","build.log"]),"wrong website build or checks");
     let mut inputs=vec!["website/package.json","website/package-lock.json","website/astro.config.mjs",
-        "website/src","documents","tools/pipeline/domains/build/website.lua","tools/pipeline/domains/build/lifecycle_bridge.lua",
+        "website/src","documents/index.md","documents/guides","tools/pipeline/domains/build/website.lua","tools/pipeline/domains/build/lifecycle_bridge.lua",
         "tools/pipeline/domains/build/lifecycle-native/src","tools/pipeline/domains/build/lifecycle-native/Cargo.toml",
         "tools/pipeline/domains/build/lifecycle-native/Cargo.lock","tools/tests/suites/build-website/suite.json"]
         .into_iter().map(str::to_owned).collect::<Vec<_>>();

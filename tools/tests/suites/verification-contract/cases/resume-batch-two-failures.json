@@ -1,0 +1,5 @@
+{
+  "id": "resume-batch-two-failures",
+  "check": "resume",
+  "mode": "two-failures"
+}

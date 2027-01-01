@@ -28,11 +28,48 @@ const SELECTOR: &str = "WRECKSHOP_PAIRED_READY";
 const INVALID_SELECTION: &str = "invalid supervised paired client selection";
 const MARKER_FAILURE: &str = "could not publish an original paired client marker";
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SelectionKind {
+    PendingA,
+    EarlyMovementA,
+    EarlyMovementB,
+}
+
+impl SelectionKind {
+    fn parse(value: &str, scripted: bool) -> Option<Self> {
+        match (value, scripted) {
+            ("A", true) => Some(Self::PendingA),
+            ("EarlyMovement:A", true) => Some(Self::EarlyMovementA),
+            ("EarlyMovement:B", false) => Some(Self::EarlyMovementB),
+            _ => None,
+        }
+    }
+
+    fn role(self) -> &'static str {
+        match self {
+            Self::PendingA | Self::EarlyMovementA => "A",
+            Self::EarlyMovementB => "B",
+        }
+    }
+
+    #[cfg(all(windows, debug_assertions, not(any(feature = "gameplay-trial", feature = "test-incompatible-client"))))]
+    fn layout_role(self) -> Option<super::rendering::SteadyRole> {
+        use super::rendering::SteadyRole;
+        match self {
+            Self::PendingA => None,
+            Self::EarlyMovementA => Some(SteadyRole::A),
+            Self::EarlyMovementB => Some(SteadyRole::B),
+        }
+    }
+}
+
 pub(super) struct Selection {
     ready: PathBuf,
     release: PathBuf,
     connecting: PathBuf,
     marker: String,
+    #[cfg(all(windows, debug_assertions, not(any(feature = "gameplay-trial", feature = "test-incompatible-client"))))]
+    layout_role: Option<super::rendering::SteadyRole>,
 }
 
 impl Selection {
@@ -50,11 +87,11 @@ impl Selection {
         {
             return Err(invalid());
         }
-        let role = match selected.to_str() {
-            Some("A") if config.script.is_some() => "A",
-            Some("B") if config.script.is_none() => "B",
-            _ => return Err(invalid()),
-        };
+        let selection_kind = selected
+            .to_str()
+            .and_then(|value| SelectionKind::parse(value, config.script.is_some()))
+            .ok_or_else(invalid)?;
+        let role = selection_kind.role();
         let trace = std::env::var_os("WRECKSHOP_LIVE_TRACE").ok_or_else(invalid)?;
         let trace = Path::new(&trace);
         let expected_name = format!("{role}.trace.jsonl");
@@ -79,6 +116,8 @@ impl Selection {
             release: marker_path(trace, ".release"),
             connecting: marker_path(trace, ".connecting"),
             marker: marker_text(run, session, role, capture, std::process::id()),
+            #[cfg(all(windows, debug_assertions, not(any(feature = "gameplay-trial", feature = "test-incompatible-client"))))]
+            layout_role: selection_kind.layout_role(),
         };
         for path in [&selection.ready, &selection.release, &selection.connecting] {
             match fs::symlink_metadata(path) {
@@ -87,6 +126,11 @@ impl Selection {
             }
         }
         Ok(Some(selection))
+    }
+
+    #[cfg(all(windows, debug_assertions, not(any(feature = "gameplay-trial", feature = "test-incompatible-client"))))]
+    pub(super) fn layout_role(&self) -> Option<super::rendering::SteadyRole> {
+        self.layout_role
     }
 
     pub(super) fn install(self, app: &mut App, config: ClientConfig) -> Result<(), String> {
@@ -282,4 +326,5 @@ mod tests {
     include!("cases/paired_ready/marker_binds_original_attempt_and_preserves_trace_suffix.rs");
     include!("cases/paired_ready/only_a_ready_client_can_consume_release_once.rs");
     include!("cases/paired_ready/local_exit_precedes_paired_release.rs");
+    include!("cases/paired_ready/paired_selection_binds_mode_role_and_layout.rs");
 }

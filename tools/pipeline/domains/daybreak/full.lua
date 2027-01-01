@@ -1,8 +1,17 @@
 local path_guard=import("path_guard",{rootdir=os.scriptdir(),anonymous=true})
 -- Distinct original D29 request and genuine native return. No expectation is an acceptance.
 local json=import("core.base.json",{anonymous=true})
-local function one(rows,test)
-    local found;for _,row in pairs(rows) do if test(row) then assert(not found,"ambiguous original Full occurrence");found=row end end;return found
+local pcall=import("lib.lua.pcall",{anonymous=true})
+local function one(rows,test,on_duplicate)
+    local found
+    for _,row in pairs(rows) do
+        if test(row) then
+            if found and on_duplicate then on_duplicate() end
+            assert(not found,"ambiguous original Full occurrence")
+            found=row
+        end
+    end
+    return found
 end
 local function equal(a,b)
     if type(a)~=type(b) then return false end
@@ -39,18 +48,31 @@ function interrupted(start,stop,obs)
         obs.decimal(q.workerPid)==obs.decimal(start.workerPid) and obs.decimal(lost.workerPid)==obs.decimal(start.workerPid) and
         q.sequence>start.sequence and lost.sequence>q.sequence and (not stop or stop.sequence>lost.sequence)
 end
-function retirement(name,plan,records,sample,obs)
+function retirement(name,plan,records,sample,obs,report_failure)
+    local function report(predicate)
+        if type(report_failure)=="function" then pcall(report_failure,predicate) end
+    end
+
     local crash=name=="b-crash-away"
     local original=assert(records[crash and "BClean" or "B"])
     local admission=assert(obs.admissions[original.baselineEpoch])
-    local retired=assert(one(obs.journal,function(row) return row.kind=="retiredPeer" and obs.decimal(row.epoch)==original.baselineEpoch end),"original Full peer retirement missing")
-    assert(original.stop and original.stop.verdict==(crash and "crash-exit" or "client-local-disconnect") and
+    local retired=one(obs.journal,function(row)
+        return row.kind=="retiredPeer" and obs.decimal(row.epoch)==original.baselineEpoch
+    end,function()
+        report("full-retirement-ambiguous")
+    end)
+    if not retired then report("full-retirement-missing") end
+    assert(retired,"original Full peer retirement missing")
+
+    local matches=original.stop and original.stop.verdict==(crash and "crash-exit" or "client-local-disconnect") and
         obs.decimal(retired.peer)==obs.decimal(admission.peer) and obs.decimal(retired.player)==obs.decimal(admission.player) and
-        retired.sequence>admission.sequence and retired.tick<=sample.tick and retired.reason==(crash and "timeout" or "clean"),
-        "original Full stop/retirement tuple differs")
+        retired.sequence>admission.sequence and retired.tick<=sample.tick and retired.reason==(crash and "timeout" or "clean")
+    if not matches then report("full-retirement-tuple") end
+    assert(matches,"original Full stop/retirement tuple differs")
     if crash then
-        assert(retired.timeoutSeconds==10 and retired.idleMilliseconds>=10000 and retired.tick<plan.AnchorTick+3440,
-            "original Full peer expiry deadline/evidence differs")
+        local expires=retired.timeoutSeconds==10 and retired.idleMilliseconds>=10000 and retired.tick<plan.AnchorTick+3440
+        if not expires then report("full-crash-timeout-evidence") end
+        assert(expires,"original Full peer expiry deadline/evidence differs")
     end
     return retired
 end

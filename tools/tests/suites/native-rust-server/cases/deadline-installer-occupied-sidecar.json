@@ -1,0 +1,7 @@
+{
+  "id": "deadline-installer-occupied-sidecar",
+  "filter": "server::live::deadline_installer_tests::deadline_installer_occupied_sidecar",
+  "source": "game/server/live/cases/deadline_installer_occupied_sidecar.rs",
+  "group": "deadline-fixtures",
+  "windows_only": true
+}

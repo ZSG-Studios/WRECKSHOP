@@ -33,7 +33,12 @@ local contact_gates = {
 -- Bind the role-specific file and the actual gate on the include together.
 local function include_path(row, profile, stem, tail, name)
     local leaf, gate = name .. ".rs"
-    if row.id == contact_presenter then
+    if row.group == "deadline-fixtures" and row.source:find("^game/runtime/cases/supervisor/") then
+        assert(profile == "server" and row.windows_only and
+               row.filter == "runtime::supervisor::tests::" .. name,
+               "Wrong worker launch fixture identity " .. row.source)
+        gate = '#[cfg(all(feature = "server", not(feature = "client"), windows, target_arch = "x86_64", debug_assertions, not(any(feature = "gameplay-trial", feature = "test-incompatible-client"))))]'
+    elseif row.id == contact_presenter then
         assert(
             profile == "client-inline"
                 and row.source == "game/runtime/launch/cases/contact_denial_startup/" .. contact_presenter .. ".rs"

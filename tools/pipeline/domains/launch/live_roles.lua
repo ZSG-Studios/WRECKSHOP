@@ -108,10 +108,14 @@ function supervise(ctx,process,input,provider,deadline,collect)
                (proof.verdict == verdict or (role == "Incompatible" and proof.verdict == "observed-exit")),
                "Prior attempt has no confirmed terminal receipt")
     end
-    local function check_paired_env(role,envs)
+    local function check_paired_env(role,attempt,envs)
         if ctx.host ~= "windows" then return end
         local key = "WRECKSHOP_PAIRED_READY"
-        local selected = (paired and (role == "A" or role == "B") or hostless and role == "A") and role or nil
+        local selected
+        if attempt == 1 then
+            if paired and (role == "A" or role == "B") then selected = "EarlyMovement:" .. role
+            elseif hostless and role == "A" then selected = "A" end
+        end
         local inherited = os.getenv(key)
         assert(not inherited or inherited == "","Paired readiness requires an original request environment")
         for name in pairs(envs or {}) do
@@ -170,7 +174,7 @@ function supervise(ctx,process,input,provider,deadline,collect)
         local verify_trial = trial and trial.prepare_request(input,role,request,host_selection)
         local steady_window_mode = initial_window.native_mode(ctx,input.mode,role,attempt,request,channel)
         local envs = request.envs
-        check_paired_env(role,envs)
+        check_paired_env(role,attempt,envs)
         local name = role == "Host" and "server" or "client"
         local image, expected = provider.images[name], input.pins.ArtifactSha256[name]
         if role == "Incompatible" then
@@ -254,7 +258,7 @@ function supervise(ctx,process,input,provider,deadline,collect)
             if verify_script then verify_script() end
             assert(request.envs == envs and envs.WRECKSHOP_PRIVATE_HELPER_SHA256 == expected_helper,
                    "Role helper changed during admission")
-            check_paired_env(role,envs)
+            check_paired_env(role,attempt,envs)
             check()
             if early_timing then early_timing.verifyReturnedMs = os.mclock() end
         end
@@ -619,9 +623,15 @@ function supervise(ctx,process,input,provider,deadline,collect)
             pending.failureObservedMs = os.mclock()
             pending.phase = "call-failure-observed"
         end
-        record.failureCode = reason.code(first or ctx.launch_failure or cause)
-        first = first or ctx.launch_failure or ("Session failed during " .. record.phase)
-        record.primaryFailure = {phase=record.phase,reason=first}
+        local primary = record.primaryFailure
+        if type(primary) ~= "table" or type(primary.phase) ~= "string" or primary.phase == ""
+                or type(primary.reason) ~= "string" or primary.reason == "" then
+            primary = nil
+        end
+        local earlier = primary and primary.reason or first or ctx.launch_failure
+        record.failureCode = record.failureCode or reason.code(earlier or cause)
+        first = earlier or ("Session failed during " .. record.phase)
+        if not primary then record.primaryFailure = {phase=record.phase,reason=first} end
         if early_startup and not early_startup.firstClientRequestedMs then
             early_startup.failureObservedMs = os.mclock()
         end

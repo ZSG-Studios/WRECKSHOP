@@ -1,0 +1,7 @@
+{
+  "id": "protocol-queue-distinguishes-full-disconnected-and-unarmed",
+  "filter": "server::live::observations::protocol_queue_distinguishes_full_disconnected_and_unarmed",
+  "source": "game/server/live/cases/observations/protocol_queue_distinguishes_full_disconnected_and_unarmed.rs",
+  "group": "presentation",
+  "windows_only": false
+}

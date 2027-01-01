@@ -141,6 +141,23 @@ pub(super) fn complete_process_count(header: usize, capacity: usize) -> io::Resu
     Ok(count)
 }
 
+pub(super) fn census_members(
+    ids: &[usize],
+    started: usize,
+    mut lookup_image: impl FnMut(u32) -> io::Result<String>,
+    accounting: impl FnOnce() -> io::Result<(usize, usize)>,
+) -> io::Result<Census> {
+    let mut remaining = Vec::with_capacity(ids.len());
+    for id in ids {
+        let pid = u32::try_from(*id).map_err(|_| io::Error::other("invalid job process ID"))?;
+        match lookup_image(pid) {
+            Ok(name) => remaining.push(name),
+            Err(error) => return census_after_image_error(error, started, accounting),
+        }
+    }
+    Ok(Census { started, complete: true, remaining })
+}
+
 pub struct Tree {
     job: OwnedHandle,
     process: OwnedHandle,
@@ -310,7 +327,6 @@ impl Tree {
 
     pub fn census(&mut self) -> io::Result<Census> {
         let (started, active) = self.accounting()?;
-        let mut remaining = Vec::new();
         if active != 0 {
             let mut ids = vec![0usize; active + 32];
             checked(unsafe { QueryInformationJobObject(self.job.as_raw_handle(), 3, ids.as_mut_ptr().cast(),
@@ -324,23 +340,18 @@ impl Tree {
                 if total < started {
                     return Err(io::Error::other("owned job process total regressed after empty process list"));
                 }
-                return Ok(Census { started: total, complete: true, remaining });
+                return Ok(Census { started: total, complete: true, remaining: Vec::new() });
             }
-            for id in &ids[1..1+count] {
-                let pid = u32::try_from(*id).map_err(|_| io::Error::other("invalid job process ID"))?;
+            return census_members(&ids[1..1+count], started, |pid| {
                 if pid == self.pid {
-                    remaining.push(image(&self.process)?);
-                    continue;
+                    image(&self.process)
+                } else {
+                    own(unsafe { OpenProcess(0x1000, 0, pid) })
+                        .and_then(|process| image(&process))
                 }
-                let name = own(unsafe { OpenProcess(0x1000, 0, pid) })
-                    .and_then(|process| image(&process));
-                match name {
-                    Ok(name) => remaining.push(name),
-                    Err(error) => return census_after_image_error(error, started, || self.accounting()),
-                }
-            }
+            }, || self.accounting());
         }
-        Ok(Census { started, complete: true, remaining })
+        Ok(Census { started, complete: true, remaining: Vec::new() })
     }
 
     pub fn stop(&mut self) -> io::Result<Option<usize>> {

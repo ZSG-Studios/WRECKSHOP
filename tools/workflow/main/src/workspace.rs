@@ -17,6 +17,10 @@ use std::{
 mod issue_pages;
 pub(crate) use issue_pages::{check as check_issue_pages, generate as generate_issue_index};
 
+pub(crate) fn issue_phase(root: &Path, id: &str, phase: &str, baseline: Option<&str>) -> Result<Value> {
+    issue_pages::issue_phase(root, id, phase, baseline)
+}
+
 pub(crate) fn watch_inputs(root: &Path, id: &str) -> Result<(String, bool, bool, bool)> {
     issue_pages::watch_inputs(root, id)
 }

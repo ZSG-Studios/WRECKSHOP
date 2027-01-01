@@ -161,6 +161,46 @@ local function reviewed(ctx,flags,subject,mode,opts,compact)
         ["concurrent-same-player"] = 14
     }
     local incompatible = flags["incompatible-sha256"] and flags["incompatible-sha256"]:upper()
+    local deadline_capture, verify_deadline_capture
+    if pins.ProtocolDeadlineSelection ~= nil or pins.ProtocolDeadlineSelectionSha256 ~= nil or
+       pins.ProtocolDeadlineSelectionFile ~= nil then
+        local capture = import("tools.pipeline.domains.launch.capture",opts)
+        local stage_run = path.directory(file)
+        assert(capture.protocol_deadline_context(ctx) and mode == "Protocol" and flags.mode == "Protocol" and not compact and
+               path.filename(file) == "live.pins.json" and
+               path.directory(stage_run) == path.join(ctx.root,".data/testing/experiences/movement/multiplayer"),
+               "Protocol deadline selection requires explicit Protocol and original stage-adjacent pins")
+        for _,key in ipairs({"H11StartupSelection","H11StartupSelectionSha256","H11StartupSelectionFile",
+            "D29StartupSelection","D29StartupSelectionSha256","D29StartupSelectionFile",
+            "ContactDenialSetupReview","ContactDenialSetupSha256","ContactDenialSetupFile",
+            "TrialProfile","TrialMismatchSha256","TrialMismatchReleaseSha256"}) do
+            assert(pins[key] == nil,"Protocol deadline selection conflicts with another reviewed setup")
+        end
+        for _,key in ipairs({"ordinary-full-fixture-sha256","contact-denial-fixture-sha256",
+            "variant","variant-registry-file","variant-registry-sha256","trial-mode"}) do
+            assert(flags[key] == nil,"Protocol deadline selection conflicts with another selected route")
+        end
+        capture.protocol_deadline_paths(ctx.root,scenario,hook)
+        local sources = import("tools.pipeline.domains.gameplay.session.sources",opts)
+        local selection, sha, name = pins.ProtocolDeadlineSelection, pins.ProtocolDeadlineSelectionSha256,
+                                     pins.ProtocolDeadlineSelectionFile
+        assert(data.is_object(selection) and pin(sha) and type(name) == "string" and #name > 0,
+               "Incomplete Protocol deadline selection pins")
+        local review_file = path.absolute(name,ctx.root)
+        assert(capture.protocol_deadline_review_path(ctx.root,review_file) == name,
+               "Expected the pinned workspace-relative Protocol deadline review")
+        local timeout = tonumber(flags["timeout-seconds"])
+        local run = path.filename(stage_run)
+        verify_deadline_capture = function()
+            capture.protocol_deadline_environment()
+            assert(not os.islink(file) and not os.islink(stage_run),"Linked Protocol deadline stage pins")
+            local raw = sources.read(review_file,sha,false,4096)
+            local review = data.decode(raw,"Protocol deadline review")
+            local expected = capture.protocol_deadline_selection(ctx,review,data,pins,run,incompatible,timeout)
+            capture.match_protocol_deadline_review(selection,expected)
+        end
+        deadline_capture = {selection=selection, reviewSha256=sha, pinsSha256=digest:upper()}
+    end
     local function verify()
         assert(hash.sha256(file) == digest and hash.sha256(scenario):upper() == pins.ScenarioSha256 and
                hash.sha256(planner):upper() == pins.PlannerSha256 and hash.sha256(hook):upper() == pins.HookSha256 and
@@ -206,6 +246,7 @@ local function reviewed(ctx,flags,subject,mode,opts,compact)
             for _,digest in pairs(pins.ArtifactSha256) do
                 assert(incompatible ~= digest,"Protocol image matches an ordinary artifact")
             end
+            if verify_deadline_capture then verify_deadline_capture() end
         elseif mode == "RejoinVariant" then
             local path_to_registry = ordinary(flags["variant-registry-file"])
             assert(hash.sha256(path_to_registry):upper() == registry_sha,"Rejoin registry changed before read")
@@ -224,7 +265,7 @@ local function reviewed(ctx,flags,subject,mode,opts,compact)
     local registry = verify()
     return {mode=mode,trial=trial,trialRoot=trial and path.directory(file) or nil,
             pins=pins,pinsSha256=digest:upper(),scenario=scenario,verify=verify,
-            compactRolePublicationSha256=compact,
+            compactRolePublicationSha256=compact,deadlineCapture=deadline_capture,
             variant=variant,registry=registry,variantRegistrySha256=registry_sha,incompatible=incompatible}
 end
 

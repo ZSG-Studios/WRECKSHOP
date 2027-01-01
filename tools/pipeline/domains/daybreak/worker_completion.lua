@@ -17,6 +17,13 @@ local function positive(v)
     return type(v)=="number" and v>0 and v<=9007199254740991 and v%1==0
 end
 local function reference(v) return type(v)=="string" and v~="" end
+local identity=import("identity",{rootdir=path.join(os.scriptdir(),"..","gameplay","session"),anonymous=true})
+local function positive_decimal(v)
+    if positive(v) or identity.wide(v) then return identity.decimal(v) end
+end
+local function later_decimal(a,b)
+    return a and b and (#a>#b or #a==#b and a>b)
+end
 
 -- Pure join, NOT a process observer. Every process row must be supplied by the
 -- independent original process collector; authority/log rows cannot create it.
@@ -134,6 +141,56 @@ end
 -- a worker still has a drained tree. This grants no collection credit.
 function check_disposal(e)
     return drained(e,1,"missing observed Host start")
+end
+
+-- Native disposal after a failed collection is independent of a successful
+-- semantic worker lifetime. Never manufacture missing shutdown or exit rows.
+-- The caller derives hostPresent from its acquired Host and supplies original
+-- closed job accounting. A qualified Full interruption is computed from the
+-- existing original qualification/loss join, never merely from cancellation.
+function check_release(e)
+    if type(e)~="table" or type(e.collectionVerified)~="boolean" then
+        return result({"missing explicit worker collection verification disposition"})
+    end
+    local known_worker=type(e.workerStarts)=="table" and not empty(e.workerStarts) or
+        type(e.workerStops)=="table" and not empty(e.workerStops)
+    local checked=(e.collectionVerified or known_worker) and check_teardown(e) or check_disposal(e)
+    if e.hostPresent==false and known_worker then
+        checked.errors[#checked.errors+1]="original worker evidence contradicts absent Host"
+        checked.ok=false
+    end
+    checked.disposalOnly=not e.collectionVerified
+    checked.collectionComplete=false
+    checked.semanticClosureVerified=false
+    if not checked.ok or not e.collectionVerified or not e.hostPresent then return checked end
+    local starts,stops=e.workerStarts,e.workerStops
+    if type(starts)~="table" or empty(starts) or type(stops)~="table" then
+        checked.errors[#checked.errors+1]="original native worker shutdown missing or unqualified"
+    else
+        for key,start in pairs(starts) do
+            local pid=type(start)=="table" and positive_decimal(start.workerPid)
+            local incarnation=type(start)=="table" and positive_decimal(start.incarnation)
+            local sequence=type(start)=="table" and positive_decimal(start.sequence)
+            local valid=type(start)=="table" and start.kind=="workerReady" and pid and incarnation
+                and sequence and reference(start.originalRef) and key==pid.."/"..incarnation
+            local stop=stops[key]
+            local clean=valid and type(stop)=="table" and stop.kind=="workerShutdown"
+                and positive_decimal(stop.workerPid)==pid and positive_decimal(stop.incarnation)==incarnation
+                and later_decimal(positive_decimal(stop.sequence),sequence) and stop.clean==true
+                and reference(stop.originalRef)
+            local qualified=valid and e.mode=="Full" and type(e.qualifiedInterruptions)=="table"
+                and e.qualifiedInterruptions[key]==true
+            if not clean and not qualified then
+                checked.errors[#checked.errors+1]="original native worker shutdown missing or unqualified"
+            end
+        end
+        for key in pairs(stops) do
+            if starts[key]==nil then checked.errors[#checked.errors+1]="original worker shutdown lacks matching readiness" end
+        end
+    end
+    checked.ok=#checked.errors==0
+    checked.semanticClosureVerified=checked.ok
+    return checked
 end
 
 -- A requested role holds no process only when its output directory was never

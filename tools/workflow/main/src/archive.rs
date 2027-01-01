@@ -122,44 +122,13 @@ fn read_snapshot(path: &Path, day: &str) -> Result<Option<Snapshot>> {
     Ok(Some(Snapshot { bytes, members, ids }))
 }
 
-pub(crate) fn watch_matches(root: &Path, id: &str, overview: &str, details: &[String; 3]) -> Result<bool> {
-    if !valid_id(id) {
-        return Err(format!("Invalid issue ID {id}"));
-    }
-    let mut lines = overview_metadata(overview);
-    let heading = format!("# {id} — ");
-    if !lines.next().is_some_and(|line| line.starts_with(&heading)) {
-        return Err(format!("{id}: missing matching issue heading"));
-    }
-    if lines.next() != Some("[Issue register](../../issues.md)") {
-        return Err(format!("{id}: missing issue register link"));
-    }
-    let mut field = |prefix: &str| {
-        lines
-            .next()
-            .and_then(|line| line.strip_prefix(prefix))
-            .filter(|value| !value.is_empty())
-            .ok_or_else(|| format!("{id}: missing {}", prefix.trim()))
-    };
-    field("**Stage** ")?;
-    let state = field("**State** ")?;
-    field("**Owner** ")?;
-    if state != "Closed" {
-        return Ok(false);
-    }
-    let closed = field("**Closed UTC** ")?;
-    let day = field("**Archive UTC** ")?;
-    date::validate(day)?;
-    if closed != "Unknown" {
-        date::validate(closed)?;
-        if closed != day {
-            return Err("Archive UTC must equal the verified Closed UTC".into());
-        }
-    }
-    if day > date::today()?.as_str() {
-        return Err(format!("{id}: future Archive UTC {day}"));
-    }
-
+pub(crate) fn watch_matches(
+    root: &Path,
+    id: &str,
+    day: &str,
+    overview: &str,
+    details: &[String; 3],
+) -> Result<bool> {
     let path = directory(root)?.join(format!("{day}.zip"));
     let Some(snapshot) = read_snapshot(&path, day)? else {
         return Ok(false);

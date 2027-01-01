@@ -20,6 +20,7 @@ use std::{
 
 pub(crate) use crate::runtime::supervisor::{BootPhase, BootSample, BootTrace};
 pub(crate) use crate::runtime::supervisor::{Failure, REPLY_BUDGET, Telemetry, WorkerIdentity};
+pub(crate) use crate::runtime::supervisor::{DeadlinePoint, DeadlineSelection, DeadlineTrace};
 
 #[cfg(debug_assertions)]
 pub(in crate::server) use crate::runtime::supervisor::{
@@ -59,6 +60,12 @@ pub(crate) struct Worker {
 }
 
 impl Worker {
+    pub(crate) fn select_deadline_trace(&self,trace:std::sync::Arc<DeadlineTrace>)->io::Result<()> {
+        self.supervisor.select_deadline_trace(trace)
+    }
+    pub(crate) fn deadline_point(&self,envelope:Envelope,deadline:Instant,at:Instant,stage:&'static str) {
+        self.supervisor.deadline_point(envelope,None,deadline,Some(at),stage,"observed",None);
+    }
     /// Prepare the local artifact identity and launch the controller before
     /// entering FixedUpdate. Readiness is reported separately after Loaded.
     pub(crate) fn start(module: Module, config: WorkerConfig) -> io::Result<Self> {
@@ -205,6 +212,70 @@ impl Worker {
         deadline: Instant,
         mode: ExchangeMode,
     ) -> ExchangeResult {
+        if !self.supervisor.deadline_capture_selected(){return self.exchange_ordinary(envelope,record,deadline,mode);}
+        let started = Instant::now();
+        let requested_envelope=envelope;
+        let caller_deadline=deadline;
+        let deadline = deadline.min(started + REPLY_BUDGET);
+
+        let mut observed_envelope = envelope;
+        let mut worker_pid = None;
+        let mut final_sample=None;
+        let outcome = if started >= deadline {
+            Outcome::Expired
+        } else {
+            // Every prior call already returned a verdict. Poll once so a
+            // drained late exchange can free the physical slot.
+            let _ = self.supervisor.poll_reply();
+            match self
+                .supervisor
+                .try_exchange(envelope, record, deadline, mode)
+            {
+                Ok(identity) => {
+                    worker_pid = Some(identity.pid);
+                    // Poll until the absolute cutoff without sleeping past a
+                    // short budget or waiting on a transport/OS handle.
+                    loop {
+                        let completion = self.supervisor.poll_reply();
+                        let checked_at=Instant::now();
+                        if let Some(outcome)=finish_worker_poll(completion,checked_at,deadline,&mut observed_envelope) {
+                            final_sample=Some((checked_at,completion));
+                            break outcome;
+                        }
+                        std::hint::spin_loop();
+                    }
+                }
+                Err(SubmitError::Busy) => Outcome::Busy,
+                Err(SubmitError::Unavailable) => Outcome::Unavailable,
+                Err(SubmitError::Expired) => Outcome::Expired,
+            }
+        };
+        let elapsed=started.elapsed();
+        self.supervisor.flush_deadline_points();
+        self.supervisor.deadline_point(requested_envelope,worker_pid,deadline,Some(started),"exchange-entry","observed",None);
+        self.supervisor.deadline_point(requested_envelope,worker_pid,deadline,Some(caller_deadline),"caller-deadline","absolute-bound",None);
+        if let Some((at,completion))=final_sample {
+            let disposition=match outcome {Outcome::Reply(_)=>"reply",Outcome::Expired=>"expired",Outcome::Fault(_)=>"fault",Outcome::Unavailable=>"unavailable",Outcome::Busy=>"busy"};
+            let observed=completion.map(|value|match value {Completion::Reply {envelope,..}|Completion::Expired {envelope,..}|Completion::Unavailable {envelope,..}|Completion::Failed {envelope,..}=>envelope});
+            self.supervisor.deadline_point(requested_envelope,worker_pid,deadline,Some(at),"host-final-check",disposition,observed);
+        }
+        self.supervisor.deadline_point(envelope,worker_pid,deadline,None,"host-final-outcome",
+            match outcome {Outcome::Reply(_)=>"reply",Outcome::Expired=>"expired",Outcome::Fault(_)=>"fault",
+                Outcome::Busy=>"busy",Outcome::Unavailable=>"unavailable"},None);
+        ExchangeResult {
+            envelope: observed_envelope,
+            worker_pid,
+            elapsed,
+            outcome,
+        }
+    }
+    fn exchange_ordinary(
+        &mut self,
+        envelope: Envelope,
+        record: Record,
+        deadline: Instant,
+        mode: ExchangeMode,
+    ) -> ExchangeResult {
         let started = Instant::now();
         let deadline = deadline.min(started + REPLY_BUDGET);
         let mut observed_envelope = envelope;
@@ -258,6 +329,23 @@ impl Worker {
     }
 }
 
+// The L129 fixtures call these exact production decisions; no alternate budget.
+#[cfg(test)]
+fn call_deadline(started:Instant,caller_deadline:Instant)->Option<Instant> {
+    let deadline=caller_deadline.min(started+REPLY_BUDGET);
+    (started<deadline).then_some(deadline)
+}
+fn finish_worker_poll(completion:Option<Completion>,observed_at:Instant,deadline:Instant,
+    observed_envelope:&mut Envelope)->Option<Outcome>
+{
+    if observed_at>=deadline {return Some(Outcome::Expired);}
+    match completion? {
+        Completion::Reply {envelope,record,..}=>{*observed_envelope=envelope;Some(Outcome::Reply(record))},
+        Completion::Failed {reason,..}=>Some(Outcome::Fault(reason)),
+        Completion::Expired {..}=>Some(Outcome::Expired),
+        Completion::Unavailable {..}=>Some(Outcome::Unavailable),
+    }
+}
 fn executable_digest(path: &Path) -> io::Result<[u8; 32]> {
     let mut file = File::open(path)?;
     let mut hash = Sha256::new();
@@ -269,4 +357,11 @@ fn executable_digest(path: &Path) -> io::Result<[u8; 32]> {
         }
         hash.update(&bytes[..count]);
     }
+}
+
+#[cfg(test)]
+mod timing_controls {
+    use super::*;
+    include!("cases/worker/preparation_consumes_the_original_absolute_budget.rs");
+    include!("cases/worker/a_dequeued_reply_must_pass_the_final_host_cutoff.rs");
 }

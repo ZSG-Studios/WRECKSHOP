@@ -28,11 +28,24 @@ function verify(plan,records,phases,obs,normal,diagnostic)
         baseline.baseline and after.line>before.line and baseline.epoch~=before.epoch,"original protocol continuity bracket differs")
     local ar,br=assert(obs.client_rows(records.A,true)),assert(obs.client_rows(records.B,true))
     local abase=one(ar,function(s) return s.baseline end);local bbase=one(br,function(s) return s.baseline end)
-    assert(abase==ar[1] and bbase==br[1] and bbase==baseline,"original protocol first baseline differs")
+    assert(abase and abase==ar[1] and bbase==br[1] and bbase==baseline,"original protocol first baseline differs")
+    local entry=assert(phases["a-entry"],"original Protocol A entry phase missing")
+    local dwell=assert(phases["a-held-inside"],"original Protocol A dwell phase missing")
+    assert(phases["a-baseline"]==abase and abase.tick<entry.tick and entry.tick<dwell.tick and dwell.tick<before.tick and
+        abase.line<entry.line and entry.line<dwell.line and dwell.line<before.line,
+        "original Protocol A checkpoint order differs")
+    for _,sample in ipairs({entry,dwell,before,after}) do
+        assert(one(ar,function(row) return row.tick==sample.tick end)==sample,
+            "original Protocol A checkpoint source differs")
+    end
     local a_at_b=assert(one(ar,function(s) return s.tick==baseline.tick end),"original A continuity at B baseline missing")
     assert(a_at_b.line>=after.line,"original A continuity source order differs")
-    for _,sample in ipairs(ar) do assert(sample.epoch==before.epoch,"original A epoch changed") end
-    for _,sample in ipairs(br) do assert(sample.epoch==baseline.epoch,"original B epoch changed") end
+    for _,sample in ipairs(ar) do
+        assert(sample.epoch==before.epoch and sample.process==records.A.identity,"original Protocol A source identity differs")
+    end
+    for _,sample in ipairs(br) do
+        assert(sample.epoch==baseline.epoch and sample.process==records.B.identity,"original Protocol B source identity differs")
+    end
     obs.read_lines(records.Incompatible.stdout,function() end,true)
     local candidate=io.readfile(records.Incompatible.stdout,{encoding="binary"})
     for line in candidate:gmatch("([^\n]*)\n") do assert(not line:match("^client_observation ") and not line:match("^client_cue "),"incompatible client entered ordinary game state") end
@@ -40,7 +53,27 @@ function verify(plan,records,phases,obs,normal,diagnostic)
     local a,b=assert(obs.admissions[before.epoch]),assert(obs.admissions[baseline.epoch])
     assert(admissions==2 and obs.decimal(a.peer)~=obs.decimal(b.peer) and a.sequence<r.sequence and b.sequence>r.sequence,
         "protocol refusal has an unexpected game admission")
-    for _,pair in ipairs({{before,a},{after,a},{a_at_b,a},{baseline,b}}) do
+    local function authored(name,sample,role)
+        local expected=assert(plan.Expected[name],"original Protocol authored checkpoint missing: "..name)
+        if expected.Attempt then
+            assert(expected.Attempt==string.format("%s:%.0f",role,records[role].attempt),
+                "original Protocol authored attempt differs: "..name)
+        end
+        local owner
+        if expected.Owner=="A" then
+            owner=obs.decimal(a.player)
+        else
+            assert(expected.Owner=="none","unknown Protocol authored owner: "..name)
+        end
+        assert(sample.positionMm[1]==expected.Xmm and sample.contacts==expected.Hits and sample.owner==owner,
+            "original Protocol authored checkpoint differs: "..name)
+    end
+    authored("a-baseline",abase,"A")
+    authored("a-entry",entry,"A")
+    authored("a-held-inside",dwell,"A")
+    authored("a-exit",before,"A")
+    authored("b-first-join",baseline,"B")
+    for _,pair in ipairs({{abase,a},{entry,a},{dwell,a},{before,a},{after,a},{a_at_b,a},{baseline,b}}) do
         local sample,admission=pair[1],pair[2]
         local commit=assert(obs.commits[sample.tick])
         local published=assert(one(obs.journal,function(row)

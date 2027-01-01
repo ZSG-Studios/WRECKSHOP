@@ -1,0 +1,7 @@
+{
+  "id": "deadline-installer-single-arm",
+  "filter": "server::live::deadline_installer_tests::deadline_installer_single_arm",
+  "source": "game/server/live/cases/deadline_installer_single_arm.rs",
+  "group": "deadline-fixtures",
+  "windows_only": true
+}

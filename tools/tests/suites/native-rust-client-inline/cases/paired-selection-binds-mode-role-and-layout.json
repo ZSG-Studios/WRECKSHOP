@@ -1,0 +1,6 @@
+{
+  "id": "paired-selection-binds-mode-role-and-layout",
+  "filter": "client::paired_ready::tests::paired_selection_binds_mode_role_and_layout",
+  "source": "game/client/cases/paired_ready/paired_selection_binds_mode_role_and_layout.rs",
+  "windows_only": false
+}

@@ -649,6 +649,6 @@ function check_adapter(ctx,row,spec,work)
     }
     local name=assert(modules[row.id],"unknown session adapter case")
     local unit=import("tools.tests.suites.launch-terminal.cases."..name,{rootdir=ctx.root,anonymous=true})
-    assert(unit.run(ctx)==true,"session adapter case incomplete")
+    assert(unit.run(ctx,work)==true,"session adapter case incomplete")
     return true
 end

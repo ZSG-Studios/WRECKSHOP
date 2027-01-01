@@ -102,16 +102,6 @@ impl<const N: usize> TrialSource<N> {
         result
     }
 
-    /// Alternative projection of the same call. Use exactly one factory per offer.
-    pub(crate) fn form(
-        &mut self,
-        event: u8,
-        intent: InputIntent,
-        confirmed_tick: u64,
-    ) -> Option<FormationRef> {
-        self.form_result(event, intent, confirmed_tick).ok()
-    }
-
     pub(crate) fn begin_formed(
         &mut self,
         formed: &FormedTrialIntent,

@@ -1,0 +1,7 @@
+{
+  "id": "native-protocol-stages-serialize-bounded-snapshot-as-incomplete",
+  "filter": "server::live::observations::native_protocol_stages_serialize_bounded_snapshot_as_incomplete",
+  "source": "game/server/live/cases/observations/native_protocol_stages_serialize_bounded_snapshot_as_incomplete.rs",
+  "group": "presentation",
+  "windows_only": false
+}

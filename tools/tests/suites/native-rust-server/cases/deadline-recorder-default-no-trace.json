@@ -1,0 +1,7 @@
+{
+  "id": "deadline-recorder-default-no-trace",
+  "filter": "server::live::deadline_installer_tests::deadline_recorder_default_no_trace",
+  "source": "game/server/live/cases/deadline_recorder_default_no_trace.rs",
+  "group": "deadline-fixtures",
+  "windows_only": true
+}

@@ -1,0 +1,7 @@
+{
+  "id": "shared-deadline-intent-identities",
+  "filter": "runtime::supervisor::deadline_selection_controls::shared_deadline_intent_identities",
+  "source": "game/runtime/cases/supervisor/shared_deadline_intent_identities.rs",
+  "group": "adapter-timing",
+  "windows_only": false
+}

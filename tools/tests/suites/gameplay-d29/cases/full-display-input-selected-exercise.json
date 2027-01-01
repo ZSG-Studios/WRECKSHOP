@@ -1,0 +1,8 @@
+{
+  "id": "full-display-input-selected-exercise",
+  "source": "tools/tests/suites/gameplay-d29/cases/full-display-input-selected-exercise.lua",
+  "native_source": "tools/tests/suites/gameplay-d29/cases/full-display-input-selected-exercise.lua",
+  "exercise": "FullDisplay",
+  "anchor": 4000,
+  "missing_control_exercise": "Full display input is missing the reviewed control exercise"
+}

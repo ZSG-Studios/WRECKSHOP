@@ -1,0 +1,7 @@
+{
+  "id": "actual-context-helper-binds-stage-session-quit-and-original-trace",
+  "filter": "runtime::launch::protocol_deadline_startup::eligible::typed_controls::actual_context_helper_binds_stage_session_quit_and_original_trace",
+  "source": "game/runtime/launch/cases/protocol_deadline_startup/actual_context_helper_binds_stage_session_quit_and_original_trace.rs",
+  "group": "adapter-timing",
+  "windows_only": true
+}

@@ -5,7 +5,7 @@ function open(ctx,e,records,requests,run,captures,budget,ops)
     local function original(role)
         budget();ops.check()
         local r=assert(records[role]);local q=assert(requests[role])
-        assert(r.attempt==1 and q.envs.WRECKSHOP_PAIRED_READY==role and
+        assert(r.attempt==1 and q.envs.WRECKSHOP_PAIRED_READY=="EarlyMovement:"..role and
             q.trace==r.capture and q.envs.WRECKSHOP_LIVE_TRACE==q.trace and
             q.trace==path.join(ctx.work_dir,role..".trace.jsonl") and path.is_absolute(q.trace) and
             q.envs.WRECKSHOP_LIVE_RUN_ID==tostring(run) and q.envs.WRECKSHOP_LIVE_SESSION_ID==tostring(run) and

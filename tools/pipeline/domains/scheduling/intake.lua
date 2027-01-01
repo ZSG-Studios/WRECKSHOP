@@ -229,8 +229,19 @@ function install(api)
             review = api.clone(review)
             handoff, excluded = delivery.recover(api, review, members, previous)
             if not handoff then return hold end
-        elseif previous and previous.DeliveryHistory ~= nil then
-            return hold
+        else
+            if previous and previous.DeliveryHistory ~= nil then return hold end
+            local routed = {}
+            for _, row in ipairs(review.Work) do
+                if api.is_object(row) and exact_text(row.Id) and api.is_object(row.Dispatch) then
+                    routed[row.Id:lower()] = true
+                end
+            end
+            for id in pairs(review.Completed) do
+                if type(id) == "string" and (delivery.issue_assignment(id) or routed[id:lower()]) then
+                    return hold
+                end
+            end
         end
         local state = reservations(api, review)
         if not state then return hold end
@@ -275,7 +286,11 @@ function install(api)
                 end
             end
         end
-        return {Reconcile = false, Plan = plan, Checkpoint = checkpoint, Deferred = state.deferred,
+        local recovery
+        if review.MissedCheck ~= nil then
+            recovery = api.recovery_check(review.MissedCheck, review.RecoveryHistory)
+        end
+        return {Reconcile = false, Plan = plan, Checkpoint = checkpoint, Deferred = state.deferred, Recovery = recovery,
                 Assignments = groups, Unidentified = unidentified, Rechecks = consumed,
                 ObservedEvents = observed, Coverage = counts, Handoff = handoff}
     end

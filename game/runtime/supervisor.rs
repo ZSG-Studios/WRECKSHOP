@@ -17,7 +17,7 @@ use std::{
     path::PathBuf,
     process::{Child, Command, ExitStatus, Stdio},
     sync::{
-        Arc, Mutex,
+        Arc, Mutex, OnceLock,
         atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering},
         mpsc::{self, Receiver, RecvTimeoutError, SyncSender, TrySendError},
     },
@@ -26,6 +26,113 @@ use std::{
 };
 
 pub(crate) const REPLY_BUDGET: Duration = Duration::from_millis(2);
+
+// PRIVATE WS-310 proposal. Explicit Host-local selection; no environment fallback.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct DeadlineSelection {
+    pub(crate) run: u64,
+    pub(crate) session: u64,
+    pub(crate) host_pid: u32,
+    pub(crate) host_birth: u64,
+    pub(crate) first_tick: u64,
+    pub(crate) last_tick: u64,
+    pub(crate) limit: u64,
+}
+impl DeadlineSelection {
+    /// Shared scalar policy only: no clock, channel, thread, path or writer.
+    /// Startup intent has zero PID/birth; channel creation checks native identity separately.
+    pub(crate) fn validate_intent(&self) -> io::Result<()> {
+        let positive = |value: u64| value > 0 && value <= i64::MAX as u64;
+        let width = self.last_tick.checked_sub(self.first_tick).and_then(|n| n.checked_add(1));
+        if !positive(self.run) || !positive(self.session) || !positive(self.first_tick)
+            || !positive(self.last_tick) || !width.is_some_and(|n| (3..=16).contains(&n))
+            || !(1..=512).contains(&self.limit)
+        {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        Ok(())
+    }
+}
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct DeadlinePoint {
+    pub(crate) envelope: Envelope,
+    pub(crate) worker_pid: Option<u32>,
+    pub(crate) stage: &'static str,
+    pub(crate) offset_ns: i128,
+    pub(crate) disposition: &'static str,
+    pub(crate) observed: Option<Envelope>,
+}
+pub(crate) struct DeadlineTrace {
+    selection: DeadlineSelection,
+    events: SyncSender<DeadlinePoint>,
+    attempted: AtomicU64,
+    bound_incarnation: AtomicU64,
+    bound_pid: AtomicU32,
+    binding_ready: AtomicBool,
+    local_overflow: AtomicU64,
+    unmatched: AtomicU64,
+    dropped: AtomicU64,
+}
+impl DeadlineTrace {
+    pub(crate) fn channel(selection: DeadlineSelection)
+        -> io::Result<(Arc<Self>, Receiver<DeadlinePoint>)>
+    {
+        selection.validate_intent()?;
+        if selection.host_pid==0 || selection.host_birth==0
+        { return Err(io::Error::new(io::ErrorKind::InvalidInput,"invalid bounded deadline selection")); }
+        let (events,receiver)=mpsc::sync_channel(512);
+        Ok((Arc::new(Self {selection,events,attempted:AtomicU64::new(0),dropped:AtomicU64::new(0),bound_incarnation:AtomicU64::new(0),bound_pid:AtomicU32::new(0),binding_ready:AtomicBool::new(false),local_overflow:AtomicU64::new(0),unmatched:AtomicU64::new(0)}),receiver))
+    }
+    fn bind_incarnation(&self,incarnation:u64,pid:u32){
+        if self.bound_incarnation.compare_exchange(0,incarnation,Ordering::Relaxed,Ordering::Relaxed).is_ok(){
+            self.bound_pid.store(pid,Ordering::Relaxed);
+            self.binding_ready.store(true,Ordering::Release);
+        }
+    }
+    pub(crate) fn binding(&self)->(u64,u32,u64){
+        if !self.binding_ready.load(Ordering::Acquire){return (0,0,self.unmatched.load(Ordering::Relaxed));}
+        (self.bound_incarnation.load(Ordering::Relaxed),self.bound_pid.load(Ordering::Relaxed),self.unmatched.load(Ordering::Relaxed))
+    }
+    pub(crate) fn selection(&self)->DeadlineSelection { self.selection }
+    pub(crate) fn counts(&self)->(u64,u64,u64) {
+        (self.attempted.load(Ordering::Relaxed),self.dropped.load(Ordering::Relaxed),self.local_overflow.load(Ordering::Relaxed))
+    }
+    fn record(&self,envelope:Envelope,worker_pid:Option<u32>,deadline:Instant,at:Instant,
+        stage:&'static str,disposition:&'static str,observed:Option<Envelope>)
+    {
+        if !(self.selection.first_tick..=self.selection.last_tick).contains(&envelope.tick){return;}
+        let ready=self.binding_ready.load(Ordering::Acquire);
+        let incarnation=self.bound_incarnation.load(Ordering::Relaxed);
+        if !ready || incarnation==0 || envelope.session!=incarnation || envelope.incarnation!=incarnation ||
+            worker_pid.is_some_and(|pid|pid!=self.bound_pid.load(Ordering::Relaxed)) {
+            self.unmatched.fetch_add(1,Ordering::Relaxed);return;
+        }
+        let index=self.attempted.fetch_add(1,Ordering::Relaxed);
+        if index>=self.selection.limit { self.dropped.fetch_add(1,Ordering::Relaxed); return; }
+        let offset_ns=if at>=deadline { at.duration_since(deadline).as_nanos() as i128 }
+            else { -(deadline.duration_since(at).as_nanos() as i128) };
+        if self.events.try_send(DeadlinePoint {envelope,worker_pid,stage,offset_ns,disposition,observed}).is_err() {
+            self.dropped.fetch_add(1,Ordering::Relaxed);
+        }
+    }
+}
+fn completion_shape(completion:&Completion)->(&'static str,Envelope) {
+    match *completion {
+        Completion::Reply {envelope,..}=>("reply",envelope),
+        Completion::Expired {envelope,..}=>("expired",envelope),
+        Completion::Unavailable {envelope,..}=>("unavailable",envelope),
+        Completion::Failed {envelope,..}=>("failed",envelope),
+    }
+}
+impl Signals {
+    fn deadline_point(&self,envelope:Envelope,pid:Option<u32>,deadline:Instant,at:Option<Instant>,
+        stage:&'static str,disposition:&'static str,observed:Option<Envelope>)
+    {
+        if let Some(trace)=self.deadline_trace.get() {
+            trace.record(envelope,pid,deadline,at.unwrap_or_else(Instant::now),stage,disposition,observed);
+        }
+    }
+}
 pub(crate) const SILENCE_TIMEOUT: Duration = Duration::from_millis(500);
 
 const POLL_INTERVAL: Duration = Duration::from_millis(5);
@@ -55,6 +162,31 @@ const RESTART_DELAYS: [Duration; 3] = [
 ];
 const TELEMETRY_CAPACITY: usize = 32;
 const WORKER_LOG_ENV: &str = "WRECKSHOP_WORKER_LOG";
+const HOST_DEADLINE_SELECTION_ENV:&str="WRECKSHOP_PROTOCOL_DEADLINE_SELECTION";
+
+// The Host-only operand must never reach an initial or replacement worker.
+// No inherited selector leaves the ordinary Command environment untouched.
+fn remove_host_deadline_selection(command:&mut Command)->io::Result<()> {
+    if std::env::var_os(HOST_DEADLINE_SELECTION_ENV).is_none(){return Ok(());}
+    #[cfg(windows)] {
+        use std::os::windows::ffi::OsStrExt;
+        #[link(name="kernel32")]
+        unsafe extern "system" {
+            fn CompareStringOrdinal(a:*const u16,a_len:i32,b:*const u16,b_len:i32,ignore_case:i32)->i32;
+        }
+        let expected:Vec<u16>=HOST_DEADLINE_SELECTION_ENV.encode_utf16().collect();
+        for (name,_) in std::env::vars_os() {
+            let actual:Vec<u16>=name.encode_wide().collect();
+            let length=i32::try_from(actual.len()).map_err(|_|io::Error::new(io::ErrorKind::InvalidData,"oversized inherited environment key"))?;
+            let compared=unsafe {CompareStringOrdinal(actual.as_ptr(),length,expected.as_ptr(),expected.len() as i32,1)};
+            if compared==0 {return Err(io::Error::last_os_error());}
+            if compared==2 {command.env_remove(name);}
+        }
+    }
+    // Also suppress the canonical spelling at spawn; on Unix it is the exact key.
+    command.env_remove(HOST_DEADLINE_SELECTION_ENV);
+    Ok(())
+}
 const FIRST_INCARNATION: u64 = 1;
 static NEXT_INCARNATION: AtomicU64 = AtomicU64::new(FIRST_INCARNATION);
 
@@ -250,6 +382,7 @@ struct Request {
     envelope: Envelope,
     record: Record,
     submitted: Instant,
+    worker_pid: u32,
     deadline: Instant,
 }
 
@@ -260,6 +393,7 @@ struct Pending {
 
 #[derive(Default)]
 struct Signals {
+    deadline_trace: OnceLock<Arc<DeadlineTrace>>,
     incarnation: AtomicU64,
     pid: AtomicU32,
     stopped: AtomicBool,
@@ -273,7 +407,14 @@ struct Signals {
 /// A single caller submits from Prepare and polls from Decide. A reply is
 /// transport-correlated only. Each request carries the caller's committed
 /// baseline; the supervisor caches the module, never a guest's state.
+#[derive(Clone,Copy)]
+struct DeferredDeadlinePoint {
+    envelope:Envelope,pid:Option<u32>,deadline:Instant,at:Instant,
+    stage:&'static str,disposition:&'static str,observed:Option<Envelope>,raw_completion:Option<Completion>,
+}
 pub(crate) struct Supervisor {
+    deadline_points:[Option<DeferredDeadlinePoint>;8],
+    deadline_overflow:u64,
     requests: SyncSender<Request>,
     completions: Mutex<Receiver<Completion>>,
     telemetry: Mutex<Receiver<Telemetry>>,
@@ -284,6 +425,133 @@ pub(crate) struct Supervisor {
 }
 
 impl Supervisor {
+    fn defer_deadline_point(&mut self,envelope:Envelope,pid:Option<u32>,deadline:Instant,at:Option<Instant>,
+        stage:&'static str,disposition:&'static str,observed:Option<Envelope>)
+    {
+        let Some(trace)=self.signals.deadline_trace.get() else {return;};
+        if !(trace.selection.first_tick..=trace.selection.last_tick).contains(&envelope.tick){return;}
+        let point=DeferredDeadlinePoint {envelope,pid,deadline,at:at.unwrap_or_else(Instant::now),stage,disposition,observed,raw_completion:None};
+        let index=if disposition=="old-expired-drain" {5}else{match stage {"submission-gate"=>0,"host-raw-dequeue"=>1,"host-raw-dequeue-observed"=>2,_=>3}};
+        if self.deadline_points[index].is_none(){self.deadline_points[index]=Some(point);}
+        else {self.deadline_overflow=self.deadline_overflow.saturating_add(1);}
+    }
+    fn defer_request_point(&mut self,request:Request,stage:&'static str,disposition:&'static str,observed:Option<Envelope>){
+        self.defer_deadline_point(request.envelope,Some(request.worker_pid),request.deadline,None,stage,disposition,observed);
+    }
+    fn defer_completion_point(&mut self,request:Request,at:Option<Instant>,reported:bool,completion:Completion){
+        if self.signals.deadline_trace.get().is_none(){return;}
+        let point=DeferredDeadlinePoint {envelope:request.envelope,pid:Some(request.worker_pid),deadline:request.deadline,
+            at:at.unwrap_or_else(Instant::now),stage:if reported {"host-old-raw-dequeue"}else{"host-raw-dequeue-observed"},
+            disposition:"raw",observed:None,raw_completion:Some(completion)};
+        let index=if reported {4}else{2};
+        if self.deadline_points[index].is_none(){self.deadline_points[index]=Some(point);}
+        else {self.deadline_overflow=self.deadline_overflow.saturating_add(1);}
+    }
+    pub(crate) fn flush_deadline_points(&mut self){
+        for point in self.deadline_points.iter_mut().filter_map(Option::take) {
+            let (disposition,observed)=if let Some(raw)=point.raw_completion {
+                let (shape,envelope)=completion_shape(&raw);(shape,Some(envelope))
+            }else{(point.disposition,point.observed)};
+            self.signals.deadline_point(point.envelope,point.pid,point.deadline,Some(point.at),point.stage,disposition,observed);
+        }
+        if let Some(trace)=self.signals.deadline_trace.get(){trace.local_overflow.fetch_add(self.deadline_overflow,Ordering::Relaxed);}
+        self.deadline_overflow=0;
+    }
+    fn try_exchange_ordinary(
+        &mut self,
+        envelope: Envelope,
+        record: Record,
+        deadline: Instant,
+        mode: ExchangeMode,
+    ) -> Result<WorkerIdentity, SubmitError> {
+        if self.signals.stopped() {
+            return Err(SubmitError::Unavailable);
+        }
+        if self.pending.is_some() {
+            return Err(SubmitError::Busy);
+        }
+        let identity = self
+            .identity()
+            .filter(|identity| identity.incarnation == envelope.incarnation)
+            .ok_or(SubmitError::Unavailable)?;
+        let submitted = Instant::now();
+        if submitted >= deadline {
+            return Err(SubmitError::Expired);
+        }
+
+        let request = Request {
+            mode,
+            envelope,
+            record,
+            submitted,
+            worker_pid:identity.pid,
+            deadline,
+        };
+        self.requests
+            .try_send(request)
+            .map_err(|error| match error {
+                TrySendError::Full(_) => SubmitError::Busy,
+                TrySendError::Disconnected(_) => SubmitError::Unavailable,
+            })?;
+        self.pending = Some(Pending {
+            request,
+            reported_expiry: false,
+        });
+        Ok(identity)
+    }
+
+    fn poll_reply_ordinary(&mut self) -> Option<Completion> {
+        let pending = self.pending.as_mut()?;
+        let request = pending.request;
+        match self
+            .completions
+            .get_mut()
+            .expect("supervisor owns completion channel")
+            .try_recv()
+        {
+            Ok(completion) => {
+                let reported = pending.reported_expiry;
+                self.pending = None;
+                if reported {
+                    None
+                } else if Instant::now() >= request.deadline {
+                    Some(request.expired())
+                } else {
+                    Some(completion)
+                }
+            }
+            Err(mpsc::TryRecvError::Disconnected) => {
+                let reported = pending.reported_expiry;
+                self.pending = None;
+                if reported {
+                    None
+                } else if Instant::now() >= request.deadline {
+                    Some(request.expired())
+                } else {
+                    Some(request.unavailable())
+                }
+            }
+            Err(mpsc::TryRecvError::Empty)
+                if !pending.reported_expiry && Instant::now() >= request.deadline =>
+            {
+                pending.reported_expiry = true;
+                Some(request.expired())
+            }
+            Err(mpsc::TryRecvError::Empty) => None,
+        }
+    }
+
+    pub(crate) fn deadline_capture_selected(&self)->bool{self.signals.deadline_trace.get().is_some()}
+    pub(crate) fn select_deadline_trace(&self, trace: Arc<DeadlineTrace>) -> io::Result<()> {
+        self.signals.deadline_trace.set(trace).map_err(|_| io::Error::new(
+            io::ErrorKind::AlreadyExists, "deadline capture already selected"))
+    }
+
+    pub(crate) fn deadline_point(&self, envelope: Envelope, pid: Option<u32>, deadline: Instant,
+        at: Option<Instant>, stage: &'static str, disposition: &'static str,
+        observed: Option<Envelope>)
+    { self.signals.deadline_point(envelope,pid,deadline,at,stage,disposition,observed); }
+
     pub(crate) fn start(config: Config) -> io::Result<Self> {
         let now = Instant::now();
         if !config.worker.is_absolute()
@@ -329,6 +597,8 @@ impl Supervisor {
             })?;
 
         Ok(Self {
+            deadline_points:[None;8],
+            deadline_overflow:0,
             requests,
             completions: Mutex::new(completions),
             telemetry: Mutex::new(telemetry),
@@ -350,6 +620,7 @@ impl Supervisor {
         if incarnation == 0 || incarnation != self.signals.incarnation.load(Ordering::SeqCst) {
             return None;
         }
+        if let Some(trace)=self.signals.deadline_trace.get(){trace.bind_incarnation(incarnation,pid);}
         Some(WorkerIdentity { incarnation, pid })
     }
 
@@ -364,12 +635,20 @@ impl Supervisor {
             .then(|| self.signals.clean_shutdown.load(Ordering::Relaxed))
     }
 
-    pub(crate) fn try_exchange(
+    pub(crate) fn try_exchange(&mut self,envelope:Envelope,record:Record,deadline:Instant,mode:ExchangeMode)
+        -> Result<WorkerIdentity,SubmitError>
+    {
+        if !self.deadline_capture_selected(){return self.try_exchange_ordinary(envelope,record,deadline,mode);}
+        self.try_exchange_with_clock(envelope,record,deadline,mode,Instant::now)
+    }
+
+    fn try_exchange_with_clock(
         &mut self,
         envelope: Envelope,
         record: Record,
         deadline: Instant,
         mode: ExchangeMode,
+        now: impl FnOnce()->Instant,
     ) -> Result<WorkerIdentity, SubmitError> {
         if self.signals.stopped() {
             return Err(SubmitError::Unavailable);
@@ -381,8 +660,9 @@ impl Supervisor {
             .identity()
             .filter(|identity| identity.incarnation == envelope.incarnation)
             .ok_or(SubmitError::Unavailable)?;
-        let submitted = Instant::now();
+        let submitted = now();
         if submitted >= deadline {
+            self.defer_deadline_point(envelope,Some(identity.pid),deadline,Some(submitted),"submission-gate","expired",None);
             return Err(SubmitError::Expired);
         }
 
@@ -391,6 +671,7 @@ impl Supervisor {
             envelope,
             record,
             submitted,
+            worker_pid: identity.pid,
             deadline,
         };
         self.requests
@@ -403,10 +684,15 @@ impl Supervisor {
             request,
             reported_expiry: false,
         });
+        self.defer_deadline_point(envelope,Some(identity.pid),deadline,Some(submitted),"submission-gate","accepted",None);
         Ok(identity)
     }
 
     pub(crate) fn poll_reply(&mut self) -> Option<Completion> {
+        if !self.deadline_capture_selected(){return self.poll_reply_ordinary();}
+        self.poll_reply_with_clock(Instant::now)
+    }
+    fn poll_reply_with_clock(&mut self,now:impl Fn()->Instant)->Option<Completion> {
         let pending = self.pending.as_mut()?;
         let request = pending.request;
         match self
@@ -419,11 +705,18 @@ impl Supervisor {
                 let reported = pending.reported_expiry;
                 self.pending = None;
                 if reported {
+                    self.defer_completion_point(request,None,true,completion);
+                    self.defer_request_point(request,"host-poll-classification","old-expired-drain",None);
                     None
-                } else if Instant::now() >= request.deadline {
-                    Some(request.expired())
                 } else {
-                    Some(completion)
+                    let classified_at=now();
+                    let expired=classified_at>=request.deadline;
+                    let answer=if expired {Some(request.expired_at(now()))} else {Some(completion)};
+                    // Raw shape is extracted only after the final Host sample.
+                    self.defer_completion_point(request,Some(classified_at),false,completion);
+                    self.defer_deadline_point(request.envelope,Some(request.worker_pid),request.deadline,
+                        Some(classified_at),"host-poll-classification",if expired {"expired"} else {"forward-raw"},None);
+                    answer
                 }
             }
             Err(mpsc::TryRecvError::Disconnected) => {
@@ -431,17 +724,19 @@ impl Supervisor {
                 self.pending = None;
                 if reported {
                     None
-                } else if Instant::now() >= request.deadline {
-                    Some(request.expired())
+                } else if now() >= request.deadline {
+                    Some(request.expired_at(now()))
                 } else {
                     Some(request.unavailable())
                 }
             }
             Err(mpsc::TryRecvError::Empty)
-                if !pending.reported_expiry && Instant::now() >= request.deadline =>
+                if !pending.reported_expiry && now() >= request.deadline =>
             {
                 pending.reported_expiry = true;
-                Some(request.expired())
+                let answer=request.expired_at(now());
+                self.defer_request_point(request,"host-poll-classification","empty-expired",None);
+                Some(answer)
             }
             Err(mpsc::TryRecvError::Empty) => None,
         }
@@ -477,12 +772,21 @@ impl Drop for Supervisor {
 
 impl Request {
     fn expired(self) -> Completion {
-        Completion::Expired {
-            envelope: self.envelope,
-            elapsed: self.submitted.elapsed(),
-        }
+        Completion::Expired {envelope:self.envelope,elapsed:self.submitted.elapsed()}
     }
-
+    fn expired_at(self,at:Instant)->Completion {
+        Completion::Expired {envelope:self.envelope,elapsed:at.duration_since(self.submitted)}
+    }
+    #[cfg(test)]
+    fn finish_validated_reply(self,envelope:Envelope,record:Record,now:impl Fn()->Instant)->Completion {
+        self.finish_validated_reply_observed(envelope,record,now).0
+    }
+    fn finish_validated_reply_observed(self,envelope:Envelope,record:Record,now:impl Fn()->Instant)->(Completion,Instant) {
+        let observed=now();
+        let completion=if observed>=self.deadline { self.expired_at(now()) }
+            else { Completion::Reply {envelope,record,elapsed:now().duration_since(self.submitted)} };
+        (completion,observed)
+    }
     fn unavailable(self) -> Completion {
         Completion::Unavailable {
             envelope: self.envelope,
@@ -671,7 +975,19 @@ fn answer_without_worker(
     while !signals.stopped() && until.is_none_or(|until| Instant::now() < until) {
         match requests.recv_timeout(POLL_INTERVAL) {
             Ok(request) => {
-                let _ = completions.try_send(request.unavailable());
+                if signals.deadline_trace.get().is_none(){let _=completions.try_send(request.unavailable());continue;}
+                let completion=request.unavailable();
+                let formed_at=Instant::now();
+                let send_at=Instant::now();
+                let sent=completions.try_send(completion);
+                let returned_at=Instant::now();
+                // Original unavailable elapsed and handoff precede diagnostics.
+                signals.deadline_point(request.envelope,Some(request.worker_pid),request.deadline,
+                    Some(formed_at),"no-worker-completion-observed","unavailable",Some(request.envelope));
+                signals.deadline_point(request.envelope,Some(request.worker_pid),request.deadline,
+                    Some(send_at),"completion-send-attempt","unavailable",Some(request.envelope));
+                signals.deadline_point(request.envelope,Some(request.worker_pid),request.deadline,
+                    Some(returned_at),"completion-send-return",if sent.is_ok() {"sent"} else {"failed"},Some(request.envelope));
             }
             Err(RecvTimeoutError::Disconnected) => return false,
             Err(RecvTimeoutError::Timeout) => {}
@@ -747,6 +1063,7 @@ struct Worker {
     handshake: Handshake,
     session: Session,
     failed_at: Option<Instant>,
+    deadline_response: Option<(Instant,Envelope)>,
     spawned_at: Instant,
     ready_at: Option<Instant>,
     /// The start of the worker's standard error and the count of later bytes.
@@ -795,6 +1112,8 @@ impl Worker {
         trace: Option<&std::path::Path>,
     ) -> Result<Self, SpawnFailure> {
         let mut command = Command::new(&config.worker);
+        remove_host_deadline_selection(&mut command)
+            .map_err(|error|SpawnFailure::before_child(error,Instant::now()))?;
         command
             .arg("--live")
             .stdin(Stdio::piped())
@@ -903,6 +1222,7 @@ impl Worker {
             handshake,
             session: Session::new(handshake),
             failed_at: None,
+            deadline_response: None,
             spawned_at: spawn_returned_at,
             ready_at: None,
             stderr,
@@ -1006,6 +1326,9 @@ impl Worker {
                 Err(RecvTimeoutError::Timeout) => continue,
                 Err(RecvTimeoutError::Disconnected) => return Ok(()),
             };
+            let capture=signals.deadline_trace.get().is_some();
+            if capture {self.deadline_response=None;}
+            let dequeued_at=if capture {Some(Instant::now())}else{None};
             let result = self
                 .exchange(request, config, signals)
                 .map_err(|reason| self.failed(reason));
@@ -1020,7 +1343,25 @@ impl Worker {
                     reason,
                 },
             };
-            if completions.try_send(completion).is_err() {
+            if !capture {
+                if completions.try_send(completion).is_err(){return Err(broken_pipe());}
+                result?;
+                continue;
+            }
+            let formed_at=Some(Instant::now());
+            let send_at=signals.deadline_trace.get().map(|_|Instant::now());
+            let handed_off=completions.try_send(completion);
+            let returned_at=Some(Instant::now());
+            let (shape,observed)=completion_shape(&completion);
+            if let Some(at)=dequeued_at {signals.deadline_point(request.envelope,Some(request.worker_pid),request.deadline,Some(at),"supervisor-dequeue","received",None);}
+            if let Some((at,raw))=self.deadline_response.take(){
+                signals.deadline_point(request.envelope,Some(request.worker_pid),request.deadline,Some(at),
+                    "response-decoded-cutoff-read",if raw==request.envelope {"matched-reply-frame"} else {"mismatched-reply-frame"},Some(raw));
+            }
+            if let Some(at)=formed_at {signals.deadline_point(request.envelope,Some(request.worker_pid),request.deadline,Some(at),"completion-formed",shape,Some(observed));}
+            if let Some(at)=send_at {signals.deadline_point(request.envelope,Some(request.worker_pid),request.deadline,Some(at),"completion-send-attempt",shape,Some(observed));}
+            if let Some(at)=returned_at {signals.deadline_point(request.envelope,Some(request.worker_pid),request.deadline,Some(at),"completion-send-return",if handed_off.is_ok() {"sent"} else {"failed"},Some(observed));}
+            if handed_off.is_err() {
                 return Err(broken_pipe());
             }
             result?;
@@ -1029,6 +1370,71 @@ impl Worker {
     }
 
     fn exchange(
+        &mut self,
+        request: Request,
+        config: &Config,
+        signals: &Signals,
+    ) -> Result<Completion, Failure> {
+        if signals.deadline_trace.get().is_none(){return self.exchange_ordinary(request,config,signals);}
+        #[cfg(not(debug_assertions))]
+        let _ = signals;
+        if request.envelope.incarnation != self.handshake.incarnation {
+            return Ok(request.unavailable());
+        }
+        if Instant::now() >= request.deadline {
+            #[cfg(debug_assertions)]
+            if matches!(request.mode, ExchangeMode::OwnedWorkerLoss) {
+                self.report_qualification(request, signals, Err(QualificationRefusal::Expired));
+            }
+            return Ok(request.expired());
+        }
+        // Keep the physical request in flight until it drains or the process
+        // is retired. The simulation deadline expires independently.
+        let cutoff = Instant::now() + config.silence_timeout;
+        let sent = self.send(
+            Frame::Exchange {
+                envelope: request.envelope,
+                record: request.record,
+            },
+            cutoff,
+            None,
+            Failure::Silent,
+        );
+        match request.mode {
+            ExchangeMode::Normal => {}
+            #[cfg(debug_assertions)]
+            ExchangeMode::OwnedWorkerLoss => {
+                let result = match sent {
+                    Ok(()) => self.qualify_loss(request.deadline, cutoff, signals),
+                    Err(reason) => Err(QualificationRefusal::Transport(reason)),
+                };
+                self.report_qualification(request, signals, result);
+                match result {
+                    Ok(code) | Err(QualificationRefusal::AlreadyExited(code)) => {
+                        return Err(Failure::Exited(code));
+                    }
+                    Err(QualificationRefusal::Os(error)) => return Err(Failure::Transport(error)),
+                    Err(QualificationRefusal::UnconfirmedExit) => return Err(Failure::Silent),
+                    Err(
+                        QualificationRefusal::Expired
+                        | QualificationRefusal::Stopped
+                        | QualificationRefusal::Transport(_),
+                    ) => {}
+                }
+            }
+        }
+        sent?;
+        let frame = self.read(cutoff, None, Failure::Silent)?;
+        let Frame::Reply { envelope, record } = frame else {
+            return Err(Failure::Transport(io::ErrorKind::InvalidData));
+        };
+        // Snapshot original semantic classification before any diagnostic enqueue.
+        let (completion,observed_at)=request.finish_validated_reply_observed(envelope,record,Instant::now);
+        if signals.deadline_trace.get().is_some(){self.deadline_response=Some((observed_at,envelope));}
+        Ok(completion)
+    }
+
+    fn exchange_ordinary(
         &mut self,
         request: Request,
         config: &Config,
@@ -1463,6 +1869,7 @@ mod tests {
             envelope: HELD_ENVELOPE,
             record: HELD_RECORD,
             submitted,
+            worker_pid: 456,
             deadline: submitted + Duration::from_secs(20),
         }
     }
@@ -1507,6 +1914,7 @@ mod tests {
             handshake,
             session,
             failed_at: None,
+            deadline_response: None,
             spawned_at: Instant::now(),
             ready_at: None,
             // The sender is gone, so retirement has nothing to wait for.
@@ -1542,4 +1950,27 @@ mod tests {
     include!("cases/supervisor/lifetime_short_write_never_finishes_the_record.rs");
     include!("cases/supervisor/spawn_failure_without_child_keeps_launch_result.rs");
     include!("cases/supervisor/post_spawn_failure_keeps_child_identity_through_retirement.rs");
+    include!("cases/supervisor/request_cutoff_distinguishes_formation_dequeue_and_late_drain.rs");
+    include!("cases/supervisor/producer_classification_preserves_distinct_elapsed_sample.rs");
+    include!("cases/supervisor/selected_trace_retains_old_raw_reply_and_next_request.rs");
+    include!("cases/supervisor/selected_no_worker_uses_actual_unavailable_capture_path.rs");
+    include!("cases/supervisor/unselected_expired_submit_keeps_capture_state_absent.rs");
+    #[cfg(all(feature = "server", not(feature = "client"), windows, target_arch = "x86_64", debug_assertions, not(any(feature = "gameplay-trial", feature = "test-incompatible-client"))))]
+    include!("supervisor/worker_launch_environment_fixture.rs");
+    #[cfg(all(feature = "server", not(feature = "client"), windows, target_arch = "x86_64", debug_assertions, not(any(feature = "gameplay-trial", feature = "test-incompatible-client"))))]
+    include!("cases/supervisor/worker_launch_drops_selected_host_operand_on_initial_and_replacement.rs");
+    #[cfg(all(feature = "server", not(feature = "client"), windows, target_arch = "x86_64", debug_assertions, not(any(feature = "gameplay-trial", feature = "test-incompatible-client"))))]
+    include!("cases/supervisor/worker_launch_preserves_ordinary_environment_on_initial_and_replacement.rs");
+    #[cfg(all(feature = "server", not(feature = "client"), windows, target_arch = "x86_64", debug_assertions, not(any(feature = "gameplay-trial", feature = "test-incompatible-client"))))]
+    include!("cases/supervisor/worker_launch_selection_respects_platform_key_casing.rs");
+}
+
+#[cfg(test)]
+mod deadline_selection_controls {
+    use super::*;
+    fn intent()->DeadlineSelection {DeadlineSelection {run:101,session:202,host_pid:0,host_birth:0,first_tick:2762,last_tick:2764,limit:32}}
+    include!("cases/supervisor/shared_deadline_intent_boundaries.rs");
+    include!("cases/supervisor/shared_deadline_intent_identities.rs");
+    include!("cases/supervisor/deadline_channel_requires_native_identity.rs");
+    include!("cases/supervisor/deadline_channel_retains_selection_without_writer.rs");
 }

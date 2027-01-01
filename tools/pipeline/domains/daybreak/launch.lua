@@ -95,6 +95,42 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
     local build=import("tools.pipeline.core.build",opt)
     preparation_stage(ctx,"platform-environment")
     local e=native.environment(ctx)
+    -- Match Windows environment names before any selected child or provisioning.
+    local deadline_capture=input.deadlineCapture
+    local function deadline_environment_guard(values)
+        assert(type(values)=="table","original process environment unavailable")
+        local mixed={WRECKSHOP_H11_SELECTION=true,WRECKSHOP_CONTACT_DENIAL_SELECTION=true,
+            WRECKSHOP_ORDINARY_FULL_SELECTION=true,WRECKSHOP_FRAME_CONTROL=true,WRECKSHOP_PAIRED_READY=true,
+            WRECKSHOP_LOCAL_QUALIFICATION=true,WRECKSHOP_PHASE_TIMING=true,WRECKSHOP_LIVE_UPDATE_TIMING=true}
+        for key in pairs(values) do
+            assert(type(key)=="string","invalid process environment key")
+            local upper=key:upper()
+            assert(upper~="WRECKSHOP_PROTOCOL_DEADLINE_SELECTION","deadline selection must originate in the original Host request")
+            if deadline_capture then
+                assert(not mixed[upper] and not upper:match("^WRECKSHOP_.*_SELECTION$"),
+                    "deadline selection conflicts with an inherited, base or package setup")
+            end
+        end
+    end
+    deadline_environment_guard(os.getenvs());deadline_environment_guard(e.envs)
+    if deadline_capture then
+        assert(input.mode=="Protocol" and flags.mode=="Protocol" and not special and not input.trialImages and
+            not input.trialRoute and not input.trialRoot and e.compact_role_publication_sha256==nil and
+            ctx.host=="windows" and ctx.target=="windows" and ctx.host_arch=="x86_64" and
+            ctx.target_arch=="x86_64" and ctx.can_execute==true and not ctx.slot and not ctx.data_root and not ctx.offline and
+            ctx.select_steady_initial_windows==nil and ctx.open_selected_steady_pair==nil,
+            "deadline selection requires the sole ordinary Protocol route")
+        for _,key in ipairs({"H11StartupSelection","H11StartupSelectionSha256","H11StartupSelectionFile",
+            "D29StartupSelection","D29StartupSelectionSha256","D29StartupSelectionFile",
+            "ContactDenialSetupReview","ContactDenialSetupSha256","ContactDenialSetupFile",
+            "TrialProfile","TrialMismatchSha256","TrialMismatchReleaseSha256"}) do
+            assert(input.pins[key]==nil,"deadline selection conflicts with another selected setup")
+        end
+        for _,key in ipairs({"ordinary-full-fixture-sha256","contact-denial-fixture-sha256",
+            "variant","variant-registry-file","variant-registry-sha256","trial-mode"}) do
+            assert(flags[key]==nil,"deadline selection conflicts with another selected route")
+        end
+    end
     local public=import("tools.pipeline.domains.launch.public",opt)
     local compact_pin=e.compact_role_publication_sha256
     local function verify_role_selection()
@@ -267,12 +303,14 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
     local hostless=input.mode=="PendingConnection"
     -- The steady two-client run (WS-063, WS-090): no framebuffer or frame control.
     local steady=input.mode=="Steady" and import("tools.pipeline.domains.daybreak.steady_startup",opt) or nil
+    local protocol_incompatible,protocol_incompatible_binding
     -- WS-266: the first start of an image can take many seconds in process
     -- creation. Start the client and the worker once each, refused by their
     -- argument parsers before any window or role code, each under its own limit,
     -- before a token or a tick window exists. No later limit is longer.
     do
         local function start_once(name,image,argument,usage,envs)
+            deadline_environment_guard(os.getenvs());deadline_environment_guard(e.envs);deadline_environment_guard(envs)
             local started=os.mclock()
             local ran,row=pcall(native.run,ctx,{argv={image,argument},cwd=ctx.work_dir,envs=envs,
                 dir=path.join(ctx.work_dir,name.."-start"),
@@ -297,6 +335,12 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
             local envs=bound_envs("server")
             assert(role_image_hash(images.worker)==pins.ArtifactSha256.worker,"changed original role image")
             start_once("worker",images.worker,"--start-check","usage: wreckshop-worker",envs)
+        end
+        if input.mode=="Protocol" then
+            protocol_incompatible=ordinary(path.join(e.role_root,"client","wreckshop-client-incompatible"..e.suffix))
+            assert(os.isfile(protocol_incompatible) and role_image_hash(protocol_incompatible)==input.incompatible,"original incompatible image pin differs")
+            protocol_incompatible_binding=build.private_role(ctx,e,protocol_incompatible,pins.PrivateHelperSha256)
+            start_once("incompatible",protocol_incompatible,"--join","usage: wreckshop --join",protocol_incompatible_binding.envs)
         end
     end
     -- No token is issued or older than this.
@@ -323,11 +367,68 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
     local paired_owner
     local provider={images=images,scope=special and special.scope or ({Full="windows-live-full",H11="windows-live-h11",EarlyMovement="windows-live-early-movement",OfflineLocal="windows-live-offline-local",LaneLimit="windows-live-lane-limit",PendingConnection="windows-live-pending-connection",Steady="windows-live-steady",RejoinVariant="windows-live-rejoin-variants",Protocol="windows-live-protocol"})[input.mode]}
     if input.mode=="Protocol" then
-        provider.incompatible=ordinary(path.join(e.role_root,"client","wreckshop-client-incompatible"..e.suffix))
+        provider.incompatible=assert(protocol_incompatible,"original incompatible readiness missing")
         assert(os.isfile(provider.incompatible) and role_image_hash(provider.incompatible)==input.incompatible,"original incompatible image pin differs")
         provider.incompatible_binding=build.private_role(ctx,e,provider.incompatible,pins.PrivateHelperSha256)
+        assert(provider.incompatible_binding.receiptSha256==protocol_incompatible_binding.receiptSha256 and
+            provider.incompatible_binding.sha256==protocol_incompatible_binding.sha256,"original incompatible readiness package changed")
     end
     provider.paired_readiness=paired
+    -- PRIVATE WS-310 producer: requires the jointly reviewed capture/session and native changes.
+    local deadline_coverage=false
+    local function deadline_host_environment(role,attempt,env,argv,cwd,trace,quit,bound,expected_endpoint)
+        local field="WRECKSHOP_PROTOCOL_DEADLINE_SELECTION"
+        deadline_environment_guard(os.getenvs());deadline_environment_guard(e.envs);deadline_environment_guard(env)
+        if not deadline_capture then return end
+        assert(input.mode=="Protocol" and flags.mode=="Protocol" and not special and not compact_pin and not input.trialImages and
+            ctx.host=="windows" and ctx.target=="windows" and ctx.host_arch=="x86_64" and ctx.target_arch=="x86_64" and
+            ctx.can_execute==true and not ctx.slot and not ctx.data_root and not ctx.offline,
+            "deadline selection requires the original ordinary Windows x64 Protocol route")
+        if role~="Host" then
+            if role=="A" then assert(deadline_coverage,"fixed deadline capture does not cover the materialized anchor") end
+            return
+        end
+        input.verify()
+        local selection=assert(deadline_capture.selection)
+        assert(core.is_object(selection) and selection==pins.ProtocolDeadlineSelection and
+            deadline_capture.reviewSha256==pins.ProtocolDeadlineSelectionSha256 and
+            deadline_capture.pinsSha256==input.pinsSha256,"deadline capture handoff differs from verified session pins")
+        local function positive(v) return type(v)=="number" and v>0 and v%1==0 and v<=9007199254740991 end
+        assert(attempt==1 and not requests.Host and stock.Experience=="movement" and #argv==5 and argv[1]==images.server and
+            argv[2]=="--host" and argv[3]=="movement" and argv[4]==expected_endpoint and type(expected_endpoint)=="string" and #expected_endpoint>0 and argv[5]==connection.directory and
+            cwd==path.join(stage,"movement") and trace==path.join(ctx.work_dir,"Host.trace.jsonl") and
+            quit==path.join(connection.directory,"Host.quit"),"deadline Host allocation or ordinary argv differs")
+        ordinary(ctx.work_dir);ordinary(cwd);ordinary(connection.directory);ordinary(trace);ordinary(quit)
+        local session_leaf=path.filename(connection.directory)
+        assert(session_leaf:match("^connect%-live%-[0-9a-f]+$") and #session_leaf==45 and
+            path.directory(connection.directory)==path.join(ctx.work_dir,"connection-work/.data/tmp") and
+            not os.exists(trace) and not os.exists(quit),"deadline Host trace/session custody differs")
+        assert(selection.SchemaVersion==1 and selection.Kind=="SupervisedProtocolDeadlineCapture" and
+            selection.Mode=="Protocol" and selection.Role=="Host" and selection.Attempt==1 and
+            selection.StageRun==path.filename(run_root) and path.directory(stage)==run_root and
+            positive(run) and positive(captures.Host) and
+            selection.ServerSha256==pins.ArtifactSha256.server and role_image_hash(images.server)==selection.ServerSha256 and
+            bound.receiptSha256==selection.ServerBuildSha256 and bound.receiptSha256==pins.RoleBuildSha256.server and
+            provider.incompatible_binding.receiptSha256==selection.IncompatibleBuildSha256 and
+            provider.incompatible_binding.sha256==pins.PrivateHelperSha256 and bound.sha256==pins.PrivateHelperSha256 and selection.IncompatibleSha256==input.incompatible and
+            role_image_hash(provider.incompatible)==selection.IncompatibleSha256 and
+            selection.SourceSha256==pins.SourceSha256 and selection.ScenarioSha256==pins.ScenarioSha256 and
+            selection.HookSha256==pins.HookSha256 and pin(deadline_capture.reviewSha256) and pin(input.pinsSha256),
+            "deadline selected publications or source bindings differ")
+        assert(positive(selection.FirstTick) and positive(selection.LastTick) and
+            selection.LastTick-selection.FirstTick>=2 and selection.LastTick-selection.FirstTick<=15 and
+            positive(selection.MaxPoints) and selection.MaxPoints<=512 and
+            selection.FirstAnchorOffset==61 and selection.LastAnchorOffset==63,
+            "deadline absolute window or point budget differs")
+        local wire={SchemaVersion=1,Kind="SupervisedProtocolDeadlineCapture",Mode="Protocol",Role="Host",Attempt=1,
+            StageRun=selection.StageRun,Run=run,Session=run,HostProcess=captures.Host,
+            FirstTick=selection.FirstTick,LastTick=selection.LastTick,MaxPoints=selection.MaxPoints,
+            ServerSha256=selection.ServerSha256,SourceSha256=selection.SourceSha256,
+            ScenarioSha256=selection.ScenarioSha256,HookSha256=selection.HookSha256,
+            ReviewSha256=deadline_capture.reviewSha256,PinsSha256=input.pinsSha256}
+        local encoded=json.encode(wire,{pure=true});assert(#encoded<=4096,"deadline Host wire exceeds its closed bound")
+        env[field]=encoded
+    end
     -- Supplied only by the trusted launcher for the announced PairPermitF run.
     -- This fixed creation tag is not an environment, argv or file-based selector.
     local initial_window_selector=ctx.select_steady_initial_windows
@@ -370,6 +471,92 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
             acquisition=original and {source=original.directory.."/running.json",sha256=original.runningSha256 or json.purenull,
                 capture=original.capture,pid=original.pid or json.purenull} or json.purenull}
     end
+    -- WS-309 draft: fixed first-cause projection, never a new admission check.
+    local function protocol_failure(predicate,name,role,attempt,pid,capture,limit,cutoff,wait_deadline,selected,decision_tick,compared_ms)
+        pcall(function()
+            local failure_observed_ms=compared_ms or os.mclock()
+            local record=ctx.launch_record
+            if ctx.launch_failure~=nil or type(record)~="table" or debug.getmetatable(record)~=nil or record.providerFailure~=nil or record.failureCode~=nil or
+                record.primaryFailure~=nil then return end
+            local codes={
+                ["protocol-cutoff-without-event"]="protocol-refusal-missed-original-b-cutoff",
+                ["protocol-wait-expired"]="original-protocol-refusal-wait-expired",
+                ["protocol-continuity-exhausted"]="protocol-refusal-left-no-original-a-continuity-window"}
+            local code=assert(codes[predicate])
+            local function natural(v) return type(v)=="number" and v>=0 and v<=9007199254740991 and v%1==0 end
+            local function clock(v) return type(v)=="number" and v>=0 and v<math.huge end
+            local function bounded(v,n) return type(v)=="string" and #v>0 and #v<=n and v:match("^[%w._-]+$") end
+            local function relative(v)
+                if type(v)~="string" or #v==0 or #v>512 or path.is_absolute(v) or
+                    not v:match("^[%w._/-]+$") then return false end
+                for part in v:gmatch("[^/]+") do if part=="." or part==".." then return false end end
+                return true
+            end
+            local continuity=predicate=="protocol-continuity-exhausted"
+            assert(input.mode=="Protocol" and not special and limit==deadline and clock(deadline) and natural(cutoff))
+            assert(bounded(label,128) and natural(run) and run>0)
+            assert((continuity and ((name=="protocol-host-after" and role=="Host") or
+                (name=="protocol-a-after" and role=="A"))) or
+                (not continuity and name=="protocol-refusal" and role=="Incompatible"))
+            local r=assert(records[role]);assert(r.attempt==attempt and r.pid==pid and r.native_capture==capture)
+            local registered=assert(provider.plan.Signals["b-first-join"])
+            assert(cutoff==registered.ByTick)
+            if continuity then assert(wait_deadline==nil and selected==phases["protocol-refusal"])
+            else
+                local signal=assert(provider.plan.Signals[name])
+                assert(signal.Kind=="ProtocolRefusal" and signal.SourceRole==role and signal.ByTick==cutoff and
+                    clock(wait_deadline) and wait_deadline<=deadline)
+            end
+            local function actor(which)
+                local a=observed_actor(which);assert(type(a)=="table" and a.role==which)
+                local source=assert(original_attempts[which] and original_attempts[which].source)
+                assert(natural(a.attempt) and a.attempt>0 and natural(a.pid) and a.pid>0 and a.pid<=4294967295 and
+                    natural(a.identity) and a.identity==captures[which] and
+                    type(a.capture)=="string" and #a.capture==32 and a.capture:match("^%x+$") and
+                    source.capture==a.capture and source.role==which and source.attempt==a.attempt and (source.pid==nil or source.pid==a.pid))
+                return {role=which,attempt=a.attempt,pid=a.pid,capture=a.capture,identity=a.identity}
+            end
+            local host=actor("Host");local requested=actor(role);local candidate=actor("Incompatible")
+            local function retained(row)
+                if row==nil or row==json.purenull then return json.purenull end
+                assert(type(row)=="table" and natural(row.tick) and natural(row.sequence) and
+                    obs.journal[row.sequence]==row and type(row.originalRaw)=="string" and
+                    row.originalRef==records.Host.authority..":"..(row.sequence+1))
+                local source=path.relative(records.Host.authority,ctx.work_dir):gsub("\\","/")
+                assert(relative(source))
+                local digest=obs.digest(row.originalRaw);assert(pin(digest))
+                return {tick=row.tick,sequence=row.sequence,line=row.sequence+1,source=source,
+                    ref=source..":"..(row.sequence+1),retainedRawSha256=digest,
+                    status="original-retained; sample-time-unavailable"}
+            end
+            local latest=records.Host.latest_tick;assert(latest==nil or natural(latest))
+            local host_sample=retained(latest and obs.commits[latest])
+            if host_sample~=json.purenull then assert(host_sample.tick==latest) end
+            local selected_sample=retained(selected)
+            if selected~=nil then assert(selected.kind=="protocolRefused") end
+            local issued=records.Incompatible.issuedEvidenceId
+            if issued~=nil then assert(type(issued)=="string" and #issued==38 and issued:match("^issue%-[0-9a-f]+$")) end
+            local verdict=r.stop and r.stop.verdict
+            if verdict~="client-local-disconnect" and verdict~="crash-exit" then verdict=json.purenull end
+            local now=failure_observed_ms;assert(clock(now) and (predicate=="protocol-wait-expired" and compared_ms~=nil or predicate~="protocol-wait-expired" and compared_ms==nil) and (predicate~="protocol-wait-expired" or now>=wait_deadline) and (predicate=="protocol-wait-expired" or natural(decision_tick) and decision_tick>=cutoff))
+            local row={schemaVersion=1,phase="verify-role-barrier",barrier=name,mode="Protocol",
+                predicate=predicate,runId=label,run=run,session=run,actor=requested,host=host,candidate=candidate,
+                ownerState={latestKnownHostTick=latest or json.purenull,stopPresent=r.stop~=nil,stopVerdict=verdict or json.purenull,
+                    admissionPresent=r.baselineEpoch~=nil and obs.admissions[r.baselineEpoch]~=nil,
+                    selectedEventPresent=selected~=nil,issuedEvidenceId=issued or json.purenull},
+                limits={tick=cutoff,comparison="lt",observedComparisonTick=decision_tick or json.purenull,wallDeadlineMs=wait_deadline or json.purenull,
+                    sessionDeadlineMs=deadline,continuityLeadTicks=continuity and 6 or json.purenull},
+                clock={source="xmake-os.mclock-ms",failureObservedMs=now,
+                    sampleKind=predicate=="protocol-wait-expired" and "wait-comparison" or "failed-decision-reporter-entry"},
+                hostSample=host_sample,selectedSample=selected_sample,
+                hostSampleStatus=host_sample==json.purenull and "unavailable" or "last-retained; sample-time-unavailable",
+                selectedSampleStatus=selected_sample==json.purenull and "unavailable" or "original-retained; sample-time-unavailable"}
+            -- Refuse a replaced/metatable destination before either ordinary table store.
+            if ctx.launch_record~=record or debug.getmetatable(record)~=nil or ctx.launch_failure~=nil or
+                record.providerFailure~=nil or record.failureCode~=nil or record.primaryFailure~=nil then return end
+            record.providerFailure=row;record.failureCode=code
+        end)
+    end
     local function cutoff_observed(name,role,cutoff,comparison,sample,category)
         -- Diagnostic failure must never replace the original failure outcome.
         pcall(function()
@@ -385,6 +572,99 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
                     ref=ref,process=sample.process or json.purenull}
             end
             table.insert(record.daybreakDiagnostics,row)
+        end)
+    end
+    -- The callee supplies only a fixed failed-decision enum; never inspect its exception.
+    local function full_retirement_failure(predicate,name,role,attempt,pid,capture,limit,selected)
+        pcall(function()
+            local failure_observed_ms=os.mclock()
+            local record=ctx.launch_record
+            if ctx.launch_failure~=nil or type(record)~="table" or debug.getmetatable(record)~=nil or
+                record.providerFailure~=nil or record.failureCode~=nil or record.primaryFailure~=nil then return end
+            local codes={
+                ["full-retirement-missing"]="original-full-peer-retirement-missing",
+                ["full-retirement-tuple"]="original-full-stop-retirement-tuple-differs",
+                ["full-crash-timeout-evidence"]="original-full-peer-expiry-deadline-evidence-differs",
+                ["full-retirement-ambiguous"]="ambiguous-original-full-occurrence"}
+            local code=assert(codes[predicate])
+            local function natural(v) return type(v)=="number" and v>=0 and v<=9007199254740991 and v%1==0 end
+            local function clock(v) return type(v)=="number" and v>=0 and v<math.huge end
+            local function bounded(v,n) return type(v)=="string" and #v>0 and #v<=n and v:match("^[%w._-]+$") end
+            local function relative(v)
+                if type(v)~="string" or #v==0 or #v>512 or path.is_absolute(v) or
+                    not v:match("^[%w._/-]+$") then return false end
+                for part in v:gmatch("[^/]+") do if part=="." or part==".." then return false end end
+                return true
+            end
+            local crash=name=="b-crash-away"
+            assert(input.mode=="Full" and not special and (crash or name=="b-clean-away") and
+                role=="Host" and attempt==1 and limit==deadline and clock(deadline) and clock(failure_observed_ms))
+            assert(bounded(label,128) and natural(run) and run>0)
+            local signal=assert(provider.plan.Signals[name])
+            assert(signal.SourceRole=="Host" and natural(signal.Tick) and selected==obs.commits[signal.Tick] and
+                type(selected)=="table" and selected.tick==signal.Tick and
+                signal.Kind==(crash and "ConfirmedTickAfterPeerExpiry" or "ConfirmedTick"))
+            local host_record=assert(records.Host)
+            assert(host_record.attempt==attempt and host_record.pid==pid and host_record.native_capture==capture)
+            local candidate_role=crash and "BClean" or "B"
+            local candidate_record=assert(records[candidate_role])
+            assert(candidate_record.attempt==(crash and 2 or 1))
+            assert(predicate~="full-crash-timeout-evidence" or crash)
+            local function actor(which)
+                local a=observed_actor(which);assert(type(a)=="table" and a.role==which)
+                local source=assert(original_attempts[which] and original_attempts[which].source)
+                assert(natural(a.attempt) and a.attempt>0 and natural(a.pid) and a.pid>0 and a.pid<=4294967295 and
+                    natural(a.identity) and a.identity==captures[which] and
+                    type(a.capture)=="string" and #a.capture==32 and a.capture:match("^%x+$") and
+                    source.capture==a.capture and source.role==which and source.attempt==a.attempt and
+                    (source.pid==nil or source.pid==a.pid))
+                return {role=which,attempt=a.attempt,pid=a.pid,capture=a.capture,identity=a.identity}
+            end
+            local host=actor("Host");local candidate=actor(candidate_role)
+            local function retained(row)
+                if row==nil or row==json.purenull then return json.purenull end
+                assert(type(row)=="table" and natural(row.tick) and natural(row.sequence) and
+                    obs.journal[row.sequence]==row and type(row.originalRaw)=="string" and
+                    row.originalRef==host_record.authority..":"..(row.sequence+1))
+                local source=path.relative(host_record.authority,ctx.work_dir):gsub("\\","/")
+                assert(relative(source))
+                local digest=obs.digest(row.originalRaw);assert(pin(digest))
+                return {tick=row.tick,sequence=row.sequence,line=row.sequence+1,source=source,
+                    ref=source..":"..(row.sequence+1),retainedRawSha256=digest,
+                    status="original-retained; sample-time-unavailable"}
+            end
+            local selected_sample=retained(selected)
+            local latest=host_record.latest_tick;assert(latest==nil or natural(latest))
+            local host_sample=retained(latest and obs.commits[latest])
+            if host_sample~=json.purenull then assert(host_sample.tick==latest) end
+            local expiry=json.purenull
+            if crash then
+                local registered=assert(signal.RequiresPeerExpiry)
+                assert(natural(provider.plan.AnchorTick) and registered.Player=="B" and registered.Attempt==2 and
+                    registered.ProcessRole=="BClean" and registered.TimeoutSeconds==10 and
+                    registered.BeforeTick==provider.plan.AnchorTick+3440)
+                expiry={beforeTick=registered.BeforeTick,comparison="lt",timeoutSeconds=10,minimumIdleMilliseconds=10000}
+            end
+            local verdict=candidate_record.stop and candidate_record.stop.verdict
+            if verdict~="client-local-disconnect" and verdict~="crash-exit" then verdict=json.purenull end
+            local retirement_present=json.purenull
+            if predicate=="full-retirement-missing" then retirement_present=false
+            elseif predicate=="full-retirement-tuple" or predicate=="full-crash-timeout-evidence" then retirement_present=true end
+            local row={schemaVersion=1,phase="verify-role-barrier",barrier=name,mode="Full",predicate=predicate,
+                runId=label,run=run,session=run,actor=host,host=host,candidate=candidate,
+                ownerState={latestKnownHostTick=latest or json.purenull,stopPresent=candidate_record.stop~=nil,
+                    stopVerdict=verdict or json.purenull,
+                    admissionPresent=candidate_record.baselineEpoch~=nil and obs.admissions[candidate_record.baselineEpoch]~=nil,
+                    selectedEventPresent=retirement_present,issuedEvidenceId=json.purenull},
+                limits={tick=selected.tick,comparison="le",observedComparisonTick=json.purenull,
+                    wallDeadlineMs=json.purenull,sessionDeadlineMs=deadline,continuityLeadTicks=json.purenull,peerExpiry=expiry},
+                clock={source="xmake-os.mclock-ms",failureObservedMs=failure_observed_ms,sampleKind="failed-decision-reporter-entry"},
+                hostSample=host_sample,selectedSample=selected_sample,
+                hostSampleStatus=host_sample==json.purenull and "unavailable" or "last-retained; sample-time-unavailable",
+                selectedSampleStatus="original-retained; sample-time-unavailable"}
+            if ctx.launch_record~=record or debug.getmetatable(record)~=nil or ctx.launch_failure~=nil or
+                record.providerFailure~=nil or record.failureCode~=nil or record.primaryFailure~=nil then return end
+            record.providerFailure=row;record.failureCode=code
         end)
     end
     local function scan()
@@ -479,6 +759,7 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
         local name=role=="Host" and "server" or "client"
         local bound=build.private_role(ctx,e,image,pins.PrivateHelperSha256)
         assert(bound.receiptSha256==(role=="Incompatible" and provider.incompatible_binding.receiptSha256 or pins.RoleBuildSha256[name]),"original role package changed")
+        deadline_environment_guard(os.getenvs());deadline_environment_guard(e.envs);deadline_environment_guard(bound.envs)
         for k,v in pairs(bound.envs) do env[k]=v end
         for _,field in ipairs({"WRECKSHOP_LOCAL_QUALIFICATION","WRECKSHOP_PHASE_TIMING","WRECKSHOP_LIVE_UPDATE_TIMING"}) do
             local value=os.getenv(field);assert(not value or value=="1","invalid ordinary diagnostic opt-in")
@@ -534,7 +815,9 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
             if paired or hostless then
                 -- With no Host no ticket is issued. A uses its provisioned token as it is.
                 ticket=hostless and path.join(connection.directory,"client-0.token") or connection.reserve(player,attempt)
-                env.WRECKSHOP_PAIRED_READY=role
+                -- The existing child selector identifies this supervised mode
+                -- and original role; hostless PendingConnection keeps bare A.
+                env.WRECKSHOP_PAIRED_READY=paired and ("EarlyMovement:"..role) or role
                 for _,suffix in ipairs({".ready",".release",".connecting"}) do
                     local file=ordinary(trace..suffix)
                     assert(not os.exists(file),"original paired marker already exists")
@@ -555,7 +838,9 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
             env.WRECKSHOP_CLIENT_QUIT_FILE=quit
             if not steady then
                 env.WRECKSHOP_PRESENTATION_TRACE="1"
-                env.WRECKSHOP_FRAME_DIR=path.join(frame_root,role);assert(not os.exists(env.WRECKSHOP_FRAME_DIR));os.mkdir(env.WRECKSHOP_FRAME_DIR)
+                if not (input.mode=="Protocol" and role=="Incompatible") then
+                    env.WRECKSHOP_FRAME_DIR=path.join(frame_root,role);assert(not os.exists(env.WRECKSHOP_FRAME_DIR));os.mkdir(env.WRECKSHOP_FRAME_DIR)
+                end
             end
             env.WRECKSHOP_CLIENT_CAPTURE=trace
             env.WRECKSHOP_CAPTURE_RUN_ID=tostring(run);env.WRECKSHOP_CAPTURE_SESSION_ID=tostring(run);env.WRECKSHOP_CAPTURE_PROCESS_ID=tostring(captures[role])
@@ -570,6 +855,7 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
             env.WRECKSHOP_H11_SELECTION=json.encode({schema=1,kind="SupervisedH11",run_label=label,run=run,session=run,
                 host=captures.Host,capture=captures[role],role=role,attempt=1,open_seconds=30,aligned_tick=1800},{pure=true})
         end
+        deadline_host_environment(role,attempt,env,argv,cwd,trace,quit,bound,endpoint)
         assert(os.isdir(cwd) and not os.islink(cwd),"original staged working directory missing")
         local request={argv=argv,cwd=cwd,envs=env,quit=quit,trace=trace,issuedEvidenceId=issue_reference,ticket=role~="Host" and role~="Blank" and argv[5] or nil,
             launched=step and {Role=role,Attempt=attempt,Script=step.Script,ScriptSha256=step.ScriptSha256} or nil}
@@ -695,8 +981,43 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
     end
     function provider.connect_ready(role)
         assert(paired and paired_owner and (role=="A" or role=="B"),"unselected paired connection")
+        -- Retain every entered boundary, including the one that throws. These
+        -- memory-only timings observe existing work; they do not scan, hash,
+        -- issue, publish or supply a timestamp for a cached Host observation.
+        local history
+        if type(ctx.launch_record)=="table" then
+            if ctx.launch_record.daybreakPairedReleaseHistory==nil then
+                ctx.launch_record.daybreakPairedReleaseHistory=core.array({})
+            end
+            if type(ctx.launch_record.daybreakPairedReleaseHistory)=="table" then
+                history=ctx.launch_record.daybreakPairedReleaseHistory
+            end
+        end
+        local call
+        local function timing_entered(kind,stage)
+            if not history then return end
+            local row={schemaVersion=1,ordinal=#history+1,callOrdinal=call and call.ordinal or nil,
+                kind=kind,stage=stage,status="entered",clock="xmake-os.mclock-ms",enteredMs=os.mclock(),
+                mode=input.mode,runId=label,run=run,session=run,role=role,attempt=1}
+            table.insert(history,row)
+            return row
+        end
+        local function timing_returned(row)
+            if not row then return end
+            row.returnedMs=os.mclock()
+            row.elapsedMs=row.returnedMs-row.enteredMs
+            row.status="returned"
+        end
+        call=timing_entered("callback","connect-ready")
+        if call then call.callOrdinal=call.ordinal end
+        local initial=timing_entered("operation","initial-readiness-check")
         budget();provider.ops.check();scan()
+        timing_returned(initial)
         local record=assert(records[role]);local request=assert(requests[role])
+        -- The provider owns one fresh input holder through these unchanged
+        -- original checks and publication, including failure/close handling.
+        local function original_sequence()
+        local original=timing_entered("operation","original-attempt-and-window")
         original_launch_attempt(role,1,record.pid,record.directory,record.native_capture,false)
         if role=="A" then
             assert(records.Host.latest_tick<provider.plan.AnchorTick,"original A anchor expired before issue")
@@ -707,9 +1028,15 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
                 provider.plan.Signals["b-first-join"].ByTick-observed.tick==600,
                 "original paired A exit or B window changed")
         end
+        timing_returned(original)
         local function release_boundary(stage)
+            local boundary=timing_entered("boundary",stage)
             budget();provider.ops.check();scan()
             local cutoff=role=="A" and provider.plan.AnchorTick or provider.plan.Signals["b-first-join"].ByTick
+            if boundary then
+                boundary.hostTick=records.Host.latest_tick;boundary.cutoff=cutoff
+                boundary.hostObservation="cached-original-after-existing-scan; sample-time-unavailable"
+            end
             if ctx.launch_record then
                 ctx.launch_record.daybreakConnectRelease={schemaVersion=1,role=role,stage=stage,
                     observedMs=os.mclock(),hostTick=records.Host.latest_tick,cutoff=cutoff,status="entered"}
@@ -718,9 +1045,11 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
                 cutoff_observed("paired-connect-"..role,role,cutoff,"exclusive release window reached")
             end
             assert(records.Host.latest_tick<cutoff,"paired original release window expired")
+            timing_returned(boundary)
         end
         paired_owner.before_issue(role)
         release_boundary("current-input-verification")
+        local verification=timing_entered("operation","current-input-verification")
         local verified=input.verify(true)
         assert(verified.sha256==pins.PrivateHelperSha256 and verified.client==pins.RoleBuildSha256.client and
             verified.server==pins.RoleBuildSha256.server,"paired original release package changed")
@@ -735,26 +1064,39 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
             "paired original client receipt changed after verification")
         local receipt=core.decode(receipt_raw,"paired original client receipt")
         assert(receipt.program==pins.ArtifactSha256.client,"paired original client image changed")
+        timing_returned(verification)
         if ctx.launch_record then
             ctx.launch_record.daybreakIssueObservation={schemaVersion=1,mode=input.mode,runId=label,run=run,session=run,
                 role=role,attempt=1,status="ready; not-connected",host=observed_actor("Host"),sample=observed_host()}
         end
         release_boundary("fresh-issuance")
+        local issuance=timing_entered("operation","fresh-issuance")
         local ticket,reference=connection.issue(role,1)
         assert(ticket==request.ticket,"paired reserved connection file changed")
+        timing_returned(issuance)
         release_boundary("fresh-ticket-verification")
+        local ticket_verification=timing_entered("operation","fresh-ticket-verification")
         connection.verify(ticket)
         if request.launched.Script then
             assert(hash.sha256(request.launched.Script):upper()==request.launched.ScriptSha256,
                 "paired original script changed")
         end
+        timing_returned(ticket_verification)
         request.issuedEvidenceId=reference;record.issuedEvidenceId=reference
         release_boundary("marker-publication")
+        -- This existing call includes marker publication and its original
+        -- connecting acknowledgement wait; this duration does not split them.
+        local publication=timing_entered("operation","marker-publication")
         local released=paired_owner.release(role)
+        timing_returned(publication)
         if ctx.launch_record then
             ctx.launch_record.daybreakConnectRelease.status="returned"
             ctx.launch_record.daybreakConnectRelease.returnedMs=os.mclock()
         end
+        return released
+        end
+        local released=connection.with_paired_connection(role,original_sequence)
+        timing_returned(call)
         return released
     end
     local function wait_signal(name,signal,ops)
@@ -803,7 +1145,12 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
         if (name=="protocol-host-after" or name=="protocol-a-after") and not signal then
             scan();local refusal=assert(phases["protocol-refusal"])
             local after=math.max(records.Host.latest_tick,refusal.tick)+6
-            assert(after<provider.plan.Signals["b-first-join"].ByTick,"protocol refusal left no original A continuity window")
+            local within_continuity=after<provider.plan.Signals["b-first-join"].ByTick
+            if not within_continuity then
+                protocol_failure("protocol-continuity-exhausted",name,role,attempt,pid,capture,limit,
+                    provider.plan.Signals["b-first-join"].ByTick,nil,refusal,after)
+            end
+            assert(within_continuity,"protocol refusal left no original A continuity window")
             provider.runtime_signals["protocol-host-after"]={Kind="ConfirmedTick",SourceRole="Host",Tick=after}
             provider.runtime_signals["protocol-a-after"]={Kind="ConfirmedTick",SourceRole="A",Tick=after}
             signal=provider.runtime_signals[name]
@@ -828,9 +1175,20 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
                 hostProcess=records.Host.identity,clientProcess=candidate.identity,attempt=candidate.attempt,pid=candidate.pid})
             while not sample do
                 budget();provider.ops.check();scan()
-                assert(records.Host.latest_tick<signal.ByTick,"protocol refusal missed original B cutoff")
                 sample=protocol.refusal(obs,candidate,assert(phases["a-exit"]),pins.ProtocolSha256,input.diagnosticProjectSha256,signal.ByTick)
-                assert(os.mclock()<until_time,"actual native protocol refusal source missing")
+                if not sample then
+                    local before_cutoff=records.Host.latest_tick<signal.ByTick
+                    if not before_cutoff then
+                        protocol_failure("protocol-cutoff-without-event",name,role,attempt,pid,capture,limit,signal.ByTick,until_time,nil,records.Host.latest_tick)
+                    end
+                    assert(before_cutoff,"protocol refusal missed original B cutoff")
+                end
+                local wait_observed_ms=os.mclock()
+                local within_wait=wait_observed_ms<until_time
+                if not within_wait then
+                    protocol_failure("protocol-wait-expired",name,role,attempt,pid,capture,limit,signal.ByTick,until_time,sample,nil,wait_observed_ms)
+                end
+                assert(within_wait,"original protocol refusal wait expired")
                 if not sample then os.sleep(50) end
             end
             phases[name]=sample
@@ -864,7 +1222,9 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
             assert(sample.epoch==obs.decimal(native_phase.admitted.epoch) and sample.tick>=native_phase.admitted.tick,"replacement baseline precedes actual activation")
         end
         if input.mode=="Full" and (name=="b-clean-away" or name=="b-crash-away") then
-            full_module.retirement(name,provider.plan,records,sample,obs)
+            full_module.retirement(name,provider.plan,records,sample,obs,function(predicate)
+                full_retirement_failure(predicate,name,role,attempt,pid,capture,limit,sample)
+            end)
         elseif input.mode=="Full" and name=="fresh-worker-control" then
             assert(control_receipts[#control_receipts] and control_receipts[#control_receipts].Control=="fresh-worker-control" and
                 control_receipts[#control_receipts].Tick<sample.tick,"original fresh worker control receipt missing")
@@ -907,6 +1267,30 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
                 records.Host.latest_tick<provider.current_step.BeforeTick,"original crash baseline/window not eligible")
             r.stop_requested=true;r.stop_mode="Crash";return true
         end
+        local stop_step=provider.current_step
+        local stop_cutoff=stop_step and stop_step.BeforeTick
+        local stop_history
+        -- Memory-only diagnostics never replace the original stop outcome.
+        local function stop_note(field,tick)
+            if not stop_cutoff then return end
+            pcall(function()
+                if not stop_history then
+                    if field~="enteredMs" or type(ctx.launch_record)~="table" then return end
+                    local rows=ctx.launch_record.daybreakCleanStopPublicationHistory
+                    if rows==nil then rows=core.array({});ctx.launch_record.daybreakCleanStopPublicationHistory=rows end
+                    if type(rows)~="table" then return end
+                    stop_history={schemaVersion=1,scope="clean-stop-publication",clock="xmake-os.mclock-ms",
+                        ordinal=#rows+1,role=role,attempt=r.attempt,cutoff=stop_cutoff,status="entered"}
+                    table.insert(rows,stop_history)
+                end
+                stop_history[field]=os.mclock()
+                if field=="freshSampleObservedMs" then
+                    stop_history.hostTick=tick
+                    stop_history.hostSampleTime="unavailable"
+                elseif field=="quitWriteReturnedMs" then stop_history.status="published" end
+            end)
+        end
+        stop_note("enteredMs")
         if role=="Incompatible" then
             assert(phases["protocol-refusal"],"incompatible clean stop requires actual native refusal")
         elseif role~="Host" then
@@ -920,6 +1304,7 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
             else
                 assert(role=="Blank" or r.baselineEpoch,"original first baseline required before clean leave")
                 -- No joined framebuffer exists before a first baseline.
+                stop_note("visualEnteredMs")
                 local until_time=math.min(deadline,os.mclock()+5000)
                 while os.mclock()<until_time do
                     budget();r.visual=visual.observe(r,obs.fields,core)
@@ -927,14 +1312,31 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
                     os.sleep(100)
                 end
                 assert(r.visual,"original joined framebuffer evidence missing before stop")
+                stop_note("visualReturnedMs")
             end
+        end
+        if stop_cutoff then
+            budget();provider.ops.check();scan()
+            stop_note("freshSampleObservedMs",records.Host and records.Host.latest_tick)
+            budget()
         end
         -- Read before the quit is written, so the Host's replacement record came first.
         local phase=phases["overlap-retired-old-generation"]
         if role=="B" and phase and obs.decimal(phase.retired.epoch)==r.baselineEpoch then
             r.replaced={variant=input.variant,epoch=tonumber(r.baselineEpoch)}
         end
+        stop_note("prewriteGuardEnteredMs")
+        if stop_cutoff then
+            local tick=records.Host and records.Host.latest_tick
+            if tick and tick>=stop_cutoff then
+                cutoff_observed(stop_step.Control or stop_step.Signal or stop_step.Action,role,
+                    stop_cutoff,"exclusive BeforeTick reached")
+            end
+            assert(tick and tick<stop_cutoff,(input.mode=="RejoinVariant" or input.mode=="Protocol") and
+                "original stop cutoff elapsed" or "original Full operation cutoff elapsed")
+        end
         connection.write(q.quit,"");r.stop_requested=true;r.stop_mode="Clean"
+        stop_note("quitWriteReturnedMs")
         local until_time=math.min(deadline,os.mclock()+10000)
         while not os.isfile(path.join(r.directory,"exit.json")) do budget();assert(os.mclock()<until_time,"original clean stop deadline exceeded");os.sleep(10) end
         r.exit_seen_ms=os.mclock()
@@ -1091,6 +1493,19 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
                 math.max(input.mode=="RejoinVariant" and 1500 or 2700,stock.MinimumAnchorLeadTicks))
         local planner=import("tools.pipeline.domains.daybreak.plan",opt)
         provider.plan=(steady and planner.steady or planner.make)(ctx,input,stock,anchor,source)
+        if deadline_capture then
+            input.verify()
+            local selected=deadline_capture.selection
+            local first,last=provider.plan.AnchorTick+61,provider.plan.AnchorTick+63
+            deadline_coverage=selected.FirstTick<=first and last<=selected.LastTick
+            if ctx.launch_record then
+                ctx.launch_record.protocolDeadlineCoverage={schemaVersion=1,
+                    status=deadline_coverage and "fixed-window-contains-materialized-anchor" or "unavailable",
+                    firstRequiredTick=first,lastRequiredTick=last,
+                    firstSelectedTick=selected.FirstTick,lastSelectedTick=selected.LastTick}
+            end
+            assert(deadline_coverage,"fixed deadline capture does not cover the materialized anchor")
+        end
         if full_owner then
             full_owner.bind(provider.plan)
             provider.fullReviewPlan=full_public.handoff(ctx,input,flags,provider.d29StartupBinding,path.join(ctx.work_dir,"materialized-plan.json"))
@@ -1405,12 +1820,22 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
         local rows=connection.closed_roles(nil,not verified and "failed-teardown" or nil)
         if not records.Host then workers_drained=true;return true end
         local host=assert(rows.Host)
-        for key,start in pairs(worker_starts) do
-            local stop=worker_stops[key]
-            assert(stop and stop.sequence>start.sequence and stop.clean==true or input.mode=="Full" and full_module.interrupted(start,stop,obs),"original native worker shutdown missing or unqualified")
+        local qualified={}
+        if verified and input.mode=="Full" then
+            for key,start in pairs(worker_starts) do
+                local stop=worker_stops[key]
+                if not (stop and stop.sequence>start.sequence and stop.clean==true) and
+                    full_module.interrupted(start,stop,obs)==true then qualified[key]=true end
+            end
         end
-        local teardown=verified and worker_completion.check_teardown or worker_completion.check_disposal
-        local checked=teardown({hostPresent=true,hostAccounting=host})
+        local checked=worker_completion.check_release({collectionVerified=verified,
+            hostPresent=true,hostAccounting=host,mode=input.mode,
+            workerStarts=worker_starts,workerStops=worker_stops,qualifiedInterruptions=qualified})
+        if ctx.launch_record then
+            ctx.launch_record.workerDrainDisposition={schemaVersion=1,status=checked.ok and "checked" or "refused",
+                collectionVerified=verified,disposalOnly=checked.disposalOnly,
+                semanticClosureVerified=checked.semanticClosureVerified,errors=checked.errors}
+        end
         assert(checked.ok,"original Host-owned worker tree did not drain")
         workers_drained=true;return true
     end

@@ -35,16 +35,6 @@ local function exceptions(root)
     keep(binding, 'invoke(e, zig, {"cc","--target=' .. legacy:gsub("%-pc", "") .. '","-E","-P","-w","-x","c",')
     keep(binding, 'invoke(e, zig, {"dll' .. 'tool","-m","i386:x86-64","-d",source,"-l",lib})')
     keep("tools/tests/expected.json", '"' .. component .. '",')
-    if os.isfile(path.join(root, pins)) then
-        local rust = json.loadfile(path.join(root, pins))
-        local packages = json.loadfile(path.join(root, "tools/pipeline/backends/windows/packages.json"))
-        local items = {}
-        for name, value in pairs(rust.Components) do table.insert(items, name .. "=" .. value) end
-        table.sort(items)
-        local pin = table.concat({rust.Version .. "-" .. rust.Target, table.concat(items, " "),
-                                  table.concat(rust.ImportLibraries, " "), packages.zig.Hash}, " ")
-        keep("tools/pipeline/backends/windows/backlog-tools.json", '"pin": "' .. pin .. '"')
-    end
     return allowed
 end
 

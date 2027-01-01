@@ -1,0 +1,7 @@
+{
+  "id": "producer-classification-preserves-distinct-elapsed-sample",
+  "filter": "runtime::supervisor::tests::producer_classification_preserves_distinct_elapsed_sample",
+  "source": "game/runtime/cases/supervisor/producer_classification_preserves_distinct_elapsed_sample.rs",
+  "group": "adapter-timing",
+  "windows_only": false
+}

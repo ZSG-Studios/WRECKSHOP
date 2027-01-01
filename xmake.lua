@@ -48,6 +48,7 @@ task("ws")
             {nil, "trial-mismatch-sha256", "kv", nil, "Independent trial mismatch image digest for live-project-identity"},
             {nil, "role", "kv", nil, "Observed client role for live-frames"},
             {nil, "test-inputs", "kv", nil, "JSON object mapping selected suite names to input objects"},
+            {nil, "resume-from", "kv", nil, "Continue the same failed registered verification from its original run UUID"},
             {nil, "target-os", "kv", nil, "Target OS (windows, linux or macos)"},
             {nil, "target-arch", "kv", nil, "Target architecture (x86_64 or aarch64)"},
             {nil, "inputs", "kv", nil, "Command input JSON object"},

@@ -39,10 +39,15 @@ requirements before any run.
    to find the assigned `markdowns/issues/WS-###/README.md`. Recover issue
    facts from that folder and use operational records for authority and pointers.
    Apply the [backlog limit](../../../markdowns/team.md#backlog-limit)
-   on each change. At 16 open issues, stop unrelated work and concentrate on
-   fixes and their proof until zero. Keep one backlog. Follow the
-   [verification order](../../../markdowns/team.md#verification-order)
-   to close everything provable without launching the game first.
+   on each change. At 16 or more unresolved issues in the authorized stage,
+   stop unrelated work until that stage reaches zero. Count issues awaiting
+   proof. Keep future-stage issues visible and deferred in the same register.
+   Follow the [verification order](../../../markdowns/team.md#verification-order)
+   and reuse matching proof. After an affected multiplayer repair, default to
+   the full Windows multiplayer suite under the
+   [multiplayer repair loop](../../../markdowns/team.md#multiplayer-repair-loop).
+   Run a separate focused check only for a direct prerequisite or evidence
+   the suite cannot supply.
 2. Every owner follows [parallel assignment](../../../markdowns/team.md#parallel-assignment)
    on startup, resume, compaction, each message and handoff. Schedule all
    assignments through that rule. Split independent work immediately and
@@ -68,11 +73,15 @@ requirements before any run.
    Preserve canonical folders and original evidence. MAIN retains execution
    and release authority. Warden retains closure and the Git handoff.
 4. Every test invocation, including examples, follows the [repair batch rule](../../../markdowns/team.md#repair-batch-rule).
-   Check each start separately. MAIN releases ordinary checks as soon as
-   their own inputs and prerequisites are ready. For missing observations use
+   Check each start separately. MAIN releases every reviewed, ready independent
+   check in the same scheduling pass. Group checks only by shared inputs and
+   dependencies. For missing observations use
    [diagnostic capture](../../../markdowns/team.md#diagnostic-admission).
-   Diagnostics earn no pass. Preserve running jobs on failure. Withdraw only
-   dependent unstarted checks and keep independent fixes and proof moving.
+   Diagnostics earn no pass. Follow [resume after a failure](../../../markdowns/team.md#resume-after-a-failure).
+   Preserve the original evidence, running jobs and independent releases.
+   Pause only dependent unstarted checks. Review the owner's repair, recheck
+   the release and holds, and retry only failed or invalidated checks.
+   Reuse matching passes and resume pending successors as their proof clears.
 5. Record issue facts and history only in the owning issue folder. Keep the
    overview sufficient to resume, with dated evidence in `repair.md`, `review.md`
    and `verification.md`. Record exact input identity, reviewer, scope, actual

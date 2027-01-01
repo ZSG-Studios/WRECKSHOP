@@ -66,6 +66,12 @@
         {"id": "rust-removed-panic", "file": "cases/rust-removed-panic.json"},
         {"id": "paired-trial-fixture-input-change", "file": "cases/paired-trial-fixture-input-change.json"},
         {"id": "required-manifest-lost", "file": "cases/required-manifest-lost.json"},
-        {"id": "batch-native-result-binding", "file": "cases/batch-native-result-binding.json"}
+        {"id": "batch-native-result-binding", "file": "cases/batch-native-result-binding.json"},
+        {"id": "resume-batch-retry-failed-and-continue", "file": "cases/resume-batch-retry-failed-and-continue.json"},
+        {"id": "resume-batch-two-failures", "file": "cases/resume-batch-two-failures.json"},
+        {"id": "resume-batch-rechecks-changed-passed-input", "file": "cases/resume-batch-rechecks-changed-passed-input.json"},
+        {"id": "resume-refuses-cancelled-original", "file": "cases/resume-refuses-cancelled-original.json"},
+        {"id": "resume-refuses-unqualified-original", "file": "cases/resume-refuses-unqualified-original.json"},
+        {"id": "resume-keeps-independent-batch", "file": "cases/resume-keeps-independent-batch.json"}
     ]
 }

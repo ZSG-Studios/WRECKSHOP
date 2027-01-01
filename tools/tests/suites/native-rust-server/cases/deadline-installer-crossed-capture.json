@@ -1,0 +1,7 @@
+{
+  "id": "deadline-installer-crossed-capture",
+  "filter": "server::live::deadline_installer_tests::deadline_installer_crossed_capture",
+  "source": "game/server/live/cases/deadline_installer_crossed_capture.rs",
+  "group": "deadline-fixtures",
+  "windows_only": true
+}

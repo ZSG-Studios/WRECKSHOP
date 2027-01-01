@@ -3,8 +3,9 @@
 [Plan](README.md) · [Check order](delivery.md) · [Team procedure](../team.md)
 
 Zachary made these choices. An answer settles the choice. The linked checks
-still have to prove it. Voice takes any new question to Zachary and MAIN
-records the answer here with its date, then updates the linked section.
+still have to prove it. Voice records confirmed planning decisions here
+with their date and updates the linked rules and plan in the same turn.
+Keep issue-specific facts in the [owning folder](../team.md#issue-records).
 
 For unresolved choices, use the [team procedure](../team.md#set-up-a-session).
 The [tooling decision of 29 December 2026](audit.md#build-readiness) clarifies
@@ -47,3 +48,8 @@ deferred to their respective qualification windows.
 | D-29 | 29 December 2026 | Filter movement observations per player. Preserve A’s true position and confirmed contact cue when the corresponding field is hidden from B. Exercise addon denial separately. | [Session policy](runtime.md#session-policy-for-the-test) |
 | D-30 | 29 December 2026 | Keep the real Windows headless server and worker checks in Stage 1. Move only the test with no display or audio device available to Windows release qualification. | [Role builds](runtime.md#role-builds) |
 | D-31 | 29 December 2026 | Verify the network simulator is available in Stage 1 alongside normal and disrupted gameplay. Keep full transport qualification at R4. | [First playable session](runtime.md#first-playable-session) |
+| D-32 | 1 January 2027 | Recover the product, team roles and unfinished work from the published repository after loss of the original computer and chats. Each worker records findings, changes and proof in the owning issue during its turn. Voice owns confirmed plan and rule edits. | [Recovery](delivery.md#recover-on-another-pc) · [Owner updates](../team.md#same-turn-issue-updates) |
+| D-33 | 1 January 2027 | Keep 16 base chats, with Watchdog and Warden separate. Start independent work in parallel by default using up to 16 temporary specialists across the project. Archive each temporary chat as soon as its work is verified and recorded. | [Base roles](delivery.md#base-team-and-specialist-chats) · [Lifecycle](../team.md#specialist-lifecycle) |
+| D-34 | 1 January 2027 | Preserve the chat name and issue ID when archiving. Default to `KEEP`. Reserve `DEL` for deletion review after verified closure, durable handoff and confirmation that nothing depends on the chat. Neither label authorizes deletion. | [Chat archive labels](../team.md#chat-archive-labels) · [Recovery](delivery.md#recover-on-another-pc) |
+| D-35 | 1 January 2027 | Prioritize actual test execution and verified closure. Run all ready independent checks, grouping only by shared inputs and dependencies. Clear the repair-only hold at zero unresolved issues in the authorized stage and keep future issues visible. Archive a finished temporary assignment as `KEEP` after verified handoff if the issue remains open. Restore it only if needed. | [Verification order](../team.md#verification-order) · [Backlog limit](../team.md#backlog-limit) · [Lifecycle](../team.md#specialist-lifecycle) |
+| D-36 | 1 January 2027 | Default to the full Windows multiplayer suite after affected repairs. Automate build, staging, visible launch, tests and validation in one Xmake run. Advance on verified prerequisites, run independent checks alongside, and reserve focused checks for prerequisites or missing coverage. | [Multiplayer repair loop](../team.md#multiplayer-repair-loop) |

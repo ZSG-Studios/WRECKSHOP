@@ -4,7 +4,7 @@ local producers = {
     {"graph-row-order", {"launch-graph", 14}},
     {"compare-row-order", {"gameplay-compare", 23}},
     {"observations-and-projection-rows", {"gameplay-observations", 16}, {"rendering-display", 29},
-         {"gameplay-full-plan", 71}, {"gameplay-d29", 11}},
+         {"gameplay-full-plan", 71}, {"gameplay-d29", 13}},
     {"trace-verdicts", {"gameplay-trace", 56}, {"gameplay-movement", 16}},
     {"performance-and-h11-rows", {"rendering-performance", 29}, {"rendering-physics", 69}},
     {"impairment-row-order", {"gameplay-impairment", 16}},

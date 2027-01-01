@@ -1,4 +1,4 @@
--- The 40 original and 156 supplemental selectors are pinned independently.
+-- The server contract pins the original, supplemental and deadline selectors independently.
 -- Group selectors and individual requests share the same server-only harness.
 function run(ctx)
     local domain = path.join(ctx.root,"tools/pipeline/domains/backlog")
@@ -6,7 +6,7 @@ function run(ctx)
     local rust = import("rust",{rootdir=domain,anonymous=true})
     assert(ctx.name == "native-rust-server" and ctx.suite_dir == path.join(ctx.root,"tools/tests/suites",ctx.name),
            "Invalid server coordinator")
-    assert((ctx.scope == "suite" and #ctx.cases == 196) or (ctx.scope == "case" and #ctx.cases == 1),
+    assert((ctx.scope == "suite" and #ctx.cases == 235) or (ctx.scope == "case" and #ctx.cases == 1),
            "Incomplete native server request")
     for key,value in pairs(ctx.inputs) do
         assert(tools.option(key,value,ctx),"Invalid native server input " .. tostring(key))

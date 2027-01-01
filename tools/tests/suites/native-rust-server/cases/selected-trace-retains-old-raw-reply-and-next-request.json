@@ -1,0 +1,7 @@
+{
+  "id": "selected-trace-retains-old-raw-reply-and-next-request",
+  "filter": "runtime::supervisor::tests::selected_trace_retains_old_raw_reply_and_next_request",
+  "source": "game/runtime/cases/supervisor/selected_trace_retains_old_raw_reply_and_next_request.rs",
+  "group": "adapter-timing",
+  "windows_only": false
+}

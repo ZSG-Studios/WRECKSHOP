@@ -1,0 +1,7 @@
+{
+  "id": "deadline-channel-retains-selection-without-writer",
+  "filter": "runtime::supervisor::deadline_selection_controls::deadline_channel_retains_selection_without_writer",
+  "source": "game/runtime/cases/supervisor/deadline_channel_retains_selection_without_writer.rs",
+  "group": "adapter-timing",
+  "windows_only": false
+}

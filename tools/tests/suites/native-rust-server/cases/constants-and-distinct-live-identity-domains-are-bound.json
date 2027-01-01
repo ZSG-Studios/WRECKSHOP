@@ -1,0 +1,7 @@
+{
+  "id": "constants-and-distinct-live-identity-domains-are-bound",
+  "filter": "runtime::launch::protocol_deadline_startup::eligible::typed_controls::constants_and_distinct_live_identity_domains_are_bound",
+  "source": "game/runtime/launch/cases/protocol_deadline_startup/constants_and_distinct_live_identity_domains_are_bound.rs",
+  "group": "adapter-timing",
+  "windows_only": true
+}

@@ -63,6 +63,8 @@ pub(crate) fn run(config: ClientConfig) -> Result<(), String> {
     let origin = startup_trace_requested(supervised).then(std::time::Instant::now);
     mark_startup_prefix(origin.as_ref(), "ordinary_entry");
     let paired = paired_ready::Selection::from_env(&config, supervised)?;
+    #[cfg(all(windows, debug_assertions, not(any(feature = "gameplay-trial", feature = "test-incompatible-client"))))]
+    let layout_role = paired.as_ref().and_then(paired_ready::Selection::layout_role);
     run_with_app_script_loader(
         config,
         paired,
@@ -70,6 +72,8 @@ pub(crate) fn run(config: ClientConfig) -> Result<(), String> {
         |supervised, script| {
             mark_startup_prefix(origin.as_ref(), "app_setup_begin");
             let app = ordinary_movement_app(supervised, script);
+            #[cfg(all(windows, debug_assertions, not(any(feature = "gameplay-trial", feature = "test-incompatible-client"))))]
+            let app = rendering::place_paired_primary(app, layout_role);
             mark_startup_prefix(origin.as_ref(), "app_setup_end");
             Ok(app)
         },

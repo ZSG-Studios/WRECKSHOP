@@ -368,7 +368,7 @@ fn role_report(steady: &SteadySources, common: &Common<'_>, reference: &Value, r
     if !reference_bound {
         return Ok(unqualified("Original reference settings or whole-window proof unavailable"));
     }
-    let mut report = super::steady_presentation_from_sources(steady, Some(VerifiedSteadyPresentation {
+    let mut report = super::steady_presentation_from_sources(steady, VerifiedSteadyPresentation {
         client: if role == "A" { SteadyPresentationClient::A } else { SteadyPresentationClient::B },
         native_pid: capture.incarnation.pid,
         launcher_result_sha256: common.launcher_sha256,
@@ -376,7 +376,7 @@ fn role_report(steady: &SteadySources, common: &Common<'_>, reference: &Value, r
         qpc_hz: common.qpc_hz,
         csv_sha256: capture.csv.sha256,
         csv: capture.csv.text,
-    }))?;
+    })?;
     report["attempt"] = json!(1);
     report["terminalLossReceiptSha256"] = json!(loss.receipt.sha256());
     report["referenceSettings"] = surface["reference"].clone();

@@ -80,11 +80,20 @@ pub(crate) fn register_trial(
 mod tests {
     use super::*;
 
-    fn app_with_trial(leg: Leg) -> App {
-        let mut app = App::new();
-        assert!(!app.world().contains_resource::<TrialApplication>());
-        register_trial(&mut app, leg, 1000).unwrap();
-        app
+    fn assert_trial_registration(expected_schema: u32) {
+        for leg in [Leg::Zero, Leg::Impaired] {
+            let mut app = App::new();
+            assert!(!app.world().contains_resource::<TrialApplication>());
+            register_trial(&mut app, leg, 1000).unwrap();
+            assert_eq!(
+                register_trial(&mut app, Leg::Zero, 2000),
+                Err("gameplay trial already registered")
+            );
+            let selected = app.world().resource::<TrialApplication>();
+            assert_eq!(selected.schema(), expected_schema);
+            assert_eq!(selected.leg(), leg);
+            assert_eq!(selected.segment_tick(), Some(1000));
+        }
     }
 
     #[cfg(all(feature = "client", not(feature = "test-incompatible-client")))]

@@ -160,6 +160,14 @@ function check(ctx,row,spec,work)
         return import("cases.full-display-input-from-closed-run",{rootdir=ctx.suite_dir,anonymous=true}).check(ctx,row,spec,work)
     end
     if ctx.name == "gameplay-d29" and
+        spec.native_source == "tools/tests/suites/gameplay-d29/cases/full-display-input-selected-exercise.lua" then
+        return import("cases.full-display-input-selected-exercise",{rootdir=ctx.suite_dir,anonymous=true}).check(ctx,row,spec,work)
+    end
+    if ctx.name == "gameplay-d29" and
+        spec.native_source == "tools/tests/suites/gameplay-d29/cases/full-viewer-application-from-closed-run.lua" then
+        return import("cases.full-viewer-application-from-closed-run",{rootdir=ctx.suite_dir,anonymous=true}).check(ctx,row,spec,work)
+    end
+    if ctx.name == "gameplay-d29" and
         spec.native_source == "tools/tests/suites/gameplay-d29/cases/cue-completion-before-loss.lua" then
         return import("cases.cue-completion-before-loss",{rootdir=ctx.suite_dir,anonymous=true}).check(ctx)
     end
