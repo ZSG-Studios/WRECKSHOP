@@ -226,6 +226,10 @@ impl Bytes for ConnectTokenPrivate {
 
 pub struct ChallengeToken {
     pub client_id: u64,
+    /// The connect token's expiry, so a late answer to this challenge can be refused.
+    pub expire_timestamp: u64,
+    /// The link this challenge was sent to. Only that link can answer it.
+    pub link: u64,
     pub user_data: [u8; USER_DATA_BYTES],
 }
 
@@ -251,20 +255,26 @@ impl ChallengeToken {
 }
 
 impl Bytes for ChallengeToken {
-    const SIZE: usize = size_of::<u64>() + USER_DATA_BYTES;
+    const SIZE: usize = size_of::<u64>() * 3 + USER_DATA_BYTES;
     type Error = io::Error;
     fn write_to(&self, buf: &mut impl WriteInteger) -> Result<(), io::Error> {
         buf.write_u64(self.client_id)?;
+        buf.write_u64(self.expire_timestamp)?;
+        buf.write_u64(self.link)?;
         buf.write_all(&self.user_data)?;
         Ok(())
     }
 
     fn read_from(reader: &mut impl ReadInteger) -> Result<Self, io::Error> {
         let client_id = reader.read_u64()?;
+        let expire_timestamp = reader.read_u64()?;
+        let link = reader.read_u64()?;
         let mut user_data = [0; USER_DATA_BYTES];
         reader.read_exact(&mut user_data)?;
         Ok(Self {
             client_id,
+            expire_timestamp,
+            link,
             user_data,
         })
     }
@@ -596,6 +606,8 @@ mod tests {
 
         let challenge_token = ChallengeToken {
             client_id,
+            expire_timestamp: 1_800_000_000,
+            link: 3,
             user_data,
         };
 
@@ -605,6 +617,7 @@ mod tests {
             ChallengeToken::decrypt(&mut encrypted, sequence, &private_key).unwrap();
 
         assert_eq!(challenge_token.client_id, client_id);
+        assert_eq!(challenge_token.link, 3);
         assert_eq!(challenge_token.user_data, user_data);
     }
 

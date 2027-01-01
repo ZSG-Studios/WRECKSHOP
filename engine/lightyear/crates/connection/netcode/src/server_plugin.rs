@@ -47,7 +47,7 @@ pub(crate) struct NetcodeServerContext {
     pub(crate) disconnections: Vec<(ClientId, Entity)>,
 }
 
-pub use crate::server::{ConnectionTiming, TimeoutObserved};
+pub use crate::server::{ConnectionTiming, LeaveObserved, TimeoutObserved};
 
 /// Local clock identity retained only for joining observations from one instance.
 #[derive(Clone)]
@@ -105,6 +105,8 @@ pub struct TimeoutBatch<'a> {
     pub stamp: &'a TimingStamp,
     pub events: &'a [TimeoutObserved],
     pub dropped: usize,
+    /// Clients whose own disconnect packet arrived in this update. `dropped` does not count them.
+    pub leaves: &'a [LeaveObserved],
 }
 
 #[derive(Component)]
@@ -257,6 +259,7 @@ impl NetcodeServer {
             stamp: &self.stamp,
             events: &self.observed.events,
             dropped: self.observed.dropped,
+            leaves: &self.observed.leaves,
         })
     }
 }
@@ -403,7 +406,6 @@ impl NetcodeServerPlugin {
                     netcode_server.inner.update_state(delta.as_secs_f64());
                     {
                         let target = &mut *netcode_server;
-                        target.inner.drain_timeout_window(&mut target.observed);
                         target
                             .stamp
                             .capture(target.inner.native_seconds(), *real_time);
@@ -452,6 +454,12 @@ impl NetcodeServerPlugin {
                                 }
                             }
                         });
+
+                    // After the packets, so that a leave is readable in the update that ends its link.
+                    {
+                        let target = &mut *netcode_server;
+                        target.inner.drain_timeout_window(&mut target.observed);
+                    }
 
                     // Connections: we know the connection comes from the current entity!
                     netcode_server

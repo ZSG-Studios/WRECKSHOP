@@ -86,6 +86,8 @@ struct Connection {
     client_id: ClientId,
     entity: Entity,
     timeout: i32,
+    /// Unix seconds. A handshake must finish before its connect token expires.
+    expire_timestamp: u64,
     last_access_time: f64,
     last_send_time: f64,
     last_receive_time: f64,
@@ -143,6 +145,7 @@ impl ConnectionCache {
         client_id: ClientId,
         entity: Entity,
         timeout: i32,
+        expire_timestamp: u64,
         send_key: Key,
         receive_key: Key,
         user_data: [u8; USER_DATA_BYTES],
@@ -151,6 +154,7 @@ impl ConnectionCache {
         if let Some(existing) = self.mut_by_entity(&entity) {
             existing.client_id = client_id;
             existing.timeout = timeout;
+            existing.expire_timestamp = expire_timestamp;
             existing.send_key = send_key;
             existing.receive_key = receive_key;
             existing.last_access_time = time;
@@ -163,6 +167,7 @@ impl ConnectionCache {
             client_id,
             entity,
             timeout,
+            expire_timestamp,
             last_access_time: time,
             last_send_time: f64::NEG_INFINITY,
             last_receive_time: f64::NEG_INFINITY,
@@ -184,7 +189,7 @@ impl ConnectionCache {
         if !conn.is_connected() {
             return;
         }
-        self.client_id_map.remove(&conn.entity);
+        self.client_id_map.retain(|_, mapped| *mapped != client_id);
         self.replay_protection.remove(&client_id);
         self.clients.remove(&client_id);
     }
@@ -443,9 +448,18 @@ pub struct TimeoutObserved {
     pub timing: Option<ConnectionTiming>,
 }
 
+/// Produced only when a connected client's own disconnect packet was opened with its key, passed
+/// the replay check and arrived on the link that owns the connection.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct LeaveObserved {
+    pub entity: Entity,
+    pub client_id: ClientId,
+}
+
 pub(crate) struct TimeoutWindow {
     pub(crate) events: Vec<TimeoutObserved>,
     pub(crate) dropped: usize,
+    pub(crate) leaves: Vec<LeaveObserved>,
 }
 
 impl TimeoutWindow {
@@ -454,12 +468,17 @@ impl TimeoutWindow {
     pub(crate) fn new() -> Self {
         let mut events = Vec::new();
         let _ = events.try_reserve_exact(Self::LIMIT);
-        Self { events, dropped: 0 }
+        Self {
+            events,
+            dropped: 0,
+            leaves: Vec::new(),
+        }
     }
 
     pub(crate) fn clear(&mut self) {
         self.events.clear();
         self.dropped = 0;
+        self.leaves.clear();
     }
 
     fn record(&mut self, event: TimeoutObserved) {
@@ -467,6 +486,13 @@ impl TimeoutWindow {
             self.events.push(event);
         } else {
             self.dropped = self.dropped.saturating_add(1);
+        }
+    }
+
+    /// A leave beyond the limit is left out, so its cause stays unknown.
+    fn record_leave(&mut self, leave: LeaveObserved) {
+        if self.leaves.len() < Self::LIMIT {
+            self.leaves.push(leave);
         }
     }
 }
@@ -609,6 +635,17 @@ impl<Ctx> Server<Ctx> {
     fn handle_client_error(&mut self, error: Error) {
         self.client_errors.push(error);
     }
+    /// Ends every link's claim on this client. A request received on several links leaves one each.
+    fn forget_links(&mut self, client_id: ClientId) {
+        let send_queue = &mut self.send_queue;
+        self.conn_cache.client_id_map.retain(|link, mapped| {
+            let kept = *mapped != client_id;
+            if !kept {
+                send_queue.remove(link);
+            }
+            kept
+        });
+    }
     fn touch_client(&mut self, client_id: ClientId) {
         if let Some(conn) = self.conn_cache.mut_by_id(client_id) {
             conn.last_receive_time = self.time;
@@ -621,6 +658,7 @@ impl<Ctx> Server<Ctx> {
     fn process_packet(
         &mut self,
         packet: Packet,
+        now: u64,
         entity_mut: &mut EntityCommands,
         server_addr: Option<SocketAddr>,
     ) -> Result<Option<RecvPayload>> {
@@ -631,7 +669,7 @@ impl<Ctx> Server<Ctx> {
                 Ok(None)
             }
             Packet::Response(packet) => {
-                self.process_connection_response(packet, entity)?;
+                self.process_connection_response(packet, now, entity)?;
                 Ok(None)
             }
             Packet::KeepAlive(_) => {
@@ -653,7 +691,14 @@ impl<Ctx> Server<Ctx> {
                 }
             }
             Packet::Disconnect(_) => {
-                if let Some(idx) = self.conn_cache.find_by_entity(&entity).map(|c| c.client_id) {
+                if let Some(conn) = self.conn_cache.find_by_entity(&entity) {
+                    let idx = conn.client_id;
+                    if conn.is_connected() && conn.entity == entity {
+                        self.timeout_window.record_leave(LeaveObserved {
+                            entity,
+                            client_id: idx,
+                        });
+                    }
                     debug!("server disconnected client {idx}");
                     self.on_disconnect(idx, entity);
                     self.conn_cache.remove(idx);
@@ -838,6 +883,8 @@ impl<Ctx> Server<Ctx> {
 
         let Ok(challenge_token_encrypted) = ChallengeToken {
             client_id: token.client_id,
+            expire_timestamp: packet.expire_timestamp,
+            link: entity.to_bits(),
             user_data: token.user_data,
         }
         .encrypt(self.challenge_sequence, &self.challenge_key) else {
@@ -856,6 +903,7 @@ impl<Ctx> Server<Ctx> {
             token.client_id,
             entity,
             token.timeout_seconds,
+            packet.expire_timestamp,
             token.server_to_client_key,
             token.client_to_server_key,
             token.user_data,
@@ -871,6 +919,7 @@ impl<Ctx> Server<Ctx> {
     fn process_connection_response(
         &mut self,
         mut packet: ResponsePacket,
+        now: u64,
         entity: Entity,
     ) -> Result<()> {
         let Ok(challenge_token) =
@@ -878,6 +927,10 @@ impl<Ctx> Server<Ctx> {
         else {
             return Err(Error::ConnectTokenDecryptionFailure);
         };
+        if challenge_token.link != entity.to_bits() {
+            // The answer to another link's challenge, so a copy.
+            return Err(Error::Ignored(entity));
+        }
 
         let id: ClientId = challenge_token.client_id;
         // avoid borrow-checker by directly using `conn_cache.clients`
@@ -890,6 +943,10 @@ impl<Ctx> Server<Ctx> {
             // return Err(Error::ClientIdInUse(id::ClientId::Netcode(id)));
             return Ok(());
         };
+        if challenge_token.expire_timestamp <= now {
+            // The expiry of this challenge's own token. The entry may hold a newer one.
+            return Err(super::packet::Error::TokenExpired.into());
+        }
 
         if self.num_connected_clients() >= self.cfg.max_clients {
             self.send_netcode_packet(
@@ -900,9 +957,15 @@ impl<Ctx> Server<Ctx> {
             return Err(Error::ServerIsFull(id::PeerId::Netcode(id)));
         }
 
+        // The same request can arrive on several links. From here only the link that answered
+        // belongs to this client, so packets repeated on another one are ignored.
+        self.forget_links(id);
+        self.conn_cache.client_id_map.insert(entity, id);
+
         let client = self.conn_cache.clients.get_mut(&id).unwrap();
 
         client.connect();
+        client.entity = entity;
         client.last_send_time = self.time;
         client.last_receive_time = self.time;
         let user_data = client.user_data;
@@ -914,13 +977,19 @@ impl<Ctx> Server<Ctx> {
         self.on_connect(id, entity, user_data);
         Ok(())
     }
-    fn check_for_timeouts(&mut self) {
+    fn check_for_timeouts(&mut self, now: u64) {
         let client_ids = self.conn_cache.take_client_ids();
         for &id in &client_ids {
             let Some(client) = self.conn_cache.clients.get_mut(&id) else {
                 continue;
             };
             if !client.is_connected() {
+                if client.expire_timestamp <= now {
+                    debug!("server dropped the unfinished handshake of client {id}");
+                    self.forget_links(id);
+                    self.conn_cache.clients.remove(&id);
+                    self.conn_cache.replay_protection.remove(&id);
+                }
                 continue;
             }
             let entity = client.entity;
@@ -1034,7 +1103,7 @@ impl<Ctx> Server<Ctx> {
             Self::ALLOWED_PACKETS,
         )?;
 
-        self.process_packet(packet, entity_mut, server_addr)
+        self.process_packet(packet, now, entity_mut, server_addr)
     }
 
     fn recv_packets(
@@ -1065,7 +1134,8 @@ impl<Ctx> Server<Ctx> {
         self.time += delta_ms;
         self.conn_cache.update(delta_ms);
         self.timeout_window.clear();
-        self.check_for_timeouts();
+        // Without a readable clock no handshake ends here, and `receive` reports the error.
+        self.check_for_timeouts(super::utils::now().unwrap_or(0));
     }
 
     /// Receive and process packets from a link.
@@ -1351,6 +1421,7 @@ mod tests {
                 1,
                 client,
                 10,
+                u64::MAX,
                 [1; PRIVATE_KEY_BYTES],
                 [2; PRIVATE_KEY_BYTES],
                 [0; USER_DATA_BYTES],
@@ -1639,6 +1710,7 @@ mod tests {
             client_id: 123,
             entity: Entity::PLACEHOLDER,
             timeout: 10,
+            expire_timestamp: u64::MAX,
             last_access_time: 0.0,
             last_send_time: 0.0,
             last_receive_time: 0.0,
@@ -1649,5 +1721,250 @@ mod tests {
         };
 
         assert_eq!(conn.user_data, user_data);
+    }
+
+    fn handshake_token(expire_seconds: i32) -> ConnectToken {
+        ConnectToken::build(
+            SocketAddr::from(([127, 0, 0, 1], 5000)),
+            TEST_PROTOCOL_ID,
+            1,
+            TEST_PRIVATE_KEY,
+        )
+        .expire_seconds(expire_seconds)
+        .generate()
+        .unwrap()
+    }
+
+    /// Delivers one client packet as if it arrived at `now`.
+    fn deliver(
+        server: &mut Server,
+        world: &mut World,
+        link: Entity,
+        packet: &Packet,
+        token: &ConnectToken,
+        now: u64,
+    ) -> Result<()> {
+        let mut buf = [0; MAX_PKT_BUF_SIZE];
+        let size = packet.write(&mut buf, 1, &token.client_to_server_key, TEST_PROTOCOL_ID)?;
+        let mut command_queue = CommandQueue::default();
+        let result = {
+            let mut commands = Commands::new(&mut command_queue, world);
+            let mut link_commands = commands.entity(link);
+            server.recv_packet(RecvPayload::from(&buf[..size]), now, &mut link_commands, None)
+        };
+        command_queue.apply(world);
+        result.map(|_| ())
+    }
+
+    fn request(
+        server: &mut Server,
+        world: &mut World,
+        link: Entity,
+        token: &ConnectToken,
+        now: u64,
+    ) -> Result<()> {
+        let packet = RequestPacket::create(
+            token.protocol_id,
+            token.expire_timestamp,
+            token.nonce,
+            token.private_data,
+        );
+        deliver(server, world, link, &packet, token, now)
+    }
+
+    /// The client's answer to the newest challenge sent to `link`.
+    fn challenge_answer(server: &mut Server, link: Entity, token: &ConnectToken) -> Packet {
+        let sent = server.send_queue.get_mut(&link).unwrap().pop().unwrap();
+        let Packet::Challenge(challenge) = Packet::read(
+            RecvPayload::from(&sent[..]),
+            TEST_PROTOCOL_ID,
+            0,
+            token.server_to_client_key,
+            None,
+            1 << Packet::CHALLENGE,
+        )
+        .unwrap() else {
+            unreachable!()
+        };
+        ResponsePacket::create(challenge.sequence, challenge.token)
+    }
+
+    #[test]
+    fn a_handshake_must_finish_before_its_token_expires() {
+        let token = handshake_token(60);
+        let expiry = token.expire_timestamp;
+        for (answered, accepted) in [(expiry - 1, true), (expiry, false), (expiry + 3600, false)] {
+            let mut server = Server::new(TEST_PROTOCOL_ID, TEST_PRIVATE_KEY).unwrap();
+            let mut world = World::new();
+            let link = world.spawn_empty().id();
+            // A retried request does not extend the limit.
+            request(&mut server, &mut world, link, &token, expiry - 30).unwrap();
+            request(&mut server, &mut world, link, &token, expiry - 1).unwrap();
+            let answer = challenge_answer(&mut server, link, &token);
+
+            let result = deliver(&mut server, &mut world, link, &answer, &token, answered);
+
+            assert_eq!(server.num_connected_clients(), usize::from(accepted));
+            if accepted {
+                result.unwrap();
+                // A repeated answer from a connected client is still ignored without an error.
+                deliver(&mut server, &mut world, link, &answer, &token, expiry).unwrap();
+            } else {
+                assert!(matches!(
+                    result,
+                    Err(Error::Packet(crate::packet::Error::TokenExpired))
+                ));
+            }
+        }
+    }
+
+    #[test]
+    fn a_pending_entry_ends_when_its_token_expires() {
+        let token = handshake_token(60);
+        let expiry = token.expire_timestamp;
+        let mut server = Server::new(TEST_PROTOCOL_ID, TEST_PRIVATE_KEY).unwrap();
+        let mut world = World::new();
+        let link = world.spawn_empty().id();
+        request(&mut server, &mut world, link, &token, expiry - 1).unwrap();
+        let answer = challenge_answer(&mut server, link, &token);
+        // The request can arrive on a second link too.
+        let copied = world.spawn_empty().id();
+        request(&mut server, &mut world, copied, &token, expiry - 1).unwrap();
+
+        server.check_for_timeouts(expiry - 1);
+        assert!(server.conn_cache.find_by_entity(&link).is_some());
+        server.check_for_timeouts(expiry);
+        assert!(server.conn_cache.clients.is_empty());
+        assert!(server.conn_cache.client_id_map.is_empty());
+        assert!(server.conn_cache.replay_protection.is_empty());
+        assert!(!server.send_queue.contains_key(&link));
+        assert!(matches!(
+            deliver(&mut server, &mut world, link, &answer, &token, expiry),
+            Err(Error::Ignored(_))
+        ));
+
+        // The same link can still join with a new token, and its connection outlives that token.
+        let token = handshake_token(120);
+        let expiry = token.expire_timestamp;
+        request(&mut server, &mut world, link, &token, expiry - 1).unwrap();
+        let answer = challenge_answer(&mut server, link, &token);
+        deliver(&mut server, &mut world, link, &answer, &token, expiry - 1).unwrap();
+        server.check_for_timeouts(expiry + 3600);
+        assert_eq!(server.num_connected_clients(), 1);
+    }
+
+    #[test]
+    fn a_token_without_expiry_keeps_its_pending_entry() {
+        let token = handshake_token(-1);
+        let mut server = Server::new(TEST_PROTOCOL_ID, TEST_PRIVATE_KEY).unwrap();
+        let mut world = World::new();
+        let link = world.spawn_empty().id();
+        request(&mut server, &mut world, link, &token, 1).unwrap();
+        let answer = challenge_answer(&mut server, link, &token);
+
+        server.check_for_timeouts(u64::MAX - 1);
+        deliver(&mut server, &mut world, link, &answer, &token, u64::MAX - 1).unwrap();
+        assert_eq!(server.num_connected_clients(), 1);
+    }
+
+    #[test]
+    fn the_link_that_answers_the_challenge_owns_the_connection() {
+        let token = handshake_token(60);
+        let now = token.expire_timestamp - 30;
+        let mut server = Server::new(TEST_PROTOCOL_ID, TEST_PRIVATE_KEY).unwrap();
+        let mut world = World::new();
+        let (client, copied) = (world.spawn_empty().id(), world.spawn_empty().id());
+        request(&mut server, &mut world, client, &token, now).unwrap();
+        let answer = challenge_answer(&mut server, client, &token);
+        // Anyone who saw the request can send it again from another address.
+        request(&mut server, &mut world, copied, &token, now).unwrap();
+
+        deliver(&mut server, &mut world, client, &answer, &token, now).unwrap();
+
+        assert_eq!(server.client_entity(1), Some(client));
+        // A packet repeated from the copy's address is not taken as the client's.
+        assert!(server.conn_cache.find_by_entity(&copied).is_none());
+        assert!(server.conn_cache.find_by_entity(&client).is_some());
+
+        server.disconnect(1, &mut Link::default().send).unwrap();
+        assert!(server.conn_cache.client_id_map.is_empty());
+    }
+
+    #[test]
+    fn only_the_clients_own_disconnect_packet_records_a_leave() {
+        let token = handshake_token(60);
+        let now = token.expire_timestamp - 30;
+        let leave = DisconnectPacket::create();
+        let connected = || {
+            let mut server = Server::new(TEST_PROTOCOL_ID, TEST_PRIVATE_KEY).unwrap();
+            let mut world = World::new();
+            let link = world.spawn_empty().id();
+            request(&mut server, &mut world, link, &token, now).unwrap();
+            let answer = challenge_answer(&mut server, link, &token);
+            deliver(&mut server, &mut world, link, &answer, &token, now).unwrap();
+            assert_eq!(server.num_connected_clients(), 1);
+            (server, world, link)
+        };
+
+        // A packet sealed with another key ends nothing. The client's own packet does, once.
+        let (mut server, mut world, link) = connected();
+        let forged = handshake_token(60);
+        assert!(deliver(&mut server, &mut world, link, &leave, &forged, now).is_err());
+        assert_eq!(server.num_connected_clients(), 1);
+        assert!(server.timeout_window.leaves.is_empty());
+        deliver(&mut server, &mut world, link, &leave, &token, now).unwrap();
+        assert!(deliver(&mut server, &mut world, link, &leave, &token, now).is_err());
+        assert_eq!(server.num_connected_clients(), 0);
+        assert_eq!(
+            server.timeout_window.leaves,
+            [LeaveObserved {
+                entity: link,
+                client_id: 1
+            }]
+        );
+        // The next update starts empty.
+        server.update_state(0.0);
+        assert!(server.timeout_window.leaves.is_empty());
+
+        // A timeout.
+        let (mut server, _, _) = connected();
+        server.update_state(1000.0);
+        assert_eq!(server.num_connected_clients(), 0);
+        assert_eq!(server.timeout_window.events.len(), 1);
+        assert!(server.timeout_window.leaves.is_empty());
+
+        // The server ends one connection, as for a replaced player.
+        let (mut server, _, _) = connected();
+        server.disconnect(1, &mut Link::default().send).unwrap();
+        assert_eq!(server.num_connected_clients(), 0);
+        assert!(server.timeout_window.leaves.is_empty());
+
+        // The server ends them all.
+        let (mut server, _, _) = connected();
+        server.disconnect_all(&mut Link::default().send).unwrap();
+        assert_eq!(server.num_connected_clients(), 0);
+        assert!(server.timeout_window.leaves.is_empty());
+
+        // The client gives up before it is connected.
+        let mut server = Server::new(TEST_PROTOCOL_ID, TEST_PRIVATE_KEY).unwrap();
+        let mut world = World::new();
+        let link = world.spawn_empty().id();
+        request(&mut server, &mut world, link, &token, now).unwrap();
+        deliver(&mut server, &mut world, link, &leave, &token, now).unwrap();
+        assert!(server.timeout_window.leaves.is_empty());
+    }
+
+    #[test]
+    fn leaves_beyond_the_limit_are_left_out() {
+        let mut window = TimeoutWindow::new();
+        for client_id in 0..33 {
+            window.record_leave(LeaveObserved {
+                entity: Entity::PLACEHOLDER,
+                client_id,
+            });
+        }
+        assert_eq!(window.leaves.len(), 32);
+        // The timeout record is not affected.
+        assert_eq!(window.dropped, 0);
     }
 }
