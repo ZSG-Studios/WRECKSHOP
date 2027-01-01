@@ -24,14 +24,31 @@ fn restoring_an_overlap_suppresses_entry_but_preserves_exit() {
         }
     );
 
-    let mut exits = 0;
-    for _ in 0..10 {
+    for step in 1..=10 {
+        let before_mm = (step - 1) * 10;
+        let after_mm = step * 10;
+        assert_eq!(app.world().resource::<Lane>().x_mm(), before_mm);
         assert!(app.world_mut().resource_mut::<Lane>().queue_step(1));
         advance(&mut app, 1);
-        let contact = current(&app);
-        assert!(!contact.began);
-        exits += u32::from(contact.ended);
+
+        let world = app.world();
+        let lane = world.resource::<Lane>();
+        assert_eq!(lane.x_mm(), after_mm);
+        let body = world.get::<Transform>(lane.body).unwrap();
+        assert!((body.translation.x * 1_000.0 - after_mm as f32).abs() < 0.001);
+        // The overlap is sampled at the start pose. The first outside sample
+        // is 80 mm, so the exit belongs to the step that commits 90 mm.
+        assert_eq!(
+            lane.contact(),
+            Contact {
+                began: false,
+                ended: before_mm == 80,
+                overlapping: before_mm < 80,
+            },
+            "restored contact sampled at {before_mm} mm and committed at {after_mm} mm"
+        );
     }
-    assert_eq!(exits, 1);
+    advance(&mut app, 1);
+    assert_eq!(app.world().resource::<Lane>().x_mm(), 100);
     assert_eq!(current(&app), Contact::default());
 }

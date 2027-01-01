@@ -10430,6 +10430,7 @@ dependencies = [
  "bevy_rapier2d",
  "bevy_rapier3d",
  "bevy_replicon",
+ "chacha20poly1305",
  "lightyear",
  "serde",
  "serde_json",

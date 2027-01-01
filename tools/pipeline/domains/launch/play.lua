@@ -104,6 +104,14 @@ local function catalog(ctx,env,text,subject)
     print("%s",(text:gsub("\r?\n$","")))
 end
 
+-- A failed role process keeps the fixed launcher reason and a fixed code, never its error.
+function run_role(ctx,process,request)
+    local ok, row = pcall(process.run,ctx,request)
+    if ok then return row end
+    ctx.launch_record.failureCode = import("reason",{rootdir=os.scriptdir(),anonymous=true}).code(ctx.launch_failure or row)
+    return nil, ctx.launch_failure or (ctx.command .. " failed during " .. ctx.launch_record.phase)
+end
+
 function run(ctx, flags, subject)
     for name in pairs(ctx.inputs) do
         assert(name == "Linker" or name == "LinkerSha256" or name == "Git" or name == "SDKROOT",
@@ -117,9 +125,7 @@ function run(ctx, flags, subject)
     request.cwd = ctx.root
     request.dir = path.join(ctx.work_dir,request.name)
     request.timeout_ms = request.timeout_ms or 86400000
-    local ok, row = pcall(process.run,ctx,request)
-    local first
-    if not ok then first = ctx.launch_failure or (ctx.command .. " failed during " .. ctx.launch_record.phase) end
+    local row, first = run_role(ctx,process,request)
     if request.verify and not pcall(request.verify) then
         first = first and first .. "; role image changed or unavailable" or "Role image changed or unavailable"
     end

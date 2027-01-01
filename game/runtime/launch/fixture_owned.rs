@@ -1,14 +1,13 @@
 //! Windows fixed-leaf IO. Ordinary read handles, no permissions or settings changes.
-use sha2::{Digest, Sha256};
-use std::os::windows::ffi::OsStrExt;
+#[cfg(feature = "server")]
+use std::{io::Write, os::windows::ffi::OsStrExt};
 use std::{
-    fs::{self, File, OpenOptions},
-    io::{Read, Seek, SeekFrom, Write},
+    fs::{File, OpenOptions},
     os::windows::{
         fs::{MetadataExt, OpenOptionsExt},
         io::AsRawHandle,
     },
-    path::{Path, PathBuf},
+    path::Path,
 };
 const REPARSE: u32 = 0x400;
 pub(in crate::runtime::launch) const OPEN_REPARSE: u32 = 0x00200000;
@@ -29,6 +28,7 @@ struct Info {
 #[link(name = "kernel32")]
 unsafe extern "system" {
     fn GetFileInformationByHandle(handle: *mut std::ffi::c_void, info: *mut Info) -> i32;
+    #[cfg(feature = "server")]
     fn SetFileInformationByHandle(
         handle: *mut std::ffi::c_void,
         class: u32,
@@ -85,6 +85,7 @@ impl Leases {
         }
         Ok(())
     }
+    #[cfg(feature = "gameplay-trial")]
     pub(in crate::runtime::launch) fn file(
         &mut self,
         path: &Path,
@@ -103,6 +104,7 @@ impl Leases {
         Ok(f)
     }
 }
+#[cfg(feature = "server")]
 #[repr(C)]
 struct Rename {
     replace: u8,
@@ -110,6 +112,7 @@ struct Rename {
     length: u32,
     name: [u16; 1],
 }
+#[cfg(all(feature = "server", feature = "gameplay-trial"))]
 pub(in crate::runtime::launch) fn publish(root: &Path, b: &[u8; 512]) -> Result<(), String> {
     let pending = root.join("game-acceptance.pending");
     let final_path = root.join("game-acceptance.bin");
@@ -160,6 +163,7 @@ pub(in crate::runtime::launch) fn publish(root: &Path, b: &[u8; 512]) -> Result<
     drop(f);
     Ok(())
 }
+#[cfg(feature = "server")]
 pub(in crate::runtime::launch) fn publish_full(root: &Path, b: &[u8]) -> Result<(), String> {
     if b.is_empty() || b.len() > 4096 {
         return Err("Full result bound differs".into());
@@ -216,6 +220,7 @@ pub(in crate::runtime::launch) fn publish_full(root: &Path, b: &[u8]) -> Result<
 // Source-only ordinary Full publication readiness. Same existing immutable-open
 // flags/checks; ONLY the publisher's sharing interval is pending, with no consumed
 // request and no new deadline. Other errors remain errors. Root leases stay held.
+#[cfg(feature = "server")]
 impl Leases {
     pub(in crate::runtime::launch) fn full_ready_file(
         &mut self,

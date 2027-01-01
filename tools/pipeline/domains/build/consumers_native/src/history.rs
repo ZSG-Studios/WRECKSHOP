@@ -12,7 +12,7 @@ pub fn stamp(name:&str)->Result<(NaiveDateTime,u64,String)> {
     require!(label.len()<=40 && seq>=1,"invalid run suffix");
     Ok((time,seq,label.into()))
 }
-fn allowed(inv:&V,subject:&str)->bool {
+pub(super) fn allowed(inv:&V,subject:&str)->bool {
     [("Subjects","Id"),("Packages","Path")].iter().any(|&(rows,key)|
         inv[rows].as_array().is_some_and(|items|items.iter().any(|row|row["State"]=="current" && row[key]==subject)))
 }
@@ -239,6 +239,15 @@ pub fn retain(ctx:&Context,data:&Path,subjects:&[&str],current:&str,keep:usize)-
     }
     Ok(json!({"removed":removed,"folders":dirs,"skipped":skipped,"claims":claims}))
 }
+pub fn timed_retention(ctx: &Context, data: &Path, subjects: &[&str], current: &str, keep: usize) -> Result<V> {
+    let start = Instant::now();
+    let mut result = retain(ctx, data, subjects, current, keep)?;
+    result["elapsedMicros"] = json!(u64::try_from(start.elapsed().as_micros())?);
+    result["run"] = json!(current);
+    result["subjects"] = json!(subjects);
+    Ok(result)
+}
+
 pub fn command(ctx:&Context,id:&str,spec:&V)->Result<V>{
     slot::active(ctx)?;
     if id=="receipt" {
@@ -269,7 +278,7 @@ pub fn command(ctx:&Context,id:&str,spec:&V)->Result<V>{
             let name=claim(&ctx.data,&subjects,&at.format("%Y-%m-%d_%H-%M-%S").to_string(),spec["label"].as_str().unwrap_or(""))?;
             Ok(json!({"run":name,"startedAt":at.to_rfc3339_opts(chrono::SecondsFormat::Micros,true)}))
         }
-        "retain"=>retain(ctx,&ctx.data,&subjects,string(&spec["current"])?,match spec.get("keep"){
+        "retain"=>timed_retention(ctx,&ctx.data,&subjects,string(&spec["current"])?,match spec.get("keep"){
             Some(v)=>v.as_u64().ok_or("invalid keep")?.try_into()?,None=>5}),
         _=>Err("unknown history request".into())
     }

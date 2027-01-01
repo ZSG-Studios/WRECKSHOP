@@ -1,0 +1,5 @@
+{
+  "id": "role-hold-releases-without-launcher",
+  "filter": "hold_custody::hold_releases_when_its_launcher_is_gone",
+  "source": "tools/pipeline/domains/launch/native/src/cases/hold_releases_when_its_launcher_is_gone.rs"
+}

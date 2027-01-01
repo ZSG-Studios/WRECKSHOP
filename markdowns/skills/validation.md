@@ -25,6 +25,14 @@ Check the exit status and every expected case. This tests synthetic traces
 only. A live multiplayer claim still requires observations from the actual
 server and clients.
 
+For supervised scripted execution, retain the actual prestart image and script
+checks and the digest of the original client's script parse buffer. A staged
+digest establishes input custody. A prestart image check identifies the checked
+file. Join the launcher checks and client observation to the sealed terminal
+result by attempt, original role, process ID and capture. Verify the worker's
+load and actual application separately. Keep missing proof open and preserve
+earlier verified results and failed prefixes.
+
 Apply the owning runner's freshness rules. Reuse a matching receipt only after checking revision, dirty inputs, pins, configuration, artifact and fixture hashes, target, role and evidence layer. Share one warm build and let Cargo determine freshness. Follow [capacity rules](../../markdowns/team.md#build-capacity-and-acceptance). Run disjoint checks together only within a released batch. While an actual conflict remains, prepare expected results or inspect the prior failure. Reserve quiet time for the named performance measurement.
 
 If only an offline reader or checker is corrected, plan a batch replay of the retained closed inputs after verifying their identities. Refresh that checker and its dependent verdicts; recollect product observations only if the original inputs are missing, mismatched or insufficient. A corrected reader does not turn a failed live run into a pass. Retain both outcomes and the exact observed scope.
@@ -59,11 +67,13 @@ Use the smallest existing offline reproducer before repeating a session.
 Count only observed duplicate runs removed.
 
 For a representative [invocation check](../team.md#invocation-check), use
-a two-command assignment. After the first succeeds, consider each case
-separately. A failed peer despite an old release, unknown peer eligibility,
-a withdrawal during setup or a later user pause in the queue header must
-each leave the second command unstarted. Preserve the first result.
-Separately confirm an eligible running peer permits independent work when
-all other conditions hold. These examples grant no execution authority.
+a two-command assignment. Preserve the first result. Before the second
+command, check each refusal separately. A failed or unverified required
+producer, withdrawal of this command during setup or a later user pause
+covering the command must each leave it unstarted. Confirm the command
+remains eligible after an unrelated failure, an unrelated register change
+or a nonconflicting peer start, provided its release and inputs still match.
+Follow the [verification order](../team.md#verification-order). These
+examples grant no execution authority.
 
 Follow [run history](../../markdowns/organization.md#run-history) for disposable logs, scratch and JSON. For acceptance, the lead records the command, identities, results, diagnostics and gaps under `markdowns/plan/results/<check-id>.md` with independent review per the [evidence rules](../../markdowns/plan/acceptance.md#evidence-rules).

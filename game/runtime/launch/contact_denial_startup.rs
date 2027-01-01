@@ -187,27 +187,36 @@ impl ContactDenialHostSelection {
 pub(crate) fn take_presenter_selection(
     config: &super::ClientConfig,
 ) -> Result<Option<crate::client::D29PresenterSelection>, String> {
+    let source = supplied()?;
+    if let Some(original) = &source
+        && (config.experience != "movement"
+            || original.role == Role::Host
+            || std::env::var_os("WRECKSHOP_CLIENT_QUIT_FILE").is_none_or(|v| v.is_empty())
+            || original.run != capture("WRECKSHOP_CAPTURE_RUN_ID")?
+            || original.session != capture("WRECKSHOP_CAPTURE_SESSION_ID")?
+            || original.capture != capture("WRECKSHOP_CAPTURE_PROCESS_ID")?)
+    {
+        return Err("ContactDenial original client selection differs".into());
+    }
+    presenter_selection(source, config.script.is_some(), std::process::id)
+}
+
+#[cfg(feature = "client")]
+fn presenter_selection(
+    source: Option<Supplied>,
+    has_script: bool,
+    client_process: impl FnOnce() -> u32,
+) -> Result<Option<crate::client::D29PresenterSelection>, String> {
     use crate::client::{
         D29PresenterSelection,
         play::presenter_order::{Binding, OriginalClient},
     };
-    let Some(source) = supplied()? else {
+    let Some(source) = source else {
         return Ok(None);
     };
-    if config.experience != "movement"
-        || source.role == Role::Host
-        || std::env::var_os("WRECKSHOP_CLIENT_QUIT_FILE").is_none_or(|v| v.is_empty())
-        || source.run != capture("WRECKSHOP_CAPTURE_RUN_ID")?
-        || source.session != capture("WRECKSHOP_CAPTURE_SESSION_ID")?
-        || source.capture != capture("WRECKSHOP_CAPTURE_PROCESS_ID")?
-    {
-        return Err("ContactDenial original client selection differs".into());
-    }
     let (role, script_sha256) = match source.role {
-        Role::A if config.script.is_some() => {
-            (OriginalClient::A, Some(digest(&source.script_sha256)?))
-        }
-        Role::B if config.script.is_none() => (OriginalClient::B, None),
+        Role::A if has_script => (OriginalClient::A, Some(digest(&source.script_sha256)?)),
+        Role::B if !has_script => (OriginalClient::B, None),
         _ => return Err("ContactDenial original client script role differs".into()),
     };
     Ok(Some(D29PresenterSelection {
@@ -219,7 +228,7 @@ pub(crate) fn take_presenter_selection(
             // Historical field name. Correlation claim ONLY, not a Windows identity proof.
             windows_instance: source.scope_token,
             host_process: source.host_pid,
-            client_process: std::process::id(),
+            client_process: client_process(),
             role,
             attempt: 1,
             script_sha256,
@@ -263,4 +272,6 @@ mod tests {
     include!("cases/contact_denial_startup/contact-denial-rejects-replacement-attempt-and-zero-scope.rs");
     #[cfg(all(feature = "server", not(feature = "client")))]
     include!("cases/contact_denial_startup/server-contact-denial-rejects-replacement-attempt-and-zero-scope.rs");
+    #[cfg(feature = "client")]
+    include!("cases/contact_denial_startup/contact-denial-decoded-originals-select-typed-presenters.rs");
 }

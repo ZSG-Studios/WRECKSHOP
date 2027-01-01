@@ -1,0 +1,7 @@
+{
+  "id": "worst-case-worker-stop-finishes-inside-the-host-wait",
+  "filter": "server::live::shutdown_tests::worst_case_worker_stop_finishes_inside_the_host_wait",
+  "source": "game/server/live/cases/worst_case_worker_stop_finishes_inside_the_host_wait.rs",
+  "group": "restoration-stop",
+  "windows_only": false
+}

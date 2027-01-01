@@ -35,6 +35,14 @@ impl Probes {
         let limit = n(row,"fixedAfterOffsetNs")?;
         order(&[n(row,"receiveEndOffsetNs")?,last,limit,n(row,"sendEndOffsetNs")?,n(row,"updateEndOffsetNs")?], "H11 update")?;
         ensure!(row["probeArmed"] == true,"H11 solve probes unavailable");
+        ensure!(
+            n(&contexts["2d"], "Context")? != n(&contexts["3d"], "Context")?,
+            "H11 2D and 3D solve probes use the same context"
+        );
+        ensure!(
+            n(&contexts["2d"], "Probe")? != n(&contexts["3d"], "Probe")?,
+            "H11 2D and 3D solve probes use the same entity"
+        );
         for (i,dim) in ["2d","3d"].into_iter().enumerate() {
             let x = probe(&row[format!("probeBefore{dim}")], &contexts[dim])?;
             ensure!(self.0[i].is_none_or(|prev| prev == x), "H11 {dim} moved between updates");

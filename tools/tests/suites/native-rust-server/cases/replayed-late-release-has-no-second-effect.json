@@ -1,0 +1,7 @@
+{
+  "id": "replayed-late-release-has-no-second-effect",
+  "filter": "server::authority::tests::replayed_late_release_has_no_second_effect",
+  "source": "game/server/authority/cases/tests/replayed_late_release_has_no_second_effect.rs",
+  "group": "applied-input",
+  "windows_only": false
+}

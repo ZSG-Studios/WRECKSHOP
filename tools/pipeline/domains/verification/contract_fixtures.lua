@@ -21,6 +21,16 @@ function expect_error(action, fragments)
     raise("Unexpected refusal: " .. message)
 end
 
+-- expect_error accepts any fragment. This refusal must carry every one.
+function expect_all(action, fragments)
+    local message = expect_error(action, fragments)
+    local lower = message:lower()
+    for _, fragment in ipairs(fragments) do
+        if not lower:find(fragment:lower(), 1, true) then raise("Unexpected refusal: " .. message) end
+    end
+    return message
+end
+
 function equal_list(actual, expected, label)
     if type(actual) ~= "table" or #actual ~= #expected then raise("Wrong count for " .. label) end
     for i, value in ipairs(expected) do
@@ -52,6 +62,24 @@ function pair(f, omit, prepare)
     local alpha = declare(f, "alpha", {"first", "second"}, omit, prepare)
     declare(f, "beta", {"first", "second"})
     return alpha
+end
+
+-- A required suite that lost its manifest is missing, not merely unported.
+function lost_manifest(f)
+    pair(f)
+    local required = f.data.array()
+    table.insert(required, "alpha")
+    table.insert(required, "beta")
+    f.data.write(path.join(f.root, "tools", "tests", "expected.json"),
+                 {RequiredSuites = required, RegisteredCounts = {alpha = 2, beta = 2}})
+    os.mkdir(path.join(f.suites, "gamma", "cases"))
+    os.rm(path.join(f.suites, "alpha", "suite.json"))
+    local suites, pending = f.registry.discover(f.root, true)
+    if #suites ~= 1 or suites[1].name ~= "beta" or #pending ~= 2 or
+       pending[1].name ~= "alpha" or pending[1].reason ~= "missing" or
+       pending[2].name ~= "gamma" or pending[2].reason ~= "unported" then
+        raise("Required suite without suite.json was not reported missing")
+    end
 end
 
 function discover(f)

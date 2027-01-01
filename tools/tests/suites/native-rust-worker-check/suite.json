@@ -78,6 +78,10 @@
     {"id": "the-command-runs-the-cases-for-a-direct-guest", "file": "cases/the-command-runs-the-cases-for-a-direct-guest.json", "native_source": "game/runtime/addon-worker/src/check.rs"},
     {"id": "the-command-runs-the-cases-for-a-script-guest", "file": "cases/the-command-runs-the-cases-for-a-script-guest.json", "native_source": "game/runtime/addon-worker/src/check.rs"},
     {"id": "the-list-holds-every-case-once-and-in-order", "file": "cases/the-list-holds-every-case-once-and-in-order.json", "native_source": "game/runtime/addon-worker/src/check/cases.rs"},
-    {"id": "wire-vectors", "file": "cases/wire-vectors.json", "native_source": "game/runtime/bindings/live/tests.rs"}
+    {"id": "wire-vectors", "file": "cases/wire-vectors.json", "native_source": "game/runtime/bindings/live/tests.rs"},
+    {"id": "a-guest-with-a-wrong-reply-identity-faults-alone", "file": "cases/a-guest-with-a-wrong-reply-identity-faults-alone.json", "native_source": "game/runtime/addon-worker/src/live.rs"},
+    {"id": "the-host-limits-bound-each-exchange", "file": "cases/the-host-limits-bound-each-exchange.json", "native_source": "game/runtime/addon-worker/src/live.rs"},
+    {"id": "load-first-and-later-fuel-are-separate", "file": "cases/load-first-and-later-fuel-are-separate.json", "native_source": "game/runtime/addon-worker/src/check/measure.rs"},
+    {"id": "the-largest-module-is-valid-and-fits-the-limit", "file": "cases/the-largest-module-is-valid-and-fits-the-limit.json", "native_source": "game/runtime/addon-worker/src/check/measure.rs"}
   ]
 }

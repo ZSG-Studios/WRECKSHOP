@@ -134,7 +134,7 @@ function prepare(ctx)
     local golden = io.readfile(path.join(ctx.root, "experiences/blank/tests/expected/startup.txt"),
                                {encoding = "binary"}):gsub("\r\n", "\n")
     if golden:sub(-1) ~= "\n" then golden = golden .. "\n" end
-    local work
+    local work, read_fixture_target
     local function check(context, row, spec, case_dir)
         local group = groups[row.id]
         assert(counts.lifetime == true or independent[row.id] == spec.kind, "unsupported lifetime observation")
@@ -166,10 +166,11 @@ function prepare(ctx)
                 request.argv = {}
                 for _, arg in ipairs(program) do table.insert(request.argv, arg) end
                 for _, arg in ipairs(args) do table.insert(request.argv, arg) end
-                if isolated then
+                if client_sha256 then
                     request.verify = function()
-                        assert(not os.islink(program[1]) and hash.sha256(program[1]):upper() == client_sha256,
-                               "Isolated startup client changed before launch")
+                        assert(os.isfile(program[1]) and not os.islink(program[1]) and
+                               hash.sha256(program[1]):upper() == client_sha256,
+                               "Prepared startup client changed before launch")
                     end
                 end
             end
@@ -183,9 +184,16 @@ function prepare(ctx)
         elseif spec.kind == "tree-control" then
             checks.tree_control(spec, observe(nil, context.root, row.id), counts)
         elseif spec.kind == "startup" then
+            if context.host == "windows" and spec.link and not read_fixture_target then
+                local bridge = import("tools.pipeline.domains.build.lifecycle_bridge", modules)
+                local receipt, digest
+                read_fixture_target, receipt, digest = bridge.prepare_fixture_target_reader(context)
+                assert(type(read_fixture_target) == "function", "Missing verified Windows fixture target reader")
+                print("fixture-target receipt %s %s", digest, receipt)
+            end
             packages.exercise(context.root, work, spec, function (copy)
                 command({"--startup", copy, spec.experience})
-            end)
+            end, read_fixture_target)
         elseif spec.kind == "catalog" then
             local args = {"--catalog"}
             if spec.item then table.insert(args, spec.item) end

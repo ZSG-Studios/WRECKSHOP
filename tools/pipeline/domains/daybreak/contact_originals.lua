@@ -1,3 +1,4 @@
+local path_guard=import("path_guard",{rootdir=os.scriptdir(),anonymous=true})
 -- Original local developer encounter diagnostics only. No process operation,
 -- baseline inference, slot assignment or independent review is performed here.
 local function digits(value,zero)
@@ -15,8 +16,7 @@ local function same(a,b,zero) return digits(a,zero)==digits(b,zero) end
 local function ordinary(file)
     assert(type(file)=="string" and path.is_absolute(file) and not file:find("%z"),"original contact path unavailable")
     for part in file:gmatch("[^/\\]+") do assert(part~="." and part~="..","nonordinary contact component") end
-    local current=file
-    while current~=path.directory(current) do assert(not os.islink(current),"redirected original contact source");current=path.directory(current) end
+    path_guard.check(file,"redirected original contact source")
 end
 local function prefix(state,file,closed)
     ordinary(file)

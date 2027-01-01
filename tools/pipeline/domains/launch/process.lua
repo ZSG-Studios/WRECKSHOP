@@ -4,6 +4,15 @@ local workspace = import("workspace",{rootdir=os.scriptdir(),anonymous=true})
 local client_control = import("client_control",{rootdir=os.scriptdir(),anonymous=true})
 local streams = import("streams",{rootdir=os.scriptdir(),anonymous=true})
 
+-- This witness describes the original Windows Job Object after stop. The
+-- terminal's remaining/held fields and stream states describe other facts.
+function post_stop_job_empty(row,pid,capture)
+    local observed = row.capture_status
+    return row.post_stop_job_empty == true and row.pid == pid and
+           type(observed) == "table" and observed.schema == 1 and observed.final == true and
+           observed.pid == pid and observed.capture == capture
+end
+
 local function cancelled(ctx)
     if ctx.cancelled == nil then return false end
     local stop = ctx.cancelled()
@@ -70,9 +79,30 @@ function environment(ctx)
     return e
 end
 
+local function compact_role_cost(ctx,sha)
+    return ctx.name == "launch-entry" and ctx.scope == "case" and ctx.offline == true and
+           type(ctx.cases) == "table" and #ctx.cases == 1 and
+           (ctx.cases[1].id == "role-verification-cost" or ctx.cases[1].id == "private-helper-binding-cost") and
+           ctx.compact_role_publication_sha256 == sha
+end
+
+local function compact_supervisor(ctx,e)
+    local sha = e.compact_role_publication_sha256
+    if not sha or not e.compact_role_images then return false end
+    -- Launch session records this pin only after validating explicit EarlyMovement.
+    local live = ctx.command == "live-session" and not ctx.offline and ctx.launch_record and
+                 ctx.launch_record.compactRolePublicationSha256 == sha
+    if not live and not compact_role_cost(ctx,sha) then return false end
+    assert(ctx.host == "windows" and ctx.target == "windows" and ctx.host_arch == "x86_64" and
+           ctx.target_arch == "x86_64" and e.native_process_wait and not e.slot and not ctx.slot and
+           not ctx.data_root and not os.getenv("WRECKSHOP_VALIDATION_SLOT"),"Expected primary Windows compact supervisor")
+    return true
+end
+
 local function helper(ctx,e)
+    local compact = compact_supervisor(ctx,e)
     if e.image then
-        assert(hash.sha256(e.image) == e.identity, "supervisor image changed")
+        assert(e.compact_supervisor == compact and hash.sha256(e.image) == e.identity, "supervisor image changed")
         return e.image
     end
     local opts = {rootdir=ctx.root,anonymous=true}
@@ -80,39 +110,200 @@ local function helper(ctx,e)
     if ctx.launch_record then ctx.launch_record.phase = "build-supervisor" end
     local data = import("tools.pipeline.core.data",opts)
     local target = path.join(e.output,"pipeline/launch",ctx.host,ctx.host_arch)
+    if compact then target = path.join(target,"compact-dev") end
     local source = path.join(ctx.root,"tools/pipeline/domains/launch/native")
+    local manifest = path.join(source,"Cargo.toml")
+    local main = path.join(source,"src/main.rs")
     local image = path.join(target,e.target_triple,"debug","wreckshop-launch" .. e.suffix)
     local claim = path.join(e.data,"locks/launch-supervisor.lock")
     return e.files.exclusive(claim,function()
         local options = {timeout=180000,curdir=ctx.root}
-        if e.slot then
+        local build_receipt = compact and path.join(ctx.work_dir,"supervisor-build.json")
+        if build_receipt then
+            assert(not os.exists(build_receipt) and not os.islink(build_receipt),"Prior compact supervisor build receipt")
+        end
+        if e.slot or compact then
             options.stdout = path.join(ctx.work_dir,"supervisor-build.jsonl")
             options.stderr = path.join(ctx.work_dir,"supervisor-build.err")
         end
-        local output = builder.invoke(ctx,e,{"build","--offline","--locked","--manifest-path",path.join(source,"Cargo.toml"),
-            "--target",e.target_triple,"--target-dir",target,"--message-format=json-render-diagnostics","--bin","wreckshop-launch"},
-            options)
-        local found = 0
+        local argv = {compact and "rustc" or "build","--offline","--locked","--manifest-path",manifest,
+            "--target",e.target_triple,"--target-dir",target,"--message-format=json-render-diagnostics","--bin","wreckshop-launch"}
+        if compact then table.join2(argv,{"--profile","dev","--","-C","strip=debuginfo"}) end
+        local output = builder.invoke(ctx,e,argv,options)
+        local found,finished = 0,false
         for line in output:gmatch("[^\r\n]+") do
             local row = data.decode(line,"supervisor Cargo output")
-            if row.reason == "compiler-artifact" and type(row.executable) == "string" and path.absolute(row.executable) == image and row.target.name == "wreckshop-launch" and
-               path.absolute(row.target.src_path) == path.join(source,"src/main.rs") then found = found + 1 end
+            if compact then assert(not finished,"Unexpected data after compact supervisor Cargo result") end
+            if row.reason == "compiler-artifact" and type(row.executable) == "string" then
+                local matches = path.absolute(row.executable) == image and row.target.name == "wreckshop-launch" and
+                                path.absolute(row.target.src_path) == main
+                if compact then
+                    assert(matches and row.profile.test == false and table.concat(row.target.kind,",") == "bin" and
+                           path.absolute(row.manifest_path) == manifest,"Unexpected compact supervisor Cargo artifact")
+                end
+                if matches then found = found + 1 end
+            elseif compact and row.reason == "build-finished" then
+                assert(found == 1 and row.success == true,"Incomplete compact supervisor Cargo result")
+                finished = true
+            end
         end
-        assert(found == 1 and os.isfile(image) and not os.islink(image), "missing matching launch supervisor artifact")
+        assert(found == 1 and (not compact or finished) and os.isfile(image) and not os.islink(image),
+               "missing matching launch supervisor artifact")
         local private = path.join(ctx.work_dir,path.filename(image))
         assert(not os.exists(private) and not os.islink(private), "supervisor image already present")
-        e.files.publish(image,private,e.files.file_hash(image))
-        e.image, e.identity = private, hash.sha256(private)
+        local cargo_bytes = compact and os.filesize(image)
+        local cargo_sha = e.files.file_hash(image)
+        e.files.publish(image,private,cargo_sha)
+        local private_identity = hash.sha256(private)
+        if compact then
+            local copied_bytes, copied_sha = os.filesize(private), private_identity:upper()
+            assert(cargo_bytes > 0 and cargo_bytes == copied_bytes and cargo_sha == copied_sha,
+                   "Compact supervisor copy differs from Cargo output")
+            local proof = {
+                schema=1,policy="compact-dev",target=e.target_triple,targetDir=target,arguments=argv,
+                compactRolePublicationSha256=e.compact_role_publication_sha256,
+                manifestSha256=e.files.file_hash(manifest),lockSha256=e.files.file_hash(path.join(source,"Cargo.lock")),
+                mainSha256=e.files.file_hash(main),compilerSha256=e.files.file_hash(e.rustc),
+                cargoExecutable=image,cargoBytes=cargo_bytes,cargoSha256=cargo_sha,
+                copiedExecutable=private,copiedBytes=copied_bytes,copiedSha256=copied_sha,
+                cargoStdoutSha256=e.files.digest(output),cargoStderrSha256=e.files.digest(
+                    io.readfile(options.stderr,{encoding="binary"}))
+            }
+            data.write(build_receipt,proof)
+            ctx.launch_record.supervisorBuild = proof
+        end
+        -- A failed compact proof must not leave a reusable prepared image.
+        e.image, e.identity, e.compact_supervisor = private, private_identity, compact
         return private
     end)
 end
 
--- This is the same helper build used for native foreground and background
--- launches. The caller can prepare it once before starting a session clock.
+local function role_hashing_available(ctx,e)
+    return ctx.host == "windows" and ctx.target == "windows" and e.native_process_wait and
+           not ctx.slot and not e.slot and not ctx.data_root and not os.getenv("WRECKSHOP_VALIDATION_SLOT")
+end
+
+local function install_role_hashing(ctx,e,image,observe)
+    if e.role_hash_image then
+        assert(e.role_hash_image == image,"Changed role hashing supervisor")
+        assert(e.role_hash_observer == observe,"Changed role hashing observer")
+        return
+    end
+    local approved = {}
+    if e.compact_role_publication_sha256 then
+        local images = assert(e.compact_role_images,"Unbound compact role hashing paths")
+        for _,role in ipairs({"client","server","worker"}) do approved[images[role]] = role end
+    else
+        for _,root in ipairs({e.role_root,path.join(e.role_root,"gameplay-trial")}) do
+            approved[path.join(root,"server","wreckshop.exe")] = true
+            approved[path.join(root,"server","wreckshop-worker.exe")] = true
+            approved[path.join(root,"client","wreckshop.exe")] = true
+            approved[path.join(root,"client","wreckshop-client-incompatible.exe")] = true
+        end
+    end
+    local build_process = import("tools.pipeline.domains.build.process",{rootdir=ctx.root,anonymous=true})
+    local files = table.copy(e.files)
+    local original_hash = files.file_hash
+    local identity = e.identity
+    local function check_owner(file)
+        assert(role_hashing_available(ctx,e) and not cancelled(ctx),"Inactive launch role hashing")
+        assert(path.is_absolute(file) and os.isfile(file) and not os.islink(file),"Missing ordinary role file")
+        assert(e.image == image and e.identity == identity and os.isfile(image) and not os.islink(image) and
+               original_hash(image) == identity:upper(),"Role hashing supervisor changed")
+    end
+    function files.file_hash(file)
+        local role = approved[file]
+        if not role then return original_hash(file) end
+        local totals
+        local scope = type(role) == "string" and e.live_role_hash_timing
+        if scope then
+            totals = scope[role]
+            if not totals then
+                totals = {attempts=0,samples=0,preMs=0,openMs=0,waitMs=0,returnMs=0,postMs=0}
+                scope[role] = totals
+            end
+            totals.attempts = totals.attempts + 1
+        end
+        local measured = observe or totals
+        local entered = measured and os.mclock()
+        check_owner(file)
+        local deadline = e.role_hash_deadline
+        local remaining = deadline and math.floor(deadline-os.mclock()) or 30000
+        assert(remaining > 0,"Role hashing deadline expired")
+        local options = {curdir=ctx.root,timeout=math.min(remaining,30000)}
+        local dispatch,opened,exited
+        if measured then
+            options.started = function() opened = os.mclock() end
+            options.exited = function() exited = os.mclock() end
+            dispatch = os.mclock()
+        end
+        local stdout,stderr = build_process.run(e,image,{"role-sha256",file},options)
+        local returned = measured and os.mclock()
+        check_owner(file)
+        assert(not deadline or os.mclock() < deadline,"Role hashing deadline expired")
+        local digest = stdout:match("^([0-9A-F]+)\n$")
+        assert(digest and #digest == 64 and stderr == "","Invalid native role SHA-256 result")
+        if measured then
+            local finished = os.mclock()
+            local valid = opened and exited and entered <= dispatch and dispatch <= opened and
+                          opened <= exited and exited <= returned and returned <= finished
+            if observe then assert(valid,"Invalid role hash clock observations") end
+            if valid then
+                local sample = {preMs=dispatch-entered,openMs=opened-dispatch,waitMs=exited-opened,
+                                returnMs=returned-exited,postMs=finished-returned}
+                if observe then observe(file,sample) end
+                if totals then
+                    totals.samples = totals.samples + 1
+                    for name,value in pairs(sample) do totals[name] = totals[name] + value end
+                end
+            end
+        end
+        return digest
+    end
+    e.files, e.role_hash_image, e.role_hash_observer = files, image, observe
+end
+
+-- A nested confirmation owns its own aggregates. Restore the enclosing scope
+-- on failure as well, so unrelated checks and teardown cannot contribute.
+function with_live_role_hash_timing(ctx,totals,action,...)
+    local e = ctx._launch_environment
+    if not e or not e.role_hash_image or not e.compact_role_publication_sha256 then return action(...) end
+    local previous = e.live_role_hash_timing
+    e.live_role_hash_timing = totals
+    local ok, result = pcall(action,...)
+    e.live_role_hash_timing = previous
+    if not ok then raise("%s",result) end
+    return result
+end
+
+-- The caller prepares the original helper before starting a session clock.
 function prepare(ctx)
     local e = environment(ctx)
     assert(not cancelled(ctx), "cancelled before process setup")
-    return helper(ctx,e)
+    local image = helper(ctx,e)
+    if ctx.command == "live-session" and role_hashing_available(ctx,e) then install_role_hashing(ctx,e,image) end
+    return image
+end
+
+-- The registered cost case uses the same native path and compares the
+-- original Xmake digest independently of this wrapper.
+function prepare_role_hashing(ctx,observe)
+    assert(observe == nil or type(observe) == "function","Expected a role hash observer")
+    assert(ctx.name == "launch-entry" and (ctx.scope == "case" or ctx.scope == "suite") and ctx.offline == true and
+           ctx.host_arch == "x86_64" and ctx.target_arch == "x86_64","Expected registered Windows role cost context")
+    local e = environment(ctx)
+    assert(role_hashing_available(ctx,e) and not cancelled(ctx),"Inactive role cost preparation")
+    local compact = ctx.compact_role_publication_sha256
+    if compact ~= nil then
+        assert(compact_role_cost(ctx,compact) and type(compact) == "string" and
+               #compact == 64 and compact:match("^[0-9A-F]+$"),
+               "Expected explicit compact publication for the focused role cost case")
+        local public = import("tools.pipeline.domains.launch.public",{rootdir=ctx.root,anonymous=true})
+        public.bind_compact(ctx,e,compact)
+        e.role_root = path.join(e.output,"live","compact-dev")
+    end
+    install_role_hashing(ctx,e,helper(ctx,e),observe)
+    return e
 end
 
 local function reject(ctx, reason, dir)
@@ -129,6 +320,9 @@ function start(ctx, request)
     assert(type(ms) == "number" and ms == math.floor(ms) and ms > 0 and ms <= 86400000, "invalid launch deadline")
     assert(not os.exists(dir) and not os.islink(dir), "process output already exists")
     os.mkdir(dir)
+    -- No process exists for this directory until the native start below.
+    ctx.unspawned_roles = ctx.unspawned_roles or {}
+    ctx.unspawned_roles[dir] = true
     local image = helper(ctx,e)
     local data = import("tools.pipeline.core.data",{rootdir=ctx.root, anonymous=true})
     local exit_data,exit_identity = data,nil
@@ -219,9 +413,17 @@ function start(ctx, request)
         end
     end
     if request.stream_status then
-        -- The first seven arguments are the supervisor envelope. Only pass
-        -- the copied executable and script paths to the role binding.
-        request.verify(args[8],lifecycle.script_argument(args))
+        -- Bind the copied executable and script paths to this attempt before native start.
+        local script = lifecycle.script_argument(args)
+        if e.role_hash_image then
+            local prior_deadline = e.role_hash_deadline
+            e.role_hash_deadline = request.deadline
+            local ok, failure = pcall(request.verify,args[8],script,attempt)
+            e.role_hash_deadline = prior_deadline
+            if not ok then raise("%s",failure) end
+        else
+            request.verify(args[8],script,attempt)
+        end
     elseif request.verify then request.verify() end
     assert(not cancelled(ctx), "cancelled before native start")
     if request.deadline then
@@ -236,7 +438,7 @@ function start(ctx, request)
     local proc, status, closing, finished
     if e.slot then assert(not cancelled(ctx),"cancelled before isolated supervisor start") end
     local start = os.mclock()
-    local observe_logs, drain = streams.monitor(data,capture,dir,start)
+    local observe_logs, drain = streams.monitor(data,capture,dir,start,{host=ctx.host,deadline=request.deadline})
     attempt.capture = capture
     attempt.substep = "start-supervisor"
     if ctx.launch_record then ctx.launch_record.phase = attempt.substep end
@@ -247,7 +449,11 @@ function start(ctx, request)
     local ok = pcall(function()
         proc = process.openv(image,args,options)
     end)
-    if not ok or not proc then reject(ctx,"native supervisor failed to start",dir) end
+    if not ok or not proc then
+        reject(ctx,"native supervisor failed to start",dir)
+    end
+    -- The marker stays until a process handle exists.
+    ctx.unspawned_roles[dir] = nil
     attempt.frameControlRequested = request.frame_control_requested
     attempt.substep = "observe-process"
     if ctx.launch_record then ctx.launch_record.phase = attempt.substep end
@@ -298,11 +504,12 @@ function start(ctx, request)
         return exit
     end
 
-    local function log_status(pid)
+    local function log_status(pid,diagnostic)
+        if diagnostic then diagnostic.category = "active-running-marker" end
         assert(request.stream_status and not finished and status == nil,"No active stream capture")
         local running = data.read(path.join(dir,"running.json"))
         assert(running.schema == 1 and running.pid == pid and running.capture == capture,"Changed log capture owner")
-        return observe_logs(pid)
+        return observe_logs(pid,diagnostic)
     end
 
     local function observe_client(event,pid)
@@ -381,11 +588,14 @@ function start(ctx, request)
             end
             failure("Native launcher " .. kind)
         end
-        local row = data.read(terminal)
+        assert(not os.islink(terminal),"Expected ordinary terminal observation")
+        local terminal_raw = io.readfile(terminal,{encoding="binary"})
+        local row = data.decode(terminal_raw,terminal)
         assert(row.schema == 1 and type(row.code) == "number" and row.code % 1 == 0 and type(row.started) == "number"
             and row.started >= 1 and row.started % 1 == 0 and data.is_array(row.remaining) and type(row.held) == "boolean" and
             type(row.pid) == "number" and row.pid > 0, "incomplete terminal observation")
-        attempt.pid, attempt.code, attempt.terminal_sha256 = row.pid, row.code, hash.sha256(terminal)
+        local bytes = import("core.base.bytes", {anonymous=true})
+        attempt.pid, attempt.code, attempt.terminal_sha256 = row.pid, row.code, hash.sha256(bytes(terminal_raw))
         replacement_snapshot(row,"terminal.json")
         attempt.substep = "verify-terminal"
         attempt.cleanup_failed = attempt.cleanup_failed or row.cleanup_failed ~= false
@@ -394,16 +604,25 @@ function start(ctx, request)
         local running = data.decode(raw,running_file)
         assert(running.schema == 1 and running.pid == row.pid and running.capture == capture, "terminal process identity differs")
         if attempt.runningSha256 then
-            local bytes = import("core.base.bytes", {anonymous=true})
             assert(hash.sha256(bytes(raw)):upper() == attempt.runningSha256,"Original supervisor start changed")
         end
-        local drained, observation = pcall(drain,row)
-        if drained then attempt.streams = observation else attempt.cleanup_failed = true end
+        if ctx.host == "windows" and post_stop_job_empty(row,running.pid,capture) then
+            attempt.postStopJobEmpty = true
+        end
+        local job_confirmed = ctx.host ~= "windows" or attempt.postStopJobEmpty == true
+        local drain_diagnostic = {}
+        local drained, observation = pcall(drain,row,drain_diagnostic)
+        if drained then
+            attempt.streams = observation
+        else
+            attempt.cleanup_failed = true
+            attempt.drainFailure = drain_diagnostic
+        end
         local exited, exit_sha = child_exit(true)
         if exited or (drained and row.timed_out == false and row.cancelled == false) then
             assert(exited and exited.pid == row.pid and exited.code == row.code, "terminal exit identity differs")
         end
-        attempt.closed = not attempt.cleanup_failed
+        attempt.closed = not attempt.cleanup_failed and job_confirmed
         if attempt.closed and exited and type(exited.startedAt) == "string" and type(exited.exitedAt) == "string" then
             assert(exited.startedAt < exited.exitedAt,"Invalid original supervisor UTC lifetime")
             attempt.startedAt, attempt.exitedAt = exited.startedAt, exited.exitedAt
@@ -422,7 +641,7 @@ function start(ctx, request)
         end
         local reason = {}
         if row.timed_out ~= false then table.insert(reason,"timeout") end
-        if cleanup_only and row.cancelled == true and row.timed_out == false and observed and not attempt.cleanup_failed
+        if cleanup_only and row.cancelled == true and row.timed_out == false and observed and attempt.closed
             and status == 1 and not closing and request.allow_failure and os.isfile(cancel) then
             attempt.substep = "cancelled-and-cleaned"
             return row
@@ -439,6 +658,7 @@ function start(ctx, request)
         if not request.observe_tree and (#row.remaining > 0 or row.held) then
             table.insert(reason,"unexpected remaining process or log handle")
         end
+        if not job_confirmed then table.insert(reason,"Windows post-stop job empty unconfirmed") end
         if #reason > 0 then failure("Launch " .. table.concat(reason,", ")) end
         if closing then reject(ctx,closing,dir) end
         if binding then

@@ -57,49 +57,34 @@ local function partial_output(stdout,stderr)
     return stdout,stderr
 end
 
--- Ordinary discovery keeps Build's normal process and cleanup path. Only the
--- private timeout case needs to distinguish a partial transcript from arbitrary
--- malformed output and an actual deadline from an early start or wait failure.
+local capture_child
+
+-- Ordinary discovery uses the same bounded lifetime and capture evidence as
+-- the selected fixture, without borrowing its slot lease.
 function ordinary(ctx,e)
-    local invoke = e.invoke
-    return function(env,program,argv,opt)
+    return function(env,program,argv,opt,observed)
         local dir = opt.curdir
         local kind = path.filename(dir)
         local control = controls[kind]
         assert(env == e and not e.slot and (kind == "slow" or kind == "partial") and
-               dir == path.join(e.root,kind) and opt.timeout == control.timeout and
+               dir == path.join(e.root,kind) and opt.timeout == control.timeout and not opt.envs and
                program == path.join(e.root,"xmake" .. e.exe_suffix) and
                #argv == 2 and argv[1] == "lua" and argv[2] == path.join(dir,"worker.lua") and
                files.file_hash(argv[2]) == script_digest(control) and
                files.file_hash(program) == files.file_hash(os.programfile()),
                "Unexpected ordinary timeout request")
-        local marker = path.join(dir,"entered")
-        absent(marker)
-        assert(ctx.cancelled() == false,"Timeout fixture cancelled")
-        local start,finish,stdout,stderr
-        local options = {}
-        for key,value in pairs(opt) do options[key] = value end
-        options.started = function()
-            opt.started()
-            start = os.mclock()
+        local logs = path.join(dir,"native-logs/worker-rust")
+        assert(opt.stdout == path.join(logs,"stdout.log") and opt.stderr == path.join(logs,"stderr.log") and
+               os.isdir(logs),"Wrong ordinary timeout capture")
+        files.directory(logs)
+        for _,file in ipairs({opt.stdout,opt.stderr,path.join(dir,"entered")}) do absent(file) end
+        local vars = {}
+        for key,value in pairs(e.envs) do table.insert(vars,key .. "=" .. value) end
+        table.sort(vars)
+        local function active()
+            assert(ctx.cancelled() == false,"Timeout fixture cancelled")
         end
-        options.exited = function(code)
-            finish = os.mclock()
-            opt.exited(code)
-        end
-        try {
-            function() stdout,stderr = invoke(env,program,argv,options) end,
-            catch {function(reason)
-                if kind == "slow" and tostring(reason):find("before its deadline",1,true) then
-                    assert(start and not finish and os.mclock()-start >= control.timeout and
-                           files.file_hash(marker) == files.digest("yes"),"Unconfirmed slow worker deadline")
-                end
-                raise("%s",tostring(reason))
-            end}
-        }
-        assert(kind == "partial" and start and finish and finish-start < control.timeout and
-               ctx.cancelled() == false,"Unexpected ordinary timeout completion")
-        return partial_output(stdout,stderr)
+        return capture_child(program,argv,vars,opt,observed,kind,active,active,e.host == "windows")
     end
 end
 
@@ -139,7 +124,7 @@ end
 
 -- Xmake does not report native kill success. A bounded wait must establish
 -- the actual exit even if termination failed or cancellation ended capture.
-local function cleanup(child,done,status,observed)
+local function cleanup(child,done,status,observed,process_call)
     local errors = {}
     local function attempt(phase,action)
         try {
@@ -150,13 +135,62 @@ local function cleanup(child,done,status,observed)
     if done ~= 1 then
         observed.interrupted = true
         attempt("terminate",function() child:kill() end)
-        attempt("reap",function() done,status = child:wait(5000) end)
+        attempt("reap",function() done,status = process_call(function() return child:wait(5000) end) end)
     end
     observed.reaped = done == 1 and type(status) == "number"
     if not observed.reaped then table.insert(errors,"Timeout worker reaping unconfirmed") end
-    attempt("close",function() child:close() end)
+    attempt("close",function() process_call(function() return child:close() end) end)
     if #errors > 0 then observed.cleanup_error = table.concat(errors," / ") end
     return status
+end
+
+capture_child = function(program,argv,env,options,observed,kind,active,verify,native_wait)
+    local dir,out,err = options.curdir,options.stdout,options.stderr
+    local function process_call(action)
+        if native_wait then return coroutine.wrap(action)() end
+        return action()
+    end
+    active()
+    local child = assert(process.openv(program,argv,{curdir=dir,stdout=out,stderr=err,envs=env}),
+                         "Timeout worker did not start")
+    local done,status,failure,expired
+    local start = os.mclock()
+    try {
+        function()
+            local deadline = start + options.timeout
+            options.started()
+            repeat
+                active()
+                local remaining = deadline - os.mclock()
+                if remaining > 0 then
+                    done,status = process_call(function() return child:wait(math.min(100,remaining)) end)
+                    assert(done == 0 or done == 1,"Timeout worker wait failed")
+                end
+                observed.wait_ms = os.mclock() - start
+                expired = observed.wait_ms >= options.timeout
+            until done == 1 or expired
+        end,
+        catch {function(reason) failure = tostring(reason) end},
+        finally {function() status = cleanup(child,done,status,observed,process_call) end}
+    }
+    if observed.reaped then options.exited(status) end
+    observed.capture_error,observed.timed_out = failure,expired == true
+    observed.elapsed_ms = os.mclock() - start
+    if observed.cleanup_error then raise("%s",observed.cleanup_error) end
+    local logs = path.directory(out)
+    assert(os.isdir(logs),"Missing timeout captures")
+    files.directory(logs)
+    observed.stdout_sha256,observed.stderr_sha256 = files.file_hash(out),files.file_hash(err)
+    if failure then raise("%s",failure) end
+    verify()
+    if expired then
+        assert(kind == "slow" and observed.interrupted == true and
+               files.file_hash(path.join(dir,"entered")) == files.digest("yes"),
+               "Unexpected worker deadline")
+        raise("Timeout worker did not finish before its deadline")
+    end
+    assert(status == 0 and kind == "partial","Unexpected timeout worker exit")
+    return partial_output(io.readfile(out,{encoding="binary"}),io.readfile(err,{encoding="binary"}))
 end
 
 -- Bind everything before common.checked creates its command and stream records.
@@ -218,46 +252,11 @@ function bind(ctx,name,argv,label,opt)
         absent(path.join(dir,"entered"))
         absent(out)
         absent(err)
-        active()
-        local child = assert(process.openv(exe,{"lua",script},{curdir=dir,stdout=out,stderr=err,envs=env}),
-                             "Timeout worker did not start")
-        local done,status,failure,expired
-        local start = os.mclock()
-        try {
-            function()
-                local deadline = start + control.timeout
-                options.started()
-                repeat
-                    active()
-                    local remaining = deadline - os.mclock()
-                    done,status = child:wait(math.max(0,math.min(100,remaining)))
-                    assert(done == 0 or done == 1,"Timeout worker wait failed")
-                    -- A late normal exit is neither an on-time partial result nor a forced stop.
-                    observed.wait_ms = os.mclock() - start
-                    expired = observed.wait_ms >= control.timeout
-                until done == 1 or expired
-            end,
-            catch {function(reason) failure = tostring(reason) end},
-            finally {function() status = cleanup(child,done,status,observed) end}
-        }
-        if observed.reaped then options.exited(status) end
-        observed.capture_error,observed.timed_out = failure,expired == true
-        observed.elapsed_ms = os.mclock() - start
-        if observed.cleanup_error then raise("%s",observed.cleanup_error) end
-        assert(os.isdir(logs),"Missing timeout captures")
-        files.directory(logs)
-        observed.stdout_sha256,observed.stderr_sha256 = files.file_hash(out),files.file_hash(err)
-        if failure then raise("%s",failure) end
-        check()
-        inputs()
-        if expired then
-            assert(kind == "slow" and observed.interrupted == true and
-                   files.file_hash(path.join(dir,"entered")) == files.digest("yes"),
-                   "Unexpected worker deadline")
-            raise("Timeout worker did not finish before its deadline")
+        local function verify()
+            check()
+            inputs()
         end
-        assert(status == 0 and kind == "partial","Unexpected timeout worker exit")
-        return partial_output(io.readfile(out,{encoding="binary"}),io.readfile(err,{encoding="binary"}))
+        return capture_child(exe,{"lua",script},env,options,observed,kind,active,verify,e.host == "windows")
     end
     return {identity=id,capture=capture,logs=logs}
 end

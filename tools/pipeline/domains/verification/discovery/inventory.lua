@@ -44,8 +44,9 @@ local function same(a, b)
     return true
 end
 
-local function compare_manifest(root, name, want, errors, read)
-    local fields = read or manifest(root, name, errors)
+local function compare_manifest(root, name, want, errors, fields)
+    -- False records a failed read. Only an unchecked file needs parsing here.
+    if fields == nil then fields = manifest(root, name, errors) end
     if not fields then return end
     local keys = {}
     for key in pairs(want) do keys[key] = true end
@@ -65,12 +66,12 @@ local function allowed(root, name, declared, extra_tests, errors)
     end
 end
 
-local function package_files(root, item, suites, errors)
+local function package_files(root, item, suites, errors, fields)
     local dir = item.Path .. "/"
     compare_manifest(root, dir .. "addon.toml", {
         id = item.Id, version = item.Version, language = item.Language, shared = item.Shared,
         client = "client/profile.toml", server = "server/profile.toml"
-    }, errors)
+    }, errors, fields)
     local declared = {["addon.toml"] = true, ["tests/validation.toml"] = true}
     for _, realm in ipairs({"client", "server"}) do
         local profile = {realm = realm, module = item.Shared}
@@ -98,7 +99,7 @@ local function package_files(root, item, suites, errors)
     allowed(root, item.Path, declared, false, errors)
 end
 
-local function experience_files(root, item, errors)
+local function experience_files(root, item, errors, fields)
     local dir = item.Path .. "/"
     local files = {
         ["experience.toml"] = {id = item.Id, version = item.Version, game_mode = item.GameMode, addons = item.Addons},
@@ -107,7 +108,11 @@ local function experience_files(root, item, errors)
         ["server/profile.toml"] = {realm = "server", addons = item.Server}
     }
     if item.Suite then files["tests/validation.toml"] = {suite = item.Suite} end
-    for file, values in pairs(files) do compare_manifest(root, dir .. file, values, errors) end
+    for file, values in pairs(files) do
+        local parsed
+        if file == "experience.toml" then parsed = fields end
+        compare_manifest(root, dir .. file, values, errors, parsed)
+    end
     if item.Documentation then
         if item.Documentation ~= "README.md" then issue(errors, "Documentation must be README.md for " .. item.Path)
         elseif not os.isfile(path.join(root, dir, "README.md")) then issue(errors, "missing input " .. dir .. "README.md") end
@@ -124,7 +129,7 @@ local function compare_set(root, kind, folders, file, records, suites, errors)
     for _, folder in ipairs(os.dirs(path.join(root, folders), {hidden = true})) do
         local rel = path.relative(folder, root):gsub("\\", "/")
         local item = manifest(root, rel .. "/" .. file, errors)
-        found[rel] = item and item.id or false
+        found[rel] = item or false
         if item then
             if not current[rel] or current[rel].Id ~= item.id then
                 issue(errors, "unexpected " .. kind .. " " .. tostring(item.id) .. " at " .. rel)
@@ -136,13 +141,14 @@ local function compare_set(root, kind, folders, file, records, suites, errors)
         end
     end
     for rel, item in pairs(current) do
-        if found[rel] ~= item.Id then issue(errors, "missing " .. kind .. " " .. item.Id .. " at " .. rel) end
+        local fields = found[rel]
+        if (fields and fields.id) ~= item.Id then issue(errors, "missing " .. kind .. " " .. item.Id .. " at " .. rel) end
         if kind == "experience" and ((not item.Suite) == (not item.SuitePending)) then
             issue(errors, "experience " .. item.Id .. " needs exactly one of Suite or SuitePending")
         end
-        if found[rel] ~= nil then
-            if kind == "package" then package_files(root, item, suites, errors)
-            else experience_files(root, item, errors) end
+        if fields ~= nil then
+            if kind == "package" then package_files(root, item, suites, errors, fields)
+            else experience_files(root, item, errors, fields) end
         end
     end
 end
@@ -163,6 +169,7 @@ function packages(root, inventory)
     unique(inventory.Packages, "Id", "package ID", errors)
     unique(inventory.Packages, "Path", "package path", errors)
     unique(inventory.Experiences, "Id", "experience", errors)
+    unique(inventory.Experiences, "Path", "experience path", errors)
     unique(inventory.Subjects, "Id", "subject", errors)
     unique(inventory.Suites, "Id", "suite", errors)
     unique(inventory.Checks, "Id", "check", errors)

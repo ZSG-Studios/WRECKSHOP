@@ -2,10 +2,35 @@ local root = path.join(os.scriptdir(), "../../..")
 local files = import("domains.build.files", {rootdir = root, anonymous = true})
 local data = import("core.data", {rootdir = root, anonymous = true})
 local f = import("fixture", {rootdir = os.scriptdir(), anonymous = true})
+local build = import("domains.build.process", {rootdir = root, anonymous = true})
+
+local function freshness()
+    return import("domains.build.freshness", {rootdir=root, anonymous=true})
+end
+
+-- Git output is bytes. os.iorunv guesses an encoding from the first kilobyte, so
+-- a listing that holds two NUL bytes there comes back decoded as UTF-16.
+local function run(args, settings)
+    local capture = os.tmpfile()
+    local out, err = capture .. ".out", capture .. ".err"
+    local code, problem = build.guarded(os.host(), function()
+        local status, errors = os.execv("git", args, {try = true, stdout = out, stderr = err,
+            setenvs = {GIT_CONFIG_NOSYSTEM = "1", GIT_CONFIG_GLOBAL = settings}})
+        return status, errors
+    end)
+    local bytes = code == 0 and io.readfile(out, {encoding = "binary"})
+    local reason = os.isfile(err) and io.readfile(err, {encoding = "binary"}) or ""
+    os.tryrm(out)
+    os.tryrm(err)
+    if not bytes then
+        if reason:trim() == "" then reason = tostring(problem or "no reason given") end
+        raise("git failed with status %s: %s", tostring(code), reason)
+    end
+    return bytes
+end
 
 local function git(folder, args, settings)
-    return (os.iorunv("git", table.join({"--no-optional-locks", "-C", folder}, args),
-                       {addenvs = {GIT_CONFIG_NOSYSTEM = "1", GIT_CONFIG_GLOBAL = settings}}))
+    return run(table.join({"--no-optional-locks", "-C", folder}, args), settings)
 end
 
 function init(work)
@@ -19,15 +44,10 @@ function init(work)
     return folder, settings
 end
 
+-- The digest that builds record, taken with this fixture's Git settings.
 function diff(folder, settings)
-    local text = git(folder, {"diff", "HEAD", "--binary", "--no-ext-diff"}, settings)
-    local index = git(folder, {"diff", "--cached", "--raw", "--no-abbrev", "--no-renames", "--no-ext-diff", "HEAD", "--"}, settings)
-    local names = git(folder, {"ls-files", "-z", "--others", "--exclude-standard"}, settings)
-    local parts = {text, index}
-    for name in names:gmatch("[^%z]+") do
-        table.insert(parts, name .. "\0" .. files.file_hash(path.join(folder, name)))
-    end
-    return files.digest(table.concat(parts, "\0"))
+    local e = {git = "git", files = files, invoke = function(_, _, args) return run(args, settings) end}
+    return freshness().diff(e, folder)
 end
 
 function snapshot(dir, paths)
@@ -65,24 +85,32 @@ function record(inventory, id)
 end
 
 function guests(ctx, work)
-    local dir = f.checkout(ctx, work, {"addons/rust/movement", "addons/c/movement", "experiences", "sdk/abi",
-        "sdk/languages/csharp/README.md", "README.md", "game/runtime/bindings", "game/runtime/addon-worker",
-        "tools/pipeline/domains/build", "tools/pipeline/domains/backlog", "tools/pipeline/core", "tools/tests/suites/native-abi"})
-    local rows = {}
-    for _, name in ipairs({"experiences", "addons/rust/movement", "addons/c/movement"}) do
-        local inputs = {name}
-        if name ~= "experiences" then
-            f.append(inputs, {"sdk/abi", "game/runtime/bindings", "game/runtime/addon-worker", "tools/pipeline/domains/build",
-                "tools/pipeline/domains/backlog", "tools/pipeline/core", "tools/tests/suites/native-abi"})
+    local inventory = f.load(ctx)
+    local provider = freshness()
+    local inputs = {"experiences", "sdk/languages/csharp/Tick.cs", "README.md"}
+    local rows, seen = {}, {}
+    for _, name in ipairs(inputs) do seen[name] = true end
+    for _, id in ipairs({"movement-rust", "movement-c"}) do
+        local item = f.find(inventory.Packages, id)
+        local paths = provider.guest_inputs(ctx, item)
+        rows[item.Path] = {addon=id, inputPaths=paths, inputRecordSha256=record(inventory,id)}
+        for _, name in ipairs(paths) do
+            if not seen[name] then table.insert(inputs, name); seen[name] = true end
         end
-        rows[name] = {paths = inputs, before = snapshot(dir, inputs)}
     end
-    return dir, rows
+    local dir = f.checkout(ctx, work, inputs)
+    for _, row in pairs(rows) do row.inputs = snapshot(dir, row.inputPaths) end
+    rows.experiences = {before=snapshot(dir, {"experiences"})}
+    return dir, rows, inventory
 end
 
-function states(dir, rows)
+function states(ctx, dir, rows, inventory)
+    local provider = freshness()
     local result = {}
-    for name, row in pairs(rows) do table.insert(result, name .. ": " .. changed(dir, row.before, row.paths)) end
+    for name, row in pairs(rows) do
+        local verdict = row.addon and provider.state(ctx, dir, row, inventory) or changed(dir, row.before, {"experiences"})
+        table.insert(result, name .. ": " .. verdict)
+    end
     return result
 end
 

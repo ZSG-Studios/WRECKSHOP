@@ -1,4 +1,13 @@
 function run(t)
+    local bundled = t.fixture("dispatch_fixtures")
+    bundled.split()
+    local bundle = bundled.persist().Ready[1]
+    bundled.previous = bundled.turn().Checkpoint
+    if not bundled.previous then return false end
+    for _, slice in ipairs(bundle.Slices) do
+        bundled.delivery.Ledger[slice.Attempt].Envelope = t.api.fingerprint({slice.Attempt})
+    end
+    if not bundled.held() then return false end
     local f = t.fixture("dispatch_fixtures")
     local first = f.persist()
     if #first.Ready ~= 2 then return false end

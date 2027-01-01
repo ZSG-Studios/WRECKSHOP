@@ -1,0 +1,6 @@
+{
+  "id": "frame-control-refuses-an-unfit-display",
+  "filter": "client::play::capture::tests::frame_control_refuses_an_unfit_display",
+  "source": "game/client/play/cases/capture/frame_control_refuses_an_unfit_display.rs",
+  "windows_only": false
+}

@@ -34,9 +34,9 @@ function run(ctx)
         return import(name, {rootdir = ctx.suite_dir, anonymous = true})
     end
     local common = fixture("fixtures")
-    return runner.run_cases(ctx, function(row, source)
+    return runner.run_cases(ctx, function(row, source, case_dir)
         local case = import("cases." .. row.id, {rootdir = ctx.suite_dir, anonymous = true})
         if type(case.run) ~= "function" then raise("Missing scheduling check in %s", source) end
-        return case.run(common.create(api, fixture))
+        return case.run(common.create(api, fixture), case_dir)
     end)
 end

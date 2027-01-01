@@ -18,6 +18,9 @@ end
 local function notices(ctx, f, bindings, spec, dir)
     local e = inheritance(ctx, f, bindings, spec, dir)
     local tools = import("tools.pipeline.domains.build.target_tools", {rootdir = ctx.root, anonymous = true})
+    local bridge = import("tools.pipeline.domains.build.lifecycle_bridge", {rootdir = ctx.root, anonymous = true})
+    local rust = bridge.reference_pin(ctx, "rust")
+    assert(type(rust) == "table" and type(rust.Target) == "string" and rust.Target ~= "", "missing notices Rust target pin")
     local control, caller = tools.toolchain(f, e.files, dir), bindings.boundary(ctx, f, dir)
     local rustdoc = control.envs.RUSTDOC
     control.envs, control.cargo_home = e.envs, e.cargo_home
@@ -26,17 +29,23 @@ local function notices(ctx, f, bindings, spec, dir)
     control.invoke = function(current, program, args)
         assert(program == current.cargo and current.envs.CARGO_HOME == e.cargo_home, "wrong notices tool or home")
         for _, name in ipairs(spec.removed) do assert(not current.envs[name], "notices inherited " .. name) end
-        table.insert(seen, table.concat(args, " "))
+        table.insert(seen, table.copy(args))
         return "", ""
     end
     local source = io.readfile(path.join(ctx.root, "tools/pipeline/domains/build/notices.lua"))
     f.put(dir, "notice_fixture.lua", source .. "\nfunction fixture(...) return compare(...) end\n")
     local module = import("notice_fixture", {rootdir = dir, anonymous = true, nocache = true})
-    local native = {invoke = function(current, tool, command, request)
-        assert(current == ctx and command == "notices")
-        if request.id == "cache" then assert(request.home == e.cargo_home)
-        else assert(request.id == "rust-list" and os.isfile(request.metadata) and os.isfile(request.tree)) end
-    end}
+    local native = {
+        reference_pin = function(current, name)
+            assert(current == ctx and name == "rust", "wrong notices reference pin")
+            return rust
+        end,
+        invoke = function(current, tool, command, request)
+            assert(current == ctx and command == "notices")
+            if request.id == "cache" then assert(request.home == e.cargo_home)
+            else assert(request.id == "rust-list" and os.isfile(request.metadata) and os.isfile(request.tree)) end
+        end
+    }
     local proxy = {env = e, core = {cargo = function(current, args, options)
         assert(current == ctx and options.curdir == ctx.root, "wrong notices workspace")
         return caller.invoke(current, control, args)
@@ -44,8 +53,20 @@ local function notices(ctx, f, bindings, spec, dir)
     module.fixture(ctx, native, proxy, {}, "rust-list", dir)
     assert(#seen == 2, "expected metadata and tree")
     for index, args in ipairs(spec.commands) do
-        for _, argument in ipairs({args[1], args[2], "--locked", "--offline"}) do
-            assert((" " .. seen[index] .. " "):find(" " .. argument .. " ", 1, true), "missing notices argument " .. argument)
+        local actual = seen[index]
+        assert(actual[1] == args[1], "unexpected notices Cargo operation")
+        local flags, targets = {}, 0
+        for i, argument in ipairs(actual) do
+            assert(argument:sub(1, 9) ~= "--target=", "unexpected notices Cargo target syntax")
+            flags[argument] = true
+            if argument == "--target" then
+                assert(actual[1] == "tree" and actual[i+1] == rust.Target, "wrong notices Cargo target")
+                targets = targets + 1
+            end
+        end
+        assert(targets == (actual[1] == "tree" and 1 or 0), "unexpected notices target count")
+        for _, argument in ipairs({args[2], "--locked", "--offline"}) do
+            assert(flags[argument], "missing notices argument " .. argument)
         end
     end
 end
@@ -60,7 +81,8 @@ local function metadata_arguments(ctx, f, spec, dir, caller)
     local id,run = spec.metadataCase,"fixture"
     local base = path.join(dir,"selected")
     local work = path.join(base,"testing/workspace/discovery",run,"discovery")
-    local src = path.join(work,id,"src")
+    files.directory(path.join(work,id))
+    local src = policy.case_source(path.join(work,id),id)
     local manifest = f.put(src,"Cargo.toml","[workspace]")
     f.put(src,"Cargo.lock")
     local home,target = path.join(src,".data/cargo"),path.join(src,".data/target")
@@ -81,7 +103,7 @@ local function metadata_arguments(ctx, f, spec, dir, caller)
     local function refused(reason) f.refuse(function() caller.arguments(e,args,options) end,reason) end
     args[1] = "build"
     refused("unexpected validation manifest")
-    args[1],args[7] = "metadata",path.join(work,"positive-control/src/Cargo.toml")
+    args[1],args[7] = "metadata",path.join(policy.case_source(path.join(work,"positive-control"),"positive-control"),"Cargo.toml")
     refused("selected metadata arguments")
     args[7],options.envs.CARGO_TARGET_DIR = manifest,path.join(base,"build")
     refused("private Cargo paths")

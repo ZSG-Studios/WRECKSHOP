@@ -1,25 +1,41 @@
 -- Keep command-line authority separate from domain inputs. Never interpret shell text.
+local compact_option = "compact-role-publication-sha256"
 local live = {
     ["live-session"] = {"connection-hooks pins-file",
         "mode bind label timeout-seconds variant variant-registry-file variant-registry-sha256 " ..
-        "incompatible-sha256 contact-denial-fixture-sha256 ordinary-full-fixture-sha256"},
-    ["live-stage"] = {"guest-sha256", "trial-mode"},
+        "incompatible-sha256 contact-denial-fixture-sha256 ordinary-full-fixture-sha256 " .. compact_option},
+    ["live-stage"] = {"guest-sha256", "trial-mode " .. compact_option},
     ["live-pin-snapshot"] = {"", "", false},
     ["live-pin-verify"] = {"commit source-sha256", "", false},
-    ["live-project-identity"] = {"", "protocol-sha256 trial-mode trial-mismatch-sha256"},
+    ["live-project-identity"] = {"", "protocol-sha256 trial-mode trial-mismatch-sha256 " .. compact_option},
     ["live-pin-capture"] = {"commit source-sha256 scenario-file connection-hooks hook-sha256 protocol-sha256",
         "trial-mode trial-profile-sha256 trial-mismatch-release trial-mismatch-release-sha256 " ..
-        "contact-denial-fixture-sha256 review-input review-input-sha256"},
+        "contact-denial-fixture-sha256 review-input review-input-sha256 " .. compact_option},
     ["live-normalize"] = {"log-directory", "interruption-receipt peer-expiry-receipt " ..
         "full-display-review-input full-display-review-input-sha256 review-input review-input-sha256"},
     ["live-rejoin-review"] = {"offline review-input review-input-sha256"},
     ["live-gameplay-review"] = {"offline review-input review-input-sha256"},
+    ["live-rendering-review"] = {"offline review-input review-input-sha256"},
     ["live-compare"] = {}, ["live-performance"] = {}, ["live-frames"] = {"", "role"}
 }
 
+function compact_windows(ctx)
+    assert(ctx.host == "windows" and ctx.target == "windows" and ctx.host_arch == "x86_64"
+           and ctx.target_arch == "x86_64" and ctx.can_execute == true
+           and not ctx.slot and not ctx.data_root and not ctx.slot_fixture,
+           "Compact role publication requires primary Windows x64")
+end
+
+function compact_digest(value)
+    assert(type(value) == "string" and #value == 64 and value:match("^%x+$"),
+           "Expected 64 hexadecimal digits for --compact-role-publication-sha256")
+    return value:upper()
+end
+
 local variants = {["crash-rejoin-inside-timeout"]=true, ["concurrent-same-player"]=true, ["crash-rejoin-moving-owner"]=true}
 local modes = {Full=true, EarlyMovement=true, RejoinVariant=true, Protocol=true, OfflineLocal=true,
-    LaneLimit=true, GameplayZero=true, GameplayImpaired=true, ContactDenial=true, H11=true}
+    LaneLimit=true, GameplayZero=true, GameplayImpaired=true, ContactDenial=true, H11=true,
+    PendingConnection=true, Steady=true}
 
 function restrict(command, flags, subject, required, optional, positional)
     local accepted = {["target-os"]=true, ["target-arch"]=true}
@@ -51,7 +67,7 @@ end
 local tools = {
     ["live-stage"]=true, ["live-pin-snapshot"]=true, ["live-pin-verify"]=true,
     ["live-project-identity"]=true, ["live-pin-capture"]=true,
-    ["live-performance"]=true, ["live-frames"]=true,
+    ["live-performance"]=true, ["live-frames"]=true, ["live-rendering-review"]=true,
     ["role-graph"]=true, ["play-client"]=true, ["play-server"]=true, run=true, catalog=true
 }
 
@@ -101,7 +117,8 @@ end
 function launch_inputs(ctx, flags)
     local command = ctx.command
     if not tools[command] then return flags end
-    return host_inputs(ctx, flags, command ~= "live-frames" and command ~= "live-performance")
+    return host_inputs(ctx, flags, command ~= "live-frames" and command ~= "live-performance" and
+                       command ~= "live-rendering-review")
 end
 
 -- Only selected host-native fixture producers receive toolchain inputs.
@@ -132,14 +149,19 @@ function check_suite_tools(ctx, plan, inputs, plans)
     local required = plan.scope == "suite" or (name ~= "gameplay-simulator" and name ~= "gameplay-rejoin")
     if name == "launch-fixtures" and plan.scope == "case" then
         local data = import("tools.pipeline.core.data", {rootdir=ctx.root, anonymous=true})
+        local producers = import("tools.pipeline.core.slot_producers", {rootdir=ctx.root, anonymous=true})
         required = false
         -- All selections of one suite share an input object. A sibling
         -- selection may require the pair even when this case is data only.
         for _, selected in ipairs(plans) do
             if selected.name == name then
-                local spec = data.read(path.join(selected.suite_dir, selected.cases[1].file))
-                for _, sibling in ipairs(spec.siblings) do
-                    if native[sibling.name] then required = true end
+                local row = selected.cases[1]
+                local spec = data.read(path.join(selected.suite_dir, row.file))
+                local siblings = producers.producer_inventory(spec, row.id)
+                if siblings then
+                    for _, sibling in ipairs(siblings) do
+                        if native[sibling.name] then required = true end
+                    end
                 end
             end
         end
@@ -186,6 +208,13 @@ function check_live(command, flags, subject)
     if not rule then raise("Unknown live command") end
     restrict(command, flags, subject, rule[1], rule[2], rule[3] ~= false)
     local trial = flags["trial-mode"]
+    if flags[compact_option] then
+        assert(not trial and not flags["trial-mismatch-sha256"] and
+               not flags["contact-denial-fixture-sha256"] and not flags["review-input"] and
+               not flags["review-input-sha256"] and
+               (command ~= "live-session" or flags.mode == "EarlyMovement"),
+               "Compact publication requires ordinary EarlyMovement role inputs")
+    end
     if trial and trial ~= "GameplayZero" and trial ~= "GameplayImpaired" then raise("Invalid --trial-mode") end
     if command == "live-session" then
         local mode = flags.mode
@@ -215,6 +244,9 @@ function check_live(command, flags, subject)
         raise("Unsupported rejoin proof")
     elseif command == "live-gameplay-review" and subject ~= "draft" and subject ~= "extract" and subject ~= "compare" then
         raise("Unsupported gameplay review phase")
+    elseif command == "live-rendering-review" and subject ~= "full-display" and
+           subject ~= "viewer-display" and subject ~= "h11-public" then
+        raise("Unsupported rendering review")
     end
 end
 

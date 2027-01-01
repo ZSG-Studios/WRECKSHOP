@@ -15,7 +15,8 @@ enum State {
     Direct(ServerCredentials),
     Running {
         stop: Sender<()>,
-        join: JoinHandle<(ServerCredentials, bool, bool)>,
+        /// The middle value names why the thread stopped early, if it did.
+        join: JoinHandle<(ServerCredentials, Option<&'static str>, bool)>,
         file_stop: Option<super::control_files::Stop>,
     },
 }
@@ -23,19 +24,38 @@ pub(in crate::server) struct LocalIssuer {
     state: Option<State>,
 }
 impl LocalIssuer {
+    /// A startup failure removes the provisioned credential files. Control
+    /// files with unresolved ownership stay preserved.
     pub(in crate::server) fn start(
         directory: &Path,
-        credentials: ServerCredentials,
-        mut controls: Option<super::controls::Bridge>,
+        mut credentials: ServerCredentials,
+        controls: Option<super::controls::Bridge>,
         associations: super::protocol_diagnostics::IssuedAttempts,
     ) -> Result<Self, String> {
+        match Self::launch(directory, &credentials, controls) {
+            Ok(None) => Ok(Self {
+                state: Some(State::Direct(credentials)),
+            }),
+            Ok(Some((directory, controls))) => {
+                Self::run(directory, credentials, controls, associations)
+            }
+            Err(error) => Err(match credentials.cleanup() {
+                Ok(()) => error,
+                Err(_) => format!("{error}; live credential cleanup also failed"),
+            }),
+        }
+    }
+    /// `None` when this session has no local issuer.
+    fn launch(
+        directory: &Path,
+        credentials: &ServerCredentials,
+        mut controls: Option<super::controls::Bridge>,
+    ) -> Result<Option<(PathBuf, Option<super::controls::Bridge>)>, String> {
         let directory = std::path::absolute(directory).map_err(|_| "invalid issuer directory")?;
         let config = directory.join("issuer.toml");
         match std::fs::symlink_metadata(&config) {
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                return Ok(Self {
-                    state: Some(State::Direct(credentials)),
-                });
+                return Ok(None);
             }
             Err(_) => return Err("could not inspect local issuer configuration".into()),
             Ok(_) => (),
@@ -63,31 +83,41 @@ impl LocalIssuer {
                 .prepare_files(&directory)
                 .map_err(|_| "could not prepare local control files; private state preserved")?;
         }
+        Ok(Some((directory, controls)))
+    }
+    fn run(
+        directory: PathBuf,
+        mut credentials: ServerCredentials,
+        mut controls: Option<super::controls::Bridge>,
+        associations: super::protocol_diagnostics::IssuedAttempts,
+    ) -> Result<Self, String> {
         let file_stop = controls.as_ref().and_then(|control| control.file_stop());
         let (stop, receive) = mpsc::channel();
+        // Hand the credentials over only once the thread exists.
+        let (hand_over, handed) = mpsc::channel::<ServerCredentials>();
         let join = thread::Builder::new()
             .name("development-issuer".into())
             .spawn(move || {
-                let mut credentials = credentials;
+                let mut credentials = handed.recv().expect("issuer credentials");
                 let mut ordinal = [0u32; 2];
                 let mut next = 1;
-                let valid = loop {
+                let failure = loop {
                     match receive.try_recv() {
                         Ok(()) | Err(mpsc::TryRecvError::Disconnected) => {
-                            break true;
+                            break None;
                         }
                         Err(mpsc::TryRecvError::Empty) => (),
                     }
                     if let Some(control) = controls.as_mut() {
                         if control.poll(&directory).is_err() {
-                            break false;
+                            break Some("local control poll failed");
                         }
                     }
                     if next <= ISSUES {
                         let request = directory.join(format!("issue-{next}.request"));
                         match std::fs::symlink_metadata(&request) {
                             Err(error) if error.kind() == io::ErrorKind::NotFound => (),
-                            Err(_) => break false,
+                            Err(_) => break Some("ticket request could not be inspected"),
                             Ok(_) => {
                                 if issue(
                                     &directory,
@@ -98,8 +128,7 @@ impl LocalIssuer {
                                 )
                                 .is_err()
                                 {
-                                    eprintln!("development ticket issuer refused a request");
-                                    break false;
+                                    break Some("ticket request refused");
                                 }
                                 next += 1;
                             }
@@ -107,12 +136,23 @@ impl LocalIssuer {
                     }
                     thread::sleep(Duration::from_millis(20));
                 };
+                // Report now; `finish` only runs when the Host ends.
+                if let Some(reason) = failure {
+                    eprintln!("development ticket issuer stopped: {reason}");
+                }
                 let files_closed = controls
                     .as_mut()
                     .is_none_or(|control| control.close_files().is_ok());
-                (credentials, valid, files_closed)
+                (credentials, failure, files_closed)
             })
-            .map_err(|_| "could not start local issuer; private state preserved")?;
+            .map_err(|_| match credentials.cleanup() {
+                Ok(()) => "could not start local issuer",
+                Err(_) => "could not start local issuer; live credential cleanup also failed",
+            })?;
+        // The receiver is alive: the thread blocks on it before anything else.
+        hand_over
+            .send(credentials)
+            .map_err(|_| "local issuer stopped unexpectedly; private state preserved")?;
         Ok(Self {
             state: Some(State::Running {
                 stop,
@@ -122,9 +162,9 @@ impl LocalIssuer {
         })
     }
     pub(in crate::server) fn finish(mut self) -> Result<(), String> {
-        let (mut credentials, valid, files_closed) =
+        let (mut credentials, failure, files_closed) =
             match self.state.take().expect("single issuer finish") {
-                State::Direct(credentials) => (credentials, true, true),
+                State::Direct(credentials) => (credentials, None, true),
                 State::Running { stop, join, .. } => {
                     let _ = stop.send(());
                     join.join()
@@ -136,12 +176,22 @@ impl LocalIssuer {
                 "control file helper completion unresolved; private state preserved".into(),
             );
         }
-        let clean = credentials.cleanup().is_ok();
-        if valid && clean {
-            Ok(())
-        } else {
-            Err("local issuer or private cleanup refused; diagnostics preserved".into())
-        }
+        finish_outcome(failure, credentials.cleanup().is_ok())
+    }
+}
+/// A refused cleanup is named even when the issuer had already stopped, because
+/// credential files can remain.
+fn finish_outcome(failure: Option<&str>, clean: bool) -> Result<(), String> {
+    let cleanup = "private credential cleanup refused";
+    match (failure, clean) {
+        (None, true) => Ok(()),
+        (None, false) => Err(format!("{cleanup}; diagnostics preserved")),
+        (Some(reason), true) => Err(format!(
+            "local issuer stopped: {reason}; diagnostics preserved"
+        )),
+        (Some(reason), false) => Err(format!(
+            "local issuer stopped: {reason}; {cleanup}; diagnostics preserved"
+        )),
     }
 }
 impl Drop for LocalIssuer {
@@ -252,3 +302,10 @@ pub(super) fn qualification_enabled(directory: &Path) -> Result<bool, String> {
     }
     Ok(config.qualification)
 }
+
+#[cfg(test)]
+include!("cases/issuer/refused_issuer_setup_removes_credential_files.rs");
+#[cfg(test)]
+include!("cases/issuer/stopped_issuer_names_its_cause.rs");
+#[cfg(test)]
+include!("cases/issuer/stopped_issuer_reports_refused_cleanup.rs");

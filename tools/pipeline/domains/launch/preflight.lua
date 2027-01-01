@@ -2,7 +2,8 @@
 local data = import("data", {rootdir=path.join(os.scriptdir(), "../../core"), anonymous=true})
 local json = import("core.base.json",{anonymous=true})
 local native = {["wreckshop-launch"]=true, cargo=true, rustc=true, xmake=true, wreckshop=true,
-                ["wreckshop-worker"]=true, ["wreckshop-client-incompatible"]=true}
+                ["wreckshop-worker"]=true, ["wreckshop-client-incompatible"]=true,
+                ["wreckshop-private-files"]=true}
 local shells = {pwsh=true, powershell=true}
 
 local function text(value)

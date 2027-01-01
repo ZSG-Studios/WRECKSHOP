@@ -1,0 +1,6 @@
+{
+  "id": "an-incomplete-presentation-formats-no-line",
+  "filter": "client::play::presenter_order::tests::an_incomplete_presentation_formats_no_line",
+  "source": "game/client/play/cases/presenter_order/an_incomplete_presentation_formats_no_line.rs",
+  "windows_only": true
+}

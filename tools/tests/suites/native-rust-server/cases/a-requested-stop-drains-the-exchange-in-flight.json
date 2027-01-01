@@ -1,0 +1,7 @@
+{
+  "id": "a-requested-stop-drains-the-exchange-in-flight",
+  "filter": "runtime::supervisor::tests::a_requested_stop_drains_the_exchange_in_flight",
+  "source": "game/runtime/cases/supervisor/a_requested_stop_drains_the_exchange_in_flight.rs",
+  "group": "adapter-timing",
+  "windows_only": false
+}

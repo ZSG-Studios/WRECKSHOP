@@ -1,0 +1,13 @@
+{
+  "id": "scenario-original-a-stream-reference-array",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-original-a-stream-reference-array.json",
+  "native_source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-original-a-stream-reference-array.json",
+  "mode": "scenario",
+  "refuse": "original A:1 capture association",
+  "changes": [
+    {
+      "path": "Closure.Inputs.Evidence.OriginalLines.A.SourceRef",
+      "op": "wrap"
+    }
+  ]
+}

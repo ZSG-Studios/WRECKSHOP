@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "id": "workspace-helper-publication",
+  "source": "tools/pipeline/domains/build/workspace.lua",
+  "prior": "prior workspace helper bytes",
+  "candidate": "candidate workspace helper bytes",
+  "refusal": "workspace helper verifier refused the installed candidate"
+}

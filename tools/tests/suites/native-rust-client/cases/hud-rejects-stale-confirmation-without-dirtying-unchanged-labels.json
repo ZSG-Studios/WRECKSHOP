@@ -1,0 +1,5 @@
+{
+  "id": "hud-rejects-stale-confirmation-without-dirtying-unchanged-labels",
+  "filter": "client::rendering::hud::tests::hud_rejects_stale_confirmation_without_dirtying_unchanged_labels",
+  "source": "game/client/rendering/cases/hud/hud_rejects_stale_confirmation_without_dirtying_unchanged_labels.rs"
+}

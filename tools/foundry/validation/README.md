@@ -19,6 +19,14 @@ GLB checks, keep the bundled Python in the original Blender installation.
 The host backend resolves its path. Windows x64 is the first qualification
 target. Linux x64 and Apple silicon macOS still need independent verification.
 
+The [Foundry runner](../../pipeline/domains/rendering/foundry.lua) holds the
+reviewed SHA-256 of Blender and its bundled Python. It refuses any other
+executable before starting it, so a Blender update needs a reviewed pin
+change. It also blanks inherited `BLENDER_*` and `PYTHON*` variables. Only
+those two executables are pinned. Their DLLs, including `python313.dll` behind
+the `python.exe` stub, and Blender's startup scripts are not, so the supplied
+Blender folder itself is trusted. Supply a reviewed install.
+
 ```json
 {"rendering-foundry":{"Blender":"path/to/blender.exe"}}
 ```
@@ -29,9 +37,9 @@ xmake ws --offline --test-inputs=.data/foundry.json test-case rendering-foundry/
 ```
 
 Choose either the full suite or an affected case. The
-[manifest](../../tests/suites/rendering-foundry/suite.json) lists all 12 IDs.
+[manifest](../../tests/suites/rendering-foundry/suite.json) lists all 13 IDs.
 Nine cases use one installed ZIP and share each generated export.
-Three use the checkout's operator. Invalid scale uses the same chock as
+Three use the checkout's operator. One refuses an unreviewed executable. Invalid scale uses the same chock as
 the geometry check. Selecting it alone generates the chock and checks
 rejection without claiming a geometry pass. The selection's fresh work
 directory contains `foundry/installed` and `foundry/source` when those groups
@@ -39,7 +47,9 @@ run. Each has a separate Blender profile. Keep the stage logs and
 `foundry/result.json` with the generated files. The runner checks cancellation
 between native operations. The generator records completed chock exports
 before starting the invalid-scale check. A generation receipt confirms the
-files were written. A separate conformance receipt is required for a GLB pass.
+files were written and records their SHA-256 digests in a `.sha256.json`
+file beside each pair. The checker requires the matching `.blend` and GLB
+bytes and emits a separate conformance receipt.
 Failed native operations emit a failure marker and leave their logs and any
 files already written available for diagnosis.
 The [suite coordinator](../../tests/suites/rendering-foundry/run.lua)
@@ -50,7 +60,8 @@ routes the selected case to its registered implementation.
 The original commands run all source cases. For one asset append
 `--case source-wheel-chock` or `--case source-lever-rig` after `$run` on both
 Python invocations. The `source-invalid-unit-scale` case belongs to
-`make_fixtures.py` alone. The checker reads existing GLBs without Blender.
+`make_fixtures.py` alone. The checker reads the generated fixture files and
+digest records without Blender.
 
 ```powershell
 $run = Join-Path $PWD ('.data/testing/foundry/2/' + [guid]::NewGuid().ToString('N'))
@@ -85,4 +96,5 @@ try {
 The lever uses a generated two-bone skeleton and an animated control to
 exercise Foundry's Rigify export option. Full Rigify assets, installed extension
 execution and Bevy import and playback require separate checks. The GLB reader
-checks the two fixture formats and expected values.
+checks the two fixture formats and expected values, including whether position
+and animation time bounds agree with the samples stored in the binary chunk.

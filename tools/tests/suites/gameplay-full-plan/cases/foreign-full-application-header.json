@@ -1,0 +1,6 @@
+{
+  "id": "foreign-full-application-header",
+  "source": "tools/tests/suites/gameplay-full-plan/viewer_settings.lua",
+  "native_source": "tools/tests/suites/gameplay-full-plan/viewer_settings.lua",
+  "expect": "pass"
+}

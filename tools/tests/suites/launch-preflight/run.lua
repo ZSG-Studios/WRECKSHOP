@@ -56,6 +56,24 @@ function run(ctx)
             if row.id ~= "missing-command-line" then input.Rows[1].ExecutablePath = json.purenull end
             if row.id ~= "missing-executable-path" then input.Rows[1].CommandLine = json.purenull end
             decide(input,spec.expected)
+        elseif row.id == "project-worker-image" then
+            local input = registry.copy(spec.input)
+            local helper = input.Rows[1]
+            helper.Name = "Wreckshop-Private-Files.EXE"
+            decide(input,"conflict") -- project-owned executable
+            helper.ExecutablePath = "OUTSIDE-PRIVATE"
+            helper.CommandLine = "COMMAND-PRIVATE " .. input.ProjectRoot
+            decide(input,"conflict") -- project-owned command
+            helper.CommandLine = "COMMAND-PRIVATE"
+            decide(input,"none")
+            helper.ExecutablePath = nil
+            decide(input,"missing-ExecutablePath")
+            helper.CommandLine = json.purenull
+            decide(input,"missing-both")
+            helper.ExecutablePath = "OUTSIDE-PRIVATE"
+            decide(input,"missing-CommandLine")
+            helper.ProcessId = input.CurrentProcessId
+            decide(input,"none")
         elseif row.id == "complete-empty" then
             assert(data.is_array(spec.input.Rows) and #spec.input.Rows == 0 and spec.expected == "none")
             local invalid = spec.invalidRows

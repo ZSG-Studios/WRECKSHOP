@@ -1,0 +1,17 @@
+{
+  "id": "full-display-input-from-closed-run",
+  "source": "tools/tests/suites/gameplay-d29/cases/full-display-input-from-closed-run.lua",
+  "native_source": "tools/tests/suites/gameplay-d29/cases/full-display-input-from-closed-run.lua",
+  "refusals": [
+    {"change": "plan-changed", "reason": "Full display input source changed: materialized-plan.json"},
+    {"change": "review-changed", "reason": "Full display input review differs from its pinned digest"},
+    {"change": "no-cues", "reason": "Full display input is missing A cues"},
+    {"change": "other-plan", "reason": "Full display input review names another plan"},
+    {"change": "no-original", "reason": "Full display input is missing the reviewed original plan"},
+    {"change": "no-host", "reason": "Full display input is missing Host process record"},
+    {"change": "no-owner", "reason": "Full display input is missing A snapshot owner"},
+    {"change": "no-snapshots", "reason": "Full display input is missing B snapshots"},
+    {"change": "lossy-capture", "reason": "Full display input has an open or lossy A capture"},
+    {"change": "no-completions", "reason": "Full display input is missing validated worker completions"}
+  ]
+}

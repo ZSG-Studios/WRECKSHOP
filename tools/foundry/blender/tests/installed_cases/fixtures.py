@@ -5,7 +5,7 @@ import math
 
 import bpy
 
-from foundry_glb import Glb
+from foundry_glb import file_sha256, Glb
 
 
 def mesh_object(name):
@@ -29,20 +29,26 @@ def keyed_clip(target, path, name, start, end, index=-1):
     owner = target.id_data
     action = bpy.data.actions.new(name)
     owner.animation_data_create().action = action
+
+    def assign(value):
+        if index == -1:
+            setattr(target, path, value)
+        else:
+            getattr(target, path)[index] = value
+
+    # Set both values explicitly: a new shape key already holds 1.0.
+    assign(start)
     target.keyframe_insert(data_path=path, index=index, frame=1)
-    if index == -1:
-        setattr(target, path, end)
-    else:
-        getattr(target, path)[index] = end
+    assign(end)
     target.keyframe_insert(data_path=path, index=index, frame=9)
-    if index == -1:
-        setattr(target, path, start)
-    else:
-        getattr(target, path)[index] = start
+    assign(start)
     return action
 
 
 def make_fixture():
+    scene = bpy.context.scene
+    scene.render.fps = 24
+    scene.render.fps_base = 1.0
     pivot = object_node("GatePivot")
     pivot.location.z = 2
     panel = mesh_object("GatePanel")
@@ -59,7 +65,8 @@ def make_fixture():
     pbr = nodes.get("Principled BSDF")
     image_texture = nodes.new("ShaderNodeTexImage")
     image_texture.image = bpy.data.images.new("Albedo", 2, 2)
-    image_texture.image.generated_color = (0.7, 0.3, 0.1, 1.0)
+    # Zero blue distinguishes the albedo from the blue metallic signal even after sRGB encoding.
+    image_texture.image.generated_color = (0.7, 0.3, 0.0, 1.0)
     material.node_tree.links.new(image_texture.outputs["Color"], pbr.inputs["Base Color"])
     finish = nodes.new("ShaderNodeTexImage")
     finish.image = bpy.data.images.new("MetalRough", 2, 2)
@@ -145,6 +152,7 @@ class Fixtures:
         self.extension = extension
         self.prop_path = directory / "foundry-props.glb"
         self.rig_path = directory / "foundry-rig.glb"
+        self.glb_digests = {}
         for path in (self.prop_path, self.rig_path):
             if path.exists():
                 raise FileExistsError(f"Use a fresh run directory. Fixture already exists: {path}")
@@ -168,12 +176,13 @@ class Fixtures:
         before = scene_state(panel)
         result = bpy.ops.export_scene.wreckshop_foundry(filepath=str(self.prop_path))
         assert result == {"FINISHED"}, result
+        self.glb_digests[self.prop_path] = file_sha256(self.prop_path)
         return before, scene_state(panel)
 
     @cached_property
     def prop_glb(self):
         _ = self.exported_prop
-        return Glb(self.prop_path)
+        return Glb(self.prop_path, expected_sha256=self.glb_digests[self.prop_path])
 
     @cached_property
     def panel_index(self):
@@ -186,7 +195,10 @@ class Fixtures:
         skin.select_set(True)
         result = bpy.ops.export_scene.wreckshop_foundry(filepath=str(self.rig_path), rigify=True)
         assert result == {"FINISHED"}, result
-        return Glb(self.rig_path)
+        digest = file_sha256(self.rig_path)
+        glb = Glb(self.rig_path, expected_sha256=digest)
+        self.glb_digests[self.rig_path] = digest
+        return glb
 
     @cached_property
     def rig_skin(self):

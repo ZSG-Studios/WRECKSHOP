@@ -19,7 +19,13 @@ local function expected(inventory)
         wrongProcess="wrong-process", duplicateFrame="duplicate-frame", withheldPresentation="missing-presentation",
         insufficientInput="insufficient-input", latencyMiss="latency-miss", wrongExtent="wrong-extent", debt="boundary-debt",
         slowAuthority="slow-authority", headroomMiss="headroom-miss", oneSecond="one-second-stall",
-        exactly99="exactly-99-percent", below99="below-99-percent", unreviewed="unreviewed-gates", shortWindow="short-window"
+        exactly99="exactly-99-percent", below99="below-99-percent", unreviewed="unreviewed-gates", shortWindow="short-window",
+        lateTickInside="late-tick-inside-window", slowFirstTick="shifted-start-slow-first-tick", absentClient="absent-client-capture",
+        ["failed-run-steady"]="failed-run-steady", ["failed-run-h11"]="failed-run-h11",
+        ["failed-run-viewer"]="failed-run-viewer", ["failed-run-frames"]="failed-run-frames",
+        ["failed-run-timing"]="failed-run-timing",
+        ["steady-host-trace-closure"]="steady-host-trace-closure",
+        ["presentmon-intervals"]="presentmon-intervals", ["presentmon-refusals"]="presentmon-refusals"
     }
     local performance = {}
     for _, id in ipairs(suite("performance-fixture").Cases) do
@@ -33,6 +39,7 @@ local function expected(inventory)
         table.insert(compare, rename[id] or id)
         if id == "partial-effect" then f.append(compare, {"wrong-recovery-step", "stale-movement-revision"}) end
     end
+    table.insert(compare, "unrecorded-subject")
     local rejoin = suite("rejoin-fixture")
     local receipts = {}
     for _, id in ipairs(rejoin.ReceiptCases) do table.insert(receipts, "receipt-" .. id) end
@@ -44,11 +51,13 @@ local function expected(inventory)
     return {
         ["launch-graph"] = suite("role-graph-fixture").Cases,
         ["launch-trial-routing"] = suite("trial-routing-fixture").Cases,
-        ["launch-fixtures"] = producers,
+        ["launch-fixtures"] = join(producers, {"barrier-evidence", "contact-review",
+            "selected-row-envelope", "contact-host-revalidation", "selected-original-acceptance",
+            "contact-join", "selected-row-source-change", "selected-row-producer-boundary"}),
         ["launch-pins"] = {"source-rows","incomplete-status","deleted-source","missing-source","reviewed-source","changed-source",
             "complete-stage","stock-identity","changed-tick-rate","diagnostic-identity","diagnostic-requires-stage",
             "unsupported-schema","public-schema-refused","changed-staged-byte","raw-definition-bytes","pin-data-roundtrip",
-            "changed-client","changed-module","unexpected-stage-entry"},
+            "changed-client","changed-module","unexpected-stage-entry","stage-final-recheck-refusal"},
         ["gameplay-compare"] = compare,
         ["gameplay-observations"] = join(suite("normalizer-positive").Cases, suite("normalizer-negative").Cases),
         ["gameplay-impairment"] = suite("impairment-fixture").Cases,
@@ -57,7 +66,10 @@ local function expected(inventory)
             "native-proof-after-footer", "missing-retirement-point", "missing-admission-point", "legacy-expiry-substitution",
             "wrong-retirement-reference", "foreign-clock-epoch", "disabled-timer", "retirement-at-deadline", "timing-accepted",
             "timing-missing-frame", "timing-malformed-sequence", "timing-missing-header", "timing-header-only"}),
-        ["gameplay-variants"] = join(variants.Pass, variants.Refused, {
+        ["gameplay-variants"] = join({
+            "crash-exit-at-cutoff", "crash-exit-after-cutoff", "clean-exit-nonzero",
+            "retirement-wrong-peer", "retirement-wrong-player"
+        }, variants.Pass, variants.Refused, {
             "live-original-after-frame", "crash-exit-before-replacement", "observer-missing-overlap",
             "observer-reversed-events", "observer-equal-observation-times", "observer-foreign-process",
             "observer-foreign-frame", "observer-already-exited", "observer-unknown-lifetime",
@@ -71,7 +83,8 @@ local function expected(inventory)
             "substituted-deadline-bits", "foreign-clock-epoch", "changed-native-admission-tick", "both-events-at-deadline"
         }, rejoin.Cases, {"latest-confirmation-at-dispatch", "physical-begin-before-cue", "first-eligible-confirmation",
             "last-confirmation-before-target", "before-first-eligible-confirmation", "confirmed-at-target",
-            "confirmed-after-target", "missing-replacement-motion"}, receipts),
+            "confirmed-after-target", "missing-replacement-motion"}, receipts,
+            {"portable-registry-command", "original-baseline-publication", "final-retirement-order", "killed-b-capture-partial-tail"}),
         ["rendering-performance"] = performance
     }
 end
@@ -111,7 +124,8 @@ function registrations(ctx, work)
             end
         end
     end
-    f.expect(f.compare(pin.RefusalFragments, fragments), {})
+    local expected_refusals = join(pin.RefusalFragments, {"Unexpected public identity option: Schema"})
+    f.expect(f.compare(expected_refusals, fragments), {})
     f.expect(f.compare(pin.MovementVectors, vectors), {})
     local rejoin = f.find(inventory.Suites, "live-rejoin-fixture")
     for i, id in ipairs(all["gameplay-rejoin"]) do

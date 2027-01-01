@@ -1,0 +1,7 @@
+{
+  "id": "a-handshake-must-finish-before-its-ticket-expires",
+  "filter": "shared::networking::connection::tests::a_handshake_must_finish_before_its_ticket_expires",
+  "source": "game/shared/networking/cases/connection/a_handshake_must_finish_before_its_ticket_expires.rs",
+  "group": "control-files",
+  "windows_only": false
+}

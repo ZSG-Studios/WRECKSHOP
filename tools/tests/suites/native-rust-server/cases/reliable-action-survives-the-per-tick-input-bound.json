@@ -1,0 +1,7 @@
+{
+  "id": "reliable-action-survives-the-per-tick-input-bound",
+  "filter": "server::authority::edges::peer_bounds::reliable_action_survives_the_per_tick_input_bound",
+  "source": "game/server/authority/cases/edges/reliable_action_survives_the_per_tick_input_bound.rs",
+  "group": "applied-input",
+  "windows_only": false
+}

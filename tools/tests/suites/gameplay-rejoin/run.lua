@@ -1,4 +1,4 @@
 function run(ctx)
     local runner = import("coordinator", {rootdir = path.join(ctx.root, "tools/pipeline/domains/gameplay"), anonymous = true})
-    return runner.run(ctx, "gameplay-rejoin", "session", 40)
+    return runner.run(ctx, "gameplay-rejoin", "session", 44)
 end

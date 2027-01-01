@@ -69,7 +69,8 @@ pub(super) fn observed_mismatch(
 ) -> bool {
     authenticated
         && pre_join
-        && expected_schema == 1
+        // Any installed schema: `install` pins an ordinary Host to 1 and a trial Host to its own.
+        && expected_schema != 0
         && schema != 0
         && expected != [0; 32]
         && observed != [0; 32]
@@ -84,4 +85,5 @@ mod tests {
     include!("cases/protocol_diagnostics/protocol_diagnostic_keeps_eight_attempt_bound.rs");
     include!("cases/protocol_diagnostics/protocol_diagnostic_requires_authenticated_pre_join_mismatch.rs");
     include!("cases/protocol_diagnostics/protocol_diagnostic_does_not_wait_for_issuer_lock.rs");
+    include!("cases/protocol_diagnostics/protocol_diagnostic_covers_each_hosts_installed_schema.rs");
 }

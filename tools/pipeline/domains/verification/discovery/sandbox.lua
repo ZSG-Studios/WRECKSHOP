@@ -19,9 +19,10 @@ local function prepare_timeout(ctx, e)
     assert(ctx.cancelled() == false, "Timeout setup cancelled")
     local dir = e.root
     while #dir > 0 do
-        assert(os.isdir(dir) and not os.islink(dir), "Missing or linked timeout setup directory")
+        local checked = dir:match("^%a:$") and dir .. "/" or dir
+        assert(os.isdir(checked) and not os.islink(checked), "Missing or linked timeout setup directory")
         local parent = path.directory(dir)
-        if #parent >= #dir then break end
+        if checked ~= dir or not parent or #parent == 0 or #parent >= #dir then break end
         dir = parent
     end
     local private = path.join(e.root, ".data")
@@ -46,7 +47,7 @@ function environment(ctx, dir)
     return e
 end
 
-function checkout(ctx, work, suite)
+function checkout(ctx, work, suite, guest)
     local inputs = {"xmake.lua", "tools/pipeline/core", "tools/pipeline/backends", "tools/pipeline/domains/build",
         "tools/tests/expected.json", "tools/tests/register.json", "tools/tests/server-groups.json"}
     if suite then
@@ -57,37 +58,70 @@ function checkout(ctx, work, suite)
         end
     end
     if suite == "launch-startup" then
-        f.append(inputs, {"Cargo.toml", "Cargo.lock", "tools/pipeline/domains/launch", "experiences/blank",
-                          "game/runtime/startup.rs"})
+        -- The ordinary nested selection captures the helper's Cargo config
+        -- before it reaches the deliberately refusing toolchain.
+        local cargo_dir = path.join(ctx.root, ".cargo")
+        local config = path.join(cargo_dir, "config.toml")
+        assert(os.isdir(cargo_dir) and not os.islink(cargo_dir) and
+               os.isfile(config) and not os.islink(config), "missing or linked input " .. config)
+        f.append(inputs, {"Cargo.toml", "Cargo.lock", ".cargo/config.toml",
+                          "tools/pipeline/domains/launch", "experiences/blank", "game/runtime/startup.rs"})
     elseif suite then
         table.insert(inputs, "tools/pipeline/domains/backlog")
         if suite == "native-world" then
+            -- World snapshots the workspace manifests before it resolves the refused toolchain.
+            local pack_manifest = "tools/addons/dotnet/pack/Cargo.toml"
+            local manifest = path.join(ctx.root, pack_manifest)
+            assert(os.isfile(manifest) and not os.islink(manifest), "missing or linked input " .. manifest)
             f.append(inputs, {"Cargo.toml", "Cargo.lock", ".cargo", "game/Cargo.toml",
-                              "game/runtime/addon-worker/Cargo.toml", "game/shared/world"})
+                              "game/runtime/addon-worker/Cargo.toml", pack_manifest, "game/shared/world"})
         end
     else
         f.append(inputs, {"addons", "experiences", "tools/pipeline/domains/backlog", "tools/tests/suites/native-guests",
                           "tools/pipeline/domains/verification/discovery",
                           "Cargo.toml", "Cargo.lock", ".cargo"})
     end
-    return f.checkout(ctx, work, inputs)
+    if not ctx.slot and (guest or suite == "native-abi") then
+        local sources = import("core.verification_sources",{rootdir=here,anonymous=true})
+        local suite_root = suite and "tools/tests/suites/" .. suite
+        for _, name in ipairs(sources.guest_inputs()) do
+            local covered = name == suite_root
+            for _, parent in ipairs(inputs) do
+                covered = covered or parent == name or name:sub(1, #parent + 1) == parent .. "/"
+            end
+            if not covered then table.insert(inputs, name) end
+        end
+    end
+    local dir = f.checkout(ctx, work, inputs)
+    if suite == "launch-startup" then
+        local config = ".cargo/config.toml"
+        local copied = path.join(dir, config)
+        assert(os.isfile(copied) and not os.islink(copied) and
+               hash.sha256(copied) == hash.sha256(path.join(ctx.root, config)),
+               "isolated startup Cargo config differs")
+    end
+    return dir
 end
 
-function selectors(dir)
+function selectors(dir, package_fixture)
     -- Keep the real ws parser and Build guest selector. This fixture cannot build,
     -- take a run claim, or satisfy rejection with a missing SDK or Unix linker.
     local build_dir = path.join(dir, "tools/pipeline/domains/build")
     assert(os.isfile(path.join(build_dir, "guests.lua")), "missing portable Build guest selector")
-    f.write(path.join(build_dir, "environment.lua"), [[function resolve(ctx)
+    local stub = [[function resolve(ctx)
     assert(ctx.offline and (ctx.command == "addons" or ctx.command == "check-addon"), "unexpected fixture command")
     return {root=ctx.root}
 end
-]])
+]]
+    if package_fixture then
+        stub = stub:gsub('ctx.command == "check%-addon"', 'ctx.command == "check-addon" or ctx.command == "package"')
+    end
+    f.write(path.join(build_dir, "environment.lua"), stub)
     f.write(path.join(build_dir, "proof.lua"), 'function claim() raise("unexpected run claim") end\n')
 end
 
-function unknown(ctx, dir, id, extra)
-    local status, log = command(ctx, dir, {"check-addon", id})
+function unknown(ctx, dir, id, extra, verb)
+    local status, log = command(ctx, dir, {verb or "check-addon", id})
     local expected = extra and "inventory: unexpected package " .. id .. " at " or "unknown addon " .. id
     assert(status ~= 0 and log:find(expected, 1, true), "wrong addon refusal: " .. log)
     assert(#os.files(path.join(dir, ".data/**/result.json")) == 0, "a refused addon created a run")

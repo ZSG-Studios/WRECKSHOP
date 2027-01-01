@@ -7,7 +7,8 @@ local bindings = "tools/addons/dotnet/bindings.proj"
 local inputs = {
     addon, "sdk/languages/csharp", "sdk/runtimes/dotnet", catalog, bindings,
     "tools/addons/dotnet/pack/src", "tools/addons/dotnet/pack/Cargo.toml",
-    "Cargo.toml", "Cargo.lock", ".cargo", domain .. "/common.lua",
+    "Cargo.toml", "Cargo.lock", ".cargo", "game/Cargo.toml", "game/runtime/addon-worker/Cargo.toml",
+    "game/shared/world/Cargo.toml", domain .. "/common.lua",
     domain .. "/managed.lua", domain .. "/managed.cs", domain .. "/managed.csproj"
 }
 

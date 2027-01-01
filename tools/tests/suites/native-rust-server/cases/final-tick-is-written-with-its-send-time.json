@@ -1,0 +1,7 @@
+{
+  "id": "final-tick-is-written-with-its-send-time",
+  "filter": "server::simulation::network_cost::tests::final_tick_is_written_with_its_send_time",
+  "source": "game/server/simulation/cases/network_cost/final_tick_is_written_with_its_send_time.rs",
+  "group": "timing",
+  "windows_only": false
+}

@@ -52,6 +52,7 @@
     "droppedRecords": 0,
     "rows": [
       {
+        "sessionId": "session-1",
         "sample": "joined",
         "tick": 5,
         "bodyId": "lane",

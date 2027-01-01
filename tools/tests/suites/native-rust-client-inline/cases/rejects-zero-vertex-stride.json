@@ -1,0 +1,6 @@
+{
+  "id": "rejects-zero-vertex-stride",
+  "filter": "client::foundry_import::tests::rejects_zero_vertex_stride",
+  "source": "game/client/foundry_import/cases/rejects_zero_vertex_stride.rs",
+  "windows_only": false
+}

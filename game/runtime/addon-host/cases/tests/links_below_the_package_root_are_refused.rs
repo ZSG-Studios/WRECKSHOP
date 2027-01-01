@@ -18,16 +18,16 @@ fn links_below_the_package_root_are_refused() {
         });
     }
 
-    // Windows may need extra rights to create a file link.
-    #[cfg(unix)]
+    // A linked file is its own case: the folder links above do not prove it.
     refuse(
         "linked-file",
         "blank",
         "experiences/blank/experience.toml is a link",
         |p| {
             let link = p.path("experiences/blank/experience.toml");
-            fs::rename(&link, p.path("outside.toml")).unwrap();
-            std::os::unix::fs::symlink(p.path("outside.toml"), link).unwrap();
+            let target = p.path("outside.toml");
+            fs::rename(&link, &target).unwrap();
+            link_file(&target, &link);
         },
     );
 

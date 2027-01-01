@@ -1,0 +1,7 @@
+{
+  "id": "worker-errors-reach-the-host-log-as-one-line",
+  "filter": "runtime::supervisor::tests::worker_errors_reach_the_host_log_as_one_line",
+  "source": "game/runtime/cases/supervisor/worker_errors_reach_the_host_log_as_one_line.rs",
+  "group": "adapter-timing",
+  "windows_only": false
+}

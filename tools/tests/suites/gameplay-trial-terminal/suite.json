@@ -62,6 +62,10 @@
     {
       "id": "impaired-terminal-missing-own-collect",
       "file": "cases/impaired-terminal-missing-own-collect.json"
+    },
+    {
+      "id": "zero-array-snapshot-at-finish",
+      "file": "cases/zero-array-snapshot-at-finish.json"
     }
   ]
 }

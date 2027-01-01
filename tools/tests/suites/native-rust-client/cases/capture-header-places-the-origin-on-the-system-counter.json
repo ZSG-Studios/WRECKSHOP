@@ -1,0 +1,5 @@
+{
+  "id": "capture-header-places-the-origin-on-the-system-counter",
+  "filter": "shared::diagnostics::tests::capture_header_places_the_origin_on_the_system_counter",
+  "source": "game/shared/diagnostics/cases/tests/capture_header_places_the_origin_on_the_system_counter.rs"
+}

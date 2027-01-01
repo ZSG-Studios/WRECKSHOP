@@ -1,0 +1,6 @@
+{
+  "id": "the-host-limits-bound-each-exchange",
+  "filter": "live::tests::the_host_limits_bound_each_exchange",
+  "source": "game/runtime/addon-worker/src/cases/live/the_host_limits_bound_each_exchange.rs",
+  "windows_only": false
+}

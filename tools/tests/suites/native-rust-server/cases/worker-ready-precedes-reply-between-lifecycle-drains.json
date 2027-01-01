@@ -1,0 +1,7 @@
+{
+  "id": "worker-ready-precedes-reply-between-lifecycle-drains",
+  "filter": "server::live::worker_ready_precedes_reply_between_lifecycle_drains",
+  "source": "game/server/live/cases/worker_ready_precedes_reply_between_lifecycle_drains.rs",
+  "group": "adapter-timing",
+  "windows_only": false
+}

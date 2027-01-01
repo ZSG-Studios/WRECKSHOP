@@ -6,7 +6,8 @@ use lightyear::prelude::server::ServerPlugins;
 pub fn networking(app: &mut App) {
     app.add_plugins(ServerPlugins {
         tick_duration: crate::shared::networking::TICK_DURATION,
-    });
+    })
+    .add_systems(Last, unjoined::close);
 }
 
 #[derive(States, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -38,3 +39,5 @@ pub(crate) mod profiles;
 pub(super) mod presentation;
 #[cfg(feature = "server")]
 pub(super) mod stop;
+#[cfg(feature = "server")]
+mod unjoined;

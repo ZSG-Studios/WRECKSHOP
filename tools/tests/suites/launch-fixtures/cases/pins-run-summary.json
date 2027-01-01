@@ -22,7 +22,8 @@
         {"id":"pin-data-roundtrip"},
         {"id":"changed-client"},
         {"id":"changed-module"},
-        {"id":"unexpected-stage-entry"}
+        {"id":"unexpected-stage-entry"},
+        {"id":"stage-final-recheck-refusal"}
       ]
     }
   ]

@@ -9,6 +9,22 @@
       "State": "current"
     },
     {
+      "Id": "workspace/upstream-check/workspace",
+      "State": "current"
+    },
+    {
+      "Id": "workspace/upstream-check/client",
+      "State": "current"
+    },
+    {
+      "Id": "workspace/upstream-check/server",
+      "State": "current"
+    },
+    {
+      "Id": "workspace/upstream-check/dev",
+      "State": "current"
+    },
+    {
       "Id": "workspace/test-worker",
       "State": "current"
     },

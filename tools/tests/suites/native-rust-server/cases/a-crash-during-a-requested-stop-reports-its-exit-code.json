@@ -1,0 +1,7 @@
+{
+  "id": "a-crash-during-a-requested-stop-reports-its-exit-code",
+  "filter": "runtime::supervisor::tests::a_crash_during_a_requested_stop_reports_its_exit_code",
+  "source": "game/runtime/cases/supervisor/a_crash_during_a_requested_stop_reports_its_exit_code.rs",
+  "group": "adapter-timing",
+  "windows_only": false
+}

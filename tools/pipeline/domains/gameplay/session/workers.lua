@@ -172,7 +172,7 @@ end
 
 local function index(s)
     local h={worker={},workerReady={},workerLost={},workerShutdown={},qualifications={},validated={},replies=s.data.array(),
-             contacts={},cues={},published={},lane={},retired={},admitted={},pending={},binding={},baseline={}}
+             contacts={},cues={},cuePublications={},published={},lane={},retired={},admitted={},pending={},binding={},baseline={}}
     for i,r in ipairs(s.rows) do
         local kind=r.kind
         assert(r.sequence==i,"Missing or repeated producer sequence")
@@ -194,6 +194,7 @@ local function index(s)
         elseif kind=="committedCue" then
             positive(r,"id tick")
             table.insert(h.cues,r)
+        elseif kind=="publishCue" then table.insert(h.cuePublications,r)
         elseif kind=="publishState" then
             positive(r,"peer epoch tick")
             assert(not missing(r.state),"Missing state publication")
@@ -536,8 +537,31 @@ local function worker_values(row,process)
         requestTick=row.requestTick,direction=row.direction,steps=row.steps,hits=row.hits,contactAck=row.contactAck}
 end
 
+-- The plan interrupts the worker that served the display cue. Its completion
+-- still counts when that loss is the qualified one, its exit code is the
+-- qualification's, and the whole cue was journalled before the loss.
+function cue_before_loss(h,lost,exchange,validated)
+    local contact,limit=validated.contact,math.min(lost.loss.sequence,lost.q.sequence)
+    if missing(contact) or missing(lost.q.exitCode) or lost.q.exitCode~=lost.old.exit
+        or exchange.sequence>=limit or validated.sourceSequence>=limit then
+        return false
+    end
+    local cue=decimal(contact.cueId)
+    for _,rows in ipairs({h.cues,h.cuePublications}) do
+        local seen=false
+        for _,r in ipairs(rows) do
+            if decimal(r.id)==cue then
+                if r.sequence>=limit then return false end
+                seen=true
+            end
+        end
+        if not seen then return false end
+    end
+    return true
+end
+
 local faults={module=true,trap=true,fuel=true,deadline=true,refused=true,internal=true}
-local function completion(s,h,out,lost,record,ready,stop,row,seq,isLost)
+function completion(s,h,out,lost,record,ready,stop,row,seq,isLost)
     local inc=ready.incarnation
     assert(row.kind=="worker_completion" and row.schemaVersion==1 and row.pid==record.pid
         and row.incarnation==inc and row.sequence==seq,"Worker completion producer identity mismatch")
@@ -559,9 +583,12 @@ local function completion(s,h,out,lost,record,ready,stop,row,seq,isLost)
             "Independent worker reply disagrees with the validated worker reply")
         out.workerReplyValues=out.workerReplyValues or s.data.array()
         table.insert(out.workerReplyValues,values)
-        if not isLost and validated and reply and not missing(s.plan.FullDisplay) then
+        if validated and reply and not missing(s.plan.FullDisplay)
+            and (not isLost or cue_before_loss(h,lost,e,validated)) then
             table.insert(h.display,{hostProcess=s.records.Host.identity,workerProcess=record.identity,disposition="validated",
-                exchange=e,completion=row,workerReplyValues=values,validatedWorkerReply=validated})
+                exchange=e,completion=row,workerReplyValues=values,validatedWorkerReply=validated,
+                -- Never read this row as one from a cleanly closed worker.
+                interruptedWorker=isLost or nil})
         end
     end
     local lane=h.lane[e.tick]

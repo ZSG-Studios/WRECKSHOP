@@ -1,0 +1,7 @@
+{
+  "id": "stalled-peer-delivery-keeps-the-connection",
+  "filter": "server::authority::edges::peer_bounds::stalled_peer_delivery_keeps_the_connection",
+  "source": "game/server/authority/cases/edges/stalled_peer_delivery_keeps_the_connection.rs",
+  "group": "applied-input",
+  "windows_only": false
+}

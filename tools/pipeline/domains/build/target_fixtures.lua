@@ -8,10 +8,59 @@ function put(root, name, bytes)
     return file
 end
 
-function linked(dir, location)
-    assert(not os.exists(location) and os.isdir(dir), "bad link fixture")
-    os.ln(dir, location)
-    assert(os.islink(location) and os.isdir(location), "directory link fixture unavailable")
+function with_cleanup(action, cleanup)
+    local failure, cleanup_failure
+    try {action, catch {function(err) failure = tostring(err) end}}
+    try {cleanup, catch {function(err) cleanup_failure = tostring(err) end}}
+    if failure and cleanup_failure then
+        raise("%s\nfixture cleanup: %s", failure, cleanup_failure)
+    end
+    if failure or cleanup_failure then raise("%s", failure or cleanup_failure) end
+end
+
+local fixture_readers = {}
+
+function linked(ctx, case_dir, dir, location, witness, action, displaced_link)
+    assert(not ctx.cancelled or not ctx.cancelled(), "cancelled before directory link fixture")
+    assert(not os.exists(location) and not os.islink(location) and os.isdir(dir) and
+           not os.islink(dir), "bad link fixture")
+    local original = path.join(dir, witness)
+    local bytes = io.readfile(original, {encoding = "binary"})
+    assert(bytes, "missing directory link fixture witness")
+    local backend
+    if ctx.host == "windows" then
+        local owner = assert(ctx.work_dir, "missing target suite fixture owner")
+        local reader = fixture_readers[owner]
+        if not reader then
+            local bridge = import("tools.pipeline.domains.build.lifecycle_bridge", {rootdir=ctx.root})
+            local receipt, digest
+            reader, receipt, digest = bridge.prepare_fixture_target_reader(ctx)
+            fixture_readers[owner] = reader
+            print("fixture-target receipt %s %s", digest, receipt)
+        end
+        backend = import("tools.pipeline.backends.windows.ancestry_fixture", {
+            rootdir=ctx.root, anonymous=true})
+        backend = backend.with_target_reader(reader)
+        case_dir, dir, location = path.normalize(case_dir), path.normalize(dir), path.normalize(location)
+    end
+    with_cleanup(function()
+        assert(not ctx.cancelled or not ctx.cancelled(), "cancelled before fixture link creation")
+        if backend then backend.build_target_junction(case_dir, dir, location)
+        else os.ln(dir, location) end
+        assert(os.islink(location) and os.isdir(location), "directory link fixture unavailable")
+        assert(io.readfile(path.join(location, witness), {encoding = "binary"}) == bytes,
+               "directory link fixture witness changed")
+        assert(not ctx.cancelled or not ctx.cancelled(), "cancelled after fixture link creation")
+        action()
+    end, function()
+        local linked_path = os.islink(location) and location or (displaced_link and displaced_link())
+        if linked_path then
+            if backend then backend.remove_build_target_junction(case_dir, dir, path.normalize(linked_path))
+            else os.rm(linked_path) end
+            assert(not os.islink(linked_path) and not os.exists(linked_path), "directory link fixture remains")
+        end
+        assert(io.readfile(original, {encoding = "binary"}) == bytes, "directory link target changed")
+    end)
 end
 
 function refuse(action, ...)

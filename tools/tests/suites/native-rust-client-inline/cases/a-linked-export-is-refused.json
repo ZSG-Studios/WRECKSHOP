@@ -1,0 +1,6 @@
+{
+  "id": "a-linked-export-is-refused",
+  "filter": "runtime::selection::tests::a_linked_export_is_refused",
+  "source": "game/runtime/cases/selection/a_linked_export_is_refused.rs",
+  "windows_only": true
+}

@@ -1,0 +1,7 @@
+{
+  "id": "only-a-received-disconnect-retires-clean",
+  "filter": "server::authority::edges::peer_bounds::only_a_received_disconnect_retires_clean",
+  "source": "game/server/authority/cases/edges/only_a_received_disconnect_retires_clean.rs",
+  "group": "applied-input",
+  "windows_only": false
+}

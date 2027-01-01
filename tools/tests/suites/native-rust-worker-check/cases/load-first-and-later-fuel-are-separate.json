@@ -1,0 +1,6 @@
+{
+  "id": "load-first-and-later-fuel-are-separate",
+  "filter": "check::measure::tests::load_first_and_later_fuel_are_separate",
+  "source": "game/runtime/addon-worker/src/check/cases/measure/load_first_and_later_fuel_are_separate.rs",
+  "windows_only": false
+}

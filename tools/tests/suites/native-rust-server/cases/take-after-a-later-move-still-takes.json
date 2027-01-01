@@ -1,0 +1,7 @@
+{
+  "id": "take-after-a-later-move-still-takes",
+  "filter": "server::authority::tests::take_after_a_later_move_still_takes",
+  "source": "game/server/authority/cases/tests/take_after_a_later_move_still_takes.rs",
+  "group": "applied-input",
+  "windows_only": false
+}

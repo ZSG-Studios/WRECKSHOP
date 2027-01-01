@@ -204,6 +204,27 @@ fn call<P: WasmParams, R: WasmResults>(
     Ok(function.call(store, params)?)
 }
 
+/// The fuel spent since the store was last armed with `budget`.
+fn spent(store: &Store<State>, budget: Budget) -> u64 {
+    let left = store.get_fuel().expect("every guest runs with fuel");
+    budget.fuel.saturating_sub(left)
+}
+
+/// The setup call that used the most fuel.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct LoadFuel {
+    pub(crate) name: &'static str,
+    pub(crate) fuel: u64,
+}
+
+impl LoadFuel {
+    fn observe(&mut self, name: &'static str, fuel: u64) {
+        if fuel > self.fuel {
+            *self = Self { name, fuel };
+        }
+    }
+}
+
 fn function<P: WasmParams, R: WasmResults>(
     store: &mut Store<State>,
     instance: Instance,
@@ -287,6 +308,10 @@ impl Runtime {
         let instance = linker
             .instantiate(&mut store, module)
             .map_err(|error| failed("instantiate")(error.into()))?;
+        let mut load_fuel = LoadFuel {
+            name: "instantiate",
+            fuel: spent(&store, setup),
+        };
         let memory = instance
             .get_memory(&mut store, "memory")
             .ok_or(OpenError::InvalidBuffer)?;
@@ -296,6 +321,7 @@ impl Runtime {
         if profile != Profile::Direct {
             let initialize = function::<(), ()>(&mut store, instance, "_initialize")?;
             call(&mut store, &initialize, (), setup).map_err(failed("_initialize"))?;
+            load_fuel.observe("_initialize", spent(&store, setup));
             let length = payload.len() as u32;
             let (address, loader) = if profile == Profile::Dotnet {
                 let name = "wreck_managed_alloc";
@@ -307,6 +333,7 @@ impl Runtime {
                     call(&mut store, &buffer, (), setup).map_err(failed("wreck_buffer"))?;
                 (address, "wreck_load")
             };
+            load_fuel.observe("payload space", spent(&store, setup));
             if address == 0 {
                 return Err(OpenError::NoPayloadSpace);
             }
@@ -314,12 +341,15 @@ impl Runtime {
                 .write(&mut store, address as usize, payload)
                 .map_err(|_| OpenError::NoPayloadSpace)?;
             let load = function::<u32, u32>(&mut store, instance, loader)?;
-            if call(&mut store, &load, length, setup).map_err(failed(loader))? != 1 {
+            let accepted = call(&mut store, &load, length, setup).map_err(failed(loader))?;
+            load_fuel.observe(loader, spent(&store, setup));
+            if accepted != 1 {
                 return Err(OpenError::PayloadRejected);
             }
         }
 
         let offset = call(&mut store, &buffer, (), setup).map_err(failed("wreck_buffer"))? as usize;
+        load_fuel.observe("wreck_buffer", spent(&store, setup));
         let fits = offset
             .checked_add(BUFFER_BYTES)
             .is_some_and(|end| end <= memory.data_size(&store));
@@ -335,6 +365,7 @@ impl Runtime {
             profile,
             budgets: self.budgets,
             warm: false,
+            load_fuel,
         })
     }
 }
@@ -360,6 +391,7 @@ pub(crate) struct Guest {
     profile: Profile,
     budgets: Budgets,
     warm: bool,
+    load_fuel: LoadFuel,
 }
 
 impl Guest {
@@ -375,6 +407,12 @@ impl Guest {
         self.memory
             .write(&mut self.store, self.offset + at, bytes)
             .map_err(|error| Fault::Host(error.to_string()))
+    }
+
+    /// Applies the limits that the Host declared to every exchange.
+    pub(crate) fn limit_exchanges(&mut self, limit: Budget) {
+        self.budgets.first_exchange = limit;
+        self.budgets.warm_exchange = limit;
     }
 
     /// Consumes the guest. It comes back only if it kept the contract.
@@ -417,6 +455,21 @@ impl Guest {
             }
             other => Err(Fault::BadLength(other)),
         }
+    }
+
+    pub(crate) fn load_fuel(&self) -> LoadFuel {
+        self.load_fuel
+    }
+
+    /// The fuel that the latest exchange used. `first` says whether that was
+    /// this guest's first exchange, because the two have different budgets.
+    pub(crate) fn exchange_fuel(&self, first: bool) -> u64 {
+        let budget = if first {
+            self.budgets.first_exchange
+        } else {
+            self.budgets.warm_exchange
+        };
+        spent(&self.store, budget)
     }
 
     /// Consumes the guest like `exchange`.

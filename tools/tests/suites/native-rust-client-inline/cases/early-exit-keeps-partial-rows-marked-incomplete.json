@@ -1,0 +1,6 @@
+{
+  "id": "early-exit-keeps-partial-rows-marked-incomplete",
+  "filter": "client::rendering::frame_probe::tests::early_exit_keeps_partial_rows_marked_incomplete",
+  "source": "game/client/rendering/cases/frame_probe/early_exit_keeps_partial_rows_marked_incomplete.rs",
+  "windows_only": false
+}

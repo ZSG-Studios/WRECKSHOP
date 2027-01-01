@@ -23,9 +23,39 @@ pub struct Script(
 
 impl Script {
     pub fn read(path: &Path) -> Result<Self, String> {
-        let source = std::fs::read_to_string(path)
-            .map_err(|error| format!("could not read client input script: {error}"))?;
-        Self::parse_source(&source)
+        Self::parse_source(&Self::read_source(path)?)
+    }
+
+    pub(in crate::client) fn read_movement(path: &Path, supervised: bool) -> Result<Self, String> {
+        Self::parse_movement_source(&Self::read_source(path)?, supervised, |line| {
+            println!("{line}");
+        })
+    }
+
+    fn parse_movement_source(
+        source: &str,
+        supervised: bool,
+        emit: impl FnOnce(&str),
+    ) -> Result<Self, String> {
+        let parsed = Self::parse_source(source)?;
+        if supervised {
+            let sha256: String = Self::source_digest(source)
+                .iter()
+                .map(|byte| format!("{byte:02X}"))
+                .collect();
+            emit(&format!("movement_script_loaded sha256={sha256}"));
+        }
+        Ok(parsed)
+    }
+
+    fn read_source(path: &Path) -> Result<String, String> {
+        std::fs::read_to_string(path)
+            .map_err(|error| format!("could not read client input script: {error}"))
+    }
+
+    fn source_digest(source: &str) -> [u8; 32] {
+        use sha2::{Digest, Sha256};
+        Sha256::digest(source.as_bytes()).into()
     }
 
     fn parse_source(source: &str) -> Result<Self, String> {
@@ -71,15 +101,12 @@ impl Script {
     }
     #[cfg(all(windows, debug_assertions))]
     pub(in crate::client) fn read_observed(path: &Path) -> Result<Self, String> {
-        let source = std::fs::read_to_string(path)
-            .map_err(|error| format!("could not read client input script: {error}"))?;
-        Self::parse_observed_source(&source)
+        Self::parse_observed_source(&Self::read_source(path)?)
     }
     #[cfg(all(windows, debug_assertions))]
     fn parse_observed_source(source: &str) -> Result<Self, String> {
-        use sha2::{Digest, Sha256};
         let mut parsed = Self::parse_source(source)?;
-        parsed.1 = Some(Sha256::digest(source.as_bytes()).into());
+        parsed.1 = Some(Self::source_digest(source));
         Ok(parsed)
     }
     #[cfg(all(windows, debug_assertions))]

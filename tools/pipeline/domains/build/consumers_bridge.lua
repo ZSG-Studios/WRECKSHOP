@@ -118,7 +118,7 @@ function invoke(ctx, helper, suite, id, spec, work)
     local result = data.read(observation)
     assert(result.id == id and result.result == "pass" and hash.sha256(helper.binary) == helper.digest,
            "missing or mismatched evidence for " .. id)
-    return result.observed
+    return result.observed, result.nativeImages
 end
 
 local function fresh(parent, name)
@@ -126,6 +126,71 @@ local function fresh(parent, name)
     assert(not os.exists(dir) and not os.islink(dir), "evidence directory in use")
     os.mkdir(dir)
     return dir
+end
+
+local function checked_worker_digest(ctx,helper,data,observations)
+    assert(type(observations) == "table" and #observations == 9,"Missing nine original artifact observations")
+    local e = helper.env
+    local digest
+    for _, observed in ipairs(observations) do
+        assert(type(observed.subject) == "string" and observed.subject:match("^addons/[a-z0-9]+/movement$") and
+            type(observed.run) == "string" and observed.run:match("^[A-Za-z0-9_.-]+$") and
+            not observed.run:find("..",1,true),"Invalid observed guest identity")
+        local file = path.join(e.data,"validation",observed.subject,observed.run,"result.json")
+        local raw = assert(io.readfile(file,{encoding="binary"}),"Missing original guest receipt")
+        assert(e.files.digest(raw) == observed.receipt:upper(),"Original guest receipt changed after artifact validation")
+        local original = data.decode(raw,file)
+        assert(original.subject == observed.subject and original.run == observed.run and
+            type(original.command) == "table" and table.concat(original.command,"\0") == table.concat(observed.command,"\0"),
+            "Original guest command or identity changed")
+        if original.command[3] == "check" or original.command[3] == "check-addon" then
+            local actual = original.workerSha256
+            assert(type(actual) == "string" and #actual == 64 and actual:match("^[0-9A-F]+$") and
+                (not digest or digest == actual),"Checked guest receipts do not bind one worker")
+            digest = actual
+        else
+            assert(not original.workerSha256,"Build-only guest claims a checked worker")
+        end
+        assert(e.files.file_hash(file) == observed.receipt:upper(),"Original guest receipt changed during readback")
+    end
+    return digest
+end
+
+local function build_startup_worker(ctx,helper,image,data,dir)
+    local stdout = path.join(dir,"worker-build.jsonl")
+    local stderr = path.join(dir,"worker-build.stderr")
+    assert(not os.exists(stdout) and not os.islink(stdout) and not os.exists(stderr) and not os.islink(stderr),
+        "Worker build streams already exist")
+    local output = helper.core.cargo(ctx, {"build","-p","wreckshop-worker","--locked","--offline",
+        "--message-format=json-render-diagnostics"}, {curdir=ctx.root,stdout=stdout,stderr=stderr})
+    assert(helper.env.files.digest(output) == helper.env.files.file_hash(stdout),
+        "Standalone worker Cargo stdout differs from retained bytes")
+    local stderr_sha = helper.env.files.file_hash(stderr)
+    local root = path.join(ctx.root,"game/runtime/addon-worker")
+    local found,finished = false,false
+    for line in output:gmatch("[^\r\n]+") do
+        local row = data.decode(line,"Standalone worker Cargo output")
+        assert(not finished,"Unexpected output after worker build terminal")
+        if row.reason == "compiler-artifact" and type(row.executable) == "string" then
+            assert(not found and row.target.name == "wreckshop-worker" and
+                table.concat(row.target.kind,",") == "bin" and row.profile.test == false and
+                path.absolute(row.executable) == image and
+                path.absolute(row.manifest_path) == path.join(root,"Cargo.toml") and
+                path.absolute(row.target.src_path) == path.join(root,"src/main.rs") and
+                data.is_array(row.features) and #row.features == 0,
+                "Unexpected standalone startup-worker artifact")
+            found = true
+        elseif row.reason == "build-finished" then
+            assert(found and row.success == true,"Standalone worker build did not finish successfully")
+            finished = true
+        end
+    end
+    assert(finished and os.isfile(image) and os.filesize(image) > 0,"Missing standalone startup-worker executable")
+    local image_sha = helper.env.files.file_hash(image)
+    helper.env.files.write_record(path.join(dir,"worker-build.json"),{
+        workerSha256=image_sha,stdoutSha256=helper.env.files.digest(output),stderrSha256=stderr_sha
+    })
+    return image_sha
 end
 
 function checks(ctx)
@@ -136,7 +201,7 @@ function checks(ctx)
     local frozen = data.read(path.join(ctx.root, "tools/tests/suites/build-consumers/inventory.json"))
     local expected = {"labeled-collisions", "retain-two-completions", "default-retention", "subject-eligibility",
                       "list-isolation", "stale-claims", "terminal-receipts", "upstream-check-staleness",
-                      "missing-start-signal", "concurrent-claims"}
+                      "missing-start-signal", "concurrent-claims", "ten-success-retirement-timing"}
     if ctx.name ~= "build-run-history" then
         expected = nil
         for _, row in ipairs(frozen.Suites) do
@@ -145,7 +210,7 @@ function checks(ctx)
     end
     local manifest = import("tools.pipeline.core.registry", {rootdir=ctx.root, anonymous=true}).read(ctx.suite_dir)
     local published = data.read(path.join(ctx.root, "tools/tests/expected.json"))
-    local count = ({["build-consumers"]=71, ["build-consumers-built"]=7, ["build-run-history"]=10})[ctx.name]
+    local count = ({["build-consumers"]=71, ["build-consumers-built"]=7, ["build-run-history"]=11})[ctx.name]
     local registered = 0
     for _, name in ipairs(published.RequiredSuites) do
         if name == ctx.name then registered = registered + 1 end
@@ -161,12 +226,13 @@ function checks(ctx)
     assert(table.empty(required) and (ctx.scope ~= "suite" or #ctx.cases == #expected), "incomplete registration")
     local helper = ctx.consumer_helper or prepare(ctx)
     local function execute()
+        local artifact_observations
         if ctx.name == "build-consumers-built" then
             assert(manifest.cases[1].id == "artifacts-current", "must establish current artifacts first")
-            helper.core.cargo(ctx, {"build","--offline","--locked","--package","wreckshop","--package","wreckshop-worker"},
+            helper.core.cargo(ctx, {"build","--offline","--locked","--package","wreckshop"},
                               {curdir=ctx.root})
             if ctx.cases[1].id ~= "artifacts-current" then
-                invoke(ctx, helper, ctx.name, "artifacts-current", {products=9}, fresh(ctx.work_dir, "prerequisite"))
+                artifact_observations = invoke(ctx, helper, ctx.name, "artifacts-current", {products=9}, fresh(ctx.work_dir, "prerequisite"))
             end
         end
         return suite.run(ctx, function(current, row, spec, dir)
@@ -175,7 +241,36 @@ function checks(ctx)
                 helper.core.cargo(current, {"build","--offline","--locked","--package","wreckshop-dotnet-pack"},
                                   {curdir=current.root})
             end
-            invoke(current, helper, current.name, row.id, spec, dir)
+            if current.name == "build-consumers-built" and row.id == "startup-worker" then
+                local image = path.join(helper.env.output,"debug","wreckshop-worker"..helper.env.exe_suffix)
+                local expected = checked_worker_digest(current,helper,data,artifact_observations)
+                -- Never rewrite a worker required by an already validated check receipt.
+                if not expected then expected = build_startup_worker(current,helper,image,data,dir) end
+                assert(helper.env.files.file_hash(image) == expected,"Startup worker differs before native evidence")
+                local failure, readback_failure
+                try {
+                    function()
+                        local _,images = invoke(current, helper, current.name, row.id, spec, dir)
+                        local actual = type(images) == "table" and images["wreckshop-worker"]
+                        assert(type(actual) == "string" and actual:upper() == expected,
+                            "Native startup-worker image differs from the selected worker")
+                    end,
+                    catch {function(err) failure = tostring(err) end}
+                }
+                try {
+                    function()
+                        assert(helper.env.files.file_hash(image) == expected,"Startup worker changed during native evidence")
+                    end,
+                    catch {function(err) readback_failure = tostring(err) end}
+                }
+                if failure then raise("%s%s",failure,readback_failure and ("; " .. readback_failure) or "") end
+                if readback_failure then raise("%s",readback_failure) end
+            else
+                local observed = invoke(current, helper, current.name, row.id, spec, dir)
+                if current.name == "build-consumers-built" and row.id == "artifacts-current" then
+                    artifact_observations = observed
+                end
+            end
             return true
         end)
     end

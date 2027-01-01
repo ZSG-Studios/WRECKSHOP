@@ -2,7 +2,7 @@
 local here = os.scriptdir()
 local data = import("data", {rootdir = here, anonymous = true})
 local registry = import("registry", {rootdir = here, anonymous = true})
-local keys = {"offline", "steam", "rebuild", "language", "label", "keep", "fetch", "server-address", "connection-file", "bind", "session-dir", "connection-hooks", "pins-file", "guest-sha256", "timeout-seconds", "mode", "ordinary-full-fixture-sha256", "contact-denial-fixture-sha256", "incompatible-sha256", "variant", "variant-registry-file", "variant-registry-sha256", "commit", "source-sha256", "scenario-file", "hook-sha256", "protocol-sha256", "log-directory", "interruption-receipt", "peer-expiry-receipt", "full-display-review-input", "full-display-review-input-sha256", "review-input", "review-input-sha256", "trial-mode", "trial-profile-sha256", "trial-mismatch-release", "trial-mismatch-release-sha256", "trial-mismatch-sha256", "role", "test-inputs", "target-os", "target-arch", "inputs", "diagnostic", "linker", "linker-sha256", "sdkroot"}
+local keys = {"offline", "steam", "rebuild", "language", "label", "keep", "fetch", "server-address", "connection-file", "bind", "session-dir", "connection-hooks", "pins-file", "guest-sha256", "compact-role-publication-sha256", "timeout-seconds", "mode", "ordinary-full-fixture-sha256", "contact-denial-fixture-sha256", "incompatible-sha256", "variant", "variant-registry-file", "variant-registry-sha256", "commit", "source-sha256", "scenario-file", "hook-sha256", "protocol-sha256", "log-directory", "interruption-receipt", "peer-expiry-receipt", "full-display-review-input", "full-display-review-input-sha256", "review-input", "review-input-sha256", "trial-mode", "trial-profile-sha256", "trial-mismatch-release", "trial-mismatch-release-sha256", "trial-mismatch-sha256", "role", "test-inputs", "target-os", "target-arch", "inputs", "diagnostic", "linker", "linker-sha256", "sdkroot"}
 local test_routes = {["test-list"]=true, ["test-suite"]=true, ["test-case"]=true, ["test-batch"]=true}
 
 local function primary()
@@ -127,10 +127,13 @@ local function dispatch(root, legacy_linux, fixture, cancelled)
     if legacy_linux and os.host() ~= "linux" then raise("Use the native Linux compatibility task on Linux") end
     if fixture then assert(command ~= "test-list", "Unexpected isolated listing") end
     if test_routes[command] then
+        local execution = command ~= "test-list"
+        local compact_case = command == "test-case" and
+            (subject == "launch-entry/role-verification-cost" or subject == "launch-entry/private-helper-binding-cost")
         for key in pairs(flags) do
-            local execution = command ~= "test-list"
-            if key ~= "offline" and key ~= "target-os" and key ~= "target-arch" and
-               not (execution and (key == "test-inputs" or key == "diagnostic" or key == "linker" or key == "linker-sha256")) then
+            if key ~= "offline" and not (compact_case and key == "compact-role-publication-sha256") and not (execution and
+                (key == "target-os" or key == "target-arch" or key == "test-inputs" or key == "diagnostic"
+                    or key == "linker" or key == "linker-sha256")) then
                 raise("Unexpected --%s for %s", key, command)
             end
         end
@@ -152,21 +155,67 @@ local function dispatch(root, legacy_linux, fixture, cancelled)
     ctx.inputs, ctx.input_file, ctx.input_digest = read_inputs(root, flags["test-inputs"] or flags.inputs)
     if control then control(ctx.inputs) end
     if test_routes[command] then
+        if flags["compact-role-publication-sha256"] then
+            assert(ctx.offline, "Compact role cost requires --offline")
+            rules.compact_windows(ctx)
+            ctx.compact_role_publication_sha256 = rules.compact_digest(flags["compact-role-publication-sha256"])
+        end
         local selectors = select_test(command, subject)
         if legacy_linux or flags.linker or flags["linker-sha256"] then linux_inputs(ctx, selectors, flags) end
         return verify(ctx, selectors)
     end
-    if flags["test-inputs"] or flags.diagnostic then raise("Verification options require a test route") end
+    if flags["test-inputs"] or (flags.diagnostic and command ~= "build-compact-dev") then
+        raise("Verification options require a test route")
+    end
     local commands = import("commands", {rootdir=here, anonymous=true})
     local selectors = commands.route(ctx, flags, subject, legacy_linux)
     if selectors then return verify(ctx, selectors) end
 end
 
+-- Xmake can fall back to an ancestor project when an explicit project file is
+-- missing. Check the original selection before any workspace command runs.
+local function bind_project(root)
+    local argv, index = xmake.argv(), 1
+    local requested = {}
+    while index <= #argv do
+        local arg = argv[index]
+        local key, value = arg:match("^%-%-(%a+)=(.*)$")
+        if arg == "-P" or arg == "-F" then
+            key = arg == "-P" and "project" or "file"
+            index = index + 1
+            value = argv[index]
+            assert(value and value:sub(1, 1) ~= "-", "Expected a path for " .. arg)
+        elseif arg == "--project" or arg == "--file" then
+            raise("Expected %s=path", arg)
+        end
+        if key == "project" or key == "file" then
+            assert(value ~= "" and not requested[key], "Empty or duplicate project selection")
+            requested[key] = value
+        end
+        index = index + 1
+    end
+    if not requested.project and not requested.file then return end
+
+    local function comparable(value)
+        local normalized = path.normalize(value)
+        return os.host() == "windows" and normalized:lower() or normalized
+    end
+    local base = os.workingdir()
+    local project = requested.project and path.absolute(requested.project, base)
+    local file = requested.file and path.absolute(requested.file, project or base)
+    local selected_file = file and os.projectfile()
+    assert((not project or comparable(project) == comparable(root)) and
+           (not file or (selected_file and comparable(file) == comparable(selected_file))),
+           "Requested project does not match selected project")
+end
+
 function main_task(root, legacy_linux)
+    bind_project(root)
     return dispatch(root, legacy_linux)
 end
 
 function fixture_task(root)
+    bind_project(root)
     local id, cancelled = import("slot", {rootdir=here, anonymous=true}).fixture(root)
     dispatch(root, false, id, cancelled)
     assert(not cancelled(), "Fixture outlived its isolated consumer")

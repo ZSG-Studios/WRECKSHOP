@@ -6,11 +6,7 @@ pub(crate) mod h11_startup;
 pub(crate) mod contact_denial_startup;
 #[cfg(all(windows, debug_assertions, feature = "server"))]
 mod fixture_io_owner;
-#[cfg(all(
-    windows,
-    debug_assertions,
-    any(feature = "gameplay-trial", feature = "server")
-))]
+#[cfg(all(windows, debug_assertions, any(feature = "server", feature = "gameplay-trial")))]
 mod fixture_owned;
 #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
 pub(crate) mod gameplay;

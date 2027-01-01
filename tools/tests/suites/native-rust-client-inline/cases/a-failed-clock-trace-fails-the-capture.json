@@ -1,0 +1,6 @@
+{
+  "id": "a-failed-clock-trace-fails-the-capture",
+  "filter": "client::play::capture::tests::a_failed_clock_trace_fails_the_capture",
+  "source": "game/client/play/cases/capture/a_failed_clock_trace_fails_the_capture.rs",
+  "windows_only": false
+}

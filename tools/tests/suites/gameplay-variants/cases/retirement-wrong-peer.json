@@ -1,0 +1,12 @@
+{
+  "id": "retirement-wrong-peer",
+  "source": "tools/pipeline/domains/gameplay/session/variants.lua",
+  "phase": "closed",
+  "proof": "crash-rejoin-inside-timeout",
+  "change": [
+    "peer",
+    502
+  ],
+  "expect": "unmatched retirement",
+  "registry": "80cac0403850e5b07afac1fc0b87e760abdf27c3018471b9f40913475617af79"
+}

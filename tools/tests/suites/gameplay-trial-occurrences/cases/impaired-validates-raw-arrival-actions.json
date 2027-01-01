@@ -1,0 +1,10 @@
+{
+  "id": "impaired-validates-raw-arrival-actions",
+  "source": "tools/tests/suites/gameplay-trial-occurrences/run.lua",
+  "native_source": "tools/tests/suites/gameplay-trial-occurrences/run.lua",
+  "family": "occurrences",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "validates-raw-arrival-actions",
+  "expected": "invalid raw arrival actions refused"
+}

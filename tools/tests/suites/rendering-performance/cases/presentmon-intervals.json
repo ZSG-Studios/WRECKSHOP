@@ -1,0 +1,5 @@
+{
+  "id": "presentmon-intervals",
+  "source": "tools/pipeline/domains/rendering/native/src/performance.rs",
+  "selector": "presentmon-intervals"
+}

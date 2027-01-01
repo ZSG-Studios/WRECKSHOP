@@ -269,7 +269,9 @@ function install(api)
             if handoff then
                 checkpoint.DeliveryHistory = {}
                 for key, item in pairs(handoff.Ledger) do
-                    checkpoint.DeliveryHistory[key] = {Count=#item.Events, Pin=api.fingerprint(item.Events)}
+                    checkpoint.DeliveryHistory[key] = {
+                        Count=#item.Events, Pin=api.fingerprint(item.Events), Envelope=item.Envelope
+                    }
                 end
             end
         end

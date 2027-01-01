@@ -1,5 +1,13 @@
 -- One shared admission, cancellation and partial-receipt path for every gameplay suite.
-function run(ctx, name, domain, expected)
+local variant_controls = {
+    ["crash-exit-at-cutoff"] = true,
+    ["crash-exit-after-cutoff"] = true,
+    ["clean-exit-nonzero"] = true,
+    ["retirement-wrong-peer"] = true,
+    ["retirement-wrong-player"] = true
+}
+
+function run(ctx, name, domain, expected, dedicated_sources)
     local core = path.join(ctx.root, "tools/pipeline/core")
     local runner = import("runner", {rootdir=core, anonymous=true})
     local data = import("data", {rootdir=core, anonymous=true})
@@ -19,9 +27,17 @@ function run(ctx, name, domain, expected)
         seen[row.id] = true
         local initial = hash.sha256(file)
         local spec = data.read(file)
-        -- The original path identifies the pre-migration case in Git. Only the
-        -- selected JSON file is read and hashed for this run.
-        local original = "tools/tests/suites/" .. name .. "/cases/" .. row.id .. ".ps1"
+        -- Historical selectors retain the original case path. New reader
+        -- controls identify the implementation that actually runs them.
+        local suite = "tools/tests/suites/" .. name .. "/"
+        local unit = dedicated_sources and dedicated_sources[row.id]
+        local original = suite .. (unit or ("cases/" .. row.id .. ".ps1"))
+        if unit then assert(spec.native_source == original, "Dedicated case source differs") end
+        if name=="gameplay-rejoin" and spec.mode=="reader-contract" then
+            original = "tools/pipeline/domains/gameplay/session/review_controls.lua"
+        elseif name=="gameplay-variants" and variant_controls[row.id] then
+            original = "tools/pipeline/domains/gameplay/session/variants.lua"
+        end
         assert(spec.id == row.id and spec.source == original, "case identity or original source differs")
         data.write(path.join(work, "gameplay-input.json"), {
             suite=name, scope=ctx.scope, id=row.id, file=row.file, sha256=initial, original=original,

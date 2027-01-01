@@ -1,0 +1,12 @@
+{
+  "id": "hold-absent-frame-identity",
+  "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
+  "selector": "hold-absent-frame-identity",
+  "label": "PASS absent frame identity",
+  "refusal": "Expected an unsigned integer for frame.",
+  "fixture": "occurrence",
+  "intervalNs": 16666667,
+  "tick": 59,
+  "confirmationInside": true,
+  "extractionInside": true
+}

@@ -8,5 +8,6 @@
     ".cargo/config.toml",
     "tools/addons/dotnet/pack/Cargo.toml"
   ],
-  "pin": "rust"
+  "pin": "rust",
+  "wasiPin": "wasi"
 }

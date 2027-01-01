@@ -1,7 +1,8 @@
 #include <mono/metadata/assembly.h>
 #include <mono/metadata/image.h>
 
-// Fixed, little-endian layout rechecked against the linked module by verify.mjs.
+// Fixed, little-endian layout. managed.cs writes the table in framework.h, and
+// preload below checks the bounds and identity again before each first use.
 typedef struct {
     uint32_t offset, size;
     uint16_t version[4];

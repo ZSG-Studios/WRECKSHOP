@@ -8,7 +8,7 @@ use crate::{
 };
 use bevy::prelude::*;
 use lightyear::netcode::USER_DATA_BYTES;
-use std::collections::{HashMap, VecDeque};
+use std::collections::{BTreeSet, HashMap, VecDeque};
 mod control_files;
 pub(super) mod controls;
 pub(in crate::server) use controls::poll_restoration_stop;
@@ -31,6 +31,8 @@ pub(super) mod trial_observer;
 const MAX_PEERS: usize = 64;
 const QUEUE: usize = 64;
 const HISTORY: usize = 128;
+/// How many sequences a reliable action may trail the newest settled input.
+const ACTION_LAG: u64 = 1024;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal {
     Authentication,
@@ -109,9 +111,38 @@ impl SessionPolicy {
 #[derive(Clone)]
 struct Peer {
     id: Admitted,
+    /// The newest settled sequence of any action. A Move must be newer.
     frontier: u64,
+    /// The newest settled Take or Release. Their channel is ordered but can
+    /// trail later Moves, so they are compared with this instead.
+    action_frontier: u64,
+    /// Settled Move sequences that an action could otherwise still use.
+    moved: BTreeSet<u64>,
     queue: VecDeque<QueuedInput>,
     history: VecDeque<InputIntent>,
+}
+impl Peer {
+    fn spent(&self, input: &InputIntent) -> bool {
+        if matches!(input.action, Action::Move(_)) {
+            input.sequence <= self.frontier
+        } else {
+            input.sequence <= self.action_floor() || self.moved.contains(&input.sequence)
+        }
+    }
+    fn action_floor(&self) -> u64 {
+        self.action_frontier
+            .max(self.frontier.saturating_sub(ACTION_LAG))
+    }
+    fn settle(&mut self, input: &InputIntent) {
+        self.frontier = self.frontier.max(input.sequence);
+        if matches!(input.action, Action::Move(_)) {
+            self.moved.insert(input.sequence);
+        } else {
+            self.action_frontier = self.action_frontier.max(input.sequence);
+        }
+        let floor = self.action_floor();
+        self.moved = self.moved.split_off(&floor.saturating_add(1));
+    }
 }
 #[derive(Clone, Copy, Default)]
 struct Player {
@@ -244,13 +275,24 @@ pub fn install(app: &mut App) -> Result<(), String> {
         .world()
         .get_resource::<crate::shared::networking::ProjectVersion>()
         .ok_or("resolved project identity required")?;
-    if version.schema != 1 || version.digest == [0; 32] {
+    if version.schema != project_schema(app.world()) || version.digest == [0; 32] {
         return Err("invalid resolved project identity".into());
     }
     app.insert_resource(Authority::from_policy(policy, requested));
     app.init_resource::<protocol_diagnostics::IssuedAttempts>();
     edges::install(app);
     Ok(())
+}
+/// Schema this Host was built to serve. Only an explicitly registered trial
+/// application replaces the ordinary one.
+fn project_schema(world: &World) -> u32 {
+    #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+    if let Some(trial) = world.get_resource::<crate::shared::trial::TrialApplication>() {
+        return trial.schema();
+    }
+    #[cfg(not(all(debug_assertions, feature = "gameplay-trial")))]
+    let _ = world;
+    1
 }
 impl Authority {
     pub fn from_policy(policy: SessionPolicy, requested: RequestedGrants) -> Self {
@@ -301,6 +343,13 @@ impl Authority {
         {
             return Err(Refusal::Limit);
         }
+        // Complete the player-local check before the ledger or old peer changes.
+        let next_generation = self
+            .players
+            .get(&authenticated.player)
+            .map_or(0, |player| player.generation)
+            .checked_add(1)
+            .ok_or(Refusal::Overflow)?;
         let id = self
             .admission
             .admit(client_id, data)
@@ -320,12 +369,14 @@ impl Authority {
             owner: slot,
             ..Player::default()
         });
-        player.generation = player.generation.checked_add(1).ok_or(Refusal::Overflow)?;
+        player.generation = next_generation;
         self.peers.insert(
             peer,
             Peer {
                 id,
                 frontier: 0,
+                action_frontier: 0,
+                moved: BTreeSet::new(),
                 queue: VecDeque::new(),
                 history: VecDeque::new(),
             },
@@ -460,7 +511,7 @@ impl Authority {
                 Err(Refusal::ChangedDuplicate)
             };
         }
-        if input.sequence <= p.frontier {
+        if p.spent(&input) {
             return Err(Refusal::Stale);
         }
         if matches!(input.action,Action::Move(d) if !(-1..=1).contains(&d)) {
@@ -543,7 +594,7 @@ impl Authority {
             let mut refusal = None;
             if !self.admission.is_current(player, p.id.attempt)
                 || input.epoch != p.id.generation
-                || input.sequence <= p.frontier
+                || p.spent(&input)
             {
                 refusal = Some(Refusal::Stale);
             } else if due < tick && matches!(input.action, Action::Move(_)) {
@@ -596,7 +647,7 @@ impl Authority {
                     }
                 }
             }
-            p.frontier = p.frontier.max(input.sequence);
+            p.settle(&input);
             settled.push(Settled {
                 peer: entity,
                 player,
@@ -804,10 +855,16 @@ impl ProtocolApproval {
     pub fn compare(
         attempt: u64,
         received_schema: u32,
+        expected_schema: u32,
         received: [u8; 32],
         expected: [u8; 32],
     ) -> Result<Self, Refusal> {
-        if attempt == 0 || received_schema != 1 || received == [0; 32] || received != expected {
+        if attempt == 0
+            || expected_schema == 0
+            || received_schema != expected_schema
+            || received == [0; 32]
+            || received != expected
+        {
             return Err(Refusal::Authentication);
         }
         Ok(Self { attempt })

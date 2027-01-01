@@ -201,6 +201,7 @@ fn cargo_receipt(ctx:&Context,row:&V)->Result<()>{
                 launcher[launcher.len()-1]=="--offline"
         };
         require!(launcher_matches&&row["stage"]==role&&row["cargoCommand"]==cargo&&
+            row["cargoExitCode"].as_i64()==Some(0)&&
             build["features"]==(if server {"server, no default features"} else {"default"})&&
             build["linkerSha256"]==digest(Path::new(string(&ctx.request["linker"])?))?,
             "changed package command or linker for {role}");
@@ -219,7 +220,7 @@ fn cargo_receipt(ctx:&Context,row:&V)->Result<()>{
         ["failed","ignored","blocked","cancelled","diagnostic","incomplete","unstarted"].iter()
             .all(|key|row.get(*key).is_none_or(|value|value.as_bool()==Some(false)||value.as_u64()==Some(0))),
         "incomplete Cargo test verdict");
-    outputs::cargo_harnesses(ctx,row,&cases,&deps)
+    outputs::cargo_harnesses(ctx,row,&cases,&deps,package)
 }
 
 fn upstream_check_receipt(ctx:&Context,row:&V,subject:&str,selector:&str)->Result<()> {
@@ -253,6 +254,8 @@ fn upstream_check_receipt(ctx:&Context,row:&V,subject:&str,selector:&str)->Resul
         Path::new(string(&row["outputLock"])?)==lock.as_path()&&
         Path::new(string(&row["cargoProgram"])?)==program.as_path(),
         "changed upstream check program, output or lock for {selector}");
+    require!(row["cargoProgramSha256"]==digest(&program)?,
+        "changed upstream Cargo executable for {selector}");
 
     // Compare the path argument as a host path so Windows slash spelling does
     // not affect identity. The command and all other arguments must match.

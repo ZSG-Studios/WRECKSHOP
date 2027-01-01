@@ -7,6 +7,7 @@ mod display;
 mod frames;
 mod performance;
 mod physics;
+mod run_result;
 mod strict;
 mod timing;
 
@@ -20,10 +21,10 @@ macro_rules! suite {
 
 fn inventory(name: &str) -> Result<(&'static str, usize, Check)> {
     Ok(match name {
-        "rendering-display" => suite!("display", 28, display::run),
-        "rendering-performance" => suite!("performance", 18, performance::run),
+        "rendering-display" => suite!("display", 29, display::run),
+        "rendering-performance" => suite!("performance", 29, performance::run),
         "rendering-timing" => suite!("timing", 2, timing::run),
-        "rendering-physics" => suite!("physics", 68, physics::run),
+        "rendering-physics" => suite!("physics", 69, physics::run),
         "rendering-frames" => suite!("frames", 4, frames::run),
         "rendering-frame-evidence" => suite!("frame-evidence", 22, frames::synthetic),
         _ => bail!("Unknown rendering suite {name}"),
@@ -103,6 +104,15 @@ fn analyze(work: &Path, pin:&str) -> Result<()> {
 fn main() -> Result<()> {
     let mut args = env::args_os().skip(1);
     let input = args.next().context("missing rendering work directory")?;
+    if input == "--steady-manifest" {
+        let out=args.next().context("missing fresh work directory")?;
+        let run=args.next().context("missing steady run directory")?;
+        ensure!(args.next().is_none(),"unexpected arguments");
+        let manifest=timing::steady_manifest(Path::new(&run))?;
+        let file=fs::File::create_new(Path::new(&out).join("timing-manifest.json"))?;
+        serde_json::to_writer_pretty(file,&manifest)?;
+        return Ok(());
+    }
     if input == "--live-frames" || input == "--live-performance" {
         let out=args.next().context("missing fresh work directory")?;
         let out=Path::new(&out);
@@ -134,6 +144,9 @@ fn main() -> Result<()> {
         let bytes=fs::read(path)?;
         ensure!(strict::digest(&bytes)==pin,"Original evidence binding changed");
         let binding=strict::parse(std::str::from_utf8(&bytes)?)?;
+        // Both name a live run by hand; a run that did not pass is refused.
+        if input=="--h11-public"{run_result::h11(&binding)?;}
+        if input=="--viewer-display"{run_result::viewer(&binding)?;}
         let report=if input=="--h11-public"{physics::public(&binding)?}
             else {display::review(&binding,input=="--full-display")?};
         serde_json::to_writer_pretty(fs::File::create_new(destination)?,&report)?;

@@ -46,10 +46,7 @@ fn paired_stall_records_and_reconciles_tick_debt() {
 
     let authority_trace = authority_bytes.text();
     let mut rows = authority_trace.lines();
-    assert_eq!(
-        rows.next().unwrap(),
-        r#"{"kind":"capture","schemaVersion":1,"runId":11,"sessionId":22,"process":31,"role":"authority"}"#
-    );
+    check_header(rows.next().unwrap(), 31, "authority").unwrap();
     let start = rows.next().unwrap();
     let stalled = rows.next().unwrap();
     let recovered = rows.next().unwrap();
@@ -83,10 +80,11 @@ fn paired_stall_records_and_reconciles_tick_debt() {
     reconcile_ticks(start, stalled, 60);
     reconcile_ticks(stalled, recovered, 6);
     let client_trace = client_bytes.text();
+    let mut client_rows = client_trace.lines();
+    check_header(client_rows.next().unwrap(), 32, "client").unwrap();
     assert_eq!(
-        client_trace.lines().collect::<Vec<_>>(),
+        client_rows.collect::<Vec<_>>(),
         [
-            r#"{"kind":"capture","schemaVersion":1,"runId":11,"sessionId":22,"process":32,"role":"client"}"#,
             concat!(
                 r#"{"kind":"frame","sequence":1,"elapsedNs":1000000000,"frame":301,"epoch":8,"confirmedTick":101,"#,
                 r#""appIntervalNs":{"value":1000000000},"cpuTimeNs":{"value":3000000},"#,

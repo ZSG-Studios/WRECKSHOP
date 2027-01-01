@@ -1,0 +1,7 @@
+{
+  "id": "readiness-at-or-after-deadline-stays-unpublished",
+  "filter": "runtime::supervisor::tests::readiness_at_or_after_deadline_stays_unpublished",
+  "source": "game/runtime/cases/supervisor/readiness_at_or_after_deadline_stays_unpublished.rs",
+  "group": "adapter-timing",
+  "windows_only": false
+}

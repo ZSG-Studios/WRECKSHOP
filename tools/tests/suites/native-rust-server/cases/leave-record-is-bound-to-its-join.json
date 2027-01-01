@@ -1,0 +1,7 @@
+{
+  "id": "leave-record-is-bound-to-its-join",
+  "filter": "server::authority::peer_timing::tests::leave_record_is_bound_to_its_join",
+  "source": "game/server/authority/cases/peer_timing/leave_record_is_bound_to_its_join.rs",
+  "group": "peer-timing",
+  "windows_only": false
+}

@@ -90,84 +90,78 @@ fn run_with_app_selection(
 ) -> Result<(), String> {
     use crate::shared::networking::connection::ServerCredentials;
 
-    let project = crate::runtime::selection::resolve(&config.experience)?;
-    if project.selection.experience != "movement" {
-        return Err(format!(
-            "experience {} is not enabled for Stage 1 live hosting",
-            project.selection.experience
-        ));
-    }
-    let version = crate::shared::networking::ProjectVersion::from_project(&project)?;
-    let requested = authority::RequestedGrants::from_names(
-        &project
-            .module
-            .as_ref()
-            .ok_or("live movement is missing its resolved guest")?
-            .requested,
-    )?;
-    let policy_text = authority::issuer::read_policy(&config.session_dir.join("policy.toml"))
-        .map_err(|_| "live movement requires an explicit session policy.toml")?;
-    let policy = authority::SessionPolicy::parse(&policy_text)
-        .map_err(|_| "live session policy was refused")?;
-    let mut app = build_app()?;
-    #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
-    let version = crate::runtime::launch::gameplay::project_version(&project, &app, version)?;
-    let module = project
-        .module
-        .ok_or("live movement is missing its resolved guest")?;
-    app.insert_resource(project.selection);
-    app.insert_resource(policy)
-        .insert_resource(requested)
-        .insert_resource(version);
-    authority::install(&mut app)?;
-    #[cfg(all(windows, debug_assertions))]
-    if let Some(selection) = contact {
-        selection.arm(app.world_mut())?;
-    }
-    live::require_reviewed_edges(&app)?;
-    sessions::stop::install(&mut app)?;
-
+    // Load first, so every refusal below also removes the provisioned files.
     let mut credentials = ServerCredentials::load_session(&config.session_dir)
         .map_err(|_| "could not load the provisioned live session")?;
-    let controls = {
+    let prepared = (|| -> Result<_, String> {
+        let project = crate::runtime::selection::resolve(&config.experience)?;
+        if project.selection.experience != "movement" {
+            return Err(format!(
+                "experience {} is not enabled for Stage 1 live hosting",
+                project.selection.experience
+            ));
+        }
+        let version = crate::shared::networking::ProjectVersion::from_project(&project)?;
+        let requested = authority::RequestedGrants::from_names(
+            &project
+                .module
+                .as_ref()
+                .ok_or("live movement is missing its resolved guest")?
+                .requested,
+        )?;
+        let policy_text =
+            authority::issuer::read_policy(&config.session_dir.join("policy.toml"))
+                .map_err(|_| "live movement requires an explicit session policy.toml")?;
+        let policy = authority::SessionPolicy::parse(&policy_text)
+            .map_err(|_| "live session policy was refused")?;
+        let mut app = build_app()?;
+        #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+        let version = crate::runtime::launch::gameplay::project_version(&project, &app, version)?;
+        let module = project
+            .module
+            .ok_or("live movement is missing its resolved guest")?;
+        app.insert_resource(project.selection);
+        app.insert_resource(policy)
+            .insert_resource(requested)
+            .insert_resource(version);
+        authority::install(&mut app)?;
+        #[cfg(all(windows, debug_assertions))]
+        if let Some(selection) = contact {
+            selection.arm(app.world_mut())?;
+        }
+        live::require_reviewed_edges(&app)?;
+        sessions::stop::install(&mut app)?;
+
         #[cfg(all(target_os = "windows", debug_assertions))]
+        let controls = if app
+            .world_mut()
+            .remove_resource::<OrdinaryFullControlExercise>()
+            .is_some()
         {
-            if app
-                .world_mut()
-                .remove_resource::<OrdinaryFullControlExercise>()
-                .is_some()
-            {
-                authority::controls::install_for_exercise(
-                    &mut app,
-                    &config.session_dir,
-                    &module,
-                    authority::controls::ControlExercise::D29Display,
-                )?
-            } else {
-                authority::controls::install(&mut app, &config.session_dir, &module)?
-            }
-        }
-        #[cfg(not(all(target_os = "windows", debug_assertions)))]
-        {
+            authority::controls::install_for_exercise(
+                &mut app,
+                &config.session_dir,
+                &module,
+                authority::controls::ControlExercise::D29Display,
+            )?
+        } else {
             authority::controls::install(&mut app, &config.session_dir, &module)?
-        }
-    };
-    let installed = live::install(&mut app, &config, module, &credentials);
-    #[cfg(all(
-        target_os = "windows",
-        debug_assertions,
-        not(feature = "gameplay-trial")
-    ))]
-    let installed = installed.and_then(|()| {
+        };
+        #[cfg(not(all(target_os = "windows", debug_assertions)))]
+        let controls = authority::controls::install(&mut app, &config.session_dir, &module)?;
+
+        live::install(&mut app, &config, module, &credentials)?;
+        #[cfg(all(
+            target_os = "windows",
+            debug_assertions,
+            not(feature = "gameplay-trial")
+        ))]
         if let Some(h11) = app.world_mut().remove_resource::<H11Startup>() {
             live::arm_h11(&mut app, h11.expected, h11.open_seconds)?;
         }
-        Ok(())
-    });
-    if let Err(error) = installed {
-        let _ = credentials.cleanup();
-        return Err(error);
-    }
+        Ok((app, controls))
+    })();
+    let (mut app, controls) = or_cleanup(prepared, &mut credentials)?;
     let associations = app
         .world()
         .resource::<authority::issuer::IssuedAttempts>()
@@ -183,9 +177,38 @@ fn run_with_app_selection(
     match (result, cleanup) {
         (Ok(()), Ok(())) => Ok(()),
         (Err(error), Ok(())) => Err(error),
-        (Ok(()), Err(_)) => Err("live credential cleanup failed".into()),
-        (Err(error), Err(_)) => Err(format!("{error}; live credential cleanup also failed")),
+        (Ok(()), Err(issuer)) => Err(issuer),
+        (Err(error), Err(issuer)) => Err(format!("{error}; {issuer}")),
     }
+}
+
+/// Remove the provisioned credential files when startup cannot continue.
+#[cfg(feature = "server")]
+fn or_cleanup<T>(
+    step: Result<T, String>,
+    credentials: &mut crate::shared::networking::connection::ServerCredentials,
+) -> Result<T, String> {
+    step.map_err(|error| match credentials.cleanup() {
+        Ok(()) => error,
+        Err(_) => format!("{error}; live credential cleanup also failed"),
+    })
+}
+
+/// Run one launch step for a Host that has not started. A refusal removes the
+/// provisioned credential files, as a refusal inside startup does.
+// Every caller is Windows-only or a case, so other targets would see dead code.
+#[cfg(all(feature = "server", any(windows, test)))]
+pub(crate) fn before_start<T>(config: &ServerConfig, step: Result<T, String>) -> Result<T, String> {
+    use crate::shared::networking::connection::ServerCredentials;
+
+    step.or_else(
+        |error| match ServerCredentials::load_session(&config.session_dir) {
+            Ok(mut credentials) => or_cleanup(Err(error), &mut credentials),
+            Err(_) => Err(format!(
+                "{error}; the live session was not loaded for cleanup"
+            )),
+        },
+    )
 }
 
 #[cfg(feature = "server")]
@@ -244,4 +267,12 @@ fn begin_role_app() -> bevy::app::App {
 #[cfg(feature = "server")]
 fn finish_role_app(app: &mut bevy::app::App) {
     app.add_plugins((crate::shared::physics::lane::register, simulation::register));
+}
+
+#[cfg(all(test, feature = "server"))]
+mod startup_cleanup {
+    include!("cases/failed_startup_step_removes_credential_files.rs");
+    include!("cases/early_refusal_removes_credential_files.rs");
+    include!("cases/refused_launch_step_removes_credential_files.rs");
+    include!("cases/refused_launch_arguments_remove_credential_files.rs");
 }

@@ -112,7 +112,7 @@ mod server {
 #[cfg(feature = "client")]
 mod client {
     use crate::shared::networking::protocol::*;
-    use bevy::prelude::*;
+    use bevy::{ecs::system::SystemParam, prelude::*};
     use lightyear::prelude::{Connected, MessageReceiver, Remote, client::NetcodeClient};
     use std::collections::VecDeque;
 
@@ -263,6 +263,16 @@ mod client {
         failed: bool,
     }
 
+    /// Messages produced by one receive pass, plus its optional diagnostic window.
+    #[derive(SystemParam)]
+    pub(super) struct Delivery<'w> {
+        observations: MessageWriter<'w, Observation>,
+        outcomes: MessageWriter<'w, InputOutcome>,
+        cues: MessageWriter<'w, ContactCue>,
+        #[cfg(all(windows, debug_assertions))]
+        history: Option<ResMut<'w, history::History>>,
+    }
+
     pub(super) fn observe(
         mut links: Query<
             (Entity, &mut MessageReceiver<UpdateRecord>),
@@ -271,10 +281,7 @@ mod client {
         baselines: Query<(&Baseline, &ConfirmedState), With<Remote>>,
         mut stream: Local<Stream>,
         mut last: ResMut<LastConfirmed>,
-        mut observations: MessageWriter<Observation>,
-        mut outcomes: MessageWriter<InputOutcome>,
-        mut cues: MessageWriter<ContactCue>,
-        #[cfg(all(windows, debug_assertions))] mut history: Option<ResMut<history::History>>,
+        mut delivery: Delivery,
     ) {
         let Ok((peer, mut receiver)) = links.single_mut() else {
             *stream = Stream::default();
@@ -291,10 +298,25 @@ mod client {
         if stream.failed {
             return;
         }
-        let checkpoint = baselines.single().ok();
+        consume(
+            receiver.receive(),
+            baselines.single().ok(),
+            &mut stream,
+            &mut last,
+            &mut delivery,
+        );
+    }
+
+    fn consume(
+        records: impl Iterator<Item = UpdateRecord>,
+        checkpoint: Option<(&Baseline, &ConfirmedState)>,
+        stream: &mut Stream,
+        last: &mut ResMut<LastConfirmed>,
+        delivery: &mut Delivery,
+    ) {
         #[cfg(all(windows, debug_assertions))]
-        if let Some(history) = history.as_deref_mut() {
-            history.begin(&stream, &last, checkpoint.map(|(_, state)| state.tick));
+        if let Some(history) = delivery.history.as_deref_mut() {
+            history.begin(stream, last, checkpoint.map(|(_, state)| state.tick));
         }
         if last.0.is_none()
             && let Some((base, _)) = checkpoint
@@ -305,20 +327,32 @@ mod client {
                 baseline: true,
             };
             stream.last_cue = base.state.tick;
-            observations.write(observation);
+            delivery.observations.write(observation);
             #[cfg(all(windows, debug_assertions))]
-            if let Some(history) = history.as_deref_mut() {
+            if let Some(history) = delivery.history.as_deref_mut() {
                 history.emitted(observation.state.tick);
             }
             last.0 = Some(observation);
         }
         // Replicon and the ordered channel can arrive in either order.
         // Never invent a join point or consume a partial journal.
-        for record in receiver.receive() {
+        let confirmed = match (last.0, checkpoint) {
+            (Some(current), Some((base, state))) if base.epoch == current.epoch => Some(state),
+            _ => None,
+        };
+        // Records retained by an earlier pass may be confirmed by now.
+        if let Some(confirmed) = confirmed
+            && !drain(confirmed, stream, last, delivery)
+        {
+            return;
+        }
+        for record in records {
             #[cfg(all(windows, debug_assertions))]
-            if let Some(history) = history.as_deref_mut() {
+            if let Some(history) = delivery.history.as_deref_mut() {
                 history.dequeued(&record);
             }
+            // Confirmed records have already left, so this bounds only the
+            // records that still wait for a checkpoint.
             if stream.pending.len() == 256 {
                 stream.failed = true;
                 stream.pending.clear();
@@ -329,13 +363,31 @@ mod client {
                 return;
             }
             stream.pending.push_back(record);
+            if let Some(confirmed) = confirmed
+                && !drain(confirmed, stream, last, delivery)
+            {
+                return;
+            }
         }
-        let (Some(mut current), Some((base, confirmed))) = (last.0, checkpoint) else {
-            return;
+        #[cfg(all(windows, debug_assertions))]
+        if confirmed.is_some()
+            && let Some(history) = delivery.history.as_deref_mut()
+        {
+            history.end();
+        }
+    }
+
+    /// Deliver every pending record the checkpoint covers. Returns false once
+    /// the stream has failed.
+    fn drain(
+        confirmed: &ConfirmedState,
+        stream: &mut Stream,
+        last: &mut ResMut<LastConfirmed>,
+        delivery: &mut Delivery,
+    ) -> bool {
+        let Some(mut current) = last.0 else {
+            return true;
         };
-        if base.epoch != current.epoch {
-            return;
-        }
         // The replicated component is the watermark. Retain exact intermediate
         // samples when Replicon coalesces multiple updates into one checkpoint.
         while let Some(record) = stream.pending.front() {
@@ -350,7 +402,7 @@ mod client {
                     );
                     stream.failed = true;
                     last.0 = None;
-                    return;
+                    return false;
                 }
             }
             let Some(record) = stream.pending.pop_front() else {
@@ -367,15 +419,15 @@ mod client {
                         state,
                         baseline: false,
                     };
-                    observations.write(current);
+                    delivery.observations.write(current);
                     #[cfg(all(windows, debug_assertions))]
-                    if let Some(history) = history.as_deref_mut() {
+                    if let Some(history) = delivery.history.as_deref_mut() {
                         history.emitted(current.state.tick);
                     }
                     last.0 = Some(current);
                 }
                 UpdateRecord::Outcome(reply) if reply.epoch == current.epoch => {
-                    outcomes.write(reply);
+                    delivery.outcomes.write(reply);
                 }
                 UpdateRecord::Cue(cue)
                     if cue.epoch == current.epoch
@@ -383,14 +435,69 @@ mod client {
                         && cue.tick <= current.state.tick =>
                 {
                     stream.last_cue = cue.tick;
-                    cues.write(cue);
+                    delivery.cues.write(cue);
                 }
                 _ => {}
             }
         }
-        #[cfg(all(windows, debug_assertions))]
-        if let Some(mut history) = history {
-            history.end();
+        true
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        use bevy::ecs::system::SystemState;
+
+        include!("cases/replication/confirmed_backlog_beyond_the_buffer_is_delivered.rs");
+        include!("cases/replication/unconfirmed_backlog_beyond_the_buffer_fails_the_stream.rs");
+
+        fn state(tick: u64) -> ConfirmedState {
+            ConfirmedState {
+                tick,
+                body_id: 7,
+                position_mm: [tick as i32, 0, 0],
+                owner: Some(31),
+                revision: 1,
+                contacts: 0,
+            }
+        }
+
+        /// Run receive passes from a baseline at tick 1. Each pass delivers
+        /// states for its tick range, then sees its confirmed checkpoint.
+        fn receive(passes: &[(std::ops::RangeInclusive<u64>, u64)]) -> (Stream, World) {
+            let mut world = World::new();
+            world.init_resource::<LastConfirmed>();
+            world.init_resource::<Messages<Observation>>();
+            world.init_resource::<Messages<InputOutcome>>();
+            world.init_resource::<Messages<ContactCue>>();
+            let mut stream = Stream::default();
+            let baseline = Baseline {
+                epoch: 4,
+                state: state(1),
+            };
+            let mut system = SystemState::<(ResMut<LastConfirmed>, Delivery)>::new(&mut world);
+            for (ticks, confirmed) in passes {
+                let (mut last, mut delivery) = system.get_mut(&mut world).unwrap();
+                consume(
+                    ticks.clone().map(|tick| UpdateRecord::State {
+                        epoch: 4,
+                        state: state(tick),
+                    }),
+                    Some((&baseline, &state(*confirmed))),
+                    &mut stream,
+                    &mut last,
+                    &mut delivery,
+                );
+            }
+            (stream, world)
+        }
+
+        fn delivered(world: &World) -> Vec<u64> {
+            world
+                .resource::<Messages<Observation>>()
+                .iter_current_update_messages()
+                .map(|observation| observation.state.tick)
+                .collect()
         }
     }
 }

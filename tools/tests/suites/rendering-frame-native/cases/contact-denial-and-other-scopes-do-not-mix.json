@@ -1,0 +1,4 @@
+{
+  "id": "contact-denial-and-other-scopes-do-not-mix",
+  "filter": "frames::collection::tests::contact_denial_and_other_scopes_do_not_mix"
+}

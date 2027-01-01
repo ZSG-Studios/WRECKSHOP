@@ -13,6 +13,24 @@ local input_modes = {
     ["concurrent-same-player"]={BOriginal="scripted",BReplacement="scripted"}
 }
 
+function requires_exit_clock(variant, role, attempt)
+    return role == "B" and attempt == 1 and
+        (variant == "crash-rejoin-inside-timeout" or variant == "crash-rejoin-moving-owner")
+end
+
+function verify_original_exit(work_dir, old, data)
+    assert(old and old.role == "B" and old.attempt == 1 and old.stop == "Crash" and old.closed == true and
+        old.exit ~= 0 and old.code == old.exit and sources.pin(old.exitSha256) and
+        sources.positive(old.exitObservedQpc) and sources.positive(old.exitQpcHz), "Missing original B exit clock proof")
+    local marker = path.join(work_dir,"B","exit.json")
+    local original = data.decode(sources.read(marker,old.exitSha256),"original B exit")
+    assert(original.schema == 1 and original.pid == old.pid and original.capture == old.capture and
+        original.code == old.exit and original.birthId == old.birthId and original.exitTime == old.exitTime and
+        original.startedAt == old.startedAt and original.exitedAt == old.exitedAt and
+        original.exitObservedQpc == old.exitObservedQpc and original.exitQpcHz == old.exitQpcHz,
+        "Original B exit clock proof changed")
+end
+
 function script(state,role,attempt,file,launched)
     if role == "Host" then
         assert(not file,"Unexpected script on the rejoin Host")
@@ -66,17 +84,8 @@ function compose(ctx,input,joined,roles,retained,plan,data)
     for name in pairs(modes) do
         assert(matched[name],"Missing reviewed rejoin client " .. name)
     end
-    if input.variant == "crash-rejoin-moving-owner" then
-        local old = assert(roles.B,"Missing original B closure")
-        assert(old.attempt == 1 and old.stop == "Crash" and old.exit ~= 0 and sources.pin(old.exitSha256) and
-            sources.positive(old.exitObservedQpc) and sources.positive(old.exitQpcHz),"Missing original B exit clock proof")
-        local marker = path.join(ctx.work_dir,"B","exit.json")
-        local original = data.decode(sources.read(marker,old.exitSha256),"original B exit")
-        assert(original.schema == 1 and original.pid == old.pid and original.capture == old.capture and
-            original.code == old.exit and original.birthId == old.birthId and original.exitTime == old.exitTime and
-            original.startedAt == old.startedAt and original.exitedAt == old.exitedAt and
-            original.exitObservedQpc == old.exitObservedQpc and original.exitQpcHz == old.exitQpcHz,
-            "Original B exit clock proof changed")
+    if requires_exit_clock(input.variant,"B",1) then
+        verify_original_exit(ctx.work_dir,roles.B,data)
     end
     joined.variantScriptSha256 = seen
     collector.compose(ctx,input,joined,roles,retained,plan,data)

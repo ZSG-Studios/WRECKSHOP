@@ -492,6 +492,71 @@ impl Receipt {
             self.run_id,self.session_id,self.process_identity,self.reason.map_or_else(||"null".into(),string),string(self.scope)).into_bytes()
     }
 }
+#[derive(Clone, Copy)]
+enum Stage {
+    Read,
+    Receipt,
+    Written,
+}
+
+/// One line per stage of a control: its sequence and the stage, nothing else.
+/// Another thread writes them, and a full or failed log drops the line, so no
+/// control waits for a log or fails on one.
+#[derive(Clone)]
+struct ControlLog {
+    lines: Option<SyncSender<(u32, Stage)>>,
+    last: [u32; 3],
+}
+impl ControlLog {
+    fn start(mut output: impl io::Write + Send + 'static) -> Self {
+        let (lines, queued) = mpsc::sync_channel::<(u32, Stage)>(64);
+        let writer = std::thread::Builder::new()
+            .name("host-control-log".into())
+            .spawn(move || {
+                for (sequence, stage) in queued {
+                    let stage = match stage {
+                        Stage::Read => "read",
+                        Stage::Receipt => "receipt",
+                        Stage::Written => "written",
+                    };
+                    let _ = io::Write::write_fmt(
+                        &mut output,
+                        format_args!("host_control sequence={sequence} stage={stage}\n"),
+                    );
+                }
+            });
+        Self {
+            lines: writer.is_ok().then_some(lines),
+            last: [0; 3],
+        }
+    }
+    /// A repeated or older sequence is not logged again.
+    fn record(&mut self, sequence: u32, stage: Stage) {
+        let last = &mut self.last[stage as usize];
+        if sequence > *last {
+            *last = sequence;
+            if let Some(lines) = &self.lines {
+                let _ = lines.try_send((sequence, stage));
+            }
+        }
+    }
+}
+
+/// The Host update's end of the reply channel.
+struct ReplyHandoff {
+    replies: SyncSender<(u32, Receipt)>,
+    log: ControlLog,
+}
+impl ReplyHandoff {
+    fn try_send(
+        &mut self,
+        reply: (u32, Receipt),
+    ) -> Result<(), mpsc::TrySendError<(u32, Receipt)>> {
+        self.log.record(reply.0, Stage::Receipt);
+        self.replies.try_send(reply)
+    }
+}
+
 pub(in crate::server) struct Bridge {
     requests: SyncSender<(u32, Request)>,
     replies: Receiver<(u32, Receipt)>,
@@ -499,6 +564,7 @@ pub(in crate::server) struct Bridge {
     exercise: ControlExercise,
     waiting: bool,
     files: Option<super::control_files::ControlFiles>,
+    log: ControlLog,
 }
 impl Bridge {
     pub(super) fn prepare_files(&mut self, directory: &Path) -> io::Result<()> {
@@ -531,6 +597,7 @@ impl Bridge {
                 Ok((sequence, receipt)) if sequence == self.next => {
                     let bytes = receipt.bytes();
                     files.write_reply(sequence, &bytes)?;
+                    self.log.record(sequence, Stage::Written);
                     self.next += 1;
                     self.waiting = false;
                 }
@@ -546,6 +613,7 @@ impl Bridge {
                 Err(error) => return Err(error),
                 Ok(_) => {
                     let bytes = files.read_request(self.next)?;
+                    self.log.record(self.next, Stage::Read);
                     let request: Request = toml::from_str(
                         std::str::from_utf8(&bytes)
                             .map_err(|_| io::Error::other("control encoding refused"))?,
@@ -569,7 +637,7 @@ impl Bridge {
 #[derive(Resource)]
 pub(super) struct LocalControls {
     requests: Mutex<Receiver<(u32, Request)>>,
-    replies: SyncSender<(u32, Receipt)>,
+    replies: ReplyHandoff,
     module: Module,
     ceiling: SessionPolicy,
     expected_build: Option<[u8; 32]>,
@@ -715,12 +783,16 @@ pub(in crate::server) fn install_for_exercise(
         .ok_or("missing explicit policy")?;
     let (request_tx, request_rx) = mpsc::sync_channel(1);
     let (reply_tx, reply_rx) = mpsc::sync_channel(1);
+    let log = ControlLog::start(io::stderr());
     let restoration =
         Restoration::new().map_err(|_| "could not prepare owned addon restoration executor")?;
     app.insert_resource(RestorationStopRecord::default());
     app.insert_resource(LocalControls {
         requests: Mutex::new(request_rx),
-        replies: reply_tx,
+        replies: ReplyHandoff {
+            replies: reply_tx,
+            log: log.clone(),
+        },
         module: copy_module(module),
         ceiling,
         expected_build,
@@ -749,6 +821,7 @@ pub(in crate::server) fn install_for_exercise(
         exercise,
         waiting: false,
         files: None,
+        log,
     }))
 }
 fn drive(
@@ -845,8 +918,8 @@ fn drive(
                                 executable: None,
                                 expected_build,
                                 instance: 1,
-                                fuel: 100_000,
-                                epochs: 100,
+                                fuel: crate::server::live::MOVEMENT_FUEL,
+                                epochs: crate::server::live::MOVEMENT_EPOCHS,
                                 startup_timeout: Duration::from_secs(10),
                             };
                             match executing_trace {
@@ -1194,4 +1267,23 @@ mod adapter_timing_tests {
     include!("cases/controls/failed_handoff_has_no_constructor_credit.rs");
     include!("cases/controls/expiry_keeps_original_boundary.rs");
     include!("cases/controls/adoption_completion_and_disposal_are_distinct.rs");
+}
+
+#[cfg(all(test, windows))]
+mod control_log_tests {
+    use super::*;
+    use crate::shared::networking::connection::private_process;
+
+    struct Output(mpsc::Sender<Vec<u8>>);
+    impl io::Write for Output {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            let _ = self.0.send(bytes.to_vec());
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    include!("cases/controls/a_control_logs_read_receipt_and_written_in_order.rs");
 }

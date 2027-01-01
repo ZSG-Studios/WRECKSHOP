@@ -1,0 +1,13 @@
+{
+  "id": "scenario-shared-b-capture-reference-array",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-shared-b-capture-reference-array.json",
+  "native_source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-shared-b-capture-reference-array.json",
+  "mode": "scenario",
+  "refuse": "original B:1 capture association",
+  "changes": [
+    {
+      "path": "Closure.SharedScope.Captures.B:1",
+      "op": "wrap"
+    }
+  ]
+}

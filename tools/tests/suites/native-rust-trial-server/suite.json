@@ -10,6 +10,7 @@
     {"id": "independently-authored-motion-keeps-the-route-with-no-observation", "file": "cases/independently-authored-motion-keeps-the-route-with-no-observation.json", "native_source": "game/server/live/trial_application.rs"},
     {"id": "setup-invokes-the-ordinary-callback-once-without-trial-observation", "file": "cases/setup-invokes-the-ordinary-callback-once-without-trial-observation.json", "native_source": "game/server/live/trial_application.rs"},
     {"id": "missing-observation-does-not-suppress-authored-release", "file": "cases/missing-observation-does-not-suppress-authored-release.json", "native_source": "game/server/live/trial_fixture.rs"},
-    {"id": "unavailable-raw-keeps-actual-owned-input-and-callback", "file": "cases/unavailable-raw-keeps-actual-owned-input-and-callback.json", "native_source": "game/server/live/trial_fixture.rs"}
+    {"id": "unavailable-raw-keeps-actual-owned-input-and-callback", "file": "cases/unavailable-raw-keeps-actual-owned-input-and-callback.json", "native_source": "game/server/live/trial_fixture.rs"},
+    {"id": "trial-host-installs-its-own-schema", "file": "cases/trial-host-installs-its-own-schema.json", "native_source": "game/server/authority/trial_observer_tests.rs"}
   ]
 }

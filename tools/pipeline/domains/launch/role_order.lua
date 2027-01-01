@@ -7,6 +7,10 @@ local function wait(role,name) return {"barrier",role,name} end
 local host,ready,a = start("Host",1),wait("Host","host-ready"),start("A",1)
 local leave_a,leave_host = stop("A"),stop("Host")
 local ordinary = {host,a,start("B",1),stop("B"),leave_a,leave_host}
+local paired = {
+    host,a,start("B",1),{"paired-ready"},{"connect-ready","A"},{"connect-ready","B"},
+    stop("B"),leave_a,leave_host
+}
 local selected = {
     host,ready,wait("Host","supplemental-host-bound"),a,wait("A","supplemental-a-baseline"),
     wait("A","supplemental-a-owned"),start("B",1),wait("B","supplemental-b-baseline"),
@@ -18,10 +22,12 @@ local frame = wait("BClean","replacement-attempt")
 local joined = wait("BClean","replacement-first-baseline")
 
 local orders = {
-    EarlyMovement = ordinary, OfflineLocal = ordinary, LaneLimit = ordinary,
+    EarlyMovement = ordinary, OfflineLocal = ordinary, LaneLimit = ordinary, Steady = ordinary,
     GameplayZero = selected, GameplayImpaired = selected,
     ContactDenial = {host,ready,a,wait("A","contact-a-owned"),start("B",1),stop("B"),leave_a,leave_host},
     H11 = {host,a,leave_a,leave_host},
+    -- The only order without a Host (WS-184): one client quits while connecting.
+    PendingConnection = {a,leave_a},
     Full = {
         host,ready,start("Blank",1),wait("Blank","blank-menu-camera"),stop("Blank"),
         a,wait("A","a-exit"),start("B",1),wait("B","b-first-join"),
@@ -52,8 +58,12 @@ local variants = {
     }
 }
 
-function bind(input)
+function bind(input,paired_readiness)
     local order = orders[input.mode]
+    if paired_readiness then
+        assert(paired_readiness == true and input.mode == "EarlyMovement","Unexpected paired readiness order")
+        order = paired
+    end
     if input.mode == "RejoinVariant" then order = variants[input.variant] end
     assert(order,"No reviewed role order")
     local index,busy = 1,false

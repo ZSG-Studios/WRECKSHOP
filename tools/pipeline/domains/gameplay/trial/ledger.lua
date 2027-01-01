@@ -1,6 +1,6 @@
 -- Synthetic fixtures exercise the public observation contract only.
 -- Producer rows are constructed independently of the projection and verdict.
-local function make_capture(h,s)
+local function make_capture(h,s,null)
     local t,leg=s.anchor,s.leg
     local rows={{kind="authorityCapture",schemaVersion=1,runId=71,sessionId=72,process=81}}
     local function emit(r)
@@ -18,7 +18,10 @@ local function make_capture(h,s)
     local a,b=x.ClientA.Lines,x.ClientB.Lines
     table.insert(a,h.snapshot(4,t-788,"None",-100,0,0,"true"))
     table.insert(a,string.format("client_input local_us=2 epoch=4 sequence=1 confirmed_tick=%d target_tick=%d action=take",t-788,t-782))
-    table.insert(a,string.format("client_outcome local_us=3 epoch=4 sequence=1 settled_through=1 tick=%d request_id=21 refusal=None",t-782))
+    table.insert(a,string.format("client_outcome local_us=3 epoch=4 sequence=1 settled_through=1 tick=%d request_id=0 refusal=None",t-782))
+    -- Independent release schedule in physical (tick, event, copy) order.
+    local releases=leg=="zero" and {{0,0,0},{1,1,0},{2,2,0},{3,3,0},{4,4,0}} or
+        {{5,1,0},{5,3,0},{6,1,1},{7,0,0},{8,0,1},{13,4,0}}
     local sources={}
     for event=0,4 do
         x.EligibilityByTarget[h.decimal(t+12+event)]=t+event-4
@@ -29,8 +32,17 @@ local function make_capture(h,s)
             provenance="observed",arrivalKind="original"}))
         local source=h.clone(base,{originalArrivalOrdinal=ordinal,sourceTick=t+event,availableTick=t+event})
         sources[event]=source
-        emit(h.clone(source,{eventKind="sourceSlot"}))
-        emit(h.clone(source,{eventKind="decision",decisionTick=t+event,dropped=leg=="impaired" and event==2}))
+        emit(h.clone(source,{eventKind="sourceSlot",applicationTick=t+event,applicationOrder=2*event+1}))
+        local decision=h.clone(source,{eventKind="decision",decisionTick=t+event,
+            applicationTick=t+event,applicationOrder=2*event+2,dropped=leg=="impaired" and event==2,
+            plannedOriginal=null,plannedCopy=null})
+        for index,release in ipairs(releases) do
+            if release[2]==event then
+                decision[release[3]==0 and "plannedOriginal" or "plannedCopy"]={
+                    releaseOrdinal=index-1,plannedReleaseTick=t+release[1]}
+            end
+        end
+        emit(decision)
         if event==0 then
             emit(h.clone(base,{eventKind="rawArrival",occurrenceRef=31,arrivalOrdinal=2,arrivalTick=t+1,
                 provenance="observed",arrivalKind="retry"}))
@@ -38,9 +50,6 @@ local function make_capture(h,s)
                 dispositionTick=t+1,disposition="excluded-retry"}))
         end
     end
-    -- Independent release schedule in physical (tick, event, copy) order.
-    local releases=leg=="zero" and {{0,0,0},{1,1,0},{2,2,0},{3,3,0},{4,4,0}} or
-        {{5,1,0},{5,3,0},{6,1,1},{7,0,0},{8,0,1},{13,4,0}}
     for i,entry in ipairs(releases) do
         local tick,copy=t+entry[1],entry[3]
         local key=h.clone(sources[entry[2]],{releaseOrdinal=i-1,copy=copy,plannedReleaseTick=tick,actualReleaseTick=tick})
@@ -173,7 +182,7 @@ local function close(h,x,streams,finish,s)
             origins[r.event],formed[r.formationRef]=r.formationRef,true
         else
             -- Local rows follow invocation order even when completions finish out of order.
-            assert(origins[r.event],"retry before original invocation")
+            if not origins[r.event] then return "retry before original invocation" end
             assert(origins[r.event]==r.formationRef,"retry changed formation")
         end
         indexed[r.occurrenceRef],completions[r.completion],last=r,true,r.line
@@ -224,16 +233,124 @@ local function replace_line(lines,change)
     lines[at]=lines[at]:sub(1,first-1)..change.to..lines[at]:sub(last+1)
 end
 
+-- Exercise the closed-reader boundaries on fresh synthetic rows. The ordinary
+-- joint ledger below remains unchanged, including its original line numbers.
+local function joint_boundaries(p,s)
+    local h=p.common
+    local pcall=import("lib.lua.pcall",{anonymous=true})
+    local function refuses(reason,fn)
+        local ok,err=pcall(fn)
+        assert(not ok and tostring(err):find(reason,1,true),"expected refusal: "..reason)
+    end
+    local x=make_capture(h,s,p.json.purenull)
+    local client=s.leg=="zero" and x.ClientA or x.ClientB
+    local before=s.anchor-4
+    local declaration={kind="admittedPeer",sequence=1,epoch=client.Epoch,player=client.Player,peer=client.Peer}
+    if s.leg=="impaired" then declaration.tick=p.json.purenull end
+    local activation=h.clone(declaration,{sequence=2,tick=before-1})
+    local function admit(rows) return h.admission(rows,client,before,p.json.purenull) end
+    assert(admit({declaration,activation})==activation)
+    refuses("missing timed trial activation",function() admit({declaration}) end)
+    refuses("repeated trial admission declaration",function() admit({declaration,declaration,activation}) end)
+    refuses("wrong or repeated trial admission",function() admit({declaration,activation,activation}) end)
+    refuses("wrong or repeated trial admission",function() admit({activation,declaration}) end)
+    refuses("wrong or repeated trial admission",function()
+        admit({h.clone(declaration,{peer=client.Peer+1}),activation})
+    end)
+    refuses("invalid trial activation",function() admit({declaration,h.clone(activation,{sequence=1})}) end)
+    refuses("invalid trial activation",function() admit({declaration,h.clone(activation,{tick=before})}) end)
+
+    -- Use the same client parser branch as the closed live comparison. Only
+    -- the receipt position moves, never the authored cue tick or identity.
+    local lines=client.Lines
+    local cue,last
+    for i,line in ipairs(lines) do
+        if line:match("^client_cue ") then cue=i end
+        if line:match("^client_observation ") then last=i end
+    end
+    assert(cue and last and cue<last and h.view(lines[last]).tick==s.finalTick)
+    local row=table.remove(lines,cue)
+    table.insert(lines,last,row)
+    local reader=h.clone(p,{live=true,workers=import("workers",{rootdir=os.scriptdir(),anonymous=true})})
+    local function project() return p.projection.read(reader,x,x.CallbackInventory,false) end
+    local observed=assert(project(),"cue at final confirmation refused")
+    local function challenge(row,key,value,reason)
+        local saved=row[key]
+        row[key]=value
+        refuses(reason,project)
+        row[key]=saved
+    end
+    local first,third=observed.Decisions[1],observed.Decisions[3]
+    local plan_error="trial decision plan differs from the selected profile"
+    local stamp_error="trial decision source or stamp differs"
+    challenge(first.plannedOriginal,"plannedReleaseTick",first.plannedOriginal.plannedReleaseTick+1,plan_error)
+    challenge(first,"applicationOrder",observed.SourceSlots[1].applicationOrder,stamp_error)
+    challenge(first,"applicationTick",first.decisionTick+1,stamp_error)
+    challenge(observed.Collected[1],"applicationOrder",observed.Decisions[5].applicationOrder,stamp_error)
+    challenge(third,"action","left","wrong trial event identity")
+    if s.leg=="impaired" then
+        assert(third.dropped and third.plannedOriginal==p.json.purenull and third.plannedCopy==p.json.purenull)
+        challenge(third,"plannedOriginal",first.plannedOriginal,plan_error)
+        challenge(third,"plannedCopy",nil,plan_error)
+        challenge(first,"plannedCopy",observed.Decisions[2].plannedCopy,plan_error)
+        challenge(first.plannedCopy,"releaseOrdinal",first.plannedOriginal.releaseOrdinal,plan_error)
+        local copy=observed.Intake[first.plannedCopy.releaseOrdinal+1]
+        assert(copy.copy==1 and copy.occurrenceRef==first.occurrenceRef)
+        local original=copy.occurrenceRef
+        copy.occurrenceRef=observed.RawArrivals[2].occurrenceRef
+        local rejected,why=project()
+        assert(not rejected and why=="Trial row lost its actual source formation or occurrence",
+            "duplicate accepted retry lineage")
+        copy.occurrenceRef=original
+    else
+        challenge(first,"plannedCopy",first.plannedOriginal,plan_error)
+    end
+    assert(project(),"restored decision fixture differs")
+    local final=h.view(lines[last-1])
+    table.insert(lines,last,h.snapshot(client.Epoch,s.finalTick+1,final.owner,final.positionMm[1],
+        final.revision,final.contacts,"false"))
+    refuses("recipient cue outside confirmation window",project)
+end
+
 function run(p,s)
     local h,op=p.common,s.operation
-    local x,terminal=make_capture(h,s)
+    local x,terminal=make_capture(h,s,p.json.purenull)
     local rows=x.AuthorityCapture
     local streams,why=p.projection.read(p,x,x.CallbackInventory,false)
     assert(streams,why or "missing synthetic projection")
     if s.family=="occurrences" then
         local result,w=p.finish.witness(h,rows,s.leg,s.anchor)
         assert(result=="bound","incomplete unmodified terminal")
-        if s.changes then
+        if op=="validates-raw-arrival-actions" then
+            assert(close(h,x,streams,w,s)=="proved","unmodified arrival fixture did not close")
+            local original,retry=streams.RawArrivals[1],streams.RawArrivals[2]
+            assert(original and retry and original.arrivalKind=="original" and retry.arrivalKind=="retry" and
+                original.formationRef==retry.formationRef and original.action=="right" and retry.action=="right",
+                "missing original and retry arrival actions")
+            local pcall=import("lib.lua.pcall",{anonymous=true})
+            local function reject_action(arrival,action)
+                local saved=arrival.action
+                arrival.action=action
+                local ok,err=pcall(function() return p.projection.read(p,x,x.CallbackInventory,false) end)
+                arrival.action=saved
+                assert(not ok and tostring(err):find("wrong trial event identity",1,true),
+                    "reader accepted an invalid "..arrival.arrivalKind.." raw arrival action")
+            end
+            reject_action(original,"left")
+            reject_action(original,nil)
+            reject_action(retry,"left")
+            reject_action(retry,nil)
+            return "invalid raw arrival actions refused"
+        elseif op=="retry-before-original" then
+            local lines=x.ClientA.Lines
+            assert(close(h,x,streams,w,s)=="proved","unmodified local occurrence fixture did not close")
+            local attempts=h.filter(read(lines,h.identifier).rows,"event",0)
+            local original,retry=attempts[1],attempts[2]
+            assert(original and retry and original.arrivalKind=="original" and retry.arrivalKind=="retry" and
+                original.formationRef==retry.formationRef and original.line<retry.line,
+                "missing ordered original and retry fixture")
+            lines[original.line],lines[retry.line]=lines[retry.line],lines[original.line]
+        elseif s.changes then
             for _,change in ipairs(s.changes) do replace_line(x.ClientA.Lines,change) end
         elseif op=="missing-selected-finish" then w=nil
         elseif op=="ordinary-stop-substitution" then w.SourceSequence=w.SourceSequence+s.sequenceOffset
@@ -254,7 +371,13 @@ function run(p,s)
         elseif op=="repeated" then
             assert(s.copies==2,"expected repeated finish")
             table.insert(rows,h.clone(terminal))
-        else assert(op=="joins-finish-and-local-ledgers","unknown joint case") end
+        else
+            assert(op=="joins-finish-and-local-ledgers","unknown joint case")
+            joint_boundaries(p,s)
+        end
+    elseif op=="array-snapshot-at-finish" then
+        assert(p.finish.witness(h,rows,s.leg,s.anchor)=="bound","unmodified final commit fixture did not bind")
+        commit.snapshot=p.data.array({commit.snapshot})
     elseif op=="premature-at-finish" then
         local a,b=commit.sequence,terminal.sequence
         rows[a+1],rows[b+1]=terminal,commit

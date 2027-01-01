@@ -46,10 +46,19 @@ local function mapping()
     return by_id
 end
 
+local workspace_members = {
+    "game/Cargo.toml", "game/runtime/addon-worker/Cargo.toml", "game/shared/world/Cargo.toml"
+}
+
+function input_paths()
+    return table.join({"Cargo.toml", "Cargo.lock", ".cargo/config.toml",
+        "tools/addons/dotnet/pack", "tools/pipeline/domains/build/pack.lua", "tools/tests/suites/build-dotnet-pack"},
+        workspace_members)
+end
+
 local function inputs(ctx)
     local files = import("tools.pipeline.domains.build.files", {rootdir = ctx.root, anonymous = true})
-    return files.snapshot(ctx.root, {"Cargo.toml", "Cargo.lock", ".cargo/config.toml",
-        "tools/addons/dotnet/pack", "tools/pipeline/domains/build/pack.lua", "tools/tests/suites/build-dotnet-pack/suite.json"})
+    return files.snapshot(ctx.root, input_paths())
 end
 
 local function equal_files(before, after)
@@ -66,7 +75,16 @@ local function execute(ctx, selected, work)
     local build = import("tools.pipeline.core.build", {rootdir = ctx.root, anonymous = true})
     local env = build.env(ctx)
     local target = assert(env.target_triple)
-    local output = path.join(work, "target")
+    -- Keep the native Cargo target short without moving the selection's logs.
+    local run = path.directory(work)
+    local selection = path.filename(work):match("^([1-9]%d*)%-build%-dotnet%-pack$")
+    assert(work == ctx.work_dir and selection and ctx.run_id == path.filename(run) and
+           run == path.join(ctx.root, ".data", "validation", "verification", ctx.run_id) and
+           os.isdir(work) and not os.islink(work) and os.isdir(run) and not os.islink(run),
+           "Wrong packer verification root")
+    local target_dir = "d" .. selection
+    local output = path.join(run, target_dir)
+    assert(not os.exists(output) and not os.islink(output), "Existing or linked packer target")
     local flags = {"test", "--locked", "--offline", "--color", "never", "--message-format=json",
                    "--package", "wreckshop-dotnet-pack", "--bin", "wreckshop-dotnet-pack",
                    "--target", target, "--target-dir", output, "--", "--format", "pretty"}
@@ -80,9 +98,11 @@ local function execute(ctx, selected, work)
         table.insert(flags, selected[1].name)
     end
     assert(not ctx.cancelled(), "cancelled before packer tests")
-    local stdout, stderr = build.cargo(ctx, flags, {curdir = ctx.root})
-    io.writefile(path.join(work, "stdout.log"), stdout)
-    io.writefile(path.join(work, "stderr.log"), stderr)
+    local stdout, stderr = build.cargo(ctx, flags, {
+        curdir = ctx.root,
+        stdout = path.join(work, "stdout.log"),
+        stderr = path.join(work, "stderr.log"),
+    })
     local artifact, running, announced, passed, terminal = nil, nil, false, 0, false
     for line in stderr:gmatch("[^\r\n]+") do
         if line:match("^%s*Running%s+") then
@@ -126,11 +146,23 @@ local function execute(ctx, selected, work)
     assert(unit and #unit == 16 and suffix == env.exe_suffix and os.isfile(artifact) and os.filesize(artifact) > 0,
            "invalid packer test binary: " .. artifact)
     return {binary = relative, sha256 = assert(hash.sha256(artifact)), target = target, passed = passed,
-            filtered = 32 - count, tests = selected}
+            target_dir = target_dir,
+            filtered = 32 - count, tests = selected,
+            stdout_sha256 = env.files.digest(stdout), stderr_sha256 = env.files.digest(stderr)}
+end
+
+local function check_case(ctx, row, spec, expected, before)
+    local case_path = "tools/tests/suites/build-dotnet-pack/" .. row.file
+    assert(hash.sha256(path.join(ctx.root, case_path)):upper() == before[case_path],
+           "stale packer case " .. row.id)
+    assert(spec.schema == 1 and spec.id == row.id and spec.native == expected.name and
+           spec.source == "tools/addons/dotnet/pack/src/" .. expected.source,
+           "wrong packer selector or source for " .. row.id)
 end
 
 function run(ctx)
     local suite = import("tools.pipeline.domains.build.suite", {rootdir = ctx.root, anonymous = true})
+    local data = import("tools.pipeline.core.data", {rootdir = ctx.root, anonymous = true})
     local json = import("core.base.json")
     assert(ctx.offline and not os.getenv("WRECKSHOP_VALIDATION_SLOT"),
            "the packer uses the primary offline workspace")
@@ -142,6 +174,11 @@ function run(ctx)
     assert(#names == 32 and #ctx.cases == (ctx.scope == "suite" and 32 or 1), "wrong packer selection count")
     local by_id, selected, seen, evidence = mapping(), {}, {}, nil
     local before = inputs(ctx)
+    -- Cargo loads every workspace member manifest even for the selected package.
+    for _, member in ipairs(workspace_members) do
+        assert(before[member] == hash.sha256(path.join(ctx.root, member)):upper(),
+               "missing or stale packer workspace member " .. member)
+    end
     for _, row in ipairs(ctx.cases) do
         assert(not ctx.cancelled(), "cancelled before " .. row.id)
         local test = assert(by_id[row.id], row.id .. " [" .. row.file .. "] unknown packer selector")
@@ -156,16 +193,20 @@ function run(ctx)
         assert(first and not owner:find(include, first + 1, true) and attributes == 1 and
                code:match("#%[test%]%s+fn " .. test.leaf .. "%(%)%s*{"),
                row.id .. " [" .. test.source .. "] missing or duplicate test")
+        assert(row.file == "cases/" .. row.id .. ".json", "wrong packer case file for " .. row.id)
+        local file = path.join(ctx.suite_dir, row.file)
+        assert(os.isfile(file) and not os.islink(file), "missing or linked packer case " .. row.id)
+        check_case(ctx, row, data.read(file), test, before)
         table.insert(selected, test)
     end
     return suite.run(ctx, function(current, row, spec, case_dir)
         local expected = by_id[row.id]
-        assert(spec.schema == 1 and spec.id == row.id and spec.native == expected.name and
-               spec.source == "tools/addons/dotnet/pack/src/" .. expected.source,
-               "wrong packer selector or source for " .. row.id)
+        check_case(current, row, spec, expected, before)
         if not evidence then
+            equal_files(before, inputs(current))
             evidence = execute(current, selected, current.work_dir)
             equal_files(before, inputs(current))
+            evidence.input_sha256 = before
             io.writefile(path.join(current.work_dir, "native.json"), json.encode(evidence))
         end
         io.writefile(path.join(case_dir, "observed.json"), json.encode({name = expected.name, source = spec.source,

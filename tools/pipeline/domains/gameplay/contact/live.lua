@@ -185,7 +185,8 @@ function review(data,selection,anchor,opening,closed)
             base.Eligible==true and base.Epoch==raw.epoch and raw.epoch==who.Epoch and
             base.Process==who.Process and base.Tick==raw.tick and
             who.BaselineTick==raw.tick and raw.tick<=scenario.Plan.FirstOfferTick and b.BodyId==raw.bodyId and
-            base.BodyId==ids.decimal(raw.bodyId) and base.Line==raw.line and lines.BaselineLine==raw.line and
+            base.BodyId==ids.decimal(raw.bodyId) and physical.matches_original_line(raw,base.Line) and
+            physical.matches_original_line(raw,lines.BaselineLine) and
             lines.Process==who.Process and lines.Epoch==raw.epoch and type(base.SourceRef)=="string" and
             base.SourceRef:match("%S"),"original baseline or retained line differs")
     end

@@ -32,6 +32,39 @@ local function application_case(dir,m)
     rejects(inspect,"display return differs from original journal occurrence")
 end
 
+local function authority_transition_case(dir,request)
+    local verify=import("viewer",{rootdir=path.join(dir,"../session"),anonymous=true}).verify_authority_transition
+    local wake,target=request.WakeTick,request.WakeTick+1
+    local function lane(tick,sequence)
+        return {kind="laneCommit",tick=tick,sequence=sequence,snapshotStatus="observed",snapshot={bodyId=17}}
+    end
+    local wake_row,application_row=lane(wake,3),lane(target,6)
+    local prior=lane(request.PriorTick,2)
+    local decision={kind="viewerDisplayScheduled",step="hidePosition",player=23,admissionSequence=1,
+        anchorTick=4000,stagedAfterTick=wake,targetTick=target,sequence=4}
+    local application={kind="viewerDisplay",step="hidePosition",player=23,anchorTick=4000,
+        targetTick=target,outcome="applied",tick=target,sequence=5}
+    local state={body=17,anchor=4000,roles={A={Peer=31},B={Peer=32,Player=23,AdmissionSequence=1}},
+        state={journal={commits={[wake]=wake_row,[target]=application_row},rows={wake_row,decision,application,application_row}}}}
+    local function inspect() verify(state,request,prior,1,decision,application) end
+    inspect()
+    for _,row in ipairs({wake_row,application_row}) do
+        row.snapshot.bodyId=18
+        rejects(inspect,"unobserved or foreign viewer commit")
+        row.snapshot.bodyId=17
+    end
+    decision.kind="viewerDisplay"
+    rejects(inspect,"wrong original decision or committed wake")
+    decision.kind="viewerDisplayScheduled"
+    application.kind="viewerDisplayScheduled"
+    rejects(inspect,"viewer transition missed or out of order")
+    application.kind="viewerDisplay"
+    application.tick=target+1
+    rejects(inspect,"viewer transition missed or out of order")
+    application.tick=target
+    inspect()
+end
+
 function check(ctx,dir,m,stock,receipt,spec,work,frozen,projection)
     local adapter=import("full",{rootdir=dir,anonymous=true})
     local src=import("sources",{rootdir=path.join(dir,"../session"),anonymous=true})
@@ -66,6 +99,7 @@ function check(ctx,dir,m,stock,receipt,spec,work,frozen,projection)
         rejects(prepare,"original D29 selection and explicit startup differ")
         if split then
             application_case(dir,m)
+            authority_transition_case(dir,projection.FullDisplay.Requests[1])
             display.Session=10
             rejects(function() adapter.bind(input.d29,9,display) end,"independent display startup differs")
         else

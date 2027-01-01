@@ -22,6 +22,36 @@
     {
       "id": "stock-and-map-are-distinct",
       "file": "cases/stock-and-map-are-distinct.json"
+    },
+    {
+      "id": "addon-denial-refuses-host-cue",
+      "file": "cases/addon-denial-refuses-host-cue.json",
+      "native_source": "tools/tests/suites/gameplay-d29/denial_readers.lua"
+    },
+    {
+      "id": "addon-denial-refuses-delivered-contact",
+      "file": "cases/addon-denial-refuses-delivered-contact.json",
+      "native_source": "tools/tests/suites/gameplay-d29/denial_readers.lua"
+    },
+    {
+      "id": "addon-denial-refuses-early-restoration",
+      "file": "cases/addon-denial-refuses-early-restoration.json",
+      "native_source": "tools/tests/suites/gameplay-d29/denial_readers.lua"
+    },
+    {
+      "id": "full-viewer-contact-refuses-leaked-cue",
+      "file": "cases/full-viewer-contact-refuses-leaked-cue.json",
+      "native_source": "tools/tests/suites/gameplay-d29/denial_readers.lua"
+    },
+    {
+      "id": "full-display-input-from-closed-run",
+      "file": "cases/full-display-input-from-closed-run.json",
+      "native_source": "tools/tests/suites/gameplay-d29/cases/full-display-input-from-closed-run.lua"
+    },
+    {
+      "id": "cue-completion-before-loss",
+      "file": "cases/cue-completion-before-loss.json",
+      "native_source": "tools/tests/suites/gameplay-d29/cases/cue-completion-before-loss.lua"
     }
   ]
 }

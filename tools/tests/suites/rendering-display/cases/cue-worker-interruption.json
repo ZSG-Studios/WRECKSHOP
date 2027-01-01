@@ -1,0 +1,84 @@
+{
+  "id": "cue-worker-interruption",
+  "source": "tools/pipeline/domains/rendering/native/src/display.rs",
+  "selector": "cue-worker-interruption",
+  "label": "PASS cue completion from the qualified interrupted worker",
+  "anchor": 4000,
+  "hostPid": 100,
+  "binding": {
+    "HostProcess": 10,
+    "WorkerProcess": 30,
+    "BodyId": 1,
+    "Roles": {"A": {"Peer": 5, "Epoch": 1}}
+  },
+  "launcher": {
+    "workers": [
+      {"role": "Worker", "identity": 30, "pid": 300, "hostPid": 100, "log": "worker.log",
+       "incarnation": 1, "stop": "deliberate-interruption", "exit": 1}
+    ],
+    "workerInterruption": {"process": 30, "pid": 300, "incarnation": 1, "hostProcess": 10, "lostSequence": 50},
+    "controls": [
+      {"name": "worker-interrupted", "scope": "armedOwnedWorkerLoss", "process": 10, "workerIncarnation": 1}
+    ]
+  },
+  "rows": [
+    {"kind": "laneCommit", "sequence": 10, "tick": 5280, "snapshotStatus": "observed",
+     "snapshot": {"bodyId": 1, "contacts": 2}, "beforeXMm": -90, "afterXMm": -80,
+     "began": false, "ended": false, "overlapping": false},
+    {"kind": "laneCommit", "sequence": 11, "tick": 5360, "snapshotStatus": "observed",
+     "snapshot": {"bodyId": 1, "contacts": 2}, "beforeXMm": -80, "afterXMm": -70,
+     "began": false, "ended": false, "overlapping": false},
+    {"kind": "laneCommit", "sequence": 12, "tick": 5361, "snapshotStatus": "observed",
+     "snapshot": {"bodyId": 1, "contacts": 3}, "beforeXMm": -70, "afterXMm": -60,
+     "began": true, "ended": false, "overlapping": true},
+    {"kind": "laneCommit", "sequence": 60, "tick": 5454, "snapshotStatus": "observed",
+     "snapshot": {"bodyId": 1, "contacts": 3}, "beforeXMm": 80, "afterXMm": 90,
+     "began": false, "ended": true, "overlapping": false},
+    {"kind": "workerReady", "sequence": 20, "incarnation": 1, "workerPid": 300},
+    {"kind": "worker", "sequence": 38, "tick": 5370, "requestId": 7, "incarnation": 1,
+     "workerPid": 300, "outcome": "reply", "requestTick": 5370, "returnedRequestId": 7, "returnedIncarnation": 1},
+    {"kind": "validatedWorkerReply", "sequence": 39, "tick": 5370, "requestId": 7, "incarnation": 1,
+     "direction": 1, "contactAck": true, "contact": {"bodyId": 1, "beginTick": 5361, "cueId": 1}},
+    {"kind": "committedCue", "sequence": 40, "tick": 5370, "id": 1},
+    {"kind": "publishCue", "sequence": 41, "tick": 5370, "id": 1, "peer": 5, "epoch": 1},
+    {"kind": "workerLost", "sequence": 50, "incarnation": 1, "workerPid": 300,
+     "failure": {"kind": "exited", "exitCode": 1}},
+    {"kind": "workerQualification", "sequence": 51, "incarnation": 1, "workerPid": 300,
+     "outcome": "exited", "exitCode": 1}
+  ],
+  "recipients": {
+    "A": {"Observations": {"cues": [{"id": "1", "tick": 5370, "deliveredThrough": 5371}]}},
+    "B": {"Observations": {"cues": []}}
+  },
+  "join": {
+    "completions": [
+      {"exchange": {"kind": "worker", "sequence": 38, "tick": 5370, "requestId": 7, "incarnation": 1,
+        "workerPid": 300, "outcome": "reply", "requestTick": 5370, "returnedRequestId": 7, "returnedIncarnation": 1},
+       "hostProcess": 10, "workerProcess": 30, "disposition": "validated",
+       "completion": {"kind": "worker_completion", "schemaVersion": 1, "sequence": 1, "pid": 300,
+        "incarnation": 1, "requestId": "7", "requestTick": 5370, "outcome": "reply", "direction": 1, "steps": 1, "hits": 0, "contactAck": 1},
+       "validatedWorkerReply": {"process": "10", "sourceSequence": 39, "tick": 5370, "requestId": 7, "incarnation": 1,
+        "direction": 1, "contactAck": true, "contact": {"bodyId": 1, "beginTick": 5361, "cueId": 1}},
+       "workerReplyValues": {"process": "30", "sourceSequence": 1, "pid": 300, "incarnation": 1, "requestId": "7",
+        "requestTick": 5370, "direction": 1, "steps": 1, "hits": 0, "contactAck": 1}}
+    ]
+  },
+  "variants": [
+    {"name": "loss before the cue", "refusal": "lost before the cue was published", "edits": [
+      {"pointer": "/rows/9/sequence", "value": 37},
+      {"pointer": "/launcher/workerInterruption/lostSequence", "value": 37}
+    ]},
+    {"name": "unplanned loss", "refusal": "Missing worker interruption control", "edits": [
+      {"pointer": "/launcher/controls", "value": []}
+    ]},
+    {"name": "wrong pid", "refusal": "qualified deliberate interruption of the cue worker", "edits": [
+      {"pointer": "/launcher/workerInterruption/pid", "value": 301}
+    ]},
+    {"name": "decoded steps disagree with the original reply", "refusal": "Closed display worker source differs", "edits": [
+      {"pointer": "/join/completions/0/workerReplyValues/steps", "value": 2}
+    ]},
+    {"name": "zero exit code", "refusal": "qualified deliberate interruption of the cue worker", "edits": [
+      {"pointer": "/launcher/workers/0/exit", "value": 0}
+    ]}
+  ]
+}

@@ -1,0 +1,4 @@
+{
+  "id": "paired-trial-fixture-input-change",
+  "check": "paired_trial_inputs"
+}

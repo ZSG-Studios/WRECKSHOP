@@ -1,0 +1,7 @@
+{
+  "id": "post-spawn-failure-keeps-child-identity-through-retirement",
+  "filter": "runtime::supervisor::tests::post_spawn_failure_keeps_child_identity_through_retirement",
+  "source": "game/runtime/cases/supervisor/post_spawn_failure_keeps_child_identity_through_retirement.rs",
+  "group": "adapter-timing",
+  "windows_only": false
+}

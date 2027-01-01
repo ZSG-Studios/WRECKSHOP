@@ -248,6 +248,10 @@
       "file": "cases/presenter-wrong-position.json"
     },
     {
+      "id": "presenter-wrong-body",
+      "file": "cases/presenter-wrong-body.json"
+    },
+    {
       "id": "presenter-wrong-owner",
       "file": "cases/presenter-wrong-owner.json"
     },
@@ -318,6 +322,14 @@
     {
       "id": "presenter-both-errors",
       "file": "cases/presenter-both-errors.json"
+    },
+    {
+      "id": "presenter-native-original",
+      "file": "cases/presenter-native-original.json"
+    },
+    {
+      "id": "presenter-native-altered-take",
+      "file": "cases/presenter-native-altered-take.json"
     }
   ]
 }

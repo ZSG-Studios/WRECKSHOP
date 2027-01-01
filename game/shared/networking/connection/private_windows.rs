@@ -41,16 +41,23 @@ fn ordinary(path:&Path,absent:bool)->io::Result<()> {
  Ok(())
 }
 fn open(path:&Path,dir:bool,access:u32,share:u32)->io::Result<File>{
- ordinary(path,false)?;let w=wide(path)?;let h=unsafe{CreateFileW(w.as_ptr(),access|0x20000|0x80,share,ptr::null(),3,0x00200000|if dir{0x02000000}else{0},ptr::null_mut())};
- if h as isize == -1{return Err(io::Error::last_os_error())}let f=unsafe{File::from_raw_handle(h)};check(&f,dir)?;Ok(f)
+ open_observed(path,dir,access,share,&mut |_| {})
+}
+fn open_observed(path:&Path,dir:bool,access:u32,share:u32,mark:&mut impl FnMut(&'static str))->io::Result<File>{
+ mark("directory-open-ancestry");ordinary(path,false)?;mark("directory-open-encoding");let w=wide(path)?;mark("directory-open");let h=unsafe{CreateFileW(w.as_ptr(),access|0x20000|0x80,share,ptr::null(),3,0x00200000|if dir{0x02000000}else{0},ptr::null_mut())};
+ if h as isize == -1{return Err(io::Error::last_os_error())}let f=unsafe{File::from_raw_handle(h)};check_observed(&f,dir,mark)?;Ok(f)
 }
 fn check(file:&File,dir:bool)->io::Result<()> {
- let m=file.metadata()?;if m.file_attributes()&0x400!=0 || m.is_dir()!=dir || (!dir&&!m.is_file()){return Err(no())}
- let mut info=StandardInfo{allocation:0,end:0,links:0,delete_pending:0,directory:0};
+ check_observed(file,dir,&mut |_| {})
+}
+fn check_observed(file:&File,dir:bool,mark:&mut impl FnMut(&'static str))->io::Result<()> {
+ mark("directory-metadata");let m=file.metadata()?;if m.file_attributes()&0x400!=0 || m.is_dir()!=dir || (!dir&&!m.is_file()){return Err(no())}
+ mark("directory-standard-information");let mut info=StandardInfo{allocation:0,end:0,links:0,delete_pending:0,directory:0};
  if unsafe{GetFileInformationByHandleEx(file.as_raw_handle(),1,(&mut info as *mut StandardInfo).cast(),std::mem::size_of::<StandardInfo>() as u32)}==0 || (!dir&&info.links!=1){return Err(no())}
- let expected=descriptor(dir)?;let mut actual=ptr::null_mut();
+ mark("directory-expected-descriptor");let expected=descriptor(dir)?;let mut actual=ptr::null_mut();
+ mark("directory-observed-descriptor");
  if unsafe{GetSecurityInfo(file.as_raw_handle(),1,5,ptr::null_mut(),ptr::null_mut(),ptr::null_mut(),ptr::null_mut(),&mut actual)}!=0{return Err(no())}
- let actual=Local(actual);if canonical(expected.0)?!=canonical(actual.0)?{return Err(no())}Ok(())
+ let actual=Local(actual);mark("directory-descriptor-comparison");if canonical(expected.0)?!=canonical(actual.0)?{return Err(no())}Ok(())
 }
 fn parent(path:&Path)->io::Result<File>{open(path.parent().ok_or_else(no)?,true,0,3)}
 fn create(path:&Path,bytes:&[u8])->io::Result<()> {
@@ -59,9 +66,18 @@ fn create(path:&Path,bytes:&[u8])->io::Result<()> {
  let mut file=unsafe{File::from_raw_handle(h)};check(&file,false)?;file.write_all(bytes)?;file.sync_all()?;check(&file,false)?;Ok(())
 }
 pub(super) fn operation(path:&Path,mode:&str,bytes:&[u8])->io::Result<Vec<u8>> {
+ operation_observed(path,mode,bytes,&mut |_| {})
+}
+pub(super) fn operation_observed(path:&Path,mode:&str,bytes:&[u8],mark:&mut impl FnMut(&'static str))->io::Result<Vec<u8>> {
  if bytes.len()>4096{return Err(no())}
  match mode {
- "directory"=>{ordinary(path,true)?;let sd=descriptor(true)?;let a=Attributes{size:std::mem::size_of::<Attributes>() as u32,descriptor:sd.0,inherit:0};if unsafe{CreateDirectoryW(wide(path)?.as_ptr(),&a)}==0{return Err(io::Error::last_os_error())}open(path,true,0,3)?;Ok(Vec::new())},
+ "directory"=>{
+ mark("directory-ancestry");ordinary(path,true)?;
+ mark("directory-descriptor");let sd=descriptor(true)?;
+ let a=Attributes{size:std::mem::size_of::<Attributes>() as u32,descriptor:sd.0,inherit:0};
+ mark("directory-path-encoding");let encoded=wide(path)?;
+ mark("directory-create");if unsafe{CreateDirectoryW(encoded.as_ptr(),&a)}==0{return Err(io::Error::last_os_error())}
+ mark("directory-open-validation");open_observed(path,true,0,3,mark)?;Ok(Vec::new())},
  "read"=>{let _parent=parent(path)?;let mut f=open(path,false,0x80000000,1)?;if f.metadata()?.len()>4096{return Err(no())}let mut b=Vec::new();Read::by_ref(&mut f).take(4097).read_to_end(&mut b)?;check(&f,false)?;if b.len()>4096{b.fill(0);return Err(no())}Ok(b)},
  "write"=>{
  let name=path.file_name().and_then(|p|p.to_str()).ok_or_else(no)?;

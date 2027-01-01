@@ -5,7 +5,7 @@ local panic_test = "server::live::timing::tests::rejects_origin_without_a_commit
 local function signature(row, name)
     local attributes = "#%[test%]%s+"
     if row.filter == panic_test then
-        attributes = attributes .. '#%[should_panic%(expected = "H11 requires a positive whole second"%)%]%s+'
+        attributes = attributes .. '#%[should_panic%(expected = "H11 start has debt"%)%]%s+'
     end
     local result = row.group == "lifecycle" and "%->%s*io::Result<%(%)>%s*" or ""
     return attributes .. "fn%s+" .. name .. "%s*%(%s*%)%s*" .. result .. "{"
@@ -14,13 +14,15 @@ end
 local function read(ctx, relative)
     local file = path.join(ctx.root, relative)
     assert(os.isfile(file) and not os.islink(file), "Missing or linked Rust source " .. relative)
-    return io.readfile(file)
+    return assert(io.readfile(file, {encoding="binary"}), "Unreadable Rust source " .. relative)
 end
 
 local function once(text, pattern)
     local pos, last = text:find(pattern)
     if last and not text:find(pattern, last + 1) then return pos end
 end
+
+local contact_presenter = "contact-denial-decoded-originals-select-typed-presenters"
 
 local contact_gates = {
     ["client-inline"] = '#[cfg(any(feature = "client", not(feature = "server")))]',
@@ -31,7 +33,15 @@ local contact_gates = {
 -- Bind the role-specific file and the actual gate on the include together.
 local function include_path(row, profile, stem, tail, name)
     local leaf, gate = name .. ".rs"
-    if stem == "tests" and row.source:find("^game/runtime/bindings/live/cases/tests/") then
+    if row.id == contact_presenter then
+        assert(
+            profile == "client-inline"
+                and row.source == "game/runtime/launch/cases/contact_denial_startup/" .. contact_presenter .. ".rs"
+                and row.filter == "runtime::launch::contact_denial_startup::tests::contact_denial_decoded_originals_select_typed_presenters",
+            "Wrong contact presenter identity " .. row.source
+        )
+        leaf, gate = contact_presenter .. ".rs", '#[cfg(feature = "client")]'
+    elseif stem == "tests" and row.source:find("^game/runtime/bindings/live/cases/tests/") then
         -- Both packages compile the same private bindings module.
         local package_name = ({["client-inline"]="wreckshop", ["worker-check"]="wreckshop-worker"})[profile]
         assert(package_name and tail == package_name .. "/" .. leaf,"Wrong bindings package " .. row.source)
@@ -71,5 +81,6 @@ function check(ctx, row, profile)
         local previous = coordinator:sub(1, pos - 1):match("([^\r\n]+)\r?\n[ \t]*$")
         assert(previous and previous:trim() == gate, "Wrong feature gate for " .. row.source)
     end
-    return file
+    local files = import("tools.pipeline.domains.build.files", {rootdir=ctx.root, anonymous=true})
+    return file, files.digest(coordinator), files.digest(body)
 end

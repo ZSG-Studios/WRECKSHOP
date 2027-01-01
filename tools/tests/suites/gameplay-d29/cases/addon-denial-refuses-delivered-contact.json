@@ -1,0 +1,10 @@
+{
+  "id": "addon-denial-refuses-delivered-contact",
+  "source": "tools/tests/suites/gameplay-d29/denial_readers.lua",
+  "native_source": "tools/tests/suites/gameplay-d29/denial_readers.lua",
+  "reader": "denial",
+  "refusals": [
+    {"change": "contact-word", "reason": "Denied contact reached the addon or was acknowledged"},
+    {"change": "unmasked-position", "reason": "Missing actual masked or restored guest position"}
+  ]
+}

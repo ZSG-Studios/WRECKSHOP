@@ -1,0 +1,7 @@
+{
+  "id": "dropped-sink-writes-every-accepted-row",
+  "filter": "server::live::observations::dropped_sink_writes_every_accepted_row",
+  "source": "game/server/live/cases/observations/dropped_sink_writes_every_accepted_row.rs",
+  "group": "presentation",
+  "windows_only": false
+}

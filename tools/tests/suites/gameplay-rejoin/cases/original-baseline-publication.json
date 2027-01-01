@@ -1,0 +1,7 @@
+{
+  "id": "original-baseline-publication",
+  "source": "tools/pipeline/domains/gameplay/session/review_controls.lua",
+  "mode": "reader-contract",
+  "check": "baseline",
+  "expect": "pass"
+}

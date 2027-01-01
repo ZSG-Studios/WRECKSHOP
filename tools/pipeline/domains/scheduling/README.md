@@ -28,8 +28,10 @@ ledger and cumulative event history survive that change.
 After interrupted output, submit only `{"Stage":1,"Recover":true}` through
 the same command. It checks the numbered history and each parent link,
 then returns the current Revision and Parent without writing or offering
-messages. Compare them with any retained receipt and inspect the latest
-snapshot against actual deliveries, pickups and releases. A consistent
+messages. The coordinator publishes completed snapshots from a sibling
+`.pending` file. A leftover temporary file is retained evidence and
+consumes no revision. Compare the returned pair with any retained receipt.
+Check the latest snapshot against actual deliveries, pickups and releases. A consistent
 chain alone cannot identify a missing tail. Reconcile discrepancies before
 continuing. Never reconstruct a missing revision by resending.
 The command does not start a chat. For authorized local helpers, delegate
@@ -89,7 +91,7 @@ thread. MAIN must check the underlying records. A digest cannot do that.
 | SENT | App receipt with `DeliveryId`. One observation marks all slices in the same envelope sent together. |
 | WORKING | Same `DeliveryId`, `NewTurn = true`, distinct `Turn`, separate proof of `Kind = "action"` or `"dated-handoff"` matching this slice. Confirm each helper's actual start separately. |
 | RELEASED | After pickup, supply the matching `DeliveryId`, separate return evidence and `Released = true` after actual writer release. Retain result evidence and update `Completed` separately. |
-| MISSED | Only on confirmed non-start and actual release. Supply `NoStart = true`, `Released = true` and the matching `DeliveryId` if previously sent. Use proof distinct from the app receipt. Remove only that released claim. Refresh availability and replan. The missed route is excluded for that slice. |
+| MISSED | Require `NoStart = true` and `Released = true`. For an unsent message with multiple slices, supply `WholeEnvelope = true` and verified non-delivery and release of every slice. After a send, observe each slice separately with the matching `DeliveryId` and proof distinct from the receipt. Remove the released claims, refresh availability and replan. The missed route is excluded for each released slice. |
 | DENIED | Preserve the actual denial and stop the entire unsent envelope. Never resend, relay or reassign it. A restriction after confirmed delivery cannot release a writer. |
 
 On unknown delivery or a missing reply, keep the outstanding attempt.
@@ -97,5 +99,9 @@ Check the actual thread, root, dependencies and disposition on the next
 authorized change. Reconcile pending and promised capacity once before
 each turn. Keep claims even when the inputs or roster change. A confirmed
 start does not supply independent coverage, a result or a test release.
+Settled checkpoints bind the original envelope for every attempt. The
+coordinator restores that binding for older stored revisions from their
+saved ledger. Direct callers with unbound checkpoints must reconcile from
+the original records before replacing the checkpoint.
 See the [synthetic caller](../../../tests/suites/workflow-scheduling/dispatch_fixtures.lua)
 for the record shapes.

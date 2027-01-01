@@ -114,6 +114,10 @@
     {
       "id": "closed-split-binding",
       "file": "cases/closed-split-binding.json"
+    },
+    {
+      "id": "cue-worker-interruption",
+      "file": "cases/cue-worker-interruption.json"
     }
   ]
 }

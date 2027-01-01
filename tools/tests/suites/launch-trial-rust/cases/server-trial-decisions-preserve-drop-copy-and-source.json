@@ -1,0 +1,7 @@
+{
+  "id": "server-trial-decisions-preserve-drop-copy-and-source",
+  "role": "server",
+  "test": "server::live::observations::trial_writer_tests::trial_decisions_preserve_drop_copy_and_source",
+  "source": "game/server/live/cases/observations/trial_decisions_preserve_drop_copy_and_source.rs",
+  "declaration": "game/server/live/observations.rs"
+}

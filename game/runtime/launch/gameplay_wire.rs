@@ -5,6 +5,7 @@ use std::num::NonZeroU64;
 const SIZE: usize = 512;
 pub(super) struct Record {
     pub selection: SelectionRecord,
+    #[cfg(any(feature = "client", test))]
     pub status: u64,
 }
 fn u64_at(bytes: &[u8; SIZE], n: &mut usize) -> u64 {
@@ -98,7 +99,11 @@ pub(super) fn decode(bytes: &[u8; SIZE], result: bool) -> Result<Record, String>
         minimum_lead,
     };
     // Typed validation against independently observed scope/native is mandatory later.
-    Ok(Record { selection, status })
+    Ok(Record {
+        selection,
+        #[cfg(any(feature = "client", test))]
+        status,
+    })
 }
 pub(super) fn receipt_bytes(
     selection_bytes: &[u8; SIZE],
@@ -118,6 +123,7 @@ pub(super) fn receipt_bytes(
     bytes[440..448].copy_from_slice(&status.to_le_bytes());
     Ok(bytes)
 }
+#[cfg(feature = "client")]
 pub(super) fn receipt(record: Record) -> ReceiptRecord {
     ReceiptRecord {
         schema: record.selection.schema,

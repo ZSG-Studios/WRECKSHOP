@@ -1,5 +1,9 @@
 function check(ctx, row, work_dir)
-    local rows = os.iorunv("git", {"-C", ctx.root, "ls-files", "--eol"})
+    local build = import("tools.pipeline.domains.build.process", {rootdir = ctx.root, anonymous = true})
+    local rows = build.guarded(ctx.host, function()
+        local text = os.iorunv("git", {"-C", ctx.root, "ls-files", "--eol"})
+        return text
+    end)
     assert(#rows > 0, "no tracked files")
     for line in rows:gmatch("[^\r\n]+") do
         local attrs = line:match("attr/([^\t]*)")

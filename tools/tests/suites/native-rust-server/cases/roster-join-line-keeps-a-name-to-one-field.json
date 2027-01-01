@@ -1,0 +1,7 @@
+{
+  "id": "roster-join-line-keeps-a-name-to-one-field",
+  "filter": "server::sessions::profiles::tests::roster_join_line_keeps_a_name_to_one_field",
+  "source": "game/server/sessions/cases/profiles/roster_join_line_keeps_a_name_to_one_field.rs",
+  "group": "presentation",
+  "windows_only": false
+}

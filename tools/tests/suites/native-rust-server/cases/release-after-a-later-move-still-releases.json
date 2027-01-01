@@ -1,0 +1,7 @@
+{
+  "id": "release-after-a-later-move-still-releases",
+  "filter": "server::authority::tests::release_after_a_later_move_still_releases",
+  "source": "game/server/authority/cases/tests/release_after_a_later_move_still_releases.rs",
+  "group": "applied-input",
+  "windows_only": false
+}

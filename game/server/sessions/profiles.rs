@@ -1,5 +1,5 @@
 use bevy::prelude::*;
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, fmt::Write};
 
 use crate::server::{live::AuthorityFact, simulation::Phase};
 
@@ -28,14 +28,17 @@ impl SessionRoster {
     }
 
     fn activate(&mut self, profiles: &RequestedProfiles, player: u64, peer: Entity, epoch: u64) {
-        self.0.insert(
-            player,
-            RosterPlayer {
-                peer,
-                epoch,
-                requested_display_name: profiles.0.get(&player).cloned(),
-            },
-        );
+        let entry = RosterPlayer {
+            peer,
+            epoch,
+            requested_display_name: profiles.0.get(&player).cloned(),
+        };
+        if self.0.get(&player) != Some(&entry)
+            && let Some(line) = roster_line(player, &entry)
+        {
+            eprintln!("{line}");
+        }
+        self.0.insert(player, entry);
     }
 
     fn retire(&mut self, player: u64, peer: Entity, epoch: u64) {
@@ -46,6 +49,29 @@ impl SessionRoster {
             self.0.remove(&player);
         }
     }
+}
+
+// Bytes of a requested name that reach the log.
+const LOGGED_NAME_BYTES: usize = 64;
+
+/// The Host log line for a named player. Every byte of the name except an ASCII
+/// letter, a digit or `-` is written as `%XX`, so a name cannot add a line, a
+/// field or a marker that a log reader looks for.
+fn roster_line(player: u64, entry: &RosterPlayer) -> Option<String> {
+    let name = &entry.requested_display_name.as_ref()?.0;
+    let mut line = format!(
+        "roster_join player={player} epoch={} name_bytes={} requested_name=",
+        entry.epoch,
+        name.len()
+    );
+    for &byte in name.as_bytes().iter().take(LOGGED_NAME_BYTES) {
+        if byte.is_ascii_alphanumeric() || byte == b'-' {
+            line.push(char::from(byte));
+        } else {
+            let _ = write!(line, "%{byte:02X}");
+        }
+    }
+    Some(line)
 }
 
 pub(in crate::server) fn install(app: &mut App) {
@@ -90,4 +116,11 @@ fn observe_joins(
             _ => {}
         }
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    include!("cases/profiles/roster_join_line_keeps_a_name_to_one_field.rs");
 }

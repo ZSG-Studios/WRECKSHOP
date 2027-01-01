@@ -550,7 +550,9 @@ mod tests {
 
     include!("cases/presentation/full_display_wake_and_application_survive_a_multi_tick_update.rs");
 
-    fn check_full_display_catch_up(retain_checkpoint: bool) {
+    include!("cases/presentation/refused_full_display_step_logs_its_cause.rs");
+
+    fn check_full_display_catch_up(case: FullDisplayCatchUp) {
         let mut host = scheduled_host();
         update_clock(&mut host, 17);
         let id = |n| NonZeroU64::new(n).unwrap();
@@ -584,16 +586,41 @@ mod tests {
         assert_eq!(host.world().resource::<Tick>().committed(), 1240);
         assert_eq!(host.world().resource::<FullDisplay>().next, 0);
 
-        if !retain_checkpoint {
+        if matches!(case, FullDisplayCatchUp::MissingCheckpoint) {
             host.insert_resource(crate::server::simulation::Trace::default());
         }
         let mut cursor = host
             .world()
             .resource::<Messages<AuthorityFact>>()
             .get_cursor_current();
-        update_clock(&mut host, 34);
+        let first = DisplayTransition {
+            step: DisplayStep::HidePosition,
+            tick: 1242,
+        };
+        if matches!(case, FullDisplayCatchUp::SingleVisits) {
+            update_clock(&mut host, 17);
+            assert_eq!(host.world().resource::<Tick>().committed(), 1241);
+            assert_eq!(host.world().resource::<FullDisplay>().next, 1);
+            assert_eq!(
+                host.world().resource::<SelectedDisplay>().0.pending,
+                Some(first)
+            );
+            assert_eq!(
+                observed(host.world()),
+                Some(DisplayObservation::NoTransition)
+            );
+            assert_eq!(
+                cursor
+                    .read(host.world().resource::<Messages<AuthorityFact>>())
+                    .count(),
+                0
+            );
+            update_clock(&mut host, 17);
+        } else {
+            update_clock(&mut host, 34);
+        }
         assert_eq!(host.world().resource::<Tick>().committed(), 1242);
-        if !retain_checkpoint {
+        if matches!(case, FullDisplayCatchUp::MissingCheckpoint) {
             let full = host.world().resource::<FullDisplay>();
             assert!(full.failed);
             assert_eq!(full.next, 0);
@@ -609,10 +636,6 @@ mod tests {
             );
             return;
         }
-        let first = DisplayTransition {
-            step: DisplayStep::HidePosition,
-            tick: 1242,
-        };
         assert_eq!(host.world().resource::<FullDisplay>().prior, Some(first));
         assert_eq!(
             observed(host.world()),

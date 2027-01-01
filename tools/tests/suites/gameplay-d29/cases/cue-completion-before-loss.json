@@ -1,0 +1,5 @@
+{
+  "id": "cue-completion-before-loss",
+  "source": "tools/tests/suites/gameplay-d29/cases/cue-completion-before-loss.lua",
+  "native_source": "tools/tests/suites/gameplay-d29/cases/cue-completion-before-loss.lua"
+}

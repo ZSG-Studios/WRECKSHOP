@@ -34,7 +34,7 @@ local function closure(ctx)
     return selectors
 end
 
-local counts = {client=25, server=46, ["incompatible-client"]=25}
+local counts = {client=25, server=48, ["incompatible-client"]=25}
 
 -- One native process per role. Its receipt is scoped to that role only.
 function role_plan(ctx, plan)
@@ -43,7 +43,7 @@ function role_plan(ctx, plan)
     for _, row in ipairs(plan.cases) do
         if row.id:sub(1, #prefix) == prefix then table.insert(rows, row) end
     end
-    assert(#plan.cases == 96 and #rows == counts[role], "Wrong native trial role count")
+    assert(#plan.cases == 98 and #rows == counts[role], "Wrong native trial role count")
     plan.cases, plan.scope, plan.selector = rows, "role", plan.name .. " (" .. role .. ")"
 end
 
@@ -98,6 +98,7 @@ end
 local build = {
     setup={"fetch"}, doctor={}, list={"language"}, build={"steam label keep","optional"},
     ["build-client"]={}, ["build-server"]={}, ["build-worker"]={}, ["build-incompatible-client"]={},
+    ["build-compact-dev"]={},
     ["build-trial-client"]={}, ["build-trial-server"]={}, ["build-trial-incompatible-client"]={},
     ["role-graph"]={}, ["prepare-csharp"]={}, ["test-server"]={"","optional"},
     ["validation-lifecycle"]={"","optional"}, ["init-slot"]={}, ["recover-slot"]={},
@@ -114,6 +115,7 @@ local launch = {
     run={"steam"}, catalog={"steam role review-input-sha256","optional"}
 }
 local cpu = {["role-graph"]=true, ["build-server"]=true, ["build-worker"]=true, ["test-server"]=true,
+             ["build-compact-dev"]=true,
              ["test-worker"]=true, ["test-world"]=true, ["check-rust-worker"]=true, ["startup-blank"]=true}
 
 -- The catalog is data. Preserve the legacy id/name/alias selection and
@@ -226,11 +228,29 @@ function route(ctx, flags, subject, legacy_linux)
     if not legacy_linux then flags = options.launch_inputs(ctx, flags) end
     if cmd:match("^live%-") then
         options.check_live(cmd, flags, subject)
+        local compact = flags["compact-role-publication-sha256"]
+        if compact then
+            options.compact_windows(ctx)
+            local scenario = cmd == "live-session" and subject or flags["scenario-file"]
+            if scenario then
+                assert(path.absolute(scenario,ctx.root) == path.join(ctx.root,"tools/pipeline/domains/gameplay/plan/stock.json"),
+                       "Compact publication requires the stock movement scenario")
+            end
+            flags["compact-role-publication-sha256"] = options.compact_digest(compact)
+        end
         invoke(ctx, "launch", flags, subject)
         return
     end
     local rule = launch[cmd] or build[cmd]
     if not rule then raise("Unknown workspace command") end
+    if cmd == "build-compact-dev" then
+        options.compact_windows(ctx)
+        options.restrict(cmd, flags, subject, "offline", "diagnostic", false)
+        assert(not flags["target-os"] and not flags["target-arch"], "Compact build uses its fixed native target")
+        -- Diagnostic mode is already bound in ctx by the entry point.
+        invoke(ctx, "build", {offline=true}, nil)
+        return
+    end
     local linker = (legacy_linux and cpu[cmd]) or flags.linker or flags["linker-sha256"]
     if linker and (not cpu[cmd] or not flags.linker or not path.is_absolute(flags.linker)) then
         raise("Expected a supported CPU command and absolute --linker")

@@ -1,0 +1,7 @@
+{
+  "id": "idle-writer-flushes-rows-before-finish",
+  "filter": "server::live::observations::idle_writer_flushes_rows_before_finish",
+  "source": "game/server/live/cases/observations/idle_writer_flushes_rows_before_finish.rs",
+  "group": "presentation",
+  "windows_only": false
+}

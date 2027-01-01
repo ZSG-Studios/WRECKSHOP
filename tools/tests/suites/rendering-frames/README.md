@@ -9,13 +9,13 @@ macOS host paths still require platform qualification.
 
 | Suite | Cases | Input and scope |
 | --- | ---: | --- |
-| `rendering-physics` | 68 | Synthetic fixed work, solve, clock, loss and H11 occurrence checks. The original four-source review remains separate. |
+| `rendering-physics` | 69 | Synthetic fixed work, solve, clock, loss and H11 occurrence checks. The original four-source review remains separate. |
 | `rendering-frame-evidence` | 22 | Synthetic camera, request, readback, contact, PF1 and render completion controls. Opaque digest fixtures cannot prove visible pixels. |
-| `rendering-display` | 28 | Synthetic settings, original recipients, readiness, schedule and publication order. The authored plan and three scripts come from Gameplay. FullDisplay and AddonDenial still require separate live evidence. |
-| `rendering-performance` | 18 | PF1 fixtures. The compatibility performance batch also runs H11. |
+| `rendering-display` | 29 | Synthetic settings, original recipients, readiness, schedule and publication order. The authored plan and three scripts come from Gameplay. FullDisplay and AddonDenial still require separate live evidence. |
+| `rendering-performance` | 29 | PF1 fixtures. The compatibility performance batch also runs H11. |
 | `rendering-frames` | 4 | Original validation directories, launcher receipts, client streams and PNGs. |
 | `rendering-timing` | 2 | `ManifestPath` points to an isolated Windows PF1 manifest with one authority and two clients. Both selectors require complete original streams. Server headroom has a separate grade. |
-| `rendering-foundry` | 12 | `Blender` points to the local Blender 5.3 executable. See the [installed and source cases](../../../foundry/validation/README.md). |
+| `rendering-foundry` | 13 | `Blender` points to the local Blender 5.3 executable. See the [installed and source cases](../../../foundry/validation/README.md). |
 
 ## Host compiler inputs
 
@@ -77,8 +77,8 @@ both render and output dimensions matching the image. Full also supplies the
 Blank local exit, stdout pin and image. The Blank PF1 digest comes from the
 closed trace itself and has no independent collection pin. Crash exits do
 not qualify. A held pair requires matching original `frameControlRequested`
-flags in the launcher process and collection. Current producers do not persist
-these flags, so this layout cannot establish held-pair credit from logs.
+flags in the original launcher process and closed collection. Use the flags
+retained by those producers. Log markers alone cannot establish opt-in.
 Keep the older mirrored validation directories for their original captures.
 
 The analyzer writes each case under `rendering/<case-id>/` within its run.
@@ -101,7 +101,8 @@ from the synthetic suite. The binding contains `Sources`, `Control`,
 and Extraction has a distinct `SourceRef` and an original file `Path`.
 The expected uppercase SHA-256 digests come from `Witness.SourceDigests`.
 The witness and independently supplied bindings must agree on the four
-references and clock domain. A client frame inside a hold may retain an
+references and clock domain. An h11 binding also needs `LauncherResult`, a
+`{Path, Sha256}` pair. A client frame inside a hold may retain an
 earlier confirmation. Its extraction may follow the resume point. Neither
 observation substitutes for the frame stamp.
 

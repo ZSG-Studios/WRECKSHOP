@@ -74,6 +74,50 @@
     {
       "id": "short-window",
       "file": "cases/short-window.json"
+    },
+    {
+      "id": "late-tick-inside-window",
+      "file": "cases/late-tick-inside-window.json"
+    },
+    {
+      "id": "shifted-start-slow-first-tick",
+      "file": "cases/shifted-start-slow-first-tick.json"
+    },
+    {
+      "id": "absent-client-capture",
+      "file": "cases/absent-client-capture.json"
+    },
+    {
+      "id": "failed-run-steady",
+      "file": "cases/failed-run-steady.json"
+    },
+    {
+      "id": "failed-run-h11",
+      "file": "cases/failed-run-h11.json"
+    },
+    {
+      "id": "failed-run-viewer",
+      "file": "cases/failed-run-viewer.json"
+    },
+    {
+      "id": "failed-run-frames",
+      "file": "cases/failed-run-frames.json"
+    },
+    {
+      "id": "failed-run-timing",
+      "file": "cases/failed-run-timing.json"
+    },
+    {
+      "id": "steady-host-trace-closure",
+      "file": "cases/steady-host-trace-closure.json"
+    },
+    {
+      "id": "presentmon-intervals",
+      "file": "cases/presentmon-intervals.json"
+    },
+    {
+      "id": "presentmon-refusals",
+      "file": "cases/presentmon-refusals.json"
     }
   ]
 }

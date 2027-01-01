@@ -1,0 +1,4 @@
+{
+  "id": "contact-denial-collection-is-read",
+  "filter": "frames::collection::tests::contact_denial_collection_is_read"
+}

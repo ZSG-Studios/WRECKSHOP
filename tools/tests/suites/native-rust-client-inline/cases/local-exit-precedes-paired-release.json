@@ -1,0 +1,6 @@
+{
+  "id": "local-exit-precedes-paired-release",
+  "filter": "client::paired_ready::tests::local_exit_precedes_paired_release",
+  "source": "game/client/cases/paired_ready/local_exit_precedes_paired_release.rs",
+  "windows_only": false
+}

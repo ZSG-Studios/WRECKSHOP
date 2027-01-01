@@ -142,6 +142,79 @@ fn link_folder(target: &Path, link: &Path) {
     std::os::unix::fs::symlink(target, link).unwrap();
 }
 
+/// Links a file the way WSL does. A Windows symbolic link needs a privilege or
+/// Developer Mode, and a junction only links folders. Like both, this link has
+/// the name surrogate bit that `FileType::is_symlink` tests. Windows programs
+/// cannot follow it.
+#[cfg(windows)]
+fn link_file(target: &Path, link: &Path) {
+    use std::{
+        ffi::c_void,
+        os::windows::{fs::MetadataExt, io::AsRawHandle},
+        ptr,
+    };
+
+    const FSCTL_SET_REPARSE_POINT: u32 = 0x0009_00A4;
+    const IO_REPARSE_TAG_LX_SYMLINK: u32 = 0xA000_001D;
+    const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
+    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn DeviceIoControl(
+            device: *mut c_void,
+            code: u32,
+            input: *const c_void,
+            input_size: u32,
+            output: *mut c_void,
+            output_size: u32,
+            returned: *mut u32,
+            overlapped: *mut c_void,
+        ) -> i32;
+    }
+
+    // Tag, data length, reserved, then the data: layout version 2 and the target.
+    let target = target.to_str().unwrap().as_bytes();
+    let length = u16::try_from(4 + target.len()).unwrap();
+    let mut buffer = IO_REPARSE_TAG_LX_SYMLINK.to_le_bytes().to_vec();
+    buffer.extend(length.to_le_bytes());
+    buffer.extend([0; 2]);
+    buffer.extend(2_u32.to_le_bytes());
+    buffer.extend(target);
+
+    let file = fs::File::create_new(link).unwrap();
+    let mut returned = 0;
+    // SAFETY: The file handle and the input buffer stay valid for this
+    // synchronous call. No output buffer is passed.
+    let set = unsafe {
+        DeviceIoControl(
+            file.as_raw_handle(),
+            FSCTL_SET_REPARSE_POINT,
+            buffer.as_ptr().cast(),
+            buffer.len().try_into().unwrap(),
+            ptr::null_mut(),
+            0,
+            &mut returned,
+            ptr::null_mut(),
+        )
+    };
+    let error = io::Error::last_os_error();
+    assert!(set != 0, "file link not created: {error}");
+    drop(file);
+
+    // A linked file, not a folder. A hard link has no reparse point.
+    let attributes = fs::symlink_metadata(link).unwrap().file_attributes();
+    assert_eq!(
+        attributes & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY),
+        FILE_ATTRIBUTE_REPARSE_POINT
+    );
+}
+
+#[cfg(unix)]
+fn link_file(target: &Path, link: &Path) {
+    std::os::unix::fs::symlink(target, link).unwrap();
+}
+
 include!("cases/tests/distinct_realms_cover_only_declared_and_available_addons.rs");
 
 include!("cases/tests/movement_resolves_both_realms_and_all_language_variants.rs");

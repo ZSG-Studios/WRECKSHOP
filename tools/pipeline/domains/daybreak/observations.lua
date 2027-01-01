@@ -1,3 +1,4 @@
+local path_guard=import("path_guard",{rootdir=os.scriptdir(),anonymous=true})
 -- Original public observations only. An allocated capture label is not a PID or a gameplay identity.
 local bytes=import("core.base.bytes",{anonymous=true})
 local pcall=import("lib.lua.pcall",{anonymous=true})
@@ -24,8 +25,7 @@ function open(ctx,core,supplied_data)
     local function ordinary(file)
         assert(type(file)=="string" and path.is_absolute(file) and not file:find("%z"),"nonordinary observation path")
         for part in file:gmatch("[^/\\]+") do assert(part~="." and part~="..","nonordinary observation component") end
-        local current=file
-        while current~=path.directory(current) do assert(not os.islink(current),"redirected original observation");current=path.directory(current) end
+        path_guard.check(file,"redirected original observation")
     end
     local function fields(line)
         local out,at={},1
@@ -76,9 +76,13 @@ function open(ctx,core,supplied_data)
         assert(type(size)=="number" and size>=r.offset and size<=67108864,"original observation truncated or oversized")
         local position=r.file:seek("set",r.offset)
         assert(type(position)=="number" and position==r.offset,"original observation seek failed")
-        while true do
-            local chunk,err=r.file:read(8192);assert(not err,"original observation read failed")
-            if not chunk or #chunk==0 then break end
+        -- Xmake numeric read is exact-count, not Lua's short-read contract.
+        -- Read only the bytes in this observed size snapshot; later append
+        -- data remains for the next original scan. Nil is not a silent tail.
+        while r.offset<size do
+            local count=math.min(8192,size-r.offset)
+            local chunk,err=r.file:read(count)
+            assert(not err and type(chunk)=="string" and #chunk==count,"original observation read failed")
             r.offset=r.offset+#chunk;assert(r.offset<=67108864,"original observation oversized")
             r.pending=r.pending..chunk
             while true do

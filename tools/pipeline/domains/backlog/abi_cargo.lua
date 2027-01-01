@@ -1,8 +1,8 @@
 -- Cargo prints harness paths to stderr and compiler records plus libtest
 -- results to stdout. Keep the two original streams together for replay.
 local targets = {
-    wreckshop_worker = {name = "wreckshop-worker", kind = "bin", source = "src/main.rs", count = 81},
-    cli = {name = "cli", kind = "test", source = "tests/cli.rs", count = 1}
+    wreckshop_worker = {name = "wreckshop-worker", kind = "bin", source = "src/main.rs", count = 85},
+    cli = {name = "cli", kind = "test", source = "tests/cli.rs", count = 3}
 }
 local package_dir = "game/runtime/addon-worker"
 

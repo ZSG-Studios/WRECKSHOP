@@ -64,35 +64,67 @@ local function modify(experiences, blank, spec)
     end
 end
 
-local function linked(blank, target, check)
+local function linked(copy, check, backend)
+    local experiences = path.join(copy, "experiences")
+    local blank, target = path.join(experiences,"blank"), copy .. "-target"
+    assert(os.isdir(copy) and not os.islink(copy) and os.isdir(experiences) and not os.islink(experiences) and
+           os.isdir(blank) and not os.islink(blank) and not os.exists(target) and not os.islink(target),
+           "startup directory-link fixture is not fresh")
     local original = ordinary(path.join(blank, profiles.manifest))
-    assert(not os.exists(target) and not os.islink(target), "linked package target already exists")
-    os.mv(blank, target)
-    os.ln(target, blank)
-    local failure, cleanup
+    local failure, cleanup, moved
     try {
         function ()
-            assert(os.islink(blank) and os.isdir(blank), "directory link was not created")
+            os.mv(blank, target)
+            moved = true
+            assert(os.isdir(target) and not os.islink(target) and not os.exists(blank) and not os.islink(blank),
+                   "startup directory-link target changed")
+            if backend then
+                backend.startup_package_junction(copy, target, blank)
+            else
+                os.ln(target, blank)
+            end
+            assert(os.islink(blank) and os.isdir(blank) and
+                   io.readfile(path.join(blank, profiles.manifest), binary) == original,
+                   "startup directory link did not resolve to the fixture bytes")
             check()
         end,
         catch { function (err) failure = tostring(err) end }
     }
-    -- Never remove a directory in place of a link. Keep the target for inspection.
-    try {
-        function ()
-            assert(os.islink(blank), "package link missing during cleanup")
-            os.rm(blank)
-            assert(not os.islink(blank) and not os.exists(blank), "package link remains")
-            assert(ordinary(path.join(target, profiles.manifest)) == original, "package link target changed")
-        end,
-        catch { function (err) cleanup = tostring(err) end }
-    }
+    if moved then
+        try {
+            function ()
+                if os.islink(blank) then
+                    if backend then
+                        backend.remove_startup_package_junction(copy, target, blank)
+                    else
+                        os.rm(blank)
+                    end
+                end
+                assert(not os.exists(blank) and not os.islink(blank), "startup link or unexpected original path remains")
+                assert(os.isdir(target) and not os.islink(target) and
+                       ordinary(path.join(target, profiles.manifest)) == original, "startup link target changed")
+                os.mv(target, blank)
+                assert(not os.exists(target) and not os.islink(target) and os.isdir(blank) and not os.islink(blank) and
+                       ordinary(path.join(blank, profiles.manifest)) == original, "startup original was not restored")
+            end,
+            catch { function (err) cleanup = tostring(err) end }
+        }
+    end
     if cleanup then raise("%slink cleanup failed: %s", failure and (failure .. "\n") or "", cleanup) end
     if failure then raise("%s", failure) end
 end
 
-function exercise(root, work, spec, check)
+function exercise(root, work, spec, check, read_target)
     local copy = path.join(work, spec.id)
+    local backend
+    if spec.link and os.host() == "windows" then
+        assert(type(read_target) == "function", "Missing verified Windows fixture target reader")
+        local fixture = import("tools.pipeline.backends.windows.ancestry_fixture", {
+            rootdir = root, anonymous = true, nocache = true
+        })
+        backend = fixture.with_target_reader(read_target)
+        copy = path.normalize(copy)
+    end
     assert(not os.exists(copy) and not os.islink(copy), "package directory exists")
     os.mkdir(copy)
     for _, folder in ipairs({"experiences", "addons"}) do
@@ -103,7 +135,7 @@ function exercise(root, work, spec, check)
     assert(not os.exists(path.join(experiences, "sandbox")), "sandbox files are present")
     modify(experiences, blank, spec)
     if spec.link then
-        linked(blank, copy .. "-target", function () check(copy) end)
+        linked(copy, function () check(copy) end, backend)
     else
         check(copy)
     end

@@ -86,6 +86,7 @@
     {"id":"program-library-unimported","file":"cases/program-library-unimported.json"},
     {"id":"program-local-folder","file":"cases/program-local-folder.json"},
     {"id":"program-microsoft-runtime","file":"cases/program-microsoft-runtime.json"},
+    {"id":"compact-publication-binding","file":"cases/compact-publication-binding.json","native_source":"tools/tests/suites/build-target/cases/compact-publication-binding.lua"},
     {"id":"installed-files","file":"cases/installed-files.json"},
     {"id":"installed-names","file":"cases/installed-names.json"},
     {"id":"compiler-host","file":"cases/compiler-host.json"},

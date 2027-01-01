@@ -21,7 +21,9 @@ function run(ctx, count, check)
         local spec = data.read(file)
         assert(spec.id == row.id, "case fixture identity differs")
         local response = table.pack(check(ctx,row,spec,work))
-        assert(response.n == 1, "missing or ambiguous case result")
+        local source = row.native_source or row.file
+        assert(response.n > 1 or response[1] ~= nil, "case returned no value [" .. source .. "]")
+        assert(response.n == 1, "case returned more than one value [" .. source .. "]")
         local evidence = response[1]
         if type(evidence) == "table" then
             assert(data.is_object(evidence) and not maps.empty(evidence), "missing case evidence")

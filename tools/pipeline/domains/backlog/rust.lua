@@ -8,14 +8,14 @@ local profiles = {
     client={features={"client"}},
     ["client-inline"]={features={"client"}},
     ["worker-check"]={package="wreckshop-worker",name="wreckshop-worker",features={},
-        source="game/runtime/addon-worker/src/main.rs",short="src/main.rs",total=81},
+        source="game/runtime/addon-worker/src/main.rs",short="src/main.rs",total=85},
     ["worker-cli"]={package="wreckshop-worker",name="cli",kind="test",features={},
-        source="game/runtime/addon-worker/tests/cli.rs",short="tests/cli.rs",total=1},
+        source="game/runtime/addon-worker/tests/cli.rs",short="tests/cli.rs",total=3},
     server={features={"server"}},
     ["trial-client"]={features={"client","gameplay-trial"}},
     ["trial-server"]={features={"server","gameplay-trial"}},
     ["worker-trace"]={package="wreckshop-worker",name="wreckshop-worker",features={},
-        source="game/runtime/addon-worker/src/main.rs",short="src/main.rs",total=81},
+        source="game/runtime/addon-worker/src/main.rs",short="src/main.rs",total=85},
     ["world-lib"]={package="wreckshop-world",name="wreckshop_world",kind="lib",features={},
         source="game/shared/world/src/lib.rs",short="src/lib.rs",total=3},
     ["world-integration"]={package="wreckshop-world",name="world",kind="test",features={},
@@ -53,8 +53,8 @@ local function supplemental_inventory(ctx,common,profile)
         existing = "native-rust-worker-trace"
         include(all.wreckshop_worker)
     elseif profile == "worker-cli" then
-        assert(#all.cli == 1,"Expected one worker CLI test")
-        filters[all.cli[1]] = true
+        assert(#all.cli == 3,"Expected three worker CLI tests")
+        include(all.cli)
     else return end
     if existing then
         local relative = "tools/tests/suites/" .. existing
@@ -149,7 +149,167 @@ local function artifact(ctx, common, config, output, triple, stdout, stderr, rec
     return common.sha256(image),image,worker
 end
 
-function run_batch(ctx, records, profile, sibling)
+local function with_native_receipts(common,scope,refs,selected,worker_root,operation)
+    local cleanup_recorded
+    local function record_fixture_cleanup(result)
+        local empty = os.isdir(worker_root) and not os.islink(worker_root) and
+            #os.match(path.join(worker_root,"*"),"a",{hidden=true}) == 0
+        common.write_json(path.join(scope,"fixture-cleanup.json"),
+                          {root=worker_root,cases=selected,empty=empty,result=empty and result or "fail"})
+        cleanup_recorded = true
+        return empty
+    end
+    try {
+        function ()
+            operation()
+            if worker_root then
+                assert(record_fixture_cleanup("pass"),"Worker fixtures were not cleaned up")
+            end
+        end,
+        catch {function(reason)
+            if worker_root and not cleanup_recorded then
+                try {
+                    function () record_fixture_cleanup("fail") end,
+                    catch {function(cleanup_error)
+                        print("Could not record worker fixture cleanup: " .. tostring(cleanup_error))
+                    end}
+                }
+            end
+            if worker_root then
+                try {
+                    function () common.write_json(path.join(scope,"failure.json"),{cases=selected,result="fail"}) end,
+                    catch {function(receipt_error)
+                        print("Could not record native failure receipt: " .. tostring(receipt_error))
+                    end}
+                }
+            else
+                common.write_json(path.join(scope,"failure.json"),{cases=selected,result="fail"})
+            end
+            raise("%s failed in %s: %s",table.concat(refs,", "),scope,tostring(reason))
+        end}
+    }
+end
+
+-- This registered control injects only a primary error, after creating real
+-- isolated fixture state. The same runner catch must publish both receipts.
+local function check_worker_failure_receipts(common,scope,item)
+    local control = path.join(scope,"fixture-failure-control")
+    assert(not os.exists(control) and not os.islink(control),"Preserving prior worker cleanup control")
+    os.mkdir(control)
+    for _,name in ipairs({"clean","dirty"}) do
+        local actual = path.join(control,name)
+        local fixtures = path.join(actual,"fixtures")
+        os.mkdir(actual)
+        os.mkdir(fixtures)
+        local retained = path.join(fixtures,"retained.json")
+        if name == "dirty" then common.write_json(retained,{id=item.id}) end
+        local primary = "expected worker fixture failure: " .. name
+        local observed
+        try {
+            function ()
+                with_native_receipts(common,actual,{item.id},{item},fixtures,function () raise("%s",primary) end)
+            end,
+            catch {function(reason) observed = tostring(reason) end}
+        }
+        assert(observed and observed:find(actual,1,true) and observed:find(primary,1,true),
+               "Worker fixture control lost its original failure")
+        local failed = common.read_json(path.join(actual,"failure.json"))
+        local cleanup = common.read_json(path.join(actual,"fixture-cleanup.json"))
+        assert(failed.result == "fail" and #failed.cases == 1 and failed.cases[1].id == item.id and
+               cleanup.result == "fail" and #cleanup.cases == 1 and cleanup.cases[1].id == item.id and
+               cleanup.root == fixtures and cleanup.empty == (name == "clean"),
+               "Incorrect original worker fixture failure receipts")
+        assert(not os.exists(path.join(actual,"result.json")) and
+               (name == "clean" or common.read_json(retained).id == item.id),
+               "Worker fixture control published success or removed dirty evidence")
+    end
+end
+
+local function run_selected(ctx, common, spec, triple, output, records, profile, sibling)
+    local scope = path.join(ctx.work_dir,"rust-" .. profile)
+    assert(not os.exists(scope) and not os.islink(scope),"Preserving previous native evidence")
+    os.mkdir(scope)
+    local flags = {"test","--locked","--offline","--frozen","--profile","dev","--color","never",
+                   "--message-format=json","-p",spec.package or "wreckshop","--target",triple,"--target-dir",output}
+    if spec.kind == "lib" then table.insert(flags,"--lib")
+    else flags = table.join(flags,{"--" .. (spec.kind or "bin"),spec.name or "wreckshop"}) end
+    if #spec.features > 0 then
+        flags = table.join(flags,{"--no-default-features","--features",table.concat(spec.features,",")})
+    end
+    flags = table.join(flags,{"--","--exact","--test-threads=1"})
+    local paths = {"Cargo.toml","Cargo.lock",".cargo","game","addons","experiences","tools/pipeline/core",
+                   "tools/tests/expected.json","tools/tests/server-groups.json","tools/pipeline/domains/build",
+                   "tools/pipeline/backends/" .. ctx.host,"tools/pipeline/domains/backlog","tools/tests/suites/" .. ctx.name,
+                   "tools/addons/dotnet/pack/Cargo.toml"}
+    if ctx.host == "windows" then table.insert(paths,"tools/windows/zig.rs") end
+    if not spec.package then table.insert(paths,"tools/pipeline/domains/daybreak/native") end
+    if sibling then table.insert(paths,sibling.path) end
+    local files = common.build_env(ctx).files
+    local snapshot = files.snapshot(ctx.root,paths)
+    local inputs,engine = files.fingerprint(snapshot),common.engine(ctx)
+    local sources = import("rust_source",{rootdir=path.join(ctx.root,"tools/pipeline/domains/backlog"),anonymous=true})
+    local refs, ids, selected = {}, {}, {}
+    for _, row in ipairs(records) do
+        local label = ctx.name .. "/" .. row.id .. " [" .. row.source .. "]"
+        assert(not ctx.cancelled() and not ids[row.id],label .. " cancelled or duplicate")
+        local parent, parent_sha, body_sha = sources.check(ctx,row,profile)
+        assert(snapshot[parent] == parent_sha and snapshot[row.source] == body_sha,
+               "Rust case source changed during selection " .. label)
+        ids[row.id] = true
+        table.insert(refs,label)
+        table.insert(flags,row.filter)
+        selected[#selected+1] = {id=row.id, file=row.file, filter=row.filter, source=row.source,
+                                 declaration=parent, declaration_sha256=parent_sha,
+                                 group=row.group, windows_only=row.windows_only,
+                                 sha256=body_sha}
+    end
+    assert(not sibling or common.snapshot(ctx,{sibling.path}) == sibling.digest,"Sibling native inventory changed")
+    common.write_json(path.join(scope,"request.json"),{profile=profile, target=triple, cases=selected,
+                      inputs=inputs,engine_sha256=engine,scope=ctx.scope,result="incomplete"})
+    local assets = path.join(scope,"assets")
+    os.mkdir(assets)
+    local envs = {BEVY_ASSET_ROOT=assets}
+    local worker_root
+    if profile == "worker-check" then
+        assert(ctx.name == "native-rust-worker-check" and path.is_absolute(scope),
+               "Worker check needs its registered absolute scratch root")
+        worker_root = path.join(scope,"fixtures")
+        assert(not os.exists(worker_root) and not os.islink(worker_root),"Preserving previous worker fixtures")
+        os.mkdir(worker_root)
+        envs.WRECKSHOP_WORKER_CHECK_ROOT = worker_root
+    end
+    local harness,image,worker
+    with_native_receipts(common,scope,refs,selected,worker_root,function ()
+        local out, err = common.checked(ctx,"cargo",flags,"rust-" .. profile,{envs=envs})
+        harness,image,worker = artifact(ctx,common,profile,output,triple,out,err,records)
+        assert(inputs == common.snapshot(ctx,paths) and engine == common.engine(ctx),"Rust inputs changed during execution")
+        if worker_root then
+            for _,item in ipairs(selected) do
+                if item.id == "the-command-runs-the-cases-for-a-script-guest" then
+                    assert(not ctx.cancelled(),"Worker check cancelled before fixture failure control")
+                    check_worker_failure_receipts(common,scope,item)
+                end
+            end
+        end
+    end)
+    local passed = {}
+    for _, item in ipairs(selected) do
+        assert(not ctx.cancelled(),ctx.name .. "/" .. item.id .. " cancelled before evidence publication")
+        assert(common.sha256(image) == harness,"Rust harness changed before receipt " .. item.filter)
+        item.result,item.harness_sha256,item.harness = "pass",harness,image
+        if worker then
+            assert(common.sha256(worker.path) == worker.sha256,"Worker CLI executable changed")
+            item.worker = worker
+        end
+        item.diagnostic = ctx.diagnostic == true
+        common.write_json(path.join(scope,item.id,"result.json"),item)
+        passed[#passed+1] = {id=item.id,file=item.file,result="pass"}
+        if ctx.name ~= "native-world" and ctx.on_case then ctx.on_case(passed[#passed]) end
+    end
+    return passed
+end
+
+function run_batch(ctx, records, profile, sibling, collect)
     local common = domain(ctx)
     local spec = assert(profiles[profile],"Unknown native role")
     assert(#records > 0,"Empty native test selection")
@@ -169,70 +329,20 @@ function run_batch(ctx, records, profile, sibling)
     end
     local env = common.build_env(ctx)
     local triple = assert(env.target_triple,"Missing native Cargo triple")
-    local scope = path.join(ctx.work_dir,"rust-" .. profile)
-    assert(not os.exists(scope),"Preserving previous native evidence")
-    os.mkdir(scope)
-    local output = path.join(ctx.root,".data/build/native-tests",triple,profile)
-    local flags = {"test","--locked","--offline","--frozen","--profile","dev","--color","never",
-                   "--message-format=json","-p",spec.package or "wreckshop","--target",triple,"--target-dir",output}
-    if spec.kind == "lib" then table.insert(flags,"--lib")
-    else flags = table.join(flags,{"--" .. (spec.kind or "bin"),spec.name or "wreckshop"}) end
-    if #spec.features > 0 then
-        flags = table.join(flags,{"--no-default-features","--features",table.concat(spec.features,",")})
+    -- Shorten the Windows Cargo target directory without changing the profile ID.
+    local target_name = profile
+    if env.host == "windows" then
+        if profile == "worker-check" then target_name = "wc"
+        elseif profile == "worker-trace" then target_name = "wt" end
     end
-    flags = table.join(flags,{"--","--exact","--test-threads=1"})
-    local sources = import("rust_source",{rootdir=path.join(ctx.root,"tools/pipeline/domains/backlog"),anonymous=true})
-    local refs, ids, selected = {}, {}, {}
-    for _, row in ipairs(records) do
-        local label = ctx.name .. "/" .. row.id .. " [" .. row.source .. "]"
-        assert(not ctx.cancelled() and not ids[row.id],label .. " cancelled or duplicate")
-        local parent = sources.check(ctx,row,profile)
-        ids[row.id] = true
-        table.insert(refs,label)
-        table.insert(flags,row.filter)
-        selected[#selected+1] = {id=row.id, file=row.file, filter=row.filter, source=row.source,
-                                 declaration=parent, declaration_sha256=common.sha256(path.join(ctx.root,parent)),
-                                 group=row.group, windows_only=row.windows_only,
-                                 sha256=common.sha256(path.join(ctx.root,row.source))}
-    end
-    local paths = {"Cargo.toml","Cargo.lock",".cargo","game","addons","experiences","tools/pipeline/core",
-                   "tools/tests/expected.json","tools/tests/server-groups.json","tools/pipeline/domains/build",
-                   "tools/pipeline/backends/" .. ctx.host,"tools/pipeline/domains/backlog","tools/tests/suites/" .. ctx.name}
-    if not spec.package then table.insert(paths,"tools/pipeline/domains/daybreak/native") end
-    if sibling then table.insert(paths,sibling.path) end
-    local inputs,engine = common.snapshot(ctx,paths),common.engine(ctx)
-    assert(not sibling or common.snapshot(ctx,{sibling.path}) == sibling.digest,"Sibling native inventory changed")
-    common.write_json(path.join(scope,"request.json"),{profile=profile, target=triple, cases=selected,
-                      inputs=inputs,engine_sha256=engine,scope=ctx.scope,result="incomplete"})
-    local assets = path.join(scope,"assets")
-    os.mkdir(assets)
-    local harness,image,worker
-    try {
-        function ()
-            local out, err = common.checked(ctx,"cargo",flags,"rust-" .. profile,{envs={BEVY_ASSET_ROOT=assets}})
-            harness,image,worker = artifact(ctx,common,profile,output,triple,out,err,records)
-            assert(inputs == common.snapshot(ctx,paths) and engine == common.engine(ctx),"Rust inputs changed during execution")
-        end,
-        catch {function(reason)
-            common.write_json(path.join(scope,"failure.json"),{cases=selected,result="fail"})
-            raise("%s failed in %s: %s",table.concat(refs,", "),scope,tostring(reason))
-        end}
-    }
-    local passed = {}
-    for _, item in ipairs(selected) do
-        assert(not ctx.cancelled(),ctx.name .. "/" .. item.id .. " cancelled before evidence publication")
-        assert(common.sha256(image) == harness,"Rust harness changed before receipt " .. item.filter)
-        item.result,item.harness_sha256,item.harness = "pass",harness,image
-        if worker then
-            assert(common.sha256(worker.path) == worker.sha256,"Worker CLI executable changed")
-            item.worker = worker
-        end
-        item.diagnostic = ctx.diagnostic == true
-        common.write_json(path.join(scope,item.id,"result.json"),item)
-        passed[#passed+1] = {id=item.id,file=item.file,result="pass"}
-        if ctx.name ~= "native-world" and ctx.on_case then ctx.on_case(passed[#passed]) end
-    end
-    return passed
+    local output = path.join(ctx.root,".data/build/native-tests",triple,target_name)
+    -- Keep same-profile invocations exclusive until their harness receipts
+    -- are sealed. Cargo releases its target lock before that step.
+    return env.files.exclusive(path.join(output,"native-suite.lock"),function()
+        local passed = run_selected(ctx,common,spec,triple,output,records,profile,sibling)
+        if collect then collect(passed) end
+        return passed
+    end)
 end
 
 function run(ctx,profile,count,binding,extension)

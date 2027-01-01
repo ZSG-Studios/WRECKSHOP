@@ -1,11 +1,11 @@
 -- The two conditional exits are clocked deliberately on opposite sides of
 -- start/observation callbacks. No native process or admission is acquired.
-local function exercise(ctx,work,protocol)
+local function exercise(ctx,work,protocol,publication)
     local opts = {rootdir=ctx.root,anonymous=true}
     local data = import("tools.pipeline.core.data",opts)
     local roles = import("tools.pipeline.domains.launch.live_roles",opts)
     local mode = protocol and "Protocol" or "RejoinVariant"
-    local current = {root=ctx.root,work_dir=path.join(work,mode),launch_record={},cancelled=ctx.cancelled}
+    local current = {root=ctx.root,work_dir=path.join(work,publication or mode),launch_record={},cancelled=ctx.cancelled}
     os.mkdir(current.work_dir)
     local input = {mode=mode,variant=not protocol and "concurrent-same-player" or nil,
         pins={ArtifactSha256={client=string.rep("A",64)}},incompatible=string.rep("B",64),verify=function() end}
@@ -59,6 +59,10 @@ local function exercise(ctx,work,protocol)
         end
         function handle.finish()
             assert(stopped[role])
+            if publication then
+                attempt.closed,attempt.pid,attempt.terminal_sha256 = true,pid,attempt.terminal_sha256
+                attempt.streams,attempt.exitSha256,attempt.startedAt,attempt.exitedAt = {},string.rep("e",64),1,2
+            end
             return {pid=pid,code=0,lifetime=attempt.lifetime,cleanup_failed=false}
         end
         return handle
@@ -131,11 +135,102 @@ local function exercise(ctx,work,protocol)
         ops.stop("Host","Clean")
         return true
     end
-    assert(roles.supervise(current,process,input,provider,os.mclock()+60000) and observed and current.launch_record.released,
-           "Missing original exit and cleanup")
+    if not publication then
+        assert(roles.supervise(current,process,input,provider,os.mclock()+60000) and observed and current.launch_record.released,
+               "Missing original exit and cleanup")
+        return
+    end
+    -- To the point of publishing: supervise hands the closed collection to its
+    -- caller, which writes it only after this returns. The real replacement
+    -- window runs over a holder that always answers "same", so a change made
+    -- inside the window passes it and only the closing check can refuse.
+    local staged = path.join(current.work_dir,"staged.bin")
+    io.writefile(staged,"checked",{encoding="binary"})
+    local start = {common=true,seen={},holder={hold=function() end}}
+    local e = {role_start=start}
+    local window = import("tools.pipeline.domains.daybreak.rejoin_window",opts).open({
+        confirm_role_start=function() end,
+        end_role_start=function(env) env.role_start = nil end},e,"RejoinVariant")
+    local handed,full = 0,0
+    function provider.closed_collection() handed = handed+1;return {} end
+    local function verify_input()
+        window.verify(function() end,function()
+            full = full+1
+            assert(io.readfile(staged,{encoding="binary"}) == "checked","staged input changed before collection")
+        end)
+    end
+    input.verify = verify_input
+    local request,stopped_role = provider.request,provider.stopped
+    function provider.request(role,attempt)
+        local result = request(role,attempt)
+        if role == "B" then
+            window.hold({{"file",staged}},path.join(current.work_dir,"ticket"),function() end)
+            verify_input()
+            window.compare(function() start.compare = nil end)
+        elseif role == "BClean" then
+            window.arm()
+            if publication == "refused-closing-check" then io.writefile(staged,"changed",{encoding="binary"}) end
+            local before = full
+            verify_input()
+            assert(full == before,"armed window ran the complete check")
+            window.disarm()
+        end
+        return result
+    end
+    function provider.stopped(role,...)
+        if role == "BClean" then window.stopped(function() e.role_start = nil end) end
+        return stopped_role(role,...)
+    end
+    local pcall = import("lib.lua.pcall",{anonymous=true})
+    local ran,result,collection = pcall(roles.supervise,current,process,input,provider,os.mclock()+60000,true)
+    assert(handed == 1 and current.launch_record.released,"publishing point not reached")
+    if publication == "refused-closing-check" then
+        assert(not ran and current.launch_record.primaryFailure,"a failed closing check returned a result")
+    else
+        assert(ran and result == true and data.is_object(collection),"unchanged session handed no collection")
+    end
+end
+
+local function pending_leave(ctx)
+    local status = import("tools.pipeline.domains.launch.status",{rootdir=ctx.root,anonymous=true})
+    local requested = "client_leave phase=requested scope=pending_connection epoch=none tick=none"
+    local disconnected = "client_leave phase=disconnected scope=pending_connection epoch=none"
+    local failure, evidence = status.stop_failure("A","Clean",0,{requested,disconnected},{})
+    assert(not failure and evidence.verdict == "client-pending-disconnect","Refused a quit before the baseline")
+    failure, evidence = status.stop_failure("A","Clean",0,{requested,disconnected},{},7)
+    assert(failure == "A leave request does not match the observed epoch" and not evidence,
+           "Accepted a pending quit after a baseline")
+    failure, evidence = status.stop_failure("A","Clean",0,
+        {requested,"client_leave phase=disconnected scope=local epoch=7"},{})
+    assert(failure == "A disconnect did not follow the matching leave request" and not evidence,
+           "Accepted a mismatched pending disconnect")
+end
+
+local function clock_publication(ctx,work)
+    local collection = import("tools.pipeline.domains.launch.collection",{rootdir=ctx.root,anonymous=true})
+    local root = path.join(work,"clock-publication")
+    os.mkdir(root)
+    local stdout,stderr = path.join(root,"stdout.log"),path.join(root,"stderr.log")
+    local trace = path.join(root,"A.trace.jsonl")
+    io.writefile(stdout,"out\n",{encoding="binary"})
+    io.writefile(stderr,"err\n",{encoding="binary"})
+    io.writefile(trace,"trace\n",{encoding="binary"})
+    io.writefile(trace..".clock.tsv","end\t0\n",{encoding="binary"})
+    local row = {role="A",stdout=stdout,stderr=stderr,trace=trace,sourceFile=trace}
+    local joined = {mode="Smoke",processes={row},workers={}}
+    collection.publish_logs(root,joined)
+    local leaf = "client-a.trace.jsonl.clock.tsv"
+    local copied = path.join(root,"logs",leaf)
+    assert(row.clock == leaf and os.isfile(copied) and
+           joined.logSha256[leaf] == hash.sha256(trace..".clock.tsv"):upper() and
+           joined.logSha256[leaf] == hash.sha256(copied):upper(),"Clock trace was not published and pinned")
 end
 
 function verify(ctx,work)
+    clock_publication(ctx,work)
+    pending_leave(ctx)
     exercise(ctx,work,true)
     exercise(ctx,work,false)
+    exercise(ctx,work,false,"unchanged-publication")
+    exercise(ctx,work,false,"refused-closing-check")
 end

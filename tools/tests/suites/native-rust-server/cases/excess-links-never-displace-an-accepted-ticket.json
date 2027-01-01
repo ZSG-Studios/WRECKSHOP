@@ -1,0 +1,7 @@
+{
+  "id": "excess-links-never-displace-an-accepted-ticket",
+  "filter": "server::sessions::unjoined::tests::excess_links_never_displace_an_accepted_ticket",
+  "source": "game/server/sessions/cases/unjoined/excess_links_never_displace_an_accepted_ticket.rs",
+  "group": "control-files",
+  "windows_only": false
+}

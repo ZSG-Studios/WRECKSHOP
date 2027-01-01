@@ -35,17 +35,8 @@ pub fn write(linked: &Path, list: &Path, folder: &Path, module: &Path) -> Result
     let linked = files::read(linked, LINKED_LIMIT)?;
     let list = String::from_utf8(files::read(list, LIST_LIMIT)?)
         .map_err(|_| "the framework list is not text".to_string())?;
-    let names: Vec<&str> = list.lines().collect();
-    if names.len() != FRAMEWORK_COUNT + 1 {
-        return Err(format!(
-            "the framework list has {} names, not {}",
-            names.len(),
-            FRAMEWORK_COUNT + 1
-        ));
-    }
-
     let mut framework = Vec::with_capacity(FRAMEWORK_BYTES);
-    for name in &names[..FRAMEWORK_COUNT] {
+    for name in passive_names(&list)? {
         if !is_file_name(name) {
             return Err(format!("bad assembly name {name:?}"));
         }
@@ -66,6 +57,21 @@ pub fn write(linked: &Path, list: &Path, folder: &Path, module: &Path) -> Result
         framework.len(),
         packed.len()
     ))
+}
+
+fn passive_names(list: &str) -> Result<Vec<&str>> {
+    let mut names: Vec<_> = list.lines().collect();
+    if names.len() != FRAMEWORK_COUNT + 1 {
+        return Err(format!(
+            "the framework list has {} names, not {}",
+            names.len(),
+            FRAMEWORK_COUNT + 1
+        ));
+    }
+    if names.pop() != Some("System.Private.CoreLib.dll") {
+        return Err("the framework list must end with System.Private.CoreLib.dll".into());
+    }
+    Ok(names)
 }
 
 fn is_file_name(name: &str) -> bool {

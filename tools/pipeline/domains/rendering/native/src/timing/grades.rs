@@ -20,6 +20,10 @@ fn duration(row: &Value, name: &str) -> Result<Option<u64>> {
     metric(row, name)?.map(|v| v.as_u64().with_context(|| format!("Expected an unsigned integer for {name}."))).transpose()
 }
 
+fn is_wire_u32(value: &Value) -> bool {
+    value.as_u64().is_some_and(|n| u32::try_from(n).is_ok())
+}
+
 fn series(rows: &[Value], name: &str) -> Result<Value> {
     let mut values = Vec::with_capacity(rows.len());
     let mut counts = json!({});
@@ -41,7 +45,7 @@ fn series(rows: &[Value], name: &str) -> Result<Value> {
     Ok(json!({"samples":n, "unavailable":counts, "statisticsNs":stats}))
 }
 
-pub(super) fn stalls(rows: &[Value], start: u64, authority: bool) -> Result<Vec<Value>> {
+pub(super) fn stalls(rows: &[Value], gaps: &[Value], start: u64, authority: bool) -> Result<Vec<Value>> {
     let end = start.saturating_add(60_000_000_000);
     let kind = if authority { "tick" } else { "frame" };
     let metrics: &[&str] = if authority { &["criticalWorkNs"] } else { &["appIntervalNs", "presentIntervalNs"] };
@@ -52,8 +56,12 @@ pub(super) fn stalls(rows: &[Value], start: u64, authority: bool) -> Result<Vec<
             let previous = &rows[index - 1];
             let from = number(previous, "elapsedNs")?;
             if from <= end && at - from >= 1_000_000_000 {
-                ledger.push(json!({"source":"publicationGap", "firstId":previous[kind], "lastId":row[kind],
-                    "fromElapsedNs":from, "throughElapsedNs":at, "durationNs":at - from}));
+                let first = number(previous, "sequence")?;
+                let last = number(row, "sequence")?;
+                if !gaps.iter().any(|gap| gap["firstSequence"].as_u64().is_some_and(|lost| first < lost && lost < last)) {
+                    ledger.push(json!({"source":"publicationGap", "firstId":previous[kind], "lastId":row[kind],
+                        "fromElapsedNs":from, "throughElapsedNs":at, "durationNs":at - from}));
+                }
             }
         }
         if at > end { break; }
@@ -112,6 +120,9 @@ pub(crate) fn authority(w: &Window<'_>, out: &mut Value) -> Result<()> {
 }
 
 pub(crate) fn client(w: &Window<'_>, spec: &Value, target: bool, out: &mut Value) -> Result<()> {
+    let epoch = number(spec, "epoch")?;
+    ensure!(number(w.before, "epoch")? == epoch && number(w.after, "epoch")? == epoch,
+        "Client epoch mismatch.");
     let extent = if target { json!([1920,1080]) } else { json!([1280,720]) };
     let refresh = json!(60000);
     let fps = if target { 60_u128 } else { 30 };
@@ -129,7 +140,10 @@ pub(crate) fn client(w: &Window<'_>, spec: &Value, target: bool, out: &mut Value
     let mut in_cluster = false;
     let mut sum = 0_u128;
     for frame in w.rows {
-        ensure!(number(frame, "epoch")? == number(spec, "epoch")?, "Client epoch mismatch.");
+        ensure!(number(frame, "epoch")? == epoch, "Client epoch mismatch.");
+        if let Some(sample) = duration(frame, "inputSampleNs")? {
+            ensure!(sample <= number(frame, "elapsedNs")?, "Client input sample follows its frame publication.");
+        }
         for name in ["renderExtent", "outputExtent", "displayMillihz", "qualityProfile"] {
             let Some(actual) = metric(frame, name)? else { complete = false; continue; };
             let expected = match name {
@@ -138,10 +152,10 @@ pub(crate) fn client(w: &Window<'_>, spec: &Value, target: bool, out: &mut Value
                 _ => &extent,
             };
             if expected.is_array() {
-                ensure!(actual.as_array().is_some_and(|a| a.len() == 2 && a.iter().all(Value::is_u64)),
+                ensure!(actual.as_array().is_some_and(|a| a.len() == 2 && a.iter().all(is_wire_u32)),
                     "Invalid {name} metric.");
             } else {
-                ensure!(actual.is_u64(), "Invalid {name} metric.");
+                ensure!(is_wire_u32(actual), "Invalid {name} metric.");
             }
             ensure!(actual == expected, "Client {name} differs from the frozen profile.");
         }

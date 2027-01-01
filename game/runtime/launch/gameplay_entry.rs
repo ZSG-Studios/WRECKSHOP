@@ -10,9 +10,11 @@ mod native;
 mod wire;
 #[cfg(feature = "server")]
 use super::fixture_io_owner::FixtureIoOwner;
+#[cfg(feature = "client")]
+use crate::runtime::launch::gameplay::Proposal;
 use crate::runtime::launch::{
     Launch,
-    gameplay::{self, Mode, Proposal},
+    gameplay::{self, Mode},
 };
 use fixture::*;
 use std::{
@@ -20,9 +22,9 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         Arc, OnceLock,
-        atomic::{AtomicBool, Ordering},
+        atomic::Ordering,
     },
-    thread::{self, JoinHandle},
+    thread,
     time::Duration,
 };
 

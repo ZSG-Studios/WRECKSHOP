@@ -2,16 +2,64 @@
 
 ## Before any test
 
-**Finish every actionable repair across the project before any run.**
-Unresolved failures block ordinary tests. If diagnosis requires new evidence,
+**Target zero open issues. At 16, stop unrelated work and focus on repairs
+until the register is clear.** Apply the [backlog limit](markdowns/team.md#backlog-limit)
+on intake, recovery and dispatch. Keep diagnosing, fixing, reviewing, building
+and proving fixes in parallel. Preserve every finding, including any excess.
+Only verified resolutions leave the open list.
+
+**Prove fixes without launching the game first.** Immediately work through
+every issue that can close using current evidence, a focused regression,
+an isolated tool or a non-game build. Start independent work together.
+Reserve live runs for proof that requires the game. Keep mixed issues open
+until both the non-game and live requirements pass.
+
+Complete and review the repairs affecting each check before ordinary
+verification. Release independent checks without waiting for other owners.
+If diagnosis requires new evidence,
 MAIN applies [diagnostic admission](markdowns/team.md#diagnostic-admission)
 automatically within the authorized stage. Never grant acceptance from that run.
 The [repair batch rule](markdowns/team.md#repair-batch-rule)
 controls every test start, including focused checks, synthetic cases, retries
 and previously queued work. Only MAIN can release the current reviewed batch.
 Check the actual release, inputs and user holds immediately before starting.
-Any new failure cancels unstarted tests. Preserve running jobs and evidence.
+On failure withdraw only unstarted checks that depend on the failed step or
+invalidated inputs. Preserve running jobs, original evidence and independent
+releases. Recheck the affected path after repair. Full acceptance still
+requires all mandatory evidence.
 A timer, skill example or free resource never grants permission.
+
+## Check scripts and paths before launch
+
+- During preparation, the operator checks the exact command, scripts and
+  generated helpers for each setup, build, test and retry. Use the target
+  interpreter's parse-only check without executing the job. Validate data
+  files, imports, required inputs, executable resolution, flags, quoting,
+  working directory and output locations. Check generated scripts again
+  after substitution. Treat runtime behavior as unproved until exercised.
+- Trace each changed script through its helpers before release. Match the
+  files they read to the recorded inputs for both focused and full runs.
+  Check what must exist or be absent at each write, including on retry.
+  A create-only writer requires a fresh path. Test changes only on isolated
+  copies, verify the intended refusal and restore the original bytes before
+  reuse. A failure during setup cannot satisfy a negative test.
+- Resolve the actual checkout, slot, run and case roots. Budget the longest
+  generated paths through every child, including Cargo package and unit
+  directories, target triples, hashes, extensions, logs and cleanup paths.
+  Check component, directory, executable and command-line limits separately
+  for each tool. Unless the entire Windows route supports longer paths,
+  keep the full file path within [260 UTF-16 units including the terminator](https://learn.microsoft.com/en-us/windows/win32/fileio/maximum-file-path-limitation).
+  Apply stricter tool limits where required. A file existing on disk does
+  not prove a child can launch it. Use short, unique locations inside the same owned root.
+  Preserve isolation and check the exact generated path before use.
+- Prepare independent checks in parallel. Record the script and input hashes,
+  parser result, longest path and applicable limit in the existing run record.
+  Reuse unchanged checks. At [invocation](markdowns/team.md#invocation-check)
+  recheck changed inputs before starting the affected command. On failure,
+  record zero starts for that command and the precise file, line or path,
+  measured length and limit as applicable. Fix the owning generator or script,
+  check sibling routes and repeat preflight. Keep unrelated work moving.
+  Cover the original failure and a valid case in the next affected run.
 
 ## Start or resume
 
@@ -104,6 +152,54 @@ and the editor separate from player and server. Respect the
 [stage boundary](markdowns/team.md#stage-boundaries). After MAIN records
 `STAGE-1 COMPLETE`, pause until explicitly resumed. The
 [SDK foundation](markdowns/plan/sdk-tests.md#sdk-foundation) precedes Stage 2 features.
+
+## Evidence-first repairs
+
+- Read original evidence without changing it. In PowerShell, use full
+  cmdlet names and literal paths, such as `Get-Content -LiteralPath` and
+  `Get-FileHash -LiteralPath`. Give helpers descriptive verb-noun names.
+  Before calling a new helper, use `Get-Command -Name <name> -All` to
+  confirm the intended function resolves first. Rename the helper if an
+  alias takes precedence. Leave shell aliases intact.
+- If evidence goes missing, preserve the remaining originals. Restore only
+  byte-identical copies verified against recorded hashes. Otherwise repeat
+  the affected check under a fresh run identity and keep the loss recorded.
+- For each failure, preserve the original result and establish the cause from
+  the available evidence. If the cause is uncertain, use the existing
+  diagnostic admission process. Keep observations separate from hypotheses.
+- Inspect the adjacent inputs, callers, outputs, and failure and cleanup paths
+  for the same defect. Reuse existing helpers and keep the fix in the owning
+  layer. Give changed checks descriptive names and preserve existing safeguards.
+- For an authorized full audit, use the existing chats in parallel to cover
+  the backlog and the pipeline from test discovery, scripting, and build
+  through the executed artifacts, runtime, cleanup, and results. Give each
+  chat a distinct assignment and verify pickup. Work through the existing
+  queue systematically. Fix confirmed defects in the same repair cycle,
+  including related failures encountered during verification.
+- Give each assigned chat a specific issue goal with its required passing
+  evidence. When the user authorizes persistent goals, set those goals in
+  the assigned chats. Fix findings within the chat's owned scope when found.
+  When a different writer owns the change, bring that writer into the same
+  issue immediately and have the finding chat verify the integrated repair
+  with that writer. A handoff keeps the issue open. An owner carries each goal
+  through diagnosis, integration, verification, and checkoff. Resume any chat
+  that stopped with eligible work remaining. Keep the goal active through
+  mandatory holds and resume it at the first eligible step.
+- Prove the repaired path with the smallest sufficient check. Add a focused
+  regression or refusal control when existing checks miss the failure. Reuse
+  matching evidence and combine independent repairs before rerunning affected
+  checks. For a runtime defect, require a passing execution against the changed
+  inputs that exercises the original failure. If the run is held, keep the
+  issue open with its owner, exact missing evidence, and release trigger. Run
+  the check in the first eligible reviewed batch. Follow the existing repair
+  batch and release rules for every run. Record the original failure, the
+  integrated change, and the passing result in the existing checkoff, then
+  close the issue and its goal. A failed verification returns to diagnosis
+  in the same repair cycle.
+- Once verified, remove the issue from the open register and retain its ID,
+  fix, and passing evidence in the existing closure records for solved issues.
+- Report the passing evidence or the exact blocker. Keep updates brief and
+  use the rest of the turn to advance the work.
 
 ## Execution and preservation
 

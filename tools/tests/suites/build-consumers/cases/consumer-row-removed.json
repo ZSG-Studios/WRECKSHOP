@@ -1,14 +1,27 @@
 {
   "schema": 1,
   "id": "consumer-row-removed",
-  "changes": [
-    [
-      "remove",
-      "/Consumers/8"
-    ]
-  ],
-  "expect": [
-    "required:C09",
-    "unlisted:xmake.lua"
+  "variants": [
+    {
+      "changes": [
+        ["remove", "/Consumers/441"],
+        ["remove", "/Consumers/8"]
+      ],
+      "expect": [
+        "required:D426",
+        "unlisted:game/client/paired_ready.rs",
+        "required:C09",
+        "unlisted:xmake.lua"
+      ]
+    },
+    {
+      "changes": [
+        ["remove", "/Consumers/471"]
+      ],
+      "expect": [
+        "required:D456",
+        "unlisted:tools/tests/suites/launch-fixtures/cases/contact-host-revalidation.lua"
+      ]
+    }
   ]
 }

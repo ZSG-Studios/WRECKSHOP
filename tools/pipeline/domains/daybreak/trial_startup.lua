@@ -1,8 +1,11 @@
+local path_guard=import("path_guard",{rootdir=os.scriptdir(),anonymous=true})
 -- Selected Windows game data specialization of the original Daybreak lifecycle.
 -- No ordinary-mode alias and no replacement for independent paired review.
 local pcall=import("lib.lua.pcall",{anonymous=true})
 local bytes=import("core.base.bytes",{anonymous=true})
 local ids=import("identity",{rootdir=path.join(os.scriptdir(),"../gameplay/session"),anonymous=true})
+local selected_row=import("selected_row",{rootdir=path.join(os.scriptdir(),"../gameplay/trial"),anonymous=true})
+local trial_acceptance=import("trial_acceptance",{rootdir=path.join(os.scriptdir(),"../launch"),anonymous=true})
 local modes={GameplayZero="zero",GameplayImpaired="impaired"}
 local function number(v) return type(v)=="number" and v>0 and v%1==0 and v<=9007199254740991 end
 local function pin(v) return type(v)=="string" and #v==64 and v:match("^[A-F0-9]+$") end
@@ -10,7 +13,7 @@ local function sha(raw) return hash.sha256(bytes.new(raw)):upper() end
 local function ordinary(file)
     assert(type(file)=="string" and path.is_absolute(file) and not file:find("%z"),"invalid selected original path")
     for part in file:gmatch("[^/\\]+") do assert(part~="." and part~="..","invalid selected path component") end
-    local at=file;while at~=path.directory(at) do assert(not os.islink(at),"redirected selected original path");at=path.directory(at) end
+    path_guard.check(file,"redirected selected original path")
     return file
 end
 local function publish(file,raw)
@@ -49,6 +52,43 @@ local function actual_attempt(ctx,r,expected)
         found=a
     end end
     assert(found and found==expected,"selected original supervisor object or lifetime unavailable")
+    return found
+end
+
+-- `scan` refreshes the original sources and returns the latest Host tick.
+function await(predicate,scan,by,until_time)
+    while true do
+        local latest=scan()
+        local value=predicate();if value then return value end
+        if by then assert(latest<=by,"selected original observation cutoff missed") end
+        assert(os.mclock()<until_time,"selected original observation unavailable");os.sleep(10)
+    end
+end
+
+-- The Host journal is buffered, so a client can log its baseline before the
+-- admission row reaches disk. Absence means wait. A contradiction refuses.
+function startup_sample(signal,anchor,record,records,obs)
+    local found
+    for _,v in ipairs(obs.client_rows(record) or {}) do
+        if signal.Kind=="FirstBaseline" and v.baseline then assert(not found,"ambiguous selected first baseline");found=v
+        elseif signal.Kind=="ObservedOwner" and v.tick>=anchor+30 and v.owner~=nil then
+            local admission=obs.admissions[record.baselineEpoch]
+            if admission and v.owner==obs.decimal(admission.player) then found=found or v end
+        end
+    end
+    if not found then return nil end
+    assert(found.tick<=signal.ByTick and found.positionMm[1]==-100 and found.positionMm[2]==0 and
+        found.positionMm[3]==0 and found.contacts==0,"selected original baseline/setup differs")
+    if signal.Kind=="FirstBaseline" then
+        if record.role=="A" then assert(found.owner==nil,"selected A baseline already owned")
+        else
+            local a=assert(obs.admissions[records.A.baselineEpoch],"selected original A admission unavailable")
+            assert(found.owner==obs.decimal(a.player),"selected B baseline does not observe original A ownership")
+        end
+        local admission=obs.admissions[found.epoch]
+        if not admission then return nil end
+        assert(admission.tick<=found.tick,"selected baseline precedes original admission")
+    end
     return found
 end
 
@@ -149,7 +189,8 @@ function prepare_trial(ctx,input,flags,deadline,data)
             if line_number==commit.sequence+1 then offset=at-1;span=native:sub(at,ending);break end
             at=ending+1
         end
-        assert(span and offset>0 and span==commit.originalRaw.."\n","selected retained anchor byte locator differs")
+        trial_acceptance.require_original_row(span,offset,commit.originalRaw)
+        assert(selected_row.valid_length(#span),"selected retained anchor exceeds the 8192-byte envelope")
         row_sha=sha(span)
         row_fact={Run=owner.run,Session=owner.run,HostProcess=host.identity,WorkerProcess=worker_birth,Tick=source_tick,
             SourceSequence=commit.sequence,SourceByteOffset=offset,SourceByteLength=#span}
@@ -168,11 +209,7 @@ function prepare_trial(ctx,input,flags,deadline,data)
         local lead=plan and math.max(0,plan.AnchorTick-(owner.records.Host.latest_tick or 0)) or 0
         -- Original pre-B ownership observation includes the declared anchor lead.
         local until_time=math.min(deadline,os.mclock()+30000+math.ceil(lead/60)*1000)
-        while true do budget();ops.check();owner.scan()
-            local value=predicate();if value then return value end
-            if by then assert(owner.records.Host.latest_tick<=by,"selected original observation cutoff missed") end
-            assert(os.mclock()<until_time,"selected original observation unavailable");os.sleep(10)
-        end
+        return await(predicate,function() budget();ops.check();owner.scan();return owner.records.Host.latest_tick end,by,until_time)
     end
     function hook.barrier(name,r,ops)
         if name=="host-ready" then return nil end
@@ -185,10 +222,8 @@ function prepare_trial(ctx,input,flags,deadline,data)
             local actual=wait(ops,function()
                 if os.isfile(source_file("game-acceptance.bin")) then return io.readfile(source_file("game-acceptance.bin"),{encoding="binary"}) end
             end,plan.AnchorTick-1)
-            assert(not os.exists(source_file("game-acceptance.pending")) and #actual==512 and actual:sub(1,8)=="WSGTRES1" and
-                actual:sub(9,440)==selection:sub(9,440) and actual:sub(449)==string.rep("\0",64),"actual native selected result differs from original source")
+            trial_acceptance.require_bound(selection,actual,os.exists(source_file("game-acceptance.pending")))
             acceptance_sha=sha(actual)
-            assert(actual:sub(441,448)==u64(1),"actual original Host refused selected gameplay startup")
             accepted={status="host-bound",mode=input.mode,runId=label,pid=r.pid,capture=r.native_capture,
                 stageSha256=input.pins.StageManifestSha256,acceptanceSha256=acceptance_sha,selectionSha256=selection_sha,
                 planSha256=hash.sha256(source_file("materialized-plan.json")):upper(),run=owner.run,session=owner.run,
@@ -205,25 +240,9 @@ function prepare_trial(ctx,input,flags,deadline,data)
         else
             local signal=assert(plan.Signals[name],"unknown selected original barrier")
             sample=wait(ops,function()
-                local found
-                for _,v in ipairs(owner.obs.client_rows(r) or {}) do
-                    if signal.Kind=="FirstBaseline" and v.baseline then assert(not found,"ambiguous selected first baseline");found=v
-                    elseif signal.Kind=="ObservedOwner" and v.tick>=plan.AnchorTick+30 and v.owner~=nil then
-                        local admission=owner.obs.admissions[r.baselineEpoch]
-                        if admission and v.owner==owner.obs.decimal(admission.player) then found=found or v end
-                    end
-                end
+                local found=startup_sample(signal,plan.AnchorTick,r,owner.records,owner.obs)
                 if found then
-                    assert(found.tick<=signal.ByTick and found.positionMm[1]==-100 and found.positionMm[2]==0 and
-                        found.positionMm[3]==0 and found.contacts==0,"selected original baseline/setup differs")
                     if signal.Kind=="FirstBaseline" then
-                        local admission=assert(owner.obs.admissions[found.epoch],"selected baseline admission unavailable")
-                        assert(admission.tick<=found.tick,"selected baseline precedes original admission")
-                        if r.role=="A" then assert(found.owner==nil,"selected A baseline already owned")
-                        else
-                            local a=assert(owner.obs.admissions[owner.records.A.baselineEpoch])
-                            assert(found.owner==owner.obs.decimal(a.player),"selected B baseline does not observe original A ownership")
-                        end
                         r.baselineEpoch=found.epoch
                         baseline_phases[#baseline_phases+1]={role=r.role,attempt=1,process=r.identity,signal=name,
                             log="client-"..r.role:lower()..".log",line=found.line,tick=found.tick,epoch=data.decode(found.epoch,"selected baseline epoch")}

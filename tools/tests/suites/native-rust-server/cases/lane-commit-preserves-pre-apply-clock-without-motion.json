@@ -1,0 +1,7 @@
+{
+  "id": "lane-commit-preserves-pre-apply-clock-without-motion",
+  "filter": "server::live::observations::lane_commit_preserves_pre_apply_clock_without_motion",
+  "source": "game/server/live/cases/observations/lane_commit_preserves_pre_apply_clock_without_motion.rs",
+  "group": "presentation",
+  "windows_only": false
+}

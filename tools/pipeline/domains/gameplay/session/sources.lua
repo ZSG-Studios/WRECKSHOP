@@ -33,9 +33,13 @@ function read(file,expected,header,limit)
     assert(type(file) == "string" and not file:find("%z") and not file:find("$(",1,true), "invalid evidence path")
     file = path.absolute(file)
     local current = file
-    while current ~= path.directory(current) do
-        assert(not os.islink(current),"linked gameplay evidence")
-        current = path.directory(current)
+    while true do
+        local parent = path.directory(current)
+        local checked = current:match("^%a:$") and current .. "/" or current
+        if parent == current and checked == current then break end
+        assert(not os.islink(checked),"linked gameplay evidence")
+        if checked ~= current or not parent or parent == "" then break end
+        current = parent
     end
     assert(os.isfile(file),"missing gameplay evidence")
     local size=os.filesize(file)
@@ -76,6 +80,124 @@ function rows(raw,data)
         table.insert(result,row)
     end
     return result
+end
+
+-- Only an incomplete original PF1 frame or client link is covered. Match the
+-- writer's field order and value shapes without completing or decoding the tail.
+local function torn_client_row(tail, sequence)
+    local pos, incomplete = 1, false
+    local function choose(...)
+        if incomplete then return end
+        local rest = tail:sub(pos)
+        for _, literal in ipairs({...}) do
+            if rest:sub(1,#literal)==literal then
+                pos=pos+#literal
+                return literal
+            end
+            if literal:sub(1,#rest)==rest then
+                incomplete=true
+                return
+            end
+        end
+        raise("invalid original B capture tail")
+    end
+    local function uint(limit, positive_only)
+        if incomplete then return end
+        if pos>#tail then incomplete=true; return end
+        local value=tail:sub(pos):match("^%d+")
+        limit=limit or "18446744073709551615"
+        assert(value and not value:match("^0%d") and (not positive_only or value~="0") and
+            (#value<#limit or (#value==#limit and value<=limit)),"invalid original B capture tail")
+        pos=pos+#value
+    end
+    local function optional(name)
+        choose(',"'..name..'":')
+        if tail:sub(pos,pos)=="n" then choose("null") else uint() end
+    end
+    local function metric(name,extent)
+        choose(',"'..name..'":{')
+        if choose('"value":','"unavailable":')=='"value":' then
+            if extent then
+                choose("["); uint("4294967295"); choose(","); uint("4294967295"); choose("]")
+            elseif name=="qualityProfile" or name=="displayMillihz" then
+                uint("4294967295")
+            else
+                uint("18446744073709551615999999999")
+            end
+        else
+            choose('"notSampled"','"unsupported"','"notApplicable"','"pending"','"disabled"')
+        end
+        choose("}")
+    end
+    local suffix=',"sequence":'..tostring(sequence)..',"elapsedNs":'
+    local frame='{"kind":"frame"'..suffix
+    local link='{"kind":"link"'..suffix
+    local kind=choose(frame,link)
+    uint("18446744073709551615999999999")
+    local field=kind==link and ',"phase":' or ',"frame":'
+    local has_qpc=choose(field,',"h11Qpc":')==',"h11Qpc":'
+    if has_qpc then
+        uint("9223372036854775807",true)
+        choose(field)
+    end
+    if kind==link then
+        local phase
+        if has_qpc then
+            phase=choose('"clientConfirmed"')
+        else
+            phase=choose('"input"','"clientConfirmed"')
+        end
+        choose(',"epoch":'); uint()
+        choose(',"inputSequence":')
+        if phase=='"input"' then uint() else choose("null") end
+        choose(',"requestId":null,"tick":'); uint()
+        optional("frame")
+        choose("}")
+        assert(incomplete,"invalid original B capture tail")
+        return
+    end
+    uint()
+    optional("epoch"); optional("confirmedTick")
+    for _, name in ipairs({"appIntervalNs","cpuTimeNs","inputSampleNs","renderExtent","outputExtent",
+        "qualityProfile","presentIntervalNs","gpuTimeNs","displayMillihz","inputToVisibleNs"}) do
+        metric(name,name=="renderExtent" or name=="outputExtent")
+    end
+    choose("}")
+    assert(incomplete,"invalid original B capture tail")
+end
+
+-- Decode only an LF-complete view, after the callers preserve the original.
+function rejoin_capture(raw,data,role,original,crash)
+    assert(#raw<=67108864,"oversized original rejoin capture")
+    local prefix,tail=raw,nil
+    if raw:sub(-1)~="\n" then
+        local stop=original.stopDiagnostics
+        local proof=stop and stop.crash
+        local code=0x57534352
+        assert(crash and role=="B" and original.role=="B" and original.attempt==1 and original.stop=="Crash"
+            and original.closed==true and original.cleanup_failed==false and original.substep=="complete"
+            and original.exit==code and original.code==code and stop and stop.verdict=="crash-exit"
+            and stop.code==code and stop.epoch==original.baselineEpoch and positive(stop.epoch)
+            and type(original.capture)=="string" and #original.capture==32 and original.capture:match("^%x+$")
+            and stop.capture==original.capture and pin(stop.terminalSha256)
+            and type(original.terminal_sha256)=="string" and original.terminal_sha256:upper()==stop.terminalSha256
+            and type(original.crash_request)=="string" and #original.crash_request==32 and original.crash_request:match("^%x+$")
+            and proof and proof.schema==1 and proof.event=="crash" and proof.role=="B" and proof.attempt==1
+            and positive(original.pid) and proof.pid==original.pid and proof.capture==original.capture
+            and proof.code==code and proof.request==original.crash_request,
+            "unterminated rejoin capture outside original B crash")
+        local last=assert(raw:match("^.*()\n"),"missing complete original B capture row")
+        prefix,tail=raw:sub(1,last),raw:sub(last+1)
+        assert(#tail<=65536,"invalid original B capture tail")
+    end
+    local decoded=rows(prefix,data)
+    if tail then
+        assert(decoded[#decoded].kind~="end","bytes after complete original B capture")
+        assert(#decoded>1 and decoded[1].kind=="capture" and decoded[#decoded].sequence==#decoded-1,
+            "missing complete original B capture row")
+        torn_client_row(tail,#decoded)
+    end
+    return decoded,prefix
 end
 
 function header(h,session,process,role)
@@ -121,7 +243,9 @@ function journal(raw,data,session,process,display,run)
                 j.admissions[r.epoch]=r
             end
         elseif r.kind == "retiredPeer" then
-            assert(positive(r.epoch) and j.admissions[r.epoch] and not j.retired[r.epoch],"unmatched retirement")
+            local admitted=positive(r.epoch) and j.admissions[r.epoch]
+            assert(admitted and admitted.peer==r.peer and admitted.player==r.player and not j.retired[r.epoch],
+                "unmatched retirement")
             j.retired[r.epoch]=r
         elseif r.kind == "committedCue" then
             assert(positive(r.id) and positive(r.tick)); table.insert(j.cues,r)

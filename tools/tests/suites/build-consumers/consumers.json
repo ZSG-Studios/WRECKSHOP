@@ -3075,6 +3075,384 @@
       "Path": "tools/pipeline/domains/daybreak/contact_review.lua",
       "Disposition": "keep",
       "Note": "Registers the published ContactDenial review adapter path."
+    },
+    {
+      "Id": "D426",
+      "Path": "game/client/paired_ready.rs",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D427",
+      "Path": "game/client/play/cases/input/equal_actions_do_not_alias_distinct_consumed_bytes.rs",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D428",
+      "Path": "game/client/play/cases/input/failed_or_unobserved_source_has_no_load_witness.rs",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D429",
+      "Path": "game/client/play/cases/input/selected_success_digest_is_consumed_source.rs",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D430",
+      "Path": "game/client/rendering/cases/hud/hud_rejects_stale_confirmation_without_dirtying_unchanged_labels.rs",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D431",
+      "Path": "game/client/rendering/cases/screenshot/rejects_unrelated_frame_directory_from_staged_cwd.rs",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D432",
+      "Path": "game/client/rendering/cases/screenshot/staged_movement_uses_original_process_frame_directory.rs",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D433",
+      "Path": "tools/tests/suites/discovery/cases/guest-replay-identity.lua",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D434",
+      "Path": "tools/tests/suites/discovery/cases/guest-sdk-isolation.lua",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D435",
+      "Path": "tools/tests/suites/discovery/cases/nested-checkout.lua",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D436",
+      "Path": "tools/tests/suites/gameplay-movement/cases/early-movement-executed-bytes.json",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D437",
+      "Path": "tools/tests/suites/gameplay-movement/units/early-movement-executed-bytes.lua",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D438",
+      "Path": "tools/tests/suites/launch-entry/cases/pin-publication-requires-exact-pending-bytes.lua",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D439",
+      "Path": "tools/tests/suites/launch-terminal/cases/session-adapter-observation-refusal.lua",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D440",
+      "Path": "tools/tests/suites/launch-terminal/worker_lifetime_support.lua",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D441",
+      "Path": "tools/tests/suites/layout/cases/pin-routes.lua",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D442",
+      "Path": "tools/tests/suites/native-rust-client-inline/cases/staged-movement-uses-original-process-frame-directory.json",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D443",
+      "Path": "tools/pipeline/domains/gameplay/live.lua",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D444",
+      "Path": "tools/pipeline/domains/gameplay/session/early_bytes.lua",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D445",
+      "Path": "tools/pipeline/domains/gameplay/session/early_paired.lua",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D446",
+      "Path": "tools/pipeline/domains/gameplay/session/review_motion.lua",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D447",
+      "Path": "tools/pipeline/domains/backlog/rust.lua",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D448",
+      "Path": "tools/pipeline/domains/backlog/world_inputs.lua",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D449",
+      "Path": "game/server/authority/cases/tests/different_player_admission_preserves_existing_owner.rs",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D450",
+      "Path": "game/server/live/observations.rs",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D451",
+      "Path": "tools/pipeline/domains/daybreak/moving_rejoin.lua",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D452",
+      "Path": "tools/pipeline/domains/gameplay/plan/bridge.lua",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D453",
+      "Path": "tools/pipeline/domains/gameplay/trial/finish.lua",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D454",
+      "Path": "tools/pipeline/domains/launch/entry_checks.lua",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D455",
+      "Path": "tools/pipeline/domains/launch/process.lua",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D456",
+      "Path": "tools/tests/suites/launch-fixtures/cases/contact-host-revalidation.lua",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D457",
+      "Path": "tools/pipeline/backends/windows/ancestry_fixture.lua",
+      "Disposition": "keep",
+      "Note": "Names the blank experience folder in the process ancestry fixture."
+    },
+    {
+      "Id": "D458",
+      "Path": "tools/tests/suites/discovery/cases/duplicate-experience-path.lua",
+      "Disposition": "keep",
+      "Note": "Exercises the duplicate experience path refusal."
+    },
+    {
+      "Id": "D459",
+      "Path": "game/runtime/addon-worker/src/cases/live/a_guest_with_a_wrong_reply_identity_faults_alone.rs",
+      "Disposition": "keep",
+      "Note": "Names the ABI buffer and exchange symbols in a worker fault case."
+    },
+    {
+      "Id": "D460",
+      "Path": "tools/pipeline/domains/gameplay/contact/checks.lua",
+      "Disposition": "keep",
+      "Note": "Names movement in the contact gameplay checks."
+    },
+    {
+      "Id": "D461",
+      "Path": "tools/pipeline/domains/gameplay/trial/disk.lua",
+      "Disposition": "keep",
+      "Note": "Names movement in the paired trial fixture writer."
+    },
+    {
+      "Id": "D462",
+      "Path": "tools/tests/suites/gameplay-d29/denial_readers.lua",
+      "Disposition": "keep",
+      "Note": "Names movement in the denial reader case."
+    },
+    {
+      "Id": "D463",
+      "Path": "tools/tests/suites/gameplay-trial-sources/cases/impaired-setup-take-movement-zero-request.json",
+      "Disposition": "keep",
+      "Note": "Names the movement request refusal for the impaired setup."
+    },
+    {
+      "Id": "D464",
+      "Path": "tools/tests/suites/gameplay-trial-sources/cases/zero-setup-take-movement-zero-request.json",
+      "Disposition": "keep",
+      "Note": "Names the movement request refusal for the zero setup."
+    },
+    {
+      "Id": "D465",
+      "Path": "tools/tests/suites/launch-entry/cases/ordinary-full-option-refusals.lua",
+      "Disposition": "keep",
+      "Note": "Names the early movement option in full launch refusals."
+    },
+    {
+      "Id": "D466",
+      "Path": "tools/tests/suites/launch-fixtures/cases/contact-join.lua",
+      "Disposition": "keep",
+      "Note": "Names movement in the contact join fixture."
+    },
+    {
+      "Id": "D467",
+      "Path": "tools/tests/suites/gameplay-trial-sources/suite.json",
+      "Disposition": "keep",
+      "Note": "Names the movement request refusal case ids."
+    },
+    {
+      "Id": "D468",
+      "Path": "game/runtime/addon-worker/src/cases/live/the_host_limits_bound_each_exchange.rs",
+      "Disposition": "keep",
+      "Note": "Names the ABI exchange symbols in the worker exchange limit case."
+    },
+    {
+      "Id": "D469",
+      "Path": "game/runtime/addon-worker/src/check/cases/measure/load_first_and_later_fuel_are_separate.rs",
+      "Disposition": "keep",
+      "Note": "Names the ABI exchange symbols in the worker fuel measurement case."
+    },
+    {
+      "Id": "D470",
+      "Path": "game/runtime/cases/selection/a_linked_export_is_refused.rs",
+      "Disposition": "keep",
+      "Note": "Names the movement export in the linked module refusal case."
+    },
+    {
+      "Id": "D471",
+      "Path": "tools/pipeline/domains/launch/reason.lua",
+      "Disposition": "keep",
+      "Note": "Holds fixed launcher messages that name movement."
+    },
+    {
+      "Id": "D472",
+      "Path": "tools/pipeline/domains/rendering/native/src/frames/cases/closed_movement_collection_fixture.rs",
+      "Disposition": "keep",
+      "Note": "Builds the closed movement collection fixture."
+    },
+    {
+      "Id": "D473",
+      "Path": "tools/pipeline/domains/rendering/native/src/frames/cases/contact_denial_and_other_scopes_do_not_mix.rs",
+      "Disposition": "keep",
+      "Note": "Names the movement collection scopes in a refusal case."
+    },
+    {
+      "Id": "D474",
+      "Path": "tools/pipeline/domains/rendering/native/src/frames/cases/unknown_collection_mode_is_refused.rs",
+      "Disposition": "keep",
+      "Note": "Names the movement collection mode in a refusal case."
+    },
+    {
+      "Id": "D475",
+      "Path": "tools/pipeline/domains/daybreak/steady_startup.lua",
+      "Disposition": "keep",
+      "Note": "Writes the scripted Steady movement rows and checks them."
+    },
+    {
+      "Id": "D476",
+      "Path": "game/server/simulation/network_cost.rs",
+      "Disposition": "keep",
+      "Note": "Adds receive and send time to the movement tick work."
+    },
+    {
+      "Id": "D477",
+      "Path": "tools/tests/suites/launch-terminal/units/worker-lifetime-contact-anchor-lead.lua",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D478",
+      "Path": "tools/tests/suites/launch-terminal/units/worker-lifetime-contact-image-missing.lua",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D479",
+      "Path": "tools/tests/suites/launch-terminal/units/worker-lifetime-contact-image-result.lua",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D480",
+      "Path": "tools/tests/suites/launch-terminal/units/worker-lifetime-contact-images-complete.lua",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D481",
+      "Path": "tools/tests/suites/launch-terminal/units/session-provider-failure-keeps-code.lua",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D482",
+      "Path": "game/server/cases/refused_launch_step_removes_credential_files.rs",
+      "Disposition": "keep",
+      "Note": "Names the movement experience in a refused launch step case."
+    },
+    {
+      "Id": "D483",
+      "Path": "game/server/cases/refused_launch_arguments_remove_credential_files.rs",
+      "Disposition": "keep",
+      "Note": "Names the movement experience in a refused launch arguments case."
+    },
+    {
+      "Id": "D484",
+      "Path": "game/shared/networking/connection.rs",
+      "Disposition": "keep",
+      "Note": "Names the movement experience in the connection test configuration."
+    },
+    {
+      "Id": "D485",
+      "Path": "tools/tests/suites/launch-terminal/cases/early-movement-same-name.json",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D486",
+      "Path": "tools/tests/suites/launch-terminal/run.lua",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D487",
+      "Path": "tools/tests/suites/launch-terminal/suite.json",
+      "Disposition": "keep",
+      "Note": "Registers this public source under the existing consumer discovery terms."
+    },
+    {
+      "Id": "D488",
+      "Path": "tools/pipeline/domains/rendering/native/src/run_result.rs",
+      "Disposition": "keep",
+      "Note": "Names the movement validation folder in the failed-run reader cases."
     }
   ],
   "Excluded": [
@@ -3519,7 +3897,7 @@
     }
   ],
   "Reference": {
-    "dotnet.wasm": "D929946D5F81F1E2D7513508F98F95A2C8927E1AE8CAD16DF452B4D96252A518",
+    "dotnet.wasm": "5F4BB426E7F88BD6DAF1073A1B362B22C1A43F044F171BF931956DCA7223F14C",
     "addon.wrkd": "E1C52BDA89A5EBA4AB6B82673E6AB0E5DCF4D101251FCBC3F28349FAC6BAD5AF"
   }
 }

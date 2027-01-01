@@ -282,6 +282,11 @@
     {
       "id": "late-result-for-another-host",
       "file": "cases/late-result-for-another-host.json"
+    },
+    {
+      "id": "foreign-full-application-header",
+      "file": "cases/foreign-full-application-header.json",
+      "native_source": "tools/tests/suites/gameplay-full-plan/viewer_settings.lua"
     }
   ]
 }

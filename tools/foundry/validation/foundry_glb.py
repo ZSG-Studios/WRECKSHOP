@@ -1,6 +1,7 @@
 """Read the generated, embedded fixture format without Blender or the exporter."""
 
 from collections import Counter
+from hashlib import file_digest, sha256
 import json
 import math
 import struct
@@ -16,6 +17,34 @@ class FixtureError(ValueError):
 def require(condition, label):
     if not condition:
         raise FixtureError(label)
+
+
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        require(key not in result, f"duplicate GLB JSON field: {key!r}")
+        result[key] = value
+    return result
+
+
+def reject_constant(value):
+    raise FixtureError(f"invalid GLB JSON numeric constant: {value}")
+
+
+def finite_float(value):
+    number = float(value)
+    require(math.isfinite(number), f"nonfinite GLB JSON number: {value}")
+    return number
+
+
+def read_receipt(path):
+    """A repeated digest field would let the last value silently win."""
+    return json.loads(path.read_text(encoding="ascii"), object_pairs_hook=unique_object)
+
+
+def file_sha256(path):
+    with path.open("rb") as stream:
+        return file_digest(stream, "sha256").hexdigest()
 
 
 def reference(records, index, label):
@@ -54,14 +83,16 @@ def check_node_links(doc):
 
 def near(actual, expected, label):
     require(len(actual) == len(expected) and all(
-        math.isclose(value, target, rel_tol=0, abs_tol=TOLERANCE)
+        type(value) in (int, float) and math.isclose(value, target, rel_tol=0, abs_tol=TOLERANCE)
         for value, target in zip(actual, expected)
     ), f"{label}: expected {expected}, got {actual}")
 
 
 class Glb:
-    def __init__(self, path):
+    def __init__(self, path, expected_sha256=None):
         data = path.read_bytes()
+        if expected_sha256 is not None:
+            require(sha256(data).hexdigest() == expected_sha256, "GLB differs from the generated fixture")
         require(len(data) >= 28, "GLB header and chunks are incomplete")
         require(struct.unpack_from("<4sII", data) == (b"glTF", 2, len(data)),
                 "expected a GLB 2.0 header with matching length")
@@ -73,7 +104,16 @@ class Glb:
         self.binary = data[json_end + 8:]
         require(bin_type == b"BIN\x00" and bin_len % 4 == 0 and len(self.binary) == bin_len,
                 "invalid GLB binary chunk")
-        self.doc = json.loads(data[20:json_end])
+        try:
+            self.doc = json.loads(
+                data[20:json_end].decode("utf-8"),
+                object_pairs_hook=unique_object,
+                parse_constant=reject_constant,
+                parse_float=finite_float,
+            )
+        except (UnicodeDecodeError, json.JSONDecodeError) as error:
+            raise FixtureError("invalid GLB JSON document") from error
+        require(isinstance(self.doc, dict), "expected a GLB JSON object")
         require(self.doc["asset"]["version"] == "2.0", "expected glTF 2.0 asset metadata")
         buffers = self.doc["buffers"]
         require(len(buffers) == 1 and "uri" not in buffers[0], "expected one embedded buffer")
@@ -93,7 +133,7 @@ class Glb:
     def rows(self, accessor_index, shape, components=(5126,)):
         accessor = reference(self.doc["accessors"], accessor_index, "accessor")
         component = accessor["componentType"]
-        require(accessor["type"] == shape and component in components,
+        require(accessor["type"] == shape and type(component) is int and component in components,
                 f"accessor {accessor_index}: unexpected shape or component type")
         require("sparse" not in accessor and not accessor.get("normalized"),
                 f"accessor {accessor_index}: expected dense, unnormalized fixture data")
@@ -106,17 +146,33 @@ class Glb:
         stride = view.get("byteStride", item.size)
         count = accessor["count"]
         length = view["byteLength"]
+        component_size = struct.calcsize(form)
         require(type(offset) is int and type(count) is int and type(stride) is int
                 and offset >= 0 and count > 0 and stride >= item.size
+                and offset % component_size == 0 and (start + offset) % component_size == 0
+                and ("byteStride" not in view or 4 <= stride <= 252 and stride % 4 == 0)
                 and offset + (count - 1) * stride + item.size <= length,
-                f"accessor {accessor_index}: byte range out of bounds")
+                f"accessor {accessor_index}: invalid byte range or alignment")
         return [item.unpack_from(self.binary, start + offset + index * stride)
                 for index in range(count)]
 
+    def bounded_rows(self, accessor_index, shape):
+        rows = self.rows(accessor_index, shape)
+        accessor = self.doc["accessors"][accessor_index]
+        require(all(math.isfinite(value) for row in rows for value in row),
+                f"accessor {accessor_index}: nonfinite sample")
+        columns = list(zip(*rows))
+        for field, extreme in (("min", min), ("max", max)):
+            bounds = accessor.get(field)
+            require(isinstance(bounds, list), f"accessor {accessor_index}: missing {field} bounds")
+            near(bounds, [extreme(column) for column in columns], f"accessor {accessor_index} {field} bounds")
+        return rows
+
     def primitive(self, node):
         primitives = reference(self.doc["meshes"], node["mesh"], "mesh")["primitives"]
-        require(len(primitives) == 1 and primitives[0].get("mode", 4) == 4,
-                "expected one triangle primitive")
+        require(len(primitives) == 1, "expected one triangle primitive")
+        mode = primitives[0].get("mode", 4)
+        require(type(mode) is int and mode == 4, "expected triangle primitive mode")
         return primitives[0]
 
     def check_panel_triangle(self, primitive, positions):
@@ -132,7 +188,7 @@ class Glb:
 
     def keyframes(self, sampler, shape):
         """Read one value per key for translations or the fixture's single morph target."""
-        times = [t for t, in self.rows(sampler["input"], "SCALAR")]
+        times = [t for t, in self.bounded_rows(sampler["input"], "SCALAR")]
         require(len(times) >= 2 and times[0] >= 0 and all(math.isfinite(t) for t in times)
                 and all(a < b for a, b in zip(times, times[1:])),
                 "animation times must be finite, nonnegative and strictly increasing")

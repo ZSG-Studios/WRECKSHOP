@@ -42,6 +42,9 @@ Use `--test-inputs=<file.json>` before the command. The root JSON object
 maps suite names to input objects. For example, a closed timing review uses
 `{"rendering-timing":{"ManifestPath":"path/to/manifest.json"}}`. A host path
 belongs in the operator's local input, never in the shared manifest.
+A hand-written `ManifestPath` manifest needs `launcherResult`, a `{Path, Sha256}`
+pair naming the `result.json` of a passed, released `live-session` run. Its
+three captures lie in that run folder.
 Use `--target-os` and `--target-arch` for a supported target. A target flag
 cannot change the detected host or authorize a cross-target run.
 
@@ -113,8 +116,10 @@ A cancellation signal must reach the runner at each selection and case.
 Follow [batch cancellation](../tools/tests/suites/README.md#stopping-a-batch).
 The script cannot see external holds or peer outcomes. Separate invocations
 when fresh admission is necessary. Never combine work to bypass a start
-check. A failure withdraws all unstarted checks. Preserve running jobs,
-original results and teardown evidence. Reconcile expected, selected,
+check. Apply the [verification order](team.md#verification-order) and release
+independent groups separately when a failed selection would stop the rest.
+On failure withdraw only dependent unstarted checks. Preserve running jobs,
+independent releases, original results and teardown evidence. Reconcile expected, selected,
 executed and passing cases in one review. Unstarted, skipped and inconclusive
 requirements stay open. A diagnostic, listing or compiled target earns no pass.
 

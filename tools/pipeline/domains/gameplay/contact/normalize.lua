@@ -74,6 +74,12 @@ local function stage(s,ctx)
     s.setup,s.setupPin=setup,sha
 end
 
+-- The exact lead that daybreak/contact_startup.lua writes. An older or altered lead is refused.
+function anchored(p,l)
+    return p.AnchorTick==l.anchorTick and p.AnchorSourceTick==l.anchorSourceTick and
+        p.AnchorLeadTicks==4500 and l.anchorLeadTicks==4500 and p.AnchorTick==p.AnchorSourceTick+4500
+end
+
 local function intake(s,ctx,flags,dir)
     local l,r,src,data=s.launcher,s.receipt,s.src,s.data
     for key in pairs(flags) do
@@ -101,8 +107,7 @@ local function intake(s,ctx,flags,dir)
         not l.fullDisplayApplicationPins and not l.trialHandoff,"missing completed original contact session")
     local p=document(s,l.materializedPlan,l.materializedPlanSha256)
     assert(p.SchemaVersion==1 and p.Subject==l.subject and p.Mode==mode and p.Experience=="movement" and
-        p.BeforeB=="contact-a-owned" and p.AnchorTick==l.anchorTick and p.AnchorSourceTick==l.anchorSourceTick and
-        p.AnchorLeadTicks==300 and l.anchorLeadTicks==300 and p.AnchorTick==p.AnchorSourceTick+300 and
+        p.BeforeB=="contact-a-owned" and anchored(p,l) and
         not p.D29Exercise and not p.FullDisplay and data.is_array(p.Scripts) and #p.Scripts==1 and
         data.is_array(p.Steps) and #p.Steps==6,"different contact plan or anchor")
     s.plan=p
@@ -155,6 +160,8 @@ local function endpoint(s,row,name,supervisor)
         terminal.timed_out==false and terminal.cancelled==false and terminal.held==false and
         data.is_array(terminal.remaining) and #terminal.remaining==0 and not terminal.simulated_crash,
         "different original contact process endpoint")
+    local process=import("process",s.launch)
+    assert(process.post_stop_job_empty(terminal,row.pid,row.capture),"unconfirmed original contact post-stop job")
     local streams=import("streams",s.launch)
     local closed=streams.tracker(data,row.capture)(terminal.capture_status,row.pid,terminal.elapsed_ms,true)
     same(data,closed,row.streams)
@@ -339,6 +346,36 @@ local function originals(s,original)
     return result
 end
 
+-- Report each client's contact image. The launcher records what it saw before
+-- the stop; the closed client logs decide. `logs` holds their original text.
+-- Present means that the client reported a written image, never that its pixels
+-- were reviewed. A missing image is a result, a contradictory source is not.
+function images(data,recorded,logs)
+    assert(recorded~=nil and recorded~=null,"missing launcher record daybreakContactImages")
+    assert(data.is_object(recorded),"malformed daybreakContactImages: expected an object")
+    for role in pairs(recorded) do
+        assert(role=="A" or role=="B","malformed daybreakContactImages: unexpected field")
+    end
+    local result={Basis="client-log-only",NotProved=data.array()}
+    for _,role in ipairs({"A","B"}) do
+        local state=recorded[role]
+        assert(state~=nil,"malformed daybreakContactImages: missing client "..role)
+        assert(state=="seen" or state=="missing","malformed daybreakContactImages: unknown state for client "..role)
+        local requested,present=false,false
+        for line in logs[role]:gmatch("([^\n]*)\n") do
+            if line:find("client_frame_readback_request kind=contact ",1,true)==1 then requested=true end
+            if line:find("client_frame_readback kind=contact ",1,true)==1 then
+                assert(requested,"contact image of client "..role.." was written without a request")
+                present=true
+            end
+        end
+        assert(state=="missing" or present,"recorded contact image of client "..role.." is absent from its log")
+        result[role]={Requested=requested,Present=present}
+    end
+    if not (result.A.Present and result.B.Present) then result.NotProved=data.array({"WS-146","WS-098"}) end
+    return result
+end
+
 -- Called only by live-normalize <original launcher directory> --log-directory=<its logs>.
 -- Return nil solely for other modes, which continue through the ordinary reader.
 function run(ctx,flags,directory,src,data,dir)
@@ -356,6 +393,11 @@ function run(ctx,flags,directory,src,data,dir)
     local l=s.launcher
     result.Scope,result.Status=scope,"public-observations-only"
     result.RunId,result.SessionId,result.ControlReceipts=l.runId,l.sessionId,l.controls
+    local logs={}
+    for _,role in ipairs({"A","B"}) do
+        logs[role]=src.read(path.join(s.root,role,"stdout.log"),s.records[role].stdoutSha256,false,67108864)
+    end
+    result.ContactImages=images(data,l.daybreakContactImages,logs)
     result.Sources={ReceiptSha256=s.receiptPin,LauncherSha256=s.launcherPin,
         MaterializedPlanSha256=l.materializedPlanSha256,SourceSha256=l.sourceSha256,
         StageManifestSha256=l.stageManifestSha256,PinsSha256=l.pinsSha256,ScenarioSha256=l.scenarioSha256,

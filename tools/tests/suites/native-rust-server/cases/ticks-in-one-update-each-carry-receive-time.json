@@ -1,0 +1,7 @@
+{
+  "id": "ticks-in-one-update-each-carry-receive-time",
+  "filter": "server::simulation::network_cost::tests::ticks_in_one_update_each_carry_receive_time",
+  "source": "game/server/simulation/cases/network_cost/ticks_in_one_update_each_carry_receive_time.rs",
+  "group": "timing",
+  "windows_only": false
+}

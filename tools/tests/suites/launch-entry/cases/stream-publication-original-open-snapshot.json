@@ -1,0 +1,5 @@
+{
+  "id": "stream-publication-original-open-snapshot",
+  "filter": "streams::stream_publication::stream_publication_keeps_the_original_open_snapshot",
+  "source": "tools/pipeline/domains/launch/native/src/cases/stream_publication_keeps_the_original_open_snapshot.rs"
+}

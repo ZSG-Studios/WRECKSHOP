@@ -82,6 +82,99 @@ fn exercise(id:&str,work:&Path)->Result<V>{
                 !control::exhausted(4,359,true) && !control::exhausted(3,359,false),
                 "Inconsistent candidate cutoff or pair limit");
             ensure!(release(&stall,&end,&[&done],Some(&first))?==13,"Wrong hold marker line");
+            let prior=json!({"bevyFrame":126,"pf1Frame":109,"extractionOrdinal":121,"epoch":7,
+                "confirmed":"same-state","cue":null,"stdoutLines":{"sample":20}});
+            let admitted=json!({"bevyFrame":127,"pf1Frame":110,"extractionOrdinal":122,"epoch":7,
+                "confirmed":"same-state","cue":null,"stdoutLines":{"sample":22},
+                "fixedVisits":0,"appliedSamples":0,"appliedCues":0});
+            ensure!(control::follows_unchanged(&prior,&admitted)?,"Eligible first candidate refused");
+            for (field,value) in [("fixedVisits",json!(1)),("appliedSamples",json!(1)),
+                ("appliedCues",json!(1)),("confirmed",json!("changed-state")),("cue",json!(4))] {
+                let mut wrong=admitted.clone();
+                wrong[field]=value;
+                ensure!(!control::follows_unchanged(&prior,&wrong)?,"Ineligible first candidate {field} accepted");
+            }
+            let mut gap=admitted.clone();
+            gap["pf1Frame"]=json!(111);
+            ensure!(control::follows_unchanged(&prior,&gap).is_err(),"Nonconsecutive first candidate accepted");
+            let loss = r#"client_viewport_transition phase=lost bevy_frame=125 pf1=Some((108, "queued")) epoch=Some(7) confirmed_tick=Some(94)"#;
+            let recovery = loss.replace("phase=lost bevy_frame=125", "phase=recovered bevy_frame=126");
+            let next_view = VIEW.replace("bevy_frame=125", "bevy_frame=126");
+            let source = format!("{loss}
+{VIEW}
+{recovery}
+{next_view}");
+            let parsed = log_rows(source.as_bytes(),false,false)?;
+            ensure!(viewport_transitions(&parsed).len()==2,"Original viewport transition pair unavailable");
+            let crossed = source.replace("phase=recovered bevy_frame=126","phase=recovered bevy_frame=125");
+            let crossed = log_rows(crossed.as_bytes(),false,false)?;
+            ensure!(viewport_transitions(&crossed).len()==1,"Same-frame viewport recovery accepted");
+            let wrong_pf1 = source.replace("Some((108,", "Some((109,");
+            let wrong_pf1 = log_rows(wrong_pf1.as_bytes(),false,false)?;
+            ensure!(viewport_transitions(&wrong_pf1).is_empty(),"Foreign viewport PF1 accepted");
+            let loss_without_pf1 = loss.replace(r#"Some((108, "queued"))"#, "None");
+            let lost_view = VIEW
+                .replace("pf1_frame=Some(108) pf1_status=queued", "pf1_frame=None pf1_status=unavailable")
+                .replace("viewport=Some([800, 600])", "viewport=None");
+            let missing_contact = format!("{loss_without_pf1}\n{lost_view}\n{recovery}\n{next_view}");
+            let mut snapshot = Snapshot {
+                control: false,
+                log: log_rows(missing_contact.as_bytes(),false,false)?,
+                trace: work.join("client.trace.jsonl"),
+                header: V::Null,
+                directory: work.to_owned(),
+                report: V::Null,
+                samples: None,
+                images: BTreeMap::new(),
+            };
+            let failure = snapshot.image("contact").err().context("Missing Contact was accepted")?;
+            let contact = &snapshot.images["contact"];
+            let transitions = contact["viewportTransitions"].as_array()
+                .context("Missing viewport context in failed Contact receipt")?;
+            ensure!(contact["status"]=="unavailable"
+                && contact["reason"]=="Missing client_frame_readback"
+                && failure.to_string()=="Missing client_frame_readback"
+                && transitions.len()==2
+                && transitions[0]["phase"]=="lost" && transitions[0]["line"]==1
+                && transitions[0]["pf1"]=="None"
+                && transitions[1]["phase"]=="recovered" && transitions[1]["line"]==3,
+                "Viewport observations changed the failed Contact verdict or lost original context");
+            let native_error = log_rows(&b"ERROR wgpu error: Validation Error"[..],true,true)?;
+            ensure!(one(&native_error,"surface-failure",|row| row["stderr"]==true).is_ok(),
+                "Original surface error was dropped");
+            control::require_healthy_surface(&[])?;
+            ensure!(control::require_healthy_surface(&native_error).is_err(),
+                "Native surface error qualified as a held acquisition");
+            let mut transition = scene::parse("client_frame_control_candidate pair=01 status=rejected first_frame=124 next_frame=125 reason=successor_preempted preemption=ordinary_request_priority",10,false)?;
+            let ordinary = scene::parse(REQUEST,9,false)?;
+            let witness = control::rejection_preemption(&[ordinary.clone()],&transition,8)?
+                .context("Ordinary successor preemption was lost")?;
+            ensure!(witness["ordinaryRequestLine"]==9 &&
+                control::rejection_preemption(&[],&transition,8).is_err() &&
+                control::rejection_preemption(&[ordinary.clone(),ordinary.clone()],&transition,8).is_err() &&
+                control::rejection_preemption(&[ordinary.clone()],&transition,9).is_err(),
+                "Only a unique earlier ordinary successor request may prove priority");
+            let mut wrong_frame = ordinary;
+            wrong_frame["bevy_frame"] = json!("126");
+            ensure!(control::rejection_preemption(&[wrong_frame],&transition,8).is_err(),
+                "Foreign ordinary request proved preemption");
+            transition["preemption"] = json!("camera_viewport_missing");
+            ensure!(control::rejection_preemption(&[],&transition,8)?.is_some(),
+                "Actual pre-selection viewport gate was refused");
+            transition["preemption"] = json!("control_not_selected");
+            ensure!(control::rejection_preemption(&[],&transition,8).is_err(),
+                "Failed state selection was misclassified as preemption");
+            transition["reason"] = json!("next_frame_ineligible");
+            ensure!(control::rejection_preemption(&[],&transition,8).is_err(),
+                "Numeric rejection was allowed to carry a preemption");
+            transition.as_object_mut().unwrap().remove("preemption");
+            ensure!(control::rejection_preemption(&[],&transition,8)?.is_none(),
+                "Original numeric rejection should still require its observed successor");
+            let mut partial = json!({"status":"unavailable","frames":[{"kind":"movement",
+                "status":"needs-human-inspection"}]});
+            record_role_images(&mut partial,Err(anyhow::anyhow!("Missing Contact")));
+            ensure!(partial["status"]=="unavailable" && partial["reason"]=="Missing Contact"
+                && partial["frames"][0]["kind"]=="movement","Partial Movement hid absent Contact");
             let view=scene::scene(&x,&r,"contact",Path::new("contact.png"))?;
             ensure!(view["cameraMetres"][1]==7.0 && view["cameraOrientation"][3]==1.0,"Wrong camera");
             return Ok(view);
@@ -115,7 +208,10 @@ fn exercise(id:&str,work:&Path)->Result<V>{
         "duplicate-render-completion"=>{release(&stall,&end,&[&done,&done],Some(&first))?;}
         "request-before-release"|"first-successor-ineligible"=>{
             if id=="request-before-release" {first["stdoutLines"]["request"]=json!(12);}
-            else {first["bevyFrame"]=json!(126);}
+            else {
+                control::check_rejected_successors(work)?;
+                first["bevyFrame"]=json!(126);
+            }
             release(&stall,&end,&[&done],Some(&first))?;
         }
         "blank-without-state"=>{

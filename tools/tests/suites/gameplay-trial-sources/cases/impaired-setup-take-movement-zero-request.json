@@ -1,0 +1,9 @@
+{
+  "id": "impaired-setup-take-movement-zero-request",
+  "source": "tools/tests/suites/gameplay-trial-sources/cases/impaired-setup-take-movement-zero-request.ps1",
+  "family": "sources",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "setup-take-movement-zero-request",
+  "expected": "Movement outcome lacks a guest request ID"
+}

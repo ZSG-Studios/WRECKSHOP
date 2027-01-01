@@ -92,7 +92,7 @@ function discover(root, listing)
     directory(base)
     local suites, pending, seen = {}, {}, {}
     local baseline = path.join(root, "tools", "tests", "expected.json")
-    local counts, required = {}, {}
+    local counts, required, names = {}, {}, {}
     if not os.isfile(baseline) and os.isfile(path.join(root, "xmake.lua")) then
         raise("Missing expected.json registration baseline")
     end
@@ -102,7 +102,6 @@ function discover(root, listing)
             raise("Missing registered suite baseline")
         end
         counts, required = inv.RegisteredCounts, inv.RequiredSuites
-        local names = {}
         for _, name in ipairs(required) do
             if not slug(name) or names[name] or type(counts[name]) ~= "number" or counts[name] < 1 or counts[name] % 1 ~= 0 then
                 raise("Invalid or repeated required suite")
@@ -113,8 +112,12 @@ function discover(root, listing)
     end
     local function register(dir)
         local suite = read(dir)
-        if counts[suite.name] and counts[suite.name] ~= #suite.cases then
-            raise("Expected %d registered cases in %s, found %d", counts[suite.name], suite.name, #suite.cases)
+        if #required > 0 then
+            local count = counts[suite.name]
+            if not count then raise("Suite %s is absent from expected.json registration baseline", suite.name) end
+            if count ~= #suite.cases then
+                raise("Expected %d registered cases in %s, found %d", count, suite.name, #suite.cases)
+            end
         end
         table.insert(suites, suite)
     end
@@ -137,7 +140,7 @@ function discover(root, listing)
             end
         elseif os.isfile(path.join(dir, "suite.psd1")) or os.isdir(path.join(dir, "cases")) or
                os.isfile(path.join(dir, "run.lua")) then
-            table.insert(pending, {name=name, reason="unported"})
+            table.insert(pending, {name=name, reason=names[name] and "missing" or "unported"})
         end
     end
     if #required > 0 then
@@ -201,6 +204,8 @@ local function passing(result, run, progress)
     return true
 end
 
+local cardinality = {"passed", "total", "count", "expected", "selected", "executed"}
+
 function matches_case(plan, index, row, run, progress)
     local expected = plan.cases[index]
     if not expected or not passing(row, run, progress) or row.id ~= expected.id or row.file ~= expected.file or
@@ -212,9 +217,10 @@ function matches_case(plan, index, row, run, progress)
         for _, key in ipairs(failures) do
             if row.counts[key] ~= nil and row.counts[key] ~= 0 then return false end
         end
-        for _, key in ipairs({"passed", "total", "count", "expected", "selected", "executed"}) do
-            if row.counts[key] ~= nil and row.counts[key] ~= 1 then return false end
-        end
+    end
+    for _, key in ipairs(cardinality) do
+        if (row[key] ~= nil and row[key] ~= 1) or
+           (row.counts and row.counts[key] ~= nil and row.counts[key] ~= 1) then return false end
     end
     return true
 end
@@ -232,7 +238,7 @@ function validate(plan, result, run)
             end
         end
     end
-    for _, key in ipairs({"passed","total","count","expected","selected","executed"}) do
+    for _, key in ipairs(cardinality) do
         if (result[key] ~= nil and result[key] ~= #plan.cases) or
            (result.counts and result.counts[key] ~= nil and result.counts[key] ~= #plan.cases) then
             raise("Conflicting %s result count for %s", key, plan.name)

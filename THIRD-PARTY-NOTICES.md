@@ -9,6 +9,17 @@ credits each contributor. The prototype workwear and shoes use MakeHuman
 [system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html)
 under CC0.
 
+The [garage mechanic](assets/characters/garage-mechanic/README.md) uses the human
+basemesh and system assets supplied by a local MakeHuman/MPFB 2.0.18
+installation, under CC0 1.0: `male_worksuit01`, `shoes03`, `short01`,
+`eyebrow001`, the `low-poly` eyes with the `brown` material and the
+`middleage_asian_male` skin. The basemesh header credits Data Collection AB,
+Joel Palmius and Jonas Hauquier. `garage-mechanic.blend` also embeds the
+generated control script `Mechanic_Rig_ui.py`, which uses Blender Foundation
+Rigify code under
+[GPL-2.0-or-later](assets/characters/garage-mechanic/Rigify-GPL-2.0-or-later.txt).
+That code keeps the GPL, not a WRECKSHOP license.
+
 The Rust and website lists are generated from the lockfiles. After a dependency
 change, run `xmake ws notices generate`. `xmake ws notices check` fails when the
 lists no longer match, or when an engine revision or tool version written here
@@ -22,12 +33,12 @@ why each local change exists.
 
 | Folder | Upstream | Revision | License | Copyright, as the source states it | License files |
 | --- | --- | --- | --- | --- | --- |
-| `engine/bevy` | [bevyengine/bevy](https://github.com/bevyengine/bevy) | `257d66e43afe776153eedb680bbf9171cd712f27` | MIT OR Apache-2.0 | The license files name no holder | `engine/bevy/LICENSE-MIT`, `LICENSE-APACHE` |
+| `engine/bevy` | [bevyengine/bevy](https://github.com/bevyengine/bevy) | `46d71dcabb9d3f95c3ad6531ca5c3f1d2af0a37a` | MIT OR Apache-2.0 | The license files name no holder | `engine/bevy/LICENSE-MIT`, `LICENSE-APACHE` |
 | `engine/bevy_replicon` | [simgine/bevy_replicon](https://github.com/simgine/bevy_replicon) | `6b8c5f49493baf1051c4448b3cb6b3e0a76f1736` | MIT OR Apache-2.0 | Copyright (c) 2023 Hennadii Chernyshchyk. Authors: Hennadii Chernyshchyk, koe | `engine/bevy_replicon/LICENSE-MIT`, `LICENSE-APACHE` |
 | `engine/bevy_steamworks` | [HouraiTeahouse/bevy_steamworks](https://github.com/HouraiTeahouse/bevy_steamworks) | `649838f9fec757703a817b08d6fdfd66ad88cb3c` | MIT OR Apache-2.0 | Copyright 2021 James Liu | `engine/bevy_steamworks/LICENSE-MIT`, `LICENSE-APACHE` |
 | `engine/lightyear` | [cBournhonesque/lightyear](https://github.com/cBournhonesque/lightyear) | `e9992b7bc47b0829fcdd38394092b9a690c44969` | MIT OR Apache-2.0 | The license files name no holder. Author: Charles Bournhonesque | `engine/lightyear/LICENSE-MIT`, `LICENSE-APACHE` |
 | `engine/rapier` | [dimforge/rapier](https://github.com/dimforge/rapier) | `475caa3ff4646fd9a796b67d14116256f4962bc7` | Apache-2.0 | Copyright 2020 Sébastien Crozet | `engine/rapier/LICENSE` |
-| `engine/wasmtime` | [bytecodealliance/wasmtime](https://github.com/bytecodealliance/wasmtime) | `2984ebe33cde25d67ea118063785fd101690c13b` | Apache-2.0 WITH LLVM-exception | The Wasmtime Project Developers | `engine/wasmtime/LICENSE` |
+| `engine/wasmtime` | [bytecodealliance/wasmtime](https://github.com/bytecodealliance/wasmtime) | `85de7f208d80ddbce37ae7457bd836ed88af250c` | Apache-2.0 WITH LLVM-exception | The Wasmtime Project Developers | `engine/wasmtime/LICENSE` |
 
 None of the six ships a `NOTICE` file.
 
@@ -37,24 +48,28 @@ Where an upstream offers MIT or Apache-2.0, WRECKSHOP may be used under either.
 
 WRECKSHOP has changed these upstream files.
 
-- `engine/bevy`: the root `Cargo.toml`, `benches/Cargo.toml`,
-  `crates/bevy_dylib/src/lib.rs`, `task_pool.rs`, `executor.rs` and
-  `thread_executor.rs` in `crates/bevy_tasks/src`, which also say so at the top
-  of each file, and the `Cargo.toml` of `bevy_app`,
+- `engine/bevy`: the root `Cargo.toml`, `benches/Cargo.toml`, `.gitattributes`,
+  `examples/mobile/android/.gitattributes`, `crates/bevy_dylib/src/lib.rs`,
+  `crates/bevy_render/src/lib.rs`, `lib.rs` and `state.rs` in
+  `crates/bevy_winit/src`, and the `Cargo.toml` of `bevy_app`,
   `bevy_color`, `bevy_curve`, `bevy_derive`, `bevy_diagnostic`, `bevy_dylib`,
   `bevy_ecs`, `bevy_input`, `bevy_log`, `bevy_math`, `bevy_mesh`,
   `bevy_platform`, `bevy_ptr`, `bevy_reflect`, `bevy_render`, `bevy_shape`,
   `bevy_state`, `bevy_text`, `bevy_time`, `bevy_transform`, `bevy_ui`,
-  `bevy_ui_widgets`, `bevy_utils` and `bevy_winit`.
+  `bevy_ui_widgets`, `bevy_utils` and `bevy_winit`. Also `task_pool.rs`,
+  `executor.rs` and `thread_executor.rs` in `crates/bevy_tasks/src`, which also
+  say so at the top of each file.
 - `engine/rapier`: `bindings/bevy_rapier/src/plugin/plugin.rs`, which also says so
   at the top of the file.
-- `engine/lightyear/crates`: `core/frame_interpolation/src/archetypes.rs`,
+- `engine/lightyear/crates`: `server.rs`, `server_plugin.rs` and `token.rs` in
+  `connection/netcode/src`, `core/frame_interpolation/src/archetypes.rs`,
   `core/sync/src/timeline/input.rs`,
   `deterministic/deterministic_replication/src/archetypes.rs`,
   `replication/interpolation/src/archetypes.rs`,
   `replication/interpolation/src/timeline.rs`,
-  `replication/prediction/src/archetypes.rs` and
-  `replication/prediction/src/correction.rs`. Also in `tests`: `Cargo.toml`,
+  `replication/prediction/src/archetypes.rs`,
+  `replication/prediction/src/correction.rs` and `io/udp/src/endpoint.rs`.
+  Also in `tests`: `Cargo.toml`,
   `src/protocol.rs`, `src/stepper.rs`, `src/client_server/mod.rs`,
   `src/client_server/input/mod.rs`,
   `src/client_server/prediction/correction.rs` and

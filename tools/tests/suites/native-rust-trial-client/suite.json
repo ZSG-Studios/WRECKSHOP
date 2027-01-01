@@ -32,6 +32,7 @@
     {"id": "observed-cancelled-unreleased-is-preserved-without-synthetic-collect", "file": "cases/observed-cancelled-unreleased-is-preserved-without-synthetic-collect.json", "native_source": "game/shared/trial/trial_ledger.rs"},
     {"id": "retry-cannot-replace-authored-copy", "file": "cases/retry-cannot-replace-authored-copy.json", "native_source": "game/shared/trial/trial_ledger.rs"},
     {"id": "tied-release-order-and-distinct-collect-are-required", "file": "cases/tied-release-order-and-distinct-collect-are-required.json", "native_source": "game/shared/trial/trial_ledger.rs"},
-    {"id": "zero-keeps-five-genuine-source-pairs", "file": "cases/zero-keeps-five-genuine-source-pairs.json", "native_source": "game/shared/trial/trial_ledger.rs"}
+    {"id": "zero-keeps-five-genuine-source-pairs", "file": "cases/zero-keeps-five-genuine-source-pairs.json", "native_source": "game/shared/trial/trial_ledger.rs"},
+    {"id": "an-unwritten-trial-ledger-fails-the-run", "file": "cases/an-unwritten-trial-ledger-fails-the-run.json", "native_source": "game/client/mod.rs"}
   ]
 }

@@ -121,7 +121,43 @@ function snapshot(ctx, process, env, pins, phase)
     return {Commit = commit, SourceSha256 = sha, SourceInputs = json.mark_as_array(rows)}, inputs
 end
 
+function compact_pin(ctx,flags,mode)
+    local sha = flags["compact-role-publication-sha256"]
+    if sha == nil then return nil end
+    local command = ctx.command
+    assert(command == "live-stage" or command == "live-project-identity" or command == "live-pin-capture" or
+           (command == "live-session" and mode == "EarlyMovement"),"Unsupported compact role selection")
+    assert(ctx.host == "windows" and ctx.target == "windows" and ctx.host_arch == "x86_64" and
+           ctx.target_arch == "x86_64" and not ctx.slot and not ctx.data_root and
+           not os.getenv("WRECKSHOP_VALIDATION_SLOT"),"Compact roles require primary Windows x64")
+    for _,key in ipairs({"trial-mode","trial-mismatch-sha256","trial-profile-sha256","trial-mismatch-release",
+                         "trial-mismatch-release-sha256","incompatible-sha256","ordinary-full-fixture-sha256",
+                         "contact-denial-fixture-sha256","variant","review-input"}) do
+        assert(flags[key] == nil,"Compact roles cannot be combined with another role or fixture selection")
+    end
+    assert(type(sha) == "string" and #sha == 64 and sha:match("^[0-9A-F]+$"),
+           "Expected uppercase compact role publication SHA-256")
+    return sha
+end
+
+function bind_compact(ctx,env,sha)
+    assert(not env.slot and (not env.compact_role_publication_sha256 or env.compact_role_publication_sha256 == sha),
+           "Changed compact publication selection")
+    if not sha then return end
+    local build = import("tools.pipeline.core.build",{rootdir=ctx.root,anonymous=true})
+    local selected = build.compact_roles(ctx,env,sha)
+    local root = path.join(ctx.root,".data/build/live/compact-dev")
+    assert(type(selected) == "table" and selected.client == path.join(root,"client/wreckshop.exe") and
+           selected.server == path.join(root,"server/wreckshop.exe") and
+           selected.worker == path.join(root,"server/wreckshop-worker.exe"),"Changed compact role paths")
+    env.compact_role_publication_sha256,env.compact_role_images = sha,selected
+end
+
 function images(env, trial)
+    if env.compact_role_publication_sha256 then
+        assert(not trial,"Compact publication cannot select gameplay trial roles")
+        return assert(env.compact_role_images,"Unbound compact role images")
+    end
     local root = trial and path.join(env.role_root, "gameplay-trial") or env.role_root
     return {client = path.join(root, "client", "wreckshop" .. env.suffix),
             server = path.join(root, "server", "wreckshop" .. env.suffix),
@@ -145,12 +181,15 @@ end
 
 local function identity(ctx, env, pins, subject, flags)
     local roles, manifest = {}, path.absolute(subject,ctx.root)
+    local compact = compact_pin(ctx,flags)
+    bind_compact(ctx,env,compact)
     ctx.launch_record.trialMode = flags["trial-mode"]
     ctx.launch_record.trialMismatch = flags["trial-mismatch-sha256"]
     local trial = trial_route(ctx,env,path.filename(path.directory(path.directory(manifest))),flags["trial-mode"])
     for role, file in pairs(images(env,trial)) do roles[role] = path.relative(file, ctx.root):gsub("\\", "/") end
-    local stage = pins.verify_stage(ctx.root,manifest,roles,stage_target(env),trial)
+    local stage = pins.verify_stage(ctx.root,manifest,roles,stage_target(env),trial,nil,compact)
     local value = stage.ProjectIdentity
+    value.CompactRolePublicationSha256 = compact
     if trial then
         local profiles = import("tools.pipeline.domains.launch.trial_profile",{rootdir=ctx.root,anonymous=true})
         if flags["trial-mismatch-sha256"] then

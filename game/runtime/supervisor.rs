@@ -2,6 +2,9 @@
 //! The caller owns committed state and decides whether to accept a reply.
 
 #[cfg(windows)]
+#[path = "addon-worker/src/job.rs"]
+mod job;
+#[cfg(windows)]
 mod lifetime;
 
 use super::bindings::{
@@ -10,9 +13,9 @@ use super::bindings::{
 };
 use std::{
     collections::VecDeque,
-    io,
+    io::{self, Read, Write},
     path::PathBuf,
-    process::{Child, Command, Stdio},
+    process::{Child, Command, ExitStatus, Stdio},
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering},
@@ -27,6 +30,23 @@ pub(crate) const SILENCE_TIMEOUT: Duration = Duration::from_millis(500);
 
 const POLL_INTERVAL: Duration = Duration::from_millis(5);
 const SHUTDOWN_GRACE: Duration = Duration::from_millis(100);
+const EXIT_GRACE: Duration = Duration::from_millis(100);
+const EXIT_POLL: Duration = Duration::from_millis(1);
+/// The longest a requested stop waits before `shutdown_complete` answers, for a
+/// supervisor that uses `SILENCE_TIMEOUT`. In order: one idle poll that accepts a
+/// last request, that exchange, the shutdown grace and its last poll, and the
+/// wait for the worker's error stream. A lost worker spends its exit grace in
+/// place of the shutdown grace. The operating system's own time to start or end
+/// a process has no limit here and is not included.
+pub(crate) const STOP_BOUND: Duration = SILENCE_TIMEOUT
+    .saturating_add(SHUTDOWN_GRACE)
+    .saturating_add(EXIT_GRACE)
+    .saturating_add(POLL_INTERVAL.saturating_mul(2));
+/// The nominal length of one epoch in a `Load`. It must equal `TICK` in
+/// `addon-worker/src/guest/clock.rs`.
+const EPOCH_TICK: Duration = Duration::from_millis(10);
+/// Kept from the start of a worker's standard error, where its first error is.
+const STDERR_LIMIT: u64 = 4 * 1024;
 const RESTART_WINDOW: Duration = Duration::from_secs(60);
 const RESTART_DELAYS: [Duration; 3] = [
     Duration::from_millis(100),
@@ -181,6 +201,8 @@ pub(crate) enum Telemetry {
     Ready {
         incarnation: u64,
         pid: u32,
+        load_instance: u64,
+        loaded_digest: [u8; 32],
         cold: Duration,
         recovery: Option<Duration>,
     },
@@ -268,6 +290,9 @@ impl Supervisor {
             || config.module.is_empty()
             || config.module.len() > live::MAX_MODULE_BYTES
             || config.module.len() != config.load.length as usize
+            || config.load.fuel == 0
+            || config.load.epochs == 0
+            || !ends_before_silence(config.load.epochs, config.silence_timeout)
             || [config.startup_timeout, config.silence_timeout]
                 .into_iter()
                 .any(|duration| duration.is_zero() || now.checked_add(duration).is_none())
@@ -487,21 +512,11 @@ fn supervise(
             restarts.retain(|start: &Instant| now.duration_since(*start) < RESTART_WINDOW);
             let Some(&delay) = RESTART_DELAYS.get(restarts.len()) else {
                 emit(Telemetry::Disabled);
-                return;
+                answer_without_worker(signals, requests, completions, None);
+                break;
             };
-            let retry_at = now + delay;
-            while !signals.stopped() && Instant::now() < retry_at {
-                // A send racing the previous incarnation's loss still gets a result.
-                match requests.recv_timeout(POLL_INTERVAL) {
-                    Ok(request) => {
-                        let _ = completions.try_send(request.unavailable());
-                    }
-                    Err(RecvTimeoutError::Disconnected) => return,
-                    Err(RecvTimeoutError::Timeout) => {}
-                }
-            }
-            if signals.stopped() {
-                return;
+            if !answer_without_worker(signals, requests, completions, Some(now + delay)) {
+                break;
             }
             restarts.push_back(Instant::now());
         }
@@ -511,7 +526,8 @@ fn supervise(
             })
         else {
             emit(Telemetry::Disabled);
-            return;
+            answer_without_worker(signals, requests, completions, None);
+            break;
         };
         let started = Instant::now();
         let startup_deadline = started + config.startup_timeout;
@@ -534,10 +550,25 @@ fn supervise(
             path.push(format!(".incarnation-{incarnation}"));
             PathBuf::from(path)
         });
-        let (outcome, pid) = match Worker::spawn(config, incarnation, trace.as_deref()) {
+        let spawned = Worker::spawn(config, incarnation, trace.as_deref());
+        let (outcome, pid, outcome_at, stopping) = match spawned {
             Ok(mut worker) => {
                 let pid = worker.child.id();
-                let loaded = worker.load(config, signals, startup_deadline);
+                let loaded = worker
+                    .load(config, signals, startup_deadline)
+                    .map_err(|reason| worker.failed(reason));
+                let ended = worker.failed_at.unwrap_or_else(Instant::now);
+                let steps = [
+                    Some(worker.spawned_at),
+                    worker.ready_at,
+                    loaded.is_ok().then_some(ended),
+                ];
+                let line = start_report(incarnation, Some(pid), started, steps, ended);
+                // Only a requested stop interrupts a load.
+                let cancelled = matches!(
+                    loaded,
+                    Err(Failure::Transport(io::ErrorKind::Interrupted))
+                );
                 BootTrace::record(
                     boot_trace,
                     BootPhase::LoadReturned,
@@ -545,26 +576,43 @@ fn supervise(
                     Some(pid),
                     Some(loaded.is_ok()),
                 );
-                let result = loaded.and_then(|()| {
-                    if signals.stopped() {
-                        return Ok(());
+                let result = if cancelled {
+                    // This worker was never published, so ending it loses nothing.
+                    let result = worker.cancel();
+                    signals
+                        .clean_shutdown
+                        .store(result.is_ok(), Ordering::Relaxed);
+                    log_line(&line);
+                    result
+                } else {
+                    match loaded {
+                        Ok((load_instance, loaded_digest)) if !signals.stopped() => signals
+                            .announce(
+                                WorkerIdentity { incarnation, pid },
+                                startup_deadline,
+                                |ready_at| {
+                                    emit(Telemetry::Ready {
+                                        incarnation,
+                                        pid,
+                                        load_instance,
+                                        loaded_digest,
+                                        cold: ready_at.duration_since(started),
+                                        recovery: recovery
+                                            .take()
+                                            .map(|lost| ready_at.duration_since(lost)),
+                                    });
+                                },
+                                || log_line(&line),
+                            )
+                            .and_then(|()| worker.serve(config, signals, requests, completions)),
+                        unpublished => {
+                            log_line(&line);
+                            unpublished.map(|_| ())
+                        }
                     }
-                    let ready_at = Instant::now();
-                    if ready_at >= startup_deadline {
-                        return Err(Failure::StartupTimeout);
-                    }
-                    signals.pid.store(pid, Ordering::SeqCst);
-                    signals.incarnation.store(incarnation, Ordering::SeqCst);
-                    emit(Telemetry::Ready {
-                        incarnation,
-                        pid,
-                        cold: ready_at.duration_since(started),
-                        recovery: recovery.take().map(|lost| ready_at.duration_since(lost)),
-                    });
-                    worker.serve(config, signals, requests, completions)
-                });
+                };
                 signals.incarnation.store(0, Ordering::SeqCst);
-                if result.is_ok() {
+                if result.is_ok() && !cancelled {
                     let result = worker.shutdown();
                     signals
                         .clean_shutdown
@@ -574,32 +622,116 @@ fn supervise(
                         result,
                     });
                 }
-                (result, Some(pid))
+                // Capture the outcome before dropping Worker retires the child.
+                let at = worker.failed_at.unwrap_or_else(Instant::now);
+                (result, Some(pid), at, signals.stopped())
             }
-            Err(reason) => (Err(reason), None),
+            Err(failure) => {
+                let steps = [None; 3];
+                log_line(&start_report(
+                    incarnation,
+                    failure.pid,
+                    started,
+                    steps,
+                    failure.at,
+                ));
+                // Without a child there is nothing left for a stop to end.
+                let stopping = failure.pid.is_some() && signals.stopped();
+                (Err(failure.reason), failure.pid, failure.at, stopping)
+            }
         };
         match outcome {
             Ok(()) => return,
             Err(reason) => {
-                recovery.get_or_insert_with(Instant::now);
-                BootTrace::record(
-                    boot_trace,
-                    BootPhase::AttemptFailed,
-                    Some(incarnation),
-                    pid,
-                    Some(false),
-                );
+                record_attempt_failure(boot_trace, &mut recovery, incarnation, pid, outcome_at);
                 emit(Telemetry::Lost {
                     incarnation,
                     pid,
                     reason,
                 });
+                if stopping {
+                    // This worker failed while the stop was waiting for it.
+                    return;
+                }
             }
         }
+    }
+    // No child is left. Any earlier loss was reported before the stop.
+    signals.clean_shutdown.store(true, Ordering::Relaxed);
+}
+
+/// Answers a request that raced the loss of a worker. Ends at `until`, on a
+/// requested stop, or once the caller is gone. Returns whether `until` passed.
+fn answer_without_worker(
+    signals: &Signals,
+    requests: &Receiver<Request>,
+    completions: &SyncSender<Completion>,
+    until: Option<Instant>,
+) -> bool {
+    while !signals.stopped() && until.is_none_or(|until| Instant::now() < until) {
+        match requests.recv_timeout(POLL_INTERVAL) {
+            Ok(request) => {
+                let _ = completions.try_send(request.unavailable());
+            }
+            Err(RecvTimeoutError::Disconnected) => return false,
+            Err(RecvTimeoutError::Timeout) => {}
+        }
+    }
+    !signals.stopped()
+}
+
+fn record_attempt_failure(
+    trace: Option<&BootTrace>,
+    recovery: &mut Option<Instant>,
+    incarnation: u64,
+    pid: Option<u32>,
+    observed_at: Instant,
+) {
+    recovery.get_or_insert(observed_at);
+    if let Some(trace) = trace {
+        trace.mark_at(
+            observed_at,
+            BootPhase::AttemptFailed,
+            Some(incarnation),
+            pid,
+            Some(false),
+        );
     }
 }
 
 impl Signals {
+    /// Publishes a loaded worker, then calls `report`, which may block on the
+    /// Host's error stream. A slow report must not cost a good start its deadline.
+    fn announce(
+        &self,
+        identity: WorkerIdentity,
+        deadline: Instant,
+        ready: impl FnOnce(Instant),
+        report: impl FnOnce(),
+    ) -> Result<(), Failure> {
+        let ready_at = Instant::now();
+        let published = self.publish_ready(identity, ready_at, deadline);
+        if published.is_ok() {
+            ready(ready_at);
+        }
+        report();
+        published
+    }
+
+    fn publish_ready(
+        &self,
+        identity: WorkerIdentity,
+        observed_at: Instant,
+        deadline: Instant,
+    ) -> Result<(), Failure> {
+        if observed_at >= deadline {
+            return Err(Failure::StartupTimeout);
+        }
+        self.pid.store(identity.pid, Ordering::SeqCst);
+        self.incarnation.store(identity.incarnation, Ordering::SeqCst);
+        Ok(())
+    }
+
     fn stopped(&self) -> bool {
         self.stopped.load(Ordering::Acquire)
     }
@@ -614,6 +746,46 @@ struct Worker {
     inbound: Receiver<io::Result<Frame>>,
     handshake: Handshake,
     session: Session,
+    failed_at: Option<Instant>,
+    spawned_at: Instant,
+    ready_at: Option<Instant>,
+    /// The start of the worker's standard error and the count of later bytes.
+    /// It arrives once the worker closes that stream.
+    stderr: Receiver<(Vec<u8>, u64)>,
+    _confinement: Confinement,
+}
+
+struct SpawnFailure {
+    reason: Failure,
+    pid: Option<u32>,
+    at: Instant,
+}
+
+impl SpawnFailure {
+    fn before_child(error: io::Error, at: Instant) -> Self {
+        Self {
+            reason: Failure::Launch(error.kind()),
+            pid: None,
+            at,
+        }
+    }
+
+    fn after_child(
+        error: io::Error,
+        at: Instant,
+        child: &mut Child,
+        finish_lifetime: impl FnOnce(&mut Child),
+    ) -> Self {
+        // Keep the actual child identity and failure time before retirement.
+        let failure = Self {
+            reason: Failure::Launch(error.kind()),
+            pid: Some(child.id()),
+            at,
+        };
+        terminate(child);
+        finish_lifetime(child);
+        failure
+    }
 }
 
 impl Worker {
@@ -621,13 +793,13 @@ impl Worker {
         config: &Config,
         incarnation: u64,
         trace: Option<&std::path::Path>,
-    ) -> Result<Self, Failure> {
+    ) -> Result<Self, SpawnFailure> {
         let mut command = Command::new(&config.worker);
         command
             .arg("--live")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null());
+            .stderr(Stdio::piped());
         if let Some(path) = trace {
             command.env(WORKER_LOG_ENV, path);
         } else {
@@ -636,29 +808,35 @@ impl Worker {
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
-            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-            command.creation_flags(CREATE_NO_WINDOW);
+            command.creation_flags(job::DETACHED_PROCESS);
         }
         let spawned = command.spawn();
-        BootTrace::record(
-            config.boot_trace.as_ref(),
-            BootPhase::SpawnReturned,
-            Some(incarnation),
-            spawned.as_ref().ok().map(Child::id),
-            Some(spawned.is_ok()),
-        );
-        let mut child = spawned.map_err(|error| Failure::Launch(error.kind()))?;
+        let spawn_returned_at = Instant::now();
+        if let Some(trace) = config.boot_trace.as_ref() {
+            trace.mark_at(
+                spawn_returned_at,
+                BootPhase::SpawnReturned,
+                Some(incarnation),
+                spawned.as_ref().ok().map(Child::id),
+                Some(spawned.is_ok()),
+            );
+        }
+        let mut child =
+            spawned.map_err(|error| SpawnFailure::before_child(error, spawn_returned_at))?;
         #[cfg(windows)]
         let lifetime = config.trace_file.as_deref().and_then(|base| {
             lifetime::Observation::start(base, incarnation, &child)
         });
         let mut stdin = child.stdin.take().expect("piped worker stdin");
         let mut stdout = child.stdout.take().expect("piped worker stdout");
+        let errors = child.stderr.take().expect("piped worker stderr");
+        let (captured, stderr) = mpsc::sync_channel(1);
         let (outbound, writes) = mpsc::sync_channel(1);
         let (write_results, written) = mpsc::sync_channel(1);
         let (frames, inbound) = mpsc::sync_channel(1);
 
-        let threads = thread::Builder::new()
+        // The worker receives no frame until its confinement holds.
+        let confined = thread::Builder::new()
             .name("wreck-worker-write".into())
             .spawn(move || {
                 while let Ok(frame) = writes.recv() {
@@ -681,16 +859,34 @@ impl Worker {
                             }
                         }
                     })
-            });
+            })
+            .and_then(|_| {
+                thread::Builder::new()
+                    .name("wreck-worker-errors".into())
+                    .spawn(move || {
+                        let _ = captured.send(capture_stderr(errors));
+                    })
+            })
+            .and_then(|_| confine(&mut child));
 
-        if let Err(error) = threads {
-            terminate(&mut child);
-            #[cfg(windows)]
-            if let Some(observation) = lifetime {
-                observation.finish(&mut child);
+        let confinement = match confined {
+            Ok(confinement) => confinement,
+            Err(error) => {
+                return Err(SpawnFailure::after_child(
+                    error,
+                    Instant::now(),
+                    &mut child,
+                    |child| {
+                        #[cfg(windows)]
+                        if let Some(observation) = lifetime {
+                            observation.finish(child);
+                        }
+                        #[cfg(not(windows))]
+                        let _ = child;
+                    },
+                ));
             }
-            return Err(Failure::Launch(error.kind()));
-        }
+        };
 
         let handshake = Handshake {
             version: live::VERSION,
@@ -706,19 +902,42 @@ impl Worker {
             inbound,
             handshake,
             session: Session::new(handshake),
+            failed_at: None,
+            spawned_at: spawn_returned_at,
+            ready_at: None,
+            stderr,
+            _confinement: confinement,
         })
     }
 
+    /// Keeps the first failure instant, then names the child's own exit when
+    /// that is what closed the pipe.
+    fn failed(&mut self, reason: Failure) -> Failure {
+        let observed_at = *self.failed_at.get_or_insert_with(Instant::now);
+        confirmed_exit(reason, || self.child.try_wait(), observed_at + EXIT_GRACE)
+    }
+
+    /// Ends a worker that was never published. An earlier exit is a failure.
+    fn cancel(&mut self) -> Result<(), Failure> {
+        if let Some(status) = self.child.try_wait().map_err(transport)? {
+            return Err(Failure::Exited(status.code()));
+        }
+        self.child.kill().map_err(transport)?;
+        self.child.wait().map(|_| ()).map_err(transport)
+    }
+
+    /// `stop` interrupts the wait. An exchange passes none, so it always
+    /// drains to its silence cutoff.
     fn send(
         &mut self,
         frame: Frame,
         deadline: Instant,
-        signals: &Signals,
+        stop: Option<&Signals>,
         timeout: Failure,
     ) -> Result<(), Failure> {
         self.session.host(&frame).map_err(transport)?;
         self.outbound.try_send(frame).map_err(|_| broken_pipe())?;
-        receive(&self.written, deadline, signals, timeout)
+        receive(&self.written, deadline, stop, timeout)
     }
 
     fn load(
@@ -726,10 +945,11 @@ impl Worker {
         config: &Config,
         signals: &Signals,
         deadline: Instant,
-    ) -> Result<(), Failure> {
+    ) -> Result<(u64, [u8; 32]), Failure> {
         let timeout = Failure::StartupTimeout;
-        self.send(Frame::Hello(self.handshake), deadline, signals, timeout)?;
-        self.read(deadline, signals, timeout)?;
+        self.send(Frame::Hello(self.handshake), deadline, Some(signals), timeout)?;
+        self.read(deadline, Some(signals), timeout)?;
+        self.ready_at = Some(Instant::now());
         BootTrace::record(
             config.boot_trace.as_ref(),
             BootPhase::HandshakeReady,
@@ -737,7 +957,7 @@ impl Worker {
             Some(self.child.id()),
             None,
         );
-        self.send(Frame::Load(config.load), deadline, signals, timeout)?;
+        self.send(Frame::Load(config.load), deadline, Some(signals), timeout)?;
         for bytes in config.module.chunks(live::MAX_CHUNK_BYTES) {
             self.send(
                 Frame::Chunk {
@@ -745,11 +965,12 @@ impl Worker {
                     bytes: bytes.to_vec(),
                 },
                 deadline,
-                signals,
+                Some(signals),
                 timeout,
             )?;
         }
-        self.read(deadline, signals, timeout)?;
+        let frame = receive(&self.inbound, deadline, Some(signals), timeout)?;
+        let accepted = accepted_load(&mut self.session, frame)?;
         BootTrace::record(
             config.boot_trace.as_ref(),
             BootPhase::Loaded,
@@ -757,21 +978,17 @@ impl Worker {
             Some(self.child.id()),
             None,
         );
-        Ok(())
+        Ok(accepted)
     }
 
     fn read(
         &mut self,
         deadline: Instant,
-        signals: &Signals,
+        stop: Option<&Signals>,
         timeout: Failure,
     ) -> Result<Frame, Failure> {
-        let frame = receive(&self.inbound, deadline, signals, timeout)?;
-        self.session.worker(&frame).map_err(transport)?;
-        if let Frame::Fault { reason, .. } = frame {
-            return Err(Failure::Guest(reason));
-        }
-        Ok(frame)
+        let frame = receive(&self.inbound, deadline, stop, timeout)?;
+        validate_worker_frame(&mut self.session, frame)
     }
 
     fn serve(
@@ -782,26 +999,24 @@ impl Worker {
         completions: &SyncSender<Completion>,
     ) -> Result<(), Failure> {
         while !signals.stopped() {
-            match self.inbound.try_recv() {
-                Ok(Ok(_)) => return Err(Failure::Transport(io::ErrorKind::InvalidData)),
-                Ok(Err(error)) => return Err(transport(error)),
-                Err(mpsc::TryRecvError::Disconnected) => return Err(broken_pipe()),
-                Err(mpsc::TryRecvError::Empty) => {}
-            }
-            if let Some(status) = self.child.try_wait().map_err(transport)? {
-                return Err(Failure::Exited(status.code()));
-            }
+            check_idle_worker(self.inbound.try_recv(), || self.child.try_wait())
+                .map_err(|reason| self.failed(reason))?;
             let request = match requests.recv_timeout(POLL_INTERVAL) {
                 Ok(request) => request,
                 Err(RecvTimeoutError::Timeout) => continue,
                 Err(RecvTimeoutError::Disconnected) => return Ok(()),
             };
-            let result = self.exchange(request, config, signals);
+            let result = self
+                .exchange(request, config, signals)
+                .map_err(|reason| self.failed(reason));
             let completion = match result {
                 Ok(completion) => completion,
                 Err(reason) => Completion::Failed {
                     envelope: request.envelope,
-                    elapsed: request.submitted.elapsed(),
+                    elapsed: self
+                        .failed_at
+                        .unwrap_or_else(Instant::now)
+                        .duration_since(request.submitted),
                     reason,
                 },
             };
@@ -819,6 +1034,8 @@ impl Worker {
         config: &Config,
         signals: &Signals,
     ) -> Result<Completion, Failure> {
+        #[cfg(not(debug_assertions))]
+        let _ = signals;
         if request.envelope.incarnation != self.handshake.incarnation {
             return Ok(request.unavailable());
         }
@@ -838,7 +1055,7 @@ impl Worker {
                 record: request.record,
             },
             cutoff,
-            signals,
+            None,
             Failure::Silent,
         );
         match request.mode {
@@ -865,7 +1082,7 @@ impl Worker {
             }
         }
         sent?;
-        let frame = self.read(cutoff, signals, Failure::Silent)?;
+        let frame = self.read(cutoff, None, Failure::Silent)?;
         let Frame::Reply { envelope, record } = frame else {
             return Err(Failure::Transport(io::ErrorKind::InvalidData));
         };
@@ -937,9 +1154,9 @@ impl Worker {
 
     fn shutdown(&mut self) -> Result<(), Failure> {
         self.session.host(&Frame::Shutdown).map_err(transport)?;
-        self.outbound
-            .try_send(Frame::Shutdown)
-            .map_err(|_| broken_pipe())?;
+        if self.outbound.try_send(Frame::Shutdown).is_err() {
+            return Err(self.failed(broken_pipe()));
+        }
         let until = Instant::now() + SHUTDOWN_GRACE;
         while Instant::now() < until {
             if let Some(status) = self.child.try_wait().map_err(transport)? {
@@ -962,16 +1179,172 @@ impl Drop for Worker {
         if let Some(observation) = self.lifetime.take() {
             observation.finish(&mut self.child);
         }
+        let incarnation = self.handshake.incarnation;
+        let line = match self.stderr.recv_timeout(EXIT_GRACE) {
+            Ok((kept, dropped)) => stderr_report(incarnation, self.child.id(), &kept, dropped),
+            Err(RecvTimeoutError::Timeout) => {
+                Some(format!("worker_stderr_unavailable incarnation={incarnation}"))
+            }
+            Err(RecvTimeoutError::Disconnected) => None,
+        };
+        if let Some(line) = line {
+            log_line(&line);
+        }
+    }
+}
+
+fn log_line(line: &str) {
+    let _ = writeln!(io::stderr().lock(), "{line}");
+}
+
+/// Where one start spent its time, for diagnosis only. `steps` holds when the
+/// spawn returned, the worker was ready and the module was loaded. Each value
+/// counts from the step before it. `total_ns` also covers a step that failed.
+fn start_report(
+    incarnation: u64,
+    pid: Option<u32>,
+    started: Instant,
+    steps: [Option<Instant>; 3],
+    ended: Instant,
+) -> String {
+    let [spawned, ready, loaded] = steps;
+    let between = |from: Option<Instant>, to: Option<Instant>| match (from, to) {
+        (Some(from), Some(to)) => to.saturating_duration_since(from).as_nanos().to_string(),
+        _ => "unset".to_owned(),
+    };
+    format!(
+        "worker_start incarnation={incarnation} pid={} spawn_ns={} handshake_ns={} load_ns={} total_ns={}",
+        pid.map_or_else(|| "unset".to_owned(), |pid| pid.to_string()),
+        between(Some(started), spawned),
+        between(spawned, ready),
+        between(ready, loaded),
+        between(Some(started), Some(ended)),
+    )
+}
+
+/// Windows may stretch each tick to its 15.6 ms timer period, so twice the
+/// nominal time must still end before the Host gives up on the worker.
+fn ends_before_silence(epochs: u64, silence: Duration) -> bool {
+    u32::try_from(epochs)
+        .ok()
+        .and_then(|epochs| EPOCH_TICK.checked_mul(epochs))
+        .and_then(|nominal| nominal.checked_mul(2))
+        .is_some_and(|longest| longest < silence)
+}
+
+/// Reads to the end, so a full pipe never blocks the worker.
+fn capture_stderr(mut input: impl Read) -> (Vec<u8>, u64) {
+    let mut kept = Vec::new();
+    let _ = input.by_ref().take(STDERR_LIMIT).read_to_end(&mut kept);
+    let dropped = io::copy(&mut input, &mut io::sink()).unwrap_or(0);
+    (kept, dropped)
+}
+
+/// One escaped line, so worker text cannot pass for a line of the Host's own.
+fn stderr_report(incarnation: u64, pid: u32, kept: &[u8], dropped: u64) -> Option<String> {
+    if kept.is_empty() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(kept);
+    let text = text.trim_end();
+    Some(format!(
+        "worker_stderr incarnation={incarnation} pid={pid} dropped_bytes={dropped} text={text:?}"
+    ))
+}
+
+#[cfg(windows)]
+type Confinement = Option<job::Job>;
+#[cfg(not(windows))]
+type Confinement = ();
+
+/// Fails if a running worker cannot be confined. A worker that has already
+/// exited needs no job, and its load reports that exit.
+#[cfg(windows)]
+fn confine(child: &mut Child) -> io::Result<Confinement> {
+    let error = match job::Job::confine(child, job::WORKER_MEMORY) {
+        Ok(job) => return Ok(Some(job)),
+        Err(error) => error,
+    };
+    let until = Instant::now() + EXIT_GRACE;
+    while child.try_wait()?.is_none() {
+        if Instant::now() >= until {
+            return Err(error);
+        }
+        thread::sleep(EXIT_POLL);
+    }
+    Ok(None)
+}
+
+#[cfg(not(windows))]
+fn confine(_: &mut Child) -> io::Result<Confinement> {
+    Ok(())
+}
+
+fn accepted_load(session: &mut Session, frame: Frame) -> Result<(u64, [u8; 32]), Failure> {
+    match validate_worker_frame(session, frame)? {
+        Frame::Loaded { instance, digest } => Ok((instance, digest)),
+        _ => Err(Failure::Transport(io::ErrorKind::InvalidData)),
+    }
+}
+
+fn validate_worker_frame(session: &mut Session, frame: Frame) -> Result<Frame, Failure> {
+    session.worker(&frame).map_err(transport)?;
+    if let Frame::Fault { reason, .. } = frame {
+        return Err(Failure::Guest(reason));
+    }
+    Ok(frame)
+}
+
+fn check_idle_worker(
+    inbound: Result<io::Result<Frame>, mpsc::TryRecvError>,
+    try_wait: impl FnOnce() -> io::Result<Option<ExitStatus>>,
+) -> Result<(), Failure> {
+    let inbound_failure = match inbound {
+        Ok(Ok(_)) => return Err(Failure::Transport(io::ErrorKind::InvalidData)),
+        Ok(Err(error)) => Some(transport(error)),
+        Err(mpsc::TryRecvError::Disconnected) => Some(broken_pipe()),
+        Err(mpsc::TryRecvError::Empty) => None,
+    };
+    // EOF can arrive before this loop checks the original child handle.
+    let status = try_wait();
+    if let Ok(Some(status)) = &status {
+        return Err(Failure::Exited(status.code()));
+    }
+    if let Some(reason) = inbound_failure {
+        return Err(reason);
+    }
+    status.map(|_| ()).map_err(transport)
+}
+
+/// A crashing worker closes its pipes shortly before its handle reports the
+/// exit. Wait up to `until` for that exit. Other failures keep their reason.
+fn confirmed_exit(
+    reason: Failure,
+    mut try_wait: impl FnMut() -> io::Result<Option<ExitStatus>>,
+    until: Instant,
+) -> Failure {
+    if !matches!(
+        reason,
+        Failure::Transport(io::ErrorKind::UnexpectedEof | io::ErrorKind::BrokenPipe)
+    ) {
+        return reason;
+    }
+    loop {
+        match try_wait() {
+            Ok(Some(status)) => return Failure::Exited(status.code()),
+            Ok(None) if Instant::now() < until => thread::sleep(EXIT_POLL),
+            _ => return reason,
+        }
     }
 }
 
 fn receive<T>(
     input: &Receiver<io::Result<T>>,
     deadline: Instant,
-    signals: &Signals,
+    stop: Option<&Signals>,
     timeout: Failure,
 ) -> Result<T, Failure> {
-    while !signals.stopped() {
+    while !stop.is_some_and(Signals::stopped) {
         let remaining = deadline.saturating_duration_since(Instant::now());
         if remaining.is_zero() {
             return Err(timeout);
@@ -999,4 +1372,174 @@ fn terminate(child: &mut Child) {
         let _ = child.kill();
         let _ = child.wait();
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::process::{ChildStdin, ChildStdout};
+
+    const HELD_CHILD: &str = "WRECKSHOP_HELD_CHILD";
+    const HELD_ENVELOPE: Envelope = Envelope {
+        incarnation: 4,
+        instance: 9,
+        owner: 7,
+        generation: 3,
+        request: 1,
+        session: 1,
+        tick: 1,
+    };
+    const HELD_RECORD: Record = [48, 2, 7, 3, 1, 7, 0, 0, 0, 0, 0, 0];
+
+    /// The host ends of one worker. The case plays the worker.
+    struct Pipes {
+        sent: Receiver<Frame>,
+        written: SyncSender<io::Result<()>>,
+        inbound: SyncSender<io::Result<Frame>>,
+    }
+
+    /// Runs `test` again in a child process.
+    fn held_command(test: &str) -> Command {
+        let (_, module) = module_path!().split_once("::").unwrap();
+        let mut command = Command::new(std::env::current_exe().unwrap());
+        command
+            .args(["--exact", &format!("{module}::{test}"), "--nocapture"])
+            .env(HELD_CHILD, "1")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x0000_0008); // DETACHED_PROCESS
+        }
+        command
+    }
+
+    /// Runs `test` again as a child. Its `exit_when_told` holds it there.
+    fn held_child(test: &str) -> (Child, ChildStdin, ChildStdout) {
+        let mut child = held_command(test).spawn().unwrap();
+        let stdin = child.stdin.take().unwrap();
+        let stdout = child.stdout.take().unwrap();
+        (child, stdin, stdout)
+    }
+
+    /// Returns at once in the case itself. A held child waits here, then exits
+    /// with the byte it reads, or with zero once its input closes.
+    fn exit_when_told() {
+        use std::io::Read;
+
+        if std::env::var_os(HELD_CHILD).is_some() {
+            let mut code = [0];
+            let _ = io::stdin().read_exact(&mut code);
+            std::process::exit(code[0].into());
+        }
+    }
+
+    fn held_config() -> Config {
+        Config {
+            worker: std::env::current_exe().unwrap(),
+            trace_file: None,
+            boot_trace: None,
+            build: [0xB2; 32],
+            module: vec![0x31],
+            load: Load {
+                instance: HELD_ENVELOPE.instance,
+                digest: [0xA9; 32],
+                length: 1,
+                profile: live::Profile::Direct,
+                fuel: 10,
+                epochs: 1,
+            },
+            startup_timeout: Duration::from_secs(20),
+            silence_timeout: Duration::from_secs(20),
+        }
+    }
+
+    fn held_request() -> Request {
+        let submitted = Instant::now();
+        Request {
+            mode: ExchangeMode::Normal,
+            envelope: HELD_ENVELOPE,
+            record: HELD_RECORD,
+            submitted,
+            deadline: submitted + Duration::from_secs(20),
+        }
+    }
+
+    /// Wraps `child` as a worker whose module has finished loading.
+    fn loaded_worker(child: Child) -> (Worker, Pipes) {
+        let Config {
+            build,
+            module,
+            load,
+            ..
+        } = held_config();
+        let handshake = Handshake {
+            version: live::VERSION,
+            build,
+            incarnation: HELD_ENVELOPE.incarnation,
+        };
+        let mut session = Session::new(handshake);
+        session.host(&Frame::Hello(handshake)).unwrap();
+        session.worker(&Frame::Ready(handshake)).unwrap();
+        session.host(&Frame::Load(load)).unwrap();
+        let instance = load.instance;
+        session
+            .host(&Frame::Chunk {
+                instance,
+                bytes: module,
+            })
+            .unwrap();
+        let digest = load.digest;
+        session.worker(&Frame::Loaded { instance, digest }).unwrap();
+
+        let (outbound, sent) = mpsc::sync_channel(1);
+        let (write_results, written) = mpsc::sync_channel(1);
+        let (frames, inbound) = mpsc::sync_channel(1);
+        let worker = Worker {
+            child,
+            #[cfg(windows)]
+            lifetime: None,
+            outbound,
+            written,
+            inbound,
+            handshake,
+            session,
+            failed_at: None,
+            spawned_at: Instant::now(),
+            ready_at: None,
+            // The sender is gone, so retirement has nothing to wait for.
+            stderr: mpsc::sync_channel(1).1,
+            _confinement: Confinement::default(),
+        };
+        let pipes = Pipes {
+            sent,
+            written: write_results,
+            inbound: frames,
+        };
+        (worker, pipes)
+    }
+
+    include!("cases/supervisor/accepted_load_requires_the_original_complete_frame.rs");
+    include!("cases/supervisor/readiness_at_or_after_deadline_stays_unpublished.rs");
+    include!("cases/supervisor/idle_pipe_eof_reports_only_a_confirmed_child_exit.rs");
+    include!("cases/supervisor/a_requested_stop_drains_the_exchange_in_flight.rs");
+    include!("cases/supervisor/a_requested_stop_without_a_child_is_clean.rs");
+    include!("cases/supervisor/a_crash_during_a_requested_stop_reports_its_exit_code.rs");
+    include!("cases/supervisor/a_worker_that_dies_during_load_reports_its_exit_code.rs");
+    include!("cases/supervisor/cancelling_an_unpublished_worker_reports_an_earlier_exit.rs");
+    include!("cases/supervisor/only_a_closed_pipe_waits_for_the_child_exit.rs");
+    include!("cases/supervisor/worker_errors_reach_the_host_log_as_one_line.rs");
+    include!("cases/supervisor/a_spawned_worker_is_confined_and_its_errors_are_logged.rs");
+    include!("cases/supervisor/every_start_reports_where_its_time_went.rs");
+    include!("cases/supervisor/a_slow_start_report_cannot_fail_a_good_start.rs");
+    include!("cases/supervisor/a_load_that_outlasts_the_silence_limit_is_refused.rs");
+    #[cfg(windows)]
+    include!("cases/supervisor/a_confined_worker_is_bounded_and_ends_with_its_job.rs");
+
+    #[cfg(windows)]
+    include!("cases/supervisor/lifetime_short_write_never_finishes_the_record.rs");
+    include!("cases/supervisor/spawn_failure_without_child_keeps_launch_result.rs");
+    include!("cases/supervisor/post_spawn_failure_keeps_child_identity_through_retirement.rs");
 }

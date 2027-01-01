@@ -42,6 +42,10 @@
     {
       "id": "concurrent-claims",
       "file": "cases/concurrent-claims.json"
+    },
+    {
+      "id": "ten-success-retirement-timing",
+      "file": "cases/ten-success-retirement-timing.json"
     }
   ]
 }

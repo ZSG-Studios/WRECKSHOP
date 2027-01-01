@@ -1,5 +1,5 @@
 -- Replay the two recipients against the original ordered authority journal.
-local function baseline(p,x,m,role)
+function baseline(p,x,m,role)
     local h,who=p.common,x["Client"..role]
     local evidence=x.Launcher.Baselines[role]
     local b,shown,latest={},false,nil
@@ -26,13 +26,10 @@ local function baseline(p,x,m,role)
             sessionId=who.Session,process=who.Process})
         and h.matches(evidence.Phase,{signal="supplemental-"..role:lower().."-baseline",role=role,attempt=1,
             process=who.Process,log=log,line=b.line,epoch=who.Epoch,tick=b.tick}),"wrong launcher baseline "..role)
-    local admission,pub
+    local admission=h.admission(x.AuthorityCapture,who,m.Anchor-4,p.json.purenull)
+    local pub
     for _,r in ipairs(x.AuthorityCapture) do
-        if r.kind=="admittedPeer" and r.epoch==who.Epoch then
-            assert(not admission and r.player==who.Player and r.peer==who.Peer and h.integer(r.tick)
-                and r.tick<m.Anchor-4,"wrong or repeated admission "..role)
-            admission=r
-        elseif r.kind=="publishState" and r.peer==who.Peer and r.epoch==who.Epoch and r.tick==b.tick then
+        if r.kind=="publishState" and r.peer==who.Peer and r.epoch==who.Epoch and r.tick==b.tick then
             assert(not pub,"repeated baseline publication "..role)
             pub=r
         end

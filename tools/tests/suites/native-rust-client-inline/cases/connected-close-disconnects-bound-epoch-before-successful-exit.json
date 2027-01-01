@@ -1,0 +1,6 @@
+{
+  "id": "connected-close-disconnects-bound-epoch-before-successful-exit",
+  "filter": "client::play::leave::tests::connected_close_disconnects_bound_epoch_before_successful_exit",
+  "source": "game/client/play/cases/leave/connected_close_disconnects_bound_epoch_before_successful_exit.rs",
+  "windows_only": false
+}

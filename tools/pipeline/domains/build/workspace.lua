@@ -49,12 +49,24 @@ local function harnesses(ctx,e,stderr)
     return artifacts,paths
 end
 
+local function rustc_version(e)
+    return e.invoke(e,e.rustc,{"--version"}):match("[^\r\n]+")
+end
+
 function versions(ctx,e,entry)
     lane(ctx,"domains.build.installation").verify(e,false,{rust=true,zig=true})
-    entry.build.compiler = e.invoke(e,e.rustc,{"--version"}):match("[^\r\n]+")
+    entry.build.compiler = rustc_version(e)
     entry.build.linker = e.invoke(e,e.lld,{"-flavor","gnu","--version"}):match("[^\r\n]+")
     lane(ctx,"domains.build.proof").require_tools(entry.build,true)
     entry.required = {"compiler","linker","artifacts"}
+end
+
+function publish_helper(files,entry,work,product,verify)
+    local receipt
+    files.publish_set({product},work,function ()
+        receipt = verify(product.destination)
+    end)
+    entry.build.privateHelper = receipt
 end
 
 local function workspace(ctx,e,entry,work,logs,inventory)
@@ -90,8 +102,9 @@ local function workspace(ctx,e,entry,work,logs,inventory)
             local private = lane(ctx,"domains.build.private_files")
             local helper = private.prepare(ctx,e)
             local product = private.product(helper,path.join(e.output,"debug"))
-            e.files.publish_set({product},work)
-            entry.build.privateHelper = private.verify(ctx,e,product.destination,helper.receipt)
+            publish_helper(e.files,entry,work,product,function (destination)
+                return private.verify(ctx,e,destination,helper.receipt)
+            end)
         end
         entry.skipped = {{what="tests",reason="build only"}}
         return
@@ -148,27 +161,28 @@ local function server(ctx,e,entry,work,logs,selection,ordered)
     local task = table.copy(ctx)
     task.name,task.scope,task.work_dir,task.suite_dir = "native-rust-server","case",work,dir
     task.backlog_env = e
-    local passed = lane(ctx,"domains.backlog.rust").run_batch(task,rows,"server")
-    local output = path.join(work,"native-logs/rust-server")
-    local bytes = os.filesize(path.join(output,"stdout.log")) + os.filesize(path.join(output,"stderr.log"))
-    entry.focused.outputExceeded = bytes > entry.focused.logLimitBytes
-    assert(not entry.focused.outputExceeded and #passed == #ordered,"server log limit or count mismatch")
-    local artifacts,paths,image,digest,harness_path = {},{}
-    for _,row in ipairs(rows) do
-        local result = data.read(path.join(work,"rust-server",row.id,"result.json"))
-        assert(result.result == "pass" and result.id == row.id and result.filter == row.filter and
-               result.source == row.source and type(result.harness) == "string" and path.is_absolute(result.harness),
-               "server receipt mismatch " .. row.id)
-        if not image then
-            harness_path = artifact_path(ctx,result.harness,path.join(ctx.root,".data/build/native-tests",e.target_triple,"server"))
-            image,digest = result.harness,e.files.file_hash(result.harness)
+    lane(ctx,"domains.backlog.rust").run_batch(task,rows,"server",nil,function(passed)
+        local output = path.join(work,"native-logs/rust-server")
+        local bytes = os.filesize(path.join(output,"stdout.log")) + os.filesize(path.join(output,"stderr.log"))
+        entry.focused.outputExceeded = bytes > entry.focused.logLimitBytes
+        assert(not entry.focused.outputExceeded and #passed == #ordered,"server log limit or count mismatch")
+        local artifacts,paths,image,digest,harness_path = {},{}
+        for _,row in ipairs(rows) do
+            local result = data.read(path.join(work,"rust-server",row.id,"result.json"))
+            assert(result.result == "pass" and result.id == row.id and result.filter == row.filter and
+                   result.source == row.source and type(result.harness) == "string" and path.is_absolute(result.harness),
+                   "server receipt mismatch " .. row.id)
+            if not image then
+                harness_path = artifact_path(ctx,result.harness,path.join(ctx.root,".data/build/native-tests",e.target_triple,"server"))
+                image,digest = result.harness,e.files.file_hash(result.harness)
+            end
+            assert(result.harness == image and result.harness_sha256 == digest,"server harness mismatch " .. row.id)
+            artifacts[row.id],paths[row.id] = digest,harness_path
         end
-        assert(result.harness == image and result.harness_sha256 == digest,"server harness mismatch " .. row.id)
-        artifacts[row.id],paths[row.id] = digest,harness_path
-    end
-    entry.build.artifacts,entry.build.artifactPaths = artifacts,paths
-    entry.build.privateHelper = assert(e.private_test,"missing server private-files handoff")
-    entry.counts = {selected=#ordered,passed=#passed}
+        entry.build.artifacts,entry.build.artifactPaths = artifacts,paths
+        entry.build.privateHelper = assert(e.private_test,"missing server private-files handoff")
+        entry.counts = {selected=#ordered,passed=#passed}
+    end)
 end
 
 function package_cases(ctx,inventory)
@@ -232,16 +246,30 @@ local function package_test(ctx,e,entry,logs)
     local inventory = lane(ctx,"core.data").read(path.join(ctx.root,"tools/tests/expected.json"))
     local names, expected = package_case_names(ctx,inventory)
     lane(ctx,"domains.build.installation").verify(e,false,{rust=true,zig=true})
-    entry.build.compiler = e.invoke(e,e.rustc,{"--version"}):match("[^\r\n]+")
+    entry.build.compiler = rustc_version(e)
     local linker = e.linker or e.lld
-    local linker_args = e.linker and {"--version"} or {"-flavor","gnu","--version"}
+    local linker_args = (not e.linker or e.linker == e.lld) and {"-flavor","gnu","--version"} or {"--version"}
     entry.build.linker = e.invoke(e,linker,linker_args):match("[^\r\n]+")
     entry.build.linkerSha256 = e.files.file_hash(linker)
     lane(ctx,"domains.build.proof").require_tools(entry.build,true)
     entry.required = {"compiler","linker","artifacts"}
     local files = {stdout=path.join(logs,"cargo.stdout"),stderr=path.join(logs,"cargo.stderr")}
-    local out,err = lane(ctx,"domains.build.cargo").invoke(ctx,e,args,{stdout=files.stdout,stderr=files.stderr,
-        exited=function(code) entry.exitCode=code end})
+    local out,err,failure
+    entry.logs = {}
+    try {
+        function()
+            out,err = lane(ctx,"domains.build.cargo").invoke(ctx,e,args,{stdout=files.stdout,stderr=files.stderr,
+                exited=function(code) entry.cargoExitCode,entry.exitCode = code,code end})
+        end,
+        catch {function(reason) failure = tostring(reason) end},
+        finally {function()
+            if os.isfile(files.stdout) then entry.logs.stdout = e.files.file_hash(files.stdout) end
+            if os.isfile(files.stderr) then entry.logs.stderr = e.files.file_hash(files.stderr) end
+        end}
+    }
+    if failure then raise("%s",failure) end
+    assert(entry.cargoExitCode == 0 and entry.logs.stdout and entry.logs.stderr,
+           "missing package Cargo terminal or logs")
     local parser = lane(ctx,"domains.verification.discovery.cargo")
     local verdict = parser.verdict(err .. "\n" .. out,expected,{},entry.exitCode)
     entry.counts,entry.skipped = verdict.counts,verdict.skipped
@@ -265,7 +293,6 @@ local function package_test(ctx,e,entry,logs)
     end
     entry.cases = names
     entry.caseSha256 = e.files.digest(table.concat(names,"\n"))
-    entry.logs = {stdout=e.files.file_hash(files.stdout),stderr=e.files.file_hash(files.stderr)}
 end
 
 function run(ctx,e)

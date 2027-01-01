@@ -71,12 +71,13 @@ fn concurrent(data:&Path)->Result<V> {
     for mut c in children {let _=c.kill();let _=c.wait();}
     outcome
 }
-fn upstream_check_staleness(work:&Path)->Result<V>{
+fn upstream_check_subject(inventory:&V,work:&Path,selector:&str,operation:&str,scope:&[&str],features:&str)->Result<V>{
     let root=work.join("checkout");
     let data=root.join(".data");
-    let subject="workspace/upstream-check/workspace";
-    let run="2025-12-27_12-00-00";
-    let target="x86_64-pc-windows-msvc";
+    let subject=format!("workspace/upstream-check/{selector}");
+    require!(history::allowed(inventory,&subject),"unknown upstream history subject: {subject}");
+    let run=claim(&data,&[&subject],"2025-12-27_12-00-00","")?;
+    let target="x86_64-pc-windows-gnullvm";
     let backend="tools/pipeline/backends/windows";
     let input_paths=["Cargo.toml","Cargo.lock",".cargo","engine","game","addons","experiences",
         "tools/addons/dotnet/pack","tools/pipeline/core","tools/pipeline/domains/build",
@@ -94,13 +95,14 @@ fn upstream_check_staleness(work:&Path)->Result<V>{
     }
     let rust_pin=format!("{backend}/rust.json");
     let package_pin=format!("{backend}/packages.json");
-    for (file,bytes) in [(rust_pin.as_str(),r#"{"Version":"1.101.0","Target":"x86_64-pc-windows-msvc"}"#),
+    let rust_record=json!({"Version":"1.101.0","Target":target}).to_string();
+    for (file,bytes) in [(rust_pin.as_str(),rust_record.as_str()),
         (package_pin.as_str(),"[]")] {
         let path=root.join(file);
         fs::write(&path,bytes)?;
         inputs.insert(file.to_owned(),digest(&path)?);
     }
-    let logs=data.join("logs").join(subject).join(run);
+    let logs=data.join("logs").join(&subject).join(&run);
     directory(&logs)?;
     let stdout=logs.join("cargo.stdout");
     let stderr=logs.join("cargo.stderr");
@@ -109,11 +111,21 @@ fn upstream_check_staleness(work:&Path)->Result<V>{
     fs::write(&stdout,stdout_bytes)?;
     fs::write(&stderr,stderr_bytes)?;
     let output=data.join("build");
-    let target_dir=output.join("upstream-check/workspace");
+    let target_dir=output.join("upstream-check").join(selector);
     directory(&target_dir)?;
     let rust=data.join("tools/rust").join(format!("1.101.0-{target}"));
     let cargo=rust.join("bin/cargo.exe");
+    directory(cargo.parent().ok_or("missing Cargo fixture parent")?)?;
+    let cargo_bytes=b"fixture Cargo executable";
+    fs::write(&cargo,cargo_bytes)?;
     let output_lock=data.join("locks/native-products.lock");
+    let mut cargo_command=json!(["cargo",operation,"--locked","--offline","--target",target,"--target-dir",target_dir]);
+    let args=cargo_command.as_array_mut().ok_or("missing fixture Cargo arguments")?;
+    args.extend(scope.iter().map(|arg|json!(arg)));
+    if selector!="workspace" {
+        args.extend([json!("--features"),json!(features)]);
+    }
+
     let mut row=json!({
         "schema":1,"run":run,"subject":subject,"offline":true,"platform":target,"arch":"x86_64",
         "startedAt":"2025-12-27T12:00:00Z","finishedAt":"2025-12-27T12:00:01Z",
@@ -122,19 +134,20 @@ fn upstream_check_staleness(work:&Path)->Result<V>{
             "rustPinSha256":inputs[&rust_pin],"toolPinsSha256":inputs[&package_pin]},
         "cargoLockSha256":inputs["Cargo.lock"],"workspaceManifestSha256":inputs["Cargo.toml"],
         "inputPaths":input_paths,"inputs":inputs,
-        "command":["xmake","ws","--offline","upstream-check","workspace"],
-        "cargoCommand":["cargo","check","--locked","--offline","--target",target,"--target-dir",target_dir,"--workspace"],
-        "cargoProgram":cargo,"targetDirectory":target_dir,"outputLock":output_lock,
-        "build":{"target":target,"role":"upstream-check","features":"default","compiler":"rustc fixture","linker":"LLD fixture"},
+        "command":["xmake","ws","--offline","upstream-check",selector],
+        "cargoCommand":cargo_command,
+        "cargoProgram":cargo,"cargoProgramSha256":sha(cargo_bytes),
+        "targetDirectory":target_dir,"outputLock":output_lock,
+        "build":{"target":target,"role":"upstream-check","features":features,"compiler":"rustc fixture","linker":"LLD fixture"},
         "required":["compiler","linker"],
         "logFiles":{"stdout":stdout,"stderr":stderr},"logs":{"stdout":sha(stdout_bytes),"stderr":sha(stderr_bytes)}
     });
-    let result=data.join("validation").join(subject).join(run).join("result.json");
-    publish(&result,&row)?;
+    let result=data.join("validation").join(&subject).join(&run).join("result.json");
+    row=history::save(&data,row)?;
     let fixture=Context {root,data,work:work.to_owned(),
-        inventory:json!({"Subjects":[{"Id":subject,"State":"current"}],"Packages":[]}),
+        inventory:json!({"Subjects":inventory["Subjects"],"Packages":[]}),
         request:json!({"host":"windows","target":target,"suffix":".exe","rust":rust,"output":output})};
-    let status=||->Result<String>{Ok(string(&receipts::stale(&fixture)?[subject])?.to_owned())};
+    let status=||->Result<String>{Ok(string(&receipts::stale(&fixture)?[subject.as_str()])?.to_owned())};
     let matched=status()?;
     require!(matched=="current","matched upstream receipt refused: {matched}");
     let mut observations=json!({"matched":matched});
@@ -144,12 +157,72 @@ fn upstream_check_staleness(work:&Path)->Result<V>{
         fs::write(path,original)?;
     }
     require!(status()?=="current","restored upstream streams did not recover");
+    fs::write(&cargo,b"replacement Cargo executable")?;
+    observations["cargoReplaced"]=json!(status()?);
+    fs::write(&cargo,cargo_bytes)?;
+    require!(status()?=="current","restored upstream Cargo executable did not recover");
+    let original_command=row["cargoCommand"].clone();
+    row["cargoCommand"][1]=json!("build");
+    fs::write(&result,serde_json::to_vec_pretty(&row)?)?;
+    observations["wrongCommand"]=json!(status()?);
+    row["cargoCommand"]=original_command;
+    fs::write(&result,serde_json::to_vec_pretty(&row)?)?;
+    require!(status()?=="current","restored upstream Cargo arguments did not recover");
     row["cargoExitCode"]=json!(101);
     fs::write(&result,serde_json::to_vec_pretty(&row)?)?;
     observations["nonzeroCargo"]=json!(status()?);
     Ok(observations)
 }
+fn upstream_check_staleness(inventory:&V,work:&Path)->Result<V>{
+    for subject in ["workspace/upstream-check","workspace/upstream-check/unknown"] {
+        require!(!history::allowed(inventory,subject),"unexpected upstream history subject: {subject}");
+    }
+    let role_scope=["-p","wreckshop","--all-targets","--no-default-features"];
+    let subjects:[(&str,&str,&[&str],&str);4]=[
+        ("workspace","check",&["--workspace"],"default"),
+        ("client","check",&role_scope,"client,dev-remote,dev-dynamic-linking,steam,gameplay-trial,test-incompatible-client"),
+        ("server","check",&role_scope,"server,gameplay-trial"),
+        ("dev","test",&["-p","wreckshop"],"dev-remote,dev-dynamic-linking"),
+    ];
+    let mut observations=json!({});
+    for (selector,operation,scope,features) in subjects {
+        observations[selector]=upstream_check_subject(inventory,&work.join(selector),selector,operation,scope,features)?;
+    }
+    Ok(observations)
+}
+
+fn ten_success_retirement(ctx: &Context, data: &Path) -> Result<V> {
+    let mut runs = Vec::new();
+    let mut receipt_finished_at = String::new();
+    for minute in 0..15 {
+        let name = claim(data, &[TEST], &format!("2025-12-27_12-{minute:02}-00"), "")?;
+        fixture(data, TEST, &name, 0, false)?;
+        let receipt = data.join("validation").join(TEST).join(&name).join("result.json");
+        let mut row = read(&receipt)?;
+        row["finishedAt"] = if minute == 14 {
+            receipt_finished_at = now().to_rfc3339_opts(chrono::SecondsFormat::Micros, true);
+            json!(receipt_finished_at)
+        } else {
+            json!(format!("2025-12-27T12:{minute:02}:15Z"))
+        };
+        fs::remove_file(&receipt)?;
+        publish(&receipt, &row)?;
+        runs.push(name);
+    }
+    let current = &runs[14];
+    let mut result = history::timed_retention(ctx, data, &[TEST], current, 5)?;
+    require!(result["run"] == json!(current) && result["subjects"] == json!([TEST])
+        && result["elapsedMicros"].as_u64().is_some(), "missing bound retirement timing");
+    mirrors(data, TEST, &runs[..10], false)?;
+    mirrors(data, TEST, &runs[10..], true)?;
+    let receipt = read(data.join("validation").join(TEST).join(current).join("result.json"))?;
+    require!(receipt["finishedAt"] == json!(receipt_finished_at), "current receipt changed");
+    result["receiptFinishedAt"] = receipt["finishedAt"].clone();
+    Ok(result)
+}
+
 fn exercise(ctx:&Context,id:&str,data:&Path)->Result<V>{
+    if id == "ten-success-retirement-timing" { return ten_success_retirement(ctx, data); }
     if id=="concurrent-claims" {return concurrent(data)}
     if id=="missing-start-signal" {
         require!(worker(data,"timeout",0).unwrap_err().to_string()=="start signal timed out" &&
@@ -249,7 +322,13 @@ fn exercise(ctx:&Context,id:&str,data:&Path)->Result<V>{
 pub fn run(ctx:&Context,id:&str,spec:&V)->Result<V>{
     let data=ctx.work.join("history");
     fs::create_dir(&data)?;
-    let actual=if id=="upstream-check-staleness" {upstream_check_staleness(&data)?} else {exercise(ctx,id,&data)?};
-    require!(actual==spec["expect"],"history {id} got {actual}, expected {}",spec["expect"]);
+    let actual=if id=="upstream-check-staleness" {upstream_check_staleness(&ctx.inventory,&data)?} else {exercise(ctx,id,&data)?};
+    let mut compared = actual.clone();
+    if id == "ten-success-retirement-timing" {
+        let counts = compared.as_object_mut().ok_or("invalid retention observation")?;
+        counts.remove("elapsedMicros");
+        counts.remove("receiptFinishedAt");
+    }
+    require!(compared==spec["expect"],"history {id} got {actual}, expected {}",spec["expect"]);
     Ok(actual)
 }

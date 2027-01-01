@@ -1,0 +1,6 @@
+{
+  "id": "barrier-evidence",
+  "positive": 4,
+  "negative": 26,
+  "source": "tools/pipeline/domains/daybreak/barrier_evidence_cases.lua"
+}

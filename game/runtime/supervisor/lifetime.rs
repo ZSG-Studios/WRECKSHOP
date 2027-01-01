@@ -111,7 +111,7 @@ impl Observation {
         start["event"] = json!("started");
         start["startSequence"] = json!(start_sequence);
         start["startedRef"] = json!(format!("{}#1", observation.leaf));
-        observation.write_record(&start).ok()?;
+        Self::write_record(&mut observation.file, &start).ok()?;
         Some(observation)
     }
 
@@ -156,19 +156,22 @@ impl Observation {
         end["exitedRef"] = json!(format!("{}#2", self.leaf));
         end["exited"] = json!(exited.to_string());
         end["exitCode"] = json!(code);
-        self.write_record(&end)
+        Self::write_record(&mut self.file, &end)
     }
 
-    fn write_record(&mut self, row: &serde_json::Value) -> io::Result<()> {
+    pub(super) fn write_record(
+        output: &mut impl Write,
+        row: &serde_json::Value,
+    ) -> io::Result<()> {
         // Assemble the LF-terminated row before the write. A short write
         // leaves incomplete evidence and must not be followed by another row.
         let record = format!("{row}\n");
-        if self.file.write(record.as_bytes())? != record.len() {
+        if output.write(record.as_bytes())? != record.len() {
             return Err(io::Error::new(
                 io::ErrorKind::WriteZero,
                 "short worker lifetime record write",
             ));
         }
-        self.file.flush()
+        output.flush()
     }
 }

@@ -27,7 +27,23 @@ use std::{collections::HashSet, time::Instant};
 const BODY_ID: u64 = 1;
 const ATTEMPTS: usize = 4096;
 const CONTACTS: usize = 64;
-const INPUTS_PER_TICK: usize = MAX_PEERS * QUEUE;
+// Per-peer bounds. Moves above this in one tick are dropped. A Take or Release
+// is sent once, so only the backlog bound below limits those.
+const PEER_INPUTS: usize = 1024;
+// An honest client offers at most nine inputs per movement (eight replays and
+// the new one) at 60 Hz. A stall just short of the 10 s connection timeout can
+// deliver them all at once, so only a larger backlog disconnects. Refused
+// inputs get the same allowance.
+const PEER_BURST: usize = 10 * 60 * 9;
+// What a backlog drains by each tick: the sustained rate a peer may keep up.
+const PEER_DECAY: usize = 16;
+// Each refusal outcome is a reliable message the peer may never acknowledge.
+const PEER_OUTCOMES: usize = 1024;
+// A client announces its version once per connection.
+const PEER_CLAIMS: usize = 16;
+// Never starves a peer that stays inside its own bound.
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+const INPUTS_PER_TICK: usize = MAX_PEERS * PEER_BURST;
 
 type Links<'w, 's> = Query<
     'w,
@@ -57,6 +73,17 @@ struct Edges {
     collect_ordinal: u64,
     cue: Option<(u64, u64)>,
     faulted: bool,
+    budgets: HashMap<Entity, Budget>,
+}
+
+#[derive(Default)]
+struct Budget {
+    /// Offered this tick.
+    inputs: usize,
+    /// Offered and not yet drained.
+    backlog: usize,
+    /// Refused and not yet drained.
+    refusals: usize,
 }
 
 pub(super) fn install(app: &mut App) {
@@ -98,10 +125,21 @@ fn versions(
     mut authority: ResMut<Authority>,
     mut edges: ResMut<Edges>,
 ) {
-    for claim in received.read().take(ATTEMPTS) {
+    let mut claims = HashMap::<Entity, usize>::new();
+    for claim in received.read() {
         let Ok((remote, data)) = links.get(claim.peer) else {
             continue;
         };
+        let offered = claims.entry(claim.peer).or_default();
+        *offered += 1;
+        if *offered > PEER_CLAIMS {
+            if *offered == PEER_CLAIMS + 1 {
+                eprintln!("movement peer refused: too many version claims");
+                let tick = authority.tick;
+                expel(&mut commands, &mut authority, &mut edges, &mut facts, claim.peer, tick);
+            }
+            continue;
+        }
         let PeerId::Netcode(attempt) = remote.0 else {
             continue;
         };
@@ -113,10 +151,14 @@ fn versions(
             .as_ref()
             .map_err(|_| Refusal::Authentication)
             .and_then(|_| {
-                if expected.schema != claim.schema {
-                    return Err(Refusal::Authentication);
-                }
-                ProtocolApproval::compare(attempt, claim.schema, claim.digest, expected.digest)
+                // `install` already pinned `expected.schema` to this Host's build.
+                ProtocolApproval::compare(
+                    attempt,
+                    claim.schema,
+                    expected.schema,
+                    claim.digest,
+                    expected.digest,
+                )
             });
         match approval {
             Ok(approval)
@@ -153,31 +195,34 @@ fn versions(
                         }
                     }
                 }
-                if let Some(id) = authority.identity(claim.peer) {
-                    authority.disconnect(claim.peer);
-                    retirement(
-                        &mut facts,
-                        claim.peer,
-                        id,
-                        authority.tick,
-                        PeerRetirementReason::Unknown,
-                        None,
-                        None,
-                    );
-                }
-                edges.baselines.remove(&claim.peer);
-                if edges.attempted.len() < ATTEMPTS {
-                    edges.attempted.insert(claim.peer);
-                }
-                commands
-                    .entity(claim.peer)
-                    .remove::<(ProtocolApproval, Audience)>();
-                commands.trigger(Disconnect { entity: claim.peer });
+                let tick = authority.tick;
+                expel(&mut commands, &mut authority, &mut edges, &mut facts, claim.peer, tick);
                 eprintln!("movement project compatibility refused");
             }
         }
     }
     received.clear();
+}
+
+/// Retire and disconnect one connected peer; it is never admitted again.
+fn expel(
+    commands: &mut Commands,
+    authority: &mut Authority,
+    edges: &mut Edges,
+    facts: &mut MessageWriter<AuthorityFact>,
+    peer: Entity,
+    tick: u64,
+) {
+    if let Some(id) = authority.identity(peer) {
+        authority.disconnect(peer);
+        retirement(facts, peer, id, tick, PeerRetirementReason::Unknown, None, None);
+    }
+    edges.baselines.remove(&peer);
+    if edges.attempted.len() < ATTEMPTS {
+        edges.attempted.insert(peer);
+    }
+    commands.entity(peer).remove::<(ProtocolApproval, Audience)>();
+    commands.trigger(Disconnect { entity: peer });
 }
 
 fn stop(edges: &mut Edges, authority: &mut Authority, next: &mut NextState<SessionState>) {
@@ -250,15 +295,14 @@ fn collect(
     for peer in retired {
         if let Some(id) = authority.identity(peer) {
             authority.disconnect(peer);
-            retirement(
-                &mut facts,
-                peer,
-                id,
-                tick.current(),
-                PeerRetirementReason::Unknown,
-                peer_timing.take(peer, id),
-                None,
-            );
+            let timeout = peer_timing.take(peer, id);
+            // Only the peer's own disconnect packet makes a leave clean.
+            let reason = if peer_timing.take_leave(peer, id) && timeout.is_none() {
+                PeerRetirementReason::Clean
+            } else {
+                PeerRetirementReason::Unknown
+            };
+            retirement(&mut facts, peer, id, tick.current(), reason, timeout, None);
         }
         edges.baselines.remove(&peer);
         if let Ok(mut entity) = commands.get_entity(peer) {
@@ -289,6 +333,11 @@ fn collect(
             return;
         }
         candidates.sort_by_key(|(entity, id, _, _)| (id.0, entity.to_bits()));
+        // A link that no longer exists cannot be offered again, so only links
+        // still alive count against the bound. A live refused link stays.
+        edges
+            .attempted
+            .retain(|peer| commands.get_entity(*peer).is_ok());
         for (peer, remote, data, protocol) in candidates {
             if authority.identity(peer).is_some() || edges.attempted.contains(&peer) {
                 continue;
@@ -309,52 +358,59 @@ fn collect(
                 .iter()
                 .map(|(peer, state)| (*peer, state.id))
                 .collect();
-            if let Ok(id) = authority.admit(peer, client_id, &data.0) {
-                let mut native_join = None;
-                for (old, old_id) in previous {
-                    if authority.identity(old).is_none() {
-                        let join = super::peer_timing::NativeJoin {
-                            old_peer: old.to_bits(),
-                            old_epoch: old_id.generation,
-                            new_peer: peer.to_bits(),
-                            new_epoch: id.generation,
-                            player: id.player,
-                        };
-                        let native = (old_id.player == id.player)
-                            .then(|| peer_timing.direct(&native_servers, &native_real, old))
-                            .flatten();
-                        native_join = native.map(|_| join);
-                        retirement(
-                            &mut facts,
-                            old,
-                            old_id,
-                            tick.current(),
-                            PeerRetirementReason::Replacement,
-                            None,
-                            native.map(|reading| (reading, join)),
-                        );
-                        edges.baselines.remove(&old);
-                        if let Ok(mut entity) = commands.get_entity(old) {
-                            entity.remove::<Audience>();
+            match authority.admit(peer, client_id, &data.0) {
+                Ok(id) => {
+                    let mut native_join = None;
+                    for (old, old_id) in previous {
+                        if authority.identity(old).is_none() {
+                            let join = super::peer_timing::NativeJoin {
+                                old_peer: old.to_bits(),
+                                old_epoch: old_id.generation,
+                                new_peer: peer.to_bits(),
+                                new_epoch: id.generation,
+                                player: id.player,
+                            };
+                            let native = (old_id.player == id.player)
+                                .then(|| peer_timing.direct(&native_servers, &native_real, old))
+                                .flatten();
+                            native_join = native.map(|_| join);
+                            retirement(
+                                &mut facts,
+                                old,
+                                old_id,
+                                tick.current(),
+                                PeerRetirementReason::Replacement,
+                                None,
+                                native.map(|reading| (reading, join)),
+                            );
+                            edges.baselines.remove(&old);
+                            if let Ok(mut entity) = commands.get_entity(old) {
+                                entity.remove::<Audience>();
+                            }
+                            commands.trigger(Disconnect { entity: old });
                         }
                     }
+                    #[cfg(all(windows, debug_assertions))]
+                    if let Some(fact) =
+                        authority.contact_denial_slot_fact(peer, tick.current(), remote.0)
+                    {
+                        facts.write(fact);
+                    }
+                    commands.entity(peer).insert(Audience {
+                        epoch: id.generation,
+                    });
+                    facts.write(
+                        admitted_fact(peer, id, tick.current())
+                        .with_native_activation(
+                            peer_timing.direct(&native_servers, &native_real, peer),
+                            native_join,
+                        ),
+                    );
                 }
-                #[cfg(all(windows, debug_assertions))]
-                if let Some(fact) =
-                    authority.contact_denial_slot_fact(peer, tick.current(), remote.0)
-                {
-                    facts.write(fact);
+                Err(reason) => {
+                    eprintln!("movement admission refused: {reason:?}");
+                    expel(&mut commands, &mut authority, &mut edges, &mut facts, peer, tick.current());
                 }
-                commands.entity(peer).insert(Audience {
-                    epoch: id.generation,
-                });
-                facts.write(
-                    admitted_fact(peer, id, tick.current())
-                    .with_native_activation(
-                        peer_timing.direct(&native_servers, &native_real, peer),
-                        native_join,
-                    ),
-                );
             }
         }
     }
@@ -394,7 +450,6 @@ fn collect(
     } else {
         inputs
             .read()
-            .take(INPUTS_PER_TICK)
             .map(|value| {
                 (
                     ReceivedInput {
@@ -408,11 +463,33 @@ fn collect(
             .collect()
     };
     #[cfg(not(all(debug_assertions, feature = "gameplay-trial")))]
-    let received_batch = inputs.read().take(INPUTS_PER_TICK).copied();
+    let received_batch = inputs.read().copied();
+    edges.budgets.retain(|_, budget| {
+        budget.inputs = 0;
+        budget.backlog = budget.backlog.saturating_sub(PEER_DECAY);
+        budget.refusals = budget.refusals.saturating_sub(PEER_DECAY);
+        budget.backlog != 0 || budget.refusals != 0
+    });
     for received in received_batch {
         #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
         let (received, mut call) = received;
         if links.get(received.peer).is_err() {
+            continue;
+        }
+        let budget = edges.budgets.entry(received.peer).or_default();
+        budget.inputs += 1;
+        budget.backlog = budget.backlog.saturating_add(1);
+        let (offered, backlog) = (budget.inputs, budget.backlog);
+        if backlog > PEER_BURST {
+            // The link query still sees this peer until the commands apply.
+            if backlog == PEER_BURST + 1 {
+                eprintln!("movement peer refused: too many inputs");
+                let tick = tick.current();
+                expel(&mut commands, &mut authority, &mut edges, &mut facts, received.peer, tick);
+            }
+            continue;
+        }
+        if offered > PEER_INPUTS && !received.reliable {
             continue;
         }
         let identity = authority.identity(received.peer);
@@ -513,6 +590,13 @@ fn collect(
         if let Err(reason) = admitted
             && let Some(id) = authority.identity(received.peer)
         {
+            let refused = &mut edges.budgets.entry(received.peer).or_default().refusals;
+            *refused += 1;
+            // Refusals never exceed the backlog, so the burst bound above covers
+            // them. Only their reliable messages need a smaller cap.
+            if *refused > PEER_OUTCOMES {
+                continue;
+            }
             publications.write(Publication::Outcome(PublishOutcome {
                 peer: received.peer,
                 outcome: InputOutcome {
@@ -621,7 +705,7 @@ fn decide(
     native_servers: Query<(Entity, &lightyear::prelude::server::NetcodeServer)>,
     native_real: Res<Time<Real>>,
     links: Links,
-    worker: Res<Worker>,
+    worker: Option<Res<Worker>>,
     tick: Res<Tick>,
     status: Res<WorkerStatus>,
     mut authority: ResMut<Authority>,
@@ -646,7 +730,7 @@ fn decide(
         && let (Some(prepared), Some(result), Some(incarnation)) =
             (prepared, first, status.incarnation)
         && result.tick == tick.current()
-        && worker.incarnation() == Some(incarnation)
+        && worker.as_ref().and_then(|worker| worker.incarnation()) == Some(incarnation)
         && status.instance == prepared.envelope.instance
         && connected(&links, prepared.peer, prepared.attempt)
     {
@@ -782,7 +866,7 @@ fn decide(
             if !motion {
                 None
             } else if prepared_peer != Some(settled.peer) {
-                Some(Refusal::NotOwner)
+                Some(unprepared_refusal(authority.owner, id.player))
             } else {
                 refusal
             }
@@ -822,6 +906,15 @@ fn decide(
                 refusal: reason.map(|value| format!("{value:?}")),
             },
         }));
+    }
+}
+
+/// Why a move that got no worker call this tick was refused.
+fn unprepared_refusal(owner: Option<u64>, player: u64) -> Refusal {
+    if owner == Some(player) {
+        Refusal::Busy
+    } else {
+        Refusal::NotOwner
     }
 }
 
@@ -957,6 +1050,136 @@ pub(super) fn admit_connected_for_test(
     let id = authority.admit(peer, attempt, &data)?;
     world.resource_mut::<Messages<AuthorityFact>>().write(admitted_fact(peer, id, tick));
     Ok(id)
+}
+
+#[cfg(test)]
+mod peer_bounds {
+    use super::*;
+    use crate::server::simulation::Tick;
+    use crate::shared::networking::{Action, InputIntent};
+    use bevy::ecs::{system::RunSystemOnce, world::CommandQueue};
+
+    #[derive(Resource, Default)]
+    struct Dropped(Vec<Entity>);
+
+    struct Host {
+        world: World,
+        tick: u64,
+    }
+
+    impl Host {
+        fn new() -> Self {
+            let mut world = World::new();
+            let mut queue = CommandQueue::default();
+            let lane =
+                crate::shared::physics::lane::spawn(&mut Commands::new(&mut queue, &world), 750);
+            queue.apply(&mut world);
+            world.insert_resource(lane);
+            world.insert_resource(WorkerStatus {
+                instance: 1,
+                incarnation: Some(1),
+                pid: Some(1),
+                dropped_telemetry: 0,
+            });
+            world.insert_resource(SessionPolicy(7));
+            world.insert_resource(Authority::from_policy(SessionPolicy(7), RequestedGrants(7)));
+            world.insert_resource(ProjectVersion {
+                schema: 1,
+                digest: [1; 32],
+            });
+            world.init_resource::<super::super::protocol_diagnostics::IssuedAttempts>();
+            world.init_resource::<super::super::peer_timing::PeerTiming>();
+            world.init_resource::<Time<Real>>();
+            world.init_resource::<Edges>();
+            world.init_resource::<Messages<ReceivedInput>>();
+            world.init_resource::<Messages<ReceivedVersion>>();
+            world.init_resource::<Messages<AuthorityFact>>();
+            world.init_resource::<Messages<Publication>>();
+            #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+            world.init_resource::<Messages<crate::server::live::gameplay::Decoded>>();
+            world.init_resource::<NextState<SessionState>>();
+            world.init_resource::<Dropped>();
+            world.add_observer(|event: On<Disconnect>, mut dropped: ResMut<Dropped>| {
+                dropped.0.push(event.entity);
+            });
+            Self { world, tick: 0 }
+        }
+
+        fn link(&mut self, player: u64, attempt: u64) -> Entity {
+            let mut data = [0; lightyear::netcode::USER_DATA_BYTES];
+            data[..8].copy_from_slice(b"WRECKS01");
+            data[8..16].copy_from_slice(&player.to_le_bytes());
+            data[16..24].copy_from_slice(&attempt.to_le_bytes());
+            self.world
+                .spawn((
+                    ClientOf,
+                    RemoteId(PeerId::Netcode(attempt)),
+                    TokenUserData(data),
+                    ProtocolApproval::compare(attempt, 1, 1, [1; 32], [1; 32]).unwrap(),
+                ))
+                .insert(Connected)
+                .id()
+        }
+
+        fn collect(&mut self) {
+            self.tick += 1;
+            self.world.insert_resource(Tick::at(self.tick));
+            self.world.run_system_once(collect).unwrap();
+            self.world.resource_mut::<Messages<ReceivedInput>>().clear();
+        }
+
+        /// `count` moves; a wrong `epoch` makes the Host refuse every one.
+        fn offer(&mut self, peer: Entity, epoch: u64, count: usize) {
+            let target_tick = self.tick + 2;
+            let mut inputs = self.world.resource_mut::<Messages<ReceivedInput>>();
+            for sequence in 1..=count as u64 {
+                inputs.write(ReceivedInput {
+                    peer,
+                    input: InputIntent {
+                        epoch,
+                        sequence,
+                        target_tick,
+                        action: Action::Move(0),
+                    },
+                    reliable: false,
+                });
+            }
+        }
+
+        fn epoch(&self, peer: Entity) -> Option<u64> {
+            self.world
+                .resource::<Authority>()
+                .identity(peer)
+                .map(|id| id.generation)
+        }
+
+        fn dropped(&self) -> &[Entity] {
+            &self.world.resource::<Dropped>().0
+        }
+
+        /// Outcome messages written to `peer` so far; nothing drops them here.
+        fn outcomes(&self, peer: Entity) -> usize {
+            let messages = self.world.resource::<Messages<Publication>>();
+            messages
+                .get_cursor()
+                .read(messages)
+                .filter(|publication| {
+                    matches!(publication, Publication::Outcome(sent) if sent.peer == peer)
+                })
+                .count()
+        }
+    }
+
+    include!("cases/edges/flooding_peer_is_disconnected_without_starving_others.rs");
+    include!("cases/edges/refused_admission_disconnects_only_that_link.rs");
+    include!("cases/edges/sustained_refused_inputs_disconnect_the_peer.rs");
+    include!("cases/edges/stalled_peer_delivery_keeps_the_connection.rs");
+    include!("cases/edges/version_claim_flood_disconnects_the_peer.rs");
+    include!("cases/edges/unprepared_owner_is_told_busy.rs");
+    include!("cases/edges/closed_links_free_their_attempt_slots.rs");
+    include!("cases/edges/reliable_action_survives_the_per_tick_input_bound.rs");
+    include!("cases/edges/only_a_received_disconnect_retires_clean.rs");
+    include!("cases/edges/replaced_connection_is_disconnected.rs");
 }
 
 fn connected(links: &Links, peer: Entity, attempt: u64) -> bool {

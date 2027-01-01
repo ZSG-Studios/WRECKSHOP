@@ -1,0 +1,7 @@
+{
+  "id": "replaced-connection-is-disconnected",
+  "filter": "server::authority::edges::peer_bounds::replaced_connection_is_disconnected",
+  "source": "game/server/authority/cases/edges/replaced_connection_is_disconnected.rs",
+  "group": "applied-input",
+  "windows_only": false
+}

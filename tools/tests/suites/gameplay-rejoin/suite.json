@@ -162,6 +162,10 @@
     {
       "id": "receipt-wrong-recipient-owner",
       "file": "cases/receipt-wrong-recipient-owner.json"
-    }
+    },
+    {"id":"portable-registry-command","file":"cases/portable-registry-command.json"},
+    {"id":"original-baseline-publication","file":"cases/original-baseline-publication.json"},
+    {"id":"final-retirement-order","file":"cases/final-retirement-order.json"},
+    {"id":"killed-b-capture-partial-tail","file":"cases/killed-b-capture-partial-tail.json"}
   ]
 }

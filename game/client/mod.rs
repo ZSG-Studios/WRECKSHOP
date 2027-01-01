@@ -1,6 +1,14 @@
 pub mod play;
 pub mod rendering;
 
+mod paired_ready;
+
+#[cfg(all(
+    test,
+    not(any(feature = "gameplay-trial", feature = "test-incompatible-client"))
+))]
+mod foundry_import;
+
 #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
 pub(crate) use play::TrialFormation;
 
@@ -42,14 +50,21 @@ pub(crate) fn run_blank() -> Result<(), String> {
 }
 
 pub(crate) fn run(config: ClientConfig) -> Result<(), String> {
-    let origin = startup_trace_requested(live_supervised()).then(std::time::Instant::now);
+    let supervised = live_supervised();
+    let origin = startup_trace_requested(supervised).then(std::time::Instant::now);
     mark_startup_prefix(origin.as_ref(), "ordinary_entry");
-    run_with_app(config, |supervised, script| {
-        mark_startup_prefix(origin.as_ref(), "app_setup_begin");
-        let app = ordinary_movement_app(supervised, script);
-        mark_startup_prefix(origin.as_ref(), "app_setup_end");
-        Ok(app)
-    })
+    let paired = paired_ready::Selection::from_env(&config, supervised)?;
+    run_with_app_script_loader(
+        config,
+        paired,
+        play::Script::read_movement,
+        |supervised, script| {
+            mark_startup_prefix(origin.as_ref(), "app_setup_begin");
+            let app = ordinary_movement_app(supervised, script);
+            mark_startup_prefix(origin.as_ref(), "app_setup_end");
+            Ok(app)
+        },
+    )
 }
 
 fn startup_trace_requested(supervised: bool) -> bool {
@@ -119,14 +134,14 @@ impl D29PresenterRun {
     /// after the ordinary client returns. The recorder acknowledges a complete line.
     pub(crate) fn finish_contact_denial(
         self,
-        emit: impl FnOnce(&str) -> bool,
-    ) -> (Result<(), String>, bool) {
-        let recorded = self.result.is_ok()
-            && self
-                .receipt
-                .and_then(play::presenter_order::PresenterReceipt::contact_denial_line)
-                .is_some_and(|line| emit(&line));
-        (self.result, recorded)
+        emit: impl FnOnce(&str) -> Result<(), String>,
+    ) -> Result<(), String> {
+        self.result?;
+        let receipt = self.receipt.ok_or("D29 presenter receipt is missing")?;
+        let line = receipt
+            .contact_denial_line()
+            .ok_or("D29 presenter receipt is incomplete or ineligible")?;
+        emit(&line)
     }
 }
 
@@ -141,10 +156,10 @@ pub(crate) fn run_d29_presenter(
     let binding = selection.binding;
     let mut retained = None;
     #[cfg(debug_assertions)]
-    let load_script = play::Script::read_observed;
+    let load_script = |path: &std::path::Path, _| play::Script::read_observed(path);
     #[cfg(not(debug_assertions))]
-    let load_script = play::Script::read;
-    let result = run_with_app_script_loader(config, load_script, |supervised, script| {
+    let load_script = |path: &std::path::Path, _| play::Script::read(path);
+    let result = run_with_app_script_loader(config, None, load_script, |supervised, script| {
         if !supervised {
             return Err("D29 presenter requires the ordinary supervised Movement client".into());
         }
@@ -192,11 +207,12 @@ pub(crate) fn run_with_app(
     config: ClientConfig,
     build_app: impl FnOnce(bool, Option<play::Script>) -> Result<App, String>,
 ) -> Result<(), String> {
-    run_with_app_script_loader(config, play::Script::read, build_app)
+    run_with_app_script_loader(config, None, |path, _| play::Script::read(path), build_app)
 }
 fn run_with_app_script_loader(
     config: ClientConfig,
-    load_script: impl FnOnce(&std::path::Path) -> Result<play::Script, String>,
+    paired: Option<paired_ready::Selection>,
+    load_script: impl FnOnce(&std::path::Path, bool) -> Result<play::Script, String>,
     build_app: impl FnOnce(bool, Option<play::Script>) -> Result<App, String>,
 ) -> Result<(), String> {
     let project = selection::resolve(&config.experience)?;
@@ -207,23 +223,42 @@ fn run_with_app_script_loader(
         ));
     }
     let version = networking::ProjectVersion::from_project(&project)?;
-    let script = config.script.as_deref().map(load_script).transpose()?;
-
-    // The connection owner interprets and validates the native connection file.
-    // This adapter passes the opaque result straight to Lightyear.
-    let token = connection::read_ticket(&config.connection_file, config.server)
-        .map_err(|_| "could not prepare the selected client connection".to_owned())?;
-    let endpoint = NetcodeClient::new(Authentication::Token(token), NetcodeConfig::default())
-        .map_err(|_| "could not initialize the selected client connection".to_owned())?;
-
     let supervised = live_supervised();
+    let script = config
+        .script
+        .as_deref()
+        .map(|path| load_script(path, supervised))
+        .transpose()?;
+
+    let endpoint = if paired.is_none() {
+        Some(prepare_endpoint(&config.connection_file, config.server)?)
+    } else {
+        None
+    };
+
     let mut app = build_app(supervised, script)?;
     #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
     let version = crate::runtime::launch::gameplay::project_version(&project, &app, version)?;
     app.insert_resource(version);
     app.insert_resource(project.selection);
-    networking::start_client(&mut app, config.server, endpoint);
+    if let Some(endpoint) = endpoint {
+        networking::start_client(&mut app, config.server, endpoint);
+    } else if let Some(paired) = paired {
+        paired.install(&mut app, config)?;
+    }
     run_app(app, true, supervised)
+}
+
+fn prepare_endpoint(
+    connection_file: &std::path::Path,
+    server: std::net::SocketAddr,
+) -> Result<NetcodeClient, String> {
+    // The connection owner validates the native file and supplies the
+    // opaque endpoint material to the existing Lightyear constructor.
+    let token = connection::read_ticket(connection_file, server)
+        .map_err(|_| "could not prepare the selected client connection".to_owned())?;
+    NetcodeClient::new(Authentication::Token(token), NetcodeConfig::default())
+        .map_err(|_| "could not initialize the selected client connection".to_owned())
 }
 
 fn live_supervised() -> bool {
@@ -318,20 +353,16 @@ fn run_app(mut app: App, movement: bool, supervised: bool) -> Result<(), String>
             .map_err(|error| format!("client image capture drain failed: {error}"))
     });
     #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
-    if let Some((receipt, capture_present)) = trial_receipt
-        && let Err(error) = receipt.write(
+    let trial_result = trial_receipt.map_or(Ok(()), |(receipt, capture_present)| {
+        trial_receipt_result(receipt.write(
             std::io::stdout().lock(),
             app_result.is_ok(),
             capture_present.then_some(pf1_result.is_ok()),
-        )
-    {
-        use std::io::Write;
-        let _ = writeln!(
-            std::io::stderr().lock(),
-            "client_trial_source_write_error {error}"
-        );
-    }
-    let errors: Vec<_> = [app_result, pf1_result, image_result]
+        ))
+    });
+    #[cfg(not(all(debug_assertions, feature = "gameplay-trial")))]
+    let trial_result: Result<(), String> = Ok(());
+    let errors: Vec<_> = [app_result, pf1_result, image_result, trial_result]
         .into_iter()
         .filter_map(Result::err)
         .collect();
@@ -340,6 +371,19 @@ fn run_app(mut app: App, movement: bool, supervised: bool) -> Result<(), String>
     } else {
         Err(errors.join(". "))
     }
+}
+
+/// A source ledger that did not reach stdout is lost evidence, so the run fails.
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+fn trial_receipt_result(written: std::io::Result<()>) -> Result<(), String> {
+    written.map_err(|error| format!("client trial source write failed: {error}"))
+}
+
+#[cfg(all(test, debug_assertions, feature = "gameplay-trial"))]
+mod trial_receipt_tests {
+    use super::*;
+
+    include!("cases/mod/an_unwritten_trial_ledger_fails_the_run.rs");
 }
 
 #[derive(Resource)]

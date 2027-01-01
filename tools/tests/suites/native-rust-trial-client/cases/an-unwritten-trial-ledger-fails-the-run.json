@@ -1,0 +1,5 @@
+{
+  "id": "an-unwritten-trial-ledger-fails-the-run",
+  "filter": "client::trial_receipt_tests::an_unwritten_trial_ledger_fails_the_run",
+  "source": "game/client/cases/mod/an_unwritten_trial_ledger_fails_the_run.rs"
+}

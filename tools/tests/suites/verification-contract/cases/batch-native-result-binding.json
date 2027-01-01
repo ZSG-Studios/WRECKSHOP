@@ -1,0 +1,4 @@
+{
+  "id": "batch-native-result-binding",
+  "check": "native_result"
+}

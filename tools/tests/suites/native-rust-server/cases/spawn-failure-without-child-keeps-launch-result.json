@@ -1,0 +1,7 @@
+{
+  "id": "spawn-failure-without-child-keeps-launch-result",
+  "filter": "runtime::supervisor::tests::spawn_failure_without_child_keeps_launch_result",
+  "source": "game/runtime/cases/supervisor/spawn_failure_without_child_keeps_launch_result.rs",
+  "group": "adapter-timing",
+  "windows_only": false
+}

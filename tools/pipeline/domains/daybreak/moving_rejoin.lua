@@ -7,6 +7,24 @@ local function one(rows,test,label)
     for _,row in pairs(rows) do if test(row) then assert(not found,"ambiguous "..label);found=row end end
     return assert(found,"missing "..label)
 end
+-- The confirmed tick can skip ahead inside the authored six-tick lead, but the
+-- offer must cite a snapshot this client had already logged.
+function offer(record,rows,sequence,target,action)
+    local found,line= nil,0
+    for raw in io.readfile(record.stdout,{encoding="binary"}):gmatch("([^\n]*)\n") do
+        line=line+1;raw=raw:gsub("\r$","")
+        local ep,seq,cited,t,act=raw:match("^client_input local_us=%d+ epoch=(%d+) sequence=(%d+) confirmed_tick=(%d+) target_tick=(%d+) action=(%a+)$")
+        if ep==record.baselineEpoch and seq==sequence then
+            local confirmed=tonumber(cited)
+            assert(not found and tonumber(t)==target and confirmed>=target-6 and confirmed<target and act==action,
+                "moving-owner actual offer differs or duplicated")
+            local seen=one(rows,function(r) return r.tick==confirmed end,"moving-owner offered snapshot")
+            assert(seen.line<line,"moving-owner offer precedes its confirmed snapshot")
+            found={Ref=record.stdout..":"..line,Raw=raw}
+        end
+    end
+    return assert(found,"moving-owner original offer absent")
+end
 function facts(plan,records,phases,obs,native)
     assert(plan.Variant=="crash-rejoin-moving-owner","unselected moving-owner source")
     local host,a,old,new=assert(records.Host),assert(records.A),assert(records.B),assert(records.BClean)
@@ -49,19 +67,6 @@ function facts(plan,records,phases,obs,native)
     local endA=sample(ar,a,254,120,bp);local endB=sample(nr,new,254,120,bp)
     assert(endA.bodyId==heldA.bodyId and endB.bodyId==heldA.bodyId and endA.contacts==1 and endB.contacts==1,"moving-owner final body/contact changed")
     for _,link in ipairs(obs.links) do assert(obs.decimal(link.epoch)~=old.baselineEpoch,"original B must remain passive") end
-    local function offer(record,epoch,sequence,target,action)
-        local found,line= nil,0
-        for raw in io.readfile(record.stdout,{encoding="binary"}):gmatch("([^\n]*)\n") do
-            line=line+1;raw=raw:gsub("\r$","")
-            local ep,seq,confirmed,t,act=raw:match("^client_input local_us=%d+ epoch=(%d+) sequence=(%d+) confirmed_tick=(%d+) target_tick=(%d+) action=(%a+)$")
-            if ep==epoch and seq==sequence then
-                assert(not found and tonumber(t)==target and tonumber(confirmed)==target-6 and act==action,
-                    "moving-owner actual offer differs or duplicated")
-                found={Ref=record.stdout..":"..line,Raw=raw}
-            end
-        end
-        return assert(found,"moving-owner original offer absent")
-    end
     local witnesses={}
     local function input(record,admission,offset,action)
         local target=plan.AnchorTick+offset
@@ -76,7 +81,7 @@ function facts(plan,records,phases,obs,native)
             obs.decimal(collect.collectOrdinal)==obs.decimal(link.collectOrdinal) and collect.sequence<link.sequence and
             link.commitRef==commit.sequence and obs.journal[commit.sequence]==commit,
             "moving-owner offer/collect/commit key differs")
-        local original=offer(record,record.baselineEpoch,obs.decimal(link.inputSequence),target,action)
+        local original=offer(record,record==a and ar or nr,obs.decimal(link.inputSequence),target,action)
         local witness={Offer=original,Collected=collect.originalRef,Applied=link.originalRef,Commit=commit.originalRef}
         if action=="right" then
             assert(exists(commit.requestId) and exists(link.requestId) and

@@ -88,6 +88,15 @@ local function unchanged(pins, file, expected)
            "stage input changed during capture %s", expected.workspacePath)
 end
 
+-- Called under the run claim. Keep a failed candidate at its original pending path.
+function publish_pending(pending, stage, manifest_sha, file_hash)
+    assert(os.isdir(pending) and not os.islink(pending) and
+           file_hash(path.join(pending, "stage.json")) == manifest_sha,
+           "pending stage changed before publication")
+    fresh(stage)
+    os.mv(pending, stage)
+end
+
 function run(ctx, flags, subject)
     local function phase(value)
         if ctx.launch_record then ctx.launch_record.phase = value end
@@ -115,6 +124,8 @@ function run(ctx, flags, subject)
     if flags["trial-mode"] then
         trial = public.trial_route(ctx,env,name,flags["trial-mode"])
     end
+    local compact = public.compact_pin(ctx,flags)
+    public.bind_compact(ctx,env,compact)
     local images = public.images(env, trial)
     local locks = path.join(ctx.root, ".data", "locks")
     assert(not os.islink(locks), "linked stage claim directory")
@@ -126,6 +137,7 @@ function run(ctx, flags, subject)
         local manifest = {schema = 1, subject = subject_root, run = name, roleTarget = target,
                           privateHelper = package_identity(ctx,env,images),
                           projectRoots = {blank = "blank", movement = "movement"}, programs = programs, files = files}
+        manifest.compactRolePublicationSha256 = compact
         if trial then manifest.trial = routing.stage_fields(trial) end
         assert(routing.check_stage(manifest, trial))
         assert(not ctx.cancelled(), "cancelled before writing stage")
@@ -159,23 +171,22 @@ function run(ctx, flags, subject)
         end
         assert(#env.files.entries(pending) == #files + 1, "unexpected pending stage contents")
         pins.check_layout(pending,files)
-        phase("publish-stage")
-        assert(owned_run(ctx.root, subject) == run_dir and not ctx.cancelled(), "cancelled before publishing stage")
-        assert(env.files.file_hash(record) == manifest_sha, "stage manifest changed before publication")
-        package_identity(ctx,env,images,manifest.privateHelper)
-        fresh(stage)
-        os.mv(pending, stage)
-        local published = path.join(stage, "stage.json")
-        assert(not os.islink(stage) and env.files.file_hash(published) == manifest_sha, "published stage changed")
-        phase("verify-published-stage")
+        phase("verify-pending-stage")
+        assert(os.isdir(pending) and not os.islink(pending), "expected an ordinary pending stage")
         local paths = {}
         for _, row in ipairs(programs) do paths[row.role] = row.workspacePath end
-        local checked = pins.verify_stage(ctx.root,published,paths,target,trial)
-        package_identity(ctx,env,images,manifest.privateHelper)
+        local checked = pins.verify_pending_stage(ctx.root,record,paths,target,trial,compact)
         assert(checked.ManifestSha256 == manifest_sha and checked.ArtifactSha256.module == expected:upper(),
-               "published stage identity differs")
-        return {StageDirectory = stage, BlankRoot = path.join(stage, "blank"), MovementRoot = path.join(stage, "movement"),
-                Client = images.client, Server = images.server, Worker = images.worker, Manifest = published}
+               "pending stage identity differs")
+        if compact then public.bind_compact(ctx,env,compact) end
+        package_identity(ctx,env,images,manifest.privateHelper)
+        local published = {StageDirectory = stage, BlankRoot = path.join(stage, "blank"),
+                           MovementRoot = path.join(stage, "movement"), Client = images.client,
+                           Server = images.server, Worker = images.worker, Manifest = path.join(stage, "stage.json")}
+        phase("publish-stage")
+        assert(owned_run(ctx.root, subject) == run_dir and not ctx.cancelled(), "cancelled before publishing stage")
+        publish_pending(pending, stage, manifest_sha, env.files.file_hash)
+        return published
     end)
     print("%s", json.encode(result, {pure = true}))
     return result

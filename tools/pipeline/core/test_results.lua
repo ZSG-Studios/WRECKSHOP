@@ -63,7 +63,7 @@ function confirm(ctx, selection, result)
         for index,value in ipairs(invoked) do
             assert(result.command[index] == value,"Package launcher argument differs at " .. index)
         end
-        assert(result.subject == subject and result.offline == true and
+        assert(result.subject == subject and result.offline == true and result.cargoExitCode == 0 and
                data.is_array(result.cases) and #result.cases == #names and #names > 0 and
                result.caseSha256 == files.digest(table.concat(names, "\n")) and
                result.counts.expected == #names and result.counts.executed == #names and

@@ -1,0 +1,5 @@
+{
+  "id": "observation-failure-unavailable-job-accounting",
+  "filter": "observation_failure::observation_failure_leaves_unavailable_job_accounting_absent",
+  "source": "tools/pipeline/domains/launch/native/src/cases/observation_failure_leaves_unavailable_job_accounting_absent.rs"
+}

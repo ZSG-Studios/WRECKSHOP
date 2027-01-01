@@ -379,7 +379,13 @@ local function check_slots(m,s)
     assert(projections(m,changed,"slot")=="closed slot order","accepted reversed slot ticks")
 end
 
-local function check_connected(s)
+local function check_connected(m,s)
+    local closure=clone(s)
+    closure.early=clone(s.early)
+    closure.early.OriginalA=clone(s.early.OriginalA)
+    closure.early.OriginalA.Process=tostring(s.early.OriginalA.Process)
+    assert(projections(m,closure,"peer","closed",false)=="early original assignment",
+        "accepted the original early A process as a numeric string")
     local changed,client,fact=clone(s),clone(s.prefixClient),clone(s.prefix[1])
     changed.Registration=clone(s.Registration)
     local a,row=clone(s.Registration.A),clone(client.PeerRows[1])
@@ -424,7 +430,7 @@ function review(m,s,mode,expected,phase,reopen)
         result.sequence=s.early.OriginalA.Fact.sequence
     end
     if mode=="peer" then
-        check_connected(s)
+        check_connected(m,s)
         local early=s.early.OriginalPeer
         assert(early.ConnectedRef=="toy-original-connected-A" and s.early.OriginalA.Fact.tick==695,"original peer binding changed")
         result.sequence,result.localId,result.localEntity=early.sequence,early.localId,early.localEntity

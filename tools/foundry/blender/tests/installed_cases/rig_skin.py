@@ -31,4 +31,11 @@ def check(fixtures):
     del detached["skin"]
     expect_refusal("SkinnedPanel detached from its only skin", check_skin, glb, detached)
     bind, = glb.rows(skin["inverseBindMatrices"], "MAT4")
-    assert_close(bind[12:15], (0, 0, 0))
+    # The rest joint is at the origin and its inverse bind rotates +90 degrees
+    # about X to undo the exported joint basis, in glTF column-major order.
+    assert_close(bind, (
+        1, 0, 0, 0,
+        0, 0, 1, 0,
+        0, -1, 0, 0,
+        0, 0, 0, 1,
+    ))

@@ -1,0 +1,1 @@
+{"id":"presenter-native-altered-take","source":"tools/tests/suites/gameplay-contact-presenter/cases/presenter-native-altered-take.ps1","mode":"presenter-native","refuse":"native Take differs from original physical offer","changes":[{"path":"clients.A.presenter.receipt.first_offer.intent.target_tick","op":"set","value":1031}]}

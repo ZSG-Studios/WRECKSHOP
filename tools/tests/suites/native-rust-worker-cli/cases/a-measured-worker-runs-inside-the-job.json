@@ -1,0 +1,6 @@
+{
+  "id": "a-measured-worker-runs-inside-the-job",
+  "filter": "a_measured_worker_runs_inside_the_job",
+  "source": "game/runtime/addon-worker/tests/cases/cli/a_measured_worker_runs_inside_the_job.rs",
+  "windows_only": false
+}

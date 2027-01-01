@@ -2,6 +2,8 @@
 mod bindings;
 mod check;
 mod guest;
+#[cfg(windows)]
+mod job;
 mod live;
 #[cfg(test)]
 mod unwind;
@@ -38,9 +40,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Some((flag, rest)) if flag == "--check-addon" => {
             check::run(rest).map_err(|e| format!("{e:#}").into())
         }
+        Some((flag, rest)) if flag == "--measure-addon" => {
+            check::measure::parent(rest).map_err(|e| format!("{e:#}").into())
+        }
+        Some((flag, rest)) if flag == check::measure::CHILD => {
+            check::measure::child(rest).map_err(|e| format!("{e:#}").into())
+        }
         Some((flag, [])) if flag == "--live" => live::run().map_err(Into::into),
         _ => Err(
-            "usage: wreckshop-worker [--live | --check-addon <profile> <module.wasm> [payload]]"
+            "usage: wreckshop-worker [--live | --check-addon | --measure-addon <profile> <module.wasm> [payload]]"
                 .into(),
         ),
     }

@@ -1,0 +1,7 @@
+{
+  "id": "settled-sequence-is-not-reused-by-the-other-action-type",
+  "filter": "server::authority::tests::settled_sequence_is_not_reused_by_the_other_action_type",
+  "source": "game/server/authority/cases/tests/settled_sequence_is_not_reused_by_the_other_action_type.rs",
+  "group": "applied-input",
+  "windows_only": false
+}

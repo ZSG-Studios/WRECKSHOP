@@ -1,0 +1,7 @@
+{
+  "id": "early-movement-executed-bytes",
+  "source": "tools/tests/suites/gameplay-movement/units/early-movement-executed-bytes.lua",
+  "native_source": "tools/tests/suites/gameplay-movement/units/early-movement-executed-bytes.lua",
+  "mode": "executed-bytes",
+  "expect": "pass"
+}

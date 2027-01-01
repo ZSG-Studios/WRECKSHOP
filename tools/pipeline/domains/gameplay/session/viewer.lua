@@ -122,6 +122,27 @@ local function sample(v,tick,expected,after)
     return lane,refs
 end
 
+function verify_authority_transition(v,request,prior,previous,d,r)
+    local wake=commit(v,request.WakeTick)
+    local b=v.roles.B
+    local target=request.WakeTick+1
+    local step=request.Step:sub(1,1):lower()..request.Step:sub(2)
+    assert(d and d.kind=="viewerDisplayScheduled" and prior.tick==request.PriorTick and prior.sequence<wake.sequence and wake.sequence<d.sequence
+        and previous<d.sequence and d.step==step and d.player==b.Player and d.admissionSequence==b.AdmissionSequence
+        and d.anchorTick==v.anchor and d.stagedAfterTick==wake.tick and d.targetTick==target and target<request.BeforeTick,
+        "wrong original decision or committed wake for "..step)
+    local target_commit=commit(v,target)
+    assert(r and r.kind=="viewerDisplay" and r.step==step and r.player==b.Player and r.anchorTick==v.anchor and r.targetTick==target
+        and r.outcome=="applied" and r.tick==target and d.sequence<r.sequence and r.sequence<target_commit.sequence,
+        "viewer transition missed or out of order "..step)
+    for _,row in ipairs(v.state.journal.rows) do
+        if (row.kind=="publishState" or row.kind=="publishCue") and row.tick==target and
+            (row.peer==b.Peer or row.peer==v.roles.A.Peer) then
+            assert(r.sequence<row.sequence and row.sequence<target_commit.sequence,"viewer outbound record outside applied-to-commit order")
+        end
+    end
+end
+
 local function transitions(v)
     -- Canonical (X, contacts) and original B's visible (X, contacts).
     local visibility={{-90,2,-90,2},{-80,2,0,2},{-60,3,-60,0},{100,3,100,3}}
@@ -131,24 +152,8 @@ local function transitions(v)
     local prior=sample(v,v.requests[1].PriorTick,visibility[1],b.BaselinePublication)
     local previous=v.settings.sequence
     for i,request in ipairs(v.requests) do
-        local wake=commit(v,request.WakeTick)
         local d,r=v.decisions[i],v.applied[i]
-        local target=request.WakeTick+1
-        local step=request.Step:sub(1,1):lower()..request.Step:sub(2)
-        assert(prior.tick==request.PriorTick and prior.sequence<wake.sequence and wake.sequence<d.sequence
-            and previous<d.sequence and d.step==step and d.player==b.Player and d.admissionSequence==b.AdmissionSequence
-            and d.anchorTick==v.anchor and d.stagedAfterTick==wake.tick and d.targetTick==target and target<request.BeforeTick,
-            "wrong original decision or committed wake for "..step)
-        local target_commit=commit(v,target)
-        assert(r.step==step and r.player==b.Player and r.anchorTick==v.anchor and r.targetTick==target
-            and r.outcome=="applied" and r.tick==target and d.sequence<r.sequence and r.sequence<target_commit.sequence,
-            "viewer transition missed or out of order "..step)
-        for _,row in ipairs(v.state.journal.rows) do
-            if (row.kind=="publishState" or row.kind=="publishCue") and row.tick==target and
-                (row.peer==b.Peer or row.peer==v.roles.A.Peer) then
-                assert(r.sequence<row.sequence and row.sequence<target_commit.sequence,"viewer outbound record outside applied-to-commit order")
-            end
-        end
+        verify_authority_transition(v,request,prior,previous,d,r)
         accepted[i]={Accepted=true,Signal=names[i],SourceOrdinal=d.sequence,Tick=d.targetTick,RunId=v.session,
             SessionId=v.session,HostProcess=v.host,Player=d.player,AnchorTick=d.anchorTick}
         local lane,refs=sample(v,request.SampleTick,visibility[i+1],r.sequence)

@@ -52,7 +52,7 @@ function versions(task,tools,id,entry)
         build.compiler = compiler("rustc")
         build.linker = version(e.lld,{"-flavor","wasm","--version"})
     elseif id == "c" or id == "cpp" or id == "luau" then
-        build.compiler,build.linker = compiler("clang"),wasi()
+        build.compiler,build.linker = compiler(id == "c" and "clang" or "clang++"),wasi()
     elseif id == "csharp" then
         managed_selection(task)
         build.compiler,build.linker = compiler("dotnet"),wasi()

@@ -1,0 +1,7 @@
+{
+  "id": "a-slow-start-report-cannot-fail-a-good-start",
+  "filter": "runtime::supervisor::tests::a_slow_start_report_cannot_fail_a_good_start",
+  "source": "game/runtime/cases/supervisor/a_slow_start_report_cannot_fail_a_good_start.rs",
+  "group": "adapter-timing",
+  "windows_only": false
+}

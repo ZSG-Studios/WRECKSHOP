@@ -1,0 +1,6 @@
+{
+  "id": "rejects-vertex-expansion-even-when-samples-divide-evenly",
+  "filter": "client::foundry_import::tests::rejects_vertex_expansion_even_when_samples_divide_evenly",
+  "source": "game/client/foundry_import/cases/rejects_vertex_expansion_even_when_samples_divide_evenly.rs",
+  "windows_only": false
+}

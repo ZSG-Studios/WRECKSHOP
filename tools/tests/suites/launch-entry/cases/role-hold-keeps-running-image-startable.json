@@ -1,0 +1,5 @@
+{
+  "id": "role-hold-keeps-running-image-startable",
+  "filter": "hold_custody::hold_keeps_a_running_image_startable",
+  "source": "tools/pipeline/domains/launch/native/src/cases/hold_keeps_a_running_image_startable.rs"
+}

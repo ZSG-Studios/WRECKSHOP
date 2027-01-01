@@ -25,13 +25,50 @@ local function intake(ctx,flags,directory,src,data)
             "missing closed portable launcher sources")
         s.logSha256=l.logSha256
     end
+    local scope=l.mode=="EarlyMovement" and "windows-live-early-movement" or "windows-live"
     assert(r.launcherSha256==s.pins.Launcher and l.materializedPlanSha256==s.pins.Plan and
-        r.materializedPlanSha256==s.pins.Plan and l.schemaVersion==1 and l.scope=="windows-live" and
+        r.materializedPlanSha256==s.pins.Plan and l.schemaVersion==1 and l.scope==scope and
         l.subject=="experiences/movement/multiplayer" and r.subject==l.subject and r.run==l.runId and
         r.evidenceLayer=="launcher-collection" and r.launcher=="launcher.json" and r.result=="pass" and
         r.exitCode==0 and type(l.mode)=="string" and l.mode~="" and r.mode==l.mode and p.AnchorTick==l.anchorTick and src.positive(l.sessionId) and src.positive(l.anchorTick) and
         type(l.runId)=="string" and l.runId:match("^[%w][%w._%-]*$") and #l.runId<=128,
         "missing matching completed launcher collection and plan")
+    if l.mode=="EarlyMovement" then
+        local leaf=path.filename(directory)
+        local root=path.join(ctx.root,".data","validation","launch")
+        local prepared,cleanup=l.daybreakPreparation,l.providerCleanup
+        assert(s.logSha256 and r.error==nil and data.is_object(prepared) and prepared.stage=="provider-ready" and
+            prepared.status=="returned" and (cleanup==nil or (data.is_object(cleanup) and
+                cleanup.release=="complete" and cleanup.preparation==nil and cleanup.preparationCleanup==nil and
+                cleanup.unresolved==nil)) and not flags["full-display-review-input"] and
+            not flags["interruption-receipt"] and not flags["peer-expiry-receipt"] and
+            path.directory(directory)==root and #leaf==36 and
+            leaf:match("^%x%x%x%x%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%x%x%x%x%x%x%x%x$"),
+            "EarlyMovement requires an original portable collection")
+        -- Pins belong to the original stage, not to the materialized action plan.
+        local review,pin=flags["review-input"],flags["review-input-sha256"]
+        assert(type(review)=="string" and type(pin)=="string" and src.pin(l.pinsSha256) and
+            pin:upper()==l.pinsSha256,"missing or different original EarlyMovement pins")
+        local file=path.absolute(review,ctx.root)
+        local stage=path.directory(file)
+        assert(path.filename(file)=="live.pins.json" and
+            path.directory(stage)==path.join(ctx.root,".data/testing/experiences/movement/multiplayer"),
+            "expected original stage-adjacent EarlyMovement pins")
+        local raw,sha=src.read(file,l.pinsSha256)
+        local reviewed=data.decode(raw,"original EarlyMovement pins")
+        assert(data.is_object(reviewed) and src.pin(l.scenarioSha256) and reviewed.ScenarioSha256==l.scenarioSha256 and
+            src.pin(l.stageManifestSha256) and reviewed.StageManifestSha256==l.stageManifestSha256,
+            "different original EarlyMovement scenario or stage")
+        local manifest=path.join(stage,"stage","stage.json")
+        local manifestRaw,manifestSha=src.read(manifest,l.stageManifestSha256)
+        local original=data.decode(manifestRaw,"original EarlyMovement stage")
+        assert(data.is_object(original) and original.schema==1 and original.run==path.filename(stage) and
+            original.subject==l.subject and original.roleTarget=="windows-x64" and
+            original.compactRolePublicationSha256==reviewed.CompactRolePublicationSha256,
+            "different original EarlyMovement stage run")
+        s.files[file],s.files[manifest],s.reviewedPins=sha,manifestSha,reviewed
+        return s
+    end
     if flags["review-input"] then
         assert(p.D29Exercise=="AddonDenial" and l.fullDisplayApplicationPins==nil
             and not flags["interruption-receipt"] and not flags["peer-expiry-receipt"]
@@ -83,7 +120,7 @@ local function public(s,src,name,header)
     for line in text:gmatch("([^\n]*)\n") do
         assert(#line<=65537 and #(line:gsub("\r$",""))<=65536,"oversized observation line")
     end
-    return text
+    return text,#raw
 end
 
 local allowed={hostStop=true,admittedPeer=true,retiredPeer=true,committedCue=true,publishState=true,publishCue=true,
@@ -168,13 +205,39 @@ local function full(ctx,flags,s,src,dir,opt)
             viewer.MovementRestoration=import("session.display",opt).restore(ctx,flags,s,src,trace,dir)
         end
         trace.viewerDisplay=viewer
+        s.completions=workers
     end
     return trace
+end
+
+local function unchanged(ctx,state)
+    for file,pin in pairs(state.files) do
+        if state.logSha256 and path.directory(file)==state.logs then
+            assert(state.logSha256[path.filename(file)]==pin,"different original launcher log")
+        end
+        assert(not ctx.cancelled() and not os.islink(file) and hash.sha256(file):upper()==pin,"source changed during normalization")
+    end
 end
 
 function run(ctx,flags,directory,src,data,dir)
     local opt={rootdir=dir,anonymous=true}
     local state=intake(ctx,flags,directory,src,data)
+    if state.launcher.mode=="EarlyMovement" then
+        local early=import("session.early_bytes",opt)
+        local function original(leaf)
+            return public(state,src,leaf)
+        end
+        local result=early.verify(state,src,original)
+        import("session.worker_lifetimes",opt).verify(state,directory,src)
+        local host=state.records.Host
+        assert(host.authority=="host.trace.jsonl.authority.jsonl" and
+            state.logSha256[host.authority]==host.sourceSha256,"missing sealed EarlyMovement Host authority")
+        local journal=src.journal(original(host.authority),data,state.launcher.sessionId,host.identity,true)
+        result.WorkerLoaded=early.worker_loaded(state,journal,src,original)
+        result.AuthoritySha256=host.sourceSha256
+        unchanged(ctx,state)
+        return result
+    end
     if state.launcher.command=="live-session" then
         import("session.worker_lifetimes",opt).verify(state,directory,src)
     else
@@ -201,11 +264,7 @@ function run(ctx,flags,directory,src,data,dir)
     else
         result=full(ctx,flags,state,src,dir,opt)
     end
-    for file,pin in pairs(state.files) do
-        if state.logSha256 and path.directory(file)==state.logs then
-            assert(state.logSha256[path.filename(file)]==pin,"different original launcher log")
-        end
-        assert(not ctx.cancelled() and not os.islink(file) and hash.sha256(file):upper()==pin,"source changed during normalization")
-    end
-    return result
+    unchanged(ctx,state)
+    -- The second value feeds the caller's display input. The result is unchanged.
+    return result, state.completions and {state=state,completions=state.completions}
 end

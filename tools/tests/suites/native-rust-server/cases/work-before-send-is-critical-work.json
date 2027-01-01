@@ -1,0 +1,7 @@
+{
+  "id": "work-before-send-is-critical-work",
+  "filter": "server::simulation::network_cost::tests::work_before_send_is_critical_work",
+  "source": "game/server/simulation/cases/network_cost/work_before_send_is_critical_work.rs",
+  "group": "timing",
+  "windows_only": false
+}

@@ -15,7 +15,7 @@ local function build(ctx, native, tool, production, work, claim)
     local command = {"xmake", "ws", "website"}
     for _,value in ipairs(ctx.args or {}) do table.insert(command, value) end
     if ctx.offline then table.insert(command,"--offline") end
-    local evidence = import("tools.pipeline.domains.verification.discovery.evidence", {rootdir=ctx.root, anonymous=true})
+    local freshness = import("tools.pipeline.domains.build.freshness", {rootdir=ctx.root, anonymous=true})
     local function pin(name)
         return e.files.file_hash(e.binding.pin_file(e,name))
     end
@@ -23,7 +23,7 @@ local function build(ctx, native, tool, production, work, claim)
         id="build", command=command, node=exe, npm=npm, work=work, claim=claim, data=e.data, production=production,
         target=e.target_triple, offline=ctx.offline == true, source={commit=commit, host=e.host,
             rustPinSha256=pin("rust"), toolPinsSha256=pin("packages"),
-            diffSha256=evidence.diff(ctx.root, e.envs.GIT_CONFIG_GLOBAL),
+            diffSha256=freshness.diff(e,ctx.root),
             backend=hash.sha256(path.join(e.backend, "build.lua")), helper=tool.digest, node=tools}
     })
     assert(result.id == "build" and result.result == "pass" and os.isdir(result.dist), "missing website distribution")

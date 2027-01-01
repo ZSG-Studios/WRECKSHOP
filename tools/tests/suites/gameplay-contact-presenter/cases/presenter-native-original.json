@@ -1,0 +1,1 @@
+{"id":"presenter-native-original","source":"tools/tests/suites/gameplay-contact-presenter/cases/presenter-native-original.ps1","mode":"presenter-native","expect":{"sequence":1,"targetTick":1030,"scriptSha256":"0707070707070707070707070707070707070707070707070707070707070707","baselineA":695,"baselineB":1024}}

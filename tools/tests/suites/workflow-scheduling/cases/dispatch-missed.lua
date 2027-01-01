@@ -1,4 +1,18 @@
 function run(t)
+    local bundled = t.fixture("dispatch_fixtures")
+    bundled.split()
+    local envelope = bundled.persist().Ready[1]
+    local left, right = envelope.Slices[1], envelope.Slices[2]
+    local unsent = bundled.event(left, "MISSED")
+    unsent.NoStart, unsent.Released = true, true
+    if bundled.record(unsent) then return false end
+    unsent.WholeEnvelope = true
+    if not bundled.record(unsent) then return false end
+    local disposition = bundled.turn().Handoff
+    if disposition.Status[left.Attempt] ~= "MISSED" or disposition.Status[right.Attempt] ~= "MISSED"
+        or #disposition.Ready ~= 0 then return false end
+    bundled.delivery.Ledger[right.Attempt].Events[1].WholeEnvelope = nil
+    if not bundled.held() then return false end
     local f = t.fixture("dispatch_fixtures")
     local original = f.persist()
     local a, b = original.Ready[1].Slices[1], original.Ready[2].Slices[1]

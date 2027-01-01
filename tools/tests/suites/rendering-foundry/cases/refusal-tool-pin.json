@@ -1,0 +1,6 @@
+{
+  "id": "refusal-tool-pin",
+  "source": "tools/pipeline/domains/rendering/foundry.lua",
+  "selector": "refusal-tool-pin",
+  "phase": "refusal"
+}

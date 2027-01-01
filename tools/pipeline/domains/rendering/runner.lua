@@ -71,7 +71,10 @@ local function compile(ctx, work, prepared)
         local producer = fixtures.isolated_producer_root(ctx)
         assert(work == path.join(producer, "rendering") and os.isdir(work) and not os.islink(work),
                "Wrong isolated rendering work directory")
-        target = path.join(work, "cargo-target")
+        assert(type(ctx.fixture_native_target) == "function", "Missing active rendering target binding")
+        target = ctx.fixture_native_target()
+        assert(type(target) == "string" and not os.exists(target) and not os.islink(target),
+               "Missing, existing or linked isolated rendering target")
     end
     local args = {"build", "--offline", "--locked", "--manifest-path", manifest, "--target-dir", target,
                   "--target", triple, "--message-format=json", "--bin", "wreckshop-rendering"}
@@ -174,14 +177,21 @@ function run(ctx)
     local exe = compile(ctx, work, prepared)
     if check_display then check_display() end
     assert(not ctx.cancelled(), ctx.name .. " cancelled after Cargo")
+    local build = import("tools.pipeline.domains.build.process", {rootdir = ctx.root, anonymous = true})
     local proc = process.openv(exe, {work, request_pin}, {curdir = ctx.root})
+    local function wait(timeout)
+        return build.guarded(ctx.host, function() return proc:wait(timeout) end)
+    end
+    local function close()
+        build.guarded(ctx.host, function() return proc:close() end)
+    end
     local result = {suite = ctx.name, scope = ctx.scope, result = "pass", cases = {}}
     local function abort(reason)
         io.writefile(path.join(work, "cancel"), "cancel")
         -- Never terminate an admitted native write. Its receipt is retained and
         -- the cancel marker also stops admission of every later selection.
-        proc:wait(-1)
-        proc:close()
+        wait(-1)
+        close()
         raise("%s", reason)
     end
     for _, row in ipairs(cases) do
@@ -191,9 +201,9 @@ function run(ctx)
         -- The analyzer waits for this individual admission, even within a full suite.
         io.writefile(path.join(work, row.id .. ".start"), row.id)
         while not os.isfile(path.join(folder, "done")) do
-            local exited, status = proc:wait(20)
+            local exited, status = wait(20)
             if exited ~= 0 then
-                proc:close()
+                close()
                 if not os.isfile(path.join(folder, "done")) then
                     raise("%s interrupted (exit %s), inspect %s", tag, tostring(status), folder)
                 end
@@ -218,8 +228,8 @@ function run(ctx)
         table.insert(result.cases, {id = row.id, file = row.file, result = "pass"})
     end
     if proc then
-        local exited, status = proc:wait(-1)
-        proc:close()
+        local exited, status = wait(-1)
+        close()
         assert(exited == 1 and status == 0, ctx.name .. " native analyzer failed after its last receipt")
     end
     if check_display then check_display() end

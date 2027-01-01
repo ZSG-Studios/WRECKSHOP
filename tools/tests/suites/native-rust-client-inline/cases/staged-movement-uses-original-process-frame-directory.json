@@ -1,0 +1,6 @@
+{
+  "id": "staged-movement-uses-original-process-frame-directory",
+  "filter": "client::rendering::screenshot::tests::staged_movement_uses_original_process_frame_directory",
+  "source": "game/client/rendering/cases/screenshot/staged_movement_uses_original_process_frame_directory.rs",
+  "windows_only": false
+}

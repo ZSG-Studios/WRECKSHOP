@@ -370,6 +370,18 @@
     {
       "id": "stage1-fixture-case-drift",
       "file": "cases/stage1-fixture-case-drift.lua"
+    },
+    {
+      "id": "guest-replay-identity",
+      "file": "cases/guest-replay-identity.lua"
+    },
+    {
+      "id": "guest-sdk-isolation",
+      "file": "cases/guest-sdk-isolation.lua"
+    },
+    {
+      "id": "duplicate-experience-path",
+      "file": "cases/duplicate-experience-path.lua"
     }
   ]
 }

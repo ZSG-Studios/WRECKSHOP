@@ -26,7 +26,11 @@ local function before(a,b)
     a,b=decimal(a),decimal(b)
     return #a<#b or (#a==#b and a<b)
 end
-function verify(ctx,request,contact,directory,src,data,dir)
+-- The optional reader is an in-process unit-test dependency, like src/data,
+-- never a request/JSON field. Ordinary seven-argument callers always use the
+-- fixed original-source normalizer below.
+function verify(ctx,request,contact,directory,src,data,dir,normalize_reader)
+    assert(normalize_reader==nil or type(normalize_reader)=="function","Invalid contact normalization reader")
     assert(data.is_object(request) and data.is_object(contact) and
         contact.Scope=="windows-live-contact-denial" and contact.Status=="public-observations-only" and
         contact.GuestVerdict=="Missing-Daybreak" and request.RunId==contact.RunId and
@@ -86,7 +90,8 @@ function verify(ctx,request,contact,directory,src,data,dir)
     -- caller-associated VerifiedSameBoot flag. It also reopens presenter lines,
     -- complete captures, supervisor/drain records and QPC interval endpoints.
     assert(type(request.LogDirectory)=="string","Missing original log directory")
-    local reopened=import("contact.normalize",{rootdir=dir,anonymous=true}).run(ctx,
+    local reader=normalize_reader or import("contact.normalize",{rootdir=dir,anonymous=true}).run
+    local reopened=reader(ctx,
         {["log-directory"]=request.LogDirectory},root,src,data,dir)
     same(data,reopened,contact)
     for _,item in pairs(files) do src.read(item.file,item.sha,false,67108864) end

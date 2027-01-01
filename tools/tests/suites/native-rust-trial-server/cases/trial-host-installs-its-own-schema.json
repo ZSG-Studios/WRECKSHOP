@@ -1,0 +1,5 @@
+{
+  "id": "trial-host-installs-its-own-schema",
+  "filter": "server::authority::trial_observer::tests::trial_host_installs_its_own_schema",
+  "source": "game/server/authority/cases/trial_observer_tests/trial_host_installs_its_own_schema.rs"
+}

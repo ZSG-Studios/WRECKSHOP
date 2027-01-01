@@ -21,6 +21,19 @@ local function one(rows, matches, label)
     return assert(result,"missing " .. label)
 end
 
+function verify_registry(proof,pin,current,legacy,comparer)
+    local current_registry=current==pin
+    assert(current_registry or (proof~=moving and legacy[pin]==true and comparer==current),
+        "unreviewed variant registry")
+    return current_registry
+end
+
+function verify_launcher_command(current_registry,command)
+    local portable=current_registry or command~=nil
+    assert(not portable or command=="live-session","incomplete portable rejoin release")
+    return portable
+end
+
 local function copied(ctx,proof,request,src,data,dir)
     assert(data.is_object(request) and request.ProofId==proof and data.is_object(request.Paths) and
            data.is_object(request.Reviewed),"expected ProofId, Paths and Reviewed")
@@ -37,12 +50,16 @@ local function copied(ctx,proof,request,src,data,dir)
     local names={"Result","Launcher","Collection","MaterializedPlan","Registry","Journal","Host","BOriginalCapture",
                  "BReplacementCapture","BOriginalLog","BReplacementLog","BReplacementScript","Observer"}
     table.insert(names,proof==moving and "AScript" or "BOriginalScript")
-    if proof==moving then
+    if crash(proof) then
         table.insert(names,"BOriginalExit")
+        local exit=request.Paths.BOriginalExit
+        assert(type(exit)=="string" and path.filename(exit)=="exit.json" and
+            path.filename(path.directory(exit))=="B","wrong original B exit source")
+    end
+    if proof==moving then
         table.insert(names,"Worker")
-        assert(path.filename(request.Paths.BOriginalExit)=="exit.json" and
-            path.filename(path.directory(request.Paths.BOriginalExit))=="B" and
-            path.filename(request.Paths.Worker)=="worker.log","wrong moving-owner source")
+        assert(type(request.Paths.Worker)=="string" and path.filename(request.Paths.Worker)=="worker.log",
+            "wrong moving-owner source")
     end
     if crash(proof) then
         require_a_pins(p)
@@ -67,14 +84,13 @@ local function copied(ctx,proof,request,src,data,dir)
     local portable=path.join(dir,"session/rejoin-plans.json")
     local current=hash.sha256(portable):upper()
     local registry=data.read(portable)
-    assert(current==p.RegistrySha256 or (proof~=moving and
-        registry.LegacySources[p.RegistrySha256]==true and p.Comparers["session/rejoin-plans.json"]==current),
-        "unreviewed variant registry")
+    local current_registry=verify_registry(proof,p.RegistrySha256,current,registry.LegacySources,
+        p.Comparers["session/rejoin-plans.json"])
     hashes["session/rejoin-plans.json"]=current
     assert(registry.SchemaVersion==1 and registry.Scope=="windows-live-rejoin-variants" and registry.Experience=="movement"
         and registry.TickRateHz==60 and registry.InputLeadTicks==6 and registry.TimeoutSeconds==10)
     captured.declared=registry.Variants[proof]
-    return captured,hashes
+    return captured,hashes,current_registry
 end
 
 local function plan_inputs(proof,anchor,plan,declared,materializer,raw,src)
@@ -107,13 +123,14 @@ local function plan_inputs(proof,anchor,plan,declared,materializer,raw,src)
     return scripts
 end
 
-local function closed(proof,raw,p,data,src)
+local function closed(proof,raw,p,data,src,current_registry)
     local result = data.decode(raw.Result,"result")
     local l = data.decode(raw.Launcher,"launcher")
     local c = data.decode(raw.Collection,"collection")
-    if proof==moving then assert(l.command=="live-session","missing moving-owner launcher") end
-    if l.command~=nil then
-        assert(l.command=="live-session" and l.schema==1 and l.released==true and l.result=="pass"
+    -- Only an allowlisted historical registry may omit the launcher command.
+    local portable=verify_launcher_command(current_registry,l.command)
+    if portable then
+        assert(l.schema==1 and l.released==true and l.result=="pass"
             and l.evidenceLayer=="rejoin-variant-collection" and l.collectionScope=="windows-live-rejoin-variants"
             and l.host=="windows" and l.target=="windows" and data.is_object(l.logSha256),
             "incomplete portable rejoin release")
@@ -166,7 +183,7 @@ local function closed(proof,raw,p,data,src)
             and a.identity==l.roleIdentities.A and a.attempt==1,"Unbound original A")
         records.A=a
     end
-    return l,c,records
+    return l,c,records,portable
 end
 
 -- Launcher stopwatch ordering is independent of the two Windows QPC samples.
@@ -226,11 +243,33 @@ local function moving_originals(raw,p,l,records,observer,data,src,lifetime,j)
     return {OriginalExit=row,WorkerCompletion=completion,WorkerSha256=p.WorkerSha256}
 end
 
+function verify_tick_references(ticks,retained,data)
+    assert(data.is_array(retained) and #retained==#ticks and #ticks>0,"missing replacement publication on reread")
+    for index,expected in ipairs(ticks) do
+        local row=retained[index]
+        assert(data.is_object(row),"invalid replacement publication on reread")
+        for key,value in pairs(expected) do
+            assert(row[key]==value,"replacement publication differs on reread at tick "..expected.Tick)
+        end
+    end
+end
+
+function read_observation(output,src,data)
+    local raw,digest=src.read(output,nil,false,8388608)
+    return data.decode(raw,"independent observations"),digest
+end
+
+function read_original_b_capture(raw,src,data,proof,record,portable)
+    -- Historical sources may be examined, but cannot acquire this new
+    -- interrupted-tail rule merely by carrying generic crash labels.
+    return src.rejoin_capture(raw,data,"B",record,portable and crash(proof))
+end
+
 function verify(ctx,proof,request,src,data,dir)
     assert(ctx.offline==true and (crash(proof) or proof=="concurrent-same-player"))
-    local raw,hashes=copied(ctx,proof,request,src,data,dir)
+    local raw,hashes,current_registry=copied(ctx,proof,request,src,data,dir)
     local p = request.Reviewed
-    local launcher,c,records=closed(proof,raw,p,data,src)
+    local launcher,c,records,portable=closed(proof,raw,p,data,src,current_registry)
     local declared=raw.declared
     raw.declared=nil
     local opt={rootdir=dir,anonymous=true}
@@ -239,18 +278,20 @@ function verify(ctx,proof,request,src,data,dir)
     local files={Host={"Host","trace"},Journal={"Host","authority"},BOriginalCapture={"B","trace"},
         BReplacementCapture={"BClean","trace"},BOriginalLog={"B","log"},BReplacementLog={"BClean","log"}}
     if records.A then files.ACapture={"A","trace"}; files.ALog={"A","log"} end
+    local b_capture,b_prefix=read_original_b_capture(raw.BOriginalCapture,src,data,proof,records.B,portable)
     for name,pair in pairs(files) do
         local leaf=records[pair[1]][pair[2]]
         assert(path.filename(request.Paths[name])==leaf,"producer basename differs for " .. name)
-        if launcher.command then
+        if portable then
             assert(launcher.logSha256[leaf]==p[name.."Sha256"],"portable source differs for "..name)
         end
         if name~="Journal" then
-            assert(raw[name]:sub(-1)=="\n" and #raw[name]<=67108864,"incomplete or oversized original source "..name)
-            for _,line in ipairs(src.lines(raw[name])) do assert(#line<=65536,"oversized source row") end
+            local decoded=name=="BOriginalCapture" and b_prefix or raw[name]
+            assert(decoded:sub(-1)=="\n" and #raw[name]<=67108864,"incomplete or oversized original source "..name)
+            for _,line in ipairs(src.lines(decoded)) do assert(#line<=65536,"oversized source row") end
         end
     end
-    local captures={Host=src.rows(raw.Host,data),B=src.rows(raw.BOriginalCapture,data),BClean=src.rows(raw.BReplacementCapture,data)}
+    local captures={Host=src.rows(raw.Host,data),B=b_capture,BClean=src.rows(raw.BReplacementCapture,data)}
     if records.A then captures.A=src.rows(raw.ACapture,data) end
     for role,capture in pairs(captures) do src.header(capture[1],p.SessionId,records[role].identity,role=="Host" and "authority" or "client") end
     local logs={B=src.lines(raw.BOriginalLog),BClean=src.lines(raw.BReplacementLog)}
@@ -258,28 +299,37 @@ function verify(ctx,proof,request,src,data,dir)
     local observer=data.decode(raw.Observer,"observer")
     assert(observer.SchemaVersion==1 and observer.ProofId==proof and observer.RunId==p.RunId and
         observer.SessionId==p.SessionId and observer.HostProcess==p.Roles.Host and observer.Clock=="launcher-stopwatch")
-    if launcher.command then
+    if portable then
         assert(observer.TicksPerSecond==1000,"portable launcher stopwatch must use milliseconds")
     end
     local lifetime=import("session.lifetime",opt)
-    local life,frame=lifetime.verify(proof,observer,records,logs,captures,c)
+    -- Use the complete journal and raw original exit for the B-held cutoff.
+    local j=src.journal(raw.Journal,data,p.SessionId,p.Roles.Host,true)
+    assert(j.footer.lastTick>=c.AnchorTick+254,"journal closes before the final rejoin tick")
+    local life,frame,windows_qpc
+    if proof=="crash-rejoin-inside-timeout" then
+        local exit=data.decode(raw.BOriginalExit,"original B exit")
+        life,frame,windows_qpc=lifetime.verify(proof,observer,records,logs,captures,c,exit,j,p.BOriginalExitSha256)
+        assert(data.is_object(windows_qpc),"missing original B cutoff clock evidence")
+    else
+        life,frame=lifetime.verify(proof,observer,records,logs,captures,c)
+    end
     for _,k in ipairs({"OriginalProcess","ReplacementProcess","OriginalStartOrder","OriginalExitOrder",
         "ReplacementStartOrder","ReplacementAttemptOrder","OriginalExitKind"}) do
         assert(life[k]~=nil and life[k]==c.Lifecycle[k],"independent lifecycle differs at " .. k)
     end
-    -- Permit an untimed declaration only when its unique matching activation follows.
-    local j=src.journal(raw.Journal,data,p.SessionId,p.Roles.Host,true)
-    assert(j.footer.lastTick>=c.AnchorTick+254,"journal closes before the final rejoin tick")
     local motion=import("session.review_motion",opt)
     local originals
     if proof==moving then originals=moving_originals(raw,p,launcher,records,observer,data,src,lifetime,j) end
     local obs=motion.verify(proof,c,j,src.client(logs.B,data),src.client(logs.BClean,data),scripts,frame,src,
-        logs.A and src.client(logs.A,data),originals)
+        logs.A and src.client(logs.A,data),originals,current_registry)
     -- The process witness is on the launcher clock, never the Host timer.
     local witness={Clock=observer.Clock,TicksPerSecond=observer.TicksPerSecond}
     for _,row in ipairs(observer.Rows) do witness[row.Kind]=row.At end
     obs.SourceRefs.ProcessClock=witness
-    if originals then
+    if windows_qpc then
+        obs.SourceRefs.WindowsQpc=windows_qpc
+    elseif originals then
         local exit=originals.OriginalExit
         local commit=j.commits[c.AnchorTick+150]
         obs.SourceRefs.WindowsQpc={Exit=exit.exitObservedQpc,Frequency=exit.exitQpcHz,
@@ -292,8 +342,12 @@ function verify(ctx,proof,request,src,data,dir)
     for key in pairs(raw) do assert(hash.sha256(request.Paths[key]):upper()==p[key .. "Sha256"],"original evidence changed") end
     local output=path.join(ctx.work_dir,"independent-observations.json")
     data.write(output,obs)
-    assert(os.filesize(output)<=8388608,"oversized independent observation")
-    local verified=data.read(output)
+    local verified,evidenceSha256=read_observation(output,src,data)
+    local original=obs.SourceRefs.OriginalBaseline
+    for key,value in pairs(original) do
+        assert(verified.SourceRefs.OriginalBaseline[key]==value,"original B baseline differs on reread")
+    end
+    verify_tick_references(obs.SourceRefs.Ticks,verified.SourceRefs.Ticks,data)
     if records.A then
         local a=verified.SourceRefs.OriginalA
         assert(a.Process==records.A.identity and a.Epoch==records.A.baselineEpoch
@@ -307,7 +361,7 @@ function verify(ctx,proof,request,src,data,dir)
         end
     end
     local clocks={"NativeTimer","ProcessClock"}
-    if originals then table.insert(clocks,"WindowsQpc") end
+    if obs.SourceRefs.WindowsQpc then table.insert(clocks,"WindowsQpc") end
     for _,name in ipairs(clocks) do
         for key,value in pairs(obs.SourceRefs[name]) do
             assert(verified.SourceRefs[name][key]==value,"changed "..name.." observation at "..key)
@@ -320,5 +374,5 @@ function verify(ctx,proof,request,src,data,dir)
         "independent evidence differs from closed binding")
     return {ProofId=proof,RunId=p.RunId,SessionId=p.SessionId,EvidenceLayer="independent-rejoin-comparison",
             Result="pass",ResultSha256=p.ResultSha256,LauncherSha256=p.LauncherSha256,CollectionSha256=p.CollectionSha256,
-            JournalSha256=p.JournalSha256,EvidenceSha256=hash.sha256(output):upper(),ComparerSha256=hashes,ReviewedInputs=p}
+            JournalSha256=p.JournalSha256,EvidenceSha256=evidenceSha256,ComparerSha256=hashes,ReviewedInputs=p}
 end

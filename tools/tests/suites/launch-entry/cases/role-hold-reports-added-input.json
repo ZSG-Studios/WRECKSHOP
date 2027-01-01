@@ -1,0 +1,5 @@
+{
+  "id": "role-hold-reports-added-input",
+  "filter": "hold_custody::hold_reports_an_added_input",
+  "source": "tools/pipeline/domains/launch/native/src/cases/hold_reports_an_added_input.rs"
+}

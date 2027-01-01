@@ -35,28 +35,46 @@ pub fn start_server(app: &mut App, bind: SocketAddr, netcode: NetcodeServer) -> 
     entity
 }
 
+/// Install the client systems and reserve an empty entity for a later connection.
 #[cfg(feature = "client")]
-pub fn start_client(app: &mut App, server: SocketAddr, netcode: NetcodeClient) -> Entity {
+pub fn prepare_deferred_client(app: &mut App) -> Entity {
     app.add_systems(PostUpdate, announce_version.in_set(NetworkSet::Send));
+    let entity = app.world_mut().spawn_empty().id();
+    app.add_systems(PreStartup, report_protocol);
+    entity
+}
+
+/// Install the transport and connect once the caller releases the prepared client.
+#[cfg(feature = "client")]
+pub fn connect_prepared_client(
+    commands: &mut Commands,
+    entity: Entity,
+    server: SocketAddr,
+    client: NetcodeClient,
+) {
     let bind: SocketAddr = match server {
         SocketAddr::V4(_) => (std::net::Ipv4Addr::UNSPECIFIED, 0).into(),
         SocketAddr::V6(_) => (std::net::Ipv6Addr::UNSPECIFIED, 0).into(),
     };
     // NetcodeClient's insert hook sets PeerAddr from the prepared token.
-    let entity = app.world_mut().spawn_empty().id();
+    commands.entity(entity).insert((
+        LocalAddr(bind),
+        Link::default(),
+        ReplicationReceiver,
+        MessageReceiver::<super::protocol::UpdateRecord>::default(),
+        UdpIo::default(),
+        client,
+    ));
+    commands.entity(entity).trigger(Connect::from);
+}
+
+#[cfg(feature = "client")]
+pub fn start_client(app: &mut App, server: SocketAddr, netcode: NetcodeClient) -> Entity {
+    let entity = prepare_deferred_client(app);
     let mut endpoint = Some(netcode);
-    app.add_systems(PreStartup, report_protocol);
     app.add_systems(Startup, move |mut commands: Commands| {
         if let Some(client) = endpoint.take() {
-            commands.entity(entity).insert((
-                LocalAddr(bind),
-                Link::default(),
-                ReplicationReceiver,
-                MessageReceiver::<super::protocol::UpdateRecord>::default(),
-                UdpIo::default(),
-                client,
-            ));
-            commands.entity(entity).trigger(Connect::from);
+            connect_prepared_client(&mut commands, entity, server, client);
         }
     });
     entity

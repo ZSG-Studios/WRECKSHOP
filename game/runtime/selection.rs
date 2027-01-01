@@ -7,7 +7,7 @@ use super::{
 use sha2::{Digest, Sha256};
 use std::{
     env,
-    fs::File,
+    fs::{self, File},
     io::Read,
     path::{Path, PathBuf},
 };
@@ -103,7 +103,7 @@ pub fn resolve_in(root: &Path, exports: &Path, experience: &str) -> Result<Proje
                 ["addon.toml", &addon.client, &addon.server].map(|file| package.join(file)),
             );
             let path = exports.join(folder).join("addon.wasm");
-            let bytes = read_module(&path)?;
+            let bytes = read_module(root, &path)?;
             inputs.push(path.clone());
             Some(Module {
                 id: addon.id.clone(),
@@ -123,8 +123,28 @@ pub fn resolve_in(root: &Path, exports: &Path, experience: &str) -> Result<Proje
     })
 }
 
-fn read_module(path: &Path) -> Result<Vec<u8>, String> {
+/// The export must be a file reached without a link below `root`, so a junction
+/// cannot substitute another build's module. The path up to `root` may contain
+/// links, as for package definitions. Junctions count as links.
+fn read_module(root: &Path, path: &Path) -> Result<Vec<u8>, String> {
     let failure = |e: std::io::Error| format!("movement-rust {}: {e}", path.display());
+    let refused = |at: &Path, why: &str| format!("movement-rust {} {why}", at.display());
+    let below = path
+        .strip_prefix(root)
+        .map_err(|_| refused(path, "is outside the project root"))?;
+    let mut at = root.to_path_buf();
+    let mut is_file = false;
+    for part in below.components() {
+        at.push(part);
+        let kind = fs::symlink_metadata(&at).map_err(failure)?.file_type();
+        if kind.is_symlink() {
+            return Err(refused(&at, "is a link"));
+        }
+        is_file = kind.is_file();
+    }
+    if !is_file {
+        return Err(refused(path, "is not a file"));
+    }
     let file = File::open(path).map_err(failure)?;
     let mut bytes = Vec::new();
     file.take(MAX_MODULE_BYTES as u64 + 1)
@@ -137,4 +157,10 @@ fn read_module(path: &Path) -> Result<Vec<u8>, String> {
         ));
     }
     Ok(bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    #[cfg(windows)]
+    include!("cases/selection/a_linked_export_is_refused.rs");
 }

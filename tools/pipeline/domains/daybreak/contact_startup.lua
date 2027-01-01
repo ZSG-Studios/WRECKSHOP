@@ -8,6 +8,66 @@ local function token(v)
     local raw=type(v)=="table" and v[false]
     if type(raw)=="string" and raw:match("^[1-9]%d*$") and (#raw<20 or #raw==20 and raw<="18446744073709551615") then return raw end
 end
+-- A client that quits after asking for its contact image, but before the pixels
+-- arrive, loses the image and exits nonzero. The client prints this line once
+-- the image is written. Both clients share one 5 s wait that never passes the
+-- session deadline. Expiry is not a failure here and never proves an image.
+-- check() raises for an exited client, a lost Host or a spent budget.
+function await_contact_images(records,read_lines,check,clock,sleep,deadline)
+    local marker="client_frame_readback kind=contact "
+    local limit=math.min(deadline,clock()+5000)
+    local images={A="missing",B="missing"}
+    while true do
+        check()
+        for role in pairs(images) do
+            -- The reader hands over complete lines only.
+            read_lines(records[role].stdout,function(line)
+                if line:sub(1,#marker)==marker then images[role]="seen" end
+            end,false)
+        end
+        local left=limit-clock()
+        if images.A=="seen" and images.B=="seen" or left<=0 then return images end
+        sleep(math.min(25,left))
+    end
+end
+-- cue_coverage and gameplay/contact/physical.lua require each client to have
+-- reached the final authority tick, so neither is stopped before its own
+-- stdout, which it flushes by line, shows that tick.
+function await_client_ticks(records,client_rows,final,check,clock,sleep,deadline)
+    local limit=math.min(deadline,clock()+30000)
+    while true do
+        check()
+        local late
+        for _,role in ipairs({"A","B"}) do
+            local rows=client_rows(records[role])
+            local last=rows and rows[#rows]
+            if not (last and last.tick>=final) then late=role;break end
+        end
+        if not late then return end
+        local left=limit-clock()
+        assert(left>0,"original contact client "..late.." did not reach the final authority tick")
+        sleep(math.min(25,left))
+    end
+end
+-- Ticks from the observed Host tick to the encounter anchor (WS-106). This is
+-- start-up time only: both clients start in turn with ordinary images. The
+-- pinned vector keeps its own 300-tick minimum, and each baseline must still
+-- precede A's first offer.
+function anchor_lead() return 4500 end
+-- Wait out the rest of that start-up time. The limit is the time the remaining
+-- ticks need plus 30 s, never past the session deadline. The checks after the
+-- anchor keep their own limits.
+function await_anchor(host,plan,check,clock,sleep,deadline)
+    local remaining=math.max(0,plan.AnchorTick-host.latest_tick)
+    local limit=math.min(deadline,clock()+math.ceil(remaining*1000/plan.TickRateHz)+30000)
+    while true do
+        check()
+        if host.latest_tick>=plan.AnchorTick then return end
+        local left=limit-clock()
+        assert(left>0,"original contact Host did not reach its anchor")
+        sleep(math.min(25,left))
+    end
+end
 function prepare_contact(ctx,input,flags,deadline,data)
     assert(ctx.host=="windows" and input.mode=="ContactDenial" and not input.trial and data and
         input.contact and flags["contact-denial-fixture-sha256"]==input.contact.fixture and
@@ -101,11 +161,11 @@ function prepare_contact(ctx,input,flags,deadline,data)
                 local selected=o.obs.commits[r.latest_tick];if selected and selected.tick>0 then return selected end
             end,"original contact Host lane observation unavailable")
             anchor={RunId=o.label,Run=o.run,Session=o.run,HostProcess=r.identity,ObservedTick=row.tick,
-                AnchorTick=row.tick+300,HostObservationRef=row.originalRef}
+                AnchorTick=row.tick+anchor_lead(),HostObservationRef=row.originalRef}
             local why;scenario,why=plan.caller(selection,anchor);assert(scenario,why)
             o.scenario=scenario
             script=bytes_file(path.join(ctx.work_dir,scenario.Plan.ClientA.FileName),scenario.Plan.ClientA.Bytes)
-            local p=o.provider.plan;p.AnchorTick=anchor.AnchorTick;p.AnchorSourceTick=row.tick;p.AnchorLeadTicks=300
+            local p=o.provider.plan;p.AnchorTick=anchor.AnchorTick;p.AnchorSourceTick=row.tick;p.AnchorLeadTicks=anchor_lead()
             p.FinalTick=scenario.Plan.FinalAuthorityTick
             p.Scripts={{Participant="A:1",Path=script.Path,Sha256=script.Sha256}}
             p.Steps={{Action="Start",Role="Host",Attempt=1},{Action="Start",Role="A",Attempt=1,Script=script.Path,ScriptSha256=script.Sha256},
@@ -145,10 +205,18 @@ function prepare_contact(ctx,input,flags,deadline,data)
         ops.start("Host",1);ops.barrier("Host","host-ready")
         ops.start("A",1);ops.barrier("A","contact-a-owned");ops.start("B",1)
         baseline("A",ops);baseline("B",ops)
+        await_anchor(o.records.Host,scenario.Plan,function() guard();ops.check();o.scan() end,os.mclock,os.sleep,deadline)
         await(ops,function() return o.records.Host.latest_tick>=scenario.Plan.FinalAuthorityTick and o.obs.commits[scenario.Plan.FinalAuthorityTick] end,
             "original contact final authority observation unavailable")
         -- Actual assigned B remains independent; never take slot from its role.
         await(ops,function() return originals.read(o,"B",false) end,"original passive B assignment unavailable")
+        -- This reader keeps its own offset, so it takes no line from o.obs.
+        local reader=import("tools.pipeline.domains.daybreak.observations",{rootdir=ctx.root,anonymous=true}).open(ctx,o.core,data)
+        ctx.launch_record.daybreakContactImages=await_contact_images(o.records,reader.read_lines,
+            function() guard();ops.check();o.scan() end,os.mclock,os.sleep,deadline)
+        assert(reader.close(),"original contact image reader did not close")
+        await_client_ticks(o.records,o.obs.client_rows,scenario.Plan.FinalAuthorityTick,
+            function() guard();ops.check();o.scan() end,os.mclock,os.sleep,deadline)
         ops.stop("B","Clean");ops.stop("A","Clean");ops.stop("Host","Clean");return true
     end
     -- Closed original streams can establish cue coverage, never guest read

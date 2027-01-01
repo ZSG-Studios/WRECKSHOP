@@ -88,7 +88,7 @@ local function completion(root,joined,data,worker,event,prefix)
             matched = row
         end
     end
-    assert(#rows > 0 and (matched or (prefix and next(prefix) == nil)),"Missing worker prefix or replacement reply")
+    assert(#rows > 0 and (matched or (prefix and table.empty(prefix))),"Missing worker prefix or replacement reply")
 end
 
 function publish(root,joined,host,retained,plan,data)

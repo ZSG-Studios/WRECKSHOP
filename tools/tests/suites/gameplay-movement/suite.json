@@ -4,6 +4,10 @@
   "coordinator": "run.lua",
   "cases": [
     {
+      "id": "early-movement-executed-bytes",
+      "file": "cases/early-movement-executed-bytes.json"
+    },
+    {
       "id": "five-movement-checkpoints",
       "file": "cases/five-movement-checkpoints.json"
     },

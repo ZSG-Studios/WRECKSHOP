@@ -1,0 +1,7 @@
+{
+  "id": "idle-pipe-eof-reports-only-a-confirmed-child-exit",
+  "filter": "runtime::supervisor::tests::idle_pipe_eof_reports_only_a_confirmed_child_exit",
+  "source": "game/runtime/cases/supervisor/idle_pipe_eof_reports_only_a_confirmed_child_exit.rs",
+  "group": "adapter-timing",
+  "windows_only": false
+}

@@ -1,0 +1,4 @@
+{
+  "id": "unknown-collection-mode-is-refused",
+  "filter": "frames::collection::tests::unknown_collection_mode_is_refused"
+}

@@ -260,6 +260,14 @@ end
 
 function check(ctx, row, spec, work)
     local data = import("data", {rootdir=path.join(ctx.root,"tools/pipeline/core"), anonymous=true})
+    if spec.mode=="executed-bytes" then
+        assert(row.id=="early-movement-executed-bytes" and spec.expect=="pass")
+        local unit=import("early-movement-executed-bytes",
+            {rootdir=path.join(ctx.root,"tools/tests/suites/gameplay-movement/units"),anonymous=true})
+        local controls=unit.check(os.scriptdir(),data)
+        data.write(path.join(work,"movement.json"),{kind="offline-fixture",id=row.id,result="pass",controls=controls})
+        return true
+    end
     assert(data.is_array(spec.change) and (#spec.change == 0 or #spec.change == 2))
     local null = data.decode("null")
     local function evaluate(change)

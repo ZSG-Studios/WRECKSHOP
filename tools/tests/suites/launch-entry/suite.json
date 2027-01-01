@@ -26,6 +26,90 @@
     {
       "id": "h11-client-input-recheck",
       "file": "cases/h11-client-input-recheck.json"
-    }
+    },
+    {"id":"daybreak-real-root-ancestry","file":"cases/daybreak-real-root-ancestry.json"},
+    {
+      "id": "pin-publication-requires-exact-pending-bytes",
+      "file": "cases/pin-publication-requires-exact-pending-bytes.json",
+      "native_source": "tools/tests/suites/launch-entry/cases/pin-publication-requires-exact-pending-bytes.lua"
+    },
+    {
+      "id": "refused-role-checked-identity",
+      "file": "cases/refused-role-checked-identity.json"
+    },
+    {
+      "id": "private-helper-directory-original",
+      "file": "cases/private-helper-directory-original.json",
+      "native_source": "tools/tests/suites/launch-entry/cases/private-helper-directory-original.lua"
+    },
+    {
+      "id": "rapid-terminal-stream-drain",
+      "file": "cases/rapid-terminal-stream-drain.json",
+      "native_source": "tools/tests/suites/launch-entry/cases/rapid-terminal-stream-drain.lua"
+    },
+    {
+      "id": "active-stream-observation",
+      "file": "cases/active-stream-observation.json",
+      "native_source": "tools/tests/suites/launch-entry/cases/active-stream-observation.lua"
+    },
+    {
+      "id": "host-ready-short-read",
+      "file": "cases/host-ready-short-read.json",
+      "native_source": "tools/tests/suites/launch-entry/cases/host-ready-short-read.lua"
+    },
+    {
+      "id": "role-verification-cost",
+      "file": "cases/role-verification-cost.json",
+      "native_source": "tools/tests/suites/launch-entry/cases/role-verification-cost.lua"
+    },
+    {
+      "id": "stream-publication-original-open-snapshot",
+      "file": "cases/stream-publication-original-open-snapshot.json",
+      "native_source": "tools/tests/suites/launch-entry/fixtures/stream-publication-native.lua"
+    },
+    {
+      "id": "stream-publication-existing-pending-refusal",
+      "file": "cases/stream-publication-existing-pending-refusal.json",
+      "native_source": "tools/tests/suites/launch-entry/fixtures/stream-publication-native.lua"
+    },
+    {
+      "id": "observation-failure-job-accounting-on-drain-failure",
+      "file": "cases/observation-failure-job-accounting-on-drain-failure.json",
+      "native_source": "tools/tests/suites/launch-entry/fixtures/stream-publication-native.lua"
+    },
+    {
+      "id": "observation-failure-first-error-precedence",
+      "file": "cases/observation-failure-first-error-precedence.json",
+      "native_source": "tools/tests/suites/launch-entry/fixtures/stream-publication-native.lua"
+    },
+    {
+      "id": "observation-failure-unavailable-job-accounting",
+      "file": "cases/observation-failure-unavailable-job-accounting.json",
+      "native_source": "tools/tests/suites/launch-entry/fixtures/stream-publication-native.lua"
+    },
+    {
+      "id": "private-helper-binding-cost",
+      "file": "cases/private-helper-binding-cost.json",
+      "native_source": "tools/tests/suites/launch-entry/cases/private-helper-binding-cost.lua"
+    },
+    {
+      "id": "cargo-prebuild-evidence",
+      "file": "cases/cargo-prebuild-evidence.json",
+      "native_source": "tools/tests/suites/launch-entry/cases/cargo-prebuild-evidence.lua"
+    },
+    {
+      "id": "ordinary-full-option-refusals",
+      "file": "cases/ordinary-full-option-refusals.json",
+      "native_source": "tools/tests/suites/launch-entry/cases/ordinary-full-option-refusals.lua"
+    },
+    {"id": "role-hold-refuses-writes", "file": "cases/role-hold-refuses-writes.json", "native_source": "tools/tests/suites/launch-entry/fixtures/stream-publication-native.lua"},
+    {"id": "role-hold-refuses-unowned-input", "file": "cases/role-hold-refuses-unowned-input.json", "native_source": "tools/tests/suites/launch-entry/fixtures/stream-publication-native.lua"},
+    {"id": "role-hold-reports-added-input", "file": "cases/role-hold-reports-added-input.json", "native_source": "tools/tests/suites/launch-entry/fixtures/stream-publication-native.lua"},
+    {"id": "role-hold-releases-without-launcher", "file": "cases/role-hold-releases-without-launcher.json", "native_source": "tools/tests/suites/launch-entry/fixtures/stream-publication-native.lua"},
+    {"id": "role-hold-keeps-running-image-startable", "file": "cases/role-hold-keeps-running-image-startable.json", "native_source": "tools/tests/suites/launch-entry/fixtures/stream-publication-native.lua"},
+    {"id": "private-helper-binding-cost-held", "file": "cases/private-helper-binding-cost-held.json", "native_source": "tools/tests/suites/launch-entry/cases/private-helper-binding-cost.lua"},
+    {"id": "role-input-holder-native", "file": "cases/role-input-holder-native.json", "native_source": "tools/tests/suites/launch-entry/cases/role-input-holder-native.lua"},
+    {"id": "private-helper-release-stages", "file": "cases/private-helper-release-stages.json", "native_source": "tools/tests/suites/launch-entry/cases/private-helper-release-stages.lua"},
+    {"id": "trial-helper-layouts", "file": "cases/trial-helper-layouts.json", "native_source": "tools/tests/suites/launch-entry/cases/trial-helper-layouts.lua"}
   ]
 }

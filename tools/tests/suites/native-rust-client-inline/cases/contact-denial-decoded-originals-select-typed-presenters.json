@@ -1,0 +1,6 @@
+{
+  "id": "contact-denial-decoded-originals-select-typed-presenters",
+  "filter": "runtime::launch::contact_denial_startup::tests::contact_denial_decoded_originals_select_typed_presenters",
+  "source": "game/runtime/launch/cases/contact_denial_startup/contact-denial-decoded-originals-select-typed-presenters.rs",
+  "windows_only": true
+}

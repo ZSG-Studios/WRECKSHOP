@@ -3,6 +3,27 @@ function integer(v, low)
     return type(v) == "number" and v >= (low or 1) and v <= 9007199254740991 and v == math.floor(v)
 end
 
+-- A declaration can precede the activation recorded for the same recipient.
+-- Only the timed activation can establish admission for the comparison.
+function admission(rows, client, before, null)
+    local declared, active
+    for _,row in ipairs(rows) do
+        if row.kind == "admittedPeer" and row.epoch == client.Epoch then
+            assert(not active and integer(row.sequence) and row.peer == client.Peer and row.player == client.Player,
+                "wrong or repeated trial admission")
+            if row.tick == nil or row.tick == null then
+                assert(not declared,"repeated trial admission declaration")
+                declared = row
+            else
+                assert(integer(row.tick) and row.tick < before
+                    and (not declared or declared.sequence < row.sequence),"invalid trial activation")
+                active = row
+            end
+        end
+    end
+    return assert(active,"missing timed trial activation")
+end
+
 function decimal(v)
     assert(integer(v,0), "expected an exact nonnegative coordinate")
     return string.format("%.0f", v)

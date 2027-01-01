@@ -134,6 +134,7 @@
     "PASS foreign QPC domain",
     "PASS missing owner binding",
     "PASS absent frame stamp",
+    "PASS absent frame identity",
     "PASS frame after resume",
     "PASS different extraction key",
     "PASS different selected frame sequence",

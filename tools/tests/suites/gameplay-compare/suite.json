@@ -90,6 +90,11 @@
     {
       "id": "wrong-platform",
       "file": "cases/wrong-platform.json"
+    },
+    {
+      "id": "unrecorded-subject",
+      "file": "cases/unrecorded-subject.json",
+      "native_source": "tools/tests/suites/gameplay-compare/cases/unrecorded-subject.lua"
     }
   ]
 }

@@ -20,9 +20,12 @@ fn create_with(path: &Path, write: impl FnOnce(&mut File) -> io::Result<()>) -> 
     let written = write(&mut file);
     drop(file);
     written.map_err(|error| {
-        // The write error is the one to report, and this run created the file.
-        let _ = fs::remove_file(path);
-        fail(error)
+        let original = fail(error);
+        match fs::remove_file(path) {
+            Ok(()) => original,
+            Err(cleanup) if cleanup.kind() == io::ErrorKind::NotFound => original,
+            Err(cleanup) => format!("{original}; cannot remove failed output: {cleanup}"),
+        }
     })
 }
 

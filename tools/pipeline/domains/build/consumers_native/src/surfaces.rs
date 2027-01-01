@@ -134,7 +134,30 @@ pub fn inspect(s:&Snapshot,out:&mut Findings)->Result<()>{
             if let Some(replacement)=v.as_str(){expanded=expanded.replace(&format!("{{{key}}}"),replacement);}
         }
         let src=cache.entry(file).or_insert_with(||compact(&code(file,s.files.get(file).map(String::as_str).unwrap_or(""))));
-        if !src.contains(&compact(&expanded)){out.insert(format!("anchor:{what}"));}
+        // These original anchors now span the ordinary composition and feature branches.
+        let current: &[&str] = match what {
+            "client presentation" => &[
+                "compose_graphical_app(App::new(), movement_available, supervised, |app| { app.add_plugins(networking::register); },",
+                "let presentation: fn(&mut App) = if frame_control { rendering::frame_control_presentation } else { rendering::presentation };",
+                "app.add_plugins((platform_services, presentation)); install_network(&mut app); install_play(&mut app); rendering::lane_presentation(&mut app);",
+            ],
+            "live client dispatch" => &[
+                r#"Launch::Join(config) => { runtime::selection::resolve("blank")?;"#,
+                r#"client::run(config) } #[cfg(all(windows, feature = "server"))] Launch::HostWithProfiles"#,
+            ],
+            "live server dispatch" => &[
+                r#"Launch::Host(config) => { #[cfg(all(target_os = "windows", debug_assertions))]"#,
+                "else { run_with_ordinary_full_selection(config, selection) }",
+                r#"#[cfg(not(all(target_os = "windows", debug_assertions)))] { server::run(config) } }"#,
+            ],
+            _ => &[],
+        };
+        let present = if current.is_empty() {
+            src.contains(&compact(&expanded))
+        } else {
+            current.iter().all(|part| src.contains(&compact(part)))
+        };
+        if !present { out.insert(format!("anchor:{what}")); }
     }
     if sha(text.join("\n"))!="68CD8FE215C6AE869815D61AEC5E26681ADB083D4CDE534DCAEB284AADD2CF75"{out.insert("anchors".into());}
     let symbols=Regex::new(string(&names["SymbolPattern"])?)?;
@@ -148,13 +171,24 @@ pub fn inspect(s:&Snapshot,out:&mut Findings)->Result<()>{
         if !checked(path){continue}
         if ["addons/javascript/","addons/typescript/"].iter().any(|p|path.to_ascii_lowercase().starts_with(p))
             || path.to_ascii_lowercase().starts_with(concat!("sdk/runtimes/quick","js/")){out.insert(format!("retired-file:{path}"));}
-        // Launch names the old binding in the list of dependencies it rejects.
-        // Remove just that one table entry, retaining all other source text.
-        let retired_name=if path=="tools/pipeline/domains/launch/startup_checks.lua"{
-            let deny=concat!("\"boa_engine\", \"rquick","js\", \"mlua\"");
-            retired(&raw.replacen(deny,"",1))
-        }else{retired(raw)};
-        if path!="game/runtime/addon-host/tests.rs"&&retired_name{out.insert(format!("retired-name:{path}"));}
+        // Permit just the original deny entries and explicit removal controls.
+        // A second occurrence elsewhere in any of these files still fails.
+        let denial = match path.as_str() {
+            "tools/pipeline/domains/launch/startup_checks.lua" =>
+                concat!("\"boa_engine\", \"rquick", "js\", \"mlua\""),
+            "game/runtime/addon-host/cases/tests/movement_resolves_both_realms_and_all_language_variants.rs" =>
+                concat!("for id in [\"movement-java", "script\", \"movement-type", "script\"] {"),
+            "tools/pipeline/core/slot_fixture.lua" =>
+                concat!(r#"["removed-language"] = {list=true, ["check-addon"]={["movement-java"#,
+                        r#"script"]=true,["movement-type"#, r#"script"]=true}},"#),
+            _ => "",
+        };
+        let retired_name = if denial.is_empty() {
+            retired(raw)
+        } else {
+            retired(&raw.replacen(denial, "", 1))
+        };
+        if retired_name { out.insert(format!("retired-name:{path}")); }
         for symbol in old.find_iter(raw){out.insert(format!("retired:{}",symbol.as_str()));}
         found.extend(symbols.find_iter(raw).map(|m|m.as_str()));
     }

@@ -269,16 +269,39 @@ impl<'a> Display<'a> {
         let exchange = one(self.rows("worker").filter(|r| matches(r)), "original host exchange")?;
         let exchange_sequence = positive(&exchange["sequence"], "exchange sequence")?;
         // Other incarnations may have been interrupted. This reply must come
-        // from one ready worker that subsequently shut down cleanly.
+        // from one ready worker that shut down cleanly, unless the caller
+        // supplies the plan's qualified interruption of this one.
         let pid = positive(&exchange["workerPid"], "exchange worker PID")?;
         let same_worker = |row: &&Value| row["incarnation"] == incarnation;
         let ready = one(self.rows("workerReady").filter(same_worker), "cue worker startup")?;
-        let shutdown = one(self.rows("workerShutdown").filter(same_worker), "cue worker shutdown")?;
-        ensure!(ready["workerPid"] == pid && shutdown["workerPid"] == pid && shutdown["clean"] == true
-            && positive(&ready["sequence"], "worker startup sequence")? < exchange_sequence
-            && exchange_sequence < positive(&shutdown["sequence"], "worker shutdown sequence")?
-            && !self.rows("workerLost").any(|row| row["incarnation"] == incarnation),
+        ensure!(ready["workerPid"] == pid
+            && positive(&ready["sequence"], "worker startup sequence")? < exchange_sequence,
             "Viewer display cue worker lifecycle differs");
+        let interruption = &worker_join["interruption"];
+        let loss = if interruption.is_null() {
+            let shutdown = one(self.rows("workerShutdown").filter(same_worker), "cue worker shutdown")?;
+            ensure!(shutdown["workerPid"] == pid && shutdown["clean"] == true
+                && exchange_sequence < positive(&shutdown["sequence"], "worker shutdown sequence")?
+                && !self.rows("workerLost").any(|row| row["incarnation"] == incarnation),
+                "Viewer display cue worker lifecycle differs");
+            None
+        } else {
+            let lost = one(self.rows("workerLost").filter(same_worker), "cue worker loss")?;
+            let qualified = one(self.rows("workerQualification").filter(same_worker),
+                "cue worker qualification")?;
+            let exit = &interruption["exit"];
+            let lost_code = &lost["failure"]["exitCode"];
+            ensure!(exit.as_i64().is_some_and(|code| code != 0)
+                && interruption["pid"] == pid && interruption["incarnation"] == incarnation
+                && interruption["lostSequence"] == lost["sequence"]
+                && lost["workerPid"] == pid && lost["failure"]["kind"] == "exited"
+                && (lost_code.is_null() || lost_code == exit)
+                && qualified["workerPid"] == pid && qualified["outcome"] == "exited"
+                && &qualified["exitCode"] == exit
+                && !self.rows("workerShutdown").any(|row| row["incarnation"] == incarnation),
+                "Viewer display cue worker interruption differs");
+            Some(positive(&lost["sequence"], "worker loss sequence")?)
+        };
         let ack_sequence = positive(&ack["sequence"], "ack sequence")?;
         let cue_sequence = positive(&cue["sequence"], "cue sequence")?;
         ensure!(linked["exchange"]["sequence"] == exchange_sequence && exchange_sequence < ack_sequence
@@ -305,6 +328,12 @@ impl<'a> Display<'a> {
             && publication["tick"] == tick && publication["id"] == cue_id
             && positive(&publication["sequence"], "cue publication sequence")? > cue_sequence,
             "Viewer display cue publication, suppression or no-replay check failed");
+        // Exchange, acknowledgment, cue and publication are in this order, so
+        // a loss after the publication is after all four.
+        if let Some(loss) = loss {
+            ensure!(positive(&publication["sequence"], "cue publication sequence")? < loss,
+                "Viewer display cue worker was lost before the cue was published");
+        }
         for role in ROLES {
             let cues = self.recipients[role]["Observations"]["cues"].as_array().context("Missing client cues")?;
             // Validate both streams before filtering. An unparseable watermark
@@ -337,6 +366,54 @@ impl<'a> Display<'a> {
             "Cue":cue_sequence, "APublication":publication["sequence"]
         }))
     }
+}
+
+// The production chain for the cue worker: the launcher decides which loss
+// counts, then the journal check places it after the whole cue.
+pub(super) fn exercise_cue_worker(case: &Value) -> Result<Value> {
+    let run = |case: &Value| -> Result<Value> {
+        let completion = &case["join"]["completions"][0];
+        let mut by_kind: HashMap<&str, Vec<&Value>> = HashMap::new();
+        // The focused fixture omits unrelated journal rows, retaining original ordinals.
+        let mut journal = vec![Value::Null; 64];
+        for row in case["rows"].as_array().context("Missing case rows")? {
+            let ordinal = usize::try_from(positive(&row["sequence"], "fixture sequence")? - 1)?;
+            let slot = journal.get_mut(ordinal).context("Fixture sequence is out of range")?;
+            ensure!(slot.is_null(), "Duplicate fixture sequence");
+            *slot = row.clone();
+            by_kind.entry(row["kind"].as_str().context("Missing row kind")?).or_default().push(row);
+        }
+        let (worker, interruption) = super::public::worker_process(&case["launcher"],
+            positive(&case["binding"]["HostProcess"], "Host process")?,
+            positive(&case["hostPid"], "Host PID")?, &journal, completion)?;
+        ensure!(case["binding"]["WorkerProcess"] == worker, "Fixture cue worker differs");
+        let mut join = case["join"].clone();
+        join["interruption"] = interruption;
+        Display { binding: &case["binding"], recipients: &case["recipients"],
+            anchor: positive(&case["anchor"], "anchor")?, by_kind }.physical(&join)
+    };
+    let physical = run(case)?;
+    let mut refusals = Vec::new();
+    for variant in case["variants"].as_array().filter(|v| v.len() == 5).context("Expected five variants")? {
+        let mut changed = case.clone();
+        for edit in variant["edits"].as_array().context("Missing variant edits")? {
+            let pointer = edit["pointer"].as_str().context("Missing edit pointer")?;
+            *changed.pointer_mut(pointer).with_context(|| format!("Missing {pointer}"))? = edit["value"].clone();
+        }
+        let expected = variant["refusal"].as_str().filter(|text| !text.is_empty())
+            .context("Missing expected refusal")?;
+        let error = run(&changed).err().context("Expected a refusal but the evidence was accepted")?.to_string();
+        ensure!(error.contains(expected), "Expected {expected}, observed {error}");
+        refusals.push(json!({"name":variant["name"],"refusal":error}));
+    }
+    // The projection route has no launcher record, so it takes no interruption.
+    let claimed = json!({"WorkerJoin":{"interruption":{"exit":1}}});
+    let error = super::review(&claimed, false).err()
+        .context("Expected a refusal but the projection took an interruption")?.to_string();
+    ensure!(error.contains("The projection alone cannot establish a worker interruption"),
+        "Unexpected projection refusal: {error}");
+    refusals.push(json!({"name":"claimed interruption","refusal":error}));
+    Ok(json!({"physical":physical,"refusals":refusals}))
 }
 
 pub(super) fn review(input: &Value) -> Result<Value> {

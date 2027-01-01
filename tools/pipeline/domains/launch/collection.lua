@@ -62,7 +62,8 @@ local function bind_attempt(root,attempt,fact,record)
     original(path.join(dir,"terminal.json"),fact.terminalSha256)
 end
 
-local function publish_logs(root,joined)
+-- Exported so the exit checks can publish a retained original without a session.
+function publish_logs(root,joined,identity,paired)
     local directory = path.join(root,"logs")
     assert(not os.exists(directory) and not os.islink(directory),"Preserving prior public logs")
     os.mkdir(directory)
@@ -96,6 +97,30 @@ local function publish_logs(root,joined)
         else
             row.trace = nil
         end
+        -- The client writes its clock trace beside its capture. It exists only
+        -- after the capture finished, so a crashed client has none.
+        local clock = trace..".clock.tsv"
+        if role ~= "Host" and (os.exists(clock) or os.islink(clock)) then
+            assert(row.trace,"Clock trace without its client trace")
+            row.clock = copy(clock,row.trace..".clock.tsv",nil,role)
+        end
+        if joined.mode=="EarlyMovement" and (role=="A" or role=="B") then
+            local session=identity.decimal(joined.sessionId)
+            local expected=table.concat({"v1",session,session,role,"1",identity.decimal(row.identity),
+                                         identity.decimal(row.pid)}," ")
+            for _,suffix in ipairs({".ready",".release",".connecting"}) do
+                local file=trace..suffix
+                if paired then
+                    assert(row.trace and os.isfile(file) and not os.islink(file) and os.filesize(file)==#expected,
+                           "Missing paired client marker or trace")
+                    local pin=original(file)
+                    assert(io.readfile(file,{encoding="binary"})==expected,"Wrong paired client marker")
+                    copy(file,row.trace..suffix,pin,role)
+                else
+                    assert(not os.exists(file) and not os.islink(file),"Unexpected paired client marker")
+                end
+            end
+        end
         row.sourceFile = nil
     end
     -- Keep physical worker logs under their original names. A file alone
@@ -117,6 +142,24 @@ local function publish_logs(root,joined)
         end
     end
     return leaves
+end
+
+-- A steady run has no joined collection. Publish its pinned result, without
+-- the collection's local paths.
+function publish_steady(root,record,data)
+    local file = path.join(root,"daybreak-collection.json")
+    local digest = original(file,assert(record.daybreakEvidence.sha256))
+    local retained = data.read(file)
+    assert(retained.mode == "Steady" and retained.outcomes,"Missing original steady result")
+    local directory = path.join(root,"logs")
+    assert(not os.exists(directory) and not os.islink(directory),"Preserving prior public logs")
+    os.mkdir(directory)
+    local result = path.join(directory,"steady-result.json")
+    data.write(result,{schemaVersion=1,scope=retained.scope,runId=retained.runId,sessionId=retained.sessionId,
+        mode=retained.mode,planSha256=retained.planSha256,collectionSha256=digest,status=retained.status,
+        outcomes=retained.outcomes})
+    original(file,digest)
+    record.logDirectory,record.logSha256 = "logs",{["steady-result.json"]=hash.sha256(result):upper()}
 end
 
 local function phases(data,source,leaves,roles)
@@ -202,7 +245,12 @@ function compose(ctx,input,closed,core)
     for role in pairs(retained.records) do assert(roles[role],"Unmatched retained process") end
     local lifetimes = import("tools.pipeline.domains.launch.worker_lifetimes",opts)
     joined.workers = lifetimes.publish(root,roles.Host,retained,data)
-    local leaves = publish_logs(root,joined)
+    local paired=record.earlyStartup and record.earlyStartup.pairedReadiness
+    if paired then
+        assert(joined.mode=="EarlyMovement" and roles.A and roles.B,"Unexpected paired collection")
+        joined.pairedReadinessVersion=1
+    end
+    local leaves = publish_logs(root,joined,identity,paired)
     joined.phases = phases(data,retained.phases,leaves,roles)
     if input.mode == "Full" then
         local observations = import("tools.pipeline.domains.launch.full_observations",opts)

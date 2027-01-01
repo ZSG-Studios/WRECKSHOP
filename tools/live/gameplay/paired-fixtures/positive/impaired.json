@@ -12,7 +12,7 @@
     "Lines": [
       "client_observation local_us=1 epoch=4 tick=1212 body_id=7 position_mm=[-100, 0, 0] owner=None revision=0 contacts=0 baseline=true",
       "client_input local_us=2 epoch=4 sequence=1 confirmed_tick=1212 target_tick=1218 action=take",
-      "client_outcome local_us=3 epoch=4 sequence=1 settled_through=1 tick=1218 request_id=21 refusal=None",
+      "client_outcome local_us=3 epoch=4 sequence=1 settled_through=1 tick=1218 request_id=0 refusal=None",
       "client_observation local_us=3 epoch=4 tick=2000 body_id=7 position_mm=[-100, 0, 0] owner=Some(31) revision=1 contacts=0 baseline=false",
       "client_input local_us=3 epoch=4 sequence=2 confirmed_tick=2000 target_tick=2012 action=right",
       "client_observation local_us=4 epoch=4 tick=2001 body_id=7 position_mm=[-100, 0, 0] owner=Some(31) revision=1 contacts=0 baseline=false",
@@ -144,6 +144,8 @@
       "sequence": 3
     },
     {
+      "applicationTick": 2000,
+      "applicationOrder": 1,
       "inputSequence": 2,
       "eventKind": "sourceSlot",
       "kind": "gameplayTrial",
@@ -162,6 +164,10 @@
       "targetTick": 2012
     },
     {
+      "applicationTick": 2000,
+      "applicationOrder": 2,
+      "plannedOriginal": {"releaseOrdinal": 3, "plannedReleaseTick": 2007},
+      "plannedCopy": {"releaseOrdinal": 4, "plannedReleaseTick": 2008},
       "inputSequence": 2,
       "dropped": false,
       "eventKind": "decision",
@@ -223,6 +229,8 @@
       "sequence": 7
     },
     {
+      "applicationTick": 2001,
+      "applicationOrder": 3,
       "inputSequence": 3,
       "eventKind": "sourceSlot",
       "kind": "gameplayTrial",
@@ -241,6 +249,10 @@
       "targetTick": 2013
     },
     {
+      "applicationTick": 2001,
+      "applicationOrder": 4,
+      "plannedOriginal": {"releaseOrdinal": 0, "plannedReleaseTick": 2005},
+      "plannedCopy": {"releaseOrdinal": 2, "plannedReleaseTick": 2006},
       "inputSequence": 3,
       "dropped": false,
       "eventKind": "decision",
@@ -302,6 +314,8 @@
       "sequence": 11
     },
     {
+      "applicationTick": 2002,
+      "applicationOrder": 5,
       "inputSequence": 4,
       "eventKind": "sourceSlot",
       "kind": "gameplayTrial",
@@ -320,6 +334,10 @@
       "targetTick": 2014
     },
     {
+      "applicationTick": 2002,
+      "applicationOrder": 6,
+      "plannedOriginal": null,
+      "plannedCopy": null,
       "inputSequence": 4,
       "dropped": true,
       "eventKind": "decision",
@@ -381,6 +399,8 @@
       "sequence": 15
     },
     {
+      "applicationTick": 2003,
+      "applicationOrder": 7,
       "inputSequence": 5,
       "eventKind": "sourceSlot",
       "kind": "gameplayTrial",
@@ -399,6 +419,10 @@
       "targetTick": 2015
     },
     {
+      "applicationTick": 2003,
+      "applicationOrder": 8,
+      "plannedOriginal": {"releaseOrdinal": 1, "plannedReleaseTick": 2005},
+      "plannedCopy": null,
       "inputSequence": 5,
       "dropped": false,
       "eventKind": "decision",
@@ -460,6 +484,8 @@
       "sequence": 19
     },
     {
+      "applicationTick": 2004,
+      "applicationOrder": 9,
       "inputSequence": 6,
       "eventKind": "sourceSlot",
       "kind": "gameplayTrial",
@@ -478,6 +504,10 @@
       "targetTick": 2016
     },
     {
+      "applicationTick": 2004,
+      "applicationOrder": 10,
+      "plannedOriginal": {"releaseOrdinal": 5, "plannedReleaseTick": 2013},
+      "plannedCopy": null,
       "inputSequence": 6,
       "dropped": false,
       "eventKind": "decision",

@@ -29,7 +29,7 @@ function inventory(root)
         groups[group.name] = cases
         total = total + #cases
     end
-    assert(total == 123, "Incomplete server test inventory")
+    assert(total == 196, "Incomplete server test inventory")
     return groups, inventory.Subjects
 end
 

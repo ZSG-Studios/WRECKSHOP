@@ -138,8 +138,8 @@ pub(super) fn run()->io::Result<()> {
     // One original run only. Existing, redirected, inaccessible or shared
     // entries remain refusals; no deletion, substitute or retry is attempted.
     absent(&request)?;absent(&result)?;
-    let stdin=io::stdin();let mut input=stdin.lock();
-    let stdout=io::stdout();let mut output=stdout.lock();
+    let mut input=crate::stdio::input()?;
+    let mut output=crate::stdio::output(false)?;
     output.write_all(b"ready\n")?;output.flush()?;
     let length=submitted_length(&line(&mut input)?)?;
     let mut payload=vec![0;length];input.read_exact(&mut payload)?;
@@ -153,7 +153,9 @@ pub(super) fn run()->io::Result<()> {
     let actual=read_result(&mut leases,&result)?;
     writeln!(output,"result {}",actual.len())?;
     output.write_all(&actual)?;output.flush()?;
-    // Original request/result and ancestor leases stay live through output drain.
+    // The original parent acknowledges its exact completed read, not merely
+    // kernel buffering. Keep immutable original leases until that point.
+    if line(&mut input)?.as_slice()!=&b"ResultDrained"[..] {return Err(no())}
     drop(leases);
     Ok(())
 }

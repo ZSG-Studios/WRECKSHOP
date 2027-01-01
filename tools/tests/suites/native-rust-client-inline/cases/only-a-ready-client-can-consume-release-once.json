@@ -1,0 +1,6 @@
+{
+  "id": "only-a-ready-client-can-consume-release-once",
+  "filter": "client::paired_ready::tests::only_a_ready_client_can_consume_release_once",
+  "source": "game/client/cases/paired_ready/only_a_ready_client_can_consume_release_once.rs",
+  "windows_only": false
+}

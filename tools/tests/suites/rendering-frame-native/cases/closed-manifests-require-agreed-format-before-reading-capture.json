@@ -1,0 +1,4 @@
+{
+  "id": "closed-manifests-require-agreed-format-before-reading-capture",
+  "filter": "frames::collection::tests::closed_manifests_require_agreed_format_before_reading_capture"
+}

@@ -72,6 +72,30 @@ local function selection(ctx,inventory,catalog)
     return selected
 end
 
+function worker_capture(entry,files,log,diagnostics,invoke,fields)
+    fields = fields or {log="testLogSha256",diagnostics="workerStderrSha256"}
+    local out,err,failure
+    try {
+        function () out,err = invoke() end,
+        catch {function (reason) failure = tostring(reason) end}
+    }
+    local evidence_errors = {}
+    local function capture(file,field)
+        try {
+            function () entry[field] = files.file_hash(file) end,
+            catch {function (reason) evidence_errors[field] = tostring(reason) end}
+        }
+    end
+    capture(log,fields.log)
+    capture(diagnostics,fields.diagnostics)
+    if not table.empty(evidence_errors) then entry.evidence_errors = evidence_errors end
+    if failure then raise("%s",failure) end
+    assert(table.empty(evidence_errors),"worker stream evidence unavailable")
+    assert(type(out) == "string" and type(err) == "string" and entry[fields.log] == files.digest(out) and
+           entry[fields.diagnostics] == files.digest(err),"worker stream evidence differs")
+    return out,err
+end
+
 local function fixture(ctx,e,entry,work,logs,worker,module_path,payload)
     local profile = entry.profile
     local args = {"--check-addon",profile}
@@ -86,19 +110,24 @@ local function fixture(ctx,e,entry,work,logs,worker,module_path,payload)
     entry.counts = {fixtures=1,started=0,passed=0}
     stable()
     local log = path.join(logs,"test.log")
-    local out,err
-    try {
-        function ()
-            out,err = e.invoke(e,worker.file,args,{timeout=600000,curdir=work,stdout=log,stderr=path.join(logs,"worker.stderr"),
-                started=function () entry.counts.started=1 end,exited=function (code) entry.exitCode=code end})
-        end,
-        finally {function () if os.isfile(log) then entry.testLogSha256 = e.files.file_hash(log) end end}
-    }
+    local diagnostics = path.join(logs,"worker.stderr")
+    local out,err = worker_capture(entry,e.files,log,diagnostics,function ()
+        return e.invoke(e,worker.file,args,{timeout=600000,curdir=work,stdout=log,stderr=diagnostics,
+            started=function () entry.counts.started=1 end,exited=function (code) entry.exitCode=code end})
+    end)
     stable()
-    assert(entry.counts.started == 1 and entry.exitCode == 0 and entry.testLogSha256 == e.files.file_hash(log),"worker did not finish")
+    assert(entry.counts.started == 1 and entry.exitCode == 0 and entry.testLogSha256 == e.files.file_hash(log) and
+           entry.workerStderrSha256 == e.files.file_hash(diagnostics),"worker did not finish or stream evidence changed")
     verdict(ctx,out,err)
     entry.counts.passed = 1
     entry.wireCounts = {accepted=16,refused=35,recovered=35}
+end
+
+function publish_export(files,work,products,stamp,metadata,verify)
+    local staged_stamp = path.join(files.unique(work),"portable.json")
+    files.write_record(staged_stamp,metadata)
+    table.insert(products,{source=staged_stamp,destination=stamp,sha256=files.file_hash(staged_stamp)})
+    files.publish_set(products,work,verify)
 end
 
 local function child(ctx,e,claim,inventory,row,worker,blocked)
@@ -115,7 +144,8 @@ local function child(ctx,e,claim,inventory,row,worker,blocked)
         entry.build.role,entry.build.target = "guest","wasm32"
         entry.counts,entry.skipped = {fixtures=0,passed=0},{{what="client and server execution",reason="not a live host run"}}
         if blocked then
-            entry.result,entry.blockedBy = "blocked",blocked
+            entry.result = "blocked"
+            entry.blockedBy = path.relative(blocked,path.join(claim.data,"validation",item.Path,claim.run))
             table.insert(entry.skipped,{what="package and shared worker fixture",reason="worker build failed"})
             return
         end
@@ -163,13 +193,17 @@ local function child(ctx,e,claim,inventory,row,worker,blocked)
         task.backlog_tools = {}
         assert(e.files.fingerprint(markers) == e.files.fingerprint(guest.records(task,tools,id)),"guest SDK drift")
         assert(keys.state(ctx,ctx.root,entry,read(ctx,path.join(ctx.root,"tools/tests/expected.json"))) == "current","guest inputs changed before export")
-        if not entry.reused then
+        local function verify_publication()
+            assert(e.files.file_hash(payload) == entry.artifactSha256 and e.files.file_hash(reactor) == entry.moduleSha256,"published guest changed")
+        end
+        if entry.reused then
+            verify_publication()
+        else
             local products = {{source=staged,destination=payload,sha256=entry.artifactSha256}}
             if reactor ~= payload then table.insert(products,{source=vm,destination=reactor,sha256=entry.moduleSha256}) end
-            e.files.publish_set(products,work)
-            e.files.write_record(stamp,{inputs=key,runtime=runtime,module=entry.moduleSha256,payload=entry.artifactSha256})
+            publish_export(e.files,work,products,stamp,
+                {inputs=key,runtime=runtime,module=entry.moduleSha256,payload=entry.artifactSha256},verify_publication)
         end
-        assert(e.files.file_hash(payload) == entry.artifactSha256 and e.files.file_hash(reactor) == entry.moduleSha256,"published guest changed")
     end)
 end
 
@@ -195,14 +229,18 @@ function run(ctx,e)
                         "engine/wasmtime","tools/pipeline/core","tools/pipeline/domains/build"}
                     entry.inputs = e.files.snapshot(ctx.root,entry.inputPaths)
                     module(ctx,"build.workspace").versions(ctx,e,entry)
-                    module(ctx,"build.cargo").invoke(ctx,e,{"build","-p","wreckshop-worker","--locked","--offline"},
-                        {stdout=path.join(logs,"build.log"),stderr=path.join(logs,"build.stderr")})
+                    entry.stage = "build-worker"
+                    local log,diagnostics = path.join(logs,"build.log"),path.join(logs,"build.stderr")
+                    worker_capture(entry,e.files,log,diagnostics,function()
+                        return module(ctx,"build.cargo").invoke(ctx,e,{"build","-p","wreckshop-worker","--locked","--offline"},
+                            {stdout=log,stderr=diagnostics,exited=function(code) entry.exitCode=code end})
+                    end,{log="buildLogSha256",diagnostics="buildStderrSha256"})
                     worker = {file=path.join(e.output,"debug","wreckshop-worker"..e.exe_suffix)}
                     entry.build.artifacts = {["wreckshop-worker"]=e.files.file_hash(worker.file)}
                 end)
-                matrix.worker = path.relative(path.join(claim.data,"validation",worker_subject,claim.run,"result.json"),
-                    path.join(claim.data,"validation",subjects[1],claim.run))
-                if receipt.result ~= "pass" then blocked = matrix.worker
+                local worker_receipt = path.join(claim.data,"validation",worker_subject,claim.run,"result.json")
+                matrix.worker = path.relative(worker_receipt,path.join(claim.data,"validation",subjects[1],claim.run))
+                if receipt.result ~= "pass" then blocked = worker_receipt
                 else worker.sha256 = assert(receipt.build.artifacts["wreckshop-worker"],"missing worker digest") end
             end
             for _,row in ipairs(selected) do

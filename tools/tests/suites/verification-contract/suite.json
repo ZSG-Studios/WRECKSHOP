@@ -63,6 +63,9 @@
         {"id": "rust-expected-panic", "file": "cases/rust-expected-panic.json"},
         {"id": "rust-ignored-case", "file": "cases/rust-ignored-case.json"},
         {"id": "rust-misplaced-panic", "file": "cases/rust-misplaced-panic.json"},
-        {"id": "rust-removed-panic", "file": "cases/rust-removed-panic.json"}
+        {"id": "rust-removed-panic", "file": "cases/rust-removed-panic.json"},
+        {"id": "paired-trial-fixture-input-change", "file": "cases/paired-trial-fixture-input-change.json"},
+        {"id": "required-manifest-lost", "file": "cases/required-manifest-lost.json"},
+        {"id": "batch-native-result-binding", "file": "cases/batch-native-result-binding.json"}
     ]
 }

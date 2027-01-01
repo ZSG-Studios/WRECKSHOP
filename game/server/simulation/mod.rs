@@ -16,6 +16,8 @@ use crate::shared::{
 #[cfg(debug_assertions)]
 pub(super) mod solve_probe;
 
+pub(super) mod network_cost;
+
 const INITIAL_X_MM: i32 = -100;
 // Leave time for the next network receive and send pass during catch-up.
 pub(super) const MAX_TICKS_PER_UPDATE: u32 = 8;
@@ -42,6 +44,24 @@ pub struct Tick {
 }
 
 impl Tick {
+    #[cfg(test)]
+    pub(crate) fn at(current: u64) -> Self {
+        Self {
+            current,
+            committed: 0,
+            due: 0,
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn owing(committed: u64, due: u64) -> Self {
+        Self {
+            current: committed,
+            committed,
+            due,
+        }
+    }
+
     pub fn current(&self) -> u64 {
         self.current
     }
@@ -237,6 +257,7 @@ pub(super) fn register(app: &mut App) {
             ),
         )
         .add_systems(FixedPostUpdate, record_tick.in_set(RecordTick));
+    network_cost::register(app);
 }
 
 fn spawn_lane(mut commands: Commands) {
@@ -391,31 +412,39 @@ fn record_tick(
     lane: Res<Lane>,
     effect: Res<Effect>,
     mut trace: ResMut<Trace>,
-    mut recorder: Option<ResMut<crate::shared::diagnostics::Recorder>>,
+    recorder: Option<Res<crate::shared::diagnostics::Recorder>>,
+    mut pending: ResMut<network_cost::PendingTicks>,
 ) {
     let contact = lane.contact();
     let critical_work = effect
         .started
         .expect("Collect must start the fixed tick")
         .elapsed();
-    if let Some(recorder) = recorder.as_deref_mut() {
+    // Stamped now, written after this update's send with the network time added.
+    if let Some(recorder) = recorder.as_deref() {
         use crate::shared::diagnostics::{Link, LinkPhase, Metric, Sample, Tick as TickSample};
-        recorder.record(Sample::Tick(TickSample {
-            tick: tick.committed,
-            scheduled: tick.due,
-            completed: tick.committed,
-            debt: tick.outstanding(),
-            critical_work: Metric::Measured(critical_work),
-        }));
+        pending.hold(
+            recorder.elapsed(),
+            Sample::Tick(TickSample {
+                tick: tick.committed,
+                scheduled: tick.due,
+                completed: tick.committed,
+                debt: tick.outstanding(),
+                critical_work: Metric::Measured(critical_work),
+            }),
+        );
         if let Some(request_id) = effect.request_id {
-            recorder.record(Sample::Link(Link {
-                phase: LinkPhase::EffectCommitted,
-                epoch: None,
-                input_sequence: None,
-                request_id: Some(request_id),
-                tick: Some(tick.committed),
-                frame: None,
-            }));
+            pending.hold(
+                recorder.elapsed(),
+                Sample::Link(Link {
+                    phase: LinkPhase::EffectCommitted,
+                    epoch: None,
+                    input_sequence: None,
+                    request_id: Some(request_id),
+                    tick: Some(tick.committed),
+                    frame: None,
+                }),
+            );
         }
     }
     if trace.records.len() == TRACE_CAPACITY {

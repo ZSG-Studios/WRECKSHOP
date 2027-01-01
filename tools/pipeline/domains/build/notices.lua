@@ -47,7 +47,9 @@ local function checked_dir(dir)
     assert(os.isdir(dir) and not dir:find("$(",1,true), "invalid notice directory " .. dir)
     local parent = dir
     while parent and #parent > 0 do
-        assert(not os.islink(parent), "linked notice directory " .. parent)
+        local checked = os.host() == "windows" and parent:match("^%a:$") and parent .. "/" or parent
+        assert(not os.islink(checked), "linked notice directory " .. checked)
+        if checked ~= parent then break end
         local next_dir = path.directory(parent)
         if next_dir == parent then break end
         parent = next_dir

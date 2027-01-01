@@ -4,6 +4,26 @@
   "coordinator": "run.lua",
   "cases": [
     {
+      "id": "crash-exit-at-cutoff",
+      "file": "cases/crash-exit-at-cutoff.json"
+    },
+    {
+      "id": "crash-exit-after-cutoff",
+      "file": "cases/crash-exit-after-cutoff.json"
+    },
+    {
+      "id": "clean-exit-nonzero",
+      "file": "cases/clean-exit-nonzero.json"
+    },
+    {
+      "id": "retirement-wrong-peer",
+      "file": "cases/retirement-wrong-peer.json"
+    },
+    {
+      "id": "retirement-wrong-player",
+      "file": "cases/retirement-wrong-player.json"
+    },
+    {
       "id": "immediate-after-crash",
       "file": "cases/immediate-after-crash.json"
     },

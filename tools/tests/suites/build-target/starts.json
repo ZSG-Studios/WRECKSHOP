@@ -1,6 +1,6 @@
 {
   "tools/pipeline/domains/build/pack.lua": [
-    "local stdout, stderr = build.cargo(ctx, flags, {curdir = ctx.root})"
+    "local stdout, stderr = build.cargo(ctx, flags, {"
   ],
   "tools/pipeline/domains/build/target_source.lua": [
     "local info = env.invoke(env, env.rustc, spec.arguments)",
@@ -12,8 +12,9 @@
   ],
   "tools/pipeline/domains/build/consumers_bridge.lua": [
     "core.cargo(ctx, {\"build\", \"--offline\", \"--locked\", \"--manifest-path\", manifest,",
-    "helper.core.cargo(ctx, {\"build\",\"--offline\",\"--locked\",\"--package\",\"wreckshop\",\"--package\",\"wreckshop-worker\"},",
-    "helper.core.cargo(current, {\"build\",\"--offline\",\"--locked\",\"--package\",\"wreckshop-dotnet-pack\"},"
+    "local output = helper.core.cargo(ctx, {\"build\",\"-p\",\"wreckshop-worker\",\"--locked\",\"--offline\",",
+    "helper.core.cargo(current, {\"build\",\"--offline\",\"--locked\",\"--package\",\"wreckshop-dotnet-pack\"},",
+    "helper.core.cargo(ctx, {\"build\",\"--offline\",\"--locked\",\"--package\",\"wreckshop\"},"
   ],
   "tools/pipeline/domains/build/lifecycle_bridge.lua": [
     "core.cargo(ctx, {\"build\", \"--offline\", \"--locked\", \"--manifest-path\", manifest,"
@@ -36,7 +37,7 @@
     "local metadata = common.checked(ctx, \"cargo\","
   ],
   "tools/pipeline/domains/backlog/rust.lua": [
-    "local out, err = common.checked(ctx,\"cargo\",flags,\"rust-\" .. profile,{envs={BEVY_ASSET_ROOT=assets}})"
+    "local out, err = common.checked(ctx,\"cargo\",flags,\"rust-\" .. profile,{envs=envs})"
   ],
   "tools/pipeline/domains/backlog/common.lua": [
     "stdout,stderr = cargo.invoke(ctx,e,argv,options)"
@@ -73,7 +74,8 @@
     "local result = cargo.invoke(ctx,e,args,{stdout=path.join(work,role .. \".txt\")})"
   ],
   "tools/pipeline/domains/build/cargo.lua": [
-    "local stdout, stderr = e.invoke(e,e.cargo,argv,opt)"
+    "local stdout, stderr = e.invoke(e,e.cargo,argv,opt)",
+    "function() text = e.invoke(e,e.cargo,args,prepare) end,"
   ],
   "tools/pipeline/domains/gameplay/session/checks.lua": [
     "local stdout,stderr = build.cargo(tool,args,{curdir=ctx.root})"
@@ -89,7 +91,7 @@
     "out,err = cargo.invoke(task,e,args,options)"
   ],
   "tools/pipeline/domains/launch/process.lua": [
-    "local output = builder.invoke(ctx,e,{\"build\",\"--offline\",\"--locked\",\"--manifest-path\",path.join(source,\"Cargo.toml\"),",
+    "local output = builder.invoke(ctx,e,argv,options)",
     "local version = capture(e.rustc,{\"-vV\"})"
   ],
   "tools/pipeline/domains/launch/public.lua": [
@@ -106,15 +108,33 @@
     "local output, diagnostics = build.cargo(host, args, {curdir = ctx.root})"
   ],
   "tools/pipeline/domains/build/workspace.lua": [
-    "entry.build.compiler = e.invoke(e,e.rustc,{\"--version\"}):match(\"[^\\r\\n]+\")",
+    "return e.invoke(e,e.rustc,{\"--version\"}):match(\"[^\\r\\n]+\")",
     "local out,err = cargo.invoke(ctx,e,args,{stdout=path.join(logs,ctx.command..\".log\"),stderr=path.join(logs,\"cargo.stderr\"),",
     "local listing = cargo.invoke(ctx,e,catalog,{envs={BEVY_ASSET_ROOT=work},stdout=path.join(logs,\"catalog.log\")})",
-    "local out,err = lane(ctx,\"domains.build.cargo\").invoke(ctx,e,args)"
+    "out,err = lane(ctx,\"domains.build.cargo\").invoke(ctx,e,args,{stdout=files.stdout,stderr=files.stderr,"
   ],
   "tools/pipeline/core/build.lua": [
     "return load_module(ctx,\"domains.build.cargo\").invoke(ctx,env(ctx),argv,opt)"
   ],
+  "tools/pipeline/domains/build/compact.lua": [
+    "local text = module(ctx,\"domains.build.cargo\").invoke(ctx,e,argv,{stdout=stdout,stderr=stderr})"
+  ],
+  "tools/pipeline/domains/build/upstream.lua": [
+    "cargo.invoke(ctx,e,argv,{stdout=stdout,stderr=stderr,envs={BEVY_ASSET_ROOT=work},"
+  ],
+  "tools/pipeline/core/slot_producers.lua": [
+    "driver.fixture_cargo = function(e, args, opts) return cargo(child, active, target, e, args, opts) end"
+  ],
+  "tools/tests/suites/launch-entry/fixtures/stream-publication-native.lua": [
+    "local stdout, stderr = cargo.invoke(ctx,e,argv,{timeout=180000,curdir=ctx.root,"
+  ],
+  "tools/tests/suites/rendering-frame-native/run.lua": [
+    "local stdout,stderr = cargo.invoke(ctx,env,argv,{timeout=180000,curdir=ctx.root,"
+  ],
+  "tools/workflow/main/xmake.lua": [
+    "local stdout, stderr = cargo.invoke(cfg,env,args,{curdir=root})"
+  ],
   "tools/pipeline/domains/build/guests.lua": [
-    "module(ctx,\"build.cargo\").invoke(ctx,e,{\"build\",\"-p\",\"wreckshop-worker\",\"--locked\",\"--offline\"},"
+    "return module(ctx,\"build.cargo\").invoke(ctx,e,{\"build\",\"-p\",\"wreckshop-worker\",\"--locked\",\"--offline\"},"
   ]
 }

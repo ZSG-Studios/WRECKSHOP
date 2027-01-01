@@ -1,3 +1,4 @@
+local path_guard=import("path_guard",{rootdir=os.scriptdir(),anonymous=true})
 -- Pure joins over actual original live records. These constants are the predeclared ordinary case oracle.
 local null=import("core.base.json",{anonymous=true}).purenull
 local function value(v) return v~=nil and v~=null end
@@ -19,8 +20,7 @@ local function read_public(file,complete)
     assert(type(file)=="string" and path.is_absolute(file) and not file:find("%z") and
         os.isfile(file) and not os.islink(file) and os.filesize(file)<=67108864,"original public log unavailable or oversized")
     for part in file:gmatch("[^/\\]+") do assert(part~="." and part~="..","nonordinary original public log component") end
-    local current=file
-    while current~=path.directory(current) do assert(not os.islink(current),"redirected original public log");current=path.directory(current) end
+    path_guard.check(file,"redirected original public log")
     local raw=io.readfile(file,{encoding="binary"});local rows={}
     assert(#(raw:match("([^\n]*)$") or "")<=65536,"oversized incomplete original public line")
     if complete then assert(raw=="" or raw:sub(-1)=="\n","incomplete closed original public log") end

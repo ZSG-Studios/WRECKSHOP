@@ -4,6 +4,9 @@ local json = import("core.base.json")
 -- Reject linked ancestors before creating receipts, claims or published files.
 function directory(folder)
     local parent = path.directory(folder)
+    if parent and os.host() == "windows" and parent:match("^%a:$") and path.is_absolute(folder) then
+        parent = parent .. "/"
+    end
     if parent and parent ~= folder and #parent < #folder and #parent > 0 then directory(parent) end
     assert(not os.islink(folder), "linked build output " .. folder)
     if not os.isdir(folder) then os.mkdir(folder) end

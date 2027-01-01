@@ -1,0 +1,6 @@
+{
+  "id": "rejects-reordered-morph-vertices-after-normal-generation",
+  "filter": "client::foundry_import::tests::rejects_reordered_morph_vertices_after_normal_generation",
+  "source": "game/client/foundry_import/cases/rejects_reordered_morph_vertices_after_normal_generation.rs",
+  "windows_only": false
+}

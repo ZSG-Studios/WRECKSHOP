@@ -1,0 +1,11 @@
+{
+  "id": "late-tick-inside-window",
+  "source": "tools/pipeline/domains/rendering/native/src/performance.rs",
+  "selector": "lateTickInside",
+  "expected": {
+    "authority": "Fail",
+    "client": "Pass",
+    "authorityReason": "Critical-work p99 exceeds one tick.",
+    "clientReason": "Stage 1 client timing gates met."
+  }
+}

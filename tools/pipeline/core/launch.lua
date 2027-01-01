@@ -9,7 +9,8 @@ local providers = {
     ["live-stage"]="launch.stage", ["live-session"]="launch.session", ["live-pin-capture"]="launch.session",
     ["live-normalize"]="gameplay.live", ["live-rejoin-review"]="gameplay.live",
     ["live-gameplay-review"]="gameplay.live", ["live-compare"]="gameplay.live",
-    ["live-performance"]="rendering.live", ["live-frames"]="rendering.live"
+    ["live-performance"]="rendering.live", ["live-frames"]="rendering.live",
+    ["live-rendering-review"]="rendering.live"
 }
 
 local function parse(ctx)
@@ -59,6 +60,13 @@ local function prepare(ctx)
     end
 end
 
+function write_manifest(ctx, manifest)
+    local file = path.join(ctx.work_dir,"launcher.json")
+    local write = ctx.write_collection or ctx.write_prefix or data.write
+    write(file,manifest)
+    return hash.sha256(file):upper()
+end
+
 function run(ctx)
     local opts = {rootdir=ctx.root,anonymous=true}
     local p = import("tools.pipeline.core.platform",opts).resolve(ctx.root,ctx.host,ctx.target,ctx.host_arch,ctx.target_arch)
@@ -70,12 +78,13 @@ function run(ctx)
     assert(public[ctx.command] or providers[ctx.command] or play[ctx.command], "Unknown launch route")
     local status = import("tools.pipeline.domains.launch.status",opts)
     local outcome = import("tools.pipeline.domains.launch.outcome",opts)
+    local reason = import("tools.pipeline.domains.launch.reason",opts)
     local flags, subject
     if not public[ctx.command] then flags, subject = parse(ctx) end
     prepare(ctx)
     local record = {schema=1, command=ctx.command, host=ctx.host, target=ctx.target, arch=ctx.target_arch,
                     phase="before-launch", result="incomplete", processes=data.array()}
-    ctx.launch_record,ctx.write_collection,ctx.launch_failure = record,nil,nil
+    ctx.launch_record,ctx.write_collection,ctx.write_prefix,ctx.launch_failure = record,nil,nil,nil
     ctx.daybreak_preparation_result,ctx.daybreak_release_result = nil,nil
     local function current()
         assert(not ctx.cancelled(), "Cancelled")
@@ -103,12 +112,13 @@ function run(ctx)
     end
     record.result = ok and "pass" or "fail"
     local primary
-    if not ok then primary = ctx.launch_failure or (ctx.command .. " failed during " .. record.phase) end
+    if not ok then
+        primary = ctx.launch_failure or (ctx.command .. " failed during " .. record.phase)
+        -- A code set further in wins. The caught text only selects a constant.
+        record.failureCode = record.failureCode or reason.code(ctx.launch_failure or value)
+    end
     local first = status.publish(primary,record,function(manifest)
-        local file = path.join(ctx.work_dir,"launcher.json")
-        local write = ctx.write_collection or data.write
-        write(file,manifest)
-        return hash.sha256(file):upper()
+        return write_manifest(ctx,manifest)
     end,function(receipt)
         local write = data.write
         if ctx.write_collection and receipt.launcherSha256 then

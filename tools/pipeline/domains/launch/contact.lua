@@ -80,6 +80,8 @@ function barrier(state,proof,root)
             "Original A ownership required before B")
         assert(original.Script.Path == state.script and original.Script.Sha256 == state.scriptSha256,
             "Contact opening uses a different script")
+        -- Revalidate the retained Host document before accepting original A.
+        read(state.data,state.host)
         local scenario = state.scenario
         verify_anchor(root,state.data,scenario.Anchor,original.Authority)
         state.passive = src.contact_originals(state.data,scenario.Selection,scenario.Anchor,original)

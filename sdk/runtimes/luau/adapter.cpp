@@ -77,6 +77,12 @@ uint32_t load(uint32_t bytes) {
 }
 } // namespace
 
+// WASI SDK 35 stdio links a futex wait even in this single-threaded reactor.
+// A contended lock cannot make progress here. Trap rather than wait or fake success.
+extern "C" [[noreturn]] void __wrap___futexwait(volatile void*, int, int) {
+    __builtin_trap();
+}
+
 extern "C" uint32_t wreck_buffer() {
     return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(scratch));
 }

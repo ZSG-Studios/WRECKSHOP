@@ -1,0 +1,7 @@
+{
+  "id": "only-a-closed-pipe-waits-for-the-child-exit",
+  "filter": "runtime::supervisor::tests::only_a_closed_pipe_waits_for_the_child_exit",
+  "source": "game/runtime/cases/supervisor/only_a_closed_pipe_waits_for_the_child_exit.rs",
+  "group": "adapter-timing",
+  "windows_only": false
+}

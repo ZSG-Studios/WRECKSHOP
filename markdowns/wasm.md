@@ -72,10 +72,13 @@ and the custom C# reactor. The managed build still uses .NET SDK 11.0.101
 and Mono WASI 11.0.1. The upstream Mono build defaults to SDK 33. WRECKSHOP
 invokes the project-pinned Clang and sysroot for its reactor link.
 
-Windows x64 verification is pending. Rebuild and package all four affected
-guests with SDK 35.0, then check their worker behavior. For C#, also verify
-the generated headers, static Mono link and final imports. Earlier receipts
-apply to their recorded toolchain and artifacts.
+All four affected guests passed on Windows x64 with SDK 35.0 on 31 December
+2026. Each passed all 51 worker checks. The C# build also generated its
+headers, linked Mono statically and passed the packer's image check, and the
+worker accepted its final imports. This applies to the recorded inputs in
+run `24D4EC91`, whose `result.json` has SHA-256
+`A27F61CAD92A61F5C45AB913E7BB4AE8FF67D626E34542B104B991D3535465AF`.
+A later change to the worker, guests or build tools needs a fresh run.
 
 Both forms follow the planned [Wasm gameplay boundary](plan/core.md#wasm-gameplay-boundary).
 The same versioned public C ABI applies in editor play, on clients and on
@@ -130,4 +133,12 @@ name is 5 to 127 ASCII bytes and ends in `.dll`. The entry assembly comes
 first and the rest follow in ordinal order. It refuses nonzero padding,
 trailing bytes, framework names and names that differ only by case.
 
-By default, the worker validates binary Wasm on stdin up to 64 MiB without executing it. The explicit `--check-addon` mode is a local test harness for the included examples. It limits fuel, time and memory, supplies only the [profile's imports](../game/runtime/addon-worker/src/guest/wasi.rs) and gives the guest no filesystem or network access. The live Bevy host, addon distribution and server permission policy remain separate integration work.
+By default, the worker validates binary Wasm on stdin up to 64 MiB without
+executing it. The explicit `--check-addon` mode is a local test harness for
+the included examples. It limits fuel, time and memory, supplies only the
+[profile's imports](../game/runtime/addon-worker/src/guest/wasi.rs) and gives
+the guest no filesystem or network access.
+
+The Stage 1 live movement server starts the selected Rust export in a worker.
+Live execution and server permission behavior require their own session
+evidence. Addon distribution remains planned.

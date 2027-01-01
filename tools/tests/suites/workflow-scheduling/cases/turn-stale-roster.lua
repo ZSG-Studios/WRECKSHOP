@@ -30,6 +30,22 @@ function run(t)
     review.AvailableOwners = {"Daybreak"}
     if live.turn().Plan.ByOwner.Daybreak ~= "B" then return false end
 
+    -- One current roster match cannot disambiguate a repeated directory row
+    -- or the same queue key under another team. Keep disjoint work ready.
+    local ambiguous = t.fixture("turn_fixtures")
+    ambiguous.review.ReservedPaths = t.api.array()
+    ambiguous.review.Released = ambiguous.b.Requires
+    local directory = ambiguous.directory
+    local baseline = ambiguous.turn()
+    if baseline.Reconcile or not baseline.Plan or baseline.Plan.ByOwner.one ~= "A"
+        or baseline.Plan.ByOwner.two ~= "B" then return false end
+    for _, row in ipairs({"| Core | one | First owner |", "| Pipeline | ONE | Conflicting owner |"}) do
+        ambiguous.directory = directory .. "\n" .. row
+        local result = ambiguous.turn()
+        if result.Reconcile or result.Deferred.A ~= "parent-unresolved" or not result.Plan
+            or result.Plan.ByOwner.one ~= nil or result.Plan.ByOwner.two ~= "B" then return false end
+    end
+
     -- The two Validation chats have different titles and queue keys.
     for _, role in ipairs({"Validation", "Foundry Validation"}) do
         local pair = t.fixture("turn_fixtures")

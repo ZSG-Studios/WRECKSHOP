@@ -11,6 +11,8 @@ fn worker_trace_bounds_widest_reply_and_refuses_oversized_format() {
             tick: u64::MAX,
             outcome: "reply",
             reply: Some(ReplyObservation {
+                instance: u64::MAX,
+                loaded_digest: [0xff; 32],
                 request_x_mm: i32::MIN,
                 request_contact: u32::MAX,
                 direction: i32::MIN,

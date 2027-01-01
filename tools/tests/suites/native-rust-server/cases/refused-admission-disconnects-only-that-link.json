@@ -1,0 +1,7 @@
+{
+  "id": "refused-admission-disconnects-only-that-link",
+  "filter": "server::authority::edges::peer_bounds::refused_admission_disconnects_only_that_link",
+  "source": "game/server/authority/cases/edges/refused_admission_disconnects_only_that_link.rs",
+  "group": "applied-input",
+  "windows_only": false
+}

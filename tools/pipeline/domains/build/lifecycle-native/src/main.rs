@@ -1,4 +1,5 @@
 mod storage;
+mod fixture_target;
 mod inventory;
 mod slots;
 mod driver;
@@ -42,6 +43,7 @@ fn dispatch() -> Result<Value> {
     require(root.is_absolute() && dunce::canonicalize(&root)? == root, "expected an ordinary checkout root")?;
     match action.as_str() {
         "slot-case" => scenarios::run(&root, &spec),
+        "fixture-target" => fixture_target::compare(&root, &spec),
         "slot" => slots::command(&root, &spec),
         "slot-driver" => driver::step(&root, &spec),
         "site" => website::run(&root, &spec),

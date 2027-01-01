@@ -1,0 +1,5 @@
+{
+  "id": "every-write-to-an-unfinished-capture-ends-a-row",
+  "filter": "shared::diagnostics::writer_tests::every_write_to_an_unfinished_capture_ends_a_row",
+  "source": "game/shared/diagnostics/cases/every_write_to_an_unfinished_capture_ends_a_row.rs"
+}

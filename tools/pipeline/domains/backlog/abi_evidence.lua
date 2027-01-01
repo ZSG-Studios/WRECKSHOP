@@ -265,7 +265,7 @@ function replay(ctx, tools, ids)
     local counts = matrix.counts
     assert(counts.expected == 494 and counts.executed == 494 and counts.passed == 494 and
            counts.expected_guests == 9 and counts.guests == 9 and counts.passed_guests == 9 and
-           counts.unit_tests == 82 and #matrix.cases == #ids, "Incomplete ABI run counts")
+           counts.unit_tests == 88 and #matrix.cases == #ids, "Incomplete ABI run counts")
     for i, id in ipairs(ids) do
         local row = matrix.cases[i]
         assert(row.id == id and row.file == "cases/" .. id .. ".lua" and row.result == "pass",

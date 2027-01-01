@@ -174,11 +174,18 @@ repair it within scope and return unstarted checks to the batch.
 Prepare against the latest released input closure. When the writer hands off,
 compare the actual current inputs and outputs with that closure. Retain older
 pins as history and treat any missing or changed current pin as unresolved.
-For Windows process preflight, pass the completed census to
+For Windows process preflight, use the normally approved interactive desktop
+in a nonzero Windows session with unchanged privileges. Collect a fresh,
+complete census in that same session. Keep it private and in memory, identify
+the exact operator once, and match the declared count to the rows sent to
 [Launch's decision function](../../tools/pipeline/domains/launch/preflight.lua).
-Retain its sanitized result and stop on blocked
-or malformed output. A clear decision advances to the caller's ordinary
-resource and ownership checks.
+Encode compact JSON as strict UTF-8 without a BOM. Include exactly one final
+LF in the same buffer, write it to stdin once, and close stdin for EOF. Without
+the LF, the pinned Windows TBox reader can discard the final partial chunk.
+Verify the exact seven-field decision tied to this launcher invocation and
+retain only its sanitized result. Stop on missing or uncertain visibility,
+blocked or malformed output, or a decision that cannot be verified. A clear
+decision advances to the caller's existing resource and ownership checks.
 
 Count the operations at the actual call site before optimizing. For receipt
 collection, select the language's compiler/linker before probing versions;

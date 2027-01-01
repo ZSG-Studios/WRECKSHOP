@@ -3,7 +3,7 @@ use super::Authority;
 use crate::shared::networking::connection::Admitted;
 use bevy::prelude::*;
 use lightyear::{
-    netcode::server_plugin::{ConnectionTiming, TimeoutObserved, TimingStamp},
+    netcode::server_plugin::{ConnectionTiming, LeaveObserved, TimeoutObserved, TimingStamp},
     prelude::server::NetcodeServer,
 };
 use std::collections::VecDeque;
@@ -19,6 +19,7 @@ pub(super) struct TimeoutProof {
 pub(super) struct PeerTiming {
     previous: Option<(Entity, TimingStamp)>,
     pending: VecDeque<TimeoutProof>,
+    left: VecDeque<(Entity, Admitted)>,
     unavailable: bool,
     predecessor: Option<TimingStamp>,
     clock: ClockWindow,
@@ -71,6 +72,38 @@ impl PeerTiming {
         let proof = self.pending.remove(index)?;
         (proof.admitted == admitted).then_some(proof)
     }
+    /// A netcode batch lives for one update, which may have no fixed tick. A
+    /// record stays until `take_leave` or until its join is gone.
+    fn keep_leaves(
+        &mut self,
+        observed: &[LeaveObserved],
+        identity: impl Fn(Entity) -> Option<Admitted>,
+    ) {
+        self.left
+            .retain(|(peer, admitted)| identity(*peer) == Some(*admitted));
+        for leave in observed {
+            if let Some(admitted) = identity(leave.entity) {
+                self.leave(leave.entity, leave.client_id, admitted);
+            }
+        }
+    }
+    /// The netcode server saw this connection's own disconnect packet. A full
+    /// queue drops the record, so that retirement stays `unknown`.
+    pub(super) fn leave(&mut self, peer: Entity, client_id: u64, admitted: Admitted) {
+        if admitted.attempt == client_id
+            && self.left.len() < super::MAX_PEERS
+            && !self.left.contains(&(peer, admitted))
+        {
+            self.left.push_back((peer, admitted));
+        }
+    }
+    pub(super) fn take_leave(&mut self, peer: Entity, admitted: Admitted) -> bool {
+        let row = (peer, admitted);
+        let Some(index) = self.left.iter().position(|left| *left == row) else {
+            return false;
+        };
+        self.left.remove(index).is_some()
+    }
 }
 
 /// Runs after native receive, before authority lifecycle consumers. The native
@@ -100,6 +133,9 @@ pub(super) fn capture(
     timing.predecessor = timing.previous.as_ref().map(|(_, stamp)| stamp.clone());
     timing.begin_batch(linked && batch.dropped == 0);
     timing.previous = Some((server, batch.stamp.clone()));
+    // A received disconnect packet stays proof across a clock gap, so these are
+    // read even when the timeout observations are unavailable.
+    timing.keep_leaves(batch.leaves, |peer| authority.identity(peer));
     if timing.unavailable {
         return;
     }
@@ -213,6 +249,7 @@ mod tests {
     include!("cases/peer_timing/pending_bound_is_fail_closed.rs");
     include!("cases/peer_timing/timeout_is_consumed_once.rs");
     include!("cases/peer_timing/duplicate_event_discards_pending.rs");
+    include!("cases/peer_timing/leave_record_is_bound_to_its_join.rs");
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -223,6 +260,7 @@ pub(in crate::server) struct NativeClock {
 #[derive(Clone, Copy, Debug)]
 pub(in crate::server) struct NativeReading {
     pub clock: NativeClock,
+    pub last_receive: u64,
     pub deadline: u64,
     pub point: u64,
 }
@@ -295,6 +333,7 @@ fn checked_reading(sample: &ConnectionTiming, clock: NativeClock) -> Option<Nati
     }
     Some(NativeReading {
         clock,
+        last_receive: sample.last_receive_seconds.to_bits(),
         deadline: sample.deadline_seconds.to_bits(),
         point: sample.now_seconds.to_bits(),
     })

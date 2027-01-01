@@ -1,7 +1,8 @@
 function capture(ctx, common)
     local files = import("files", {rootdir = path.join(ctx.root, "tools/pipeline/domains/build"), anonymous = true})
     local paths = {"Cargo.toml", "Cargo.lock", ".cargo", "game/Cargo.toml", "game/runtime/addon-worker/Cargo.toml",
-        "game/shared/world", "xmake.lua", "tools/tests/expected.json", "tools/tests/register.json",
+        "tools/addons/dotnet/pack/Cargo.toml", "game/shared/world", "xmake.lua",
+        "tools/tests/expected.json", "tools/tests/register.json",
         "tools/pipeline/core", "tools/pipeline/backends/" .. ctx.host, "tools/pipeline/domains/backlog",
         "tools/pipeline/domains/build", "tools/tests/suites/native-world"}
     local result = files.snapshot(ctx.root, paths)

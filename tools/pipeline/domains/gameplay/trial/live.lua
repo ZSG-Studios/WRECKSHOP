@@ -35,6 +35,7 @@ local function readers(ctx)
     remember(path.join(backend,"gameplay.lua"))
     remember(path.join(opt.rootdir,"trial/live.lua"))
     remember(path.join(ctx.root,"tools/pipeline/core/data.lua"))
+    remember(path.join(opt.rootdir,"trial/selected_row.lua"))
     for _,name in ipairs({"common","evidence","binding","closed","disk","finish","ledger","workers","projection","pair"}) do
         remember(path.join(opt.rootdir,"trial",name..".lua"))
         p[name]=import("trial."..name,opt)

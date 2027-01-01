@@ -67,6 +67,18 @@ fn different_player_admission_preserves_existing_owner() {
         ];
         assert!(crate::validate_profile_selection(&args, false).is_ok());
         assert!(crate::validate_profile_selection(&args, true).is_err());
+        let mut wrapped: Vec<OsString> = vec![
+            "--gameplay-fixture".into(), "zero".into(), "Host".into(), "--".into(),
+        ];
+        wrapped.extend(args.iter().cloned());
+        assert!(crate::validate_profile_selection(&wrapped, false).is_err());
+        let mut missing_path = args.clone();
+        missing_path.pop();
+        assert!(Launch::parse(&missing_path).is_err());
+        let mut extra_tail = args.clone();
+        extra_tail.push("--requested-profiles".into());
+        extra_tail.push(file.clone().into_os_string());
+        assert!(Launch::parse(&extra_tail).is_err());
         let Launch::HostWithProfiles { config, profiles_file } = Launch::parse(&args).unwrap() else {
             panic!("ordinary requested-profile Host was not selected");
         };
@@ -89,7 +101,7 @@ fn different_player_admission_preserves_existing_owner() {
         ClientOf,
         RemoteId(PeerId::Netcode(9)),
         TokenUserData(auth(7, 9)),
-        ProtocolApproval::compare(9, 1, [1; 32], [1; 32]).unwrap(),
+        ProtocolApproval::compare(9, 1, 1, [1; 32], [1; 32]).unwrap(),
     )).insert(Connected).id();
     let first = edges::admit_connected_for_test(&mut a, app.world_mut(), p, 1).unwrap();
     assert_eq!(first.player, 7);
@@ -117,7 +129,7 @@ fn different_player_admission_preserves_existing_owner() {
         ClientOf,
         RemoteId(PeerId::Netcode(10)),
         TokenUserData(auth(8, 10)),
-        ProtocolApproval::compare(10, 1, [1; 32], [1; 32]).unwrap(),
+        ProtocolApproval::compare(10, 1, 1, [1; 32], [1; 32]).unwrap(),
     )).insert(Connected).id();
     let admitted = edges::admit_connected_for_test(&mut a, app.world_mut(), other, 1).unwrap();
     app.world_mut().run_schedule(FixedUpdate);

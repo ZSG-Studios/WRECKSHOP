@@ -15,6 +15,19 @@ function continuous(n, revisions)
     return true
 end
 
+function publish(api, data, file, snapshot)
+    -- Recovery counts only the numbered records. An interrupted write
+    -- retains its private temporary file without consuming a revision.
+    local pending = file .. "." .. hash.uuid4() .. ".pending"
+    local pin = api.fingerprint(snapshot)
+    data.write(pending, snapshot)
+    assert(api.fingerprint(data.read(pending)) == pin, "Delivery record did not round trip")
+    assert(not os.exists(file) and not os.islink(file), "Stale revision, reconcile before continuing")
+    os.mv(pending, file)
+    assert(api.fingerprint(data.read(file)) == pin, "Published delivery record changed")
+    return pin
+end
+
 function restore(api, review, saved)
     assert(api.is_array(review.Events), "Supply verified cumulative events")
     local events = {}
@@ -26,7 +39,17 @@ function restore(api, review, saved)
         assert(review.Delivery.Ledger == nil, "Stored history cannot be replaced")
         review.Delivery.Ledger = saved.Ledger
     end
-    return saved.Checkpoint
+    local checkpoint = api.clone(saved.Checkpoint)
+    if saved.Ledger and checkpoint and api.is_object(checkpoint.DeliveryHistory) then
+        for attempt, entry in pairs(checkpoint.DeliveryHistory) do
+            -- Older stored revisions bind the ledger and checkpoint together
+            -- through the record's parent digest.
+            if api.is_object(entry) and entry.Envelope == nil and api.is_object(saved.Ledger[attempt]) then
+                entry.Envelope = saved.Ledger[attempt].Envelope
+            end
+        end
+    end
+    return checkpoint
 end
 
 function run(root, request, file, digest)
@@ -103,9 +126,7 @@ function run(root, request, file, digest)
                       Input=digest, Ledger=ledger, Checkpoint=checkpoint,
                       ObservedEvents=response.ObservedEvents or saved.ObservedEvents,
                       Rechecks=response.Rechecks or saved.Rechecks}
-    local pin = api.fingerprint(snapshot)
     assert(hash.sha256(file) == digest, "Scheduling input changed")
-    data.write(nextfile, snapshot)
-    assert(api.fingerprint(data.read(nextfile)) == pin, "Delivery record did not round trip")
+    local pin = publish(api, data, nextfile, snapshot)
     print("%s", json.encode({Revision=n+1, Parent=pin, Result=response}, {pure=true, orderkeys=true}))
 end

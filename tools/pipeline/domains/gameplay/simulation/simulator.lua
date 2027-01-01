@@ -4,8 +4,53 @@ local function reviewed(ctx, pins, common)
     end
 end
 
+local function harness_layouts(ctx, spec, native, data)
+    local layouts = spec.harnessLayouts
+    if spec.id ~= "unit-identity-and-empty" then
+        assert(layouts == nil, "unexpected simulator harness layout controls")
+        return
+    end
+    assert(data.is_array(layouts) and #layouts == 11, "incomplete simulator harness layout controls")
+    local observed, seen = {}, {}
+    local json = import("core.base.json", {anonymous=true})
+    local pcall = import("lib.lua.pcall", {anonymous=true})
+    local crate = path.join(ctx.root, "tools/tests/multiplayer/simulator")
+    for _, row in ipairs(layouts) do
+        assert(type(row.id) == "string" and not seen[row.id] and type(row.path) == "string" and
+               (row.suffix == "" or row.suffix == ".exe") and type(row.accepted) == "boolean",
+               "invalid simulator harness layout control")
+        local state = {target_dir=path.join(ctx.work_dir, "layout-fixture"),
+                       triple="x86_64-pc-windows-gnullvm", suffix=row.suffix}
+        local debug = path.join(state.target_dir, state.triple, "debug")
+        local executable = path.absolute(path.join(debug, row.path), ctx.root):gsub("\\", "/")
+        local units = row.units ~= false
+        local artifact = {
+            reason="compiler-artifact", target={name="wreckshop-test-simulator", kind=data.array({"bin"}),
+                                               src_path=path.join(crate, "main.rs")},
+            profile={test=units}, features=data.array(), manifest_path=path.join(crate, "Cargo.toml"),
+            executable=executable, filenames=data.array({row.otherFilename and
+                path.join(debug, row.otherFilename) or executable})
+        }
+        local record = json.encode(artifact, {pure=true}) .. "\n" ..
+            json.encode({reason="build-finished", success=true}, {pure=true})
+        local ok, result = pcall(function() return native.artifact(record, ctx, state, units, data) end)
+        if row.accepted then
+            assert(ok and result == executable, "simulator harness layout differs: " .. row.id)
+        else
+            local reason = row.otherFilename and "simulator executable differs from Cargo artifact filenames"
+                or (units and "wrong simulator harness output" or "wrong simulator command output")
+            assert(not ok and tostring(result):find(reason, 1, true),
+                   "simulator harness layout refusal differs: " .. row.id)
+        end
+        seen[row.id] = true
+        observed[row.id] = ok
+    end
+    return observed
+end
+
 local function unit(ctx, state, spec, witness, native, data, common)
     local selector = witness.select_unit(spec)
+    local layouts = harness_layouts(ctx, spec, native, data)
     local filter = ctx.scope == "case" and selector or nil
     local text, record = native.capture(ctx, state, "units", filter, data, common)
     local results = witness.read_units(text, filter)
@@ -14,7 +59,7 @@ local function unit(ctx, state, spec, witness, native, data, common)
     assert(matches == 1 and not state.units[selector], "missing or repeated native simulator unit " .. selector)
     state.units[selector] = true
     return {selector = selector, native_source = spec.native_source, passed = #results, filtered = 4 - #results,
-            executed = results, native = record}
+            executed = results, native = record, harnessLayouts = layouts}
 end
 
 local function reader(ctx, state, spec, witness, native, data, common)

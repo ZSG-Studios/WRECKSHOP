@@ -1,13 +1,21 @@
 -- Immutable, per-run products. A passed fixture never reuses an unverified export.
+function c_family_command(id, src, output)
+    assert(id == "c" or id == "cpp", "Expected C or C++ movement guest")
+    local cpp = id == "cpp"
+    local command = cpp and "clang++" or "clang"
+    local args = table.join(cpp and {"-std=c++23","-fno-exceptions","-fno-rtti"} or {"-std=c17"}, {
+        "--target=wasm32-wasip1","-O3","-ffreestanding","-nostdlib",
+        "-Wl,--no-entry,--strip-all,--export-memory,--export=wreck_buffer,--export=wreck_exchange",
+        -- Keep the data-before-stack layout with LLVM's newer stack-first default.
+        "-Wl,--no-stack-first,--global-base=1024,-z,stack-size=4096,--initial-memory=65536,--max-memory=65536",
+        path.join(src,"bridge." .. id),"-o",output})
+    return command,args
+end
+
 local function direct(ctx, common, id, src, output, stage)
     local command, args
     if id == "c" or id == "cpp" then
-        command = id == "cpp" and "clang++" or "clang"
-        args = table.join(id == "cpp" and {"-std=c++23","-fno-exceptions","-fno-rtti"} or {"-std=c17"}, {
-            "--target=wasm32-wasip1","-O3","-ffreestanding","-nostdlib",
-            "-Wl,--no-entry,--strip-all,--export-memory,--export=wreck_buffer,--export=wreck_exchange",
-            "-Wl,--global-base=1024,-z,stack-size=4096,--initial-memory=65536,--max-memory=65536",
-            path.join(src,"bridge." .. id),"-o",output})
+        command,args = c_family_command(id,src,output)
     elseif id == "rust" then
         command = "rustc"
         args = {"--target","wasm32-unknown-unknown","--crate-type","cdylib","--edition","2021",
@@ -92,6 +100,7 @@ local function reactor(ctx, common, stage, runtime)
     local flags = {"--target=wasm32-wasip1","-mexec-model=reactor","-O3","-DNDEBUG","-fno-math-errno",
         "-mexception-handling","-mllvm","-wasm-enable-sjlj","-mllvm","-wasm-use-legacy-eh=false",
         "-Wl,--gc-sections,--strip-all,--export-memory,--stack-first,--max-memory=4194304",
+        "-Wl,--wrap=__futexwait",
         "-Wl,--export=wreck_buffer,--export=wreck_load,--export=wreck_exchange",
         "-std=c++23","-fno-exceptions","-DLUA_USE_LONGJMP=1","-D_WASI_EMULATED_PROCESS_CLOCKS",
         "-I" .. path.join(base,"VM/include"),"-I" .. path.join(base,"Common/include"),"-Wl,-z,stack-size=65536",

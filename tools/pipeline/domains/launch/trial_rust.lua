@@ -6,7 +6,7 @@ local client_pin = "CC3C212538534A79067AD4516897EBDA57453F88CDE3A9BCC57F1127A027
 local roles = {"client", "server", "incompatible-client"}
 local contracts = {
     client = {count = 25, pin = client_pin, features = "client,gameplay-trial"},
-    server = {count = 46, pin = "159C1C1EABAEF6B6029DFAF3E8DE7B6FACD065A7945B2BBFE1FC12067766E190",
+    server = {count = 48, pin = "3C0BBC9C008A2DEF3441C8DE587BCF24D82E0CFBCA52312632A8044C1CDB27EB",
               features = "server,gameplay-trial"},
     ["incompatible-client"] = {count = 25, pin = client_pin, features = "test-incompatible-client,gameplay-trial"}
 }
@@ -25,13 +25,13 @@ local function inventory(ctx, data, legacy)
     if legacy then
         assert(ctx.scope == "role" and #ctx.cases == contracts[inputs.Role].count, "Incomplete trial role selection")
     else
-        assert((ctx.scope == "case" and #ctx.cases == 1) or (ctx.scope == "suite" and #ctx.cases == 96),
+        assert((ctx.scope == "case" and #ctx.cases == 1) or (ctx.scope == "suite" and #ctx.cases == 98),
                "Expected one exact Rust trial case or the complete suite")
     end
     local expected = data.read(path.join(ctx.root, "tools/tests/expected.json")).TrialRustUnitTests
     local manifest = data.read(path.join(ctx.suite_dir, "suite.json"))
     assert(manifest.schema == 1 and manifest.name == ctx.name and manifest.coordinator == "run.lua" and
-           #manifest.cases == 96, "Invalid launch-trial-rust inventory")
+           #manifest.cases == 98, "Invalid launch-trial-rust inventory")
     local selection, batches, index, physical = {}, {}, 0, {}
     for _, role in ipairs(roles) do
         local contract, tests = contracts[role], expected[role]
@@ -93,13 +93,15 @@ local function batch_run(ctx, data, batch)
     local target = path.join(build_root, "live/gameplay-trial/targets", batch.role)
     local flags = {"cargo", "test", "--locked", "--offline", "--profile", "dev", "--color", "never", "--message-format=json",
                    "-p", "wreckshop", "--bin", "wreckshop", "--no-default-features", "--features", batch.features,
-                   "--target-dir", target, "--", "--exact"}
+                   "--target-dir", target, "--no-run"}
+    local selectors = {"--exact"}
     for _, entry in ipairs(batch.cases) do
         assert(not ctx.cancelled(), ctx.name .. "/" .. entry.id .. " cancelled before batch")
-        table.insert(flags, entry.test)
+        table.insert(selectors, entry.test)
     end
     data.write(path.join(dir, "request.json"), {role = batch.role, features = batch.features, cases = batch.cases,
-                                               scope = ctx.scope, target = target, result = "incomplete"})
+                                               scope = ctx.scope, target = target, cargo = flags,
+                                               selectors = selectors, result = "incomplete"})
     local capture = path.join(dir, "process")
     local out = path.join(capture, "stdout.log")
     local result
@@ -107,34 +109,49 @@ local function batch_run(ctx, data, batch)
         function()
             local env = primary(ctx, process)
             local private = import("tools.pipeline.domains.build.private_files", options)
-            local backend = import("tools.pipeline.backends." .. ctx.host .. ".launch", options)
-            -- Build receives Cargo arguments without the executable. Keep the
-            -- supervisor's original argv, including every exact selector.
+            assert(not ctx.cancelled(), "Cancelled before Cargo")
+            local built = process.run(ctx, {
+                argv = flags, cwd = ctx.root, dir = path.join(dir, "compile"), timeout_ms = 86400000,
+                -- Cargo writes test images under build-dir. The receipt and
+                -- harness checks require them inside this role's target.
+                envs = {CARGO_BUILD_BUILD_DIR = target}
+            })
+            assert(built.code == 0 and built.timed_out == false and not ctx.cancelled(),
+                   "Cargo did not finish the build-only trial selection")
+            local harness = reader.select(ctx, data, batch, target, env.exe_suffix, built.stdout)
             local argv = {}
             for i = 2, #flags do table.insert(argv, flags[i]) end
-            local deps = private.harness(ctx, env, argv, target)
-            assert(deps == path.join(target, "debug/deps"), "Missing native trial harness directory")
-            -- Build writes its receipt beside the output location. The
-            -- supervisor owns both streams inside this fresh directory.
-            local handoff = {stdout = capture, envs = {BEVY_ASSET_ROOT = assets, CARGO_BUILD_BUILD_DIR = build_root}}
-            assert(not ctx.cancelled(), "Cancelled before Cargo")
-            result = private.with_harness(ctx, env, deps, handoff, function(isolated)
+            local folder, binding = private.harness(ctx, env, argv, target, harness.image)
+            assert(binding and folder == path.directory(harness.image), "Missing original trial harness binding")
+            local handoff = {stdout = capture, envs = {BEVY_ASSET_ROOT = assets}}
+            result = private.with_harness(ctx, env, folder, handoff, function(isolated)
                 local receipt = data.read(path.join(dir, "private-files.json"))
                 assert(receipt.target == env.target_triple and receipt.sha256 and
                        receipt.sha256 == isolated.envs.WRECKSHOP_PRIVATE_HELPER_SHA256,
                        "Trial helper receipt differs from the supervised environment")
+                local helper = path.join(folder, "wreckshop-private-files" .. env.exe_suffix)
+                local function check_images()
+                    reader.verify_image(ctx, harness, target)
+                    assert(os.isfile(helper) and not os.islink(helper), "Missing original trial harness sibling")
+                    private.verify(ctx, env, helper, receipt)
+                end
+                local argv = {harness.image}
+                for _, selector in ipairs(selectors) do table.insert(argv, selector) end
                 local observed = process.run(ctx, {
-                    argv = flags, cwd = ctx.root, dir = capture, timeout_ms = 86400000, envs = isolated.envs
+                    argv = argv, cwd = ctx.root, dir = capture, timeout_ms = 86400000, envs = isolated.envs,
+                    verify = check_images
                 })
-                assert(observed.code == 0 and observed.timed_out == false and not ctx.cancelled(), "Cargo did not finish cleanly")
-                local harness = reader.confirm(ctx, data, batch, target, env.exe_suffix, observed.stdout, observed.stderr)
-                assert(backend.canonical(path.directory(harness.image):gsub("\\", "/")) ==
-                       backend.canonical(deps:gsub("\\", "/")), "Trial harness did not run beside its packaged helper")
+                assert(observed.code == 0 and observed.timed_out == false and not ctx.cancelled(),
+                       "Trial harness did not finish cleanly")
+                check_images()
+                reader.confirm(ctx, batch, observed.stdout)
                 harness.privateHelperSha256 = receipt.sha256
+                harness.compileStdoutSha256 = hash.sha256(path.join(dir, "compile/stdout.log")):upper()
+                harness.compileStderrSha256 = hash.sha256(path.join(dir, "compile/stderr.log")):upper()
                 return harness
-            end)
+            end, binding)
             assert(env.private_test and env.private_test.sha256 == result.privateHelperSha256 and not ctx.cancelled(),
-                   "Missing or changed trial helper after Cargo")
+                   "Missing or changed trial helper after execution")
         end,
         catch {function(reason)
             local failed = {}
@@ -165,7 +182,7 @@ function run(ctx)
     local data = import("tools.pipeline.core.data", options)
     local suite = import("tools.pipeline.domains.launch.suite", options)
     local selection, _, recheck = inventory(ctx, data, false)
-    local result = suite.run(ctx, 96, function(current, row, spec, case_dir)
+    local result = suite.run(ctx, 98, function(current, row, spec, case_dir)
         local batch = assert(selection[row.id], "Unregistered Rust trial case")
         local entry = batch.by_name[spec.test]
         assert(entry and spec.role == batch.role and entry.id == row.id and entry.source == spec.source and

@@ -3,6 +3,16 @@
   "id": "install-keeps-old-on-failure",
   "family": "tools",
   "old": "old.exe",
+  "invalidSetup": {"PopulateCargo": "true"},
+  "earlierLockedProjects": [
+    ".",
+    "tools/pipeline/domains/build/consumers_native",
+    "tools/pipeline/domains/build/lifecycle-native",
+    "tools/pipeline/domains/launch/native",
+    "tools/pipeline/domains/rendering/native",
+    "tools/pipeline/domains/gameplay/session/native"
+  ],
+  "lateLockedProject": "tools/pipeline/domains/daybreak/native",
   "faults": [
     "installer",
     "publication",

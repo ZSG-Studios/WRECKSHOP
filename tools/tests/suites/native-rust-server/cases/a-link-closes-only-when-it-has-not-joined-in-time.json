@@ -1,0 +1,7 @@
+{
+  "id": "a-link-closes-only-when-it-has-not-joined-in-time",
+  "filter": "server::sessions::unjoined::tests::a_link_closes_only_when_it_has_not_joined_in_time",
+  "source": "game/server/sessions/cases/unjoined/a_link_closes_only_when_it_has_not_joined_in_time.rs",
+  "group": "control-files",
+  "windows_only": false
+}

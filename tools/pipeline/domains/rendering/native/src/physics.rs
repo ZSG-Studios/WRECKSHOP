@@ -184,5 +184,16 @@ pub fn public(binding: &V) -> Result<V> {
         report["Occurrence"]["OriginalPreHoldBaseline"].is_object(),
         "Original H11 A baseline before the aligned hold is unavailable"
     );
+    // A can confirm the recovery tick only after the Host commits it. An offer
+    // at or beyond that tick therefore follows recovery without comparing clocks.
+    let offer = &report["Occurrence"]["FirstStockOffer"];
+    ensure!(
+        offer.is_object(),
+        "Original H11 A first stock offer is unavailable"
+    );
+    ensure!(
+        n(offer, "ConfirmedTick")? >= n(&report, "CommittedAfter")?,
+        "Original H11 A first stock offer precedes recovery"
+    );
     Ok(report)
 }

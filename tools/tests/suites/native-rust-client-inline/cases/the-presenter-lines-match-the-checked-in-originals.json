@@ -1,0 +1,6 @@
+{
+  "id": "the-presenter-lines-match-the-checked-in-originals",
+  "filter": "client::play::presenter_order::tests::the_presenter_lines_match_the_checked_in_originals",
+  "source": "game/client/play/cases/presenter_order/the_presenter_lines_match_the_checked_in_originals.rs",
+  "windows_only": true
+}

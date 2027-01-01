@@ -50,6 +50,10 @@
     {
       "id": "source-invalid-unit-scale",
       "file": "cases/source-invalid-unit-scale.json"
+    },
+    {
+      "id": "refusal-tool-pin",
+      "file": "cases/refusal-tool-pin.json"
     }
   ]
 }

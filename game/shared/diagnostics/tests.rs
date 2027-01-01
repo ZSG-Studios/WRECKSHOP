@@ -44,11 +44,32 @@ fn tick_sample(tick: u64, scheduled: u64, completed: u64, debt: u64, work_ms: u6
 }
 
 include!("cases/tests/paired_stall_records_and_reconciles_tick_debt.rs");
+include!("cases/tests/backward_stamp_is_reported_as_a_lost_range.rs");
+include!("cases/tests/capture_header_places_the_origin_on_the_system_counter.rs");
+include!("cases/tests/unavailable_origin_counter_is_not_written_as_zero.rs");
 
 fn value(row: &str, name: &str) -> u64 {
     let key = format!("\"{name}\":");
     let (_, suffix) = row.split_once(key.as_str()).unwrap();
     suffix.split([',', '}']).next().unwrap().parse().unwrap()
+}
+
+// The identity bytes stay exact. Only the counter values can differ between runs.
+fn check_header(row: &str, process: u64, role: &str) -> Option<()> {
+    let prefix = format!(
+        r#"{{"kind":"capture","schemaVersion":1,"runId":11,"sessionId":22,"process":{process},"role":"{role}","originQpc":"#
+    );
+    let origin = row.strip_prefix(prefix.as_str())?.strip_suffix('}')?;
+    if !cfg!(windows) {
+        return (origin == r#"{"unavailable":"unsupported"}"#).then_some(());
+    }
+    let (count, gap, hz) = (
+        value(origin, "count"),
+        value(origin, "gap"),
+        value(origin, "hz"),
+    );
+    let expected = format!(r#"{{"value":{{"count":{count},"gap":{gap},"hz":{hz}}}}}"#);
+    (origin == expected && count > 0 && hz > 0).then_some(())
 }
 
 fn reconcile_ticks(before: &str, after: &str, owed: i64) {
@@ -129,9 +150,7 @@ pub(crate) fn check_pressure_capture(output: &str, lane_effects: bool) -> Result
     if rows.len() != 4100 {
         return Err("row count");
     }
-    if rows[0]
-        != r#"{"kind":"capture","schemaVersion":1,"runId":11,"sessionId":22,"process":31,"role":"authority"}"#
-    {
+    if check_header(rows[0], 31, "authority").is_none() {
         return Err("authority identity");
     }
 

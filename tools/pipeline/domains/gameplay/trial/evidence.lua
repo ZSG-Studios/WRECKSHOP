@@ -168,9 +168,13 @@ function pin(p,ref,label,leaf)
         (not leaf or path.filename(ref.Path)==leaf) and os.isfile(ref.Path) and not os.islink(ref.Path),
         "missing original or independent SHA-256 for "..label)
     local dir=path.directory(path.absolute(ref.Path))
-    while dir~=path.directory(dir) do
-        assert(not os.islink(dir),"linked original directory for "..label)
-        dir=path.directory(dir)
+    while dir do
+        local parent = path.directory(dir)
+        local checked = dir:match("^%a:$") and dir .. "/" or dir
+        if parent == dir and checked == dir then break end
+        assert(not os.islink(checked),"linked original directory for "..label)
+        if checked ~= dir or not parent or parent == "" then break end
+        dir = parent
     end
     assert(hash.sha256(ref.Path):upper()==ref.Sha256,"wrong digest for "..label)
     table.insert(p.pins,ref)

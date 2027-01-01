@@ -27,7 +27,11 @@ and continue through the authorized outcome.
 
 1. Follow [issue recovery](../../../markdowns/team.md#issue-recovery) on pickup
    or resume. Use the [open register](../../../markdowns/issues.md) and the
-   assigned handoff. Keep one backlog.
+   assigned handoff. Apply the [backlog limit](../../../markdowns/team.md#backlog-limit)
+   on each change. At 16 open issues, stop unrelated work and concentrate on
+   fixes and their proof until zero. Keep one backlog. Follow the
+   [verification order](../../../markdowns/team.md#verification-order)
+   to close everything provable without launching the game first.
 2. Every owner follows [parallel assignment](../../../markdowns/team.md#parallel-assignment)
    on startup, resume, compaction, each message and handoff. Schedule all
    assignments through that rule. Split independent work immediately and
@@ -37,7 +41,8 @@ and continue through the authorized outcome.
    so each specialist lands its own changes before the parent combines results.
    MAIN matches manually when the planner is unverified. Apply
    [coordinator-only execution](../../../markdowns/team.md#coordinator-only-execution)
-   to each command. A release needs a separate specialist operator and pickup.
+   to each command. Record the operator and pickup for each release. Use a
+   separate specialist unless the user directly assigns that command to MAIN.
 3. While held, inspect source and retained evidence. MAIN alone watches
    product releases. Apply [review readiness](../../../markdowns/team.md#review-readiness)
    for evidence-only preparation. Keep every actionable repair assigned
@@ -45,11 +50,11 @@ and continue through the authorized outcome.
    Reassign incomplete returns in the same pass. Warden follows the
    [authorized audit](../../../markdowns/team.md#workflow-audit).
 4. Every test invocation, including examples, follows the [repair batch rule](../../../markdowns/team.md#repair-batch-rule).
-   Check each start separately. Only MAIN can release ordinary verification
-   at zero remaining repairs or the narrowly scoped
+   Check each start separately. MAIN releases ordinary checks as soon as
+   their own inputs and prerequisites are ready. For missing observations use
    [diagnostic capture](../../../markdowns/team.md#diagnostic-admission).
-   Diagnostics earn no pass. Preserve running jobs on failure, withdraw
-   unstarted tests and review the combined results once.
+   Diagnostics earn no pass. Preserve running jobs on failure. Withdraw only
+   dependent unstarted checks and keep independent fixes and proof moving.
 5. Record the integrated change, independent evidence and remaining gaps in
    the owning handoff. A source patch cannot establish a live pass.
 

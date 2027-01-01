@@ -38,6 +38,10 @@ function private_role(ctx,e,program,expected)
     return load_module(ctx,"domains.build.private_files").role(ctx,e,program,expected)
 end
 
+function compact_roles(ctx,e,sha)
+    return load_module(ctx,"domains.build.compact").roles(ctx,e,sha)
+end
+
 local function flags(ctx)
     local map = {["linker"]="Linker",["linker-sha256"]="LinkerSha256",fetch="Fetch",
                  language="language",steam="steam",rebuild="rebuild",label="label",keep="keep"}
@@ -100,6 +104,8 @@ function run(ctx)
     local function domain(name)
         return load_module(ctx,"domains.build." .. name)
     end
+    assert(not ctx.bootstrap_root, "Cold bootstrap root is allocated by setup")
+    assert(ctx.inputs.ColdBootstrap == nil or command == "setup", "ColdBootstrap is a setup option")
     if command == "list" then return domain("workspace").list(ctx) end
     local platform = load_module(ctx,"core.platform").resolve(ctx.root,ctx.host,ctx.target,ctx.host_arch,ctx.target_arch)
     assert(platform.can_execute, "requested build target has no native compiler on this host")
@@ -107,7 +113,14 @@ function run(ctx)
     local aliases = {target="build-target",abi="native-abi",world="native-world",startup="launch-startup",
         ["check-rust-worker"]="build-linux-cpu/check-rust-worker",["startup-blank"]="build-linux-cpu/startup-blank"}
     if aliases[command] then return suite(ctx,aliases[command]) end
-    if command == "setup" or command == "doctor" then return domain("installation").run(ctx,env(ctx)) end
+    if command == "setup" or command == "doctor" then
+        local installation = domain("installation")
+        installation.preflight(ctx)
+        if ctx.inputs.ColdBootstrap ~= nil then
+            ctx.bootstrap_root = installation.cold_root(ctx,domain("files"))
+        end
+        return installation.run(ctx,env(ctx))
+    end
     if command == "validation-lifecycle" or command == "init-slot" or command == "recover-slot" or
        command == "complete-slot" or command == "slot-consumer" then return domain("lifecycle").run(ctx) end
     if command == "consumers" or command == "consumers-built" then return domain("consumers").run(ctx) end
@@ -125,6 +138,7 @@ function run(ctx)
     local e = env(ctx)
     if command == "role-graph" then return domain("cpu").graph(ctx,e,e.files.unique(path.join(e.data,"validation/role-graph"))) end
     if command == "upstream" then return domain("upstream").run(ctx,e) end
+    if command == "build-compact-dev" then return domain("compact").run(ctx,e) end
     if command == "build-client" or command == "build-server" or command == "build-worker" or
        command == "build-incompatible-client" or command:match("^build%-trial%-") or command == "prepare-csharp" then
         return domain("roles").run(ctx,e)

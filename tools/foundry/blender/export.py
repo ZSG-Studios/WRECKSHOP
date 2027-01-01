@@ -1,6 +1,8 @@
 """Selection checks and the stock glTF export profile."""
 
+from os import fstat
 from pathlib import Path
+from struct import unpack
 from tempfile import TemporaryDirectory
 
 import bpy
@@ -44,6 +46,31 @@ def _instance_objects(selected):
     return objects
 
 
+def _complete_glb(file):
+    """Check the stock exporter's JSON and optional BIN chunk framing."""
+    with file.open("rb") as stream:
+        header = stream.read(20)
+        if len(header) != 20:
+            return False
+        magic, version, length, json_size, chunk = unpack("<4sIII4s", header)
+        if magic != b"glTF" or version != 2 or length != fstat(stream.fileno()).st_size:
+            return False
+        if chunk != b"JSON" or not 0 < json_size <= length - 20 or json_size % 4:
+            return False
+
+        remaining = length - 20 - json_size
+        if remaining == 0:
+            return True
+        if remaining <= 8:
+            return False
+        stream.seek(json_size, 1)
+        bin_header = stream.read(8)
+        if len(bin_header) != 8:
+            return False
+        bin_size, chunk = unpack("<I4s", bin_header)
+        return chunk == b"BIN\0" and bin_size == remaining - 8 and bin_size % 4 == 0
+
+
 def export_selected(context, filepath, rigify, warn):
     if context.mode != "OBJECT":
         raise ExportError("Switch to Object Mode to export")
@@ -62,7 +89,12 @@ def export_selected(context, filepath, rigify, warn):
     if not available:
         raise ExportError("Blender's stock glTF 2.0 exporter is unavailable")
 
-    destination = Path(bpy.path.abspath(filepath)).with_suffix(".glb")
+    destination = Path(bpy.path.abspath(filepath))
+    if filepath.endswith(("/", "\\")) or not destination.name or destination.is_dir():
+        raise ExportError("Choose a destination GLB file")
+    destination = destination.with_suffix(".glb")
+    if destination.is_dir():
+        raise ExportError("Choose a destination GLB file")
     if not destination.parent.is_dir():
         raise ExportError(f"Create the export directory first: {destination.parent}")
     for warning in material_warnings(assets):
@@ -100,7 +132,7 @@ def export_selected(context, filepath, rigify, warn):
                 export_morph_animation=True,
                 will_save_settings=False,
             )
-        if "FINISHED" not in result or not temporary.is_file():
-            raise ExportError("Blender's glTF exporter did not produce a GLB")
+        if "FINISHED" not in result or not temporary.is_file() or not _complete_glb(temporary):
+            raise ExportError("Blender's glTF exporter did not produce a complete GLB")
         temporary.replace(destination)
     return destination

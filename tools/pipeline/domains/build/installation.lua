@@ -24,6 +24,7 @@ local function archive(e,url,sha,name)
         checked(e,partial,sha)
         assert(not os.exists(file) and not os.islink(file),"concurrent archive writer")
         os.mv(partial,file)
+        if e.bootstrap_archives then e.bootstrap_archives[name] = sha:upper() end
     end
     checked(e,file,sha)
     return file
@@ -253,30 +254,94 @@ function check_version(e,version)
         "Rust target or release mismatch")
 end
 
-function run(ctx,e)
+local cargo_manifests = {"Cargo.toml","tools/pipeline/domains/build/consumers_native/Cargo.toml",
+    "tools/pipeline/domains/build/lifecycle-native/Cargo.toml","tools/pipeline/domains/launch/native/Cargo.toml",
+    "tools/pipeline/domains/rendering/native/Cargo.toml","tools/pipeline/domains/gameplay/session/native/Cargo.toml",
+    "tools/pipeline/domains/daybreak/native/Cargo.toml"}
+
+local function locked_project(root,manifest)
+    local location = path.join(root,manifest)
+    assert(os.isfile(location) and os.isfile(path.join(path.directory(location),"Cargo.lock")),
+        "missing locked project " .. manifest)
+    return location
+end
+
+local function check_locked_projects(root)
+    for _,manifest in ipairs(cargo_manifests) do locked_project(root,manifest) end
+end
+
+-- The public dispatcher can reject malformed setup inputs before resolving
+-- an environment, which can otherwise create cache and output directories.
+function preflight(ctx)
     assert(not (ctx.offline and ctx.inputs.Fetch), "offline mode forbids Fetch")
     local install = ctx.command == "setup"
     assert(install or not ctx.inputs.Fetch, "doctor is read-only")
+    local populate = ctx.inputs.PopulateCargo
+    assert(populate == nil or type(populate) == "boolean", "PopulateCargo must be boolean")
+    assert(install or not populate, "PopulateCargo is a setup option")
+    if populate then check_locked_projects(ctx.root) end
+    return install,populate
+end
+
+function cold_root(ctx,files)
+    assert(ctx.inputs.ColdBootstrap == true and ctx.command == "setup" and not ctx.subject and
+        ctx.inputs.Fetch == true and not ctx.offline and not ctx.slot and not ctx.data_root and
+        not ctx.slot_fixture and ctx.host == "windows" and ctx.target == "windows" and
+        ctx.host_arch == "x86_64" and ctx.target_arch == "x86_64" and ctx.input_digest,
+        "ColdBootstrap requires Windows x64 setup with --fetch and JSON inputs")
+    local root = files.unique(path.join(ctx.root,".data/tmp/n0-bootstrap"))
+    assert(#os.files(path.join(root,"*"),{hidden=true}) == 0 and
+        #os.dirs(path.join(root,"*"),{hidden=true}) == 0, "cold bootstrap root is not empty")
+    return root
+end
+
+function run(ctx,e)
+    local install,populate = preflight(ctx)
+    if ctx.inputs.ColdBootstrap ~= nil then
+        assert(ctx.bootstrap_root and e.data == ctx.bootstrap_root and ctx.input_file and
+            e.files.file_hash(ctx.input_file) == ctx.input_digest:upper(), "bootstrap inputs or data root changed")
+    end
     e.fetch = install and ctx.inputs.Fetch == true
     local function action()
+        if ctx.bootstrap_root then
+            local tools = path.join(e.data,"tools")
+            assert(not os.exists(tools) and not os.islink(tools) and
+                #os.files(path.join(e.downloads,"*"),{hidden=true}) == 0 and
+                #os.dirs(path.join(e.downloads,"*"),{hidden=true}) == 0,
+                "cold bootstrap download and install roots must start empty")
+            e.files.write_record(path.join(e.data,"start.json"), {
+                schema=1, inputSha256=ctx.input_digest, downloads=e.downloads, install=tools
+            })
+            print("Cold bootstrap root %s",e.data)
+            e.bootstrap_archives = {}
+        end
+        if populate then check_locked_projects(e.root) end
         local fingerprint = verify(e,install)
         local version = e.invoke(e,e.rustc,{"-vV"})
         check_version(e,version)
-        if ctx.inputs.PopulateCargo then
-            assert(install and ctx.inputs.PopulateCargo == true,"PopulateCargo is a setup option")
+        if populate then
             local cargo = import("tools.pipeline.domains.build.cargo",{rootdir=ctx.root,anonymous=true})
-            local manifests = {"Cargo.toml","tools/pipeline/domains/build/consumers_native/Cargo.toml",
-                "tools/pipeline/domains/build/lifecycle-native/Cargo.toml","tools/pipeline/domains/launch/native/Cargo.toml",
-                "tools/pipeline/domains/rendering/native/Cargo.toml","tools/pipeline/domains/gameplay/session/native/Cargo.toml",
-                "tools/pipeline/domains/daybreak/native/Cargo.toml"}
-            for _,manifest in ipairs(manifests) do
-                local location = path.join(e.root,manifest)
-                assert(os.isfile(location) and os.isfile(path.join(path.directory(location),"Cargo.lock")),"missing locked project " .. manifest)
+            for _,manifest in ipairs(cargo_manifests) do
+                local location = locked_project(e.root,manifest)
                 -- Offline notices inspect the whole lock graph, including dependencies for other targets.
                 local args = {"fetch","--locked","--manifest-path",location}
                 if not e.fetch then table.insert(args,"--offline") end
                 cargo.invoke(ctx,e,args)
             end
+        end
+        if e.bootstrap_archives then
+            local names = e.files.entries(e.downloads)
+            local count = #sorted(e.packages) + #sorted(e.pins.Components)
+            assert(#names == count and #sorted(e.bootstrap_archives) == count, "unexpected cold bootstrap archive count")
+            for _,name in ipairs(names) do
+                checked(e,path.join(e.downloads,name),assert(e.bootstrap_archives[name],"unexpected archive " .. name))
+            end
+            assert(e.files.file_hash(ctx.input_file) == ctx.input_digest:upper(), "bootstrap inputs changed")
+            e.files.write_record(path.join(e.data,"setup.json"), {
+                schema=1, inputSha256=ctx.input_digest, target=e.target_triple,
+                fingerprint=fingerprint, archives=e.bootstrap_archives,
+                startSha256=e.files.file_hash(path.join(e.data,"start.json"))
+            })
         end
         print("Recorded toolchain %s %s",e.target_triple,fingerprint)
         return fingerprint

@@ -10,10 +10,15 @@
     "os.getenv(\"RUSTC\")",
     "local cmd = \"/bin/cargo\"",
     "if ok then os.execv(cargo, args) end",
-    "env.cargo(ctx, args)"
+    "env.cargo(ctx, args)",
+    "local function cargo(args) return env.cargo(ctx, args) end",
+    "'compiler: ' .. cargo(ctx, args) .. ' done',"
   ],
   "ignored": [
     "-- os.execv(\"rustc\", {})",
-    "local info = suite.name"
+    "local info = suite.name",
+    "local function cargo(child, active, target, e, argv, options)",
+    "'cargo(child, active, target, e, args, opts)',",
+    "\"cargo(ctx, args)\","
   ]
 }

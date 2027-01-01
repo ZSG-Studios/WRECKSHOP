@@ -11,10 +11,12 @@ function check(ctx,spec,work,suffix,routing)
     local dir = path.relative(work,ctx.root):gsub("\\","/") .. "/live"
     local route = assert(routing.route(spec.mode,spec.run,suffix,dir))
     local profile = profiles.capture(ctx.root,route,pins)
-    assert(#profile.Files == 27 and profile.ProjectSchema == 3 and profile.FinalOffset == 57
+    assert(#profile.Files == 30 and profile.ProjectSchema == 3 and profile.FinalOffset == 57
            and profile.Mode == spec.mode and #profile.SupplementalGameplayProfileSha256 == 64,"Incomplete trial profile")
     local required = {["launch/trial_worker.lua"]=true,["launch/worker_lifetimes.lua"]=true,
-                      ["gameplay/trial/common.lua"]=true,["gameplay/trial/disk.lua"]=true}
+                      ["gameplay/trial/common.lua"]=true,["gameplay/trial/disk.lua"]=true,
+                      ["launch/trial_acceptance.lua"]=true,["gameplay/trial/selected_row.lua"]=true,
+                      ["launch/reason.lua"]=true}
     for _,entry in ipairs(profile.Files) do
         local key = entry.Path:match("^tools/pipeline/domains/(.+)$")
         if key then required[key] = nil end

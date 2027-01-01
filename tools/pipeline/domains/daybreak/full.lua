@@ -1,3 +1,4 @@
+local path_guard=import("path_guard",{rootdir=os.scriptdir(),anonymous=true})
 -- Distinct original D29 request and genuine native return. No expectation is an acceptance.
 local json=import("core.base.json",{anonymous=true})
 local function one(rows,test)
@@ -11,7 +12,7 @@ local function equal(a,b)
 end
 local function closed_lines(file,consume)
     assert(type(file)=="string" and path.is_absolute(file) and os.isfile(file) and not os.islink(file) and os.filesize(file)<=67108864,"original closed Full source missing/oversized")
-    local p=file;while p~=path.directory(p) do assert(not os.islink(p),"redirected original Full source");p=path.directory(p) end
+    path_guard.check(file,"redirected original Full source")
     local raw=io.readfile(file,{encoding="binary"});assert(raw=="" or raw:sub(-1)=="\n","incomplete original Full source line")
     local n=0;for line in raw:gmatch("([^\n]*)\n") do n=n+1;assert(#line<=65537,"oversized original Full source row");consume(line:gsub("\r$",""),n,file..":"..n) end
 end

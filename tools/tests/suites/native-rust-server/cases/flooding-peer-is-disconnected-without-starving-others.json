@@ -1,0 +1,7 @@
+{
+  "id": "flooding-peer-is-disconnected-without-starving-others",
+  "filter": "server::authority::edges::peer_bounds::flooding_peer_is_disconnected_without_starving_others",
+  "source": "game/server/authority/cases/edges/flooding_peer_is_disconnected_without_starving_others.rs",
+  "group": "applied-input",
+  "windows_only": false
+}

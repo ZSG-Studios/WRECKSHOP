@@ -1,0 +1,7 @@
+{
+  "id": "receive-without-a-tick-reaches-the-next-tick",
+  "filter": "server::simulation::network_cost::tests::receive_without_a_tick_reaches_the_next_tick",
+  "source": "game/server/simulation/cases/network_cost/receive_without_a_tick_reaches_the_next_tick.rs",
+  "group": "timing",
+  "windows_only": false
+}

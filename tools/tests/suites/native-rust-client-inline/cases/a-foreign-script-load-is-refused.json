@@ -1,0 +1,6 @@
+{
+  "id": "a-foreign-script-load-is-refused",
+  "filter": "client::play::capture::tests::a_foreign_script_load_is_refused",
+  "source": "game/client/play/cases/capture/a_foreign_script_load_is_refused.rs",
+  "windows_only": true
+}

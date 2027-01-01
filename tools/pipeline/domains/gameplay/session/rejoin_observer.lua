@@ -149,9 +149,7 @@ function project(state,proof,run,session,records,frame,frameSha256)
                 if crash then
                     assert(type(source.Sha256)=="string" and source.Sha256==old.exitSha256,
                         "Original supervisor exit differs")
-                    if proof=="crash-rejoin-moving-owner" then
-                        row.Role,row.Attempt,row.Pid,row.EvidenceId=source.Role,source.Attempt,source.Pid,source.Sha256
-                    end
+                    row.Role,row.Attempt,row.Pid,row.EvidenceId=source.Role,source.Attempt,source.Pid,source.Sha256
                 end
                 row.HasExited=source.HasExited
             end

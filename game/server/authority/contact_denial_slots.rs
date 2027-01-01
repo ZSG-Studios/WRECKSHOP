@@ -44,7 +44,9 @@ impl Authority {
         };
         let id = self.peers.get(&peer)?.id;
         let player = self.players.get(&id.player)?;
-        if player.owner == 0 || u64::from(player.generation) != id.generation {
+        // `player.generation` counts one player's admissions and worker renewals;
+        // `id.generation` counts all admissions. They identify different things.
+        if player.owner == 0 {
             return None;
         }
         Some(AuthorityFact::GamePlayerSlot {

@@ -1,0 +1,7 @@
+{
+  "id": "protocol-diagnostic-covers-each-hosts-installed-schema",
+  "filter": "server::authority::protocol_diagnostics::tests::protocol_diagnostic_covers_each_hosts_installed_schema",
+  "source": "game/server/authority/cases/protocol_diagnostics/protocol_diagnostic_covers_each_hosts_installed_schema.rs",
+  "group": "protocol-diagnostics",
+  "windows_only": false
+}

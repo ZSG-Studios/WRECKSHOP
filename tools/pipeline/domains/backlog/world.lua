@@ -136,13 +136,31 @@ function run(ctx, domain)
             if ctx.scope == "case" then record.focused = {caseId = plan[1].id, code = plan[1].code} end
             record.build = inputs.tools(ctx, common, state.backend)
             common.write_json(path.join(directory, "request.json"), record)
-            rows = execute(state, plan, all)
-            state.active = "native-world [world receipt]"
-            inputs.confirm(ctx, common, record)
-            assert(state.next == #plan + 1, "incomplete world observations")
-            assert(not ctx.cancelled(), "cancelled before world completion")
-            record.finished = os.time()
-            receipt.complete(common, path.join(directory, "result.json"), record)
+            local function complete()
+                rows = execute(state, plan, all)
+                state.active = "native-world [world receipt]"
+                inputs.confirm(ctx, common, record)
+                assert(state.next == #plan + 1, "incomplete world observations")
+                assert(not ctx.cancelled(), "cancelled before world completion")
+                record.finished = os.time()
+                receipt.complete(common, path.join(directory, "result.json"), record)
+            end
+            -- Keep each selected mutable test image owned through the outer
+            -- receipt, beyond the native harness's per-case receipt boundary.
+            local selected = {}
+            for _, spec in ipairs(plan) do
+                if spec.profile then selected[spec.profile] = true end
+            end
+            local files = common.build_env(ctx).files
+            local target = path.join(ctx.root, ".data/build/native-tests", record.build.triple)
+            local function locked(profile, action)
+                if not selected[profile] then return action() end
+                state.active = "native-world/" .. profile .. " [receipt ownership]"
+                return files.exclusive(path.join(target, profile, "world-receipt.lock"), action)
+            end
+            locked("world-lib", function()
+                locked("world-integration", complete)
+            end)
         end,
         catch {function (err) failure = state.active .. " " .. tostring(err) end}
     }

@@ -1,0 +1,7 @@
+{
+  "id": "contact-denial-slots-name-each-admitted-player",
+  "filter": "server::authority::tests::contact_denial_slots_name_each_admitted_player",
+  "source": "game/server/authority/cases/tests/contact_denial_slots_name_each_admitted_player.rs",
+  "group": "applied-input",
+  "windows_only": true
+}

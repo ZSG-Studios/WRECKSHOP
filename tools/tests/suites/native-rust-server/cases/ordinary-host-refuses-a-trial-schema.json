@@ -1,0 +1,7 @@
+{
+  "id": "ordinary-host-refuses-a-trial-schema",
+  "filter": "server::authority::tests::ordinary_host_refuses_a_trial_schema",
+  "source": "game/server/authority/cases/tests/ordinary_host_refuses_a_trial_schema.rs",
+  "group": "applied-input",
+  "windows_only": false
+}

@@ -71,6 +71,7 @@ impl Fixture{
             "hold-foreign-qpc-domain"=>self.scope["DomainRef"]=json!("other"),
             "hold-missing-owner-binding"=>self.scope=V::Null,
             "hold-absent-frame-stamp"=>{client[2].as_object_mut().unwrap().remove("h11Qpc");}
+            "hold-absent-frame-identity"=>{client[2].as_object_mut().unwrap().remove("frame");}
             "hold-frame-after-resume"=>client[2]["h11Qpc"]=json!(1010),
             "hold-different-extraction-key"=>self.log=self.log.replace("(77)","(78)"),
             "hold-different-selected-frame-sequence"=>self.witness["FrameSequence"]=json!(1),

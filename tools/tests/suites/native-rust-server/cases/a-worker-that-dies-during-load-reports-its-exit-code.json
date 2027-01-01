@@ -1,0 +1,7 @@
+{
+  "id": "a-worker-that-dies-during-load-reports-its-exit-code",
+  "filter": "runtime::supervisor::tests::a_worker_that_dies_during_load_reports_its_exit_code",
+  "source": "game/runtime/cases/supervisor/a_worker_that_dies_during_load_reports_its_exit_code.rs",
+  "group": "adapter-timing",
+  "windows_only": false
+}

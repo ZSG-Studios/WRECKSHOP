@@ -8,10 +8,12 @@ native Rust platform loader connects gameplay to Bevy and its libraries.
 The [planned C ABI and language bindings](../markdowns/plan/abi.md) show
 how typed calls will hide the exchange format.
 
-The current examples test the worker protocol. The planned
-[first movement exercise](../markdowns/plan/creator-api.md#start-with-movement)
-will put gameplay in a small editable file and keep binary conversion in
-the SDK. Players will run the packaged result without a compiler or editor.
+The current examples test the worker protocol. The Rust example puts its
+[movement rule](../addons/rust/movement/shared/src/addon.rs) and
+[ABI bridge](../addons/rust/movement/shared/src/bridge.rs) in separate files.
+The planned [first creator exercise](../markdowns/plan/creator-api.md#start-with-movement)
+will extend that authoring workflow. Players will run the packaged result
+without a compiler or editor.
 
 Start with the [language guide](languages/README.md) to find a movement
 addon and see how it runs. Follow the [workspace setup](../markdowns/wasm.md)
@@ -24,7 +26,10 @@ xmake ws --offline test-case native-guests/rust-shared-abi-v2
 The check builds the package and exercises one movement exchange protocol
 in the Wasmtime worker. The [Rust package](../addons/rust/movement/addon.toml)
 points both realm profiles at the same source. The [movement experience](../experiences/movement/experience.toml)
-selects the package by ID. Neither step runs gameplay in a live session.
+selects the package by ID. The fixture runs outside the live session.
+During live movement, the server starts the selected guest in a worker.
+The client resolves the same package for its project identity and presents
+replicated state.
 
 | Path | What creators can use today |
 | --- | --- |

@@ -1,5 +1,15 @@
 -- Public observations of the Host's own Child handles. The launcher acquired
 -- the Host independently. Neither the journal nor a log name can supply a PID.
+local bytes = import("core.base.bytes",{anonymous=true})
+
+-- Public pure consistency predicate also used by the focused source cases.
+function retained_pair(raw, pin)
+    assert(type(raw)=="string" and type(pin)=="string","Missing retained worker bytes or pin")
+    local first,last=raw:match("^([^\r\n]+)\n([^\r\n]+)\n$")
+    assert(first and last and hash.sha256(bytes.new(raw)):upper()==pin,
+        "Incomplete or changed worker observation")
+    return first,last
+end
 local function positive(v)
     return type(v) == "number" and v >= 1 and v <= 9007199254740991 and v % 1 == 0
 end
@@ -18,8 +28,8 @@ local function read_pair(file,host,data)
     assert(os.isfile(file) and not os.islink(file),"Missing original worker observation")
     local leaf, pin = path.filename(file), hash.sha256(file):upper()
     local raw = io.readfile(file,{encoding="binary"})
-    local first,last = raw:match("^([^\r\n]+)\n([^\r\n]+)\n$")
-    assert(first and last and hash.sha256(file):upper() == pin,"Incomplete or changed worker observation")
+    local first,last = retained_pair(raw,pin)
+    assert(hash.sha256(file):upper() == pin,"Incomplete or changed worker observation")
     local a,b = data.decode(first,leaf),data.decode(last,leaf)
     for _,k in ipairs({"schema","sourceId","pid","birthId","incarnation","parentPid","parentBirthId"}) do
         assert(a[k] == b[k],"Original worker observation pair differs")

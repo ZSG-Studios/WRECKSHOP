@@ -42,6 +42,18 @@
     {
       "id": "impaired-missing-final-b",
       "file": "cases/impaired-missing-final-b.json"
+    },
+    {
+      "id": "zero-validates-raw-arrival-actions",
+      "file": "cases/zero-validates-raw-arrival-actions.json"
+    },
+    {
+      "id": "impaired-validates-raw-arrival-actions",
+      "file": "cases/impaired-validates-raw-arrival-actions.json"
+    },
+    {
+      "id": "impaired-retry-before-original",
+      "file": "cases/impaired-retry-before-original.json"
     }
   ]
 }

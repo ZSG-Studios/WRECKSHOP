@@ -115,7 +115,7 @@ impl Snapshot {
         if sha(retired_rows.join("\n"))!="C4077F9A58AAB0C2A9AD922BB4260E5D3771D91F0FC6ED3E23781D4BBF046336"{
             out.insert("retired consumer inventory".into());
         }
-        for (letter,n) in [("C",16),("D",425)] {
+        for (letter,n) in [("C",16),("D",456)] {
             for i in 1..=n {let id=format!("{letter}{i:02}");if !ids.contains(id.as_str()){out.insert(format!("required:{id}"));}}
         }
         for row in adapters.iter().chain(excluded){covered.insert(string(&row["Path"])?);}

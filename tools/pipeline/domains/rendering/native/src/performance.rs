@@ -1,6 +1,10 @@
 //! Independent PF1 controls. JSON case selectors retain the original LIVE-01 labels.
 mod controls;
 mod fixtures;
+mod presentmon_fixture;
+mod presentmon_intervals;
+mod presentmon_refusals;
+mod steady_host_pin;
 
 use crate::timing;
 use anyhow::{Result, ensure};
@@ -80,6 +84,31 @@ fn exercise(id: &str, label: &str, fixtures: &Fixtures) -> Result<Value> {
         }
         ("unreviewed-gates", "unreviewed") => manifest["evidence"]["gatesFrozen"] = json!(false),
         ("short-window", "shortWindow") => manifest["clients"][1]["startNs"] = json!(15_100_000_000_u64),
+        ("late-tick-inside-window", "lateTickInside") | ("shifted-start-slow-first-tick", "slowFirstTick") => {
+            let mut rows = server.clone();
+            rows.pop();
+            // Two ticks past the window, as a real run records.
+            for i in 3601..=3602_u64 {
+                rows.push(json!({"kind":"tick","sequence":i+1,
+                    "elapsedNs":15_000_000_000_u64 + i * 1_000_000_000 / 60,"tick":900+i,
+                    "scheduled":900+i,"completed":900+i,"debt":0,
+                    "criticalWorkNs":{"value":8000000}}).to_string());
+            }
+            rows.push(json!({"kind":"end","attempted":3603,"written":3603,"droppedRecords":0}).to_string());
+            manifest["authority"]["firstTick"] = json!(901);
+            manifest["authority"]["startNs"] = json!(15_008_333_333_u64);
+            if label == "lateTickInside" {
+                for i in 2..=38 { edit(&mut rows, i, json!({"criticalWorkNs":{"value":16666667}}))?; }
+            } else {
+                // Tick 900 is 10 ms late and 901 follows at once, slow. Without the tick
+                // check the window holds 902..=4501 and passes.
+                edit(&mut rows, 1, json!({"elapsedNs":15_010_000_000_u64}))?;
+                edit(&mut rows, 2, json!({"criticalWorkNs":{"value":20000000}}))?;
+                manifest["authority"]["startNs"] = json!(15_018_333_333_u64);
+            }
+            changes[0] = Some(rows);
+        }
+        ("absent-client-capture", "absentClient") => changes[2] = Some(Vec::new()),
         _ => anyhow::bail!("Unknown PF1 fixture or mismatched legacy label {id}/{label}."),
     }
     timing::check_manifest(&manifest)?;
@@ -87,12 +116,33 @@ fn exercise(id: &str, label: &str, fixtures: &Fixtures) -> Result<Value> {
     timing::report(&manifest,roles)
 }
 
-pub fn run(id: &str, case: &Value, inputs: &Value, _work: &Path) -> Result<Value> {
+pub fn run(id: &str, case: &Value, inputs: &Value, work: &Path) -> Result<Value> {
     ensure!(inputs.as_object().is_some_and(|map| map.is_empty()), "rendering-performance takes no external inputs.");
     ensure!(case["id"] == id && case["source"] == "tools/pipeline/domains/rendering/native/src/performance.rs",
         "PF1 fixture source or identity differs.");
     let label = crate::strict::text(case, "selector")?;
+    if id == "steady-host-trace-closure" {
+        ensure!(label == id, "Mismatched Steady host trace selector.");
+        return FIXTURES.with(|fixtures| steady_host_pin::exercise(fixtures, work));
+    }
+    let presentmon_check: Option<fn() -> Result<()>> = match id {
+        "presentmon-intervals" => Some(presentmon_intervals::check),
+        "presentmon-refusals" => Some(presentmon_refusals::check),
+        _ => None,
+    };
+    if let Some(check) = presentmon_check {
+        ensure!(label == id, "Mismatched PresentMon selector.");
+        check()?;
+        return Ok(json!({"control": id}));
+    }
+    if let Some(reader) = id.strip_prefix("failed-run-") {
+        ensure!(label == id, "Mismatched failed-run selector.");
+        return crate::run_result::exercise(reader, work);
+    }
     let report = FIXTURES.with(|fixtures| exercise(id, label, fixtures))?;
+    if id == "baseline" {
+        timing::snapshot::check_cached_input_control(work)?;
+    }
     let server = &report["headlessServer"];
     let clients = &report["normalClient"];
     let a = &clients["processes"][0];

@@ -1,0 +1,5 @@
+{
+  "id": "role-hold-refuses-writes",
+  "filter": "hold_custody::hold_refuses_writes_while_held",
+  "source": "tools/pipeline/domains/launch/native/src/cases/hold_refuses_writes_while_held.rs"
+}

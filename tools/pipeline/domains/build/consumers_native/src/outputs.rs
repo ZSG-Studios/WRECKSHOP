@@ -138,7 +138,7 @@ fn cargo_verdict(order:&[String],suffix:&str,stdout:&str,cases:&BTreeSet<String>
     Ok(())
 }
 
-pub(super) fn cargo_harnesses(ctx:&Context,row:&V,cases:&BTreeSet<String>,output:&Path)->Result<()> {
+pub(super) fn cargo_harnesses(ctx:&Context,row:&V,cases:&BTreeSet<String>,output:&Path,package:Option<&str>)->Result<()> {
     let subject=string(&row["subject"])?;
     let log=ctx.data.join("logs").join(subject).join(string(&row["run"])?);
     let retained=|stream:&str|->Result<String>{
@@ -153,11 +153,11 @@ pub(super) fn cargo_harnesses(ctx:&Context,row:&V,cases:&BTreeSet<String>,output
         "unexpected test result on Cargo stderr");
     let (images,order)=cargo_announcements(ctx,&stderr)?;
     cargo_verdict(&order,string(&ctx.request["suffix"])?,&retained("stdout")?,cases)?;
-    verify_harnesses(ctx,row,&images,output)?;
+    verify_harnesses(ctx,row,&images,output,package)?;
     if matches!(subject,"workspace/test"|"workspace/test-server-ungrouped") {
         let helper:V=serde_json::from_reader(private_file(&log.join("private-files.json"))?)?;
         require!(helper==row["build"]["privateHelper"],"inconsistent Cargo helper evidence");
-        private_helper(ctx,row,output)?;
+        private_helper(ctx,row,game_harness_directory(ctx,&images,output)?)?;
     }
     Ok(())
 }
@@ -216,16 +216,55 @@ fn harness_directory(ctx:&Context,row:&V)->Result<PathBuf> {
     } else {
         let target=string(&ctx.request["target"])?;
         safe(target)?;
-        (server_images(ctx,row)?,ctx.data.join("build/native-tests").join(target).join("server").join(target).join("debug/deps"),
-            ctx.data.join("testing").join(string(&row["subject"])?).join(run).join("native-logs/rust-server"))
+        let images=server_images(ctx,row)?;
+        let log=ctx.data.join("testing").join(string(&row["subject"])?).join(run).join("native-logs/rust-server");
+        if ctx.request["host"]=="windows" {
+            let stderr=log.join("stderr.log");
+            ordinary(&stderr)?;
+            let (announced,_)=cargo_announcements(ctx,&fs::read_to_string(stderr)?)?;
+            require!(announced.len()==1 && images.values().all(|file|announced.values().next()==Some(file)),
+                "grouped server harness differs from original Cargo announcement");
+        }
+        (images,ctx.data.join("build/native-tests").join(target).join("server").join(target).join("debug/deps"),log)
     };
     let retained:V=serde_json::from_reader(private_file(&log.join("private-files.json"))?)?;
     require!(retained==row["build"]["privateHelper"],"inconsistent private helper evidence");
-    verify_harnesses(ctx,row,&images,&output)?;
-    Ok(output)
+    let package=if row["subject"]=="workspace/test" {None}else{Some("wreckshop")};
+    verify_harnesses(ctx,row,&images,&output,package)?;
+    Ok(game_harness_directory(ctx,&images,&output)?.to_owned())
 }
 
-fn verify_harnesses(ctx:&Context,row:&V,images:&BTreeMap<String,PathBuf>,output:&Path)->Result<()> {
+fn game_harness_directory<'a>(ctx:&Context,images:&'a BTreeMap<String,PathBuf>,deps:&'a Path)->Result<&'a Path> {
+    if ctx.request["host"]!="windows" || images.values().all(|file|file.parent()==Some(deps)) {
+        return Ok(deps);
+    }
+    require!(slot::primary(),"selected slot did not authorize a new helper location");
+    let game_name=Regex::new(r"^wreckshop-[0-9a-f]{16}\.exe$")?;
+    let mut game=images.values().filter(|file|file.file_name().and_then(|name|name.to_str())
+        .is_some_and(|name|game_name.is_match(name)));
+    let file=game.next().ok_or("missing Cargo game harness for private helper evidence")?;
+    // Grouped server cases name the same original executable independently.
+    require!(game.all(|other|other==file),"multiple Cargo game harnesses for private helper evidence");
+    Ok(file.parent().ok_or("missing Cargo game harness directory")?)
+}
+
+fn windows_cargo_harness(file:&Path,deps:&Path,selected_package:Option<&str>)->bool {
+    let Some(debug)=deps.parent() else {return false};
+    let Some(name)=file.file_name().and_then(|name|name.to_str()) else {return false};
+    let Some((stem,hash))=name.strip_suffix(".exe").and_then(|name|name.rsplit_once('-')) else {return false};
+    let package=match stem {
+        "wreckshop_worker"|"cli"=>"wreckshop-worker",
+        "wreckshop_world"|"world"=>"wreckshop-world",
+        "wreckshop_dotnet_pack"=>"wreckshop-dotnet-pack",
+        "wreckshop"=>"wreckshop",
+        _=>return false,
+    };
+    selected_package.is_none_or(|selected|selected==package) &&
+        hash.len()==16 && hash.bytes().all(|c|c.is_ascii_digit() || matches!(c,b'a'..=b'f')) &&
+        file==debug.join("build").join(package).join(hash).join("out").join(name).as_path()
+}
+
+fn verify_harnesses(ctx:&Context,row:&V,images:&BTreeMap<String,PathBuf>,output:&Path,package:Option<&str>)->Result<()> {
     let hashes=row["build"]["artifacts"].as_object().ok_or("no test artifacts")?;
     let paths=row["build"]["artifactPaths"].as_object().ok_or("no test artifact paths")?;
     require!(!hashes.is_empty() && hashes.len()==paths.len(),"incomplete test artifact map");
@@ -236,7 +275,9 @@ fn verify_harnesses(ctx:&Context,row:&V,images:&BTreeMap<String,PathBuf>,output:
         let relative=string(paths.get(id).ok_or("missing test artifact path")?)?;
         safe(relative)?;
         let file=ctx.data.join(relative);
-        require!(file.parent()==Some(output) && images.get(id)==Some(&file) &&
+        let valid_path=file.parent()==Some(output) ||
+            ctx.request["host"]=="windows" && windows_cargo_harness(&file,output,package);
+        require!(valid_path && images.get(id)==Some(&file) &&
             relative.ends_with(string(&ctx.request["suffix"])?),"wrong executable path {id}");
         if !verified.contains_key(relative) {
             let actual=digest(&file)?;
@@ -396,6 +437,7 @@ fn cargo_controls(ctx:&Context,source_image:&Path,template:&V)->Result<()> {
     directory(&deps)?;
     directory(&log)?;
     let mut record=json!({"schema":1,"run":"fixture","subject":"workspace/test-world","stage":"test-world","offline":true,"platform":"fixture",
+        "cargoExitCode":0,
         "command":["xmake","ws","test-world","--offline"],
         "cargoCommand":["cargo","test","--locked","--offline","--target","fixture","--target-dir",output,"-p","wreckshop-world"],
         "build":{"target":"fixture","role":"test-world","features":"default","linkerSha256":sha("linker"),
@@ -423,7 +465,29 @@ fn cargo_controls(ctx:&Context,source_image:&Path,template:&V)->Result<()> {
     }
     let check=|row:&V|cargo_receipt(ctx,row);
     check(&record)?;
-    for key in ["/counts/passed","/cases/1","/skipped","/cargoCommand/9","/logs/stdout","/logs/stderr"] {
+    let name="world-0123456789abcdef.exe";
+    let old=format!("build/fixture/debug/deps/{name}");
+    for (package,dir_hash,expected) in [
+        ("wreckshop-world","0123456789abcdef",true),
+        ("wreckshop-world","1123456789abcdef",false),
+        ("wreckshop-worker","0123456789abcdef",false),
+    ] {
+        let relative=format!("build/fixture/debug/build/{package}/{dir_hash}/out/{name}");
+        let image=ctx.data.join(&relative);
+        directory(image.parent().ok_or("missing fixture directory")?)?;
+        fs::copy(source_image,&image)?;
+        let changed=stderr.replace(&old,&relative);
+        fs::write(log.join("cargo.stderr"),&changed)?;
+        let mut variant=record.clone();
+        variant["logs"]["stderr"]=json!(sha(&changed));
+        variant["build"]["artifactPaths"][name]=json!(relative);
+        require!(check(&variant).is_ok()==expected,"unexpected Cargo build-layout verdict");
+    }
+    fs::write(log.join("cargo.stderr"),&stderr)?;
+    let mut failed=record.clone();
+    failed["cargoExitCode"]=json!(101);
+    require!(check(&failed).is_err(),"nonzero Cargo terminal accepted with passing package logs");
+    for key in ["/cargoExitCode","/counts/passed","/cases/1","/skipped","/cargoCommand/9","/logs/stdout","/logs/stderr"] {
         let mut invalid=record.clone();
         *invalid.pointer_mut(key).ok_or("missing package fixture field")?=V::Null;
         require!(check(&invalid).is_err(),"accepted invalid package field {key}");
@@ -437,7 +501,7 @@ fn cargo_controls(ctx:&Context,source_image:&Path,template:&V)->Result<()> {
     fs::write(deps.join("world-0123456789abcdef.exe"),"changed")?;
     require!(check(&record).is_err(),"changed package binary accepted");
 
-    // The ordinary workspace uses test.log and debug/deps without an explicit target.
+    // The ordinary workspace has no explicit target component in its Cargo paths.
     let log=ctx.data.join("logs/workspace/test/ordinary");
     let mut workspace=json!({"schema":1,"run":"ordinary","subject":"workspace/test","stage":"catalog","offline":true,
         "platform":"fixture","command":["cargo","test","--workspace","--locked","--offline"],
@@ -460,8 +524,42 @@ fn cargo_controls(ctx:&Context,source_image:&Path,template:&V)->Result<()> {
     let full=format!("running 3 tests\ntest ordinary ... ok\ntest wire ... ok\ntest windows ... ok\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 filtered out\n{stdout}");
     fs::File::create_new(log.join("cargo.stderr"))?.write_all(headers.as_bytes())?;
     fs::File::create_new(log.join("test.log"))?.write_all(full.as_bytes())?;
-    workspace["logs"]=json!({"stderr":sha(headers),"stdout":sha(&full)});
+    workspace["logs"]=json!({"stderr":sha(&headers),"stdout":sha(&full)});
     check(&workspace)?;
+    let name="wreckshop-0123456789abcdef.exe";
+    let old=format!("build/debug/deps/{name}");
+    for (prefix,package,hash,expected) in [
+        ("build","wreckshop","0123456789abcdef",true),
+        ("build","wreckshop-worker","0123456789abcdef",false),
+        ("build","wreckshop","1123456789abcdef",false),
+        ("build/fixture","wreckshop","0123456789abcdef",false),
+    ] {
+        let relative=format!("{prefix}/debug/build/{package}/{hash}/out/{name}");
+        let image=ctx.data.join(&relative);
+        directory(image.parent().ok_or("missing workspace build directory")?)?;
+        fs::copy(source_image,&image)?;
+        let changed=headers.replace(&old,&relative);
+        fs::write(log.join("cargo.stderr"),&changed)?;
+        let mut variant=workspace.clone();
+        variant["logs"]["stderr"]=json!(sha(&changed));
+        variant["build"]["artifactPaths"][name]=json!(relative);
+        require!(check(&variant).is_err(),"workspace accepted a helper outside its game harness directory");
+        fs::copy(source_image,image.with_file_name("wreckshop-private-files.exe"))?;
+        require!(check(&variant).is_ok()==expected,"unexpected workspace Cargo build path verdict");
+    }
+    fs::write(log.join("cargo.stderr"),&headers)?;
+    for (stem,package) in [
+        ("wreckshop_dotnet_pack","wreckshop-dotnet-pack"),
+        ("wreckshop_worker","wreckshop-worker"),
+        ("cli","wreckshop-worker"),
+        ("wreckshop_world","wreckshop-world"),
+        ("world","wreckshop-world"),
+    ] {
+        let path=output.join(format!("debug/build/{package}/0123456789abcdef/out/{stem}-0123456789abcdef.exe"));
+        require!(windows_cargo_harness(&path,&output.join("debug/deps"),None),"wrong workspace mapping for {stem}");
+        require!(!windows_cargo_harness(&path,&output.join("debug/deps"),Some("wreckshop")),
+            "foreign workspace harness accepted by a selected package");
+    }
     for (field,value) in [("/counts/executed",json!(4)),("/skipped",json!(["wire"])),("/logs/stdout",json!(sha(""))),
         ("/build/features",json!("default,steam"))] {
         let mut invalid=workspace.clone();
@@ -551,6 +649,9 @@ pub(super) fn controls(ctx:&Context,spec:&V)->Result<()> {
     batch["build"]["privateHelper"]=test["build"]["privateHelper"].clone();
     let record=fixture.data.join("testing").join(server).join("fixture/native-logs/rust-server/private-files.json");
     publish(&record,&batch["build"]["privateHelper"])?;
+    let server_stderr=record.with_file_name("stderr.log");
+    let legacy_announcement=format!("Running unittests game/main.rs (.data/{relative})\n");
+    fs::write(&server_stderr,&legacy_announcement)?;
     for id in ["first","second"]{
         let mut case=json!({"id":id,"filter":id,"source":"fixture.rs"});
         let source=fixture.root.join("tools/tests/suites/native-rust-server/cases").join(format!("{id}.json"));
@@ -565,6 +666,37 @@ pub(super) fn controls(ctx:&Context,spec:&V)->Result<()> {
     require!(harnesses(&fixture,&batch).is_err(),"server accepted the workspace helper location");
     fs::copy(&other,shared.with_file_name("wreckshop-private-files.exe"))?;
     harnesses(&fixture,&batch)?;
+    let local_deps=output.join("native-tests/fixture/server/fixture/debug/deps");
+    let grouped=output.join("native-tests/fixture/server/fixture/debug/build/wreckshop/0123456789abcdef/out/wreckshop-0123456789abcdef.exe");
+    require!(windows_cargo_harness(&grouped,&local_deps,Some("wreckshop")),"rejected exact grouped server Cargo path");
+    require!(!windows_cargo_harness(&grouped,&output.join("fixture/debug/deps"),Some("wreckshop")),
+        "grouped server Cargo path escaped its target");
+    let mut moved=batch.clone();
+    let new_relative=grouped.strip_prefix(&fixture.data)?.to_str().ok_or("invalid server fixture path")?.replace('\\',"/");
+    directory(grouped.parent().ok_or("no Cargo build harness parent")?)?;
+    fs::copy(&other,&grouped)?;
+    for id in ["first","second"] {
+        let result=fixture.data.join("testing").join(server).join("fixture/rust-server").join(id).join("result.json");
+        let mut case:V=serde_json::from_reader(private_file(&result)?)?;
+        case["harness"]=json!(grouped);
+        fs::write(&result,serde_json::to_vec(&case)?)?;
+        moved["build"]["artifactPaths"][id]=json!(new_relative);
+    }
+    require!(harnesses(&fixture,&moved).is_err(),"server accepted a mismatched Cargo announcement");
+    fs::write(&server_stderr,format!("Running unittests game/main.rs (.data/{new_relative})\n"))?;
+    require!(harnesses(&fixture,&moved).is_err(),"server accepted a helper beside the old harness");
+    let helper=grouped.with_file_name("wreckshop-private-files.exe");
+    fs::copy(&other,&helper)?;
+    harnesses(&fixture,&moved)?;
+    fs::write(helper,"changed")?;
+    require!(harnesses(&fixture,&moved).is_err(),"server accepted changed co-located helper");
+    for id in ["first","second"] {
+        let result=fixture.data.join("testing").join(server).join("fixture/rust-server").join(id).join("result.json");
+        let mut case:V=serde_json::from_reader(private_file(&result)?)?;
+        case["harness"]=json!(shared);
+        fs::write(result,serde_json::to_vec(&case)?)?;
+    }
+    fs::write(&server_stderr,legacy_announcement)?;
     batch["build"]["artifacts"]["second"]=json!(sha("different"));
     require!(harnesses(&fixture,&batch).is_err(),"mismatched shared server evidence accepted");
     batch["build"]["artifacts"]["second"]=json!(sha("fresh"));

@@ -55,6 +55,11 @@ function run(ctx)
     end
     if mode == "coordinator-missing" then return nil end
     if mode == "coordinator-duplicate" then return verdict, verdict end
+    -- Stand in for the Foundry coordinator's own result file.
+    if ctx.name == "rendering-foundry" and mode ~= "native-missing" then
+        os.mkdir(path.join(ctx.work_dir, "foundry"))
+        io.writefile(path.join(ctx.work_dir, "foundry", "result.json"), "{\"result\":\"pass\"}")
+    end
     -- Simulate an unsuccessful exit alongside an otherwise valid result.
     if mode == "coordinator-nonzero" then return verdict, 7 end
     return verdict

@@ -34,7 +34,9 @@ function run(ctx)
         selection = registration.selection, verdict = registration.verdict,
         coverage = registration.coverage, unused = registration.unused,
         dispatch = dispatch.check, coordinator = dispatch.coordinator,
-        batch = batch.check, inputs = batch.inputs, offline = batch.offline, rust = rust.check
+        batch = batch.check, inputs = batch.inputs, offline = batch.offline, rust = rust.check,
+        paired_trial_inputs = batch.paired_trial_inputs, native_result = batch.native_result,
+        lost_manifest = fixtures.lost_manifest
     }
     return runner.run_cases(ctx, function(row, source, directory)
         local spec = data.read(source)

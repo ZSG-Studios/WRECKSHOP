@@ -14,9 +14,16 @@ messaging requires separate explicit authorization.
 ### Dispatch during an authorized stage
 
 Apply [integration ownership](team.md#integration-ownership) to manual and
-scheduled assignments alike. On a worker return, compare the actual delivered files with the requested
-outcome before releasing its claim. If a checker landed without its producer,
-keep the original issue open and schedule the missing producer immediately.
+scheduled assignments alike. Compare returned files and receipts with the
+requested outcome. Record a verified writer release separately from the
+owner's responsibility for focused proof. If a checker landed without its
+producer, keep the original issue open and schedule the missing producer
+immediately.
+During a [repair batch](team.md#repair-batch-rule), assign independent
+producer and consumer source work together. Use retained receipts to prepare
+the next consumer while its fresh input is pending. Record the exact
+prerequisite and release trigger on the blocked step only. MAIN checks the
+current release before execution.
 In the same active turn, MAIN matches newly ready work against free owners
 and authorized helper capacity. Start the independent work before waiting.
 When cross-chat delivery is unavailable, use permitted in-thread subagents

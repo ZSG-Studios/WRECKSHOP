@@ -653,6 +653,11 @@ Server owns the headless server's life as a service on each launch platform.
   saves. Crash reports follow [crash data](diagnostics.md#crash-data-and-exports).
 - **Low storage.** Warn, then close admission while there is still room for a
   final checkpoint.
+- **Admission limits.** For its whole lifetime a Host refuses new admissions
+  after 4,096 successful ones, and accepts at most 64 different players. Both
+  limits are intended for Stage 1, where one key has at most 72 tickets.
+  Long-lived hosting needs a clear refusal reason for the operator, and a
+  ticket format change before the first limit can safely release entries.
 
 OPS-01 runs it as a service without a terminal: stop it during a transfer,
 kill it, crash it repeatedly, give it a bad file and fill its disk.

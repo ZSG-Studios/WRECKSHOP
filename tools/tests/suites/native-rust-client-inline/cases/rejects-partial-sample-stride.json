@@ -1,0 +1,6 @@
+{
+  "id": "rejects-partial-sample-stride",
+  "filter": "client::foundry_import::tests::rejects_partial_sample_stride",
+  "source": "game/client/foundry_import/cases/rejects_partial_sample_stride.rs",
+  "windows_only": false
+}

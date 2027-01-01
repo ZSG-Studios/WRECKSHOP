@@ -1,0 +1,6 @@
+{
+  "id": "a-guest-with-a-wrong-reply-identity-faults-alone",
+  "filter": "live::tests::a_guest_with_a_wrong_reply_identity_faults_alone",
+  "source": "game/runtime/addon-worker/src/cases/live/a_guest_with_a_wrong_reply_identity_faults_alone.rs",
+  "windows_only": false
+}

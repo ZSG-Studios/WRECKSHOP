@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "id": "ten-success-retirement-timing",
+  "expect": {
+    "removed": 10,
+    "folders": 30,
+    "skipped": 0,
+    "claims": 0,
+    "run": "2025-12-27_12-14-00",
+    "subjects": ["workspace/test"]
+  }
+}

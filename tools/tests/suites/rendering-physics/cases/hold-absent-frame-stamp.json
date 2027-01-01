@@ -3,7 +3,7 @@
   "source": "tools/pipeline/domains/rendering/native/src/physics/fixtures.rs",
   "selector": "hold-absent-frame-stamp",
   "label": "PASS absent frame stamp",
-  "refusal": "unsigned integer for frame",
+  "refusal": "positive signed QPC count for h11Qpc",
   "fixture": "occurrence",
   "intervalNs": 16666667,
   "tick": 59,

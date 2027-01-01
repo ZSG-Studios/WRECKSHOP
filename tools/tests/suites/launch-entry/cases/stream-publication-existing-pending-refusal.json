@@ -1,0 +1,5 @@
+{
+  "id": "stream-publication-existing-pending-refusal",
+  "filter": "streams::stream_publication::stream_publication_refuses_to_reuse_a_pending_file",
+  "source": "tools/pipeline/domains/launch/native/src/cases/stream_publication_refuses_to_reuse_a_pending_file.rs"
+}

@@ -2,6 +2,7 @@ use super::{
     super::rendering::LaneCamera,
     FrameControlSample, Screen, ViewState,
     clock::{self, ClockTrace},
+    runner_timing::RunnerTiming,
     session::Session,
 };
 use crate::shared::diagnostics::{
@@ -20,7 +21,7 @@ use bevy::{
     prelude::*,
     render::view::{ColorGrading, DebandDither, Msaa, Tonemapping},
     window::{DisplayTarget, PresentMode, PrimaryWindow, WindowMode, WindowRef},
-    winit::WINIT_WINDOWS,
+    winit::{WINIT_WINDOWS, WinitUpdateObservation},
 };
 use std::{
     env,
@@ -120,6 +121,16 @@ pub(in crate::client) fn configure(
             "{FRAME_CONTROL}=1 requires a supervised debug Movement client with {CAPTURE_PATH}"
         ));
     }
+    if frame_control
+        && (!capture_path.as_ref().is_some_and(|path| !path.is_empty())
+            || !app
+                .world()
+                .contains_resource::<super::super::rendering::FrameCaptureDrain>())
+    {
+        return Err(format!(
+            "{FRAME_CONTROL}=1 requires a nonempty {CAPTURE_PATH} and an initialized frame image recorder"
+        ));
+    }
     let Some(path) = capture_path else {
         if [RUN_ID, SESSION_ID, PROCESS_ID]
             .iter()
@@ -148,17 +159,7 @@ pub(in crate::client) fn configure(
         .map_err(|error| format!("could not open client capture: {error}"))?;
     #[cfg(all(windows, debug_assertions))]
     if let Some(load) = app.world_mut().remove_resource::<OriginalScriptLoad>() {
-        if load.run == identity.run_id
-            && load.session == identity.session_id
-            && load.process == identity.process
-            && load.host > 0
-            && h11.is_none()
-        {
-            let _ = recorder.record(Sample::D29ScriptLoaded {
-                host_process: load.host,
-                sha256: load.sha256,
-            });
-        }
+        record_script_load(&mut recorder, &load, identity, h11.is_some())?;
     }
     let (handoff, receiver) = mpsc::sync_channel(1);
     let clock = movement.then(|| {
@@ -183,6 +184,7 @@ pub(in crate::client) fn configure(
     .add_systems(Last, sample_frame.in_set(FrameCaptureSampleSet));
     if frame_control {
         install_frame_control(app);
+        app.add_systems(First, refuse_unfit_frame_control_display);
     }
     if movement {
         clock::install(app);
@@ -192,6 +194,33 @@ pub(in crate::client) fn configure(
         return Err("H11 client capture unavailable".into());
     }
     Ok(Some(receiver))
+}
+
+/// The supplied script load must belong to this capture and reach its file.
+#[cfg(all(windows, debug_assertions))]
+fn record_script_load(
+    recorder: &mut Recorder,
+    load: &OriginalScriptLoad,
+    identity: CaptureIdentity,
+    h11_selected: bool,
+) -> Result<(), String> {
+    if load.run != identity.run_id
+        || load.session != identity.session_id
+        || load.process != identity.process
+        || load.host == 0
+        || h11_selected
+    {
+        return Err("client script load differs from its capture identity".into());
+    }
+    match recorder.record(Sample::D29ScriptLoaded {
+        host_process: load.host,
+        sha256: load.sha256,
+    }) {
+        RecordStatus::Queued => Ok(()),
+        RecordStatus::Dropped | RecordStatus::WriterClosed => {
+            Err("client script load was not recorded".into())
+        }
+    }
 }
 
 fn read_id(name: &str) -> Result<u64, String> {
@@ -228,15 +257,19 @@ pub(in crate::client) fn finish(receiver: Receiver<CompletedCapture>) -> Result<
             Err("client capture flush did not report completion".into())
         }
     };
-    if have_clock {
+    let clock_result = if have_clock {
         let remaining = FINISH_LIMIT.saturating_sub(wait_started.elapsed());
         match clock_finished.recv_timeout(remaining) {
-            Ok(Ok(())) => {}
-            Ok(Err(error)) => eprintln!("client_clock_capture_error {error}"),
-            Err(error) => eprintln!("client_clock_capture_error {error}"),
+            Ok(result) => result.map_err(|error| format!("client clock trace failed: {error}")),
+            Err(error) => Err(format!("client clock trace did not finish: {error}")),
         }
+    } else {
+        Ok(())
+    };
+    match (pf1_result, clock_result) {
+        (Err(pf1), Err(clock)) => Err(format!("{pf1}. {clock}")),
+        (pf1, clock) => pf1.and(clock),
     }
-    pf1_result
 }
 
 fn begin(mut capture: ResMut<Capture>) {
@@ -262,7 +295,9 @@ pub(in crate::client) struct FrameCaptureSampleSet;
 pub(in crate::client) struct FrameControlSampleSet;
 
 fn install_frame_control(app: &mut App) {
-    app.add_systems(FixedFirst, count_frame_control_fixed_visit)
+    app.init_resource::<WinitUpdateObservation>()
+        .init_resource::<RunnerTiming>()
+        .add_systems(FixedFirst, count_frame_control_fixed_visit)
         .add_systems(
             Last,
             publish_frame_control
@@ -282,10 +317,19 @@ fn publish_frame_control(
     capture: Res<Capture>,
     view: Res<ViewState>,
     session: Res<Session>,
+    runner: Option<Res<WinitUpdateObservation>>,
+    primary: Query<Entity, With<PrimaryWindow>>,
+    mut runner_timing: ResMut<RunnerTiming>,
 ) {
     let Some(counters) = &capture.frame_control else {
         return;
     };
+    runner_timing.observe(
+        bevy_frame.0,
+        capture.frame,
+        runner.as_deref(),
+        primary.single().ok(),
+    );
     let movement = view.screen == Screen::Movement;
     commands.insert_resource(FrameControlSample {
         bevy_frame: bevy_frame.0,
@@ -392,6 +436,46 @@ impl Capture {
     }
 }
 
+/// Two frames without a 60 Hz fixed step need a paced display above 120 Hz.
+fn frame_control_display_refusal(millihertz: Option<u32>) -> Option<&'static str> {
+    match millihertz {
+        None => Some("display_refresh_unknown"),
+        Some(rate) if rate <= 120_000 => Some("display_refresh_not_above_120_hz"),
+        Some(_) => None,
+    }
+}
+
+fn refuse_unfit_frame_control_display(
+    window: Query<Entity, With<PrimaryWindow>>,
+    view: Res<ViewState>,
+    mut judged: Local<bool>,
+    mut exit: MessageWriter<AppExit>,
+    _main_thread: NonSendMarker,
+) {
+    if *judged {
+        return;
+    }
+    let millihertz = window.single().ok().and_then(|window| {
+        WINIT_WINDOWS.with_borrow(|windows| {
+            windows
+                .get_window(window)?
+                .current_monitor()?
+                .refresh_rate_millihertz()
+                .filter(|&value| value > 0)
+        })
+    });
+    // An unknown rate may still arrive, until the first confirmed Movement frame.
+    // Candidates are counted from that frame on.
+    if millihertz.is_none() && !(view.screen == Screen::Movement && view.confirmed.is_some()) {
+        return;
+    }
+    *judged = true;
+    if let Some(reason) = frame_control_display_refusal(millihertz) {
+        eprintln!("client_frame_control_refused reason={reason} millihertz={millihertz:?}");
+        exit.write(AppExit::error());
+    }
+}
+
 #[derive(QueryData)]
 struct LaneCameraSettings {
     camera: &'static Camera,
@@ -492,7 +576,9 @@ fn sample_frame(
     } else {
         None
     };
-    let profile = quality_profile(&lane, window, display, render_extent, output);
+    // The held-frame diagnostic is never a quality or performance profile.
+    let profile = quality_profile(&lane, window, display, render_extent, output)
+        .filter(|_| capture.frame_control.is_none());
     // Query the active Winit window rather than using the OS primary monitor
     // or the refresh value from Bevy's cached monitor enumeration.
     let display_millihz = WINIT_WINDOWS.with_borrow(|windows| {
@@ -563,6 +649,13 @@ mod tests {
     }
 
     include!("cases/capture/frame_control_last_reader_sees_current_sample_and_reset_counts.rs");
+
+    include!("cases/capture/a_failed_clock_trace_fails_the_capture.rs");
+
+    include!("cases/capture/frame_control_refuses_an_unfit_display.rs");
+
+    #[cfg(all(windows, debug_assertions))]
+    include!("cases/capture/a_foreign_script_load_is_refused.rs");
 
     fn update_frame(app: &mut App, duration_ms: u64, samples: u64, cues: u64) {
         *app.world_mut().resource_mut::<TimeUpdateStrategy>() =

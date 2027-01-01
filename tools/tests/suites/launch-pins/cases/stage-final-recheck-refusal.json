@@ -1,0 +1,5 @@
+{
+  "id": "stage-final-recheck-refusal",
+  "refuse": "pending stage changed before publication",
+  "noncanonical": "Use the existing stage.json of an owned primary multiplayer run."
+}

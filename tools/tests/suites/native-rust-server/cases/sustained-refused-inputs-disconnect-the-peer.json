@@ -1,0 +1,7 @@
+{
+  "id": "sustained-refused-inputs-disconnect-the-peer",
+  "filter": "server::authority::edges::peer_bounds::sustained_refused_inputs_disconnect_the_peer",
+  "source": "game/server/authority/cases/edges/sustained_refused_inputs_disconnect_the_peer.rs",
+  "group": "applied-input",
+  "windows_only": false
+}

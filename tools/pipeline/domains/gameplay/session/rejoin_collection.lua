@@ -68,6 +68,11 @@ local function history(state,roles,frame,native,proof,phases,data)
     return rows,order
 end
 
+function read_client_capture(read,data,proof,role,original)
+    local crash=proof=="crash-rejoin-inside-timeout" or proof=="crash-rejoin-moving-owner"
+    return sources.rejoin_capture(read(original.trace),data,role,original,crash)
+end
+
 function compose(ctx,input,l,roles,retained,plan,data)
     local state=assert(ctx.rejoinObserved,"missing independent launcher observations")
     local proof=input.variant
@@ -110,7 +115,16 @@ function compose(ctx,input,l,roles,retained,plan,data)
         claim[k]=assert(native.native[k])
     end
     local expiry={Claim=claim,Binding=binding,JournalSha256=pin}
-    motion.verify_native(expiry,journal.admissions[a.epoch],journal.retired[a.epoch],journal.admissions[b.epoch],sources)
+    local original=assert(journal.admissions[a.epoch],"missing original admission in closed journal")
+    local retirement=assert(journal.retired[a.epoch],"missing original retirement in closed journal")
+    local replacement=assert(journal.admissions[b.epoch],"missing replacement admission in closed journal")
+    motion.verify_native(expiry,original,retirement,replacement,sources,true)
+    -- The native verdict binds the timer and references. Bind the other
+    -- barrier fields to the same journal rows before publishing the collection.
+    assert(a.tick==original.tick and r.reason==retirement.reason
+        and r.sequence==retirement.sequence and r.tick==retirement.tick and r.elapsedNs==retirement.elapsedNs
+        and b.sequence==replacement.sequence and b.tick==replacement.tick and b.elapsedNs==replacement.elapsedNs,
+        "replacement barrier differs from closed authority journal")
     local presentation=assert(phases["replacement-attempt"])
     local drawn,base=presentation.frame,presentation.baseline
     assert(presentation.kind=="original-replacement-frame" and drawn.process==new.identity and
@@ -119,12 +133,16 @@ function compose(ctx,input,l,roles,retained,plan,data)
         Frame=tonumber(drawn.frame),BaselineTick=base.tick,BaselineLine=base.line,ExtractionLine=drawn.extractionLine,
         ReadbackLine=drawn.readbackLine,EvidenceId="replacement-frame-"..drawn.frame.."-line-"..drawn.readbackLine}
     local observed=observer.project(state,proof,l.runId,l.sessionId,roles,frame,new.barriers["replacement-attempt"])
-    if proof=="crash-rejoin-moving-owner" then
-        local bytes=sources.read(path.join(ctx.work_dir,"B","exit.json"),assert(old.exitSha256))
-        local exit=data.decode(bytes,"original B supervisor exit")
+    local exit,exit_sha
+    if crash then
+        local bytes
+        bytes,exit_sha=sources.read(path.join(ctx.work_dir,"B","exit.json"),assert(old.exitSha256))
+        exit=data.decode(bytes,"original B supervisor exit")
         local row=observed.Rows[1]
         row.exitObservedQpc,row.exitQpcHz=exit.exitObservedQpc,exit.exitQpcHz
-        lifetime.moving_exit(row,exit,old,journal.commits[l.anchorTick+150],l.anchorTick)
+        if proof=="crash-rejoin-moving-owner" then
+            lifetime.moving_exit(row,exit,old,journal.commits[l.anchorTick+150],l.anchorTick)
+        end
     end
     local timing=assert(ctx.launch_record.replacementTiming.BClean,"missing replacement acquisition")
     local terminal=sources.read(path.join(ctx.work_dir,"BClean","terminal.json"),new.terminal_sha256:upper())
@@ -148,9 +166,13 @@ function compose(ctx,input,l,roles,retained,plan,data)
     local logs,captures={},{}
     for _,role in ipairs(crash and {"A","B","BClean"} or {"B","BClean"}) do
         logs[role]=sources.lines(read(roles[role].log))
-        captures[role]=sources.rows(read(roles[role].trace),data)
+        captures[role]=read_client_capture(read,data,proof,role,roles[role])
     end
-    lifetime.verify(proof,observed,roles,logs,captures,collection)
+    if proof=="crash-rejoin-inside-timeout" then
+        lifetime.verify(proof,observed,roles,logs,captures,collection,exit,journal,exit_sha)
+    else
+        lifetime.verify(proof,observed,roles,logs,captures,collection)
+    end
     l.variant,l.variantRegistrySha256=proof,input.variantRegistrySha256
     l.scope,l.evidenceLayer="windows-live-rejoin-variant","rejoin-variant-collection"
     l.variantCollection="rejoin-collection.json"

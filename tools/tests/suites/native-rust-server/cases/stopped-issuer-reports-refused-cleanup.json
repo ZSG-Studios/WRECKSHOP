@@ -1,0 +1,7 @@
+{
+  "id": "stopped-issuer-reports-refused-cleanup",
+  "filter": "server::authority::issuer::stopped_issuer_reports_refused_cleanup",
+  "source": "game/server/authority/cases/issuer/stopped_issuer_reports_refused_cleanup.rs",
+  "group": "control-files",
+  "windows_only": false
+}

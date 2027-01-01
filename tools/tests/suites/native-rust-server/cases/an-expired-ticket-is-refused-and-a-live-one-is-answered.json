@@ -1,0 +1,7 @@
+{
+  "id": "an-expired-ticket-is-refused-and-a-live-one-is-answered",
+  "filter": "shared::networking::connection::tests::an_expired_ticket_is_refused_and_a_live_one_is_answered",
+  "source": "game/shared/networking/cases/connection/an_expired_ticket_is_refused_and_a_live_one_is_answered.rs",
+  "group": "control-files",
+  "windows_only": false
+}

@@ -28,10 +28,26 @@ local function temporarily(file, replace, action)
     if not ok then raise("%s", tostring(message)) end
 end
 
-local function make_stage(root)
+local function new_stage_root(ctx, case_dir)
+    local base = ctx.data_root or path.join(ctx.root, ".data")
+    assert(os.isdir(base) and not os.islink(base), "Expected ordinary pin fixture data root")
+    local parent = ctx.slot and base or path.join(base, "tmp")
+    if not os.exists(parent) and not os.islink(parent) then os.mkdir(parent) end
+    assert(os.isdir(parent) and not os.islink(parent), "Expected ordinary pin fixture parent")
+    local nonce = hash.uuid4():gsub("-", ""):sub(1, 12)
+    assert(#nonce == 12 and nonce:match("^[%x]+$"), "Invalid pin fixture nonce")
+    local root = path.join(parent, "p-" .. nonce)
+    assert(not os.exists(root) and not os.islink(root), "Pin fixture root already exists")
+    os.mkdir(root)
+    assert(os.isdir(root) and not os.islink(root), "Missing pin fixture root")
+    write(path.join(case_dir, "stage-root.json"), json.encode({root = root}))
+    return root
+end
+
+local function make_stage(root, leaf)
     local subject = "experiences/movement/multiplayer"
-    local run = "2026-12-28_12-00-00-pins-case"
-    local stage = path.join(root, ".data/testing", subject, run, "stage")
+    local run = "2026-12-28_12-00-00-p"
+    local stage = path.join(root, ".data/testing", subject, run, leaf or "stage")
     local roles = {client = ".data/build/live/client/wreckshop.exe",
                    server = ".data/build/live/server/wreckshop.exe",
                    worker = ".data/build/live/server/wreckshop-worker.exe"}
@@ -130,6 +146,76 @@ local function check_mutations(ctx, pins, spec, stage, files, verify, identity)
     assert(changed_count == 8, "Incomplete one-byte project vectors")
 end
 
+local function check_compact(ctx, pins, root, manifest, roles, ordinary)
+    local public = import("tools.pipeline.domains.launch.public",{rootdir=ctx.root,anonymous=true})
+    local live = ".data/build/live"
+    local role_order = {"client", "server", "worker"}
+    local compact, compact_images = {}, {}
+    for _, role in ipairs(role_order) do
+        compact[role] = roles[role]:gsub("^%.data/build/live/",live .. "/compact-dev/")
+        compact_images[role] = path.join(root,compact[role])
+        -- Keep byte identity equal so swapping paths alone must fail.
+        write(compact_images[role],io.readfile(path.join(root,roles[role]),binary))
+    end
+    local publication = path.join(root,live,"compact-dev/publication.json")
+    write(publication,'{"policy":"compact-dev"}')
+    local sha = hash.sha256(publication):upper()
+    local other = (sha:sub(1,1) == "0" and "1" or "0") .. sha:sub(2)
+    local env = {role_root=path.join(root,live),suffix=".exe"}
+    local defaults = public.images(env)
+    for _, role in ipairs(role_order) do
+        assert(defaults[role] == path.join(root,roles[role]),"Compact files repointed an ordinary role")
+    end
+    env.compact_role_publication_sha256 = sha
+    refused("Unbound compact role images",function() public.images(env) end)
+    env.compact_role_images = compact_images
+    refused("Compact publication cannot select gameplay trial roles",function() public.images(env,true) end)
+    local selected = public.images(env)
+    for _, role in ipairs(role_order) do
+        assert(selected[role] == compact_images[role],"Explicit compact role selection differs")
+    end
+    local function verify(images, reviewed, role_image_hash)
+        return pins.verify_stage(root,manifest,images,"windows-x64",nil,role_image_hash,reviewed)
+    end
+    local function reject_binding(images, reviewed)
+        refused("Stage compact role publication differs from explicit selection",function() verify(images,reviewed) end)
+    end
+    assert(verify(roles).ManifestSha256 == ordinary.ManifestSha256,"Compact files changed the ordinary stage binding")
+    reject_binding(roles,sha)
+    temporarily(manifest,function()
+        local staged = pins.read_data(manifest)
+        staged.compactRolePublicationSha256 = sha
+        for _, program in ipairs(staged.programs) do program.workspacePath = compact[program.role] end
+        return json.encode(staged,{pure=true})
+    end,function()
+        local hashes = 0
+        local checked = verify(compact,sha,function(file)
+            hashes = hashes + 1
+            assert(file == compact_images[role_order[hashes]],"Unexpected scoped compact role hash")
+            return hash.sha256(file):upper()
+        end)
+        assert(checked.ArtifactSha256.module == ordinary.ArtifactSha256.module and #checked.Programs == #role_order,
+               "Compact binding changed the staged module or role count")
+        assert(hashes == #role_order,"Missing scoped compact role hashes")
+        for i, role in ipairs(role_order) do
+            local program = checked.Programs[i]
+            assert(program.Role == role and program.Path == compact[role] and
+                   program.Sha256 == ordinary.ArtifactSha256[role],
+                   "Compact stage did not retain the exact selected role tuple")
+        end
+        reject_binding(compact,nil)
+        reject_binding(compact,other)
+        reject_binding(compact,sha:sub(2))
+        reject_binding(compact,1)
+        for _, role in ipairs(role_order) do
+            local mixed = {client=compact.client,server=compact.server,worker=compact.worker}
+            mixed[role] = roles[role]
+            refused("Built " .. role .. " artifact differs from the staged identity.",function() verify(mixed,sha) end)
+        end
+    end)
+    assert(verify(roles).ManifestSha256 == ordinary.ManifestSha256,"Ordinary stage fixture was changed")
+end
+
 function check(ctx, row, spec, case_dir)
     local pins = import("tools.pipeline.domains.launch.pins", {rootdir = ctx.root, anonymous = true})
     local id = row.id
@@ -137,8 +223,31 @@ function check(ctx, row, spec, case_dir)
     write(path.join(case_dir, "game/b.rs"), "b")
     if source_case(pins, case_dir, id, spec) then return true end
 
-    local stage, manifest, roles, files = make_stage(case_dir)
-    local function verify() return pins.verify_stage(case_dir, manifest, roles, "windows-x64") end
+    local root = new_stage_root(ctx, case_dir)
+    if id == "stage-final-recheck-refusal" then
+        local publisher = import("tools.pipeline.domains.launch.stage", {rootdir=ctx.root,anonymous=true})
+        local pending, candidate, roles = make_stage(root, "stage-pending-" .. string.rep("a", 32))
+        local stage = path.join(path.directory(pending), "stage")
+        local function file_hash(file) return pins.file_identity(file).sha256 end
+        local original = pins.verify_pending_stage(root, candidate, roles, "windows-x64").ManifestSha256
+        refused(spec.noncanonical, function() pins.verify_stage(root, candidate, roles, "windows-x64") end)
+        write(candidate, io.readfile(candidate, binary) .. "\n")
+        local changed = file_hash(candidate)
+        assert(changed ~= original, "expected changed pending manifest")
+        refused(spec.refuse, function() publisher.publish_pending(pending, stage, original, file_hash) end)
+        assert(not os.exists(stage) and file_hash(candidate) == changed,
+               "final refusal lost the pending bytes or published the canonical stage")
+
+        local next_pending, next_manifest = make_stage(root, "stage-pending-" .. string.rep("b", 32))
+        local next_checked = pins.verify_pending_stage(root, next_manifest, roles, "windows-x64")
+        publisher.publish_pending(next_pending, stage, next_checked.ManifestSha256, file_hash)
+        local verified = pins.verify_stage(root, path.join(stage, "stage.json"), roles, "windows-x64")
+        assert(not os.exists(next_pending) and verified.ManifestSha256 == next_checked.ManifestSha256
+               and file_hash(candidate) == changed, "verified retry did not preserve the failed candidate")
+        return true
+    end
+    local stage, manifest, roles, files = make_stage(root)
+    local function verify() return pins.verify_stage(root, manifest, roles, "windows-x64") end
     local result = verify()
     local movement = path.join(stage, "movement")
     local function identity(schema)
@@ -146,7 +255,51 @@ function check(ctx, row, spec, case_dir)
     end
     if id == "complete-stage" then
         assert(#result.Files == spec.file_count and #result.Programs == spec.role_count)
-        assert(result.ArtifactSha256.module == hash.sha256(path.join(case_dir, module_path)):upper())
+        assert(result.ArtifactSha256.module == hash.sha256(path.join(root, module_path)):upper())
+        check_compact(ctx,pins,root,manifest,roles,result)
+        local function verify_roles(wrong_worker)
+            local paths, calls = {}, {}
+            for i, role in ipairs({"client", "server", "worker"}) do
+                paths[i] = path.join(root, roles[role])
+            end
+            local function role_image_hash(file)
+                local i = #calls + 1
+                assert(file == paths[i], "Unexpected scoped stage hash path or repeat")
+                calls[i] = file
+                local sha = hash.sha256(file):upper()
+                if wrong_worker and i == #paths then
+                    return (sha:sub(1,1) == "0" and "1" or "0") .. sha:sub(2)
+                end
+                return sha
+            end
+            local function verify_with_hash()
+                return pins.verify_stage(root, manifest, roles, "windows-x64", nil, role_image_hash)
+            end
+            if wrong_worker then
+                refused("Built worker artifact differs from the staged identity.", verify_with_hash)
+            else
+                local checked = verify_with_hash()
+                assert(checked.ManifestSha256 == result.ManifestSha256 and
+                       checked.ArtifactSha256.module == result.ArtifactSha256.module and
+                       #checked.Programs == #result.Programs and #checked.Files == #result.Files,
+                       "Scoped role verification changed stage or module identity")
+                for i, program in ipairs(result.Programs) do
+                    local observed = checked.Programs[i]
+                    assert(observed.Role == program.Role and observed.Path == program.Path and
+                           observed.Length == program.Length and observed.Sha256 == program.Sha256 and
+                           checked.ArtifactSha256[program.Role] == result.ArtifactSha256[program.Role],
+                           "Scoped role hash differs from the default identity")
+                end
+                for i, file in ipairs(result.Files) do
+                    local observed = checked.Files[i]
+                    assert(observed.Path == file.Path and observed.Length == file.Length and observed.Sha256 == file.Sha256,
+                           "Scoped role hashing changed a non-role file identity")
+                end
+            end
+            assert(#calls == #paths and #calls == spec.role_count, "Missing fresh scoped stage role hashes")
+        end
+        verify_roles(false)
+        verify_roles(true)
     elseif id == "stock-identity" or id == "diagnostic-identity" then
         local observed = id == "stock-identity" and result.ProjectIdentity or identity(spec.schema)
         assert(observed.Schema == spec.schema and observed.TickHz == spec.tick_hz)
@@ -176,7 +329,7 @@ function check(ctx, row, spec, case_dir)
                and loaded.ArtifactSha256.client == result.ArtifactSha256.client and loaded.Text == spec.text
                and json.is_marked_as_array(loaded.Empty) and #loaded.Empty == 0, "Pin JSON round trip differs")
     elseif id == "changed-client" or id == "changed-module" then
-        local file = id == "changed-client" and path.join(case_dir, roles.client) or path.join(movement, module_path)
+        local file = id == "changed-client" and path.join(root, roles.client) or path.join(movement, module_path)
         temporarily(file, function() return spec.replacement end, function() refused(spec.refuse, verify) end)
     elseif id == "unexpected-stage-entry" then
         assert(spec.extra == "blank/extra.txt")

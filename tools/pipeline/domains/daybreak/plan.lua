@@ -14,6 +14,39 @@ local function publish(file,raw)
     assert(hash.sha256(file):upper()==sha(raw),"original authored script changed")
     return {Path=file,Sha256=sha(raw)}
 end
+-- The Hostless quit before a first baseline (WS-184). No server exists, so there
+-- is no anchor. The client still needs a script, so it gets the first stock row.
+function pending(ctx,input,stock)
+    assert(input.mode=="PendingConnection" and stock.SchemaVersion==1 and stock.Experience=="movement",
+        "original pending connection selection differs")
+    local m=import("tools.pipeline.domains.gameplay.plan.materialize",{rootdir=ctx.root,anonymous=true})
+    local directory=path.join(ctx.work_dir,"scenario-inputs")
+    assert(not os.exists(directory),"original script directory already exists");os.mkdir(directory)
+    local row=assert(m.script(stock.Scripts["A:1"],stock.MinimumAnchorLeadTicks):match("^[^\n]*\n"),"empty original A script")
+    local script=publish(path.join(directory,"pending-connection-a.txt"),row)
+    local p={SchemaVersion=1,Mode=input.mode,Subject=stock.Subject,Experience=stock.Experience,
+        Scripts={["A:1"]=script},Signals={},Expected={},ProtectedControls={},BlankSteps={},
+        Steps={{Action="Start",Role="A",Attempt=1,Script=script.Path,ScriptSha256=script.Sha256},
+            {Action="Stop",Role="A",Attempt=1,Mode="Clean",PendingConnection=true}}}
+    local file=path.join(ctx.work_dir,"materialized-plan.json")
+    publish(file,json.encode(p,{pure=true,orderkeys=true}).."\n")
+    return p,file
+end
+
+-- The steady two-client run (WS-063, WS-090). Its scripts and steps are fixed in
+-- steady_startup.
+function steady(ctx,input,stock,anchor,source_tick)
+    local owner=import("steady_startup",{rootdir=os.scriptdir(),anonymous=true})
+    local directory=path.join(ctx.work_dir,"scenario-inputs")
+    assert(not os.exists(directory),"original script directory already exists");os.mkdir(directory)
+    local scripts={["A:1"]=publish(path.join(directory,"A.txt"),owner.script("A",anchor)),
+        ["B:1"]=publish(path.join(directory,"B.txt"),owner.script("B",anchor))}
+    local p=owner.plan(input,stock,anchor,source_tick,scripts)
+    local file=path.join(ctx.work_dir,"materialized-plan.json")
+    publish(file,json.encode(p,{pure=true,orderkeys=true}).."\n")
+    return p,file
+end
+
 function make(ctx,input,stock,anchor,source_tick)
     assert(stock.SchemaVersion==1 and stock.Experience=="movement" and stock.TickRateHz==60 and
         stock.InputLeadTicks==6 and stock.MinimumAnchorLeadTicks==300 and stock.BeforeB=="a-exit" and
@@ -174,6 +207,7 @@ function make(ctx,input,stock,anchor,source_tick)
         local crash=input.variant=="crash-rejoin-inside-timeout" or moving
         assert(#selected.steps==(crash and 14 or 11) and (moving and selected.scripts.A and not selected.scripts.BOriginal or not moving and selected.scripts.BOriginal) and selected.scripts.BReplacement,"original variant inventory differs")
         p.Variant=input.variant;p.ProofId=input.variant;p.TimeoutSeconds=input.registry.TimeoutSeconds
+        p.PreIssuedReplacement=true
         p.Expected=copy(selected.expected);p.BeforeB="original-holds-after-entry"
         for _,name in ipairs(moving and {"A","BReplacement"} or {"BOriginal","BReplacement"}) do
             p.Scripts[name]=publish(path.join(directory,name..".txt"),m.script(selected.scripts[name],anchor))

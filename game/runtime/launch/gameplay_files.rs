@@ -1,19 +1,15 @@
 //! Windows fixed-leaf IO. Ordinary read handles, no permissions or settings changes.
+#[cfg(feature = "server")]
+pub(super) use crate::runtime::launch::fixture_owned::publish;
+pub(super) use crate::runtime::launch::fixture_owned::Leases;
+use crate::runtime::launch::fixture_owned::{OPEN_REPARSE, ordinary};
 use sha2::{Digest, Sha256};
-use std::os::windows::ffi::OsStrExt;
 use std::{
-    fs::{self, File, OpenOptions},
-    io::{Read, Seek, SeekFrom, Write},
-    os::windows::{
-        fs::{MetadataExt, OpenOptionsExt},
-        io::AsRawHandle,
-    },
+    fs::OpenOptions,
+    io::{Read, Seek, SeekFrom},
+    os::windows::fs::OpenOptionsExt,
     path::{Path, PathBuf},
 };
-#[path = "fixture_owned.rs"]
-mod owned;
-pub(super) use owned::{Leases, publish};
-use owned::{OPEN_REPARSE, ordinary};
 pub(super) fn bytes(path: &Path, leases: &mut Leases) -> Result<[u8; 512], String> {
     let mut f = leases.file(path, true)?;
     if f.metadata().map_err(|_| "managed record metadata")?.len() != 512 {

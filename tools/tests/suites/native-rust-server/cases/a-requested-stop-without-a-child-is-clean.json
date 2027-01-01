@@ -1,0 +1,7 @@
+{
+  "id": "a-requested-stop-without-a-child-is-clean",
+  "filter": "runtime::supervisor::tests::a_requested_stop_without_a_child_is_clean",
+  "source": "game/runtime/cases/supervisor/a_requested_stop_without_a_child_is_clean.rs",
+  "group": "adapter-timing",
+  "windows_only": false
+}

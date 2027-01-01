@@ -1,7 +1,8 @@
 -- Frozen selectors. Discovery or test output must never define its own expectations.
 function names()
     return {
-        cli = {"a_failed_check_ends_the_worker_with_an_error"},
+        cli = {"a_failed_check_ends_the_worker_with_an_error", "a_live_worker_names_the_cause_of_a_failure",
+               "a_measured_worker_runs_inside_the_job"},
         wreckshop_worker = {
             "bindings::live::tests::wire_vectors",
             "bindings::live::tests::split_and_join",
@@ -84,6 +85,10 @@ function names()
             "live::trace::tests::worker_trace_bounds_widest_reply_and_refuses_oversized_format",
             "live::trace::tests::worker_trace_short_write_leaves_no_suffix_or_footer",
             "live::trace::tests::worker_trace_preserves_write_error_and_skips_footer",
+            "live::tests::a_guest_with_a_wrong_reply_identity_faults_alone",
+            "live::tests::the_host_limits_bound_each_exchange",
+            "check::measure::tests::load_first_and_later_fuel_are_separate",
+            "check::measure::tests::the_largest_module_is_valid_and_fits_the_limit",
         }
     }
 end

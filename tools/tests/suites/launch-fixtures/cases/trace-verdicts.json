@@ -65,6 +65,7 @@
     {
       "name": "gameplay-movement",
       "rows": [
+        {"id":"early-movement-executed-bytes","controls":61},
         {"id":"five-movement-checkpoints"},
         {"id":"protocol-movement-checkpoints"},
         {"id":"six-lane-boundaries"},

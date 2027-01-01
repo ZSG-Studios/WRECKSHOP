@@ -8,5 +8,18 @@
     "passed": 1,
     "filtered": 3
   },
-  "native_source": "tools/tests/multiplayer/simulator/cases/identity_and_empty.rs"
+  "native_source": "tools/tests/multiplayer/simulator/cases/identity_and_empty.rs",
+  "harnessLayouts": [
+    {"id":"legacy-windows","path":"deps/wreckshop_test_simulator-6e283d3122bbda63.exe","suffix":".exe","accepted":true},
+    {"id":"alternate-windows","path":"build/wreckshop-test-simulator/6e283d3122bbda63/out/wreckshop_test_simulator-6e283d3122bbda63.exe","suffix":".exe","accepted":true},
+    {"id":"alternate-suffixless","path":"build/wreckshop-test-simulator/6e283d3122bbda63/out/wreckshop_test_simulator-6e283d3122bbda63","suffix":"","accepted":true},
+    {"id":"hash-mismatch","path":"build/wreckshop-test-simulator/6e283d3122bbda64/out/wreckshop_test_simulator-6e283d3122bbda63.exe","suffix":".exe","accepted":false},
+    {"id":"different-package","path":"build/wreckshop-other/6e283d3122bbda63/out/wreckshop_test_simulator-6e283d3122bbda63.exe","suffix":".exe","accepted":false},
+    {"id":"short-hash","path":"build/wreckshop-test-simulator/6e283d3122bbda6/out/wreckshop_test_simulator-6e283d3122bbda6.exe","suffix":".exe","accepted":false},
+    {"id":"wrong-suffix","path":"build/wreckshop-test-simulator/6e283d3122bbda63/out/wreckshop_test_simulator-6e283d3122bbda63.dll","suffix":".exe","accepted":false},
+    {"id":"other-target","path":"../../aarch64-apple-darwin/debug/deps/wreckshop_test_simulator-6e283d3122bbda63.exe","suffix":".exe","accepted":false},
+    {"id":"adjacent-cli","path":"wreckshop-test-simulator.exe","suffix":".exe","units":false,"accepted":true},
+    {"id":"nested-cli","path":"build/wreckshop-test-simulator/6e283d3122bbda63/out/wreckshop-test-simulator.exe","suffix":".exe","units":false,"accepted":false},
+    {"id":"other-filename","path":"deps/wreckshop_test_simulator-6e283d3122bbda63.exe","suffix":".exe","otherFilename":"deps/wreckshop_test_simulator-6e283d3122bbda64.exe","accepted":false}
+  ]
 }

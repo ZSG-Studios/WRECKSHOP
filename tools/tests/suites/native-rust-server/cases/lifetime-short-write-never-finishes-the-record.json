@@ -1,0 +1,7 @@
+{
+  "id": "lifetime-short-write-never-finishes-the-record",
+  "filter": "runtime::supervisor::tests::lifetime_short_write_never_finishes_the_record",
+  "source": "game/runtime/cases/supervisor/lifetime_short_write_never_finishes_the_record.rs",
+  "group": "adapter-timing",
+  "windows_only": true
+}

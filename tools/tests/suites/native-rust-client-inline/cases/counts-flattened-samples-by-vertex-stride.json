@@ -1,0 +1,6 @@
+{
+  "id": "counts-flattened-samples-by-vertex-stride",
+  "filter": "client::foundry_import::tests::counts_flattened_samples_by_vertex_stride",
+  "source": "game/client/foundry_import/cases/counts_flattened_samples_by_vertex_stride.rs",
+  "windows_only": false
+}

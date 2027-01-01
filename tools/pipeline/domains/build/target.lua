@@ -101,9 +101,16 @@ function run(ctx)
         assert((key == "Offline" and value == true) or (key ~= "Git" and backend.platform_input(key,value)),
                "unexpected suite input " .. key)
     end
-    assert(#ctx.cases == (ctx.scope == "suite" and 90 or 1), "expected 83 source and 7 installed target cases")
+    assert(#ctx.cases == (ctx.scope == "suite" and 91 or 1), "expected 84 source and 7 installed target cases")
     local modules = {}
     return suite.run(ctx, function(current, row, spec, case_dir)
+        if row.id == "compact-publication-binding" then
+            assert(spec.schema == 1 and spec.id == row.id and spec.family == "compact-publication" and
+                   row.native_source == "tools/tests/suites/build-target/cases/compact-publication-binding.lua",
+                   "Wrong compact publication fixture")
+            return import("cases.compact-publication-binding", {rootdir=current.suite_dir, anonymous=true})
+                .check(current, case_dir)
+        end
         local family = groups[row.id]
         assert(family and spec.schema == 1 and spec.id == row.id and spec.family == family, "wrong target case specification")
         if not modules[family] then

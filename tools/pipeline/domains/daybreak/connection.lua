@@ -1,45 +1,87 @@
+local path_guard=import("path_guard",{rootdir=os.scriptdir(),anonymous=true})
 -- Private local-session custody. Only validated native control receipts are public.
+-- The issuer creates the ticket file before it finishes writing it. Reading a
+-- partial file costs two complete bindings and cannot succeed.
+function ticket_complete(file,length)
+    return os.isfile(file) and os.filesize(file)==length
+end
 local pcall = import("lib.lua.pcall", {anonymous=true})
 local pipe = import("core.base.pipe", {anonymous=true})
 local process = import("core.base.process", {anonymous=true})
 local bytes = import("core.base.bytes", {anonymous=true})
+-- Only handles returned by the imported sandbox pipe/process constructors.
+-- Their close raises on failure and returns nothing; raw close clears cdata.
+local function close_wrapped(handle,reason)
+    assert(type(handle._close)=="function" and handle:cdata()~=nil,reason)
+    local value=handle:close()
+    assert(value==nil and handle:cdata()==nil,reason)
+end
 
 local function pin(s)
     return type(s)=="string" and #s==64 and s:match("^[0-9A-F]+$")
 end
 local function ordinary(file)
     assert(path.is_absolute(file) and not file:find("%z") and not file:find("$(",1,true),"nonordinary private path")
-    local p=file
-    while p~=path.directory(p) do
-        assert(not os.islink(p),"redirected private path")
-        p=path.directory(p)
-    end
+    path_guard.check(file,"redirected private path")
     return file
 end
-local function digest(raw) return hash.sha256(bytes.new(raw)):upper() end
+local function digest(raw)
+    assert(type(raw)=="string","missing private digest input bytes")
+    -- Xmake rejects zero-length byte buffers; an original empty quit file is
+    -- valid material and still needs its exact standard SHA-256 custody pin.
+    if raw=="" then return "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855" end
+    return hash.sha256(bytes.new(raw)):upper()
+end
 
 -- Expected helper identity must originate in the independently reviewed setup.
 -- Build's receipt/source/target verification does not supply that expected value.
 function open(ctx,e,server,expected,deadline,original)
+    -- Fixed source boundaries only. Last-entered is not a diagnosis or release.
+    local function setup(stage,status)
+        if type(ctx.launch_record)=="table" then
+            ctx.launch_record.daybreakConnectionSetup={schemaVersion=1,stage=stage,status=status or "entered"}
+        end
+    end
+    setup("input-contract")
     assert(ctx.host=="windows" and not ctx.slot and pin(expected) and type(deadline)=="number",
            "invalid primary private session")
+    setup("build-import")
     local build=import("tools.pipeline.core.build",{rootdir=ctx.root,anonymous=true})
     local native=import("tools.pipeline.domains.launch.process",{rootdir=ctx.root,anonymous=true})
     local tracked, issued, ordinal, closed = {},0,{A=0,B=0},false
     local originals,expected_roles,uncertain={},{},{}
+    local retained_io={} -- exclusive pending read/write storage, held through cleanup
     local request_deadline,cleanup_end,capability
     local cleaning=false
+    -- Release compares one fixed identity before and after every file operation.
+    -- A native holder over exactly what that comparison reads lets one complete
+    -- comparison stand for the rest of that release. It admits nothing new.
+    local cleanup_holder,release_record
+    local cleanup_compared,holder_unconfirmed=false,false
     local qualification,control_exercise,controls,control_failed=nil,nil,0,false
     local pending_replies={}
+    -- What this session itself set out to create: the exact bytes of each write,
+    -- and whether its own provision child was started. A failed preparation can
+    -- then remove its own output; every other unknown file is still preserved.
+    local intended,adopting,provisioning={},{},false
+    -- The replacement ticket's recorded name, when one was issued early.
+    local early_file
+    -- Set for good once a role input holder's close fails. The slot is already
+    -- empty then, so the next release could not see it.
+    local role_exit_unconfirmed=false
     assert(original and pin(original.image) and pin(original.receipt),"missing original provisioning identity")
     local original_image,original_receipt,original_exercise=original.image,original.receipt,original.exercise
     assert(not original_exercise or original_exercise=="FullDisplay" or original_exercise=="AddonDenial","invalid original reviewed control case")
     local original_root,original_work,original_server=ctx.root,ctx.work_dir,server
+    setup("identity-imports")
     local private_build=import("tools.pipeline.domains.build.private_files",{rootdir=ctx.root,anonymous=true})
+    local original_files=import("tools.pipeline.domains.build.files",{rootdir=ctx.root,anonymous=true})
     local identity=import("tools.pipeline.domains.gameplay.session.identity",{rootdir=ctx.root,anonymous=true})
     local json=import("core.base.json",{anonymous=true})
     local core=import("tools.pipeline.core.data",{rootdir=ctx.root,anonymous=true})
+    setup("identity-codec")
     local lossless=identity.codec(path.join(ctx.root,"tools/pipeline/domains/gameplay"),core)
+    setup("environment-copy")
     local original_envs={};for key,value in pairs(e.envs) do original_envs[key]=value end
     local identity_ctx={root=ctx.root}
     local identity_env={host=e.host,exe_suffix=e.exe_suffix,target_triple=e.target_triple,
@@ -66,9 +108,13 @@ function open(ctx,e,server,expected,deadline,original)
     local function returned(row)
         if row then row.status="returned";row.returnedMs=os.mclock() end
     end
+    setup("original-root-ancestry")
     local root=ordinary(path.join(ctx.work_dir,"connection"))
+    setup("original-work-ancestry")
     local work=ordinary(path.join(ctx.work_dir,"connection-work"))
+    setup("original-directory-freshness")
     assert(not os.exists(root) and not os.exists(work),"preserving prior private session")
+    setup("fresh-label")
     local label="live-"..hash.uuid4():gsub("-",""):lower()
     assert(#label<=40 and label:match("^[a-z0-9%-]+$"),"invalid fresh session label")
     local session=path.join(work,".data/tmp/connect-"..label)
@@ -82,28 +128,136 @@ function open(ctx,e,server,expected,deadline,original)
             assert(observed[key]==retained[key],"original cleanup helper identity changed")
         end
     end
+    local function role_image_hash(file,original_hash)
+        -- A failed gameplay result is distinct from actual cancellation. Reuse
+        -- the prepared full-file hasher only while its real cancellation gate
+        -- permits it; cancelled/unknown cleanup keeps the original read path.
+        if e.role_hash_image and (not cleaning or ctx.cancelled()==false) then
+            assert(ctx._launch_environment==e and e.role_hash_image==e.image,
+                "original prepared role hashing owner changed")
+            if not cleaning then return e.files.file_hash(file) end
+            -- This is the same original cleanup allowance, never a new hash or
+            -- session grace period. Restore the shared deadline even on refusal.
+            local prior=e.role_hash_deadline
+            e.role_hash_deadline=math.min(prior or cleanup_end,cleanup_end)
+            local ok,value=pcall(e.files.file_hash,file)
+            e.role_hash_deadline=prior
+            assert(ok,"original prepared cleanup role hashing unavailable")
+            return value
+        end
+        if original_hash then return original_hash(file) end
+        return hash.sha256(file):upper()
+    end
+    -- A close that cannot be confirmed fails the release after removal; the
+    -- holder releases itself.
+    local function end_cleanup_hold()
+        local holder=cleanup_holder
+        cleanup_holder,cleanup_compared=nil,false
+        if holder and not pcall(holder.close) then holder_unconfirmed=true end
+    end
+    -- False for a lost holder, a reported change or an answer slower than a
+    -- complete comparison. Never an error. The caller then gives the holder up.
+    local function cleanup_unchanged()
+        local asked_at=os.mclock()
+        local asked,same=pcall(cleanup_holder.check)
+        return asked and same==true and os.mclock()-asked_at<2000
+    end
+    -- Everything the cleaning branch of binding() reads from disk. Without a
+    -- holder, or after a refused hold, every cleaning binding stays complete.
+    -- The role holder in private_files.lua also reads sources and engine state,
+    -- which cleanup neither reads nor may require.
+    local function begin_cleanup_hold()
+        if not (capability and e.image) then return end
+        local opened,holder=pcall(function()
+            assert(hash.sha256(e.image)==e.identity,"role input holder image changed")
+            return import("holder",{rootdir=path.join(ctx.root,"tools/pipeline/domains/launch/native"),
+                anonymous=true}).open(ctx,e.image)
+        end)
+        if not opened then return end
+        cleanup_holder=holder
+        local held=pcall(function()
+            for _,name in ipairs({"tools/pipeline/domains/daybreak/native",".cargo"}) do
+                local folder=path.join(ctx.root,name)
+                holder.hold("tree",folder)
+                for _,file in ipairs(original_files.entries(folder)) do holder.hold("file",path.join(folder,file)) end
+            end
+            for _,name in ipairs({"game/shared/networking/connection/private_process.rs",
+                    "game/shared/networking/connection/private_windows.rs",
+                    "game/shared/networking/connection/private_unix.rs",
+                    "tools/pipeline/domains/build/private_files.lua","tools/pipeline/domains/build/cargo.lua",
+                    "tools/pipeline/backends/"..e.host.."/build.lua"}) do
+                holder.hold("file",path.join(ctx.root,name))
+            end
+            for _,file in ipairs({server,server..".build.json",capability.worker,capability.selected.path,
+                    path.absolute(e.rustc,ctx.root),path.absolute(e.linker,ctx.root)}) do
+                holder.hold("file",file)
+            end
+            -- The first answer waits for the watches, before anything is read.
+            assert(holder.check()==true,"cleanup inputs not held")
+        end)
+        if not held then end_cleanup_hold() end
+    end
+    local function count(name)
+        if release_record then release_record[name]=release_record[name]+1 end
+    end
     local function binding()
         budget()
         assert(ctx.root==original_root and ctx.work_dir==original_work and server==original_server and
-            original.image==original_image and original.receipt==original_receipt and
-            hash.sha256(server):upper()==original_image,"original provisioning image changed")
+            original.image==original_image and original.receipt==original_receipt,"original provisioning image changed")
         if cleaning then
+            if cleanup_holder and cleanup_compared then
+                if cleanup_unchanged() then count("heldBindings");return capability.selected end
+                end_cleanup_hold()
+            end
+            assert(role_image_hash(server)==original_image,"original provisioning image changed")
             -- Cleanup consumes only the successful original handoff. This is a
             -- read-only identity comparison, never another admission after cancel.
             assert(capability and e.files.file_hash(server..".build.json")==original_receipt and
-                e.files.file_hash(capability.worker)==capability.workerSha256,"original cleanup custody changed")
+                role_image_hash(capability.worker,original_files.file_hash)==capability.workerSha256,"original cleanup custody changed")
             same_identity(private_build.identity(identity_ctx,identity_env,capability.selected.path),capability.identity)
+            count("completeBindings")
+            -- Reuse only a comparison the holder saw unchanged to its end.
+            if cleanup_holder then
+                if cleanup_unchanged() then cleanup_compared=true else end_cleanup_hold() end
+            end
             return capability.selected
         end
         local selected=build.private_role(ctx,e,server,expected)
         assert(selected.receiptSha256==original_receipt,"original provisioning receipt changed")
-        local observed=private_build.identity(identity_ctx,identity_env,selected.path)
-        assert(observed.sha256==expected and observed.sha256==selected.sha256,"original helper handoff differs")
+        -- Build just freshly hashed this server against receipt.program. Join
+        -- that actual observation to the independent original image through the
+        -- exact immutable receipt; do not immediately hash the same PE twice.
+        local proof_file=ordinary(server..".build.json")
+        assert(os.isfile(proof_file),"original provisioning receipt missing")
+        local proof_raw=io.readfile(proof_file,{encoding="binary"})
+        assert(type(proof_raw)=="string" and digest(proof_raw)==selected.receiptSha256,
+            "original provisioning receipt changed after verification")
+        local proof=core.decode(proof_raw,"original provisioning image receipt")
+        assert(proof.program==original_image,"original provisioning image changed")
+        assert(selected.sha256==expected,"original helper handoff differs")
         if capability then
             assert(selected.path==capability.selected.path and selected.receiptSha256==capability.selected.receiptSha256,
                 "original helper handoff replaced")
-            same_identity(observed,capability.identity)
+            -- Build.private_role has just recomputed every private identity field
+            -- and compared it with the same immutable original receipt. Its
+            -- verify(identity(...), row.privateHelper) plus the unchanged receipt
+            -- proves the same_identity relation; do not immediately recompute
+            -- that identical helper/source/compiler/linker identity a second time.
         else
+            -- Retain the first independently checked identity for the distinct
+            -- cleanup-only path, which still recomputes and compares it directly.
+            local observed=private_build.identity(identity_ctx,identity_env,selected.path)
+            assert(observed.sha256==expected and observed.sha256==selected.sha256,"original helper handoff differs")
+            -- Bind this separate initial snapshot to ALL fields of the actual
+            -- immutable receipt, not only its image digest. A changed source or
+            -- toolchain during that snapshot must refuse before retaining it.
+            local receipt_raw=io.readfile(server..".build.json",{encoding="binary"})
+            assert(type(receipt_raw)=="string" and digest(receipt_raw)==original_receipt,
+                "original helper identity receipt changed")
+            local receipt=core.decode(receipt_raw,"original helper identity receipt")
+            assert(type(receipt)=="table" and type(receipt.privateHelper)=="table",
+                "original helper identity receipt missing")
+            same_identity(observed,receipt.privateHelper)
             local envs={};for key,value in pairs(selected.envs) do envs[key]=value end
             local worker=path.join(path.directory(server),"wreckshop-worker"..e.exe_suffix)
             capability={selected={path=selected.path,sha256=selected.sha256,receiptSha256=selected.receiptSha256,envs=envs},
@@ -118,11 +272,12 @@ function open(ctx,e,server,expected,deadline,original)
         return file
     end
     local function operation(file,mode,payload,parent)
+        assert(table.empty(uncertain),"original private custody unresolved; no new operation")
         local observed=parent and diagnostic("PrivateOperation",parent) or nil
         phase(observed,"preconditions","entered")
         file=own(file);payload=payload or ""
         assert(#payload<=4096 and (mode=="directory" or mode=="read" or mode=="write" or mode=="remove" or mode=="remove-directory"),"private operation outside bounds")
-        assert(not cleaning or (mode=="read" and tracked[file] or mode=="remove" and tracked[file] or mode=="remove-directory" and (file==root or file==session)),
+        assert(not cleaning or (mode=="read" and (tracked[file] or adopting[file]) or mode=="remove" and tracked[file] or mode=="remove-directory" and (file==root or file==session)),
             "cleanup cannot acquire or publish private state")
         phase(observed,"preconditions","returned")
         phase(observed,"original-binding","entered")
@@ -134,53 +289,191 @@ function open(ctx,e,server,expected,deadline,original)
             return math.max(1,math.floor(operation_end-os.mclock()))
         end
         local ends,child,done = {},nil,false
-        local function pair()
-            local r,w=pipe.openpair("AA",8192)
+        local terminal_status,terminal_streams;local transport_drained=false
+        local buffer,error_buffer=bytes(4097),bytes(4097)
+        retained_io[#retained_io+1]=buffer;retained_io[#retained_io+1]=error_buffer
+        local raw,error_raw="",""
+        -- Match the reviewed public Windows original-handle wait/close path.
+        -- A scheduled wait(0) otherwise suspends without a timer in pinned Xmake.
+        local function child_call(action)
+            if ctx.host=="windows" then return coroutine.wrap(action)() end
+            return action()
+        end
+        local function pair(mode)
+            assert(mode=="BA" or mode=="AB","invalid original stdio pipe mode")
+        local r,w=pipe.openpair(mode,8192)
             assert(r and w,"private pipe acquisition failed")
             table.insert(ends,r);table.insert(ends,w)
             return r,w
         end
         local ok,result=pcall(function()
             phase(observed,"pipe-acquisition","entered")
-            local input,writer=pair();local reader,output=pair();local errors,error_writer=pair()
+            -- TBox ignores pair modes on Windows; native adapter handles overlapped IO.
+            -- Installed pipe.lua: BA=blocking reader, AB=blocking writer.
+            local input,writer=pair("BA");local reader,output=pair("AB");local errors,error_writer=pair("AB")
             phase(observed,"pipe-acquisition","returned")
             local vars={}
             for k,v in pairs(original_envs) do vars[k]=v end
             vars.WRECKSHOP_PRIVATE_PATH=file;vars.WRECKSHOP_PRIVATE_MODE=mode
+            vars.WRECKSHOP_PRIVATE_INPUT_LENGTH=tostring(#payload)
             local envs={};for k,v in pairs(vars) do table.insert(envs,k.."="..v) end;table.sort(envs)
             phase(observed,"child-start","entered")
             child=assert(process.openv(selected.path,{"--single"},{curdir=ctx.root,envs=envs,stdin=input,stdout=output,stderr=error_writer}),"private child unavailable")
             phase(observed,"child-start","returned")
             phase(observed,"input-completion","entered")
-            input:close();output:close();error_writer:close()
-            if #payload>0 then assert(writer:write(payload,{block=true,timeout=operation_budget()})==#payload,"private input incomplete") end
-            writer:close()
-            phase(observed,"input-completion","returned")
+            local function close_input(endpoint,name)
+                phase(observed,name,"entered")
+                close_wrapped(endpoint,"private input endpoint close failed")
+                local value=nil
+                if observed then
+                    observed.closeResult={stage=name,type=type(value),
+                        status="confirmed-closed"}
+                end
+                assert(endpoint:cdata()==nil,"private input endpoint close failed")
+                phase(observed,name,"returned")
+            end
+            close_input(input,"input-reader-close")
+            -- Keep parent server-writer copies: TBox close disconnects the child.
+            if #payload>0 then
+                local request_bytes=bytes(payload);retained_io[#retained_io+1]=request_bytes
+                assert(writer:write(request_bytes,{block=true,timeout=operation_budget()})==#payload,"private input incomplete")
+            end
+            -- Request writer closes only after native consumed-input acknowledgement.
+            phase(observed,"input-publication","returned")
             phase(observed,"terminal-and-output","entered")
-            local raw="";local buffer=bytes(4097);local eof=false
+            local eof=false
+            local input_ack=false;local ack="private-input-consumed\n"
+            local error_eof=false
+            local function receive_error()
+                operation_budget()
+                local n,detail=errors:read(error_buffer,4097,{block=false})
+                assert(type(n)=="number" and not(n<0 and detail~=nil),"private error stream read failed")
+                if n<0 then error_eof=true
+                elseif n>0 then
+                    error_raw=error_raw..error_buffer:str(1,n)
+                    if #error_raw>512 and observed then
+                        observed.nativeFailure="native-signal-oversized"
+                        observed.nativeSignal={form="oversized",eof=false}
+                    end
+                    assert(#error_raw<=512,"private error stream oversized")
+                end
+                return n
+            end
             local function receive()
                 operation_budget()
                 local n,detail=reader:read(buffer,4097,{block=false})
                 -- The second result is a bytes view on success, an error string on failure.
                 assert(type(n)=="number" and not (n<0 and detail~=nil),"private output read failed")
                 if n<0 then eof=true
-                elseif n>0 then raw=raw..buffer:str(1,n);assert(#raw<=4096,"private output oversized") end
+                elseif n>0 then
+                    raw=raw..buffer:str(1,n)
+                    if not input_ack and #raw>=#ack and raw:sub(1,#ack)==ack then
+                        raw=raw:sub(#ack+1);input_ack=true
+                        close_input(writer,"request-writer-close")
+                        if observed then observed.inputAcknowledged=true end
+                        phase(observed,"input-completion","returned")
+                    end
+                    assert(#raw<=4096,"private output oversized")
+                end
                 return n
             end
             while true do
                 operation_budget()
                 if not eof then receive() end
-                local ended,status=child:wait(0)
+                if not error_eof then receive_error() end
+                local ended,status=child_call(function() return child:wait(0) end)
                 if ended==1 then
                     -- A genuine terminal remains known even if status or drain
                     -- rejects the operation. Do not kill an already ended child.
-                    done=true
+                    done=true;terminal_status=status
                     phase(observed,"child-terminal","observed")
                     phase(observed,"output-drain","entered")
-                    while not eof do if receive()==0 then budget();os.sleep(1) end end
+                    if observed then observed.childStatus={type=type(status),result=type(status)=="number" and (status==0 and "zero" or "nonzero") or "unavailable"} end
+                    local streams={{reader=reader,writer=output,buffer=buffer,raw=raw,limit=4096},
+                        {reader=errors,writer=error_writer,buffer=error_buffer,raw=error_raw,limit=512}}
+                    local drain=import("pipe_drain",{rootdir=os.scriptdir(),anonymous=true})
+                    terminal_streams=streams
+                    local flushed,exit_stage,exit_kind=drain.completion(status)
+                    if observed then
+                        observed.nativeOutputCompletion=flushed and "confirmed" or "unavailable"
+                        observed.nativeExitStage=exit_stage;observed.nativeExitKind=exit_kind
+                    end
+                    if not flushed then
+                        if observed then
+                            observed.nativeOutputCompletion="unavailable"
+                            observed.nativeExitKind=exit_kind
+                        end
+                        uncertain[#uncertain+1]={endpoints=ends};ends={};error_raw=""
+                    end
+                    drain.after_terminal(
+                        streams,operation_budget,function(endpoint)
+                            close_wrapped(endpoint,"original terminal writer close unresolved")
+                        end,flushed)
+                    raw,error_raw=streams[1].raw,streams[2].raw;eof,error_eof=true,true;transport_drained=true
+                    if observed then
+                        local entry,body=error_raw:match("^(private%-file%-entry:single\r?\n)(.*)$")
+                        local signal_body=entry and body or error_raw
+                        observed.rustEntry=entry and "observed-single-entry" or "unavailable"
+                        if #raw>0 then observed.stdoutBytes=#raw end
+                        local exit=status
+                        if type(exit)=="number" and exit<0 then exit=exit+4294967296 end
+                        if exit==0 then observed.exitKind="zero"
+                        elseif exit==1 then observed.exitKind="helper-failure-status"
+                        elseif exit==101 then observed.exitKind="rust-panic-status"
+                        elseif type(exit)=="number" and exit>=3221225472 and exit<=4294967295 then
+                            observed.exitKind="windows-status-range-unresolved"
+                        else observed.exitKind="unexpected-status" end
+                        local category=signal_body:match("^private%-file%-failure:([a-z%-]+)\r?\nnative private file worker refused; evidence preserved\r?\n$")
+                        local permitted={invocation=true,["entry-write"]=true,["input-length"]=true,["input-buffer-guard"]=true,["input-ack-write"]=true,["input-eof"]=true,["input-path"]=true,["input-mode"]=true,["input-bytes"]=true,
+                            ["native-operation"]=true,["directory-ancestry"]=true,["directory-descriptor"]=true,
+                            ["directory-path-encoding"]=true,["directory-create"]=true,["directory-open-validation"]=true,
+                            ["directory-open-ancestry"]=true,["directory-open-encoding"]=true,["directory-open"]=true,
+                            ["directory-metadata"]=true,["directory-standard-information"]=true,
+                            ["directory-expected-descriptor"]=true,["directory-observed-descriptor"]=true,
+                            ["directory-descriptor-comparison"]=true,["output-bound"]=true,["output-write"]=true}
+                        local stages={"invocation","entry-write","input-path","input-mode","input-bytes","native-operation",
+                            "directory-ancestry","directory-descriptor","directory-path-encoding","directory-create","directory-open-validation",
+                            "directory-open-ancestry","directory-open-encoding","directory-open","directory-metadata","directory-standard-information",
+                            "directory-expected-descriptor","directory-observed-descriptor","directory-descriptor-comparison","output-bound","output-write","input-length","input-buffer-guard","input-ack-write","input-eof"}
+                        local base,family
+                        if type(exit)=="number" and exit%1==0 then
+                            if exit>=40 and exit<40+#stages then base,family=40,"native-error-reported"
+                            elseif exit>=104 and exit<104+#stages then base,family=104,"native-error-report-unavailable"
+                            elseif exit>=168 and exit<168+#stages then base,family=168,"caught-panic-at-boundary"
+                            elseif exit>=216 and exit<216+#stages then base,family=216,"native-output-flush-unavailable" end
+                        end
+                        if base then
+                            observed.nativeExitStage=stages[exit-base+1]
+                            observed.nativeExitKind=family
+                            observed.exitKind=family
+                            -- Status channel is diagnostic, never substitute stderr/entry proof.
+                            observed.nativeChannels=category and category==observed.nativeExitStage and
+                                "consistent" or "no-matching-stream-category"
+                        end
+                        observed.nativeSignal={bytes=#error_raw,eof=error_eof,
+                            form=signal_body=="" and "absent" or category and
+                                (permitted[category] and "fixed-category" or "unknown-category") or "unexpected-output"}
+                        observed.nativeFailure=status==0 and "none" or category and permitted[category] and category or
+                            (signal_body=="" and "native-signal-absent" or "native-signal-unexpected")
+                        -- Windows may fail before Rust main can emit a category.
+                        -- Match the installed Xmake process.lua's documented status;
+                        -- never query dependency names or publish exit/error contents.
+                        if status==-1073741515 or status==3221225781 then
+                            observed.nativeStartup="loader-dependency-unavailable"
+                        elseif type(status)=="number" and status~=0 then
+                            observed.nativeStartup="nonzero-origin-unresolved"
+                        else observed.nativeStartup="no-startup-failure-established" end
+                    end
+                    error_raw="" -- never publish opaque stderr or error details
                     phase(observed,"output-drain","returned")
                     phase(observed,"child-status","entered")
-                    assert(status==0,"private child refused")
+                    if observed then
+                        observed.childStatus={type=type(status),
+                            result=type(status)=="number" and
+                                (status==0 and "zero" or "nonzero") or "unavailable"}
+                    end
+                    assert(type(status)=="number" and status==0,"private child refused")
+                    assert(input_ack,"private input consumption not acknowledged")
                     phase(observed,"child-status","returned")
                     return raw
                 end
@@ -190,11 +483,38 @@ function open(ctx,e,server,expected,deadline,original)
         end)
         if observed and not ok then observed.failureStage=observed.stage end
         phase(observed,"original-child-cleanup","entered")
-        local cleanup=true
+        local cleanup=table.empty(uncertain)
+        local cleanup_end=os.mclock()+2000 -- one original wait/drain allowance
         if child then
-            if not done then cleanup=pcall(function() child:kill();assert(child:wait(2000)==1,"private child cleanup terminal unresolved") end) end
+            if not done then
+                local waited,status=pcall(function()
+                    child:kill()
+                    local ended,code=child_call(function() return child:wait(math.max(0,math.floor(cleanup_end-os.mclock()))) end)
+                    assert(ended==1,"private child cleanup terminal unresolved")
+                    return code
+                end)
+                cleanup=cleanup and waited
+                if waited then done=true;terminal_status=status end
+            end
+            if done and table.empty(uncertain) and not transport_drained then
+                local drain=import("pipe_drain",{rootdir=os.scriptdir(),anonymous=true})
+                local flushed,stage,kind=drain.completion(terminal_status)
+                local streams=terminal_streams or {{reader=ends[3],writer=ends[4],buffer=buffer,raw=raw,limit=4096},
+                    {reader=ends[5],writer=ends[6],buffer=error_buffer,raw=error_raw,limit=512}}
+                local drained=false
+                if flushed then
+                    drained=pcall(drain.after_terminal,streams,function()
+                        assert(os.mclock()<cleanup_end,"original private cleanup drain deadline")
+                    end,function(endpoint) close_wrapped(endpoint,"original cleanup writer close unresolved") end,true)
+                end
+                if observed then observed.cleanupTransport={completion=flushed and "confirmed" or "unavailable",stage=stage,kind=kind,drained=drained} end
+                if not flushed or not drained then
+                    uncertain[#uncertain+1]={endpoints=ends,streams=streams};ends={}
+                    cleanup=false -- termination is not flush or actual EOF proof
+                else transport_drained=true end
+            end
             if done or cleanup then
-                local released=pcall(function() child:close() end);cleanup=cleanup and released
+                local released=pcall(function() child_call(function() close_wrapped(child,"private child close unresolved") end) end);cleanup=cleanup and released
                 if not released then table.insert(uncertain,{child=child,endpoints=ends});ends={} end
             else
                 -- Keep the original handle/endpoints. Unknown terminal is never cleanup success.
@@ -203,7 +523,7 @@ function open(ctx,e,server,expected,deadline,original)
         end
         for _,endpoint in ipairs(ends) do
             if endpoint:cdata() then
-                local released=pcall(function() endpoint:close() end);cleanup=cleanup and released
+                local released=pcall(function() close_wrapped(endpoint,"private endpoint close unresolved") end);cleanup=cleanup and released
                 if not released then table.insert(uncertain,{endpoints={endpoint}}) end
             end
         end
@@ -212,6 +532,7 @@ function open(ctx,e,server,expected,deadline,original)
             observed.cleanupStatus=cleanup and "returned" or "unavailable"
             if not cleanup and not observed.failureStage then observed.failureStage="original-child-cleanup" end
         end
+        if cleanup then for key in pairs(retained_io) do retained_io[key]=nil end end
         assert(ok and cleanup,"private operation or cleanup failed; state preserved")
         phase(observed,"original-recheck","entered")
         binding()
@@ -229,6 +550,7 @@ function open(ctx,e,server,expected,deadline,original)
     local function write(file,raw,parent)
         phase(parent,"request-creation","entered")
         assert(not os.exists(file) and not tracked[file],"private output already exists")
+        intended[file]=digest(raw)
         operation(file,"write",raw,parent)
         phase(parent,"request-creation","returned")
         phase(parent,"request-verification","entered")
@@ -237,34 +559,227 @@ function open(ctx,e,server,expected,deadline,original)
     end
     local object={directory=session,working=work,label=label}
     -- Retain actual unresolved handles even if preparation cannot return a provider.
+    setup("custody-installation")
     assert(not ctx.daybreak_private_custody,"original private custody already allocated")
     ctx.daybreak_private_custody=object
     object.unresolved=uncertain
+    object.transportBuffers=retained_io
+    -- From a role request to its native acquisition one complete verification
+    -- is reused while the native holder keeps its inputs unchanged. A planned
+    -- replacement window extends that until the named role is acquired.
+    -- reverify() releases the holder and repeats the complete check.
+    local hold_until
+    -- The Full control block and B's clean quit run under one planned hold.
+    local window
+    function object.open_control_window(planned_ms,times)
+        assert(not cleaning,"cleanup cannot hold role inputs")
+        window=window or import("control_window",{rootdir=os.scriptdir(),anonymous=true}).new(private_build,ctx,e,binding)
+        window.open(planned_ms,times)
+    end
+    -- Releases the hold and repeats the complete check.
+    function object.close_control_window(times)
+        assert(window,"no open control window")
+        window.close(times)
+    end
+    function object.begin_start(through)
+        assert(not cleaning,"cleanup cannot hold role inputs")
+        if window then window.refuse_start() end
+        hold_until=through or hold_until
+        private_build.begin_role_start(ctx,e)
+    end
+    -- Whether an earlier role's hold still covers `through`.
+    function object.holding(through)
+        return hold_until==through and e.role_start~=nil
+    end
+    local function end_start()
+        hold_until=nil
+        if window then window.drop() end
+        local closed_role,problem=pcall(private_build.end_role_start,e)
+        if not closed_role then role_exit_unconfirmed=true;raise("%s",problem) end
+    end
+    -- The replacement window ends its hold here, so a failed close is kept.
+    object.release_role_hold=end_start
+    function object.held_program(file)
+        return private_build.held_program(e,file)
+    end
+    function object.reverify()
+        -- An open control window ends only through close_control_window.
+        if window then window.refuse_start() end
+        end_start()
+        binding()
+        return true
+    end
     function object.expect(role)
         assert(not cleaning,"cleanup cannot acquire a role");budget()
         assert(not expected_roles[role] and not originals[role],"original role request reused")
         expected_roles[role]=true
     end
+    -- Registered no-game fixture: exactly two original directory operations.
+    -- No endpoint, role expectation, credential, provision or issuance is used.
+    function object.directory_original_fixture()
+        assert(ctx.daybreak_directory_fixture==true and ctx.name=="launch-entry" and ctx.offline==true and
+            not ctx.slot and not os.getenv("WRECKSHOP_VALIDATION_SLOT") and object.endpoint==nil and
+            table.empty(expected_roles) and table.empty(originals) and issued==0 and not cleaning,
+            "unselected original directory fixture")
+        local parent=diagnostic("DirectoryFixture")
+        assert(parent,"original fixture diagnostics required")
+        local first=#ctx.launch_record.daybreakOperations+1
+        assert(operation(root,"directory",nil,parent)=="","directory helper output differed")
+        local positive=ctx.launch_record.daybreakOperations[first]
+        assert(positive and positive.kind=="PrivateOperation" and positive.status=="returned" and
+            positive.cleanupStatus=="returned" and positive.childStatus.result=="zero" and
+            positive.rustEntry=="observed-single-entry" and positive.inputAcknowledged==true and os.isdir(root),
+            "original directory positive incomplete")
+        local second=#ctx.launch_record.daybreakOperations+1
+        local accepted=pcall(operation,root,"directory","",parent)
+        local negative=ctx.launch_record.daybreakOperations[second]
+        assert(not accepted and negative and negative.kind=="PrivateOperation" and
+            negative.failureStage=="child-status" and negative.childStatus.type=="number" and
+            negative.childStatus.result=="nonzero" and negative.rustEntry=="observed-single-entry" and
+            negative.inputAcknowledged==true and negative.nativeFailure=="directory-create" and negative.nativeExitStage=="directory-create" and
+            negative.nativeExitKind=="native-error-reported" and negative.nativeChannels=="consistent" and
+            negative.nativeSignal.form=="fixed-category" and negative.nativeSignal.eof==true and
+            negative.cleanupStatus=="returned" and table.empty(uncertain),
+            "original existing-directory refusal incomplete")
+        returned(parent)
+        return {positive=true,existingTargetRefused=true,originalTerminalsAndDrains=true}
+    end
+    function object.binding_cost_fixture()
+        assert(ctx.daybreak_binding_fixture==true and ctx.name=="launch-entry" and ctx.scope=="case" and
+            (ctx.cases[1].id=="private-helper-binding-cost" or ctx.cases[1].id=="private-helper-binding-cost-held") and
+            ctx.offline==true and not ctx.slot and
+            not ctx.data_root and not os.getenv("WRECKSHOP_VALIDATION_SLOT") and object.endpoint==nil and
+            table.empty(expected_roles) and table.empty(originals) and table.empty(tracked) and issued==0 and not cleaning,
+            "unselected original binding cost fixture")
+        local setup=diagnostic("BindingCostSetup")
+        assert(operation(root,"directory",nil,setup)=="","binding fixture directory failed")
+        local response=path.join(root,"response.data")
+        local reply=string.rep("R",2064)
+        write(response,reply,setup)
+        returned(setup)
+        local parent=diagnostic("BindingCost")
+        assert(parent,"binding fixture observation missing")
+        local first=#ctx.launch_record.daybreakOperations+1
+        local request=path.join(root,"request.data")
+        write(request,string.rep("Q",78),parent)
+        assert(remember(response,parent)==reply,"original binding response differs")
+        assert(digest(operation(response,"read",nil,parent))==tracked[response],"original binding verification differs")
+        local last=#ctx.launch_record.daybreakOperations
+        assert(last-first+1==4,"original binding operation count differs")
+        local total,binding=0,0
+        for index=first,last do
+            local row=ctx.launch_record.daybreakOperations[index]
+            assert(row.parentOrdinal==parent.ordinal and row.kind=="PrivateOperation" and row.status=="returned" and
+                row.cleanupStatus=="returned" and row.childStatus.result=="zero" and
+                row.rustEntry=="observed-single-entry" and row.inputAcknowledged==true,
+                "original binding operation incomplete")
+            total=total+row.returnedMs-row.enteredMs
+            local entered={};local count=0
+            for _,point in ipairs(row.phases) do
+                if point.stage=="original-binding" or point.stage=="original-recheck" then
+                    if point.status=="entered" then entered[point.stage]=point.atMs
+                    elseif point.status=="returned" then
+                        assert(entered[point.stage] and point.atMs>=entered[point.stage],"invalid binding clock")
+                        binding=binding+point.atMs-entered[point.stage];count=count+1
+                    end
+                end
+            end
+            assert(count==2,"missing original pre/post binding")
+        end
+        returned(parent)
+        return {operations=4,bindings=8,elapsedMs=parent.returnedMs-parent.enteredMs,
+            operationMs=total,bindingMs=binding,otherMs=total-binding}
+    end
+    -- WS-266: a first start of this image can take longer than a private child's
+    -- 10 s. Start it once, refused by its argument parser before any role code,
+    -- under its own limit, before a private file exists. The 10 s are unchanged.
+    local SERVER_START_MS=60000
+    local function start_server_once()
+        budget()
+        local selected=binding()
+        local limit=math.min(deadline,request_deadline or deadline)
+        local started=os.mclock()
+        local ran,row=pcall(native.run,ctx,{argv={server,"--provision"},cwd=ctx.work_dir,envs=selected.envs,
+            dir=path.join(ctx.work_dir,"server-start"),
+            timeout_ms=math.max(1,math.min(SERVER_START_MS,math.floor(limit-started))),deadline=deadline,
+            verify=function() binding() end,allow_failure=true})
+        if ctx.launch_record then ctx.launch_record.serverStartMs=os.mclock()-started end
+        -- A cancellation or an ended session keeps its own failure.
+        budget()
+        if not (ran and row.code==1 and row.stderr:find("usage: wreckshop --provision",1,true)) then
+            -- The launcher keeps its own kind in the process row. The session's
+            -- failure code is read from launch_failure before the raised text.
+            ctx.launch_failure="server image not ready"
+            raise("server image not ready")
+        end
+    end
+    local function publish_session(endpoint,observed)
+        setup("prepare-server-start")
+        start_server_once()
+        setup("prepare-directory")
+        operation(root,"directory",nil,observed)
+        setup("prepare-work-directory")
+        os.mkdir(path.join(work,".data/tmp"))
+        local request=path.join(root,"provision.toml")
+        setup("prepare-request")
+        write(request,'label = "'..label..'"\nendpoint = "'..endpoint..'"\nplayers = [1, 2]\n',observed)
+        setup("prepare-helper-binding")
+        local selected=binding()
+        setup("prepare-native-provision")
+        provisioning=true
+        native.run(ctx,{argv={server,"--provision",request},cwd=work,envs=selected.envs,
+            dir=path.join(ctx.work_dir,"provision"),timeout_ms=budget(),deadline=deadline,
+            verify=function() binding() end,logs_only=true})
+        setup("prepare-original-output-retention")
+        for _,name in ipairs({"server.bin","client-0.token","client-1.token","tickets.list"}) do remember(path.join(session,name),observed) end
+        setup("prepare-policy-publication")
+        write(path.join(session,"policy.toml"),"movement = true\nread_x = true\ncontact = true\n",observed)
+        setup("prepare-qualification")
+        qualification=os.getenv("WRECKSHOP_LOCAL_QUALIFICATION")
+        assert(not qualification or qualification=="1","invalid local qualification opt-in")
+        setup("prepare-issuer-publication")
+        write(path.join(session,"issuer.toml"),"version = 1\nqualification = "..(qualification=="1" and "true" or "false").."\n",observed)
+    end
     function object.prepare(endpoint)
+        setup("prepare-input-contract")
+        local observed=diagnostic("Preparation")
         assert(not cleaning and object.endpoint==nil,"original preparation reused");budget()
         -- Native parser remains authoritative. Only the original explicit loopback intent enters it.
         assert(type(endpoint)=="string" and endpoint:match("^127%.0%.0%.1:%d+$"),"explicit loopback endpoint required")
         local port=tonumber(endpoint:match(":(%d+)$"));assert(port and port>=1 and port<=65535,"invalid local port")
         object.endpoint=endpoint
-        operation(root,"directory")
-        os.mkdir(path.join(work,".data/tmp"))
-        local request=path.join(root,"provision.toml")
-        write(request,'label = "'..label..'"\nendpoint = "'..endpoint..'"\nplayers = [1, 2]\n')
-        local selected=binding()
-        native.run(ctx,{argv={server,"--provision",request},cwd=work,envs=selected.envs,
-            dir=path.join(ctx.work_dir,"provision"),timeout_ms=budget(),deadline=deadline,
-            verify=function() binding() end,logs_only=true})
-        for _,name in ipairs({"server.bin","client-0.token","client-1.token","tickets.list"}) do remember(path.join(session,name)) end
-        write(path.join(session,"policy.toml"),"movement = true\nread_x = true\ncontact = true\n")
-        qualification=os.getenv("WRECKSHOP_LOCAL_QUALIFICATION")
-        assert(not qualification or qualification=="1","invalid local qualification opt-in")
-        write(path.join(session,"issuer.toml"),"version = 1\nqualification = "..(qualification=="1" and "true" or "false").."\n")
+        -- One preparation makes two dozen bindings of the same inputs. Verify
+        -- them once and let the native holder keep them unchanged until return.
+        -- Without a holder every binding stays complete.
+        private_build.begin_role_start(ctx,e)
+        local ok,failure=pcall(publish_session,endpoint,observed)
+        local closed_hold,hold_failure=pcall(end_start)
+        if not ok then raise("%s",failure) end
+        if not closed_hold then raise("%s",hold_failure) end
+        returned(observed)
+        setup("prepare-return","returned")
         return object
+    end
+    local reservations={}
+    function object.reserve(player,attempt)
+        budget()
+        assert(not cleaning and object.endpoint and attempt==1 and issued==0 and
+            (player=="A" or player=="B") and not reservations[player],"invalid original paired reservation")
+        local index=player=="A" and 1 or 2
+        local file=path.join(session,"issued-"..index..".token")
+        assert(not os.exists(file) and not tracked[file],"paired reservation already populated")
+        reservations[player]=file
+        return file
+    end
+    -- The replacement ticket RejoinVariant issues before B is lost. Its name is
+    -- recorded, absent, before the request: the Host may write it while the issue
+    -- fails, and release then adopts and removes it. It is also removed last.
+    function object.issue_early(player,attempt)
+        assert(not early_file,"private issuance order refused")
+        local file=path.join(session,"issued-"..(issued+1)..".token")
+        assert(not os.exists(file) and not tracked[file],"fresh ticket output already exists")
+        early_file=file
+        return object.issue(player,attempt)
     end
     function object.issue(player,attempt)
         local observed=diagnostic("Issue")
@@ -277,6 +792,7 @@ function open(ctx,e,server,expected,deadline,original)
         assert(ordinal[player] and attempt==ordinal[player]+1 and attempt<=4 and issued<8,"private issuance order refused")
         local next=issued+1
         local file=path.join(session,"issued-"..next..".token")
+        assert(not reservations[player] or reservations[player]==file,"original paired issuance order changed")
         assert(not os.exists(file),"fresh ticket output already exists")
         local reference="issue-"..hash.uuid4():gsub("-",""):lower()
         phase(observed,"preconditions","returned")
@@ -288,9 +804,10 @@ function open(ctx,e,server,expected,deadline,original)
         local ok,result=pcall(function()
             while true do
                 budget()
-                if os.isfile(file) then
+                if ticket_complete(file,#prefix+2048) then
                     phase(observed,"response-read","entered")
                     local read,raw=pcall(operation,file,"read",nil,observed)
+                    assert(table.empty(uncertain),"original private custody unresolved; response polling refused")
                     if read then phase(observed,"response-read","returned") end
                     phase(observed,"response-verification","entered")
                     if read and #raw==#prefix+2048 and raw:sub(1,#prefix)==prefix then
@@ -332,6 +849,8 @@ function open(ctx,e,server,expected,deadline,original)
         return decimal
     end
     function object.control(name,before,host,exercise)
+        -- active() refuses if the window's hold was ended or replaced.
+        if not (window and window.active()) then end_start() end
         local observed=diagnostic("Control")
         if observed then
             observed.nativeApplication="unavailable"
@@ -436,7 +955,16 @@ function open(ctx,e,server,expected,deadline,original)
         returned(observed)
         return proof
     end
-    function object.verify(file) assert(tracked[file] and digest(operation(file,"read"))==tracked[file],"private custody changed");return true end
+    function object.verify(file)
+        -- Attribution of the existing original read only; no operand or digest
+        -- crosses the diagnostic boundary. A failed check never returns credit.
+        local observed=diagnostic("Verify")
+        phase(observed,"original-tracked-verification","entered")
+        assert(tracked[file] and digest(operation(file,"read",nil,observed))==tracked[file],"private custody changed")
+        phase(observed,"original-tracked-verification","returned")
+        returned(observed)
+        return true
+    end
     function object.write(file,raw) write(file,raw) end
     function object.read(file) return remember(file) end
     function object.register(record)
@@ -446,13 +974,29 @@ function open(ctx,e,server,expected,deadline,original)
         assert(row.schema==1 and row.pid==record.pid and type(row.capture)=="string" and #row.capture==32,"original native acquisition missing")
         originals[record.role]={record=record,capture=row.capture,pid=row.pid,directory=record.directory,
             run=record.run,session=record.session,identity=record.identity}
+        -- Asked for every role while its PID exists. The image was opened
+        -- before this start first hashed it. Without a hold the launcher row
+        -- gets no imageHold, and a lost holder raises.
+        local kept=record.image and private_build.held_image(e,record.image)
+        local released=not hold_until or record.role==hold_until
+        if released and not kept then private_build.confirm_role_start(e) end
+        if kept and ctx.launch_record then
+            for _,attempt in ipairs(ctx.launch_record.processes or {}) do
+                if attempt.capture==row.capture then
+                    attempt.imageHold={status="held",sha256=kept.sha256,pid=row.pid,
+                        sinceMs=kept.sinceMs,acquiredMs=os.mclock()}
+                end
+            end
+        end
+        if released then end_start() end
         -- This original child already exists. Retain its actual acquisition
         -- before admission can refuse on cancellation/deadline; refusal grants
         -- no new operation and cannot erase an original cleanup obligation.
         budget()
         return true
     end
-    function object.closed_roles(only)
+    function object.closed_roles(only,purpose)
+        assert(purpose==nil or purpose=="failed-teardown","invalid original closure purpose")
         local rows={}
         for role,original_role in pairs(originals) do
           if not only or only==role then
@@ -461,8 +1005,21 @@ function open(ctx,e,server,expected,deadline,original)
             local running=core.read(path.join(dir,"running.json"))
             local row=core.read(path.join(dir,"terminal.json"))
             assert(running.capture==original_role.capture and running.pid==original_role.pid and row.schema==1 and
-                row.pid==original_role.pid and row.cleanup_failed==false and row.held==false and
-                core.is_array(row.remaining) and #row.remaining==0,"original native terminal/cleanup missing")
+                row.pid==original_role.pid and row.cleanup_failed==false and
+                core.is_array(row.remaining) and type(row.held)=="boolean","original native terminal/cleanup missing")
+            if purpose=="failed-teardown" then
+                -- Preserve PRE-stop held/remaining. Disposal needs the separate
+                -- actual native POST-stop fact, never a reconstructed boolean.
+                assert(row.post_stop_job_empty==true and row.accounting_complete==true,
+                    "original post-stop native disposal unconfirmed")
+                if role=="Host" then
+                    local checked=import("worker_completion",{rootdir=os.scriptdir(),anonymous=true}).check_disposal(
+                        {hostPresent=true,hostAccounting=row})
+                    assert(checked.ok,"original post-stop Host disposal unqualified")
+                end
+            else
+                assert(row.held==false and #row.remaining==0,"original native terminal/cleanup missing")
+            end
             local observed=row.capture_status
             assert(observed and observed.capture==original_role.capture and observed.pid==original_role.pid and
                 observed.schema==1 and observed.final==true and core.is_array(observed.streams) and #observed.streams==2,
@@ -478,22 +1035,84 @@ function open(ctx,e,server,expected,deadline,original)
         end
         return rows
     end
-    function object.release()
-        assert(not closed,"original cleanup already completed")
-        if not cleanup_end then cleanup_end=os.mclock()+30000 end
-        assert(os.mclock()<cleanup_end,"original cleanup allowance expired; state preserved")
-        assert(table.empty(uncertain),"original private child terminal unresolved; state preserved")
-        for role in pairs(expected_roles) do
-            assert(originals[role],"original requested role has no retained acquisition/closure; state preserved")
+    -- Stage names and clock values only, so a live run shows its margin.
+    local function release_stage(name)
+        if not release_record then return end
+        local now=os.mclock()
+        local last=release_record.stages[#release_record.stages]
+        if last and not last.endedMs then last.endedMs=now end
+        if name then
+            release_record.stage=name
+            table.insert(release_record.stages,{stage=name,startedMs=now})
         end
-        local rows=object.closed_roles()
+    end
+    local function release_session(purpose)
+        -- Fixed source boundary only; never an exception, resource identity or
+        -- release verdict. Keep preparation's original report unchanged.
+        local release_observed=diagnostic("Release")
+        release_record=nil;holder_unconfirmed=false
+        if type(ctx.launch_record)=="table" then
+            release_record={schemaVersion=1,stage="input-contract",status="entered",
+                completeBindings=0,heldBindings=0,stages=core.array()}
+            ctx.launch_record.daybreakConnectionRelease=release_record
+        end
+        release_stage("input-contract")
+        assert(purpose==nil or purpose=="failed-teardown","invalid original release purpose")
+        assert(not closed,"original cleanup already completed")
+        -- First, so no refusal below can leave a holder. An unconfirmed holder
+        -- exit never blocks credential removal; it fails the release after it.
+        local holder_closed=pcall(end_start)
+        if not cleanup_end then cleanup_end=os.mclock()+30000 end
+        if release_record then release_record.allowanceEndMs=cleanup_end end
+        assert(os.mclock()<cleanup_end,"original cleanup allowance expired; state preserved")
+        release_stage("private-child-custody")
+        assert(table.empty(uncertain),"original private child terminal unresolved; state preserved")
+        release_stage("original-acquisitions")
+        local completion=import("worker_completion",{rootdir=os.scriptdir(),anonymous=true})
+        for role in pairs(expected_roles) do
+            -- Failed teardown may dispose of credentials for a role that
+            -- provably never reached native start. Success still needs all.
+            assert(originals[role] or purpose=="failed-teardown" and
+                completion.unspawned_role(path.join(original_work,role),ctx.unspawned_roles),
+                "original requested role has no retained acquisition/closure; state preserved")
+        end
+        release_stage("original-terminal-and-drain")
+        local rows=object.closed_roles(nil,purpose)
         if originals.Host then assert(rows.Host.accounting_complete==true,"original Host worker accounting incomplete") end
         -- The original cleanup allowance is separate from the expired operation
         -- or session. It starts once, cannot be renewed, and only removes exact
         -- retained bytes after every original writer has genuinely closed.
         cleaning=true
         budget()
+        release_stage("original-cleanup-hold")
+        begin_cleanup_hold()
+        release_stage("original-helper-binding")
         if capability then binding() end
+        -- A preparation that stopped early has files this session made but never
+        -- read back. Adopt them: a write only with its exact intended bytes, the
+        -- provision's four fixed names only once its child is proven ended.
+        release_stage("original-own-output")
+        local own={}
+        for file,sha in pairs(intended) do own[file]=sha end
+        if early_file then own[early_file]=false end
+        local provision_record=path.join(ctx.work_dir,"provision","terminal.json")
+        if provisioning and os.isfile(provision_record) then
+            local row=core.read(provision_record)
+            if row.cleanup_failed==false and row.post_stop_job_empty==true then
+                for _,name in ipairs({"server.bin","client-0.token","client-1.token","tickets.list"}) do
+                    own[path.join(session,name)]=false
+                end
+            end
+        end
+        for file,sha in pairs(own) do
+            if not tracked[file] and os.isfile(file) then
+                adopting[file]=true
+                local found=digest(operation(file,"read",nil,release_observed))
+                assert(not sha or found==sha,"changed private output preserved")
+                tracked[file]=found
+            end
+        end
+        release_stage("original-private-content")
         for _,dir in ipairs({root,session}) do
             assert(not os.exists(dir) or os.isdir(dir),"private directory replaced by non-directory; preserved")
             if os.isdir(dir) then
@@ -504,18 +1123,47 @@ function open(ctx,e,server,expected,deadline,original)
         end
         -- Native normal shutdown can remove its own original credentials first.
         -- Only still-present, independently retained exact bytes may be unlinked here.
+        release_stage("original-content-verification")
         for file,sha in pairs(tracked) do
-            if os.exists(file) then assert(digest(operation(file,"read"))==sha,"changed private output preserved") end
+            if os.exists(file) then assert(digest(operation(file,"read",nil,release_observed))==sha,"changed private output preserved") end
         end
-        for file,sha in pairs(tracked) do
+        release_stage("original-content-removal")
+        -- The role input holder refuses removal of the ticket it keeps. A holder
+        -- whose exit is unconfirmed must not leave any other credential on disk.
+        local order=early_file and import("early_ticket",{rootdir=os.scriptdir(),anonymous=true})
+            .removal_order(tracked,early_file) or table.keys(tracked)
+        for _,file in ipairs(order) do
+            local sha=tracked[file]
             if os.exists(file) then
-                assert(digest(operation(file,"read"))==sha,"replaced private output preserved")
-                operation(file,"remove")
+                assert(digest(operation(file,"read",nil,release_observed))==sha,"replaced private output preserved")
+                operation(file,"remove",nil,release_observed)
             end
         end
-        for _,dir in ipairs({session,root}) do if os.isdir(dir) then operation(dir,"remove-directory") end end
+        release_stage("original-directory-removal")
+        for _,dir in ipairs({session,root}) do if os.isdir(dir) then operation(dir,"remove-directory",nil,release_observed) end end
+        release_stage("original-cleanup-hold-end")
+        end_cleanup_hold()
         closed=true;ctx.daybreak_private_custody=nil
+        assert(holder_closed and not holder_unconfirmed and not role_exit_unconfirmed,
+            "role input holder exit unconfirmed; it releases itself")
+        returned(release_observed)
+        release_stage(nil)
+        if release_record then release_record.stage="release-return";release_record.status="returned" end
         return true
+    end
+    function object.release(purpose)
+        local ok,value=pcall(release_session,purpose)
+        -- Every refusal ends the holder too.
+        end_cleanup_hold()
+        if not ok then
+            local last=release_record and release_record.stages[#release_record.stages]
+            if last and not last.endedMs then last.endedMs=os.mclock() end
+            raise("%s",value)
+        end
+        return value
+    end
+    if type(ctx.launch_record)=="table" then
+        ctx.launch_record.daybreakConnectionSetup={schemaVersion=1,stage="provider-return",status="returned"}
     end
     return object
 end

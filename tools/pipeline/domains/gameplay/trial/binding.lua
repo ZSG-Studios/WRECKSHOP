@@ -1,5 +1,6 @@
 -- Join a closed launcher receipt, its reviewed materialized plan and the
 -- original public journals. No fixture inputs or generated pins participate.
+local selected_row=import("selected_row",{rootdir=os.scriptdir(),anonymous=true})
 local leaves={Receipt="result.json",Launcher="launcher.json",Plan="materialized-plan.json",
     Authority="host.trace.jsonl.authority.jsonl",Worker="worker.log",WorkerLifetime="worker.log.lifetime-1.jsonl",
     A="client-a.log",B="client-b.log"}
@@ -48,11 +49,9 @@ local function timing(p,review,launcher,m,rows,raw,refs)
         type(fact.SourceSequence)=="number" and h.integer(fact.SourceSequence),"wrong retained trial anchor")
     local lane=rows[fact.SourceSequence+1]
     local off,len=fact.SourceByteOffset,fact.SourceByteLength
-    assert(h.matches(lane,{kind="laneCommit",snapshotStatus="observed",tick=fact.Tick,sequence=fact.SourceSequence})
-        and type(off)=="number" and type(len)=="number"
-        and h.integer(off) and h.integer(len) and len>0 and len<=8192 and off<=#raw-len and raw:byte(off)==10
-        and raw:find("\n",off+1,true)==off+len,"wrong retained trial row boundary")
-    local span=raw:sub(off+1,off+len)
+    local span=selected_row.read(raw,off,len)
+    assert(span and h.matches(lane,{kind="laneCommit",snapshotStatus="observed",tick=fact.Tick,sequence=fact.SourceSequence}),
+        "wrong retained trial row boundary")
     assert(p.evidence.digest(p,span)==launcher.trialHandoff.retainedRowSha256 and
         p.evidence.encode(p,p.evidence.row(p,span))==p.evidence.encode(p,lane),"wrong retained trial row bytes")
     local pins,seen,original={},{},{}

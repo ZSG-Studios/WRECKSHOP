@@ -1,0 +1,11 @@
+{
+  "id": "pin-publication-requires-exact-pending-bytes",
+  "kind": "native-pin-publication",
+  "original": "{\"SourceInputs\":[],\"Commit\":\"fixture\"}\n",
+  "originalSha256": "810F2CF45927905356D54ACCB0CF02E15339C034C1D7A79A7EEF7ED5CE589A0D",
+  "changed": "{\"SourceInputs\":[],\"Commit\":\"changed\"}\n",
+  "changedSha256": "01A6CCDA6B5066C738157A8EA3E1BBB43FF11E8D36C297396F1E05E228898237",
+  "stage": "{}\n",
+  "stageSha256": "CA3D163BAB055381827226140568F3BEF7EAAC187CEBD76878E0B63E9E442356",
+  "refusalExit": 2
+}

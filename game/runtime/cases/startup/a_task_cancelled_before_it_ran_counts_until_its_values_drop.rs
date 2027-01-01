@@ -17,7 +17,7 @@ fn a_task_cancelled_before_it_ran_counts_until_its_values_drop() {
         let value = CountOnDrop(sender.clone());
         // A task that did run would send an extra 0.
         drop(pool.spawn_local(async move { value.0.send(0).unwrap() }));
-        run_local_tasks(&pools);
+        run_local_tasks(&pools, Instant::now() + TASK_LIMIT);
     }
     drop(sender);
     let counts: Vec<_> = counts.iter().collect();

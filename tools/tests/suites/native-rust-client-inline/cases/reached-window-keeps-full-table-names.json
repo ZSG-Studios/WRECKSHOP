@@ -1,0 +1,6 @@
+{
+  "id": "reached-window-keeps-full-table-names",
+  "filter": "client::rendering::frame_probe::tests::reached_window_keeps_full_table_names",
+  "source": "game/client/rendering/cases/frame_probe/reached_window_keeps_full_table_names.rs",
+  "windows_only": false
+}

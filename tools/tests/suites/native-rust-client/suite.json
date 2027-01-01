@@ -24,6 +24,9 @@
     {"id": "session-is-entered-and-left-once", "file": "cases/session-is-entered-and-left-once.json", "native_source": "game/runtime/startup.rs"},
     {"id": "paired-stall-records-and-reconciles-tick-debt", "file": "cases/paired-stall-records-and-reconciles-tick-debt.json", "native_source": "game/shared/diagnostics/tests.rs"},
     {"id": "stalled-writer-reports-lost-range-without-changing-outcomes", "file": "cases/stalled-writer-reports-lost-range-without-changing-outcomes.json", "native_source": "game/shared/diagnostics/tests.rs"},
+    {"id": "backward-stamp-is-reported-as-a-lost-range", "file": "cases/backward-stamp-is-reported-as-a-lost-range.json", "native_source": "game/shared/diagnostics/tests.rs"},
+    {"id": "capture-header-places-the-origin-on-the-system-counter", "file": "cases/capture-header-places-the-origin-on-the-system-counter.json", "native_source": "game/shared/diagnostics/tests.rs"},
+    {"id": "unavailable-origin-counter-is-not-written-as-zero", "file": "cases/unavailable-origin-counter-is-not-written-as-zero.json", "native_source": "game/shared/diagnostics/tests.rs"},
     {"id": "ambiguous-game-peer-row-contains-no-inferred-identity", "file": "cases/ambiguous-game-peer-row-contains-no-inferred-identity.json", "native_source": "game/shared/diagnostics/wire.rs"},
     {"id": "committed-game-peer-row-preserves-full-width-identity", "file": "cases/committed-game-peer-row-preserves-full-width-identity.json", "native_source": "game/shared/diagnostics/wire.rs"},
     {"id": "original-script-row-retains-host-digest-and-record-sequence", "file": "cases/original-script-row-retains-host-digest-and-record-sequence.json", "native_source": "game/shared/diagnostics/wire.rs"},
@@ -35,6 +38,9 @@
     {"id": "restoring-an-overlap-suppresses-entry-but-preserves-exit", "file": "cases/restoring-an-overlap-suppresses-entry-but-preserves-exit.json", "native_source": "game/shared/physics/lane/tests.rs"},
     {"id": "sensor-edges-use-start-pose-before-the-committed-target", "file": "cases/sensor-edges-use-start-pose-before-the-committed-target.json", "native_source": "game/shared/physics/lane/tests.rs"},
     {"id": "unregistered-rapier-buffers-retain-all-ten-thousand-crossings", "file": "cases/unregistered-rapier-buffers-retain-all-ten-thousand-crossings.json", "native_source": "game/shared/physics/lane/tests.rs"},
-    {"id": "physics-and-network-plugins-update-without-a-window-or-connection", "file": "cases/physics-and-network-plugins-update-without-a-window-or-connection.json", "native_source": "game/main.rs"}
+    {"id": "physics-and-network-plugins-update-without-a-window-or-connection", "file": "cases/physics-and-network-plugins-update-without-a-window-or-connection.json", "native_source": "game/main.rs"},
+    {"id": "hud-rejects-stale-confirmation-without-dirtying-unchanged-labels", "file": "cases/hud-rejects-stale-confirmation-without-dirtying-unchanged-labels.json", "native_source": "game/client/rendering/hud.rs"},
+    {"id": "every-write-to-an-unfinished-capture-ends-a-row", "file": "cases/every-write-to-an-unfinished-capture-ends-a-row.json", "native_source": "game/shared/diagnostics/mod.rs"},
+    {"id": "whole-row-writes-keep-the-complete-capture-bytes", "file": "cases/whole-row-writes-keep-the-complete-capture-bytes.json", "native_source": "game/shared/diagnostics/mod.rs"}
   ]
 }

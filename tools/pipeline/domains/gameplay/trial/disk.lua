@@ -3,8 +3,8 @@
 local pins = {
     Manifest="0AD1718397D8EE3D82B5D3C5AE254543ADA0EF258128AA3A726A5DACA3528240",
     References="0958881855E93684804FDDEBCEFDABBB567AD57E95D32EB983388BB6B994CC0A",
-    zero="22A7A4AE376A175E45D8E5ED791A718BA763D83B69FC7F894EFF7A9F61DD192A",
-    impaired="E4745B6E2ADA2B9412B9BF3B94F9DF8E99B15E91092E54140CBED3D284782749"
+    zero="BA6E135CB90FC214E49D772A829BB9BC83AAF7FA31662F94BF930F18546DB471",
+    impaired="C9F606062C3E10AEAE7607790D70DB86572D847143E746F4D86D0782E7D9B6EC"
 }
 
 local function bytes(file)
@@ -337,6 +337,20 @@ local function source_case(p,docs,s,work,root)
         if op=="setup-take-missing-outcome" then a.Lines[3]=""
         elseif op=="setup-take-missing-confirmation" then a.Lines[1]=""
         elseif op=="setup-take-refused" then a.Lines[3]=a.Lines[3]:gsub("refusal=None","refusal="..s.refusal)
+        elseif op=="setup-take-nonzero-request" then
+            local changed
+            a.Lines[3],changed=a.Lines[3]:gsub("request_id=0 ","request_id=21 ")
+            assert(changed==1,"setup Take fixture lacks its zero request ID")
+        elseif op=="setup-take-movement-zero-request" then
+            local changed=0
+            for i,line in ipairs(a.Lines) do
+                if line:match("^client_outcome .- sequence=2 ") then
+                    local n
+                    a.Lines[i],n=line:gsub("request_id=%d+ ","request_id=0 ")
+                    changed=changed+n
+                end
+            end
+            assert(changed==1,"trial fixture lacks its first movement outcome")
         else raise("unknown setup mutation") end
         return p.projection.setup(h,a,s.anchor,h.policy(leg))
     end

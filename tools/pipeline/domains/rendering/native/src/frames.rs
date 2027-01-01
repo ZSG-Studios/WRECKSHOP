@@ -10,7 +10,7 @@ mod control;
 mod scene;
 mod pixels;
 mod fixtures;
-use scene::{option,vector,release,queued,one,digits};
+use scene::{option,release,queued,one,digits};
 
 struct Snapshot{
     control:bool, log:Vec<V>, trace:PathBuf, header:V, directory:PathBuf, report:V,
@@ -42,11 +42,17 @@ fn log_rows(reader:impl BufRead,control:bool,stderr:bool)->Result<Vec<V>>{
     let config = regex::Regex::new(
         r"^\S+ DEBUG wgpu_core::instance: configuring surface with SurfaceConfiguration \{ .*\bwidth: ([1-9][0-9]*), height: ([1-9][0-9]*), present_mode: ([A-Za-z]+), .*\}$",
     )?;
+    let surface_failure = regex::Regex::new(
+        r"(?i)Surface::configure|ConfigureSurfaceError|surface configuration failed|wgpu error: Validation Error|Failed to configure .*surface|Failed to acquire .*swap.?chain|SurfaceError::",
+    )?;
     for (index,line) in reader.lines().enumerate(){
         let line=line?;
         if stderr{
             let plain=ansi.replace_all(&line,"");
             if control {
+                if surface_failure.is_match(&plain) {
+                    rows.push(json!({"producer":"surface-failure","line":index+1,"stderr":true}));
+                }
                 if let Some(join) = plain.strip_prefix("wreckshop::client::rendering::frame_control: ")
                     .filter(|row| row.starts_with("client_frame_control_surface_join "))
                 {
@@ -74,7 +80,7 @@ fn log_rows(reader:impl BufRead,control:bool,stderr:bool)->Result<Vec<V>>{
         }
         let Some((producer,_))=line.split_once(' ') else {continue};
         if matches!(producer,"client_frame_readback"|"client_render_extraction"|"client_observation"|"client_frame_pose"|
-            "client_cue"|"client_frame_readback_request"|"client_frame_readback_view_loss") || (control && matches!(producer,
+            "client_cue"|"client_frame_readback_request"|"client_frame_readback_view_loss"|"client_viewport_transition") || (control && matches!(producer,
             "client_frame_control_sample"|"client_frame_control_hold"|"client_frame_readback_error"|
             "client_frame_control_candidate"|"client_frame_control_search"|"client_frame_control_stall_render_complete"|
             "client_frame_control_surface"|"client_frame_control_cadence"|"client_frame_control_swapchain")){
@@ -89,6 +95,43 @@ fn log_rows(reader:impl BufRead,control:bool,stderr:bool)->Result<Vec<V>>{
 fn image_matches(path:&Path,sha:&V)->bool{
     path.symlink_metadata().is_ok_and(|metadata| metadata.file_type().is_file())
         && fs::read(path).is_ok_and(|bytes|*sha==strict::digest(&bytes))
+}
+
+fn viewport_transitions(log: &[V]) -> Vec<&V> {
+    let mut retained = Vec::with_capacity(2);
+    let mut prior = None;
+    for phase in ["lost", "recovered"] {
+        let Ok(row) = one(log, "client_viewport_transition", |row| row["phase"] == phase) else {
+            break;
+        };
+        let frame = &row["bevy_frame"];
+        let Some(frame_id) = frame.as_str().and_then(|id| digits(id).ok()).filter(|id| *id > 0) else {
+            break;
+        };
+        let Ok(extraction) = one(log, "client_render_extraction", |scene| &scene["bevy_frame"] == frame) else {
+            break;
+        };
+        let Ok(pf1) = text(extraction, "pf1_frame").and_then(option) else { break };
+        let Ok(status) = text(extraction, "pf1_status") else { break };
+        let pf1_matches = match pf1 {
+            Some(id) => row["pf1"] == format!("Some(({id}, {status:?}))"),
+            None => status == "unavailable" && row["pf1"] == "None",
+        };
+        let Some((line, extraction_line)) = row["line"].as_u64().zip(extraction["line"].as_u64())
+            else { break };
+        if extraction["screen"] != "Movement" || extraction["epoch"] != row["epoch"]
+            || extraction["confirmed_tick"] != row["confirmed_tick"] || !pf1_matches
+            || line >= extraction_line
+            || prior.is_some_and(|(prior_frame, prior_extraction)| {
+                frame_id <= prior_frame || line <= prior_extraction
+            })
+        {
+            break;
+        }
+        retained.push(row);
+        prior = Some((frame_id, extraction_line));
+    }
+    retained
 }
 
 fn contact_identity(movement:&V, contact:&V)->Result<()>{
@@ -114,6 +157,8 @@ impl Snapshot{
         let subject=Path::new("experiences/movement/multiplayer").join(run);
         ensure!(data.file_name().is_some_and(|s|s==".data") && validation==data.join("validation").join(&subject),
             "Use the exact launcher validation run directory");
+        // Captures of a run that did not pass are not evidence.
+        crate::run_result::passed(validation)?;
         let logs=data.join("logs").join(&subject);
         let testing=data.join("testing").join(&subject);
         let blank=role=="Blank";
@@ -260,6 +305,12 @@ impl Snapshot{
                 {
                     entry["viewportLoss"] = loss.clone();
                 }
+                if kind == "contact" {
+                    let transitions = viewport_transitions(&self.log);
+                    if !transitions.is_empty() {
+                        entry["viewportTransitions"] = json!(transitions);
+                    }
+                }
             }
             self.images.insert(kind.to_owned(),entry);
         }
@@ -320,21 +371,38 @@ pub fn role_report(path:&Path,role:&str,work:&Path)->Result<V>{
             "frames":[],"reason":format!("{e:#}")})),
     };
     let mut report=snapshot.report.clone();
-    if role=="Blank" {let _=snapshot.image("blank");} else {let _=snapshot.contact();}
+    let image_result = if role == "Blank" {
+        snapshot.image("blank")
+    } else {
+        snapshot.contact()
+    };
+    record_role_images(&mut report, image_result);
     if snapshot.control{
         match control::review(&mut snapshot,work){
             Ok(evidence)=>report["frameControl"]=evidence,
             Err(e)=>{
                 report["frameControl"]=strict::file(&work.join("control-partial.json"))?;
-                report["reason"]=json!(format!("{e:#}"));
+                let reason = json!(format!("{e:#}"));
+                if report.get("reason").is_none() {
+                    report["reason"] = reason.clone();
+                }
+                report["frameControlReason"] = reason;
+                report["status"] = json!("unavailable");
             }
         }
     }
     report["frames"]=snapshot.images_for(if role=="Blank"{"blank-window"}else{"role"});
-    if report.get("reason").is_none() && snapshot.images.values().any(|v|v["status"]=="needs-human-inspection"){
-        report["status"]=json!("needs-human-inspection");
-    }
     Ok(report)
+}
+
+fn record_role_images(report: &mut V, result: Result<V>) {
+    match result {
+        Ok(_) => report["status"] = json!("needs-human-inspection"),
+        Err(error) => {
+            report["status"] = json!("unavailable");
+            report["reason"] = json!(format!("{error:#}"));
+        }
+    }
 }
 
 pub fn synthetic(id:&str,case:&V,_:&V,work:&Path)->Result<V>{fixtures::run(id,case,work)}

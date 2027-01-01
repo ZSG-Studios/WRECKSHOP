@@ -1,0 +1,7 @@
+{
+  "id": "version-claim-flood-disconnects-the-peer",
+  "filter": "server::authority::edges::peer_bounds::version_claim_flood_disconnects_the_peer",
+  "source": "game/server/authority/cases/edges/version_claim_flood_disconnects_the_peer.rs",
+  "group": "applied-input",
+  "windows_only": false
+}

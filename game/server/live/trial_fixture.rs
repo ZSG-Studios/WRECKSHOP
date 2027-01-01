@@ -8,18 +8,52 @@ use crate::server::{
     live::{
         AuthorityFact, CollectedInput, GameplayTrialFact, TrialApplicationStamp, TrialCopy,
         TrialDecision, TrialDisposition, TrialEvent, TrialInput, TrialLeg, TrialObservation,
-        TrialRawInput, TrialRawProvenance, TrialRelease, TrialSource, TrialSourcePair,
+        TrialPlannedRelease, TrialRawInput, TrialRawProvenance, TrialRelease, TrialSource,
+        TrialSourcePair,
     },
 };
 use crate::shared::trial::{
     AppendKind,
     gameplay_fixture::{GameFixture, HOST_RETRY_CAPACITY, LocalAction},
     local_fixture::{Released, Source, SourceResult},
-    timeline::{CopyKind, Disposition, EventId, Leg},
+    timeline::{CopyKind, Disposition, EventId, Leg, timeline},
     trial_ledger::{
         Arrival, ArrivalKind, Fact, Gap, Origin, Outcome, Phase, RawRef, Stamp, TrialLedger,
     },
 };
+
+// This is the selected fixture's plan, not a record of a dispatched copy.
+fn observed_decision(
+    leg: Leg,
+    segment_tick: u64,
+    event: EventId,
+    disposition: Disposition,
+) -> Option<TrialDecision> {
+    let mut original = None;
+    let mut copy = None;
+    for row in timeline(leg) {
+        for release in row.releases.iter().filter(|release| release.event == event) {
+            let slot = match release.kind {
+                CopyKind::Original => &mut original,
+                CopyKind::Copy => &mut copy,
+            };
+            let planned = TrialPlannedRelease {
+                ordinal: release.ordinal,
+                tick: segment_tick.checked_add(u64::from(row.offset))?,
+            };
+            if slot.replace(planned).is_some() {
+                return None;
+            }
+        }
+    }
+    match (disposition, original, copy) {
+        (Disposition::Retain, Some(original), copy) => {
+            Some(TrialDecision::Retained { original, copy })
+        }
+        (Disposition::Drop, None, None) => Some(TrialDecision::Dropped),
+        _ => None,
+    }
+}
 
 type OwnedAction = LocalAction<OrdinaryContext>;
 type OwnedRelease = Released<OwnedAction>;
@@ -95,6 +129,7 @@ impl ReleasedAction {
 
 pub(in crate::server) struct HostTrial {
     leg: Leg,
+    segment_tick: u64,
     fixture: GameFixture<OrdinaryContext, HOST_RETRY_CAPACITY>,
     sources: [Option<TrialSource>; 5],
 }
@@ -103,6 +138,7 @@ impl HostTrial {
     pub(in crate::server) fn new(leg: Leg, segment_tick: u64) -> Result<Self, Gap> {
         Ok(Self {
             leg,
+            segment_tick,
             fixture: GameFixture::new(leg, segment_tick)?,
             sources: [None; 5],
         })
@@ -176,6 +212,7 @@ impl HostTrial {
         let input = observed_input(&raw.action, raw.player, event, AppendKind::Original);
         let origin = raw.raw.map(|raw| Origin { event, raw });
         let leg = self.leg;
+        let segment_tick = self.segment_tick;
         let slot = &mut self.sources[usize::from(event.source_offset())];
         self.fixture.at_source(
             tick,
@@ -222,9 +259,9 @@ impl HostTrial {
                     )
                     .is_ok()
                 {
-                    let decision = match decision {
-                        Disposition::Retain => TrialDecision::Retained,
-                        Disposition::Drop => TrialDecision::Dropped,
+                    let Some(decision) = observed_decision(leg, segment_tick, event, decision) else {
+                        ledger.observation_lost();
+                        return;
                     };
                     emit(fact(
                         leg,

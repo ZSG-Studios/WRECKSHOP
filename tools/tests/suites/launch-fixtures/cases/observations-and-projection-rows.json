@@ -52,7 +52,8 @@
         {"id":"incomplete-ticks-text","label":"PASS: text incomplete tick count","supplemental":true},
         {"id":"worker-drops-array","label":"PASS: array worker drop count","supplemental":true},
         {"id":"standalone-clock","label":"PASS standalone display schedule loads its own clock","supplemental":true},
-        {"id":"closed-split-binding","label":"PASS closed display binds original 46 steps and retains 44 execution steps","supplemental":true}
+        {"id":"closed-split-binding","label":"PASS closed display binds original 46 steps and retains 44 execution steps","supplemental":true},
+        {"id":"cue-worker-interruption","label":"PASS cue completion from the qualified interrupted worker","supplemental":true}
       ]
     },
     {
@@ -127,7 +128,8 @@
         {"id":"native-application-at-wake","expect":"wake window","label":"PASS: native application at wake"},
         {"id":"early-native-application","expect":"after original B baseline|predates","label":"PASS: early native application"},
         {"id":"native-row-missing-from-closed-journal","expect":"Missing or duplicate","label":"PASS: native row missing from closed journal"},
-        {"id":"late-result-for-another-host","expect":"original Host capture","label":"PASS: late result for another Host"}
+        {"id":"late-result-for-another-host","expect":"original Host capture","label":"PASS: late result for another Host"},
+        {"id":"foreign-full-application-header","expect":"pass","label":"PASS: product reader refuses a foreign Full application header","supplemental":true}
       ]
     },
     {
@@ -137,7 +139,13 @@
         {"id":"full-display-case-binding","label":"PASS d29-FullDisplay-case-binding"},
         {"id":"addon-denial-exact-projection","label":"PASS d29-AddonDenial-exact-projection"},
         {"id":"addon-denial-case-binding","label":"PASS d29-AddonDenial-case-binding"},
-        {"id":"stock-and-map-are-distinct","label":"PASS d29-stock-and-map-are-distinct"}
+        {"id":"stock-and-map-are-distinct","label":"PASS d29-stock-and-map-are-distinct"},
+        {"id":"addon-denial-refuses-host-cue","label":"PASS d29-AddonDenial-refuses-host-cue","supplemental":true},
+        {"id":"addon-denial-refuses-delivered-contact","label":"PASS d29-AddonDenial-refuses-delivered-contact","supplemental":true},
+        {"id":"addon-denial-refuses-early-restoration","label":"PASS d29-AddonDenial-refuses-early-restoration","supplemental":true},
+        {"id":"full-viewer-contact-refuses-leaked-cue","label":"PASS d29-full-viewer-contact-refuses-leaked-cue","supplemental":true},
+        {"id":"full-display-input-from-closed-run","label":"PASS d29-FullDisplay-input-from-closed-run","supplemental":true},
+        {"id":"cue-completion-before-loss","label":"PASS d29-cue-completion-before-loss","supplemental":true}
       ]
     }
   ]

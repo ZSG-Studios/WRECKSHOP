@@ -262,3 +262,69 @@ impl Bounds {
         ))
     }
 }
+
+#[cfg(all(test, debug_assertions))]
+mod tests {
+    use super::*;
+    use crate::shared::networking::Action;
+
+    fn original_a() -> PresenterReceipt {
+        PresenterReceipt {
+            binding: Binding {
+                run: 81,
+                session: 82,
+                windows_instance: 99,
+                host_process: 9,
+                client_process: 11,
+                role: OriginalClient::A,
+                attempt: 1,
+                script_sha256: Some([7; 32]),
+            },
+            frequency: Some(10_000_000),
+            baseline: Some(BaselineApplied {
+                epoch: 1,
+                state: ConfirmedState {
+                    tick: 695,
+                    body_id: 17,
+                    position_mm: [-100, 0, 0],
+                    owner: None,
+                    revision: 2,
+                    contacts: 0,
+                },
+                view_installed: true,
+                counter: Bounds::from_raw(100),
+            }),
+            first_offer: Some(FirstScriptOffer {
+                after_tick: 1024,
+                confirmed_tick: 1024,
+                intent: InputIntent {
+                    epoch: 1,
+                    sequence: 1,
+                    target_tick: 1030,
+                    action: Action::Take,
+                },
+                counter: Bounds::from_raw(103),
+                writer_returned: true,
+            }),
+            additional_baselines: 0,
+        }
+    }
+
+    fn original_b() -> PresenterReceipt {
+        let mut receipt = original_a();
+        receipt.binding.client_process = 12;
+        receipt.binding.role = OriginalClient::B;
+        receipt.binding.script_sha256 = None;
+        let baseline = receipt.baseline.as_mut().unwrap();
+        baseline.epoch = 2;
+        baseline.state.tick = 1024;
+        baseline.state.owner = Some(301);
+        baseline.state.revision = 3;
+        baseline.counter = Bounds::from_raw(101);
+        receipt.first_offer = None;
+        receipt
+    }
+
+    include!("cases/presenter_order/an_incomplete_presentation_formats_no_line.rs");
+    include!("cases/presenter_order/the_presenter_lines_match_the_checked_in_originals.rs");
+}

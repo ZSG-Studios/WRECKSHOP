@@ -1,0 +1,5 @@
+{
+  "schema": 1,
+  "id": "worker-build-streams-lost",
+  "source": "tools/pipeline/domains/build/guests.lua"
+}

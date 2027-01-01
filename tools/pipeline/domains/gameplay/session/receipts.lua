@@ -1,4 +1,5 @@
 local json = import("core.base.json",{anonymous=true})
+local pcall = import("lib.lua.pcall", {anonymous = true})
 
 local function write_plan(plan,proof,work,materializer)
     local ordered, inputs = {}, {}
@@ -154,6 +155,22 @@ local function moving_order_control(dir)
         assert(not ok and tostring(err):find(reason,1,true),label .. ": " .. tostring(err))
     end
 
+    local target,lead = 3150,"offer outside the authored lead"
+    local client = {snapshots={}}
+    for tick = target-7,target+1 do client.snapshots[tick] = {line=10} end
+    local function send(confirmed)
+        return motion.verify_send_window({confirmedTick=confirmed,line=20},target,client,lead)
+    end
+    for confirmed = target-6,target-1 do send(confirmed) end
+    for _,confirmed in ipairs({target-7,target,target+1}) do
+        refuses(function() send(confirmed) end,"offer at " .. confirmed .. " passed",lead)
+    end
+    client.snapshots[target-3] = {line=21}
+    refuses(function() send(target-3) end,"offer before its confirmed snapshot passed",lead)
+    client.snapshots[target-3] = nil
+    refuses(function() send(target-3) end,"offer from an unseen snapshot passed",lead)
+    refuses(function() motion.verify_send_window(nil,target,client,lead) end,"missing offer passed",lead)
+
     motion.verify_publication_order(80,recipient.Publication,commit.sequence)
     motion.verify_publication_order(nil,recipient.Publication,commit.sequence)
     moving()
@@ -213,6 +230,49 @@ local function moving_order_control(dir)
         old[key] = original
     end
     closed_exit()
+
+    local proof="crash-rejoin-inside-timeout"
+    local observed={Rows={observer},ProofId=proof,HostProcess=11,SessionId=12,RunId="held"}
+    local collection={ProofId=proof,HostProcess=11,RunId="held",AnchorTick=3000}
+    local header={kind="authorityCapture",schemaVersion=1,process=11,runId=12,sessionId=12}
+    local journal={header=header,commits={[3150]=commit},rows={[82]=commit}}
+    observer.Order=1
+    old.role,old.attempt,old.closed,old.stop,old.cleanup_failed,old.substep="B",1,true,"Crash",false,"complete"
+    old.code=old.exit
+    commit.snapshotStatus="observed"
+    local function held()
+        return lifetime.held_exit(observed,old,collection,exit,journal,digest)
+    end
+    local function reject(record,key,value,reason)
+        local saved=record[key]
+        record[key]=value
+        refuses(held,"B-held change passed at "..key,reason)
+        record[key]=saved
+    end
+    local timing=held()
+    assert(timing.Exit==100 and timing.BeforeApply==103 and timing.Commit==82
+        and timing.Frequency==10000000 and timing.ExitSha256==digest)
+    local scope="B-held exit and Host journal differ"
+    reject(header,"runId",13,scope)
+    reject(header,"sessionId",13,scope)
+    reject(header,"process",12,scope)
+    reject(observed,"RunId","another",scope)
+    reject(observer,"EvidenceId",string.rep("B",64),"missing closed original B exit")
+    reject(old,"closed",false,"missing closed original B exit")
+    reject(old,"code",0,"missing closed original B exit")
+    reject(observer,"Attempt",2,"B-held exit differs from original supervisor")
+    reject(exit,"capture","replacement","B-held exit differs from original supervisor")
+    reject(journal.commits,3150,nil,"missing original +150 commit")
+    reject(journal.rows,82,{},"missing original +150 commit")
+    local cutoff="original B exit not independently ordered before +150"
+    reject(exit,"exitObservedQpc",nil,cutoff)
+    reject(observer,"exitQpcHz",nil,cutoff)
+    reject(commit,"preApplyQpc",nil,cutoff)
+    reject(commit,"preApplyQpcHz",9999999,cutoff)
+    reject(commit,"tick",3151,cutoff)
+    for _,counter in ipairs({101,100,99}) do reject(commit,"preApplyQpc",counter,cutoff) end
+    commit.preApplyQpc=102
+    assert(held().BeforeApply==102)
 end
 
 function prepare(spec,dir,work,data)

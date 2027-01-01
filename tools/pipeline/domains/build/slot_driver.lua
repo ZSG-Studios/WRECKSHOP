@@ -153,6 +153,7 @@ local function fixtures(ctx,e)
     assert(ctx.offline and not ctx.subject and ctx.host == "windows" and ctx.host_arch == "x86_64",
            "Expected selected offline fixture suite")
     local manifest = module(ctx,"core.slot_producers").registration(ctx.root)
+    local expected = #manifest.cases
     local work = e.files.unique(path.join(e.data,"testing/multiplayer/launch-fixtures"))
     local dir = path.join(work,"launch-fixtures")
     assert(not os.exists(dir) and not os.islink(dir), "Reused fixture suite directory")
@@ -180,7 +181,7 @@ local function fixtures(ctx,e)
     }
     driver.fixture_lease, driver.fixture_case, driver.fixture_cargo, driver.invoke_fixture = nil, nil, nil, nil
     if failure then raise("%s", failure) end
-    assert(result.result == "pass" and #result.cases == 8, "Incomplete isolated launch fixtures")
+    assert(result.result == "pass" and #result.cases == expected, "Incomplete isolated launch fixtures")
     e.files.write_record(path.join(work,"result.json"),{run=run,slot=ctx.slot,job=ctx.job,step=step,
                          command=ctx.command,offline=true,suite=result.suite,cases=result.cases,result=result.result})
     return true

@@ -9,7 +9,11 @@ mod viewer;
 pub(crate) use stock::pin;
 
 pub(crate) fn review(input:&Value, full:bool)->Result<Value>{
-    if full {public::review(input)} else {viewer::review(input)}
+    if full {return public::review(input);}
+    // Only the full route holds the launcher record that qualifies an interruption.
+    ensure!(input["WorkerJoin"]["interruption"].is_null(),
+        "The projection alone cannot establish a worker interruption");
+    viewer::review(input)
 }
 
 use crate::strict::digest;
@@ -67,6 +71,7 @@ fn label(id: &str) -> Result<&'static str> {
         "worker-drops-array" => "PASS: array worker drop count",
         "standalone-clock" => "PASS standalone display schedule loads its own clock",
         "closed-split-binding" => "PASS closed display binds original 46 steps and retains 44 execution steps",
+        "cue-worker-interruption" => "PASS cue completion from the qualified interrupted worker",
         _ => bail!("Unknown rendering-display case {id}"),
     })
 }
@@ -104,6 +109,7 @@ pub fn run(id: &str, case: &Value, inputs: &Value, work: &Path) -> Result<Value>
     ensure!(inputs.as_object().is_some_and(|m| m.is_empty()), "rendering-display takes no external inputs");
     let evidence = match id {
         "standalone-clock" | "closed-split-binding" => plan::exercise(id, case, work)?,
+        "cue-worker-interruption" => viewer::exercise_cue_worker(case)?,
         "marker-order" => check_order(case, "viewerDisplay")?,
         "publication-order" => check_order(case, "publishState")?,
         _ if id.starts_with("readiness-") || id.starts_with("retry-") => readiness::exercise(id, case, work)?,

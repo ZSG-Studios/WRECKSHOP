@@ -1,0 +1,5 @@
+{
+  "id": "role-hold-refuses-unowned-input",
+  "filter": "hold_custody::hold_refuses_inputs_it_cannot_own",
+  "source": "tools/pipeline/domains/launch/native/src/cases/hold_refuses_inputs_it_cannot_own.rs"
+}

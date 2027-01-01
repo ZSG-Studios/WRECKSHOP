@@ -1,7 +1,7 @@
 //! Independent malformed-evidence refusals within their original 18 parent cases.
 use super::fixtures::edit;
 use crate::timing::{capture, check_manifest, grades, spec};
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 
 fn refusal<T>(value: Result<T>, reason: &str) -> Result<()> {
@@ -15,6 +15,15 @@ fn refusal<T>(value: Result<T>, reason: &str) -> Result<()> {
 pub(super) fn check_gap(manifest: &Value, lines: &[String]) -> Result<()> {
     let mut prefix = lines[..24].to_vec();
     prefix[21] = json!({"kind":"gap","firstSequence":21,"lastSequence":21}).to_string();
+    let mut partial = prefix[..23].to_vec();
+    edit(&mut partial, 22, json!({"elapsedNs":17_000_000_000_u64,"criticalWorkNs":{"value":1_000_000_000}}))?;
+    let report = crate::timing::prepare(manifest, 0, &partial.join("\n"));
+    ensure!(report["verdict"] == "Unavailable"
+        && report["reason"] == "Capture is missing its completion footer."
+        && report["droppedRecords"] == 1 && report["gaps"] == json!([{"firstSequence":21,"lastSequence":21}])
+        && report["stallLedger"].as_array().is_some_and(|rows| rows.len() == 1
+            && rows[0]["source"] == "criticalWorkNs" && rows[0]["durationNs"] == 1_000_000_000),
+        "Incomplete timing must retain explicit loss and recorded work without inventing a publication stall.");
     edit(&mut prefix, 23, json!({"tick":923,"completed":923,"scheduled":923}))?;
     refusal(capture::read(&prefix.join("\n"), manifest, spec(manifest, 0), true),
         "Duplicate or nonconsecutive tick identity.")
@@ -52,12 +61,30 @@ pub(super) fn check_partial(manifest: &Value, lines: &[String]) -> Result<()> {
 }
 
 pub(super) fn check_shape(manifest: &Value, line: &str) -> Result<()> {
+    let mut missing_role_profile = manifest.clone();
+    missing_role_profile["clients"][1].as_object_mut()
+        .context("Expected the second client profile record.")?.remove("qualityProfile");
+    refusal(check_manifest(&missing_role_profile), "Expected an unsigned integer for qualityProfile.")?;
+
+    let mut missing_frame_profile = crate::strict::parse(line)?;
+    missing_frame_profile.as_object_mut().context("Expected a client frame record.")?
+        .remove("qualityProfile");
+    refusal(grades::client(&short_window(&[missing_frame_profile]), spec(manifest, 2), false, &mut json!({})),
+        "Missing or malformed metric qualityProfile.")?;
+
     for name in ["qualityProfile", "displayMillihz"] {
         let mut row = crate::strict::parse(line)?;
         let wrapped = json!([row[name]["value"]]);
         row[name]["value"] = wrapped;
         refusal(grades::client(&short_window(&[row]), spec(manifest, 2), false, &mut json!({})),
             &format!("Invalid {name} metric."))?;
+    }
+    let row = crate::strict::parse(line)?;
+    let mut foreign = row.clone();
+    foreign["epoch"] = json!(row["epoch"].as_u64().context("Expected fixture epoch.")? + 1);
+    for (before, after) in [(&foreign, &row), (&row, &foreign)] {
+        let window = capture::Window { before, rows: std::slice::from_ref(&row), after };
+        refusal(grades::client(&window, spec(manifest, 2), false, &mut json!({})), "Client epoch mismatch.")?;
     }
     Ok(())
 }

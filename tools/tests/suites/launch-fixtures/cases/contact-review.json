@@ -1,0 +1,1 @@
+{"id":"contact-review","source":"tools/pipeline/domains/gameplay/contact/review_cases.lua","controls":35,"expected":"pass","scope":"offline-synthetic-unit-only; normalization-integration-not-covered"}

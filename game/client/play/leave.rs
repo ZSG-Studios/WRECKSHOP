@@ -1,10 +1,11 @@
 use super::{ViewAction, ViewState, session::Session};
 use bevy::{
+    ecs::query::QuerySingleError,
     prelude::*,
     window::{PrimaryWindow, RequestRedraw, WindowCloseRequested},
 };
 use lightyear::prelude::{
-    Connected, Disconnect, Disconnected, DisconnectedReason, client::NetcodeClient,
+    Connected, Connecting, Disconnect, Disconnected, DisconnectedReason, client::NetcodeClient,
 };
 use std::{
     env,
@@ -33,6 +34,7 @@ impl Leave {
 
 struct Pending {
     endpoint: Entity,
+    scope: &'static str,
     epoch: Option<u64>,
     started: Instant,
 }
@@ -124,7 +126,10 @@ pub(super) fn request(
     mut leave: ResMut<Leave>,
     session: Res<Session>,
     mut view: ResMut<ViewState>,
-    endpoint: Query<Entity, (With<Connected>, With<NetcodeClient>)>,
+    endpoint: Query<
+        (Entity, Has<Connecting>),
+        (With<NetcodeClient>, Or<(With<Connected>, With<Connecting>)>),
+    >,
     mut commands: Commands,
     mut exit: MessageWriter<AppExit>,
 ) {
@@ -136,24 +141,37 @@ pub(super) fn request(
     if leave.begun() || !requested {
         return;
     }
-    let Ok(endpoint) = endpoint.single() else {
-        if session.epoch.is_some() {
-            eprintln!("client_leave phase=failed reason=no_connected_endpoint");
-            exit.write(AppExit::error());
-        } else {
+    let (endpoint, connecting) = match endpoint.single() {
+        Ok(endpoint) => endpoint,
+        Err(QuerySingleError::NoEntities(_)) if session.epoch.is_none() => {
             println!("client_leave phase=local_exit scope=no_session epoch=none");
             exit.write(AppExit::Success);
+            return;
         }
-        return;
+        Err(error) => {
+            let reason = match error {
+                QuerySingleError::NoEntities(_) => "no_connected_endpoint",
+                QuerySingleError::MultipleEntities(_) => "multiple_active_endpoints",
+            };
+            eprintln!("client_leave phase=failed reason={reason}");
+            exit.write(AppExit::error());
+            return;
+        }
+    };
+    let scope = if connecting {
+        "pending_connection"
+    } else {
+        "local"
     };
     let epoch = session.epoch;
     println!(
-        "client_leave phase=requested scope=local epoch={} tick={}",
+        "client_leave phase=requested scope={scope} epoch={} tick={}",
         optional_id(epoch),
         optional_id(session.confirmed_tick()),
     );
     leave.request = Some(Pending {
         endpoint,
+        scope,
         epoch,
         started: Instant::now(),
     });
@@ -163,7 +181,10 @@ pub(super) fn request(
 
 fn finish(
     leave: Res<Leave>,
-    connections: Query<(&Disconnected, Has<Connected>), With<NetcodeClient>>,
+    connections: Query<
+        &Disconnected,
+        (With<NetcodeClient>, Without<Connected>, Without<Connecting>),
+    >,
     mut redraw: MessageWriter<RequestRedraw>,
     mut exit: MessageWriter<AppExit>,
 ) {
@@ -172,14 +193,15 @@ fn finish(
     };
     if connections
         .get(request.endpoint)
-        .is_ok_and(|(disconnected, connected)| {
-            !connected && matches!(&disconnected.reason, DisconnectedReason::UserRequested(_))
+        .is_ok_and(|disconnected| {
+            matches!(&disconnected.reason, DisconnectedReason::UserRequested(_))
         })
     {
         // Last follows the transport's PostUpdate send opportunity. This is
         // local state, and the authority must separately observe retirement.
         println!(
-            "client_leave phase=disconnected scope=local epoch={}",
+            "client_leave phase=disconnected scope={} epoch={}",
+            request.scope,
             optional_id(request.epoch),
         );
         exit.write(AppExit::Success);
@@ -196,4 +218,71 @@ fn finish(
 
 fn optional_id(value: Option<u64>) -> String {
     value.map_or_else(|| "none".into(), |id| id.to_string())
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lightyear::prelude::{
+        Authentication, PeerId, RemoteId,
+        client::{Connect, NetcodeClientPlugin, NetcodeConfig},
+    };
+
+    fn assert_disconnect_before_success(epoch: Option<u64>, scope: &str) {
+        let mut app = App::new();
+        let mut session = Session::default();
+        session.epoch = epoch;
+        app.add_plugins(NetcodeClientPlugin)
+            .init_resource::<Time<Real>>()
+            .init_resource::<ViewState>()
+            .add_message::<ViewAction>()
+            .add_message::<WindowCloseRequested>()
+            .add_message::<RequestRedraw>()
+            .insert_resource(session)
+            .add_systems(Update, request);
+        install(&mut app);
+
+        let world = app.world_mut();
+        let window = world.spawn(PrimaryWindow).id();
+        let endpoint = world
+            .spawn(NetcodeClient::new(Authentication::None, NetcodeConfig::default()).unwrap())
+            .id();
+        world.trigger(Connect::from(endpoint));
+        world.flush();
+        assert!(world.get::<Connecting>(endpoint).is_some());
+        assert!(world.get::<NetcodeClient>(endpoint).unwrap().inner.is_pending());
+        if epoch.is_some() {
+            // Model the state delivered by the transport. The disconnect
+            // below still goes through the real NetcodeClient observer.
+            world.entity_mut(endpoint).insert((RemoteId(PeerId::Server), Connected));
+            world.flush();
+            assert!(world.get::<Connected>(endpoint).is_some());
+            assert!(world.get::<Connecting>(endpoint).is_none());
+        }
+        assert!(world.get::<Disconnected>(endpoint).is_none());
+
+        world.resource_mut::<Messages<WindowCloseRequested>>()
+            .write(WindowCloseRequested { window });
+        world.run_schedule(PreUpdate);
+        world.run_schedule(Update);
+        let pending = world.resource::<Leave>().request.as_ref().unwrap();
+        assert_eq!((pending.endpoint, pending.scope, pending.epoch), (endpoint, scope, epoch));
+
+        world.run_schedule(PostUpdate);
+        assert!(world.get::<NetcodeClient>(endpoint).unwrap().inner.is_disconnected());
+        assert_eq!(
+            world.get::<Disconnected>(endpoint).map(|state| &state.reason),
+            Some(&DisconnectedReason::UserRequested(None)),
+        );
+        assert!(world.get::<Connecting>(endpoint).is_none());
+        assert!(world.get::<Connected>(endpoint).is_none());
+        assert!(world.resource::<Messages<AppExit>>().is_empty());
+
+        world.run_schedule(Last);
+        assert_eq!(app.should_exit(), Some(AppExit::Success));
+    }
+
+    include!("cases/leave/connecting_close_disconnects_before_successful_exit.rs");
+    include!("cases/leave/connected_close_disconnects_bound_epoch_before_successful_exit.rs");
 }

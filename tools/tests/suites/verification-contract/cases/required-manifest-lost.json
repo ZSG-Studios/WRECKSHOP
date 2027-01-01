@@ -1,0 +1,4 @@
+{
+  "id": "required-manifest-lost",
+  "check": "lost_manifest"
+}

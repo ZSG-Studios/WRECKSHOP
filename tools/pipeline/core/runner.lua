@@ -221,6 +221,7 @@ function execute(options, plans)
                     arch=options.target_arch, exe_suffix=options.exe_suffix, can_execute=options.can_execute,
                     host_exe_suffix=options.host_exe_suffix, target_exe_suffix=options.target_exe_suffix,
                     work_dir=dir, offline=true, cancelled=stop, diagnostic=record.diagnostic,
+                    compact_role_publication_sha256=options.compact_role_publication_sha256,
                     on_case=observe
                 }
                 if plan.name == "launch-trial-rust" then ctx.inputs.Offline = true end
@@ -234,13 +235,27 @@ function execute(options, plans)
                 entry.finishedUtc = timestamp()
                 assert(entry.finishedUtc >= entry.startedUtc, "Verification clock moved backwards during " .. label)
                 if stop() then raise("Verification cancelled before committing %s", label) end
+                if plan.name == "rendering-foundry" then
+                    -- WS-183: the run master binds the native result by hash.
+                    local native = path.join(dir, "foundry", "result.json")
+                    assert(os.isfile(native) and not os.islink(native), "Missing or linked native result " .. native)
+                    entry.nativeResult = {path=entry.work .. "/foundry/result.json", sha256=hash.sha256(native):upper()}
+                end
                 entry.completed = ids(result.cases)
                 entry.result = record.diagnostic and "diagnostic" or "pass"
                 data.write(path.join(out, "selection-" .. index .. ".json"), entry)
                 current = nil
                 print("%s %s %s (%d/%d)", entry.result, entry.scope, label, #entry.completed, #entry.requested)
             end
-            for index, plan in ipairs(plans) do sources.check(options, plan, entries[index].sources, "after dispatch") end
+            for index, plan in ipairs(plans) do
+                sources.check(options, plan, entries[index].sources, "after dispatch")
+                local native = entries[index].nativeResult
+                if native then
+                    local file = path.join(out, native.path)
+                    assert(os.isfile(file) and not os.islink(file) and hash.sha256(file):upper() == native.sha256,
+                        "Native result changed after its hash was recorded: " .. native.path)
+                end
+            end
             if stop() then raise("Verification cancelled before completion") end
             record.finishedUtc = timestamp()
             assert(record.finishedUtc >= entries[#entries].finishedUtc, "Verification clock moved backwards before completion")
@@ -256,11 +271,21 @@ function execute(options, plans)
             failure = (plan.selector or plan.name) .. " [" .. path.join(plan.suite_dir, file) .. "] " .. failure
             if entry.startedUtc then
                 entry.result, entry.finishedUtc = record.result, timestamp()
+                -- A success-receipt write can fail after completions were assigned.
+                -- Preserve case observations without crediting an unpublished selection.
+                entry.completed = data.array()
                 if entry.finishedUtc < entry.startedUtc then
                     failure = failure .. " (verification clock moved backwards during failure)"
                 end
                 local receipt = path.join(out, "selection-" .. current .. ".json")
-                if not os.exists(receipt) then data.write(receipt, entry) end
+                try {
+                    function() data.write(receipt, entry) end,
+                    catch {function(err)
+                        record.error = failure
+                        entry.receiptError = tostring(err)
+                        failure = failure .. "\nUnable to write selection failure receipt: " .. entry.receiptError
+                    end}
+                }
             end
         end
     end

@@ -1,6 +1,89 @@
 use super::*;
 use crate::{inventory::{valid_name, survey, retained}, slots::{Slot, capacity, budget, validate_arguments}};
 
+#[cfg(windows)]
+fn windows_fixture_junction_target(link: &Path, target: &Path) -> Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::{
+        Foundation::INVALID_HANDLE_VALUE,
+        Storage::FileSystem::{FindClose, FindFirstFileW, WIN32_FIND_DATAW},
+    };
+
+    const IO_REPARSE_TAG_MOUNT_POINT: u32 = 0xA000_0003;
+    const DIRECTORY_REPARSE_ATTRIBUTES: u32 = 0x10 | 0x400;
+    let wide: Vec<u16> = link.as_os_str().encode_wide().chain([0]).collect();
+    let mut data = std::mem::MaybeUninit::<WIN32_FIND_DATAW>::uninit();
+    // FindFirstFileW reports the fixture leaf's attributes and tag without following it.
+    let handle = unsafe { FindFirstFileW(wide.as_ptr(), data.as_mut_ptr()) };
+    if handle == INVALID_HANDLE_VALUE {
+        return Err(std::io::Error::last_os_error().into());
+    }
+    if unsafe { FindClose(handle) } == 0 {
+        return Err(std::io::Error::last_os_error().into());
+    }
+    let data = unsafe { data.assume_init() };
+    require(
+        data.dwFileAttributes & DIRECTORY_REPARSE_ATTRIBUTES == DIRECTORY_REPARSE_ATTRIBUTES
+            && data.dwReserved0 == IO_REPARSE_TAG_MOUNT_POINT,
+        "expected actual directory junction",
+    )?;
+    let actual = fs::read_link(link)?;
+    require(dunce::simplified(&actual) == target, "fixture junction target changed")?;
+    ordinary(target, false)
+}
+
+#[cfg(windows)]
+fn create_windows_fixture_junction(link: &Path, target: &Path) -> Result<()> {
+    use std::os::windows::{ffi::OsStringExt, fs::MetadataExt, process::CommandExt};
+    use std::path::{Component, Prefix};
+    use std::process::{Command, Stdio};
+
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetSystemDirectoryW(buffer: *mut u16, size: u32) -> u32;
+    }
+
+    fn junction_argument(value: &Path) -> Result<&str> {
+        let drive = matches!(value.components().next(), Some(Component::Prefix(part))
+            if matches!(part.kind(), Prefix::Disk(_)));
+        let argument = value.to_str().ok_or("non-Unicode junction fixture path")?;
+        require(
+            drive && value.is_absolute()
+                && !value.components().any(|part| matches!(part, Component::ParentDir))
+                && !argument.chars().any(|ch| ch.is_control() || "%!&|^<>\"()".contains(ch))
+                && argument.encode_utf16().count() < 260,
+            "unsupported junction fixture path",
+        )?;
+        Ok(argument)
+    }
+
+    let link_arg = junction_argument(link)?;
+    let target_arg = junction_argument(target)?;
+    ordinary(link.parent().ok_or("missing junction parent")?, false)?;
+    ordinary(target, false)?;
+    require(!exists(link)?, "fixture junction path already exists")?;
+
+    let mut buffer = [0u16; 260];
+    // The buffer is writable for the declared capacity, including its terminator.
+    let length = unsafe { GetSystemDirectoryW(buffer.as_mut_ptr(), buffer.len() as u32) } as usize;
+    require(length > 0 && length < buffer.len(), "Windows system directory unavailable")?;
+    let system = PathBuf::from(std::ffi::OsString::from_wide(&buffer[..length]));
+    junction_argument(&system)?;
+    ordinary(&system, false)?;
+    let cmd = system.join("cmd.exe");
+    let metadata = fs::symlink_metadata(&cmd)?;
+    require(metadata.is_file() && metadata.file_attributes() & 0x400 == 0, "invalid Windows command provider")?;
+    let status = Command::new(cmd)
+        .args(["/D", "/V:OFF", "/C"])
+        .raw_arg(format!("mklink /J \"{link_arg}\" \"{target_arg}\""))
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()?;
+    require(status.success(), "Windows fixture junction creation failed")?;
+    windows_fixture_junction_target(link, target)
+}
+
 fn refused<T>(value: Result<T>, text: &str) -> Result<()> {
     match value {
         Err(e) if e.to_string().contains(text) => Ok(()),
@@ -261,10 +344,10 @@ pub fn run(root: &Path, spec: &Value) -> Result<Value> {
         "template-filenames" => {
             for (kind,expected) in [("accept",true),("reject",false)] {
                 let cases = spec[kind].as_array().ok_or("missing file vectors")?;
-                require(cases.len() == if expected { 6 } else { 14 }, "template coverage changed")?;
+                require(cases.len() == if expected { 9 } else { 20 }, "template coverage changed")?;
                 for item in cases {
                     let name = item.as_str().ok_or("invalid template name")?.replace("{xmake}",pin);
-                    require(valid_name(&name,pin) == expected, &format!("unexpected template verdict {name}"))?;
+                    require(valid_name(root,&name,pin)? == expected, &format!("unexpected template verdict {name}"))?;
                 }
             }
         }
@@ -369,7 +452,7 @@ pub fn run(root: &Path, spec: &Value) -> Result<Value> {
             let excluded = a.base.join("build/excluded");
             mkdir(&excluded)?;
             let alias = excluded.join("external");
-            #[cfg(windows)] std::os::windows::fs::symlink_dir(&outside,&alias)?;
+            #[cfg(windows)] create_windows_fixture_junction(&alias, &outside)?;
             #[cfg(unix)] std::os::unix::fs::symlink(&outside,&alias)?;
             for name in ["a-first","z-last"] {
                 mkdir(&excluded.join(name))?;
@@ -384,9 +467,23 @@ pub fn run(root: &Path, spec: &Value) -> Result<Value> {
                 fs::read_to_string(outside.join("sentinel"))? == "external" && !exists(&generated)? &&
                 !exists(&a.file(".finished.json"))?, "linked exclusion did not retain its exact boundary")?;
             refused(start(&b,"linked-job","empty"),"previous slot")?;
-            require(fs::read_link(&alias)? == outside,"fixture link changed")?;
-            #[cfg(unix)] fs::remove_file(alias)?;
-            #[cfg(windows)] fs::remove_dir(alias)?;
+            #[cfg(unix)] {
+                require(fs::read_link(&alias)? == outside,"fixture link changed")?;
+                fs::remove_file(alias)?;
+            }
+            #[cfg(windows)] {
+                ordinary(&excluded, false)?;
+                windows_fixture_junction_target(&alias, &outside)?;
+                fs::remove_dir(&alias)?;
+                require(!exists(&alias)?, "fixture junction survived cleanup")?;
+                ordinary(&outside, false)?;
+                require(fs::read(outside.join("sentinel"))? == b"external", "fixture cleanup changed target")?;
+                for name in ["a-first", "z-last"] {
+                    require(fs::read(excluded.join(name).join("file"))? == b"ordinary",
+                        "fixture cleanup changed retained sibling")?;
+                }
+                require(!exists(&a.file(".finished.json"))?, "fixture cleanup changed retained hold")?;
+            }
         }
         "metadata-inventory" => {
             let build = dir.join(".data/tmp/bf0/.data/build");

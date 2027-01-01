@@ -1,0 +1,7 @@
+{
+  "id": "server-refused-selection-ends-the-host",
+  "role": "server",
+  "test": "runtime::launch::gameplay::tests::refused_selection_ends_the_host",
+  "source": "game/runtime/launch/cases/gameplay/server-refused-selection-ends-the-host.rs",
+  "declaration": "game/runtime/launch/gameplay.rs"
+}

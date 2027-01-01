@@ -7,7 +7,6 @@ use std::{
 };
 
 pub(crate) const RECORD_SCHEMA: u32 = 1;
-pub(crate) const MAX_RECORD_BYTES: usize = 512;
 pub(crate) const MINIMUM_LEAD: u64 = 2700;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -73,11 +72,11 @@ pub(crate) struct SelectionRecord {
 pub(crate) enum Refusal {
     InvalidSelection,
     DuplicateSelection,
-    MissingSelection,
+    #[cfg(any(feature = "client", test))]
     HostRefused,
-    BindingMismatch,
-    DuplicateResult,
+    #[cfg(any(feature = "client", test))]
     MissingAcceptance,
+    #[cfg(any(feature = "client", test))]
     InvalidAcceptance,
 }
 
@@ -210,6 +209,7 @@ impl HostCallbacks {
 /// Not an external-record validator. The managed owner must first independently
 /// verify actual same-Host origin, bounds, stage/images and the planned A/B roles.
 /// This final typed comparison never promotes the planned Proposal to a receipt.
+#[cfg(any(feature = "client", test))]
 pub(crate) fn accepted(
     record: Option<ReceiptRecord>,
     expected: Scope,

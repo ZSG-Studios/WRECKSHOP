@@ -15,11 +15,17 @@ function resolve(ctx)
     ctx.host, ctx.target = p.host, p.target
     local e = {root=ctx.root, envs={}, paths={}, host=p.host, target=p.target, host_arch=p.host_arch,
         target_arch=p.target_arch, exe_suffix=p.exe_suffix, backend=path.join(ctx.root,"tools/pipeline/backends",p.host)}
+    e.native_process_wait = p.host == "windows" and not slot and ctx.launch_record ~= nil
     e.binding = import("build", {rootdir=e.backend, anonymous=true})
     e.files = import("tools.pipeline.domains.build.files", {rootdir=ctx.root})
     e.invoke = import("tools.pipeline.domains.build.process", {rootdir=ctx.root, anonymous=true}).run
     local data = import("tools.pipeline.core.data", {rootdir=ctx.root})
     e.binding.configure(e, ctx, data.read)
+    if ctx.bootstrap_root then
+        assert(not slot and e.data == ctx.bootstrap_root, "invalid cold bootstrap data binding")
+        e.envs.XMAKE_GLOBALDIR = path.join(e.data,"cache/xmake")
+        e.envs.XMAKE_CONFIGDIR = path.join(e.data,"build/xmake")
+    end
     if slot then
         assert(e.data == ctx.data_root,"no isolated data binding for this platform")
         e.slot, e.command = slot, ctx.command

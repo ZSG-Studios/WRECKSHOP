@@ -1,0 +1,5 @@
+{
+  "id": "backward-stamp-is-reported-as-a-lost-range",
+  "filter": "shared::diagnostics::tests::backward_stamp_is_reported_as_a_lost_range",
+  "source": "game/shared/diagnostics/cases/tests/backward_stamp_is_reported_as_a_lost_range.rs"
+}

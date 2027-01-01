@@ -159,3 +159,5 @@ include!("cases/trial_observer_tests/observed_motion_retains_real_append_pair.rs
 include!("cases/trial_observer_tests/setup_callback_emits_only_original_native_fact.rs");
 
 include!("cases/trial_observer_tests/unavailable_motion_retains_the_actual_original_or_retry_kind.rs");
+
+include!("cases/trial_observer_tests/trial_host_installs_its_own_schema.rs");

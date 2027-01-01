@@ -56,6 +56,11 @@ def check_png(data):
     for length in rows:
         assert raw[offset] <= 4, "invalid PNG scanline filter"
         offset += length
+    if colour in (2, 6):
+        # The first pixel of the first pass has no left or upper predictor.
+        size = depth // 8
+        return tuple(int.from_bytes(raw[1 + i * size:1 + (i + 1) * size], "big")
+                     for i in range(3))
 
 
 def image_range(glb, texture):
@@ -64,20 +69,25 @@ def image_range(glb, texture):
     view = glb.view(image["bufferView"])
     start = view.get("byteOffset", 0)
     end = start + view["byteLength"]
-    check_png(glb.binary[start:end])
     return start, end
 
 
 def check_distinct_payloads(binary, base_range, finish_range):
     a, b = sorted((base_range, finish_range))
     assert a[1] <= b[0], "gate image byte ranges overlap"
-    assert glb.binary[a[0]:a[1]] != glb.binary[b[0]:b[1]], "gate image payloads are identical"
     assert binary[a[0]:a[1]] != binary[b[0]:b[1]], "gate textures contain identical PNG bytes"
 
 
 def check_images(glb, base, finish):
     assert base["source"] != finish["source"], "gate textures share an image"
-    check_distinct_payloads(glb.binary, image_range(glb, base), image_range(glb, finish))
+    base_range = image_range(glb, base)
+    finish_range = image_range(glb, finish)
+    check_distinct_payloads(glb.binary, base_range, finish_range)
+    base_rgb, finish_rgb = (
+        check_png(glb.binary[start:end]) for start, end in (base_range, finish_range)
+    )
+    assert base_rgb and base_rgb[0] > base_rgb[1] > base_rgb[2] == 0, "wrong gate albedo payload"
+    assert finish_rgb and finish_rgb[1] > finish_rgb[2] > 0, "wrong gate roughness or metallic payload"
 
 
 def check(fixtures):
@@ -85,6 +95,7 @@ def check(fixtures):
     document = glb.doc
     primitive = glb.primitive(document["nodes"][fixtures.panel_index])
     material = reference(document["materials"], primitive["material"], "material")
+    assert material.get("name") == "Enamel", "wrong gate panel material"
     pbr = material["pbrMetallicRoughness"]
     base_id = pbr["baseColorTexture"]["index"]
     finish_id = pbr["metallicRoughnessTexture"]["index"]
@@ -94,6 +105,7 @@ def check(fixtures):
     check_images(glb, base, finish)
     aliased = dict(finish, source=base["source"])
     expect_refusal("gate textures share an image", check_images, glb, base, aliased)
+    expect_refusal("wrong gate albedo payload", check_images, glb, finish, base)
     start, end = image_range(glb, base)
     payload = glb.binary[start:end]
     length = len(payload)

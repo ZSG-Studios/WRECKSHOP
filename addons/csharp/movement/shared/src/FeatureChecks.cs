@@ -27,7 +27,7 @@ public static class FeatureChecks
     private const int Numerics = 1 << 9;
     private const int DateTime = 1 << 10;
     private const int GcSurvivors = 1 << 11;
-    private const int Compression = 1 << 12; // Optional platform support.
+    private const int Compression = 1 << 12; // Required by the Windows movement fixture.
     private const int EmptyEnvironment = 1 << 13;
     private const int UnreachableFile = 1 << 14;
     private const int SocketDenied = 1 << 15;

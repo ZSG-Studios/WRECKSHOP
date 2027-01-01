@@ -8,6 +8,18 @@ local function _names(plan)
     return names
 end
 
+local function _same_sources(f, actual, expected, selector)
+    if not f.data.is_array(actual) or not f.data.is_array(expected) or
+       #actual == 0 or #actual ~= #expected then
+        raise("Missing or mismatched source inventory for " .. selector)
+    end
+    for i, source in ipairs(actual) do
+        if source.path ~= expected[i].path or source.sha256 ~= expected[i].sha256 then
+            raise("Different frozen source for " .. selector)
+        end
+    end
+end
+
 local function _records(f, options, plans, spec)
     local initial = f.data.read(path.join(options.work_dir, "plan.json"))
     local final = f.data.read(path.join(options.work_dir, "result.json"))
@@ -18,13 +30,20 @@ local function _records(f, options, plans, spec)
         raise("Missing or mismatched batch records")
     end
     for i, plan in ipairs(plans) do
-        local entry = final.selections[i]
+        local planned, entry = initial.selections[i], final.selections[i]
         local state = spec.states[i]
-        if initial.selections[i].result ~= "unstarted" or entry.suite ~= plan.name or
+        if planned.result ~= "unstarted" or planned.run ~= initial.run or planned.selection ~= i or
+           planned.suite ~= plan.name or planned.scope ~= plan.scope or
+           planned.startedUtc or planned.finishedUtc or planned.work or
+           entry.run ~= final.run or entry.selection ~= i or entry.suite ~= plan.name or
            entry.scope ~= plan.scope or entry.result ~= state then
             raise("Selection status or scope differs at " .. plan.selector)
         end
         local cases = _names(plan)
+        _same_sources(f, entry.sources, planned.sources, plan.selector)
+        f.fixtures.equal_list(planned.requested, cases, "planned cases for " .. plan.selector)
+        f.fixtures.equal_list(planned.observed, {}, "plan progress for " .. plan.selector)
+        f.fixtures.equal_list(planned.completed, {}, "plan completions for " .. plan.selector)
         f.fixtures.equal_list(entry.requested, cases, "requested cases for " .. plan.selector)
         f.fixtures.equal_list(entry.completed, state == "pass" and cases or {}, "completed cases for " .. plan.selector)
         local record = path.join(options.work_dir, "selection-" .. i .. ".json")
@@ -35,13 +54,19 @@ local function _records(f, options, plans, spec)
         else
             local saved = f.data.read(record)
             if not entry.startedUtc or not entry.finishedUtc or not entry.work or
-               saved.run ~= final.run or saved.selection ~= i or entry.run ~= final.run or entry.selection ~= i or
+               saved.run ~= final.run or saved.selection ~= i or saved.work ~= entry.work or
                saved.startedUtc ~= entry.startedUtc or saved.finishedUtc ~= entry.finishedUtc or
                entry.startedUtc < final.startedUtc or entry.finishedUtc < entry.startedUtc or entry.finishedUtc > final.finishedUtc or
                saved.result ~= state or saved.suite ~= plan.name or saved.scope ~= plan.scope then
                 raise("Missing or mismatched selection receipt for " .. plan.selector)
             end
+            _same_sources(f, saved.sources, planned.sources, plan.selector)
+            f.fixtures.equal_list(saved.requested, cases, "recorded request for " .. plan.selector)
+            f.fixtures.equal_list(saved.observed, entry.observed, "recorded progress for " .. plan.selector)
             f.fixtures.equal_list(saved.completed, entry.completed, "recorded completions for " .. plan.selector)
+            if state == "pass" then
+                f.fixtures.equal_list(entry.observed, cases, "observed cases for " .. plan.selector)
+            end
         end
     end
 end
@@ -144,8 +169,51 @@ function check(f, spec)
                and final.selections[3].result == "unstarted" and not final.selections[3].startedUtc
                and not os.exists(path.join(capture.work_dir, "selection-3.json")),
                "Lost diagnostic context or credited an unstarted selection")
-        f.fixtures.visits(f, "coordinators.txt", {"alpha/second","beta","alpha/second","beta"})
-        f.fixtures.visits(f, "cases.txt", {"second","second"})
+
+        local collision = f.fixtures.options(f, "failure-receipt-collision", _inputs(spec.mode))
+        local beta = path.join(collision.work_dir, "2-beta")
+        local retained = path.join(collision.work_dir, "selection-2.json")
+        local marker = "case-owned retained failure receipt"
+        local inserted = false
+        collision.cancelled = function()
+            if not inserted and os.isdir(beta) then
+                assert(not os.exists(retained) and not os.islink(retained), "Expected a fresh collision fixture")
+                io.writefile(retained, marker)
+                inserted = true
+            end
+            return f.ctx.cancelled()
+        end
+        local reason = f.fixtures.expect_error(function() f.runner.execute(collision, plans) end,
+            {"synthetic coordinator refusal"})
+        local primary = assert(reason:lower():find("synthetic coordinator refusal", 1, true))
+        local secondary = assert(reason:find("Unable to write selection failure receipt", 1, true))
+        assert(primary < secondary and inserted and io.readfile(retained) == marker,
+            "Failure receipt collision obscured the original refusal or replaced retained evidence")
+        local master = f.data.read(path.join(collision.work_dir, "result.json"))
+        local kept = f.data.read(path.join(collision.work_dir, "selection-1.json"))
+        local completed = f.data.read(path.join(collision.work_dir, "1-alpha", "second", "verification.json"))
+        local failed, pending = master.selections[2], master.selections[3]
+        assert(master.run == path.filename(collision.work_dir) and master.result == "fail" and
+               #master.selections == 3 and kept.run == master.run and kept.selection == 1 and
+               kept.result == "pass" and master.selections[1].result == "pass" and
+               completed.run == master.run and completed.id == "second" and completed.result == "pass" and
+               failed.run == master.run and failed.selection == 2 and failed.suite == "beta" and
+               failed.result == "fail" and failed.startedUtc and failed.finishedUtc and
+               type(master.error) == "string" and
+               master.error:lower():find("synthetic coordinator refusal", 1, true) and
+               reason:find(master.error, 1, true) and
+               type(failed.receiptError) == "string" and
+               failed.receiptError:find("Preserving existing record", 1, true) and
+               failed.receiptError:find(retained, 1, true) and
+               pending.result == "unstarted" and not pending.startedUtc and not pending.work and
+               not os.exists(path.join(collision.work_dir, "selection-3.json")),
+               "Missing failed master outcome or earlier selection after receipt collision")
+        f.fixtures.equal_list(kept.completed, {"second"}, "retained selection completions")
+        f.fixtures.equal_list(master.selections[1].completed, kept.completed, "master retained completions")
+        f.fixtures.equal_list(failed.completed, {}, "failed selection completions")
+        f.fixtures.equal_list(pending.completed, {}, "unstarted selection completions")
+        f.fixtures.visits(f, "coordinators.txt", {"alpha/second","beta","alpha/second","beta","alpha/second","beta"})
+        f.fixtures.visits(f, "cases.txt", {"second","second","second"})
     end
     if spec.mode == "cancel-after-alpha" then
         -- A hold can arrive during the post-case source recheck. Keep the
@@ -165,6 +233,53 @@ function check(f, spec)
         _records(f, late, plans, {overall="cancelled",states={"cancelled","unstarted","unstarted"}})
         f.fixtures.visits(f, "coordinators.txt", {"alpha/second","alpha/second"})
     end
+end
+
+-- WS-183: the run master must bind the Foundry native result by hash.
+function native_result(f, spec)
+    f.fixtures.declare(f, "rendering-foundry", {"first"})
+    f.fixtures.declare(f, "beta", {"first"})
+    local plans = f.registry.select_cases(f.registry.discover(f.root), {"rendering-foundry/first", "beta"})
+    local function inputs_for(mode)
+        return {
+            ["rendering-foundry"] = {expected = "rendering-foundry", mode = mode},
+            beta = {expected = "beta", mode = mode}
+        }
+    end
+    local relative = "1-rendering-foundry/foundry/result.json"
+
+    local bound = f.fixtures.options(f, "bound", inputs_for("normal"))
+    f.runner.execute(bound, plans)
+    local master = f.data.read(path.join(bound.work_dir, "result.json"))
+    local native = master.selections[1].nativeResult
+    assert(native and native.path == relative and
+        native.sha256 == hash.sha256(path.join(bound.work_dir, relative)):upper(),
+        "Run master does not bind the native result")
+    assert(not master.selections[2].nativeResult, "Unrelated selection acquired a native result")
+
+    -- Rewrite the native result once its hash is on record.
+    local changed = f.fixtures.options(f, "changed", inputs_for("normal"))
+    local target = path.join(changed.work_dir, relative)
+    local record = path.join(changed.work_dir, "selection-1.json")
+    local rewritten = false
+    changed.cancelled = function()
+        if not rewritten and os.isfile(record) then
+            io.writefile(target, io.readfile(target) .. " ")
+            rewritten = true
+        end
+        return f.ctx.cancelled()
+    end
+    f.fixtures.expect_error(function() f.runner.execute(changed, plans) end,
+        {"Native result changed after its hash was recorded"})
+    assert(rewritten and f.data.read(path.join(changed.work_dir, "result.json")).result == "fail",
+        "Changed native result did not fail the run")
+
+    local missing = f.fixtures.options(f, "missing", inputs_for("native-missing"))
+    f.fixtures.expect_error(function() f.runner.execute(missing, plans) end, {"Missing or linked native result"})
+    local refused = f.data.read(path.join(missing.work_dir, "result.json"))
+    assert(refused.result == "fail" and refused.selections[1].result == "fail" and
+        not refused.selections[1].nativeResult and refused.selections[2].result == "unstarted",
+        "Missing native result was credited")
 end
 
 function inputs(f, spec)
@@ -245,6 +360,62 @@ end
 
 -- Only the synthetic coordinators see these public suite names. The calls use
 -- the master preparation path, including its offline enforcement and replay scope.
+function paired_trial_inputs(f, spec)
+    local root = path.join(f.work, "trial-inputs")
+    local plan = {
+        name = "gameplay-trial-pair",
+        suite_dir = path.join(root, "tools/tests/suites/gameplay-trial-pair"),
+        cases = {{id = "compare-both-original-legs", file = "cases/compare-both-original-legs.json"}}
+    }
+    for _, name in ipairs({"xmake.lua", "tools/tests/expected.json", "tools/tests/register.json",
+                            "tools/tests/server-groups.json", "tools/pipeline/domains/build/catalog.json",
+                            "tools/pipeline/domains/build/process.lua",
+                            "tools/tests/suites/gameplay-trial-pair/suite.json",
+                            "tools/tests/suites/gameplay-trial-pair/run.lua",
+                            "tools/tests/suites/gameplay-trial-pair/cases/compare-both-original-legs.json"}) do
+        local file = path.join(root, name)
+        os.mkdir(path.directory(file))
+        io.writefile(file, "{}")
+    end
+
+    local expected = {}
+    for _, name in ipairs({"Manifest", "References", "zero", "impaired"}) do
+        local relative = "tools/live/gameplay/paired-fixtures/positive/" .. name .. ".json"
+        local file = path.join(root, relative)
+        os.mkdir(path.directory(file))
+        os.cp(path.join(f.ctx.root, relative), file)
+        expected[relative] = hash.sha256(path.join(f.ctx.root, relative)):upper()
+    end
+
+    local sources = import("core.verification_sources",
+        {rootdir = path.join(f.ctx.root, "tools/pipeline"), anonymous = true})
+    local options = {root = root, host = f.ctx.host, target = f.ctx.target}
+    local frozen = sources.capture(options, plan)
+    local seen = {}
+    for _, row in ipairs(frozen) do
+        if expected[row.path] then
+            assert(not seen[row.path] and row.sha256 == expected[row.path],
+                "Wrong paired fixture source pin: " .. row.path)
+            seen[row.path] = true
+        end
+    end
+    for relative in pairs(expected) do
+        assert(seen[relative], "Missing paired fixture source pin: " .. relative)
+        local file = path.join(root, relative)
+        local original = io.readfile(file)
+        io.writefile(file, original .. " ")
+        f.fixtures.expect_all(function() sources.check(options, plan, frozen, "after dispatch") end,
+            {"Registered inputs changed after dispatch for gameplay-trial-pair", "[" .. relative .. "]"})
+        os.cp(path.join(f.ctx.root, relative), file)
+    end
+    sources.check(options, plan, frozen, "after dispatch")
+    -- Control: a refusal that names no path must not satisfy the assertion.
+    f.fixtures.expect_error(function()
+        f.fixtures.expect_all(function() raise("Registered inputs changed after dispatch") end,
+            {"Registered inputs changed after dispatch", "[tools/live]"})
+    end, {"Unexpected refusal"})
+end
+
 function offline(f, spec)
     f.fixtures.declare(f, "native-world", {"g1-runtime-graph"})
     f.fixtures.declare(f, "launch-trial-rust", {"client-exact-modes-and-window"})

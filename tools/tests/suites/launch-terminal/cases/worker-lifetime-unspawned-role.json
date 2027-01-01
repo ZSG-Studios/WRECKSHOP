@@ -1,0 +1,1 @@
+{ "id": "worker-lifetime-unspawned-role", "check": "worker-lifetime" }

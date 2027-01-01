@@ -50,13 +50,16 @@ local function envelopes(api, ledger)
     for key, item in pairs(ledger) do
         if not status(api, key, item) or not api.is_pin(item.Envelope) then return false end
         local event, w = item.Events[1], item.Work
-        local sent = event and (event.State == "SENT" or event.State == "DENIED")
+        local shared = event and (event.State == "SENT" or event.State == "DENIED" or event.State == "MISSED")
         local binding = api.fingerprint({Owner=w.Owner, Thread=w.Thread,
-            State=sent and event.State or "unsent", Receipt=sent and event.DeliveryId or nil,
-            Proof=sent and event.ProofPin or nil})
+            State=shared and event.State or "unsent", Receipt=shared and event.DeliveryId or nil,
+            Proof=shared and event.ProofPin or nil})
         local group = groups[item.Envelope] or {Binding=binding, Keys={}}
         if group.Binding ~= binding then return false end
-        if sent and event.DeliveryId then
+        if event and event.State == "MISSED" and event.WholeEnvelope ~= true then
+            group.SliceOnlyMiss = true
+        end
+        if shared and event.DeliveryId then
             local previous = receipts[event.DeliveryId]
             if previous and previous ~= item.Envelope then return false end
             receipts[event.DeliveryId] = item.Envelope
@@ -65,22 +68,25 @@ local function envelopes(api, ledger)
         groups[item.Envelope] = group
     end
     for pin, group in pairs(groups) do
-        if api.fingerprint(api.sorted_keys(group.Keys)) ~= pin then return false end
+        local attempts = api.sorted_keys(group.Keys)
+        if (#attempts > 1 and group.SliceOnlyMiss) or api.fingerprint(attempts) ~= pin then return false end
     end
     return true
 end
 
--- Delivery or refusal is atomic for the parent. Each actual start, missed
--- pickup and verified return still needs separate proof for that slice.
+-- A disposition before delivery applies to the whole parent message.
+-- After a confirmed receipt, each slice needs its own disposition.
 function observe(api, ledger, event)
     if not api.is_object(ledger) or not api.is_object(event) or not api.is_pin(event.Attempt) then return end
     local key = event.Attempt
     local item = ledger[key]
     if not envelopes(api, ledger) or not item or event.Envelope ~= item.Envelope then return end
     local updated = api.clone(ledger)
-    local shared = event.State == "SENT" or event.State == "DENIED"
+    local unsent_miss = event.State == "MISSED" and #item.Events == 0
+    local shared = event.State == "SENT" or event.State == "DENIED" or unsent_miss
     for attempt, sibling in pairs(updated) do
         if attempt == key or (shared and sibling.Envelope == item.Envelope) then
+            if unsent_miss and attempt ~= key and event.WholeEnvelope ~= true then return end
             local receipt = api.clone(event)
             if attempt ~= key then
                 receipt.Attempt, receipt.Id, receipt.InputPin = attempt, sibling.Work.Id, sibling.Work.InputPin
@@ -108,6 +114,7 @@ function recover(api, review, members, previous)
             local saved = d.Ledger[key]
             if not api.is_object(prefix) or not api.is_int(prefix.Count) or prefix.Count < 0
                 or not api.is_object(saved) or not api.is_array(saved.Events)
+                or prefix.Envelope ~= saved.Envelope
                 or #saved.Events < prefix.Count then return end
             local events = api.array()
             for i = 1, prefix.Count do events[i] = saved.Events[i] end

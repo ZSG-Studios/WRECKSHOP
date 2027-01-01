@@ -2,18 +2,33 @@ use std::io::{self, Write};
 use std::time::Duration;
 
 use super::{
-    CaptureIdentity, Frame, Link, LinkPhase, Metric, Record, Role, Sample, Tick, Unavailable,
+    CaptureIdentity, Frame, Link, LinkPhase, Metric, OriginQpc, Record, Role, Sample, Tick,
+    Unavailable,
 };
 
-pub(super) fn header(output: &mut impl Write, identity: CaptureIdentity) -> io::Result<()> {
+pub(super) fn header(
+    output: &mut impl Write,
+    identity: CaptureIdentity,
+    origin: &Metric<OriginQpc>,
+) -> io::Result<()> {
     let role = match identity.role {
         Role::Authority => "authority",
         Role::Client => "client",
     };
-    writeln!(
+    write!(
         output,
-        "{{\"kind\":\"capture\",\"schemaVersion\":1,\"runId\":{},\"sessionId\":{},\"process\":{},\"role\":\"{role}\"}}",
+        "{{\"kind\":\"capture\",\"schemaVersion\":1,\"runId\":{},\"sessionId\":{},\"process\":{},\"role\":\"{role}\"",
         identity.run_id, identity.session_id, identity.process,
+    )?;
+    metric(output, "originQpc", origin, origin_qpc)?;
+    writeln!(output, "}}")
+}
+
+fn origin_qpc(output: &mut impl Write, value: &OriginQpc) -> io::Result<()> {
+    write!(
+        output,
+        "{{\"count\":{},\"gap\":{},\"hz\":{}}}",
+        value.count, value.gap, value.hz,
     )
 }
 

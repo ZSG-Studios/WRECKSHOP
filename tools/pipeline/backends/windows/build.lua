@@ -55,7 +55,7 @@ end
 function configure(e, ctx, read)
     local pins = read(path.join(e.backend, "rust.json"))
     e.pins, e.packages = pins, read(path.join(e.backend, "packages.json"))
-    e.data = ctx.data_root or path.join(e.root, ".data")
+    e.data = ctx.bootstrap_root or ctx.data_root or path.join(e.root, ".data")
     e.target_triple, e.version = pins.Target, pins.Version
     e.rust = path.join(e.data, "tools/rust", pins.Version .. "-" .. pins.Target)
     e.bin = path.join(e.data, "tools/bin")

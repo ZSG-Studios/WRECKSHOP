@@ -175,7 +175,7 @@ function run(ctx)
                 end
             end
             if full then
-                assert(#outcome.cases == #ids and #blocks.wreckshop_worker.names == 81 and #blocks.cli.names == 1,
+                assert(#outcome.cases == #ids and #blocks.wreckshop_worker.names == 85 and #blocks.cli.names == 3,
                        "Incomplete native ABI matrix")
                 matrix.cases = outcome.cases
                 local n = #matrix.guests

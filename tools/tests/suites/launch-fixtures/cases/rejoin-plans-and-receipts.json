@@ -18,14 +18,14 @@
         {"id":"gap-in-motion-window","mode":"evidence","proof":"concurrent-same-player","expect":"Missing complete single-effect motion evidence"},
         {"id":"duplicate-generation-effect","mode":"evidence","proof":"concurrent-same-player","expect":"Missing complete single-effect motion evidence"},
         {"id":"stale-motion-generation","mode":"evidence","proof":"concurrent-same-player","expect":"Wrong generation or movement request settled"},
-        {"id":"wrong-snapshot-schema","mode":"evidence","proof":"crash-rejoin-inside-timeout","expect":"Unsupported exact snapshot schema or domain"},
-        {"id":"foreign-native-process","mode":"evidence","proof":"crash-rejoin-inside-timeout","expect":"Native expiry evidence differs from the observed rejoin binding"},
-        {"id":"substituted-retirement-ref","mode":"evidence","proof":"crash-rejoin-inside-timeout","expect":"Native expiry evidence differs from the observed rejoin binding"},
-        {"id":"absent-native-point","mode":"evidence","proof":"crash-rejoin-inside-timeout","expect":"Missing replacement retirement before timeout"},
-        {"id":"substituted-deadline-bits","mode":"evidence","proof":"crash-rejoin-inside-timeout","expect":"Claim substitutes exact bits under a journal reference"},
-        {"id":"foreign-clock-epoch","mode":"evidence","proof":"crash-rejoin-inside-timeout","expect":"Native clock is absent or differs across observations"},
-        {"id":"changed-native-admission-tick","mode":"evidence","proof":"crash-rejoin-inside-timeout","expect":"Native expiry events differ from the observed rejoin timing"},
-        {"id":"both-events-at-deadline","mode":"evidence","proof":"crash-rejoin-inside-timeout","expect":"Missing replacement retirement before timeout"},
+        {"id":"wrong-snapshot-schema","mode":"evidence","proof":"concurrent-same-player","expect":"Unsupported exact snapshot schema or domain"},
+        {"id":"foreign-native-process","mode":"evidence","proof":"concurrent-same-player","expect":"Native expiry evidence differs from the observed rejoin binding"},
+        {"id":"substituted-retirement-ref","mode":"evidence","proof":"concurrent-same-player","expect":"Native expiry evidence differs from the observed rejoin binding"},
+        {"id":"absent-native-point","mode":"evidence","proof":"concurrent-same-player","expect":"Missing replacement retirement before timeout"},
+        {"id":"substituted-deadline-bits","mode":"evidence","proof":"concurrent-same-player","expect":"Claim substitutes exact bits under a journal reference"},
+        {"id":"foreign-clock-epoch","mode":"evidence","proof":"concurrent-same-player","expect":"Native clock is absent or differs across observations"},
+        {"id":"changed-native-admission-tick","mode":"evidence","proof":"concurrent-same-player","expect":"Native expiry events differ from the observed rejoin timing"},
+        {"id":"both-events-at-deadline","mode":"evidence","proof":"concurrent-same-player","expect":"Missing replacement retirement before timeout"},
         {"id":"crash-rejoin-inside-timeout","mode":"plan","proof":"crash-rejoin-inside-timeout","expect":"pass"},
         {"id":"concurrent-same-player","mode":"plan","proof":"concurrent-same-player","expect":"pass"},
         {"id":"latest-confirmation-at-dispatch","mode":"dispatch","proof":"crash-rejoin-inside-timeout","expect":"pass"},
@@ -43,7 +43,11 @@
         {"id":"receipt-wrong-collection-journal-pin","mode":"receipt","proof":"crash-rejoin-inside-timeout","expect":"Terminal journal differs from the collection digest"},
         {"id":"receipt-wrong-normalized-run","mode":"receipt","proof":"concurrent-same-player","expect":"Independent observations differ from the completed variant binding"},
         {"id":"receipt-replayed-cue","mode":"receipt","proof":"crash-rejoin-inside-timeout","expect":"Replacement baseline disagrees or replayed a cue"},
-        {"id":"receipt-wrong-recipient-owner","mode":"receipt","proof":"concurrent-same-player","expect":"Missing complete single-effect motion evidence"}
+        {"id":"receipt-wrong-recipient-owner","mode":"receipt","proof":"concurrent-same-player","expect":"Missing complete single-effect motion evidence"},
+        {"id":"portable-registry-command","mode":"reader-contract","check":"registry","expect":"pass"},
+        {"id":"original-baseline-publication","mode":"reader-contract","check":"baseline","expect":"pass"},
+        {"id":"final-retirement-order","mode":"reader-contract","check":"retirement","expect":"pass"},
+        {"id":"killed-b-capture-partial-tail","mode":"reader-contract","check":"killed_b_capture_partial_tail","expect":"pass"}
       ]
     }
   ]

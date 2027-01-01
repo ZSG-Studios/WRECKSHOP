@@ -1,0 +1,7 @@
+{
+  "id": "refused-full-display-step-logs-its-cause",
+  "filter": "server::sessions::presentation::tests::refused_full_display_step_logs_its_cause",
+  "source": "game/server/sessions/cases/presentation/refused_full_display_step_logs_its_cause.rs",
+  "group": "presentation",
+  "windows_only": false
+}

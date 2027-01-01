@@ -14,6 +14,10 @@ function check(ctx, row, spec, work)
                    finish = import("trial.finish", opt)}
     local actual
     if spec.family == "baselines" or spec.family == "retained" then
+        if spec.family == "baselines" then
+            parts.closed = import("trial.closed", opt)
+            parts.evidence = import("trial.evidence", opt)
+        end
         actual = parts.finish.run(parts, spec)
     else
         parts.projection = import("trial.projection", opt)

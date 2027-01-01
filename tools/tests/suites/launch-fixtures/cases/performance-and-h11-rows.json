@@ -21,7 +21,18 @@
         {"id":"exactly-99-percent","selector":"exactly99"},
         {"id":"below-99-percent","selector":"below99"},
         {"id":"unreviewed-gates","selector":"unreviewed"},
-        {"id":"short-window","selector":"shortWindow"}
+        {"id":"short-window","selector":"shortWindow"},
+        {"id":"late-tick-inside-window","selector":"lateTickInside"},
+        {"id":"shifted-start-slow-first-tick","selector":"slowFirstTick"},
+        {"id":"absent-client-capture","selector":"absentClient"},
+        {"id":"failed-run-steady","selector":"failed-run-steady"},
+        {"id":"failed-run-h11","selector":"failed-run-h11"},
+        {"id":"failed-run-viewer","selector":"failed-run-viewer"},
+        {"id":"failed-run-frames","selector":"failed-run-frames"},
+        {"id":"failed-run-timing","selector":"failed-run-timing"},
+        {"id":"steady-host-trace-closure","selector":"steady-host-trace-closure"},
+        {"id":"presentmon-intervals","selector":"presentmon-intervals"},
+        {"id":"presentmon-refusals","selector":"presentmon-refusals"}
       ]
     },
     {
@@ -75,6 +86,7 @@
         {"id":"hold-foreign-qpc-domain","label":"PASS foreign QPC domain"},
         {"id":"hold-missing-owner-binding","label":"PASS missing owner binding"},
         {"id":"hold-absent-frame-stamp","label":"PASS absent frame stamp"},
+        {"id":"hold-absent-frame-identity","label":"PASS absent frame identity"},
         {"id":"hold-frame-after-resume","label":"PASS frame after resume"},
         {"id":"hold-different-extraction-key","label":"PASS different extraction key"},
         {"id":"hold-different-selected-frame-sequence","label":"PASS different selected frame sequence"},

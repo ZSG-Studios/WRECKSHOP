@@ -32,16 +32,21 @@ local function parse_client(h,role,client,anchor,oracle,live)
                 table.insert(offers,{sequence=index,confirmation=prior.sequence,input=n,epoch=e,target=target,tick=after})
             end
         elseif kind == "client_outcome" then
-            local e,n,through,tick,request,refusal = line:match("^client_outcome local_us=%d+ epoch=(%d+) sequence=(%d+) settled_through=(%d+) tick=(%d+) request_id=(%d+) refusal=(.+)$")
-            e,n,through,tick,request=id(e),tonumber(n),tonumber(through),tonumber(tick),id(request)
-            assert(role=="A" and e==client.Epoch and h.integer(request), "malformed outcome or passive settlement")
+            local e,n,through,tick,raw,refusal = line:match("^client_outcome local_us=%d+ epoch=(%d+) sequence=(%d+) settled_through=(%d+) tick=(%d+) request_id=(%d+) refusal=(.+)$")
+            e,n,through,tick=id(e),tonumber(n),tonumber(through),tonumber(tick)
+            assert(role=="A" and e==client.Epoch and raw, "malformed outcome or passive settlement")
             if n==setup then
                 if through<n or tick~=anchor-782 or refusal~="None" then
                     return nil,"Setup Take lacks successful on-target settlement"
                 end
+                -- Ownership settles on the Host. Only movement carries a guest request.
+                if raw~="0" then return nil,"Setup Take carries a guest request ID" end
                 if settled then return nil,"Repeated ordinary setup Take outcome" end
                 settled=true
             else
+                if raw=="0" then return nil,"Movement outcome lacks a guest request ID" end
+                local request=id(raw)
+                assert(h.integer(request),"malformed movement request ID")
                 local event=oracle.survive[#outcomes+1]
                 local offer=event and offers[event+1]
                 assert(offer and offer.epoch==e and offer.input==n and offer.target==tick and
@@ -52,7 +57,7 @@ local function parse_client(h,role,client,anchor,oracle,live)
         elseif kind == "client_cue" then
             local e,tick,cue = line:match("^client_cue local_us=%d+ epoch=(%d+) tick=(%d+) id=(%d+)$")
             assert(id(e)==client.Epoch and prior and prior.tick>=tonumber(tick) and
-                   (live or prior.tick<=anchor+57) and tonumber(tick)==anchor+oracle.cue, "recipient cue outside confirmation window")
+                   prior.tick<=anchor+57 and tonumber(tick)==anchor+oracle.cue, "recipient cue outside confirmation window")
             table.insert(cues,{sequence=index,tick=tonumber(tick),id=id(cue)})
         end
     end
@@ -129,7 +134,7 @@ local function project_queue(p,x,t,oracle,streams,callbacks,full)
     end
     assert(h.count(formations)==5 and #streams.SourceSlots==5 and #streams.Decisions==5 and
         #streams.RawArrivals==5+#streams.RetryDispositions,"incomplete trial input inventory")
-    local previous, retries=0,{}
+    local previous,last_application,retries=0,0,{}
     for _,r in ipairs(j) do
         local tick
         if r.kind=="gameplayTrial" then
@@ -156,6 +161,11 @@ local function project_queue(p,x,t,oracle,streams,callbacks,full)
             assert(timeField[r.eventKind],"unknown trial event boundary")
             tick=r[timeField[r.eventKind]]
             assert(h.integer(tick),"invalid trial event coordinate")
+            if r.eventKind=="sourceSlot" or r.eventKind=="decision" or r.eventKind=="collected" then
+                assert(r.applicationTick==tick and h.integer(r.applicationOrder)
+                    and r.applicationOrder>last_application,"trial decision source or stamp differs")
+                last_application=r.applicationOrder
+            end
         elseif r.kind=="host_input_collected" and (not p.live or (r.collectedTick>=t and r.collectedTick<=t+57)) then
             tick=r.collectedTick
         end
@@ -164,10 +174,30 @@ local function project_queue(p,x,t,oracle,streams,callbacks,full)
             previous=tick
         end
     end
+    local expected_plans={}
+    for i,entry in ipairs(oracle.intake) do
+        local event,copy,offset=entry[1],entry[2],entry[3]
+        expected_plans[event]=expected_plans[event] or {}
+        assert(not expected_plans[event][copy],"duplicate authored trial release")
+        expected_plans[event][copy]={releaseOrdinal=i-1,plannedReleaseTick=t+offset}
+    end
+    local function matches_plan(actual,expected)
+        if not expected then return actual==p.json.purenull end
+        return p.data.is_object(actual) and h.equal(actual,expected)
+    end
+    local source_fields={"originalArrivalOrdinal","event","formationRef","occurrenceRef",
+        "peer","player","epoch","inputSequence","action","targetTick","availableTick","sourceTick"}
     for i=1,5 do
         local slot,d=streams.SourceSlots[i],streams.Decisions[i]
         assert(slot.event==i-1 and d.event==i-1 and d.sequence>slot.sequence and d.decisionTick==t+i-1
-           and d.dropped==(x.Leg=="impaired" and i==3),"wrong selected impairment decision")
+            and slot.applicationOrder<d.applicationOrder,
+            "trial decision source or stamp differs")
+        for _,field in ipairs(source_fields) do
+            assert(d[field]==slot[field],"trial decision source or stamp differs")
+        end
+        local planned=expected_plans[d.event] or {}
+        assert(d.dropped==(planned[0]==nil) and matches_plan(d.plannedOriginal,planned[0])
+            and matches_plan(d.plannedCopy,planned[1]),"trial decision plan differs from the selected profile")
     end
     for _,name in ipairs({"Intake","Queue","Collected","Dispositions","HostInputCollected"}) do
         if #streams[name]~=#oracle.intake then
@@ -192,7 +222,11 @@ local function project_queue(p,x,t,oracle,streams,callbacks,full)
             assert(h.matches(stage,{event=event,copy=copy,releaseOrdinal=i-1,actualReleaseTick=release,plannedReleaseTick=release}),
                    "release or copy differs from the selected profile")
         end
-        assert(not streams.Decisions[event+1].dropped and streams.Decisions[event+1].sequence < rel.sequence and
+        local decision=streams.Decisions[event+1]
+        local planned=copy==0 and decision.plannedOriginal or decision.plannedCopy
+        assert(not decision.dropped and decision.sequence < rel.sequence and
+            h.matches(rel,{releaseOrdinal=planned.releaseOrdinal,plannedReleaseTick=planned.plannedReleaseTick}) and
+            rel.actualReleaseTick>=decision.sourceTick and
                rel.sequence<q.sequence and q.sequence<native.sequence and native.sequence+1==c.sequence and c.sequence<d.sequence and
                q.queueTick==release and h.integer(q.lastCollectedTick) and q.lastCollectedTick<=release and
                (p.live or q.lastCollectedTick<release) and q.lastCollectedTick<q.targetTick and q.targetTick-q.lastCollectedTick<=16 and
@@ -280,10 +314,8 @@ function read(p,x,callbacks,full,body)
     local streams=journal(h,x,t,p.live)
     for _,role in ipairs({"A","B"}) do
         local who=x["Client"..role]
-        local admits=h.filter(h.filter(x.AuthorityCapture,"kind","admittedPeer"),"epoch",who.Epoch)
         assert(h.matches(who,{Run=x.Identity.Run,Session=x.Identity.Session,Complete=true,Exit=0,Dropped=0}) and
-            #admits==1 and h.matches(admits[1],{peer=who.Peer,player=who.Player}) and
-            h.integer(admits[1].tick) and admits[1].tick<t-4,"missing original admission or client closure")
+            h.admission(x.AuthorityCapture,who,t-4,p.json.purenull),"missing original admission or client closure")
     end
     local a,why=parse_client(h,"A",x.ClientA,t,oracle,p.live)
     if not a then return nil,why end

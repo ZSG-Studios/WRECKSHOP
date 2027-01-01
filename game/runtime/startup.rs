@@ -71,8 +71,7 @@ fn require_idle(pools: &[(&str, &TaskPool)], limit: Duration) -> Result<(), Stri
     let deadline = Instant::now() + limit;
     let mut clean = 0;
     loop {
-        let expired = Instant::now() >= deadline;
-        run_local_tasks(pools);
+        run_local_tasks(pools, deadline);
         let mut busy: Vec<_> = pools
             .iter()
             .filter(|(_, pool)| !pool.is_idle())
@@ -81,6 +80,14 @@ fn require_idle(pools: &[(&str, &TaskPool)], limit: Duration) -> Result<(), Stri
         if TaskPool::thread_tasks() > 0 {
             busy.push(ONE_THREAD);
         }
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return Err(if busy.is_empty() {
+                format!("task shutdown was not confirmed within {limit:?}")
+            } else {
+                format!("tasks unfinished after {limit:?} in: {}", busy.join(", "))
+            });
+        }
         if busy.is_empty() {
             clean += 1;
             if clean == 2 {
@@ -88,24 +95,20 @@ fn require_idle(pools: &[(&str, &TaskPool)], limit: Duration) -> Result<(), Stri
             }
             continue;
         }
-        if expired {
-            return Err(format!(
-                "tasks unfinished after {limit:?} in: {}",
-                busy.join(", ")
-            ));
-        }
         clean = 0;
-        thread::sleep(Duration::from_millis(1));
+        thread::sleep(remaining.min(Duration::from_millis(1)));
     }
 }
 
 /// Tasks of the current thread advance only when it runs them. The app did that
-/// on every update and has stopped. The bound matches Bevy's own.
-fn run_local_tasks(pools: &[(&str, &TaskPool)]) {
+/// on every update and has stopped. The iteration bound matches Bevy's own.
+fn run_local_tasks(pools: &[(&str, &TaskPool)], deadline: Instant) {
     for (_, pool) in pools {
         pool.with_local_executor(|executor| {
             for _ in 0..100 {
-                executor.try_tick();
+                if Instant::now() >= deadline || !executor.try_tick() {
+                    break;
+                }
             }
         });
     }

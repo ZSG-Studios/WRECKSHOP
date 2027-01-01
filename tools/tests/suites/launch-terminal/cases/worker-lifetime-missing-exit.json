@@ -1,0 +1,1 @@
+{ "id": "worker-lifetime-missing-exit", "check": "worker-lifetime" }

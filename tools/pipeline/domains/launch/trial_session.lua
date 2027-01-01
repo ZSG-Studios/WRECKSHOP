@@ -17,6 +17,7 @@ end
 
 local workers = import("trial_worker", {rootdir=os.scriptdir(),anonymous=true})
 local ids = import("identity", {rootdir=path.join(os.scriptdir(),"../gameplay/session"),anonymous=true})
+local selected_row = import("selected_row", {rootdir=path.join(os.scriptdir(),"../gameplay/trial"),anonymous=true})
 local modes = {GameplayZero="zero", GameplayImpaired="impaired"}
 local origins = {Authority="host.trace.jsonl.authority.jsonl",Worker="worker.log",
                  WorkerLifetime="worker.log.lifetime-1.jsonl",A="client-a.log",B="client-b.log"}
@@ -102,14 +103,13 @@ function collect(data, source, root, acquired_host)
     local fact = source.retainedFact
     assert(data.is_object(fact) and fact.Run == run and fact.Session == run and fact.HostProcess == host and
            fact.WorkerProcess == worker.identity and fact.Tick == anchor - 2700 and natural(fact.SourceSequence) and
-           natural(fact.SourceByteOffset) and natural(fact.SourceByteLength) and fact.SourceByteLength <= 8192,
+           natural(fact.SourceByteOffset) and selected_row.valid_length(fact.SourceByteLength),
            "Missing same-Host selected anchor observation")
     local raw = io.readfile(path.join(source.dir,observed.AuthorityLog),{encoding="binary"})
     local offset, length = fact.SourceByteOffset, fact.SourceByteLength
-    assert(hash.sha256(bytes(raw)):upper() == observed.AuthoritySha256 and offset <= #raw - length and
-           raw:byte(offset) == 10 and raw:find("\n",offset+1,true) == offset + length,
+    local span = selected_row.read(raw,offset,length)
+    assert(span and hash.sha256(bytes(raw)):upper() == observed.AuthoritySha256,
            "Changed or unbound original selected anchor bytes")
-    local span = raw:sub(offset+1,offset+length)
     local row_sha = hash.sha256(bytes(span)):upper()
     local row = data.decode(span,observed.AuthorityLog)
     assert(row_sha == source.retainedRowSha256 and row.kind == "laneCommit" and row.snapshotStatus == "observed" and

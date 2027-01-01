@@ -3,7 +3,7 @@ use std::{
     fs::{File, OpenOptions},
     io::{self, BufWriter, Write},
     path::Path,
-    sync::mpsc::{self, Receiver, SyncSender},
+    sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender},
     thread::{self, JoinHandle},
     time::{Duration, Instant},
 };
@@ -31,10 +31,13 @@ use crate::shared::diagnostics::CaptureIdentity;
 use super::{
     GameplayTrialFact, TrialApplicationStamp, TrialArrivalKind, TrialCallbackProvenance,
     TrialCollection, TrialDecision, TrialDisposition, TrialInput, TrialLeg, TrialObservation,
+    TrialPlannedRelease,
     TrialPriorCallback, TrialRelease, TrialSource,
 };
 
 const CAPACITY: usize = 4096;
+const FLUSH_INTERVAL: Duration = Duration::from_millis(100);
+const DROP_LIMIT: Duration = Duration::from_secs(2);
 
 pub(super) enum AppliedLaneResult {
     Take(TakeApplied),
@@ -218,6 +221,8 @@ pub(super) enum Observation {
     WorkerReady {
         incarnation: u64,
         pid: u32,
+        load_instance: u64,
+        loaded_digest: [u8; 32],
         startup: std::time::Duration,
         recovery: Option<std::time::Duration>,
     },
@@ -772,6 +777,24 @@ impl Sink {
     }
 }
 
+/// A panic or an early error return skips `finish`. Let the writer drain and
+/// flush what it already holds, without ever holding up exit for long.
+impl Drop for Sink {
+    fn drop(&mut self) {
+        let Some(handle) = self.handle.take() else {
+            return;
+        };
+        self.sender = mpsc::sync_channel(1).0;
+        let started = Instant::now();
+        while !handle.is_finished() && started.elapsed() < DROP_LIMIT {
+            thread::sleep(Duration::from_millis(1));
+        }
+        if !handle.is_finished() || !matches!(handle.join(), Ok(Ok(()))) {
+            eprintln!("authority capture ended without a complete flush");
+        }
+    }
+}
+
 fn optional(value: Option<impl std::fmt::Display>) -> impl std::fmt::Display {
     struct Nullable<T>(Option<T>);
     impl<T: std::fmt::Display> std::fmt::Display for Nullable<T> {
@@ -857,6 +880,17 @@ impl std::fmt::Display for TrialRelease {
             self.copy as u8,
             self.planned_release_tick,
             self.actual_release_tick
+        )
+    }
+}
+
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+impl std::fmt::Display for TrialPlannedRelease {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{{\"releaseOrdinal\":{},\"plannedReleaseTick\":{}}}",
+            self.ordinal, self.tick
         )
     }
 }
@@ -959,10 +993,15 @@ fn write_trial(writer: &mut impl Write, fact: GameplayTrialFact) -> io::Result<(
             decision_tick,
             decision,
         } => {
-            let dropped = matches!(decision, TrialDecision::Dropped);
+            let (dropped, original, copy) = match decision {
+                TrialDecision::Retained { original, copy } => (false, Some(original), copy),
+                TrialDecision::Dropped => (true, None, None),
+            };
             write!(
                 writer,
-                ",\"eventKind\":\"decision\",\"decisionTick\":{decision_tick},\"dropped\":{dropped}{source}"
+                ",\"eventKind\":\"decision\",\"decisionTick\":{decision_tick},\"dropped\":{dropped},\"plannedOriginal\":{},\"plannedCopy\":{}{source}",
+                optional(original),
+                optional(copy)
             )
         }
         TrialObservation::ScheduledRelease(release) => {
@@ -1006,10 +1045,46 @@ mod trial_writer_tests {
     use bevy::prelude::Entity;
 
     include!("cases/observations/raw_arrival_serializes_the_actual_original_retry_and_wrong_direction.rs");
+    include!("cases/observations/trial_decisions_preserve_drop_copy_and_source.rs");
 }
 
 #[cfg(test)]
 include!("cases/observations/full_display_settings_writer_uses_retained_values_after_request_shadow_changes.rs");
+
+#[cfg(test)]
+include!("cases/observations/lane_commit_preserves_pre_apply_clock_without_motion.rs");
+
+#[cfg(test)]
+include!("cases/observations/idle_writer_flushes_rows_before_finish.rs");
+
+#[cfg(test)]
+include!("cases/observations/dropped_sink_writes_every_accepted_row.rs");
+
+impl Observation {
+    pub(super) fn lane_commit(
+        record: &crate::server::simulation::TickRecord,
+        contacts: Option<u32>,
+        snapshot: Option<Snapshot>,
+        snapshot_status: &'static str,
+    ) -> Self {
+        Self::LaneCommit {
+            tick: record.tick,
+            request_id: record.request_id,
+            committed_direction: record.committed_direction,
+            // A fixed-tick boundary exists even when no movement was requested.
+            #[cfg(all(windows, debug_assertions))]
+            pre_apply_qpc: record.pre_apply_qpc,
+            before_x_mm: record.before_x_mm,
+            after_x_mm: record.after_x_mm,
+            contacts,
+            began: record.began,
+            ended: record.ended,
+            overlapping: record.overlapping,
+            snapshot,
+            snapshot_status,
+        }
+    }
+}
 
 fn row(writer: &mut impl Write, row: Sequenced) -> io::Result<()> {
     write!(writer, "{{\"sequence\":{}", row.sequence)?;
@@ -1075,8 +1150,8 @@ fn row(writer: &mut impl Write, row: Sequenced) -> io::Result<()> {
             )?;
             write!(
                 writer,
-                ",\"nativeSnapshot\":{{\"kind\":\"in-force-at-retirement\",\"timerState\":\"active\",\"deadlineBits\":\"{:016X}\",\"clockInstance\":{},\"clockEpoch\":{}}}",
-                reading.deadline, reading.clock.instance, reading.clock.epoch
+                ",\"nativeSnapshot\":{{\"kind\":\"in-force-at-retirement\",\"timerState\":\"active\",\"lastReceiveBits\":\"{:016X}\",\"deadlineBits\":\"{:016X}\",\"clockInstance\":{},\"clockEpoch\":{}}}",
+                reading.last_receive, reading.deadline, reading.clock.instance, reading.clock.epoch
             )?;
             write!(
                 writer,
@@ -1470,6 +1545,8 @@ fn row(writer: &mut impl Write, row: Sequenced) -> io::Result<()> {
         Observation::WorkerReady {
             incarnation,
             pid,
+            load_instance,
+            loaded_digest,
             startup,
             recovery,
         } => {
@@ -1479,6 +1556,9 @@ fn row(writer: &mut impl Write, row: Sequenced) -> io::Result<()> {
                 startup.as_nanos(),
                 optional(recovery.map(|time| time.as_nanos()))
             )?;
+            write!(writer, ",\"instanceId\":\"{load_instance}\",\"loadedModuleSha256\":\"")?;
+            write_digest(writer, &loaded_digest)?;
+            writer.write_all(b"\"")?;
         }
         Observation::WorkerLost {
             incarnation,
@@ -1747,7 +1827,22 @@ fn write(
         written: 0,
     };
     let mut written = 0;
-    while let Ok(message) = receiver.recv() {
+    let mut flushed = Instant::now();
+    loop {
+        // Rows must not wait in memory for more rows: a faulted Host stops
+        // producing them while it keeps running.
+        if flushed.elapsed() >= FLUSH_INTERVAL {
+            writer.flush()?;
+            if updates.as_mut().is_some_and(|output| output.flush().is_err()) {
+                updates = None;
+            }
+            flushed = Instant::now();
+        }
+        let message = match receiver.recv_timeout(FLUSH_INTERVAL) {
+            Ok(message) => message,
+            Err(RecvTimeoutError::Timeout) => continue,
+            Err(RecvTimeoutError::Disconnected) => break,
+        };
         match message {
             WriterMessage::Row(record) => {
                 let flush = matches!(

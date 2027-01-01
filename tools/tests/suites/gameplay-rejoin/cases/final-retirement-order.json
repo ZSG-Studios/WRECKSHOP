@@ -1,0 +1,7 @@
+{
+  "id": "final-retirement-order",
+  "source": "tools/pipeline/domains/gameplay/session/review_controls.lua",
+  "mode": "reader-contract",
+  "check": "retirement",
+  "expect": "pass"
+}

@@ -5,7 +5,6 @@ use bevy::{
         RenderPlugin,
         settings::{Backends, VulkanSwapchainKind, WgpuSettings},
     },
-    window::PresentMode,
     winit::WinitSettings,
 };
 
@@ -43,13 +42,14 @@ pub(super) fn frame_control_presentation(app: &mut App) {
 }
 
 fn configure_presentation(app: &mut App, frame_control: bool) {
-    let mut window = Window {
+    let window = Window {
         title: "WRECKSHOP".into(),
         ..default()
     };
     if frame_control {
-        window.present_mode = PresentMode::AutoNoVsync;
-        println!("client_frame_control_profile requested=AutoNoVsync scope=debug-functional");
+        // Default Fifo paces frames. Unpaced, the 360-extraction search can end
+        // before the readback warm-up does.
+        println!("client_frame_control_profile requested=Fifo scope=debug-functional");
     }
     let mut render_settings = WgpuSettings {
         backends: Some(Backends::VULKAN),

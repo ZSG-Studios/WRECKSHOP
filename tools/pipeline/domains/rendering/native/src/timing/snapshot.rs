@@ -21,16 +21,50 @@ impl Input {
             digest: crate::strict::digest(&bytes),
         };
         ensure!(bytes.len() as u64 == pin.size, "PF1 input changed during capture review.");
-        pin.check()?;
+        pin.check_metadata()?;
         Ok((pin, String::from_utf8(bytes)?))
     }
 
-    fn check(&self) -> Result<()> {
+    fn check_metadata(&self) -> Result<()> {
         let meta = fs::metadata(&self.path)?;
         ensure!(meta.is_file() && meta.len() == self.size && meta.modified()? == self.modified,
             "PF1 input changed during capture review.");
         Ok(())
     }
+
+    fn check(&self) -> Result<()> {
+        self.check_metadata()?;
+        let bytes = fs::read(&self.path)?;
+        self.check_metadata()?;
+        ensure!(bytes.len() as u64 == self.size && crate::strict::digest(&bytes) == self.digest,
+            "PF1 input bytes changed during capture review.");
+        Ok(())
+    }
+}
+
+/// The failed-run case starts the ManifestPath reader here.
+pub(crate) fn opens(path: &Path) -> Result<()> {
+    Snapshot::open(path).map(drop)
+}
+
+pub(crate) fn check_cached_input_control(work: &Path) -> Result<()> {
+    use std::io::Write;
+
+    let path = work.join("pf1-cached-input-control.txt");
+    fs::OpenOptions::new().write(true).create_new(true).open(&path)?.write_all(b"before")?;
+    let (input, text) = Input::read(&path)?;
+    ensure!(text == "before", "Original PF1 input control differs.");
+    input.check()?;
+
+    fs::write(&path, b"mutate")?;
+    fs::OpenOptions::new().write(true).open(&path)?.set_modified(input.modified)?;
+    input.check_metadata()?;
+    match input.check() {
+        Ok(()) => anyhow::bail!("Changed PF1 bytes accepted with original file metadata."),
+        Err(error) => ensure!(error.to_string() == "PF1 input bytes changed during capture review.",
+            "Unexpected PF1 input refusal: {error}"),
+    }
+    Ok(())
 }
 
 struct Snapshot {
@@ -45,6 +79,7 @@ impl Snapshot {
         let (source, text) = Input::read(path)?;
         let manifest = crate::strict::parse(text.trim_start_matches('\u{feff}'))?;
         check_manifest(&manifest)?;
+        crate::run_result::manifest(&manifest)?;
         let mut captures = vec![];
         let mut observations = vec![];
         for index in 0..3 {

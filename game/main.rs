@@ -25,6 +25,39 @@ fn app_result(exit: AppExit, name: &str) -> Result<(), String> {
     }
 }
 
+/// The Host session these arguments name, also behind the trial fixture prefix.
+#[cfg(all(feature = "server", any(windows, test)))]
+fn named_host(args: &[std::ffi::OsString]) -> Option<runtime::launch::ServerConfig> {
+    let tail = if args.first().is_some_and(|v| v == "--gameplay-fixture") {
+        args.get(4..)?
+    } else {
+        args
+    };
+    match Launch::parse(tail).ok()? {
+        Launch::Host(config) => Some(config),
+        #[cfg(windows)]
+        Launch::HostWithProfiles { config, .. } => Some(config),
+        _ => None,
+    }
+}
+
+/// A refusal before the launch dispatch still removes a named Host's credential files.
+#[cfg(all(feature = "server", any(windows, test)))]
+pub(crate) fn before_dispatch<T>(
+    args: &[std::ffi::OsString],
+    step: Result<T, String>,
+) -> Result<T, String> {
+    match named_host(args) {
+        Some(config) => server::before_start(&config, step),
+        None => step,
+    }
+}
+
+#[cfg(all(not(feature = "server"), windows, debug_assertions))]
+fn before_dispatch<T>(_args: &[std::ffi::OsString], step: Result<T, String>) -> Result<T, String> {
+    step
+}
+
 /// Share the ordinary profile/selected-route check without reading process state.
 #[cfg(all(windows, feature = "server"))]
 pub(crate) fn validate_profile_selection(
@@ -51,14 +84,20 @@ fn main() -> Result<(), String> {
             "WRECKSHOP_CONTACT_DENIAL_SELECTION",
             "WRECKSHOP_ORDINARY_FULL_SELECTION",
         ].iter().any(|field| std::env::var_os(field).is_some());
-        validate_profile_selection(&args, selection_present)?;
+        before_dispatch(&args, validate_profile_selection(&args, selection_present))?;
     }
     #[cfg(all(windows, debug_assertions))]
-    runtime::launch::contact_denial_startup::validate_entry(&args)?;
+    before_dispatch(
+        &args,
+        runtime::launch::contact_denial_startup::validate_entry(&args),
+    )?;
     #[cfg(all(windows, debug_assertions))]
-    runtime::launch::h11_startup::validate_entry(&args)?;
+    before_dispatch(&args, runtime::launch::h11_startup::validate_entry(&args))?;
     #[cfg(all(target_os = "windows", debug_assertions, feature = "gameplay-trial"))]
-    if let Some(selected) = runtime::launch::gameplay_entry::take_selected_startup(&args)? {
+    if let Some(selected) = before_dispatch(
+        &args,
+        runtime::launch::gameplay_entry::take_selected_startup(&args),
+    )? {
         return selected.run();
     }
 
@@ -80,19 +119,14 @@ fn main() -> Result<(), String> {
                 use std::io::Write;
 
                 let run = client::run_d29_presenter(config, selection);
-                let (result, recorded) = run.finish_contact_denial(|line| {
+                return run.finish_contact_denial(|line| {
                     let mut output = std::io::stdout().lock();
                     output
                         .write_all(line.as_bytes())
-                        .and_then(|()| output.flush())
-                        .is_ok()
+                        .map_err(|error| format!("D29 presenter stdout write failed: {error}"))?;
+                    output.flush()
+                        .map_err(|error| format!("D29 presenter stdout flush failed: {error}"))
                 });
-                result?;
-                return if recorded {
-                    Ok(())
-                } else {
-                    Err("D29 presenter evidence was not recorded".into())
-                };
             }
             #[cfg(all(windows, debug_assertions, not(feature = "gameplay-trial")))]
             if let Some(original_a) = runtime::launch::h11_startup::take_client_a(&config)? {
@@ -102,7 +136,10 @@ fn main() -> Result<(), String> {
         }
         #[cfg(all(windows, feature = "server"))]
         Launch::HostWithProfiles { config, profiles_file } => {
-            let profiles = runtime::launch::requested_profiles::load(&profiles_file)?;
+            let profiles = server::before_start(
+                &config,
+                runtime::launch::requested_profiles::load(&profiles_file),
+            )?;
             server::run_with_profiles(config, profiles)
         }
         #[cfg(feature = "server")]
@@ -114,16 +151,24 @@ fn main() -> Result<(), String> {
                 };
 
                 #[cfg(not(feature = "gameplay-trial"))]
-                if let Some(original_host) = runtime::launch::h11_startup::take_host(&config)? {
+                if let Some(original_host) = server::before_start(
+                    &config,
+                    runtime::launch::h11_startup::take_host(&config),
+                )? {
                     // Fixed reviewed Open+30s exercise. No wait or re-timing at the tick.
                     return server::run_with_h11(config, original_host,
                         std::num::NonZeroU32::new(30).ok_or("H11 fixed duration unavailable")?);
                 }
-                let selection = take_supplied_selection(&config)?;
-                let contact =
-                    runtime::launch::contact_denial_startup::take_host_selection(&config)?;
+                let selection = server::before_start(&config, take_supplied_selection(&config))?;
+                let contact = server::before_start(
+                    &config,
+                    runtime::launch::contact_denial_startup::take_host_selection(&config),
+                )?;
                 if selection.is_some() && contact.is_some() {
-                    return Err("Conflicting original developer selections".into());
+                    return server::before_start(
+                        &config,
+                        Err("Conflicting original developer selections".into()),
+                    );
                 }
                 if let Some(contact) = contact {
                     server::run_with_contact_denial(config, contact)

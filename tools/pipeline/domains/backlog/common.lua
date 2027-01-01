@@ -260,6 +260,9 @@ function checked(ctx,name,argv,label,opt)
             observed.started,observed.start_time = true,os.time()
             receipt("started.json",observed)
         end,
+        expired=function()
+            observed.timed_out = true
+        end,
         exited=function(code)
             observed.exit_code,observed.status,observed.timed_out = code,code,false
         end}
@@ -272,7 +275,7 @@ function checked(ctx,name,argv,label,opt)
                 local cargo = import("cargo",{rootdir=path.join(ctx.root,"tools/pipeline/domains/build"),anonymous=true})
                 stdout,stderr = cargo.invoke(ctx,e,argv,options)
             else
-                stdout,stderr = e.invoke(e,exe,argv,options)
+                stdout,stderr = e.invoke(e,exe,argv,options,observed)
             end
         end,
         catch {function(reason) failed=tostring(reason) end}
@@ -280,9 +283,6 @@ function checked(ctx,name,argv,label,opt)
     observed.finished = os.time()
     if observed.started and observed.exit_code == nil then
         observed.interrupted = true
-        if not fixture and opt.timeout and (observed.finished - observed.start_time)*1000 >= opt.timeout then
-            observed.timed_out = true
-        end
     end
     receipt("exit.json",observed)
     if failed then raise("%s/%s failed in %s: %s",ctx.name,label,dir,failed) end

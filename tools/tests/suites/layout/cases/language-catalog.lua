@@ -11,7 +11,11 @@ local function listed(ctx, language, fixture, dir)
         assert(code == 0, "Isolated catalog listing failed")
         text = output
     else
-        text = os.iorunv(os.programfile(), args, {curdir = ctx.root})
+        local build = import("tools.pipeline.domains.build.process", {rootdir = ctx.root, anonymous = true})
+        text = build.guarded(ctx.host, function()
+            local output = os.iorunv(os.programfile(), args, {curdir = ctx.root})
+            return output
+        end)
     end
     local names = {}
     for line in text:gmatch("[^\r\n]+") do

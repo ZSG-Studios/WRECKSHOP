@@ -1,0 +1,9 @@
+{
+  "id": "daybreak-real-root-ancestry",
+  "kind": "real-daybreak-ancestry",
+  "leaf": "nested/deeper/original.txt",
+  "relativeNegative": "relative/original.txt",
+  "target": "link-target",
+  "link": "linked-ancestor",
+  "refusal": "case-owned ancestry refused"
+}

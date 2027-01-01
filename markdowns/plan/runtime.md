@@ -624,23 +624,30 @@ The [current worker](../../game/runtime/addon-worker/src/check.rs) and [managed 
 
 The current worker expects the complete `0xffff` diagnostic mask. EGP's `0xefff` alternative treated compression as optional. Preserve the stricter current fixture. Report collections, LINQ, events, exceptions, reflection, async, JSON, UTF-8 streams, regular expressions, numerics, date arithmetic, GC survivors and compression separately. Record the three denied ambient-access cases independently of positive library features. Test project references, generics, virtual dispatch, delegates, surviving objects across collection and two owners with independent counters. A failing peer cannot disturb the other. Measure first-use, warm and private memory costs again after each runtime change.
 
-Use the [regression cases](#lessons-carried-from-egp-wasm) and these EGP limits as comparison controls. None is a WRECKSHOP budget or proves production eligibility.
+Use the [regression cases](#lessons-carried-from-egp-wasm) and the EGP values below as comparison controls. The last column is what WRECKSHOP enforces now. No value here is a budget or proves production eligibility.
 
-| Quantity | Comparison value |
-| --- | --- |
-| Direct guest memory | One 64 KiB page for movement, two for full C++ |
-| Interpreter memory | 4 MiB per store with a 2 MiB Luau allocator |
-| C# memory and payload | 64 MiB linear memory bound and a 4 MiB bundle of 1 to 32 assemblies |
-| Module file | 40 MiB for C#, 16 MiB for the rest |
-| Tables | One of 65,536 elements. The current worker permits two. |
-| Setup and first call | 100 million fuel and 100 epochs each. C# startup uses 300 million fuel. |
-| Warm call | 100,000 fuel and ten epochs |
+| Quantity | EGP comparison value | Enforced by WRECKSHOP |
+| --- | --- | --- |
+| Direct guest memory | One 64 KiB page for movement, two for full C++ | One 64 KiB page for every direct guest |
+| Interpreter memory | 4 MiB per store with a 2 MiB Luau allocator | 4 MiB per store |
+| Interpreter payload | Not recorded | 16 KiB |
+| C# memory and payload | 64 MiB linear memory bound and a 4 MiB bundle of 1 to 32 assemblies | 64 MiB per store and a 4 MiB payload |
+| Module file | 40 MiB for C#, 16 MiB for the rest | 64 MiB for every guest |
+| Tables | One of 65,536 elements | Two of 65,536 elements |
+| Each setup call | 100 million fuel and 100 epochs. C# startup uses 300 million fuel. | 20 million fuel and 100 epochs. C# uses 300 million fuel and 1,000 epochs. |
+| First exchange | 100 million fuel and 100 epochs | 100 million fuel and 100 epochs in the development check, 100,000 fuel and 10 epochs in live play. |
+| Later exchanges | 100,000 fuel and ten epochs | 100,000 fuel. 100 epochs in the development check, 10 in live play. |
+| Worker process | Not recorded | 512 MiB of committed memory and one process, on Windows live play only |
 
-These are limits, not measured memory use. C# has no 2 MiB requirement or target ([D-14](decisions.md)). Measure and report its real memory use.
+These are limits, not measured use. The 512 MiB cap is a chosen value. C# has no 2 MiB requirement or target ([D-14](decisions.md)). Measure and report its real memory use.
 
-The worker's development check allows 100 epochs for a warm call and 1,000 for
-C# startup, so a busy machine does not fail a healthy call. These are check
-limits only. The gameplay limits are set at LIVE-01.
+An epoch is nominally 10 ms, and Windows may stretch it to about 16 ms. In
+live play the Host sends the fuel and epochs that bound every exchange,
+including the first. The Host refuses to start a worker if
+twice the nominal deadline reaches its 500 ms silence limit. The development
+check keeps longer deadlines, so a busy machine does not fail a healthy call.
+Only direct guests run in live play. The final gameplay limits are set at
+LIVE-01.
 
 Wasm GC is off, so a guest has no second heap for GC types. Exceptions stay on
 for Luau. Wasmtime keeps their objects in a heap outside linear memory, which

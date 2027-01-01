@@ -1,0 +1,7 @@
+{
+  "id": "portable-registry-command",
+  "source": "tools/pipeline/domains/gameplay/session/review_controls.lua",
+  "mode": "reader-contract",
+  "check": "registry",
+  "expect": "pass"
+}

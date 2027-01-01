@@ -172,7 +172,11 @@ local function original_input(ctx, status, spec, work)
     end
     start(input.Role, input.Attempt, input.Script, input.ScriptSha256)
     local queued = status.script_argument({"client","--script",file})
-    local script = status.script_guard(input.Role,input.Attempt,queued,launched)
+    local script,checked_sha256 = status.script_guard(input.Role,input.Attempt,queued,launched)
+    assert(checked_sha256 == input.ScriptSha256 and script() == checked_sha256,
+           "Original and rechecked script digests differ")
+    local passive_guard,passive_sha256 = status.script_guard(spec.otherParticipant,1,nil,nil)
+    assert(passive_guard == nil and passive_sha256 == nil,"Reported a checked digest for an absent script")
     launched.Script = other
     refused("Wrong original client script",function()
         status.script_guard(input.Role,input.Attempt,queued,launched)
@@ -209,6 +213,172 @@ local function original_input(ctx, status, spec, work)
     refused(spec.changedReason, check)
 end
 
+local function refused_role_identity(ctx, spec, work)
+    local live = import("tools.pipeline.domains.launch.live_roles", {rootdir=ctx.root,anonymous=true})
+    local server = path.join(work,"server.fixture")
+    io.writefile(server,spec.content)
+    local checked = hash.sha256(server):upper()
+    for _, sample in ipairs(spec.samples) do
+        local row, drained, released, observed = {}, 0, 0, 0
+        local session = {root=ctx.root,work_dir=work,cancelled=ctx.cancelled,launch_record={processes={}}}
+        local process = {start=function(_, request)
+            table.insert(session.launch_record.processes,row)
+            refused(sample.refusal,function() request.verify(request.argv[1],nil,row) end)
+            observed = observed + 1
+            raise("no native handle returned")
+        end}
+        local provider = {
+            images={server=server,worker=path.join(work,"missing","worker.fixture")},
+            request=function(role,attempt)
+                assert(role=="Host" and attempt==1,"unexpected original request")
+                return {argv={server},cwd=work}
+            end,
+            execute=function(ops) ops.start("Host",1) end,
+            drain_workers=function() drained=drained+1; return true end,
+            release=function() released=released+1; return true end
+        }
+        local input = {mode="EarlyMovement",verify=function() end,
+            pins={ArtifactSha256={server=sample.checked and checked or string.rep("0",64)}}}
+        refused("Session failed during verify-role-image",function()
+            live.supervise(session,process,input,provider,os.mclock()+10000)
+        end)
+        assert(observed==1 and drained==1 and released==1 and #session.launch_record.processes==1,
+               "wrong attempt or release count")
+        assert(row.checkedImageSha256==(sample.checked and checked or nil) and
+               row.checkedRole==(sample.checked and "Host" or nil) and
+               row.checkedAttempt==(sample.checked and 1 or nil), "incorrect checked identity")
+        assert(row.role==nil and row.attempt==nil and row.pid==nil and row.runningSha256==nil and
+               row.checkedScriptSha256==nil, "a refused attempt claimed a launched role or script")
+    end
+end
+
+-- Exercise the original verifier and receipt join with case-owned bytes and inert build inputs.
+local function ordinary_client_verification(ctx, spec, work)
+    local live = import("tools.pipeline.domains.launch.live_roles", {rootdir=ctx.root,anonymous=true})
+    local data = import("tools.pipeline.core.data",{rootdir=ctx.root,anonymous=true})
+    local function digest(file) return hash.sha256(file):upper() end
+    local pin, other = string.rep("A",64), string.rep("B",64)
+    for _, sample in ipairs(spec.clientSamples) do
+        local folder = path.join(work,sample.mode)
+        local client_dir = path.join(folder,"live","client")
+        os.mkdir(client_dir)
+        local image = path.join(client_dir,"wreckshop.exe")
+        local receipt, sibling = image .. ".build.json", path.join(client_dir,"wreckshop-private-files.exe")
+        io.writefile(image,spec.content)
+        io.writefile(sibling,"inert sibling")
+        local checked = digest(image)
+        local helper = {file=path.filename(sibling),target="fixture-target",sha256=pin,
+            inputsSha256=pin,manifestSha256=pin,lockSha256=pin,compilerSha256=pin,linkerSha256=pin}
+        data.write(receipt,{role="client",trial=false,target=helper.target,features="default",
+            program=sample.mode == "verifier" and other or checked,inputsSha256=pin,privateHelper=helper})
+        local receipt_pin = digest(receipt)
+        local row, image_reads, receipt_reads, confirmations = {}, 0, 0, 0
+        local drained, released, observed = 0, 0, 0
+        local deadline = os.mclock()+10000
+        local session = {root=ctx.root,work_dir=folder,cancelled=ctx.cancelled,launch_record={processes={}}}
+        local environment = {output=folder,temp=folder,host="windows",exe_suffix=".exe",
+            target_triple=helper.target,git="inert-git",rustc="inert-rustc",linker="inert-linker"}
+        environment.files = {
+            file_hash=function(file)
+                if file == image then image_reads=image_reads+1; return digest(file) end
+                if file == receipt then
+                    receipt_reads=receipt_reads+1
+                    local current = digest(file)
+                    if sample.mode == "changed-receipt" and receipt_reads == 2 then
+                        io.writefile(file,"{}\n")
+                    end
+                    return current
+                end
+                return pin
+            end,
+            snapshot=function()
+                local project = "tools/pipeline/domains/daybreak/native/"
+                return {[project.."Cargo.toml"]=pin,[project.."Cargo.lock"]=pin,[project.."src/main.rs"]=pin}
+            end,
+            fingerprint=function() return pin end
+        }
+        environment.invoke=function(_, program, args, options)
+            assert(program == "inert-git" and path.directory(options.stdout) == folder,"Unexpected fixture process")
+            io.writefile(options.stdout,args[4] == "ls-files" and args[5] == "-s" and "fixture index" or "")
+        end
+        local server = path.join(folder,"inert-host")
+        local host_dir = path.join(folder,"Host")
+        local capture = string.rep("a",32)
+        local envs = {WRECKSHOP_PRIVATE_HELPER_SHA256=pin}
+        local process = {
+            environment=function() return environment end,
+            start=function(_, request)
+                assert(request.deadline == deadline,"Original role deadline changed")
+                if request.dir == host_dir then
+                    os.mkdir(host_dir)
+                    data.write(path.join(host_dir,"running.json"),{schema=1,pid=93,capture=capture})
+                    return {attempt={capture=capture},poll=function() return false end,child_exit=function() end,
+                        log_status=function()
+                            return {
+                                {IsFaulted=false,IsCanceled=false,IsCompleted=false},
+                                {IsFaulted=false,IsCanceled=false,IsCompleted=false}
+                            }
+                        end,
+                        cancel=function() end,finish=function() return {pid=93,cleanup_failed=false} end}
+                end
+                table.insert(session.launch_record.processes,row)
+                assert(request.argv[1] == image,"Expected the ordinary client verification")
+                if sample.refusal then refused(sample.refusal,function() request.verify(image,nil,row) end)
+                else request.verify(image,nil,row) end
+                observed = observed + 1
+                raise("no native handle returned")
+            end
+        }
+        local provider = {
+            images={server=server,client=image,worker=path.join(folder,"missing","worker.fixture")},
+            request=function(role,attempt)
+                assert((role=="Host" or role=="A") and attempt==1,"unexpected original request")
+                return {argv={role=="Host" and server or image},cwd=folder,envs=envs}
+            end,
+            started=function(role,attempt,pid)
+                return role=="Host" and attempt==1 and pid==93
+            end,
+            confirm_start=function(role,attempt)
+                assert(role=="A" and attempt==1,"unexpected confirmation")
+                confirmations=confirmations+1
+                return true
+            end,
+            execute=function(ops) ops.start("Host",1);ops.start("A",1) end,
+            drain_workers=function() drained=drained+1; return true end,
+            release=function() released=released+1; return true end
+        }
+        local input = {mode="EarlyMovement",verify=function() end,
+            pins={ArtifactSha256={server=checked,client=sample.mode=="program-pin" and other or checked},
+                PrivateHelperSha256=pin,RoleBuildSha256={client=receipt_pin}}}
+        refused("Session failed during verify-role-image",function()
+            live.supervise(session,process,input,provider,deadline,true)
+        end)
+        assert(observed==1 and drained==1 and released==1 and #session.launch_record.processes==1,
+               "wrong attempt or release count")
+        local timing = session.launch_record.earlyStartup
+        assert(timing.deadlineMs == deadline and image_reads == sample.imageReads and
+               confirmations == (sample.checked and 1 or 0),"Wrong role verification count or deadline")
+        if sample.imageReads > 0 then
+            assert(type(timing.firstClientPackageCheckEnteredMs)=="number" and
+                   timing.firstClientPackageCheckEnteredMs>=timing.firstClientRequestedMs and
+                   (sample.checked and type(timing.firstClientPackageCheckReturnedMs)=="number" and
+                    timing.firstClientPackageCheckReturnedMs>=timing.firstClientPackageCheckEnteredMs or
+                    not sample.checked and timing.firstClientPackageCheckReturnedMs==nil),
+                   "Wrong client package verification boundary")
+        end
+        assert(row.checkedImageSha256==(sample.checked and checked or nil) and
+               row.checkedRole==(sample.checked and "A" or nil) and
+               row.checkedAttempt==(sample.checked and 1 or nil), "incorrect checked identity")
+        assert(row.role==nil and row.attempt==nil and row.pid==nil and row.runningSha256==nil and
+               row.checkedScriptSha256==nil, "a refused attempt claimed a launched role or script")
+    end
+    local source = assert(io.readfile(path.join(ctx.root,"tools/pipeline/domains/launch/live_roles.lua")))
+    local _, direct_checks = source:gsub("hash%.sha256%(image%)","")
+    assert(direct_checks == 1 and
+           source:match('if role == "Host" or role == "Incompatible" then%s+local checked_image = hash%.sha256%(image%)'),
+           "Ordinary verification hashes the full role a second time")
+end
+
 function check(ctx, row, spec, work)
     local status = import("tools.pipeline.domains.launch.status",{rootdir=ctx.root,anonymous=true})
     if row.id == "xmake-native-status" then
@@ -239,6 +409,40 @@ function check(ctx, row, spec, work)
         active(ctx, status, spec)
     elseif row.id == "clean-and-crash-stop-refusals" then
         stops(status, spec)
+        local rejoin = import("tools.pipeline.domains.launch.rejoin",{rootdir=ctx.root,anonymous=true})
+        for _, variant in ipairs({"crash-rejoin-inside-timeout","crash-rejoin-moving-owner"}) do
+            assert(rejoin.requires_exit_clock(variant,"B",1), "Missing original B exit clock scope")
+            assert(not rejoin.requires_exit_clock(variant,"A",1) and not rejoin.requires_exit_clock(variant,"BClean",2)
+                and not rejoin.requires_exit_clock(variant,"B",2), "Unexpected exit clock scope")
+        end
+        assert(not rejoin.requires_exit_clock("concurrent-same-player","B",1), "Unexpected concurrent exit clock")
+        local opts = {rootdir=ctx.root,anonymous=true}
+        local identity = import("tools.pipeline.domains.gameplay.session.identity",opts)
+        local data = identity.codec(path.join(ctx.root,"tools/pipeline/domains/gameplay"),
+            import("tools.pipeline.core.data",opts))
+        local dir = path.join(work,"B")
+        local file = path.join(dir,"exit.json")
+        os.mkdir(dir)
+        local raw = [[{"schema":1,"pid":61,"capture":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","code":1,"birthId":"100","exitTime":"200","startedAt":"2026-12-30T00:00:00.0000000Z","exitedAt":"2026-12-30T00:00:01.0000000Z","exitObservedQpc":9007199254740993,"exitQpcHz":10000000}]]
+        io.writefile(file,raw,{encoding="binary"})
+        local old = data.decode(raw,"synthetic original B exit")
+        old.role,old.attempt,old.stop,old.closed,old.exit = "B",1,"Crash",true,old.code
+        old.exitSha256 = hash.sha256(file):upper()
+        local function verify() rejoin.verify_original_exit(work,old,data) end
+        verify()
+        for _, sample in ipairs({{"pid",62},{"capture",string.rep("b",32)},{"exitQpcHz",9999999}}) do
+            local field = sample[1]
+            local saved = old[field]
+            old[field] = sample[2]
+            refused("Original B exit clock proof changed",verify)
+            old[field] = saved
+        end
+        local qpc = old.exitObservedQpc
+        old.exitObservedQpc = "9007199254740993"
+        refused("Missing original B exit clock proof",verify)
+        old.exitObservedQpc = qpc
+        io.writefile(file,raw .. "\n",{encoding="binary"})
+        refused("gameplay evidence differs from independent pin",verify)
     elseif row.id == "launch-failure-category" then
         assert(#spec.samples == 5, "missing category controls")
         for _, sample in ipairs(spec.samples) do
@@ -248,6 +452,9 @@ function check(ctx, row, spec, work)
         end
     elseif row.id == "h11-client-input-recheck" then
         original_input(ctx, status, spec, work)
+    elseif row.id == "refused-role-checked-identity" then
+        refused_role_identity(ctx,spec,work)
+        ordinary_client_verification(ctx,spec,work)
     else raise("unknown entry fixture") end
     return true
 end

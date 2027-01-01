@@ -1,0 +1,6 @@
+{
+  "id": "imports-two-named-targets",
+  "filter": "client::foundry_import::tests::imports_two_named_targets",
+  "source": "game/client/foundry_import/cases/imports_two_named_targets.rs",
+  "windows_only": false
+}

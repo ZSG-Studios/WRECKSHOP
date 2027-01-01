@@ -1,0 +1,14 @@
+{
+  "id": "refused-role-checked-identity",
+  "content": "inert checked server image",
+  "samples": [
+    {"checked": false, "refusal": "Changed role image"},
+    {"checked": true, "refusal": "Changed worker image"}
+  ],
+  "clientSamples": [
+    {"mode": "accepted", "checked": true, "imageReads": 1},
+    {"mode": "changed-receipt", "checked": false, "imageReads": 1, "refusal": "Changed role package receipt"},
+    {"mode": "program-pin", "checked": false, "imageReads": 1, "refusal": "Changed role image"},
+    {"mode": "verifier", "checked": false, "imageReads": 1, "refusal": "wrong role image or target"}
+  ]
+}

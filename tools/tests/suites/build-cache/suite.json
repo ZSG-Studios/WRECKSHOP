@@ -34,6 +34,50 @@
     {
       "id": "guest-abi-inputs",
       "file": "cases/guest-abi-inputs.json"
+    },
+    {
+      "id": "guest-publication-success",
+      "file": "cases/guest-publication-success.json"
+    },
+    {
+      "id": "guest-publication-stamp-refused",
+      "file": "cases/guest-publication-stamp-refused.json"
+    },
+    {
+      "id": "guest-publication-rollback",
+      "file": "cases/guest-publication-rollback.json"
+    },
+    {
+      "id": "workspace-helper-publication",
+      "file": "cases/workspace-helper-publication.json"
+    },
+    {
+      "id": "worker-streams-lost-after-failure",
+      "file": "cases/worker-streams-lost-after-failure.json"
+    },
+    {
+      "id": "worker-stream-missing-after-success",
+      "file": "cases/worker-stream-missing-after-success.json"
+    },
+    {
+      "id": "worker-stream-bytes-differ",
+      "file": "cases/worker-stream-bytes-differ.json"
+    },
+    {
+      "id": "worker-streams-recorded",
+      "file": "cases/worker-streams-recorded.json"
+    },
+    {
+      "id": "worker-build-stream-names",
+      "file": "cases/worker-build-stream-names.json"
+    },
+    {
+      "id": "worker-build-streams-lost",
+      "file": "cases/worker-build-streams-lost.json"
+    },
+    {
+      "id": "worker-build-stream-missing-after-success",
+      "file": "cases/worker-build-stream-missing-after-success.json"
     }
   ]
 }

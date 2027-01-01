@@ -531,12 +531,76 @@ Do not duplicate an active assignment or assume an old authorization is
 still active. On an authorized resume, continue from the first incomplete
 step. A closed app may interrupt execution. Do not count missed passes.
 
+### Backlog limit
+
+Target zero open issues. The limit is 16. Count distinct unresolved IDs in
+the [open register](issues.md), including issues awaiting proof. Reconcile
+new findings immediately. MAIN and Warden check the count on intake, recovery,
+dispatch, release and closure using the same register and queue.
+
+At 16 or more, stop unrelated work and new feature intake. Direct available
+owners to the existing issues until the count reaches zero. Continue the
+investigations, fixes, independent reviews, builds, checks and cleanup
+needed to resolve those issues. Prioritize shared causes and release every
+independent repair or proof that is ready. Dropping below 16 during recovery
+does not end it. Record entry and exit in the current queue. A real scope
+restriction remains in force.
+
+Never hide a new defect to meet the limit. At capacity, fix a new finding
+immediately with its owner. Record any excess truthfully in the same register
+until proved. Repeated observations of one failure retain the original ID.
+Keep distinct failures separate even when one fix addresses several.
+Apply [repair checkoff](#repair-checkoff) to each. Move only verified
+resolutions to the existing closure record with the original failure,
+changed inputs, review and passing evidence. Reconcile the count against the
+remaining open IDs. A handoff, source edit or diagnostic cannot lower it.
+
+### Verification order
+
+At pickup and every change, identify the smallest decisive check for each
+open ID. Prioritize all fixes that can be verified without running the game.
+Start those owners together and give ready checks the first eligible
+resources. Use matching ordinary results first. Otherwise group independent
+unit, script, tool, package, build and replay checks by their actual inputs.
+Verify the original failure condition and the expected successful path.
+Record the observed result, independent review and closure promptly.
+
+For mixed issues, finish the non-game part now and keep the exact remaining
+live requirement open. Reserve game launches for evidence that cannot be
+obtained otherwise. Do not use live preparation to delay a ready non-game
+check, or count a fixture as evidence of real gameplay. Recheck priorities
+whenever a dependency clears or a check fails.
+
 ### Repair batch rule
 
 This standing user decision governs every test start, including retries,
 individual cases, synthetic checks and jobs already queued. It supersedes
 immediate retest instructions throughout the plan and skills. No timing
 target, prior approval, file release or restart overrides it.
+
+Apply the [backlog limit](#backlog-limit). Group checks by actual dependencies.
+For each group, complete and independently review its actionable repairs,
+then verify the integrated change. Keep the same owner through proof.
+Run ready groups alongside unrelated repairs. Repeat repair and verification
+on affected paths, reusing matching passing evidence. Before acceptance,
+cover every required case, including all missing or invalidated results.
+
+Work through the register in waves of five issues. In verification order,
+pick the first five whose fixes and checks can run together. Record the IDs,
+owners and proof required for each in the current batch. Run repairs in
+parallel, review the integrated changes, then run independent checks together.
+Share one invocation when it proves several issues. Count each issue once,
+verify its original failure separately and check it off as soon as it passes.
+Return failures to the same owners for repair and a focused rerun. Prepare
+the next five during verification and start them after the batch review.
+If fewer than five are eligible, run those now. A missing prerequisite
+affects only the work that depends on it.
+
+Before pairing fixes with running checks, compare planned writes against
+the inputs the producer reads and rechecks at completion. Include directory
+descendants, generated inventories, helper builds, shared caches and outputs.
+Reserve those actual paths through the final comparison even if the launcher
+lists fewer files. Isolate conflicting outputs or sequence only the conflict.
 
 Use the [issue register](issues.md) as the single work list. Apply
 [parallel assignment](#parallel-assignment) before dispatch. Divide one batch by
@@ -547,12 +611,52 @@ assignment per row. Append changes to the same record. No repeated
 broadcasts, status requests, acknowledgements or full-register rereads.
 Interrupt only for a material change, failure, conflict or user stop.
 
+Use the combined review to trace each changed execution path from the producer
+through its adapter, wrapper and next consumer, including later commands in
+the batch. Compare their assumptions against retained outputs from the same
+platform and toolchain. Check success and early failure, including the original
+exit when a receipt is absent, the actual artifact path and receipt field
+types, and the run and input identities the next command will read. For timed
+handoffs, account for work before the cutoff and keep cancellation, drain and
+closure evidence distinct. If retained evidence cannot prove a path, record
+the exact missing case with its owner and reviewer in the current batch.
+
 Review the combined source once before release. Collect results into
 one batch record and audit the complete results together once, preserving
 independent reviewers and each case's verdict. Reuse matching checks.
-Report a failure immediately to stop further starts without initiating
-another review cycle per command. On the next batch review only changes
-and affected dependencies. Use the existing loop for exceptions only.
+Report a failure immediately and stop dependent starts. Identify the
+affected cases, shared inputs and reason. Review only the changes and
+affected dependencies before releasing them again.
+
+Before starting an affected invocation, verify the exact script and arguments
+it will use. Check changed or generated scripts with the syntax rules of the
+actual interpreter and version, using a parse-only check where available.
+Check argument quoting, required fields and supported options for the released
+command. Reuse a matching review for unchanged scripts and arguments. A syntax
+check does not run the script or prove its behavior. For PowerShell, compare
+assignment targets, loop variables and parameter names case-insensitively
+against the intended interpreter and session's read-only and constant
+built-ins, including automatic variables such as `$HOME`. Use task-specific
+local names. Check that helper calls resolve to the intended command or
+function in that session, including alias precedence. Use full cmdlet names
+for evidence readback. A parse-only success does not establish these bindings.
+
+For scripts that read records, use the invocation's exact reader options to
+check accessed keys and their casing, required and optional fields, and value
+types and shapes against each actual producer's retained records. Check
+historical and current schemas separately when both are inputs to the same
+command. Reuse the check when the reader and input records still match.
+
+On Windows, derive the longest relevant paths from the actual checkout, slot
+or scratch root and the tool's output layout. Include generated case labels,
+target and profile directories, hashed build names, filenames and extensions
+for files the command will create or open. Check the limit of the component
+that performs that operation, including child tools. Use matching retained
+paths or a bound based on the producer's naming rules when a suffix is not yet
+known. If the planned invocation exceeds that limit or has a script or argument
+error, record the affected path or input and correct it before starting that
+invocation. Keep unrelated releases moving. Recheck changed inputs at the
+start boundary without rerunning matching checks or probing unrelated paths.
 
 MAIN names the released [suites and cases](testing.md) and their inputs.
 The master and suite scripts coordinate test execution. A chat can own
@@ -560,54 +664,68 @@ a repair or review but cannot stand in for either script. A batch selection
 never grants permission for a later start. Keep rejected, unstarted and
 incomplete cases visible in the combined result.
 
-1. **Clear the repair backlog.** Reconcile all open findings and incoming
+1. **Identify dependencies.** Reconcile all open findings and incoming
    failures with the current queue and owner records. Unknown status, missing
    owners, blocked fixes, failed prerequisites, proposals, outstanding edits
    and unreviewed corrections all count as remaining work. Schedule every
-   item. Start independent corrections together. Use existing evidence and
-   source review while tests are held. Do not add a separate polling loop.
+   item. Start independent corrections together. For each affected check
+   name the missing input, conflicting resource or failed prerequisite and
+   the event that clears it. Do not add a separate polling loop.
 2. **Review the combined change.** MAIN records one dated batch in the
    existing queue with the input revision and changes, every open ID, its
    disposition, independent review evidence, remaining repair count and
-   expected checks. Only integrated, reviewed fixes awaiting execution
+   expected checks. Reference the current schedule and update changed rows.
+   Only integrated, reviewed fixes awaiting execution
    and genuine evidence-only obligations with no remaining correction
    can enter verification. Keep these issues open until proved. A known
    failure cannot be relabeled as missing proof to get past the hold.
-3. **Start only at zero.** For ordinary verification MAIN records zero
-   remaining repairs and the eligible batch. Combine compatible cases,
+3. **Release ready groups.** For ordinary verification MAIN confirms no
+   remaining repair affects the selected checks or their inputs. An unrelated
+   open ID or register edit cannot invalidate a release. Combine compatible cases,
    reuse identical inputs and run independent suites together. Preserve
    dependencies, distinct verdicts and all required acceptance checks.
    Apply the [invocation check](#invocation-check) to every separate start.
-   If the only unresolved failures require fresh observations, apply
+   If a selected failure requires fresh observations to diagnose, apply
    [diagnostic admission](#diagnostic-admission) instead of ordinary verification.
 4. **Feed failures back.** A predeclared negative control passes only when
    the expected refusal and unchanged state are observed. A different refusal,
    absent evidence or unexpected acceptance fails the control. For a
    deliberately faulty fixture, require the precise predeclared discrepancy.
-   On any new defect or failed check, invalidate
-   the release immediately and withdraw every unstarted test. Preserve
-   running jobs and collect all their results. Add every distinct failure
-   to the backlog. Reconcile the entire batch before another release.
-   No isolated retry. Warden audits release and start times in its existing
+   On a new failure withdraw only dependent unstarted checks, including
+   those sharing an invalidated prerequisite. Preserve running jobs and
+   collect all their results. Continue independent releases. Fix each
+   distinct defect with its owner. Review and release the smallest decisive
+   check on corrected inputs before repeating dependent work.
+   Warden audits release and start times in its existing
    pass, recording any premature start separately.
 
 ### Invocation check
 
 For every swarm command including setup and retries, match the current
 operator and pickup to [coordinator-only execution](#coordinator-only-execution).
-If absent, mismatched or self-assigned by MAIN, record zero starts and
-return the command for assignment. For ordinary and diagnostic releases,
+When MAIN is the operator, require the user's direct assignment of that
+command in the release. If any required assignment or pickup is missing or
+mismatched, record zero starts and return the command for assignment.
+For ordinary and diagnostic releases,
 finish setup first. Verify the inputs,
 permissions, resource ownership and absence of duplicate starts. Immediately
 before each command, even in the same shell, check the queue header,
 active reservations, assignments, user holds and new findings. Reconcile
-relevant peer handoffs and original terminal receipts. A failed peer stops
-new starts even if an older release remains visible. Confirmed independent
-work in progress can continue. Unknown peer eligibility blocks the start.
+relevant peer handoffs and original terminal receipts. An absent or failed
+required producer stops its consumers. A peer outside the command's
+dependency chain cannot stop the start. If the dependency is unclear,
+resolve that specific relationship before consuming the disputed input.
 
 Re-read MAIN's full decision for this batch and command, including superseding
-directions. Require a current unambiguous release, unchanged inputs, no hold
-and no new failure. Otherwise record the reason and zero starts. Record the
+directions. Match a withdrawal to its exact release or affected resource.
+A reference to another job in the explanation does not withdraw that job.
+Use the scoped record when present. Reject ambiguous or contradictory
+authority for the affected command. Always honor a current user stop.
+Check both active queue sections and the actual input and operator bindings.
+An unrelated edit to the queue or register cannot cancel a valid release.
+Require a current unambiguous release, unchanged command inputs, no
+applicable hold and no failed prerequisite. Otherwise record the reason
+and zero starts for that command. Record the
 start and invoke the prepared command together. Repeat the check after any
 interruption or extra setup. This cannot guarantee an atomic start.
 
@@ -618,16 +736,16 @@ in the existing authorized stage loop. It replaces requests for a routine
 one-off diagnostic exception. Keep one register and one combined review.
 
 1. **Repair first.** If any fix can be made from source or retained evidence,
-   schedule it now. Any pending edit, missing instrumentation, blocked fix,
-   unknown disposition, missing review or unresolved prerequisite keeps
-   all runs stopped. Reuse recorded evidence wherever possible.
+   schedule it now. Resolve missing instrumentation, edits, reviews and
+   prerequisites affecting the capture first. Keep unrelated checks running.
+   Reuse recorded evidence wherever possible.
 2. **Classify unresolved failures explicitly.** For each one, the owner
    and independent reviewer must agree on the exact missing observation,
    why existing records cannot answer it, the competing explanations and
    how each outcome changes the repair. Verify the capture path is present.
    Keep the failure open and counted separately from completed repairs.
-3. **Release once.** With zero actionable repairs across the project and
-   every remaining failure classified above, MAIN automatically records a
+3. **Release once.** When the capture path is ready and each selected
+   failure is classified above, MAIN automatically records a
    diagnostic-only release in the existing queue. Bind the finding IDs,
    input revision, owners, minimum necessary commands, expected evidence
    and stop conditions. Group compatible captures. No broad suites, stage
@@ -638,12 +756,12 @@ one-off diagnostic exception. Keep one register and one combined review.
    designation in the retained record. A flag cannot authorize a start.
    Other routes, including live commands, require their own approved
    capture procedure. Keep every such outcome outside acceptance.
-4. **Consume once.** Close the diagnostic release on completion or first
-   failure. Cancel unstarted work on any new failure or invalidated input.
+4. **Consume once.** Close each capture on completion or failure. Withdraw
+   only dependent unstarted work on a failure or invalidated input.
    Review captured records together, route every actionable finding and
    repair missing capture evidence before another attempt. Never repeat
    an unchanged inconclusive run. Diagnostic results cannot close an issue,
-   count as a passing test or replace the ordinary zero-repair release.
+   count as a passing test or replace ordinary verification.
 
 ### Parallel assignment
 
@@ -817,6 +935,7 @@ before reassignment. Never repeat delivery or take over an unresolved claim.
 
 ### Backlog coverage
 
+Apply the [backlog limit](#backlog-limit) before selecting work.
 At stage pickup or recovery, MAIN and Warden reconcile their respective
 open IDs against the existing queue, including older findings outside the
 latest run. Update changed rows on discovery, completion, failure, release

@@ -23,7 +23,7 @@ local live = {
     ["launch.stage"] = {"live-stage"},
     ["launch.public"] = {"live-pin-snapshot", "live-pin-verify", "live-project-identity"},
     ["gameplay.live"] = {"live-normalize", "live-rejoin-review", "live-gameplay-review", "live-compare"},
-    ["rendering.live"] = {"live-performance", "live-frames"}
+    ["rendering.live"] = {"live-performance", "live-frames", "live-rendering-review"}
 }
 
 local function providers(ctx, declared)
@@ -53,9 +53,38 @@ local function providers(ctx, declared)
     local session = "tools/pipeline/domains/launch/session.lua"
     local provider = "tools/pipeline/domains/daybreak/launch.lua"
     local launch = l.source(ctx, session)
-    l.contains(launch, 'import("tools.pipeline.domains.daybreak.launch"', session)
-    l.pattern(launch, 'pcall%s*%(%s*owner%.prepare%s*,%s*ctx%s*,%s*input%s*,%s*flags%s*,%s*deadline%s*%)', session)
-    l.pattern(l.source(ctx, provider), "function%s+prepare%s*%(", provider)
+    l.contains(launch, 'local pcall = import("lib.lua.pcall", {anonymous=true})', session)
+    l.pattern(launch, 'local adapter = path%.join%(ctx%.root,"tools/pipeline/domains/daybreak/launch%.lua"%)%s+' ..
+        'if not os%.isfile%(adapter%) or os%.islink%(adapter%) then%s+' ..
+        'refuse%(ctx,"Reviewed Daybreak connection, role admission and observation provider unavailable"%)%s+end%s+' ..
+        'local owner = import%("tools%.pipeline%.domains%.daybreak%.launch",opts%)%s+' ..
+        'local prepare, trial, trial_data = owner%.prepare%s+if mode == "ContactDenial" then', session)
+    local contact, trial = launch:match('if mode == "ContactDenial" then%s+(prepare = owner%.prepare_contact.-)' ..
+        'elseif input%.trial then%s+(prepare = owner%.prepare_trial.-)' ..
+        'end%s+assert%(type%(prepare%) == "function", "Missing reviewed session provider"%)')
+    assert(contact and trial, "Missing exact ContactDenial or trial provider selection")
+    l.pattern(contact, '^prepare = owner%.prepare_contact%s+if type%(prepare%) ~= "function" then%s+' ..
+        'refuse%(ctx,"ContactDenial is held pending the original fixture and observation owner release%."%)%s+end', session)
+    l.pattern(contact, 'trial_data = input%.contact%.data%s*$', session)
+    l.pattern(trial, '^prepare = owner%.prepare_trial%s+if type%(prepare%) ~= "function" then%s+' ..
+        'refuse%(ctx,"Supplemental gameplay collection awaits the reviewed Daybreak selected startup provider"%)%s+end%s+' ..
+        'trial = import%("tools%.pipeline%.domains%.launch%.trial_session",opts%)%s+' ..
+        'trial_data = trial%.codec%(import%("tools%.pipeline%.core%.data",opts%)%)%s*$', session)
+    l.pattern(launch, 'local deadline = os%.mclock%(%) %+ timeout%s+' ..
+        'record%.phase = "approved%-session%-preparation"%s+local function session%(%)', session)
+    l.pattern(launch, 'local ok, provider = pcall%s*%(%s*prepare%s*,%s*ctx%s*,%s*input%s*,%s*flags%s*,%s*deadline%s*,%s*trial_data%s*%)%s+' ..
+        'if not ok or type%(provider%) ~= "table" then%s+record%.reviewedSessionInputs = reviewed_inputs%s+' ..
+        'record%.failureCode = record%.failureCode or reason_codes%.code%(ctx%.launch_failure or provider%)%s+' ..
+        'refuse%(ctx,"Approved session preparation failed"%)', session)
+    -- Only these two modes have no session collection to hand to the publisher.
+    l.pattern(launch, 'return roles%.supervise%(ctx,process,input,provider,deadline,%s*' ..
+        'mode ~= "PendingConnection" and mode ~= "Steady"%)%s+end', session)
+    assert(not launch:find('%f[%w_.]prepare%s*%(') and
+           not launch:find('owner%s*%.%s*prepare[%w_]*%s*%('), "Unprotected session provider call")
+    local adapter = l.source(ctx, provider)
+    l.pattern(adapter, 'function prepare%s*%(ctx,input,flags,deadline%)', provider)
+    l.pattern(adapter, 'function prepare_contact%s*%(ctx,input,flags,deadline,data%)', provider)
+    l.pattern(adapter, 'function prepare_trial%s*%(ctx,input,flags,deadline,data%)', provider)
     for target in pairs(live) do
         local domain = "tools/pipeline/domains/" .. target:gsub("%.", "/") .. ".lua"
         l.pattern(l.source(ctx, domain), "function%s+run%s*%(", domain)
@@ -86,7 +115,8 @@ function check(ctx, row, work_dir)
     local rules = assert(options:match("local live%s*=%s*{(.-)\n}"), "Missing live argument table")
     for name in rules:gmatch('%["(live%-[^"]+)"%]%s*=') do table.insert(declared, name) end
     providers(ctx, declared)
-    l.pattern(dispatch, 'if cmd:match%("%^live%%%-"%) then%s+options%.check_live%(cmd, flags, subject%)%s+invoke%(ctx, "launch", flags, subject%)', "core.commands")
+    l.pattern(dispatch, 'if cmd:match%("%^live%%%-"%) then%s+options%.check_live%(cmd, flags, subject%)', "core.commands")
+    l.pattern(dispatch, 'flags%["compact%-role%-publication%-sha256"%]%s*=%s*options%.compact_digest%(compact%)%s+end%s+invoke%(ctx, "launch", flags, subject%)', "core.commands")
     l.contains(dispatch, "ctx.args = options.argv(flags, subject)", "core.commands")
     l.contains(dispatch, "module.run(ctx)", "core.commands")
     local expected, commands = {"test-live-trial-rust", "test-live-trial-closure"}, {}

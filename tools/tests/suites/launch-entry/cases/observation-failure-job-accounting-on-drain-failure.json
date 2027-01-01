@@ -1,0 +1,5 @@
+{
+  "id": "observation-failure-job-accounting-on-drain-failure",
+  "filter": "observation_failure::observation_failure_keeps_job_accounting_when_drain_fails",
+  "source": "tools/pipeline/domains/launch/native/src/cases/observation_failure_keeps_job_accounting_when_drain_fails.rs"
+}

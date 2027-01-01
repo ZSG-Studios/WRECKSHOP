@@ -29,7 +29,8 @@ local function reference(v) return type(v)=="string" and v~="" end
 -- e.starts/e.stops are the original authority PID/incarnation-keyed maps.
 -- Deliberate loss uses the separate qualified Full path, not this clean join.
 function check_lifetimes(e)
-    local errors,workers,seen,births,incarnations={}, {},{},{},{}
+    local errors,workers,seen,births,incarnations,sequences={}, {},{},{},{},{}
+    local source_id
     if type(e)~="table" or type(e.host)~="table" or not positive(e.host.pid) or
         not reference(e.host.birthId) or not e.host.birthId:match("^[1-9][0-9]*$") then
         return result({"missing original Host process birth identity"})
@@ -51,9 +52,19 @@ function check_lifetimes(e)
             not positive(row.exitSequence) or row.exitSequence<=row.startSequence then
             errors[#errors+1]="missing or inconsistent original worker birth/association/clean exit"
         else
-            local key=tostring(row.pid).."/"..tostring(row.incarnation)
-            local birth=tostring(row.pid).."/"..row.birthId
+            -- Match the canonical decimal keys emitted by the observation
+            -- reader even when Lua's tostring would use exponent notation.
+            local key=string.format("%.0f/%.0f",row.pid,row.incarnation)
+            local birth=string.format("%.0f",row.pid).."/"..row.birthId
             local start,stop=e.starts[key],e.stops[key]
+            if source_id and row.sourceId~=source_id then
+                errors[#errors+1]="worker lifetimes span different original process streams"
+            end
+            source_id=source_id or row.sourceId
+            if sequences[row.startSequence] or sequences[row.exitSequence] then
+                errors[#errors+1]="duplicate original worker process event sequence"
+            end
+            sequences[row.startSequence]=true;sequences[row.exitSequence]=true
             if seen[key] or births[birth] or incarnations[row.incarnation] then errors[#errors+1]="duplicate original worker lifetime"
             elseif type(start)~="table" or type(stop)~="table" or
                 start.kind~="workerReady" or stop.kind~="workerShutdown" or
@@ -92,7 +103,7 @@ end
 -- A true result means the recorded tree drained, not that collection passed.
 -- The caller retains the native worker start/stop join and any separately
 -- qualified Full interruption. Cancellation does not prohibit observed drain.
-function check_teardown(e)
+local function drained(e,minimum,missing)
     local errors={}
     if type(e)~="table" or type(e.hostPresent)~="boolean" then
         return result({"missing explicit Host observation disposition"})
@@ -101,14 +112,35 @@ function check_teardown(e)
     local host=e.hostAccounting
     if type(host)~="table" then return result({"missing Host worker-tree accounting"}) end
     if host.accounting_complete~=true then errors[#errors+1]="Host accounting incomplete" end
-    if type(host.started)~="number" or host.started<2 or host.started%1~=0 or
-        host.started==math.huge then errors[#errors+1]="missing observed Host and worker starts" end
-    if type(host.remaining)~="table" or not empty(host.remaining) then
-        errors[#errors+1]="Host-owned worker tree has missing or remaining members"
+    if type(host.started)~="number" or host.started<minimum or host.started%1~=0 or
+        host.started==math.huge then errors[#errors+1]=missing end
+    -- remaining/held describe the original PRE-stop census. Preserve them,
+    -- but only the independently observed post-stop Job fact proves drain.
+    if type(host.remaining)~="table" or type(host.held)~="boolean" then
+        errors[#errors+1]="Host pre-stop worker accounting missing"
     end
-    if host.held~=false then errors[#errors+1]="Host worker-tree hold unresolved" end
+    if host.post_stop_job_empty~=true then
+        errors[#errors+1]="Host post-stop worker tree emptiness unconfirmed"
+    end
     if host.cleanup_failed~=false then errors[#errors+1]="Host worker-tree cleanup unresolved" end
     return result(errors)
+end
+
+function check_teardown(e)
+    return drained(e,2,"missing observed Host and worker starts")
+end
+
+-- Credential disposal after a failed run. A Host that died before it started
+-- a worker still has a drained tree. This grants no collection credit.
+function check_disposal(e)
+    return drained(e,1,"missing observed Host start")
+end
+
+-- A requested role holds no process only when its output directory was never
+-- created, or Launch recorded that it stopped before the native start.
+function unspawned_role(directory,unspawned)
+    return not os.islink(directory) and
+        (not os.exists(directory) or unspawned~=nil and unspawned[directory]==true)
 end
 
 -- e = {mode, interrupted=boolean, sessionCancelled=boolean,
@@ -136,7 +168,7 @@ function check_completion(e)
         errors[#errors+1]=e.sessionCancelled==true and "original session cancelled" or
             "missing explicit session cancellation observation"
     end
-    if e.mode~="H11" and e.mode~="EarlyMovement" and e.mode~="OfflineLocal" and e.mode~="LaneLimit" then
+    if e.mode~="H11" and e.mode~="EarlyMovement" and e.mode~="OfflineLocal" and e.mode~="LaneLimit" and e.mode~="Steady" then
         errors[#errors+1]="unsupported original collection mode"
     end
     if e.executed~=true then errors[#errors+1]="original execution missing" end

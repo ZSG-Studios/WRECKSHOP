@@ -24,7 +24,19 @@ local function contact_review(ctx,flags,directory,contact,src,data,dir,observed,
     return {Mode=contact.Mode,Scope=contact.Scope,RunId=contact.RunId,SessionId=contact.SessionId,
         Result="pass",EvidenceLayer="independent-contact-comparison",Sources=contact.Sources,
         PublicObservationsSha256=observationPin,ReviewInputSha256=pin,
-        ClosureEvidenceSha256=closed.EvidenceSha256,ReadEvidenceSha256=reads.EvidenceSha256}
+        ClosureEvidenceSha256=closed.EvidenceSha256,ReadEvidenceSha256=reads.EvidenceSha256,
+        ContactImages=contact.ContactImages}
+end
+
+-- An extra file for live-rendering-review, written after the checkpoint
+-- comparison. A failure is recorded under its own reason and changes no result.
+local function display_input(ctx,flags,closed,src,dir)
+    local identity=import("session.identity",{rootdir=dir,anonymous=true})
+    local producer=import("full_display_input",{rootdir=path.join(dir,"../rendering"),anonymous=true})
+    local review={path=path.absolute(flags["full-display-review-input"],ctx.root),
+        sha256=flags["full-display-review-input-sha256"]}
+    ctx.launch_record.fullDisplayInput=producer.record(closed.state,src,identity,closed.completions,review,
+        path.join(ctx.work_dir,"full-display-input.json"))
 end
 
 local function evidence(ctx,flags,subject,src,data,dir)
@@ -59,7 +71,7 @@ local function evidence(ctx,flags,subject,src,data,dir)
         return review
     end
     local file=path.absolute(subject,ctx.root)
-    local trace,pin
+    local trace,pin,display
     if ctx.command=="live-normalize" then
         local contact=import("contact.normalize",opt).run(ctx,flags,file,src,data,dir)
         if contact then
@@ -80,8 +92,11 @@ local function evidence(ctx,flags,subject,src,data,dir)
             ctx.launch_failure="ContactDenial public observations only. GuestVerdict=Missing-Daybreak"
             raise("%s",ctx.launch_failure)
         end
-        trace=import("session.normalize",opt).run(ctx,flags,file,src,data,dir)
+        trace,display=import("session.normalize",opt).run(ctx,flags,file,src,data,dir)
         assert(data.is_object(trace),"normalizer returned no evidence")
+        if trace.EvidenceLayer=="early-movement-checked-input-observations" then
+            return trace
+        end
         if flags["review-input"] then
             assert(trace.Result=="pass" and trace.D29Exercise=="AddonDenial" and
                 trace.Status=="observed-denial-and-restoration" and trace.Scope=="addon-read-denial" and
@@ -91,7 +106,7 @@ local function evidence(ctx,flags,subject,src,data,dir)
         end
     elseif ctx.command=="live-compare" then
         local raw
-        raw,pin=src.read(file)
+        raw,pin=import("compare.origin",opt).read(file,src,data,"live-normalize.json","gameplayEvidence")
         trace=data.decode(raw,"normalized gameplay trace")
     else
         raise("unknown gameplay command")
@@ -110,6 +125,7 @@ local function evidence(ctx,flags,subject,src,data,dir)
         end
         raise("%s",comparison or "missing gameplay verdict")
     end
+    if display then display_input(ctx,flags,display,src,dir) end
     if pin then
         assert(hash.sha256(file):upper()==pin,"normalized trace changed")
         return {comparison=comparison,traceSha256=pin,authority=25,recipients=44,runId=trace.runId,sessionId=trace.sessionId}
@@ -149,6 +165,11 @@ function run(ctx,flags,subject)
         published.mode=payload.Mode
         published.observations=ctx.launch_record.gameplayEvidence
         published.comparisonComplete=true
+    end
+    if ctx.command=="live-normalize" and payload.EvidenceLayer=="early-movement-checked-input-observations" then
+        published.mode=payload.Mode
+        published.evidenceLayer=payload.EvidenceLayer
+        published.comparisonComplete=false
     end
     if ctx.command=="live-gameplay-review" then
         published.phase=payload.phase

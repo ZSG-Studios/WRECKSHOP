@@ -1,7 +1,9 @@
 //! Original supervised H11 developer data only. No file IO or mode inference.
 //! Selection is not independent evidence of a baseline, scope, pause or closure.
+#[cfg(all(feature = "server", not(feature = "gameplay-trial")))]
 use crate::shared::diagnostics::{CaptureIdentity, Role};
 const FIELD: &str = "WRECKSHOP_H11_SELECTION";
+#[cfg(not(feature = "gameplay-trial"))]
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Supplied {
@@ -17,6 +19,7 @@ struct Supplied {
     open_seconds: u32,
     aligned_tick: u64,
 }
+#[cfg(not(feature = "gameplay-trial"))]
 fn id(name: &str) -> Result<u64, String> {
     let text = std::env::var(name).map_err(|_| "H11 original capture unavailable")?;
     if text.is_empty() || !text.bytes().all(|b| b.is_ascii_digit())
@@ -29,6 +32,7 @@ fn id(name: &str) -> Result<u64, String> {
     }
     Ok(value)
 }
+#[cfg(not(feature = "gameplay-trial"))]
 fn supplied(role: &str) -> Result<Option<Supplied>, String> {
     let Some(raw) = std::env::var_os(FIELD) else { return Ok(None); };
     for conflict in ["WRECKSHOP_ORDINARY_FULL_SELECTION", "WRECKSHOP_CONTACT_DENIAL_SELECTION",

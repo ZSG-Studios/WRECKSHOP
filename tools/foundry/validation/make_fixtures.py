@@ -1,5 +1,6 @@
 """Generate the selected Foundry conformance source scenes in background Blender."""
 
+import json
 from pathlib import Path
 import sys
 
@@ -13,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import blender as foundry
+from foundry_glb import file_sha256
 from foundry_selection import operation, select
 from source_cases import CASES, GLB_CASES
 
@@ -59,7 +61,7 @@ def main():
         if name in cases or (negative and name == "source-wheel-chock")
     }
     for case in fixtures.values():
-        for suffix in (".blend", ".glb"):
+        for suffix in (".blend", ".glb", ".sha256.json"):
             path = output / (case.NAME + suffix)
             if path.exists():
                 raise FileExistsError(f"Use a fresh run directory. Fixture already exists: {path}")
@@ -75,6 +77,9 @@ def main():
                 result = export(filepath=str(destination), rigify=case.RIGIFY)
                 if result != {"FINISHED"} or not destination.is_file() or not destination.stat().st_size:
                     raise RuntimeError(f"Foundry export failed for {name}: {result}")
+                with destination.with_suffix(".sha256.json").open("x", encoding="ascii") as receipt:
+                    json.dump({"blend": file_sha256(destination.with_suffix(".blend")),
+                               "glb": file_sha256(destination)}, receipt)
             if name == "source-wheel-chock" and negative:
                 with operation("PASS", "source-invalid-unit-scale", negative):
                     negative.check(export, destination)

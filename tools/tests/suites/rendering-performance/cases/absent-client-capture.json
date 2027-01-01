@@ -1,0 +1,11 @@
+{
+  "id": "absent-client-capture",
+  "source": "tools/pipeline/domains/rendering/native/src/performance.rs",
+  "selector": "absentClient",
+  "expected": {
+    "authority": "Pass",
+    "client": "Unavailable",
+    "authorityReason": "Stage 1 server timing gates met.",
+    "clientReason": "Capture is missing its completion footer."
+  }
+}

@@ -40,9 +40,22 @@ local function ordinary(file)
     if os.islink(file) or not os.isfile(file) then raise("Expected an ordinary file: %s", file) end
 end
 
-function file_identity(file)
+local function identify_file(file, role_image_hash)
     ordinary(file)
-    return {length = os.filesize(file), sha256 = hash.sha256(file):upper()}
+    local length = os.filesize(file)
+    local sha256
+    if role_image_hash then
+        sha256 = role_image_hash(file)
+        assert(type(sha256) == "string" and #sha256 == 64 and sha256:match("^[0-9A-F]+$"),
+               "Invalid role image SHA-256")
+    else
+        sha256 = hash.sha256(file):upper()
+    end
+    return {length = length, sha256 = sha256}
+end
+
+function file_identity(file)
+    return identify_file(file)
 end
 
 local function relative_file(name)
@@ -214,13 +227,13 @@ function check_layout(stage, files)
     end
 end
 
--- Role paths are supplied as workspace-relative names by the platform owner.
-function verify_stage(root, manifest_path, roles, target, trial)
+local function verify_stage_at(root, manifest_path, roles, target, trial, stage_name, role_image_hash, compact_sha)
+    assert(role_image_hash == nil or type(role_image_hash) == "function", "Expected a role image hash function")
     local stage = path.directory(manifest_path)
     local run = path.directory(stage)
     local subject = "experiences/movement/multiplayer"
     if path.directory(run) ~= path.join(root, ".data/testing", subject)
-            or path.filename(stage) ~= "stage" or path.filename(manifest_path) ~= "stage.json" then
+            or path.filename(stage) ~= stage_name or path.filename(manifest_path) ~= "stage.json" then
         raise("Use the existing stage.json of an owned primary multiplayer run.")
     end
     ordinary(manifest_path)
@@ -233,6 +246,9 @@ function verify_stage(root, manifest_path, roles, target, trial)
             or manifest.projectRoots.blank ~= "blank" or manifest.projectRoots.movement ~= "movement" then
         raise("Unexpected live stage identity.")
     end
+    assert(manifest.compactRolePublicationSha256 == compact_sha and (compact_sha == nil or
+           (not trial and type(compact_sha) == "string" and #compact_sha == 64 and compact_sha:match("^[0-9A-F]+$"))),
+           "Stage compact role publication differs from explicit selection")
     if trial then assert(routing.integer_tokens(raw), "Trial stage requires integer schema and offsets") end
     assert(routing.check_stage(manifest,trial))
     local artifacts, programs, files = {}, {}, {}
@@ -240,7 +256,10 @@ function verify_stage(root, manifest_path, roles, target, trial)
         local name = roles[role]
         assert(relative_file(name), "Expected a workspace-relative %s path", role)
         local row = unique_record(manifest.programs, "role", role)
-        local image = file_identity(path.join(root, name))
+        if role_image_hash and (not row or row.workspacePath ~= name) then
+            raise("Built %s artifact differs from the staged identity.", role)
+        end
+        local image = identify_file(path.join(root, name), role_image_hash)
         if not row or row.workspacePath ~= name or image.length <= 0
                 or row.length ~= image.length or row.sha256 ~= image.sha256 then
             raise("Built %s artifact differs from the staged identity.", role)
@@ -271,6 +290,20 @@ function verify_stage(root, manifest_path, roles, target, trial)
     end
     return {RunPath = run, ManifestSha256 = original_sha, ArtifactSha256 = artifacts, Programs = programs,
             Files = files, ProjectIdentity = identity, PrivateHelper = manifest.privateHelper}
+end
+
+-- Role paths are supplied as workspace-relative names by the platform owner.
+-- A prepared caller may supply its scoped full-file hash for those images.
+function verify_stage(root, manifest_path, roles, target, trial, role_image_hash, compact_sha)
+    return verify_stage_at(root, manifest_path, roles, target, trial, "stage", role_image_hash, compact_sha)
+end
+
+-- Only the stage writer verifies a pending tree, while it holds the run claim.
+function verify_pending_stage(root, manifest_path, roles, target, trial, compact_sha)
+    local stage_name = path.filename(path.directory(manifest_path))
+    local suffix = stage_name:match("^stage%-pending%-([0-9a-f]+)$")
+    assert(suffix and #suffix == 32, "expected an owned pending stage name")
+    return verify_stage_at(root, manifest_path, roles, target, trial, stage_name, nil, compact_sha)
 end
 
 function write_data(file, value)

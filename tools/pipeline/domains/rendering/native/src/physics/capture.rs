@@ -60,6 +60,7 @@ fn occurrence(rows:&[V], window:&Window, client_text:&str, log:&str, w:&V, bound
     ensure!(epoch>0,"Original H11 client epoch unavailable");
     let mut first_confirmation=None;
     let mut prior=None;
+    let mut prior_qpc=None;
     let mut published=0;
     for line in client_text.lines(){
         let item=strict::parse(line)?;
@@ -74,6 +75,9 @@ fn occurrence(rows:&[V], window:&Window, client_text:&str, log:&str, w:&V, bound
             // A valid prior confirmation may remain visible on later frames.
             ensure!(n(&item,"frame")?>published,"Confirmation follows its closed PF1 frame");
             ensure!(n(&item,"epoch")?==epoch,"Unmatched confirmation");
+            let at=qpc(&item,"h11Qpc")?;
+            ensure!(prior_qpc.is_none_or(|previous|previous<=at),"Original H11 confirmation QPC went backwards");
+            prior_qpc=Some(at);
             if first_confirmation.is_none() { first_confirmation=Some(item.clone()); }
             prior=Some(item);
         }
@@ -116,7 +120,22 @@ fn occurrence(rows:&[V], window:&Window, client_text:&str, log:&str, w:&V, bound
         } else { V::Null }
     } else { V::Null };
     Ok(json!({"ConfirmationInside":confirm>begin && confirm<resume,"ExtractionInside":extract<resume,
-        "OriginalPreHoldBaseline":original_baseline}))
+        "OriginalPreHoldBaseline":original_baseline,"FirstStockOffer":first_stock_offer(log,epoch)?}))
+}
+
+// A prints each input as it is offered, with the Host tick it had confirmed.
+// Only the first line counts. An unexpected first line is contradictory evidence,
+// never a reason to look for a later match.
+fn first_stock_offer(log:&str, epoch:u64)->Result<V>{
+    let Some((line,row))=log.lines().enumerate().find(|(_,row)|row.starts_with("client_input ")) else {
+        return Ok(V::Null);
+    };
+    let m=regex::Regex::new(r"^client_input local_us=[0-9]+ epoch=([0-9]+) sequence=1 confirmed_tick=([0-9]+) target_tick=([0-9]+) action=take$")?
+        .captures(row).context("Original H11 A first input is not the stock Take")?;
+    let confirmed=m[2].parse::<u64>()?;
+    let target=m[3].parse::<u64>()?;
+    ensure!(m[1].parse::<u64>()?==epoch && confirmed<target,"Original H11 A first stock offer identity differs");
+    Ok(json!({"Line":line+1,"Epoch":epoch,"ConfirmedTick":confirmed,"TargetTick":target}))
 }
 
 pub(super) fn closed(bytes:&[u8], pin:&str, window:&Window, correlation:Option<(&str,&str,&V,&V)>)->Result<V>{

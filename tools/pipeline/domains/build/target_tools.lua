@@ -39,6 +39,12 @@ local function record_case(ctx, f, files, installation, spec, dir)
     local initial = verify(installation, e, true)
     assert(e.starts == 1 and initial == verify(installation, e, false))
     local action, location = spec.action, path.join(root, spec.file)
+    local function check_record()
+        f.equal(f.differences(files, root, marker), spec.expected)
+        if #spec.expected == 0 then assert(verify(installation, e, false) == initial)
+        else f.refuse(function() verify(installation, e, false) end, "tool record", "tool inventory", "tool count", "linked", "folder") end
+        assert(e.starts == 1, "verification started an installer")
+    end
     if action == "pins" then e.packages.control.Strip, marker = 1, e.packages.control.Hash .. " 1"
     elseif action == "missing" then os.mv(root, root .. ".saved")
     elseif action == "overwrite" then f.put(root, spec.file, "nex")
@@ -50,26 +56,80 @@ local function record_case(ctx, f, files, installation, spec, dir)
         spec.expected = {"extra " .. binding.hidden_fixture(ctx,f,root,spec.file)}
     elseif action == "link" then
         local file = f.put(dir, "elsewhere/file")
-        f.linked(path.directory(file), location)
+        return f.linked(ctx, dir, path.directory(file), location, "file", check_record)
     else assert(action == "intact", "unknown record fixture") end
-    f.equal(f.differences(files, root, marker), spec.expected)
-    if #spec.expected == 0 then assert(verify(installation, e, false) == initial)
-    else f.refuse(function() verify(installation, e, false) end, "tool record", "tool inventory", "tool count", "linked", "folder") end
-    assert(e.starts == 1, "verification started an installer")
+    check_record()
 end
 
-local function publication(f, files, installation, spec, dir)
+local function public_setup_refusal(ctx, f, root, inputs, reason)
+    local pipeline = "tools/pipeline/"
+    for _,name in ipairs({"core/platform.lua","backends/" .. ctx.host .. "/platform.lua","domains/build/installation.lua"}) do
+        local relative = pipeline .. name
+        f.put(root,relative,io.readfile(path.join(ctx.root,relative),{encoding="binary"}))
+    end
+    f.put(root,pipeline .. "domains/build/environment.lua",
+        "function resolve() raise('Setup resolved its environment before refusing') end")
+    local build = import("tools.pipeline.core.build",{rootdir=ctx.root,anonymous=true})
+    f.refuse(function()
+        build.run({root=root, host=ctx.host, target=ctx.target, host_arch=ctx.host_arch,
+                   target_arch=ctx.target_arch, command="setup", offline=true, inputs=inputs})
+    end,reason)
+    local data = path.join(root,".data")
+    assert(not os.exists(data) and not os.islink(data),"Refused setup created its data root")
+end
+
+local function publication(ctx, f, files, installation, spec, dir)
+    if spec.id == "install-keeps-old-on-failure" then
+        local function unexpected()
+            raise("Invalid setup passed the input guard")
+        end
+        local e = {data = dir, files = {exclusive = unexpected}, invoke = unexpected}
+        f.refuse(function()
+            installation.run({command = "setup", offline = true, inputs = spec.invalidSetup}, e)
+        end, "PopulateCargo must be boolean")
+        assert(e.fetch == nil, "Invalid setup changed the installer state")
+        public_setup_refusal(ctx,f,path.join(dir,"invalid-setup"),spec.invalidSetup,"PopulateCargo must be boolean")
+        local last = assert(spec.lateLockedProject)
+        for _,missing in ipairs({"Cargo.toml","Cargo.lock"}) do
+            local root = path.join(dir,"missing-" .. missing)
+            for _,project in ipairs(spec.earlierLockedProjects) do
+                f.put(root,path.join(project,"Cargo.toml"))
+                f.put(root,path.join(project,"Cargo.lock"))
+            end
+            local present = missing == "Cargo.toml" and "Cargo.lock" or "Cargo.toml"
+            f.put(root,path.join(last,present))
+            e.root = root
+            local request = {root = root, command = "setup", offline = true, inputs = {PopulateCargo = true}}
+            local reason = "missing locked project " .. last .. "/Cargo.toml"
+            f.refuse(function() installation.preflight(request) end, reason)
+            f.refuse(function() installation.run(request, e) end, reason)
+            assert(e.fetch == nil, "Missing locked project changed the installer state")
+            public_setup_refusal(ctx,f,root,request.inputs,reason)
+        end
+    end
     local e, root = package_fixture(f, files, dir, spec.new or spec.old)
     if spec.new then
         f.put(root, spec.old)
         local kept = f.put(dir, "elsewhere/" .. spec.unrelated[1], "kept")
         local half = f.put(dir, "tool.partial/" .. spec.unrelated[2], "partial")
-        f.linked(path.directory(kept), path.join(root, "linked"))
-        local record = verify(installation, e, true)
-        f.equal(files.entries(root), {".record", spec.new})
-        assert(io.readfile(path.join(root, spec.new)) == "new")
+        f.linked(ctx, dir, path.directory(kept), path.join(root, "linked"), spec.unrelated[1], function()
+            local record = verify(installation, e, true)
+            f.equal(files.entries(root), {".record", spec.new})
+            assert(io.readfile(path.join(root, spec.new)) == "new")
+            assert(record == verify(installation, e, true) and e.starts == 1, "recorded tool installed twice")
+        end, function()
+            local relocated
+            for _, backup in ipairs(os.dirs(root .. ".*.partial.replaced")) do
+                assert(not os.islink(backup), "linked fixture backup")
+                local candidate = path.join(backup, "linked")
+                if os.islink(candidate) then
+                    assert(not relocated, "ambiguous fixture backup link")
+                    relocated = candidate
+                end
+            end
+            return relocated
+        end)
         assert(io.readfile(kept) == "kept" and io.readfile(half) == "partial", "unrelated input changed")
-        assert(record == verify(installation, e, true) and e.starts == 1, "recorded tool installed twice")
     else
         local original = verify(installation, e, true)
         for _, fault in ipairs(spec.faults) do
@@ -166,6 +226,17 @@ local function compiler(ctx, f, files, installation, spec, dir)
         end
         f.refuse(function() installation.check_version(e, reported .. "host: target\n") end, "duplicate Rust version field")
     end
+    local function check_compiler()
+        local actual = f.differences(files, rust, marker)
+        for _, issue in ipairs(f.differences(files, bin, wrapper)) do table.insert(actual, issue) end
+        f.equal(actual, spec.expected)
+        for _, argv in ipairs(commands) do
+            if #spec.expected == 0 then start(argv)
+            else f.refuse(function() start(argv) end, "tool record", "tool inventory", "tool count", "linked") end
+        end
+        local expected = action == "version" and 2 or #commands * (#spec.expected == 0 and 2 or 1)
+        assert(#starts == expected, "wrong compiler start count")
+    end
     if action == "remove-record" or action == "guest" or action == "version" then
         os.mv(path.join(rust, ".record"), path.join(dir, "saved-record"))
     elseif action == "pins" then
@@ -179,18 +250,18 @@ local function compiler(ctx, f, files, installation, spec, dir)
     elseif action == "toolchain-link" or action == "linker-link" then
         local location = action == "toolchain-link" and rust or path.join(rust, "lib/rustlib")
         local saved = path.join(dir, "original")
+        local witness = action == "toolchain-link" and ".record" or "target/bin/rust-lld.exe"
+        assert(not os.exists(saved) and not os.islink(saved), "displaced compiler fixture already exists")
         os.mv(location, saved)
-        f.linked(saved, location)
+        f.with_cleanup(function()
+            f.linked(ctx, dir, saved, location, witness, check_compiler)
+        end, function()
+            assert(not os.exists(location) and not os.islink(location), "cannot restore compiler fixture over link")
+            os.mv(saved, location)
+        end)
+        return
     else assert(action == "intact", "unknown compiler fixture") end
-    local actual = f.differences(files, rust, marker)
-    for _, issue in ipairs(f.differences(files, bin, wrapper)) do table.insert(actual, issue) end
-    f.equal(actual, spec.expected)
-    for _, argv in ipairs(commands) do
-        if #spec.expected == 0 then start(argv)
-        else f.refuse(function() start(argv) end, "tool record", "tool inventory", "tool count", "linked") end
-    end
-    local expected = action == "version" and 2 or #commands * (#spec.expected == 0 and 2 or 1)
-    assert(#starts == expected, "wrong compiler start count")
+    check_compiler()
     if action == "pins" then
         -- Repair just the compiler pin in this fixture. The old shim still
         -- belongs to the previous compiler inventory under the same tag.
@@ -206,7 +277,7 @@ end
 function check(ctx, row, spec, dir)
     local f, files, installation = modules(ctx)
     if row.id:match("^record%-") then record_case(ctx, f, files, installation, spec, dir)
-    elseif spec.old then publication(f, files, installation, spec, dir)
+    elseif spec.old then publication(ctx, f, files, installation, spec, dir)
     elseif spec.groups then
         local build = import("tools.pipeline.core.build", {rootdir = ctx.root, anonymous = true})
         local e = build.env(ctx)

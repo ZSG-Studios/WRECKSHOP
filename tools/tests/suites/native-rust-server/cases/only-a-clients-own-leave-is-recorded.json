@@ -1,0 +1,7 @@
+{
+  "id": "only-a-clients-own-leave-is-recorded",
+  "filter": "shared::networking::connection::tests::only_a_clients_own_leave_is_recorded",
+  "source": "game/shared/networking/cases/connection/only_a_clients_own_leave_is_recorded.rs",
+  "group": "control-files",
+  "windows_only": false
+}

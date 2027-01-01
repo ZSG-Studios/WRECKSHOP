@@ -25,21 +25,48 @@ local function separated(first,last)
     return #nextValue<#bound or (#nextValue==#bound and nextValue<bound)
 end
 
-function moving_exit(row,exit,old,commit,anchor)
+local function original_exit(row,exit,old,commit,anchor,held)
     assert(row.Kind=="OriginalExited" and row.HasExited==true and row.Process==old.identity
         and row.Role=="B" and row.Attempt==1 and row.Pid==old.pid and old.exitSha256==row.EvidenceId
         and exit.schema==1 and exit.capture==old.capture and exit.pid==old.pid
         and exit.code==old.exit and exit.code~=0 and text(exit.birthId) and text(exit.exitTime)
         and exit.birthId==old.birthId and exit.exitTime==old.exitTime
         and exit.startedAt==old.startedAt and exit.exitedAt==old.exitedAt,
-        "moving-owner exit differs from original supervisor")
+        held and "B-held exit differs from original supervisor" or "moving-owner exit differs from original supervisor")
     assert(commit and commit.kind=="laneCommit" and commit.tick==anchor+150
         and positive(exit.exitObservedQpc) and positive(exit.exitQpcHz)
         and positive(commit.preApplyQpc) and positive(commit.preApplyQpcHz)
         and old.exitObservedQpc==exit.exitObservedQpc and old.exitQpcHz==exit.exitQpcHz
         and row.exitObservedQpc==exit.exitObservedQpc and row.exitQpcHz==exit.exitQpcHz
         and exit.exitQpcHz==commit.preApplyQpcHz and separated(exit.exitObservedQpc,commit.preApplyQpc),
+        held and "original B exit not independently ordered before +150" or
         "original B exit not independently ordered before moving-owner application")
+end
+
+function moving_exit(row,exit,old,commit,anchor)
+    original_exit(row,exit,old,commit,anchor,false)
+end
+
+-- Replacement can arrive after +150. Use the original supervisor observation
+-- and that exact tick in the independently pinned Host journal instead.
+function held_exit(observer,old,collection,exit,journal,pin)
+    local row=observer.Rows[1]
+    local header=journal and journal.header
+    assert(header and header.kind=="authorityCapture" and header.schemaVersion==1
+        and header.process==collection.HostProcess and observer.HostProcess==header.process
+        and header.runId==observer.SessionId and header.sessionId==observer.SessionId
+        and observer.RunId==collection.RunId and observer.ProofId=="crash-rejoin-inside-timeout"
+        and observer.ProofId==collection.ProofId,"B-held exit and Host journal differ")
+    assert(type(exit)=="table" and text(pin) and #pin==64 and pin:match("^[A-F0-9]+$")
+        and row and row.Order==1 and row.EvidenceId==pin and old.role=="B" and old.attempt==1
+        and old.closed==true and old.stop=="Crash" and old.code==old.exit and old.cleanup_failed==false
+        and old.substep=="complete" and text(old.capture),"missing closed original B exit")
+    local commit=journal.commits[collection.AnchorTick+150]
+    assert(commit and positive(commit.sequence) and journal.rows[commit.sequence]==commit
+        and commit.snapshotStatus=="observed","missing original +150 commit")
+    original_exit(row,exit,old,commit,collection.AnchorTick,true)
+    return {Exit=exit.exitObservedQpc,Frequency=exit.exitQpcHz,ExitSha256=pin,
+        BeforeApply=commit.preApplyQpc,Commit=commit.sequence}
 end
 
 local function utc(value)
@@ -181,6 +208,13 @@ local function phase(collection, signal, process, tick, lines)
     return found
 end
 
+function verify_exit(row,process,expected)
+    assert(row.EvidenceId == "process-exit" and row.ExitCode == process.exit
+        and row.ExitedAt == process.exitedAt and row.ExitKind == expected and process.stop == expected
+        and (expected ~= "Clean" or process.exit == 0), "Exit and launcher disagree")
+    return true
+end
+
 local function events(collection, records, logs, original, frame, crash)
     local history, order = collection.Events, collection.Lifecycle
     local old, new = records.B, records.BClean
@@ -202,8 +236,7 @@ local function events(collection, records, logs, original, frame, crash)
     end
     local function exited(role, expected)
         local row, process = consume(role,"Exited"), roles[role]
-        assert(row.EvidenceId == "process-exit" and row.ExitCode == process.exit
-            and row.ExitedAt == process.exitedAt and row.ExitKind == expected, "Exit and launcher disagree")
+        verify_exit(row,process,expected)
         if role == "BOriginal" then
             assert(row.Order == order.OriginalExitOrder and row.ExitKind == order.OriginalExitKind,
                    "Original exit order differs")
@@ -281,7 +314,7 @@ local function events(collection, records, logs, original, frame, crash)
     assert(index == #history, "Unexpected events after Host exit")
 end
 
-function verify(proof, observer, records, logs, captures, collection)
+function verify(proof, observer, records, logs, captures, collection, originalExit, journal, exitPin)
     local crash = proof == "crash-rejoin-inside-timeout" or proof == "crash-rejoin-moving-owner"
     local host, old, new = records.Host, records.B, records.BClean
     assert((crash or proof == "concurrent-same-player") and collection.SchemaVersion == 1
@@ -304,6 +337,12 @@ function verify(proof, observer, records, logs, captures, collection)
         matched[entry.role] = true
         for _,key in ipairs({"identity","attempt","pid","startedAt","exitedAt","exit","log","trace"}) do
             assert(entry[key] == record[key], "Collection process differs from launcher at " .. key)
+        end
+        if proof=="crash-rejoin-inside-timeout" and entry.role=="B" then
+            for _,key in ipairs({"capture","closed","stop","code","cleanup_failed","substep","birthId",
+                                 "exitTime","exitSha256","exitObservedQpc","exitQpcHz"}) do
+                assert(entry[key]==record[key],"Collection B exit differs from launcher at "..key)
+            end
         end
     end
     assert(matched.Host and matched.B and matched.BClean, "Missing closed process records")
@@ -328,5 +367,9 @@ function verify(proof, observer, records, logs, captures, collection)
     local frame = presentation(logs.BClean,new,replacement,original)
     events(collection,records,logs,original,frame,crash)
     witness(observer,old,new,frame,crash)
-    return collection.Lifecycle, frame
+    local timing
+    if proof=="crash-rejoin-inside-timeout" then
+        timing=held_exit(observer,old,collection,originalExit,journal,exitPin)
+    end
+    return collection.Lifecycle, frame, timing
 end

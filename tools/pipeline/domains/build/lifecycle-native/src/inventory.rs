@@ -98,14 +98,26 @@ fn safe_segments(path: &str) -> bool {
     })
 }
 
-pub fn valid_name(name: &str, xmake: &str) -> bool {
-    if !safe_segments(name) { return false; }
+const NUGET_MANIFEST: &str = "[Content_Types].xml";
+
+pub fn valid_name(root: &Path, name: &str, xmake: &str) -> Result<bool> {
+    if !safe_segments(name) { return Ok(false); }
     static ORDINARY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(build|tools|cache)/[a-zA-Z0-9_.+@/-]+$").unwrap());
-    if ORDINARY.is_match(name) { return true; }
+    if ORDINARY.is_match(name) { return Ok(true); }
+    if let Some(directory) = name.strip_suffix(NUGET_MANIFEST).and_then(|prefix| prefix.strip_suffix('/')).filter(|dir|
+        dir.starts_with("tools/mono/") && ORDINARY.is_match(dir)) {
+        let packages = load(&root.join("tools/pipeline/backends/windows/packages.json"))?;
+        for package in ["monowasi", "monosdk", "monotargets"] {
+            if directory.strip_prefix("tools/") == Some(field(&packages[package], "Directory")?) {
+                return Ok(true);
+            }
+        }
+        return Ok(false);
+    }
     let templates = Regex::new(r"^tools/(xmake/[0-9]+\.[0-9]+\.[0-9]+)/xmake/scripts/vsxmake/vsproj/templates/(csproj|sln|vcxproj(?:\.filters)?)/(.+)$").unwrap();
-    let Some(caps) = templates.captures(name) else { return false; };
-    &caps[1] == xmake && ((&caps[2] != "sln" && &caps[3] == format!("#target#.{}", &caps[2])) ||
-        Regex::new(r"^[A-Za-z][A-Za-z0-9.]*\([a-z_]+(?:,[a-z_]+)*\)$").unwrap().is_match(&caps[3]))
+    let Some(caps) = templates.captures(name) else { return Ok(false); };
+    Ok(&caps[1] == xmake && ((&caps[2] != "sln" && &caps[3] == format!("#target#.{}", &caps[2])) ||
+        Regex::new(r"^[A-Za-z][A-Za-z0-9.]*\([a-z_]+(?:,[a-z_]+)*\)$").unwrap().is_match(&caps[3])))
 }
 
 pub struct Scope {

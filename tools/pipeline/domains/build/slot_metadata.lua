@@ -1,10 +1,15 @@
 -- A layout claim may examine one active case at a time. Mutations between
 -- metadata invocations are the negative controls, never Cargo's side effects.
+-- Each copy sits beside the case folders under a short name: a slot is deep and game/ holds long names.
 local copied = {
-    ["positive-control"]=true, ["extra-member-undeclared"]=true, ["extra-member-declared"]=true,
-    ["missing-member"]=true, ["member-single-quoted"]=true, ["member-path-dependency"]=true,
-    ["member-renamed"]=true
+    ["positive-control"]="m1", ["extra-member-undeclared"]="m2", ["extra-member-declared"]="m3",
+    ["missing-member"]="m4", ["member-single-quoted"]="m5", ["member-path-dependency"]="m6",
+    ["member-renamed"]="m7"
 }
+
+function case_source(work,id)
+    return path.join(path.directory(work),assert(copied[id],"unexpected metadata case"),"src")
+end
 
 local function below(dir,root)
     local rel = path.relative(dir,root):gsub("\\","/")
@@ -52,7 +57,7 @@ function bind(ctx,run)
         end
         assert(real or (ctx.name == "discovery" and copied[row.id]),"unexpected metadata case")
         local work = path.join(ctx.work_dir,row.id)
-        assert(dir == (real and ctx.root or path.join(work,"src")),"wrong metadata source")
+        assert(dir == (real and ctx.root or case_source(work,row.id)),"wrong metadata source")
         local outputs = real and work or dir
         below(outputs,ctx.data_root)
         assert(os.isdir(outputs),"missing case workspace")
@@ -71,7 +76,7 @@ function bind(ctx,run)
         local real = ctx.name == "layout" and row.id == "checkout-inventory"
         assert(real or (ctx.name == "discovery" and copied[row.id]),"case cannot inspect a Cargo workspace")
         local work = path.join(ctx.work_dir,row.id)
-        local dir = real and ctx.root or path.join(work,"src")
+        local dir = real and ctx.root or case_source(work,row.id)
         local manifest = path.join(dir,"Cargo.toml")
         local command = {"metadata","--no-deps","--offline","--format-version","1","--manifest-path",manifest}
         assert(#argv == #command and options.envs,"invalid selected metadata request")
@@ -85,7 +90,7 @@ function bind(ctx,run)
                 "inactive layout metadata claim")
             below(work,e.data)
             assert(os.isdir(work),"missing selected case workspace")
-            if not real then below(dir,work) end
+            if not real then below(dir,ctx.work_dir) end
             local outputs = driver.metadata_directory(dir)
             assert(e.cargo_home == path.join(outputs,".data/cargo") and target == path.join(outputs,".data/target"),
                    "metadata must use the active case's private Cargo paths")

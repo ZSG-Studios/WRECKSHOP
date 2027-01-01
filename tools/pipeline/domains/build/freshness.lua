@@ -24,7 +24,8 @@ function runtime_inputs(host,profile)
         "tools/pipeline/domains/build/process.lua","tools/pipeline/domains/build/freshness.lua",
         "tools/pipeline/backends/" .. host .. "/build.lua"}
     if profile == "dotnet" then
-        table.join2(inputs,{"Cargo.toml","Cargo.lock",".cargo","tools/addons/dotnet/pack","tools/addons/dotnet/bindings.proj",
+        table.join2(inputs,{"Cargo.toml","Cargo.lock",".cargo","game/Cargo.toml","game/runtime/addon-worker/Cargo.toml",
+            "game/shared/world/Cargo.toml","tools/addons/dotnet/pack","tools/addons/dotnet/bindings.proj",
             "tools/pipeline/domains/backlog/managed.lua","tools/pipeline/domains/backlog/managed.cs",
             "tools/pipeline/domains/backlog/managed.csproj","tools/pipeline/domains/build/cargo.lua"})
     else

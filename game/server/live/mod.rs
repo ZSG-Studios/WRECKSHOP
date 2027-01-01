@@ -1,10 +1,11 @@
 use std::{
+    collections::VecDeque,
     env,
     path::PathBuf,
     time::{Duration, Instant},
 };
 
-use bevy::prelude::*;
+use bevy::{ecs::message::MessageCursor, prelude::*};
 use lightyear::prelude::server::{NetcodeConfig, NetcodeServer, Started, Stopped};
 
 use crate::{
@@ -52,8 +53,17 @@ use worker::{ExchangeResult, REPLY_BUDGET, Telemetry, Worker, WorkerConfig};
 
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(10);
 const PACE: Duration = Duration::from_millis(1);
-const MOVEMENT_FUEL: u64 = 100_000;
-const MOVEMENT_EPOCHS: u64 = 100;
+/// Covers what the supervisor's stop bound leaves out: the operating system's
+/// time to end the worker process (`terminate` and `lifetime.finish` when the
+/// supervised worker drops) and thread scheduling. The size is a judgement, not
+/// a measurement: room for a loaded machine, and the Host still exits within
+/// about one second.
+const STOP_MARGIN: Duration = Duration::from_millis(200);
+/// The one deadline for worker shutdown and restoration when the Host exits.
+const HOST_STOP_WAIT: Duration = crate::runtime::supervisor::STOP_BOUND.saturating_add(STOP_MARGIN);
+pub(in crate::server) const MOVEMENT_FUEL: u64 = 100_000;
+/// Twice this many 10 ms epochs must stay below the supervisor's silence limit.
+pub(in crate::server) const MOVEMENT_EPOCHS: u64 = 10;
 
 #[derive(Message)]
 pub(crate) struct PreparedExchange {
@@ -298,8 +308,18 @@ impl TrialRawProvenance {
 #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
 #[derive(Clone, Copy)]
 pub(crate) enum TrialDecision {
-    Retained,
+    Retained {
+        original: TrialPlannedRelease,
+        copy: Option<TrialPlannedRelease>,
+    },
     Dropped,
+}
+
+#[cfg(all(debug_assertions, feature = "gameplay-trial"))]
+#[derive(Clone, Copy)]
+pub(crate) struct TrialPlannedRelease {
+    pub ordinal: u8,
+    pub tick: u64,
 }
 
 #[cfg(all(debug_assertions, feature = "gameplay-trial"))]
@@ -703,6 +723,71 @@ struct Boot {
 #[derive(Resource, Default)]
 struct ExchangeDeadline(Option<Instant>);
 
+const WORKER_LIFECYCLE_BATCH: usize = 32;
+const DEFERRED_LIFECYCLE_LIMIT: usize =
+    WORKER_LIFECYCLE_BATCH * super::simulation::MAX_TICKS_PER_UPDATE as usize;
+
+#[derive(Resource, Default)]
+struct WorkerJournal {
+    ready: Option<(u64, u32)>,
+    deferred: VecDeque<Telemetry>,
+}
+
+impl WorkerJournal {
+    fn record_lifecycle(&mut self, event: Telemetry, record: &mut impl FnMut(Observation)) {
+        if let Telemetry::Ready { incarnation, pid, .. } = event {
+            self.ready = Some((incarnation, pid));
+        }
+        record(lifecycle_observation(event));
+    }
+
+    fn next_lifecycle(
+        &mut self,
+        poll: impl FnOnce() -> Option<Telemetry>,
+        mut record: impl FnMut(Observation),
+    ) -> Option<Telemetry> {
+        if let Some(event) = self.deferred.pop_front() {
+            return Some(event);
+        }
+        let event = poll()?;
+        self.record_lifecycle(event, &mut record);
+        Some(event)
+    }
+
+    fn record_exchange(
+        &mut self,
+        exchange: Observation,
+        mut poll: impl FnMut() -> Option<Telemetry>,
+        mut record: impl FnMut(Observation),
+    ) {
+        if let Observation::Worker {
+            outcome: "reply",
+            returned_incarnation: Some(incarnation),
+            worker_pid: Some(pid),
+            ..
+        } = &exchange
+        {
+            let identity = Some((*incarnation, *pid));
+            // Ready is sent before this incarnation serves requests. Preserve
+            // that order in the journal, but deliver lifecycle messages in PreUpdate.
+            for _ in 0..WORKER_LIFECYCLE_BATCH {
+                if self.ready == identity || self.deferred.len() >= DEFERRED_LIFECYCLE_LIMIT {
+                    break;
+                }
+                let Some(event) = poll() else {
+                    break;
+                };
+                self.record_lifecycle(event, &mut record);
+                self.deferred.push_back(event);
+            }
+        }
+        record(exchange);
+    }
+}
+
+#[cfg(test)]
+include!("cases/worker_ready_precedes_reply_between_lifecycle_drains.rs");
+
 /// Inserted by the reviewed installer only after admission, prepared exchanges,
 /// reply acceptance and filtered publication are all wired.
 #[derive(Resource)]
@@ -768,6 +853,8 @@ pub(super) fn install(
             dropped_telemetry: 0,
         })
         .init_resource::<ExchangeDeadline>()
+        .init_resource::<WorkerJournal>()
+        .init_resource::<FactJournal>()
         .add_message::<PreparedExchange>()
         .add_message::<WorkerResult>()
         .add_message::<WorkerLifecycle>()
@@ -784,6 +871,10 @@ pub(super) fn install(
         )
         .add_systems(PreUpdate, (check_boot, drain_worker_lifecycle))
         .add_systems(OnEnter(SessionState::Open), report_online)
+        .add_systems(
+            Last,
+            record_closed_facts.run_if(not(in_state(SessionState::Open))),
+        )
         .add_systems(
             FixedUpdate,
             (
@@ -962,7 +1053,7 @@ fn run_and_finish_capture(mut app: App) -> AppExit {
             break exit;
         }
     };
-    let deadline = Instant::now() + Duration::from_millis(500);
+    let deadline = Instant::now() + HOST_STOP_WAIT;
     let session_closed =
         *app.world().resource::<State<SessionState>>().get() == SessionState::Closed;
     let endpoint_stopped = app
@@ -1147,6 +1238,7 @@ mod shutdown_tests {
     use std::cell::Cell;
 
     include!("cases/cleanup_respects_single_deadline_and_keeps_late_results_separate.rs");
+    include!("cases/worst_case_worker_stop_finishes_inside_the_host_wait.rs");
 }
 
 fn check_boot(
@@ -1179,14 +1271,19 @@ fn drain_worker_lifecycle(
     mut worker: ResMut<Worker>,
     mut output: MessageWriter<WorkerLifecycle>,
     mut sink: Option<ResMut<Sink>>,
+    mut journal: ResMut<WorkerJournal>,
 ) {
-    for _ in 0..32 {
-        let Some(event) = worker.poll_telemetry() else {
+    for _ in 0..WORKER_LIFECYCLE_BATCH {
+        let Some(event) = journal.next_lifecycle(
+            || worker.poll_telemetry(),
+            |observation| {
+                if let Some(sink) = sink.as_deref_mut() {
+                    sink.record(observation);
+                }
+            },
+        ) else {
             break;
         };
-        if let Some(sink) = sink.as_deref_mut() {
-            sink.record(lifecycle_observation(event));
-        }
         output.write(WorkerLifecycle(event));
     }
     #[cfg(debug_assertions)]
@@ -1230,11 +1327,15 @@ fn lifecycle_observation(event: Telemetry) -> Observation {
         Telemetry::Ready {
             incarnation,
             pid,
+            load_instance,
+            loaded_digest,
             cold,
             recovery,
         } => Observation::WorkerReady {
             incarnation,
             pid,
+            load_instance,
+            loaded_digest,
             startup: cold,
             recovery,
         },
@@ -1267,8 +1368,10 @@ fn exchange(
     mut prepared: MessageReader<PreparedExchange>,
     #[cfg(debug_assertions)] mut qualification: MessageReader<QualifyOwnedWorkerLoss>,
     mut completed: MessageWriter<WorkerResult>,
-    mut recorder: Option<ResMut<Recorder>>,
+    recorder: Option<Res<Recorder>>,
+    mut pending: ResMut<super::simulation::network_cost::PendingTicks>,
     mut sink: Option<ResMut<Sink>>,
+    mut journal: ResMut<WorkerJournal>,
 ) {
     #[cfg(debug_assertions)]
     let qualification = {
@@ -1293,17 +1396,20 @@ fn exchange(
         };
         let result = run_exchange(&mut worker, request.envelope, request.record, deadline);
         if matches!(result.outcome, worker::Outcome::Reply(_))
-            && let Some(recorder) = recorder.as_deref_mut()
+            && let Some(recorder) = recorder.as_deref()
         {
             use crate::shared::diagnostics::{Link, LinkPhase, Sample};
-            recorder.record(Sample::Link(Link {
-                phase: LinkPhase::WorkerReply,
-                epoch: None,
-                input_sequence: None,
-                request_id: Some(result.envelope.request),
-                tick: Some(tick.current()),
-                frame: None,
-            }));
+            pending.hold(
+                recorder.elapsed(),
+                Sample::Link(Link {
+                    phase: LinkPhase::WorkerReply,
+                    epoch: None,
+                    input_sequence: None,
+                    request_id: Some(result.envelope.request),
+                    tick: Some(tick.current()),
+                    frame: None,
+                }),
+            );
         }
         if let Some(sink) = sink.as_deref_mut() {
             let outcome = match result.outcome {
@@ -1313,7 +1419,7 @@ fn exchange(
                 worker::Outcome::Busy => "busy",
                 worker::Outcome::Unavailable => "unavailable",
             };
-            sink.record(Observation::Worker {
+            let observation = Observation::Worker {
                 tick: tick.current(),
                 request_tick: request.envelope.tick,
                 worker_pid: result.worker_pid,
@@ -1327,7 +1433,12 @@ fn exchange(
                     worker::Outcome::Fault(failure) => Some(worker_fault(failure)),
                     _ => None,
                 },
-            });
+            };
+            journal.record_exchange(
+                observation,
+                || worker.poll_telemetry(),
+                |observation| sink.record(observation),
+            );
         }
         completed.write(WorkerResult {
             tick: tick.current(),
@@ -1358,10 +1469,38 @@ fn sample_lane(
     });
 }
 
+/// One cursor over authority facts, shared by the fixed step and the drain that
+/// runs once the session stops stepping, so no fact is skipped or written twice.
+#[derive(Resource, Default)]
+struct FactJournal {
+    cursor: MessageCursor<AuthorityFact>,
+    native_refs: NativeRefs,
+}
+
+impl FactJournal {
+    fn drain(&mut self, sink: &mut Sink, facts: &Messages<AuthorityFact>) {
+        record_authority_facts(sink, self.cursor.read(facts), &mut self.native_refs);
+    }
+}
+
+/// Retirement and late refusals are written after the last fixed step.
+fn record_closed_facts(
+    facts: Res<Messages<AuthorityFact>>,
+    mut journal: ResMut<FactJournal>,
+    mut sink: Option<ResMut<Sink>>,
+) {
+    if let Some(sink) = sink.as_deref_mut() {
+        journal.drain(sink, &facts);
+    }
+}
+
+#[cfg(test)]
+include!("cases/facts_written_after_close_reach_the_journal_once.rs");
+
 fn publish(
     mut messages: MessageReader<Publication>,
-    mut authority: MessageReader<AuthorityFact>,
-    mut native_refs: Local<NativeRefs>,
+    authority: Res<Messages<AuthorityFact>>,
+    mut journal: ResMut<FactJournal>,
     mut sink: Option<ResMut<Sink>>,
     mut states: MessageWriter<PublishState>,
     mut cues: MessageWriter<PublishCue>,
@@ -1370,7 +1509,7 @@ fn publish(
     // Observe the available facts after Phase::Publish and before writing
     // the actual outbound messages. Keep lane snapshots on their own reader.
     if let Some(sink) = sink.as_deref_mut() {
-        record_authority_facts(sink, &mut authority, &mut native_refs);
+        journal.drain(sink, &authority);
     }
     for message in messages.read() {
         match message {
@@ -1403,12 +1542,12 @@ fn publish(
     }
 }
 
-fn record_authority_facts(
+fn record_authority_facts<'a>(
     sink: &mut Sink,
-    authority: &mut MessageReader<AuthorityFact>,
+    authority: impl Iterator<Item = &'a AuthorityFact>,
     native_refs: &mut NativeRefs,
 ) {
-    for fact in authority.read() {
+    for fact in authority {
         match *fact {
             AuthorityFact::GamePlayerSlot {
                 peer,
@@ -1611,7 +1750,9 @@ fn schedule_full_display(world: &mut World) {
                 sink.record(Observation::ViewerDisplayScheduled(decision));
             }
         }
-        Ok(None) | Err(_) => {}
+        Ok(None) => {}
+        // Reported once: a refused step latches the display as failed.
+        Err(reason) => eprintln!("full display scheduling failed: {reason}"),
     }
 }
 
@@ -1740,23 +1881,12 @@ fn capture_tick(
         (1, _, _) => (None, "mismatchedAuthority"),
         _ => (None, "ambiguousAuthority"),
     };
-    let commit_ref = sink.record_with_ref(Observation::LaneCommit {
-        tick: record.tick,
-        request_id: record.request_id,
-        committed_direction: record.committed_direction,
-        #[cfg(all(windows, debug_assertions))]
-        pre_apply_qpc: record.pre_apply_qpc.filter(|_| {
-            record.request_id.is_some() && record.before_x_mm != record.after_x_mm
-        }),
-        before_x_mm: record.before_x_mm,
-        after_x_mm: record.after_x_mm,
+    let commit_ref = sink.record_with_ref(Observation::lane_commit(
+        record,
         contacts,
-        began: record.began,
-        ended: record.ended,
-        overlapping: record.overlapping,
-        snapshot: state,
+        state,
         snapshot_status,
-    });
+    ));
     let (Some(commit_ref), Some(state)) = (commit_ref, state) else {
         return;
     };

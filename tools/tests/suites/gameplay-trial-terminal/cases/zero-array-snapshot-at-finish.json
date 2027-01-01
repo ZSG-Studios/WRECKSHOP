@@ -1,0 +1,11 @@
+{
+  "id": "zero-array-snapshot-at-finish",
+  "source": "tools/tests/suites/gameplay-trial-terminal/run.lua",
+  "native_source": "tools/tests/suites/gameplay-trial-terminal/run.lua",
+  "family": "terminal",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "array-snapshot-at-finish",
+  "expected": "Selected final lane commit shape or order differs",
+  "finalTick": 1057
+}

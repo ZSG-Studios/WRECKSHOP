@@ -51,6 +51,7 @@ include!("cases/tests/wrong_reply_envelope_cannot_cancel_valid_pending_work.rs")
 include!("cases/tests/rejoin_preserves_player_and_retires_old_input_epoch.rs");
 
 include!("cases/tests/protocol_approval_requires_matching_nonzero_identity_and_schema.rs");
+include!("cases/tests/ordinary_host_refuses_a_trial_schema.rs");
 
 include!("cases/tests/installer_never_infers_package_requests_from_policy.rs");
 
@@ -62,6 +63,8 @@ include!("cases/tests/staged_motion_and_counter_plan_rejects_second_part_without
 include!("cases/tests/input_settlement_examples_match_independent_ticks.rs");
 
 include!("cases/tests/different_player_admission_preserves_existing_owner.rs");
+include!("cases/tests/replacement_generation_overflow_preserves_current_admission.rs");
+include!("cases/tests/contact_denial_slots_name_each_admitted_player.rs");
 
 include!("cases/tests/competing_control_uses_sequence_before_player_in_both_arrival_orders.rs");
 
@@ -106,3 +109,35 @@ include!("cases/tests/successful_take_records_exact_mutation.rs");
 include!("cases/tests/duplicate_offer_keeps_original_collect_origin.rs");
 include!("cases/tests/refused_input_has_no_applied_origin.rs");
 include!("cases/tests/replacement_motion_keeps_new_raw_actor.rs");
+
+// One input on the channel its action uses.
+fn send(
+    a: &mut Authority,
+    peer: Entity,
+    sequence: u64,
+    target_tick: u64,
+    action: Action,
+) -> Result<(), Refusal> {
+    let input = InputIntent {
+        epoch: a.identity(peer).unwrap().generation,
+        sequence,
+        target_tick,
+        action,
+    };
+    a.enqueue(peer, input, !matches!(action, Action::Move(_)))
+}
+fn next_tick(a: &mut Authority) -> Vec<Settled> {
+    a.collect(a.tick + 1).unwrap()
+}
+// One Move per tick, enough of them to push older inputs out of the history.
+fn settle_moves(a: &mut Authority, peer: Entity, sequences: std::ops::RangeInclusive<u64>) {
+    for sequence in sequences {
+        let target = a.tick + 1;
+        send(a, peer, sequence, target, Action::Move(1)).unwrap();
+        next_tick(a);
+    }
+}
+include!("cases/tests/release_after_a_later_move_still_releases.rs");
+include!("cases/tests/take_after_a_later_move_still_takes.rs");
+include!("cases/tests/replayed_late_release_has_no_second_effect.rs");
+include!("cases/tests/settled_sequence_is_not_reused_by_the_other_action_type.rs");

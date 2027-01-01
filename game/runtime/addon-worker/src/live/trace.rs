@@ -16,6 +16,8 @@ const BUFFER_RECORDS: usize = 256;
 
 #[derive(Clone, Copy)]
 struct ReplyObservation {
+    instance: u64,
+    loaded_digest: [u8; 32],
     request_x_mm: i32,
     request_contact: u32,
     direction: i32,
@@ -40,7 +42,7 @@ enum Message {
 
 pub(super) struct Trace {
     queue: SyncSender<Message>,
-    writer: JoinHandle<io::Result<()>>,
+    writer: JoinHandle<()>,
     attempted: u64,
 }
 
@@ -50,7 +52,12 @@ impl Trace {
         let (queue, records) = sync_channel(BUFFER_RECORDS);
         let writer = thread::Builder::new()
             .name("worker-trace".into())
-            .spawn(move || write_trace(path, incarnation, records))
+            .spawn(move || {
+                if let Err(error) = write_trace(path, incarnation, records) {
+                    super::report(format_args!("trace failed: {error}"));
+                }
+            })
+            .map_err(|error| super::report(format_args!("trace did not start: {error}")))
             .ok()?;
         Some(Self {
             queue,
@@ -59,11 +66,19 @@ impl Trace {
         })
     }
 
-    pub(super) fn completion(&mut self, envelope: Envelope, request: &Record, response: &Frame) {
+    pub(super) fn completion(
+        &mut self,
+        envelope: Envelope,
+        request: &Record,
+        response: &Frame,
+        loaded_digest: [u8; 32],
+    ) {
         let (outcome, reply) = match response {
             Frame::Reply { record, .. } => {
                 // Public WreckRequest and WreckReply v2 words for this exchange.
                 let reply = ReplyObservation {
+                    instance: envelope.instance,
+                    loaded_digest,
                     request_x_mm: request[6] as i32,
                     request_contact: request[8],
                     direction: record[6] as i32,
@@ -153,6 +168,11 @@ fn write_records(
                             reply.request_x_mm,
                             reply.request_contact
                         )?;
+                        write!(record, ",\"instanceId\":\"{}\",\"loadedModuleSha256\":\"", reply.instance)?;
+                        for byte in reply.loaded_digest {
+                            write!(record, "{byte:02x}")?;
+                        }
+                        write!(record, "\"")?;
                     }
                     writeln!(record, "}}")
                 })?;
@@ -183,7 +203,7 @@ fn write_records(
 }
 
 // Includes the newline. Even the widest numeric reply fits within this bound.
-const MAX_RECORD_BYTES: usize = 384;
+const MAX_RECORD_BYTES: usize = 512;
 
 fn emit_record(
     output: &mut impl Write,

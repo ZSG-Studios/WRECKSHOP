@@ -62,6 +62,54 @@ function selection(f, spec)
         end
         f.fixtures.equal_list(selected, spec.expected, "selection")
     end
+    if spec.id == "unknown-suite" then
+        local reason = "Suite beta is absent from expected.json registration baseline"
+        f.data.write(path.join(f.root, "tools", "tests", "expected.json"), {
+            RegisteredCounts = {alpha=2, gamma=1},
+            RequiredSuites = f.data.array({"alpha", "gamma"})
+        })
+        f.fixtures.expect_error(function() f.registry.discover(f.root) end, {reason})
+        local listed, pending = f.registry.discover(f.root, true)
+        assert(#listed == 1 and listed[1].name == "alpha" and #pending == 2 and
+            pending[1].name == "beta" and pending[1].reason == "invalid" and
+            pending[1].detail:find(reason, 1, true) and
+            pending[2].name == "gamma" and pending[2].reason == "missing",
+            "Listing accepted an undeclared suite or lost the missing required suite")
+        f.fixtures.expect_error(function() f.registry.select_cases(listed, {"beta"}) end,
+            {"Unknown or unported suite beta"})
+        local plans = f.registry.select_cases(listed, {"alpha/first"})
+        assert(#plans == 1 and plans[1].selector == "alpha/first", "Registered alpha is not selectable")
+
+        -- Mutate only the disposable baseline after execute has frozen its bytes.
+        local baseline = path.join(f.root, "tools", "tests", "expected.json")
+        local original = io.readfile(baseline)
+        io.writefile(path.join(f.root, "xmake.lua"), "-- synthetic repository marker")
+        for _, file in ipairs({"tools/tests/register.json", "tools/tests/server-groups.json",
+                              "tools/pipeline/domains/build/catalog.json",
+                              "tools/pipeline/domains/build/process.lua"}) do
+            local full = path.join(f.root, file)
+            os.mkdir(path.directory(full))
+            io.writefile(full, "{}")
+        end
+        local options = f.fixtures.options(f, "changed-baseline", {alpha = {expected = "alpha"}})
+        options.root = f.root
+        local mutated = false
+        options.cancelled = function()
+            if not mutated and os.isfile(path.join(options.work_dir, "plan.json")) then
+                io.writefile(baseline, original .. " ")
+                mutated = true
+            end
+            return f.ctx.cancelled()
+        end
+        f.fixtures.expect_error(function() f.runner.execute(options, plans) end,
+            {"Registered inputs changed before dispatch for alpha [tools/tests/expected.json]"})
+        local refused = f.data.read(path.join(options.work_dir, "result.json"))
+        local selection = refused.selections[1]
+        assert(mutated and refused.result == "fail" and selection.result == "unstarted" and
+               not selection.startedUtc and not selection.work and #selection.observed == 0 and #selection.completed == 0 and
+               not os.exists(path.join(options.work_dir, "selection-1.json")),
+               "Changed baseline acquired execution evidence")
+    end
     f.fixtures.visits(f, "coordinators.txt", {})
 end
 
@@ -123,6 +171,18 @@ function verdict(f, spec)
             target.counts = {passed=0}
             f.fixtures.expect_error(function() f.registry.validate(plan, value) end, reasons)
             target.counts = nil
+            for _, field in ipairs({"passed", "total", "count", "expected", "selected", "executed"}) do
+                target[field], target.counts = 1, {[field]=1}
+                f.registry.validate(plan, value)
+                target[field] = 0
+                assert(not f.registry.matches_case(plan, 2, target, nil, true), "Conflicting progress count " .. field)
+                f.fixtures.expect_error(function() f.registry.validate(plan, value) end, reasons)
+                target[field], target.counts[field] = 1, 0
+                assert(not f.registry.matches_case(plan, 2, target, nil, true), "Conflicting nested progress count " .. field)
+                f.fixtures.expect_error(function() f.registry.validate(plan, value) end, reasons)
+                target[field], target.counts = nil, nil
+            end
+            f.registry.validate(plan, value)
             assert(f.registry.matches_case(plan, 2, plan.cases[2], "current", true))
             assert(not f.registry.matches_case(plan, 1, plan.cases[2], "current", true))
             target.suite = "beta"

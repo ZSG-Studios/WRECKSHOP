@@ -18,7 +18,7 @@ use bevy::{
 
 use super::{
     super::play::{Screen, ViewState},
-    hud::Readout,
+    hud::{Readout, format_readout},
     lane::{LaneCamera, LaneFloor, SensorCue, SharedBody},
 };
 
@@ -99,6 +99,7 @@ fn extract(
     body: Extract<Query<(Entity, &GlobalTransform), With<SharedBody>>>,
     sensor: Extract<Query<Entity, With<SensorCue>>>,
     labels: Extract<Query<(&Readout, &Text, &ComputedNode, &InheritedVisibility)>>,
+    mut formatted: Local<String>,
 ) {
     let confirmed = view
         .confirmed
@@ -177,15 +178,21 @@ fn extract(
             Readout::Confirmation => {
                 sample.tick_label = confirmed.is_some_and(|state| {
                     text.0
-                        == format!(
-                            "Confirmed tick {} | X {} mm",
-                            state.tick, state.position_mm[0]
+                        == format_readout(
+                            &mut formatted,
+                            format_args!(
+                                "Confirmed tick {} | X {} mm",
+                                state.tick, state.position_mm[0]
+                            ),
                         )
                 });
             }
             Readout::Ownership => {
                 sample.owner_label = confirmed.is_some_and(|state| match state.owner {
-                    Some(id) => text.0 == format!("Controller | Player {id}"),
+                    Some(id) => {
+                        text.0
+                            == format_readout(&mut formatted, format_args!("Controller | Player {id}"))
+                    }
                     None => text.0 == "Controller | Unclaimed",
                 });
             }
@@ -224,15 +231,24 @@ fn observe(
 ) {
     let Some(sample) = sample else { return };
     let camera_components = sample.camera.and_then(|entity| cameras.get(entity).ok());
-    let camera = camera_components.and_then(|(camera, view, visible)| Some((camera?, view?, visible?)));
+    let source = &sample.viewport_source;
+    let camera = camera_components.and_then(|(camera, view, visible)| {
+        let camera = camera?;
+        // Bevy can leave an older extracted tuple when current target metadata is unavailable.
+        let viewport = source.computed_viewport?;
+        let target = source.computed_target?;
+        if viewport.contains(&0)
+            || target.contains(&0)
+            || camera.physical_viewport_size.map(|size| size.to_array()) != Some(viewport)
+            || camera.physical_target_size.map(|size| size.to_array()) != Some(target)
+        {
+            return None;
+        }
+        Some((camera, view?, visible?))
+    });
     if sample.screen == Screen::Movement {
-        let source = &sample.viewport_source;
-        let drawable = camera.is_some_and(|(camera, _, _)| {
-            camera.physical_viewport_size.is_some_and(|size| size.x > 0 && size.y > 0)
-        }) && source.native_extent.is_some_and(|size| !size.contains(&0))
-            && source
-                .computed_viewport
-                .is_some_and(|size| !size.contains(&0))
+        let drawable = camera.is_some()
+            && source.native_extent.is_some_and(|size| !size.contains(&0))
             && source.active == Some(true)
             && source.target_is_primary == Some(true)
             && source.native_handle == Some(true)
@@ -255,8 +271,14 @@ fn observe(
             let render_components = camera_components.map(|(camera, view, visible)| {
                 [camera.is_some(), view.is_some(), visible.is_some()]
             });
+            let extracted_viewport = camera_components
+                .and_then(|(camera, _, _)| camera?.physical_viewport_size)
+                .map(|size| size.to_array());
+            let extracted_target = camera_components
+                .and_then(|(camera, _, _)| camera?.physical_target_size)
+                .map(|size| size.to_array());
             println!(
-                "client_viewport_transition phase={phase} bevy_frame={} pf1={:?} epoch={:?} confirmed_tick={:?} camera_count_capped={} primary_count_capped={} main_camera={:?} primary_window={:?} active={:?} target_is_primary={:?} native_extent={:?} computed_viewport={:?} computed_target={:?} native_handle={:?} display_target={:?} render_mapping={} render_components={render_components:?}",
+                "client_viewport_transition phase={phase} bevy_frame={} pf1={:?} epoch={:?} confirmed_tick={:?} camera_count_capped={} primary_count_capped={} main_camera={:?} primary_window={:?} active={:?} target_is_primary={:?} native_extent={:?} computed_viewport={:?} computed_target={:?} native_handle={:?} display_target={:?} render_mapping={} render_components={render_components:?} extracted_viewport={extracted_viewport:?} extracted_target={extracted_target:?}",
                 sample.frame, sample.pf1, sample.epoch, sample.tick,
                 source.camera_count, source.window_count, source.main_camera, source.primary_window,
                 source.active, source.target_is_primary,

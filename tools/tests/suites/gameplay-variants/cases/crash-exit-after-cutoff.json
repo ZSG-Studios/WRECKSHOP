@@ -1,0 +1,12 @@
+{
+  "id": "crash-exit-after-cutoff",
+  "source": "tools/pipeline/domains/gameplay/session/variants.lua",
+  "phase": "lifecycle",
+  "proof": "crash-rejoin-inside-timeout",
+  "change": [
+    "postStopOffset",
+    151
+  ],
+  "expect": "original exit missed exclusive crash cutoff",
+  "registry": "80cac0403850e5b07afac1fc0b87e760abdf27c3018471b9f40913475617af79"
+}

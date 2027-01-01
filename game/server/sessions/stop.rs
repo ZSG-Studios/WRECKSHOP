@@ -18,6 +18,17 @@ struct OperatorStop {
     closing: Option<Entity>,
     sampled_request: Option<Result<Instant, ()>>,
     restoration_terminal: Option<bool>,
+    faulted: bool,
+}
+
+/// Whether shutdown may start now, and whether a session fault already closed it.
+/// A faulted session never steps again, so it has no backlog left to drain.
+fn ready(state: SessionState, outstanding: u64) -> Option<bool> {
+    match state {
+        SessionState::Closed => Some(true),
+        SessionState::Open if outstanding == 0 => Some(false),
+        _ => None,
+    }
 }
 
 pub(in crate::server) fn install(app: &mut App) -> Result<(), String> {
@@ -126,6 +137,10 @@ fn poll(
                 eprintln!("{error}");
                 exit.write(AppExit::error());
             }
+            Ok(true) if stop.faulted => {
+                eprintln!("host stopped after a session fault");
+                exit.write(AppExit::error());
+            }
             Ok(true) => {
                 println!("host_stop phase=complete");
                 exit.write(AppExit::Success);
@@ -136,16 +151,19 @@ fn poll(
     }
     // Last runs after the fixed loop. Do not abandon a partially drained
     // backlog. The next state transition precedes the next fixed loop.
-    if *state.get() != SessionState::Open || tick.outstanding() != 0 {
+    let Some(faulted) = ready(*state.get(), tick.outstanding()) else {
         return;
-    }
+    };
     let Ok(endpoint) = started.single() else {
         eprintln!("host stop requires one running endpoint");
         exit.write(AppExit::error());
         return;
     };
     stop.closing = Some(endpoint);
-    next.set(SessionState::Closed);
+    stop.faulted = faulted;
+    if !faulted {
+        next.set(SessionState::Closed);
+    }
     commands.trigger(Stop { entity: endpoint });
     worker.request_shutdown();
 }
@@ -242,4 +260,6 @@ mod tests {
     include!("cases/stop/solo_pause_preserves_fraction_and_shared_clock_refuses_pause.rs");
 
     include!("cases/stop/operator_stop_requires_closed_session_transport_and_clean_worker.rs");
+
+    include!("cases/stop/operator_stop_proceeds_after_a_session_fault.rs");
 }

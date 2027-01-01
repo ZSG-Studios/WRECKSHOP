@@ -6,7 +6,8 @@ use std::path::Path;
 
 use crate::{Result, files, output, shown};
 
-/// The same bounds as `MaxImages`, `MaxBytes` and the name rule in `reactor.c`.
+/// The same bounds as `MaxImages`, `MaxBytes` and the name lengths in `reactor.c`.
+/// The loader also refuses framework names and names that differ only by case.
 const IMAGE_COUNT: usize = 32;
 const BYTE_LIMIT: usize = 4 * 1024 * 1024;
 const NAME_BYTES: std::ops::RangeInclusive<usize> = 5..=127;

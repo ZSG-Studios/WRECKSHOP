@@ -1,0 +1,7 @@
+{
+  "id": "closed-links-free-their-attempt-slots",
+  "filter": "server::authority::edges::peer_bounds::closed_links_free_their_attempt_slots",
+  "source": "game/server/authority/cases/edges/closed_links_free_their_attempt_slots.rs",
+  "group": "applied-input",
+  "windows_only": false
+}

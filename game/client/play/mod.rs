@@ -9,7 +9,10 @@ mod input;
 pub(super) mod leave;
 #[cfg(target_os = "windows")]
 pub(crate) mod presenter_order;
+mod runner_timing;
 mod session;
+
+pub(in crate::client) use runner_timing::{RunnerMarks, RunnerTiming};
 
 pub use input::Script;
 

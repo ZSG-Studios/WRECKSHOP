@@ -62,6 +62,11 @@ def _material_issues(material):
             yield f"{node.name!r} uses {link.from_socket.name} coordinates"
         elif node.type == "NORMAL_MAP" and node.space != "TANGENT":
             yield f"{node.name!r} uses {node.space} normal space"
+        elif node.type == "MAPPING":
+            if node.vector_type not in {"POINT", "TEXTURE", "VECTOR"}:
+                yield f"{node.name!r} uses {node.vector_type} mapping, which glTF export skips"
+            elif any(node.inputs["Rotation"].default_value[:2]):
+                yield f"{node.name!r} rotates about X or Y, which glTF export skips"
 
 
 def material_warnings(objects):

@@ -1,0 +1,7 @@
+{
+  "id": "facts-written-after-close-reach-the-journal-once",
+  "filter": "server::live::facts_written_after_close_reach_the_journal_once",
+  "source": "game/server/live/cases/facts_written_after_close_reach_the_journal_once.rs",
+  "group": "adapter-timing",
+  "windows_only": false
+}

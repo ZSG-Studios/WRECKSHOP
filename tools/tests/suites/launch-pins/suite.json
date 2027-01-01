@@ -21,6 +21,7 @@
         {"id":"pin-data-roundtrip","file":"cases/pin-data-roundtrip.json"},
         {"id":"changed-client","file":"cases/changed-client.json"},
         {"id":"changed-module","file":"cases/changed-module.json"},
-        {"id":"unexpected-stage-entry","file":"cases/unexpected-stage-entry.json"}
+        {"id":"unexpected-stage-entry","file":"cases/unexpected-stage-entry.json"},
+        {"id":"stage-final-recheck-refusal","file":"cases/stage-final-recheck-refusal.json"}
     ]
 }

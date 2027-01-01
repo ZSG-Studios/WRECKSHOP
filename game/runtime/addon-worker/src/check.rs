@@ -5,6 +5,7 @@ mod cases;
 mod checkpoint;
 #[cfg(test)]
 pub(crate) mod faults;
+pub(crate) mod measure;
 
 use crate::guest::{Guest, Profile, Query, Runtime};
 use std::{ffi::OsString, fs::File};
@@ -38,7 +39,8 @@ fn exchanges(guest: Guest, profile: Profile) -> Result<()> {
     Ok(())
 }
 
-pub(crate) fn run(args: &[OsString]) -> Result<()> {
+/// Reads the profile, module and payload that both commands take.
+fn read(args: &[OsString]) -> Result<(Profile, Vec<u8>, Vec<u8>)> {
     let profile = match args.first().and_then(|s| s.to_str()) {
         Some("direct") => Profile::Direct,
         Some("luau") => Profile::Luau,
@@ -47,7 +49,7 @@ pub(crate) fn run(args: &[OsString]) -> Result<()> {
     };
     ensure!(
         args.len() == if profile == Profile::Direct { 2 } else { 3 },
-        "usage: --check-addon <profile> <module.wasm> [payload]"
+        "usage: --check-addon | --measure-addon <profile> <module.wasm> [payload]"
     );
     let bytes = super::read_limited(File::open(&args[1])?, super::MAX_INPUT_BYTES)?;
     let payload = if args.len() == 3 {
@@ -55,6 +57,11 @@ pub(crate) fn run(args: &[OsString]) -> Result<()> {
     } else {
         Vec::new()
     };
+    Ok((profile, bytes, payload))
+}
+
+pub(crate) fn run(args: &[OsString]) -> Result<()> {
+    let (profile, bytes, payload) = read(args)?;
     let runtime = Runtime::new()?;
     let module = runtime.compile(&bytes)?;
     exchanges(runtime.open(&module, profile, &payload)?, profile)?;
@@ -68,6 +75,12 @@ mod tests {
     use super::faults::{DIRECT_FUNCTIONS, GUEST, accept, compile, direct, fault, open};
     use super::*;
     use crate::guest::{AdmissionError, Fault, OpenError};
+    use std::{
+        fs,
+        io::ErrorKind,
+        path::{Component, Path, PathBuf},
+        sync::atomic::{AtomicU64, Ordering},
+    };
     use wasmtime::Trap;
 
     fn refusal(runtime: &Runtime, wat: &str, profile: Profile) -> Option<OpenError> {
@@ -94,22 +107,92 @@ mod tests {
         )
     }
 
+    fn fixture_root() -> PathBuf {
+        let workspace = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .ancestors()
+            .nth(3)
+            .expect("worker crate must be under game/runtime")
+            .canonicalize()
+            .expect("worker checkout must be accessible");
+        if let Some(root) = std::env::var_os("WRECKSHOP_WORKER_CHECK_ROOT") {
+            let root = PathBuf::from(root);
+            assert!(
+                root.is_absolute()
+                    && !root.components().any(|part| part == Component::ParentDir)
+                    && fs::symlink_metadata(&root).is_ok_and(|info| info.is_dir()),
+                "expected an existing absolute WRECKSHOP_WORKER_CHECK_ROOT directory"
+            );
+            let root = root.canonicalize().expect("worker fixture root must be accessible");
+            let data = workspace.join(".data");
+            let scratch = data.canonicalize().expect("worker scratch must be accessible");
+            assert!(
+                fs::symlink_metadata(data).is_ok_and(|info| info.is_dir())
+                    && scratch.parent() == Some(workspace.as_path())
+                    && root != scratch
+                    && root.starts_with(&scratch),
+                "worker fixture root must be inside checkout scratch"
+            );
+            return root;
+        }
+
+        // Direct Cargo runs also stay in this checkout's ignored scratch.
+        let mut root = workspace.to_path_buf();
+        for component in [".data", "testing", "worker-check-cargo"] {
+            root.push(component);
+            match fs::create_dir(&root) {
+                Ok(()) => {}
+                Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
+                Err(error) => panic!("cannot create worker fixture root {root:?}: {error}"),
+            }
+            assert!(
+                fs::symlink_metadata(&root).is_ok_and(|info| info.is_dir()),
+                "expected an ordinary worker fixture directory: {root:?}"
+            );
+        }
+        root
+    }
+
+    struct FixtureDirectory(PathBuf);
+
+    impl FixtureDirectory {
+        fn create(test: &str) -> Self {
+            static NEXT: AtomicU64 = AtomicU64::new(0);
+            let root = fixture_root();
+            loop {
+                let ordinal = NEXT.fetch_add(1, Ordering::Relaxed);
+                let folder = root.join(format!("case-{}-{ordinal}", std::process::id()));
+                match fs::create_dir(&folder) {
+                    Ok(()) => return Self(folder),
+                    Err(error) if error.kind() == ErrorKind::AlreadyExists => continue,
+                    Err(error) => panic!("cannot create worker fixture for {test}: {error}"),
+                }
+            }
+        }
+    }
+
+    impl Drop for FixtureDirectory {
+        fn drop(&mut self) {
+            if let Err(error) = fs::remove_dir_all(&self.0)
+                && !std::thread::panicking()
+            {
+                panic!("cannot remove worker fixture directory {:?}: {error}", self.0);
+            }
+        }
+    }
+
     /// Runs the command on files, as `--check-addon` does. Script and C# guests
     /// get a payload file. Returns the reason it failed.
     fn command(test: &str, profile: &str, wat: &str) -> Option<String> {
-        let folder = std::env::temp_dir().join(format!("wreck-{test}-{}", std::process::id()));
-        std::fs::create_dir_all(&folder).unwrap();
-        let module = folder.join("module.wasm");
-        std::fs::write(&module, wat::parse_str(wat).unwrap()).unwrap();
+        let folder = FixtureDirectory::create(test);
+        let module = folder.0.join("module.wasm");
+        fs::write(&module, wat::parse_str(wat).unwrap()).unwrap();
         let mut args: Vec<OsString> = vec![profile.into(), module.into()];
         if profile != "direct" {
-            let payload = folder.join("payload");
-            std::fs::write(&payload, b"x").unwrap();
+            let payload = folder.0.join("payload");
+            fs::write(&payload, b"x").unwrap();
             args.push(payload.into());
         }
-        let failure = run(&args).err().map(|error| format!("{error:#}"));
-        std::fs::remove_dir_all(&folder).unwrap();
-        failure
+        run(&args).err().map(|error| format!("{error:#}"))
     }
 
     /// The correct guest with further exports.

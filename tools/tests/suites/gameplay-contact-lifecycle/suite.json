@@ -260,6 +260,30 @@
       "file": "cases/scenario-domain-reference-array.json"
     },
     {
+      "id": "scenario-shared-scope-run-id-array",
+      "file": "cases/scenario-shared-scope-run-id-array.json"
+    },
+    {
+      "id": "scenario-lifetime-capture-reference-array",
+      "file": "cases/scenario-lifetime-capture-reference-array.json"
+    },
+    {
+      "id": "scenario-shared-lifetime-review-reference-array",
+      "file": "cases/scenario-shared-lifetime-review-reference-array.json"
+    },
+    {
+      "id": "scenario-shared-launcher-reference-array",
+      "file": "cases/scenario-shared-launcher-reference-array.json"
+    },
+    {
+      "id": "scenario-shared-b-capture-reference-array",
+      "file": "cases/scenario-shared-b-capture-reference-array.json"
+    },
+    {
+      "id": "scenario-original-a-stream-reference-array",
+      "file": "cases/scenario-original-a-stream-reference-array.json"
+    },
+    {
       "id": "scenario-scope-reference-whitespace",
       "file": "cases/scenario-scope-reference-whitespace.json"
     },

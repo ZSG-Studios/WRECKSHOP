@@ -141,7 +141,7 @@ local function d29(ctx,m,stock,display,receipt,spec,work,pins,dir)
         journal.footer.droppedRecords=0
         records.A,records.B={identity=101,role="A",attempt=1},{identity=102,role="B",attempt=1}
         assert(inspect_binding(original) == "pass")
-        assert(selection(projected,exercise,other) ~= "pass")
+        assert(selection(projected,exercise,other) == "projection selection differs")
         for i,r in ipairs(projected.FullDisplay.Requests) do
             assert(r.WakeTick == 5240 + 80*(i-1) and r.BeforeTick == r.WakeTick+40)
         end
@@ -152,6 +152,21 @@ local function d29(ctx,m,stock,display,receipt,spec,work,pins,dir)
 end
 
 function check(ctx,row,spec,work)
+    if ctx.name == "gameplay-d29" and spec.reader then
+        return import("denial_readers",{rootdir=ctx.suite_dir,anonymous=true}).check(ctx,row,spec,work)
+    end
+    if ctx.name == "gameplay-d29" and
+        spec.native_source == "tools/tests/suites/gameplay-d29/cases/full-display-input-from-closed-run.lua" then
+        return import("cases.full-display-input-from-closed-run",{rootdir=ctx.suite_dir,anonymous=true}).check(ctx,row,spec,work)
+    end
+    if ctx.name == "gameplay-d29" and
+        spec.native_source == "tools/tests/suites/gameplay-d29/cases/cue-completion-before-loss.lua" then
+        return import("cases.cue-completion-before-loss",{rootdir=ctx.suite_dir,anonymous=true}).check(ctx)
+    end
+    if ctx.name == "gameplay-full-plan" and
+        spec.native_source == "tools/tests/suites/gameplay-full-plan/viewer_settings.lua" then
+        return import("viewer_settings",{rootdir=ctx.suite_dir,anonymous=true}).check(ctx,row,spec,work)
+    end
     local dir = path.join(ctx.root,"tools/pipeline/domains/gameplay/plan")
     local m = import("materialize",{rootdir=dir,anonymous=true})
     local settings = import("settings",{rootdir=dir,anonymous=true})

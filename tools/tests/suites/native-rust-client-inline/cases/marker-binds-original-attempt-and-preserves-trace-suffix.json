@@ -1,0 +1,6 @@
+{
+  "id": "marker-binds-original-attempt-and-preserves-trace-suffix",
+  "filter": "client::paired_ready::tests::marker_binds_original_attempt_and_preserves_trace_suffix",
+  "source": "game/client/cases/paired_ready/marker_binds_original_attempt_and_preserves_trace_suffix.rs",
+  "windows_only": false
+}

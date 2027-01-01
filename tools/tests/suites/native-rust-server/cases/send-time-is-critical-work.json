@@ -1,0 +1,7 @@
+{
+  "id": "send-time-is-critical-work",
+  "filter": "server::simulation::network_cost::tests::send_time_is_critical_work",
+  "source": "game/server/simulation/cases/network_cost/send_time_is_critical_work.rs",
+  "group": "timing",
+  "windows_only": false
+}

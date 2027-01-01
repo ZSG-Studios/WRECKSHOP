@@ -141,8 +141,26 @@ fn crossings(count: u32, pair_enabled: bool, cleanup: bool) -> (App, usize, usiz
     let mut peak = initial;
     let step = app.world().resource::<Time<Fixed>>().timestep();
     app.insert_resource(TimeUpdateStrategy::ManualDuration(step * TICKS_PER_UPDATE));
-    for _ in 0..total / TICKS_PER_UPDATE {
+    for update in 1..=total / TICKS_PER_UPDATE {
         app.update();
+        let tick = update * TICKS_PER_UPDATE;
+        if !pair_enabled || tick.is_multiple_of(TICKS_PER_CROSSING) {
+            let traversal = (tick - 1) / TICKS_PER_CROSSING;
+            let steps = (tick - 1) % TICKS_PER_CROSSING + 1;
+            let direction = if traversal.is_multiple_of(2) { 1 } else { -1 };
+            let expected_mm = direction * (-100 + 10 * steps as i32);
+            let world = app.world();
+            let lane = world.resource::<Lane>();
+            assert_eq!(lane.x_mm(), expected_mm, "lane X at tick {tick}");
+            let link = world.get::<physics3d::RapierContextEntityLink>(lane.body).unwrap();
+            let bodies = world.get::<physics3d::RapierRigidBodySet>(link.0).unwrap();
+            let handle = bodies.entity2body().get(&lane.body).unwrap();
+            let x_mm = bodies.bodies.get(*handle).unwrap().translation().x * 1_000.0;
+            assert!(
+                (x_mm - expected_mm as f32).abs() < 0.001,
+                "Rapier X at tick {tick}: expected {expected_mm} mm, got {x_mm} mm"
+            );
+        }
         peak = peak.max(len(&app));
         if cleanup {
             // At most two retained generations, each spanning four fixed steps.

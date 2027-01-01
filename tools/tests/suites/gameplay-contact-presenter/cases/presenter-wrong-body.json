@@ -1,0 +1,14 @@
+{
+  "id": "presenter-wrong-body",
+  "source": "tools/tests/suites/gameplay-contact-presenter/cases/presenter-wrong-body.json",
+  "native_source": "tools/tests/suites/gameplay-contact-presenter/cases/presenter-wrong-body.json",
+  "mode": "presenter",
+  "refuse": "Original physical baseline differs: B",
+  "changes": [
+    {
+      "path": "B.receipt.baseline.state.body_id",
+      "op": "set",
+      "value": "u64:18"
+    }
+  ]
+}

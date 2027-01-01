@@ -1,0 +1,6 @@
+{
+  "id": "rejects-unrelated-frame-directory-from-staged-cwd",
+  "filter": "client::rendering::screenshot::tests::rejects_unrelated_frame_directory_from_staged_cwd",
+  "source": "game/client/rendering/cases/screenshot/rejects_unrelated_frame_directory_from_staged_cwd.rs",
+  "windows_only": false
+}

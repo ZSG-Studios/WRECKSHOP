@@ -1,0 +1,7 @@
+{
+  "id": "a-copied-request-never-moves-the-connection",
+  "filter": "shared::networking::connection::tests::a_copied_request_never_moves_the_connection",
+  "source": "game/shared/networking/cases/connection/a_copied_request_never_moves_the_connection.rs",
+  "group": "control-files",
+  "windows_only": false
+}

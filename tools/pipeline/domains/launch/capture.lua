@@ -32,12 +32,17 @@ local function destination(ctx, manifest)
     return output
 end
 
-local function dependencies(ctx, flags, pins, data)
+local function dependencies(ctx, flags, pins, data, files)
     local function digest(file, label)
         require_pin(ctx, os.isfile(file) and not os.islink(file), "Missing or linked pin dependency: " .. label)
         local identity = pins.file_identity(file)
         require_pin(ctx, identity.length > 0, "Empty pin dependency: " .. label)
         return identity.sha256
+    end
+    local function read_pinned(file, label, sha)
+        local raw = io.readfile(file,binary)
+        require_pin(ctx, #raw > 0 and files.digest(raw) == sha, "Reviewed " .. label .. " changed during read")
+        return data.decode(raw,label)
     end
     local dir = path.join(ctx.root, "tools/pipeline/domains/gameplay/plan")
     local scenario = path.absolute(flags["scenario-file"], ctx.root)
@@ -52,19 +57,21 @@ local function dependencies(ctx, flags, pins, data)
 
     -- The archived receipt's digests identify its original inputs, not this JSON or Lua.
     local index = path.join(dir, "pins.json")
-    digest(index, "movement plan pins")
-    local reviewed = data.read(index)
+    local index_sha = digest(index, "movement plan pins")
+    local reviewed = read_pinned(index,"movement plan pins",index_sha)
+    local plan_pins = {index=index_sha}
     local function plan_input(name, file, key)
         local sha = digest(file, name)
         require_pin(ctx, type(reviewed[key]) == "string" and sha == reviewed[key]:upper(),
                     "Reviewed plan digest differs: " .. name)
+        plan_pins[key] = sha
     end
     plan_input("stock scenario", path.join(dir, "stock.json"), "StockDigest")
     plan_input("display fences", path.join(dir, "display.json"), "DisplayDigest")
     plan_input("checkpoints", path.join(path.directory(dir), "compare/checkpoints.json"), "OracleDigest")
     -- Ordinary sessions can supply a distinct movement scenario. The selected
     -- session mode separately enforces stock-only policies where required.
-    local plan = data.read(scenario)
+    local plan = read_pinned(scenario,"movement scenario",result.ScenarioSha256)
     require_pin(ctx, data.is_object(plan) and plan.SchemaVersion == 1 and plan.Subject == subject_root and
                 plan.Experience == "movement" and plan.Module == "movement-rust@0.1.0" and plan.TickRateHz == 60,
                 "Unexpected movement scenario")
@@ -74,7 +81,34 @@ local function dependencies(ctx, flags, pins, data)
     if os.exists(planner) or os.islink(planner) or os.exists(adapter) or os.islink(adapter) then
         result.LaneLimitPlannerSha256,result.LaneLimitAdapterSha256 = pins.lane_inputs(ctx.root)
     end
-    return result
+    return result, plan_pins
+end
+
+-- Embed the one independently reviewed setup the caller selected. Its bytes match the
+-- caller's pin and its terms match these inputs. Capture never writes a review itself.
+function reviewed_setup(ctx, flags, inputs, source, data)
+    local opts = {rootdir = ctx.root, anonymous = true}
+    if not flags["review-input"] and not flags["contact-denial-fixture-sha256"] then return nil end
+    local file = path.absolute(flags["review-input"],ctx.root)
+    local relative = path.relative(file,ctx.root):gsub("\\","/")
+    if flags["contact-denial-fixture-sha256"] then
+        local review,sha = import("tools.pipeline.domains.launch.contact",opts).setup(
+            ctx.root,flags,source.SourceSha256,inputs.HookSha256,data)
+        return {ContactDenialSetupReview=review,ContactDenialSetupSha256=sha,ContactDenialSetupFile=relative},sha,"contact"
+    end
+    local raw,sha = import("tools.pipeline.domains.gameplay.session.sources",opts).read(
+        file,flags["review-input-sha256"]:upper(),false,4096)
+    local supplied = data.decode(raw,"startup review")
+    if data.is_object(supplied) and supplied.Kind == "SupervisedH11" then
+        require_pin(ctx,not flags["trial-mode"] and path.absolute(flags["scenario-file"],ctx.root) ==
+                    path.join(ctx.root,"tools/pipeline/domains/gameplay/plan/stock.json"),
+                    "H11 review requires the original ordinary stock scenario")
+        local review = import("tools.pipeline.domains.launch.status",opts).h11_selection(supplied,
+            {ScenarioSha256=inputs.ScenarioSha256,SourceSha256=source.SourceSha256,HookSha256=inputs.HookSha256},data)
+        return {H11StartupSelection=review,H11StartupSelectionSha256=sha,H11StartupSelectionFile=relative},sha,"H11"
+    end
+    local review,full_sha = import("tools.pipeline.domains.gameplay.plan.full",opts).capture_selection(ctx,flags,inputs,source)
+    return {D29StartupSelection=review,D29StartupSelectionSha256=full_sha,D29StartupSelectionFile=relative},full_sha,"Full"
 end
 
 function run(ctx, flags, subject)
@@ -99,13 +133,15 @@ function run(ctx, flags, subject)
         require_pin(ctx,path.absolute(flags["scenario-file"],ctx.root) == path.join(ctx.root,"tools/pipeline/domains/gameplay/plan/stock.json"),
                     "Trial capture requires the reviewed stock scenario")
     end
+    local compact = public.compact_pin(ctx,flags)
+    public.bind_compact(ctx,env,compact)
     local roles, images = {}, public.images(env,trial)
     local packages = import("tools.pipeline.domains.launch.stage",opts)
     for role, image in pairs(images) do
         roles[role] = path.relative(image, ctx.root):gsub("\\", "/")
     end
     local function verify_stage()
-        local observed = pins.verify_stage(ctx.root, manifest, roles, public.stage_target(env), trial)
+        local observed = pins.verify_stage(ctx.root, manifest, roles, public.stage_target(env), trial, nil, compact)
         assert(data.is_object(observed.PrivateHelper),"Missing staged role package identity")
         packages.package_identity(ctx,env,images,observed.PrivateHelper)
         if trial then
@@ -134,55 +170,48 @@ function run(ctx, flags, subject)
     local source, rows = verify_source("before")
     phase(ctx, "capture-stage-and-inputs")
     local stage = verify_stage()
-    local inputs = dependencies(ctx, flags, pins, data)
+    local inputs, plan_pins = dependencies(ctx, flags, pins, data, env.files)
     local profile, release
     if trial then profile,release = verify_trial(stage,source) end
-    local contact,full,setup,setup_sha
-    if flags["contact-denial-fixture-sha256"] then
-        contact = import("tools.pipeline.domains.launch.contact",opts)
-        setup,setup_sha = contact.setup(ctx.root,flags,source.SourceSha256,inputs.HookSha256,data)
-    elseif flags["review-input"] then
-        full = import("tools.pipeline.domains.gameplay.plan.full",opts)
-        setup,setup_sha = full.capture_selection(ctx,flags,inputs,source)
+    local setup,setup_sha,setup_kind = reviewed_setup(ctx,flags,inputs,source,data)
+    local function verify_final(latest_source, latest_rows)
+        phase(ctx, "recheck-pin-inputs")
+        if compact then public.bind_compact(ctx,env,compact) end
+        local current = verify_stage()
+        assert(rows == latest_rows and current.ManifestSha256 == stage.ManifestSha256,
+               "source or stage changed during pin capture")
+        local latest, latest_plan = dependencies(ctx, flags, pins, data, env.files)
+        for key, value in pairs(inputs) do assert(latest[key] == value, "pin input changed: %s", key) end
+        for key in pairs(latest) do assert(inputs[key], "pin input appeared: %s", key) end
+        for key, value in pairs(plan_pins) do
+            assert(latest_plan[key] == value, "reviewed movement plan pin changed: %s", key)
+        end
+        if trial then
+            local current_profile,current_release = verify_trial(current,latest_source)
+            assert(current_profile.SupplementalGameplayProfileSha256 == profile.SupplementalGameplayProfileSha256 and
+                   current_release.TrialMismatchSha256 == release.TrialMismatchSha256 and
+                   current_release.TrialMismatchReleaseSha256 == release.TrialMismatchReleaseSha256,
+                   "Gameplay trial profile or distinct mismatch release changed during capture")
+        end
+        if setup then
+            local _,current_sha = reviewed_setup(ctx,flags,latest,latest_source,data)
+            require_pin(ctx,current_sha == setup_sha,"Original " .. setup_kind .. " setup changed during capture")
+        end
     end
-    local latest_source, latest_rows = verify_source("after")
-    phase(ctx, "recheck-pin-inputs")
-    local current = verify_stage()
-    assert(rows == latest_rows and current.ManifestSha256 == stage.ManifestSha256,
-           "source or stage changed during pin capture")
-    local latest = dependencies(ctx, flags, pins, data)
-    for key, value in pairs(inputs) do assert(latest[key] == value, "pin input changed: %s", key) end
-    for key in pairs(latest) do assert(inputs[key], "pin input appeared: %s", key) end
     local document = {
         Commit = source.Commit, SourceSha256 = source.SourceSha256,
+        CompactRolePublicationSha256 = compact,
         ProtocolSha256 = stage.ProjectIdentity.ProtocolSha256, ArtifactSha256 = stage.ArtifactSha256,
         PrivateHelperSha256 = stage.PrivateHelper.sha256,
         RoleBuildSha256 = {client=stage.PrivateHelper.client,server=stage.PrivateHelper.server},
         RoleArtifacts = stage.Programs, StageManifestSha256 = stage.ManifestSha256, StageFiles = stage.Files
     }
     if trial then
-        local current_profile,current_release = verify_trial(current,latest_source)
-        assert(current_profile.SupplementalGameplayProfileSha256 == profile.SupplementalGameplayProfileSha256 and
-               current_release.TrialMismatchSha256 == release.TrialMismatchSha256 and
-               current_release.TrialMismatchReleaseSha256 == release.TrialMismatchReleaseSha256,
-               "Gameplay trial profile or distinct mismatch release changed during capture")
         document.TrialProfile = profile
         document.TrialMismatchSha256 = release.TrialMismatchSha256
         document.TrialMismatchReleaseSha256 = release.TrialMismatchReleaseSha256
     end
-    if contact then
-        local _,current_sha = contact.setup(ctx.root,flags,latest_source.SourceSha256,latest.HookSha256,data)
-        require_pin(ctx,current_sha == setup_sha,"Original contact setup changed during capture")
-        document.ContactDenialSetupReview = setup
-        document.ContactDenialSetupSha256 = setup_sha
-        document.ContactDenialSetupFile = path.relative(path.absolute(flags["review-input"],ctx.root),ctx.root):gsub("\\","/")
-    elseif full then
-        local _,current_sha = full.capture_selection(ctx,flags,latest,latest_source)
-        require_pin(ctx,current_sha == setup_sha,"Original Full setup changed during capture")
-        document.D29StartupSelection = setup
-        document.D29StartupSelectionSha256 = setup_sha
-        document.D29StartupSelectionFile = path.relative(path.absolute(flags["review-input"],ctx.root),ctx.root):gsub("\\","/")
-    end
+    for key, value in pairs(setup or {}) do document[key] = value end
     for key, value in pairs(inputs) do document[key] = value end
     -- Retain exactly the ordered path, status, byte count and digest rows used by SourceSha256.
     local text = '{"SourceInputs":' .. rows .. ',' .. json.encode(document, {pure = true}):sub(2) .. "\n"
@@ -194,19 +223,18 @@ function run(ctx, flags, subject)
     local claim = path.join(locks, "live-pins-" .. env.files.digest(path.filename(stage.RunPath)) .. ".lock")
     local result = env.files.exclusive(claim, function ()
         phase(ctx, "publish-live-pins")
-        assert(pins.file_identity(manifest).sha256 == stage.ManifestSha256, "stage changed before publishing pins")
-        if full then
-            local _,current_sha = full.capture_selection(ctx,flags,dependencies(ctx,flags,pins,data),latest_source)
-            require_pin(ctx,current_sha == setup_sha,"Original Full setup changed before publication")
-        end
-        packages.package_identity(ctx,env,images,stage.PrivateHelper)
-        assert(destination(ctx, manifest) == output, "live pin destination changed")
+        local helper = process.prepare(ctx)
+        local latest_source, latest_rows = verify_source("after")
         local pending = path.join(ctx.work_dir,"pending-pins.json")
         assert(not os.exists(pending) and not os.islink(pending),"Prior pending pin document")
         io.writefile(pending, text, binary)
-        assert(pins.file_identity(pending).sha256 == sha,"Pending pin bytes changed")
-        local publication = process.run(ctx,{argv={process.prepare(ctx),"publish-pins",pending,stage.RunPath},
-            dir=path.join(ctx.work_dir,"publish-pins"), cwd=ctx.root, timeout_ms=30000})
+        local publication = process.run(ctx,{argv={helper,"publish-pins",pending,stage.RunPath,sha},
+            dir=path.join(ctx.work_dir,"publish-pins"), cwd=ctx.root, timeout_ms=30000, verify=function ()
+                verify_final(latest_source, latest_rows)
+                phase(ctx, "publish-live-pins")
+                assert(destination(ctx, manifest) == output, "live pin destination changed")
+                assert(pins.file_identity(pending).sha256 == sha,"Pending pin bytes changed")
+            end})
         phase(ctx,"verify-published-pins")
         local written = pins.file_identity(output)
         assert(written.length == #text and written.sha256 == sha, "published pin bytes differ")

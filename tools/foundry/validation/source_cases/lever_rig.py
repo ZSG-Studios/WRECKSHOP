@@ -1,6 +1,7 @@
 """Generate and check the two-joint lever, its motion and deformation."""
 
 from collections import Counter
+import math
 
 from foundry_glb import check_root, check_transform, near, require
 
@@ -62,13 +63,16 @@ def check_clip(glb, base, tip):
                 and key[1] in ("translation", "rotation", "scale"), "unexpected animation channel")
         targets.add(key)
         sampler = animations[0]["samplers"][channel["sampler"]]
-        times = [value for (value,) in glb.rows(sampler["input"], "SCALAR")]
+        times = [value for (value,) in glb.bounded_rows(sampler["input"], "SCALAR")]
         shape = "VEC4" if key[1] == "rotation" else "VEC3"
         values = glb.rows(sampler["output"], shape)
-        require(len(times) == len(values) and all(b > a for a, b in zip(times, times[1:])),
-                "animation samples must have matching counts and increasing times")
+        require(len(times) == len(values) and all(math.isfinite(time) and time >= 0 for time in times)
+                and all(b > a for a, b in zip(times, times[1:])),
+                "animation samples must have matching counts and finite, nonnegative increasing times")
+        interpolation = sampler.get("interpolation", "LINEAR")
+        require(interpolation in ("LINEAR", "STEP"), "unexpected sampled lever interpolation")
         if key == (tip, "translation"):
-            require(sampler.get("interpolation", "LINEAR") == "LINEAR", "tip motion must interpolate")
+            require(interpolation == "LINEAR", "tip motion must interpolate")
             near([time - times[0] for time in times], [frame / 24 for frame in range(25)],
                  "one second of 24 Hz samples")
             peak = values[12]
@@ -95,7 +99,8 @@ def check(glb):
     root, base, tip, mesh = (ids[name] for name in ("Lever Rig", "Lever Base", "Lever Tip", "Lever Skin"))
     nodes = doc["nodes"]
     check_root(doc, root)
-    require(sorted(nodes[root]["children"]) == sorted((base, mesh)) and nodes[base]["children"] == [tip],
+    require(sorted(nodes[root]["children"]) == sorted((base, mesh)) and nodes[base]["children"] == [tip]
+            and nodes[tip].get("children", []) == [] and nodes[mesh].get("children", []) == [],
             "lever skeleton hierarchy")
     for index in (root, base, mesh):
         check_transform(nodes[index])
@@ -115,10 +120,14 @@ def check(glb):
     attributes = primitive["attributes"]
     sets = {key for key in attributes if key.startswith(("JOINTS_", "WEIGHTS_"))}
     require(sets == {"JOINTS_0", "WEIGHTS_0"}, "expected exactly one set of lever skin influences")
-    positions = glb.rows(attributes["POSITION"], "VEC3")
+    positions = glb.bounded_rows(attributes["POSITION"], "VEC3")
+    normals = glb.rows(attributes["NORMAL"], "VEC3")
     influences = glb.rows(attributes["JOINTS_0"], "VEC4", (5121, 5123))
     weights = glb.rows(attributes["WEIGHTS_0"], "VEC4")
-    require(len(positions) == len(influences) == len(weights) == 3, "expected three skinned vertices")
+    require(len(positions) == len(normals) == len(influences) == len(weights) == 3,
+            "expected three skinned vertices with normals")
+    for normal in normals:
+        near(normal, (0, 0, 1), "lever bind vertex normal")
     indices = glb.rows(primitive["indices"], "SCALAR", (5121, 5123, 5125))
     require(sorted(indices) == [(0,), (1,), (2,)], "skin geometry must use all three vertices")
     expected = {(0, 0, 0): (1, 0, 0), (0.25, 0.5, 0): (0.25, 0.75, 0.8),

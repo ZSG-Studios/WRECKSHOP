@@ -1,0 +1,13 @@
+{
+  "id": "scenario-shared-lifetime-review-reference-array",
+  "source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-shared-lifetime-review-reference-array.json",
+  "native_source": "tools/tests/suites/gameplay-contact-lifecycle/cases/scenario-shared-lifetime-review-reference-array.json",
+  "mode": "scenario",
+  "refuse": "distinct observed Windows QPC scope",
+  "changes": [
+    {
+      "path": "Closure.SharedScope.LifetimeReviewRef",
+      "op": "wrap"
+    }
+  ]
+}

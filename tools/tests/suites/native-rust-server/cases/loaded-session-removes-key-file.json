@@ -1,0 +1,7 @@
+{
+  "id": "loaded-session-removes-key-file",
+  "filter": "shared::networking::connection::tests::loaded_session_removes_key_file",
+  "source": "game/shared/networking/cases/connection/loaded_session_removes_key_file.rs",
+  "group": "control-files",
+  "windows_only": false
+}

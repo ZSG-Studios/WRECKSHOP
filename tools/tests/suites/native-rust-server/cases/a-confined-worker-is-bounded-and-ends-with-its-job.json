@@ -1,0 +1,7 @@
+{
+  "id": "a-confined-worker-is-bounded-and-ends-with-its-job",
+  "filter": "runtime::supervisor::tests::a_confined_worker_is_bounded_and_ends_with_its_job",
+  "source": "game/runtime/cases/supervisor/a_confined_worker_is_bounded_and_ends_with_its_job.rs",
+  "group": "adapter-timing",
+  "windows_only": true
+}

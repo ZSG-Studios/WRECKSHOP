@@ -1,3 +1,5 @@
+local data=import("data",{rootdir=path.join(os.scriptdir(),"../../../core"),anonymous=true})
+
 local function baseline_fixture(anchor)
     local b = {body=7,segment=anchor}
     for _,role in ipairs({"A","B"}) do
@@ -56,6 +58,66 @@ local function check_baselines(h,b)
     return "pass"
 end
 
+-- Exercise the selected reader in addition to the historical fixture verdict.
+local selected_roles = {
+    ["missing-a-admission"] = "A",
+    ["missing-a-snapshots"] = "A",
+    ["string-a-admission-tick"] = "A",
+    ["missing-b-admission-tick"] = "B",
+    ["late-b-admission"] = "B",
+    ["b-first-snapshot-not-baseline"] = "B",
+    ["replacement-b-attempt"] = "B"
+}
+
+local selected_refusals = {
+    ["missing-a-admission"] = "missing timed trial activation",
+    ["missing-a-snapshots"] = "missing movement view or baseline A",
+    ["string-a-admission-tick"] = "invalid trial activation",
+    ["missing-b-admission-tick"] = "missing timed trial activation",
+    ["late-b-admission"] = "invalid trial activation",
+    ["b-first-snapshot-not-baseline"] = "missing or repeated client baseline B",
+    ["replacement-b-attempt"] = "wrong launcher baseline B"
+}
+
+local function verify_selected_baseline(p, fixture, operation)
+    local refused_role = selected_roles[operation]
+    if not refused_role and operation ~= "accepts-bound-original-baselines" then return end
+    p.evidence.init(p)
+    local pair = {AuthorityCapture={}, OriginalLogs={}, Launcher={Baselines={}}}
+    for _, role in ipairs({"A", "B"}) do
+        local source = fixture[role]
+        local admission = source.admission
+        local log = role .. ".log"
+        local lines = {"fixture prefix"}
+        if source.tick then
+            lines[2] = p.common.snapshot(admission.epoch, source.tick, source.owner, source.position,
+                source.revision, source.contacts, source.baseline)
+            lines[3] = string.format("client_view phase=movement local_us=2 epoch=%d tick=%d body_id=%d",
+                admission.epoch, source.tick, fixture.body)
+        end
+        local process = role == "A" and 83 or 84
+        pair["Client"..role] = {Epoch=admission.epoch, Player=admission.player, Peer=admission.peer,
+            Process=process, Run=171, Session=172, Lines=lines}
+        pair.OriginalLogs[role] = log
+        pair.Launcher.Baselines[role] = {Record=source.record, Header=source.header, Phase=source.phase}
+        if source.publication.state.owner == "None" then source.publication.state.owner = p.json.purenull end
+        table.insert(pair.AuthorityCapture, admission)
+        table.insert(pair.AuthorityCapture, source.publication)
+    end
+    local plan = {Anchor=fixture.segment, LauncherAnchor=fixture.segment-812, Body=fixture.body}
+    local pcall = import("lib.lua.pcall", {anonymous=true})
+    for _, role in ipairs({"A", "B"}) do
+        if role == refused_role then
+            local ok, failure = pcall(function() p.closed.baseline(p, pair, plan, role) end)
+            assert(not ok and tostring(failure):find(selected_refusals[operation], 1, true),
+                "expected selected-reader refusal: " .. selected_refusals[operation] ..
+                ", observed " .. tostring(failure))
+        else
+            p.closed.baseline(p, pair, plan, role)
+        end
+    end
+end
+
 -- Return the observed outcome separately from the selected, typed witness.
 function witness(h, rows, leg, anchor)
     local ends = h.filter(rows,"kind","gameplayTrialEnd")
@@ -71,7 +133,7 @@ function witness(h, rows, leg, anchor)
     local commits = h.filter(h.filter(rows,"kind","laneCommit"),"tick",final)
     if #commits == 0 then return "unavailable" end
     local c = commits[1]
-    if #commits ~= 1 or c.snapshotStatus ~= "observed" or type(c.snapshot) ~= "table" or
+    if #commits ~= 1 or c.snapshotStatus ~= "observed" or not data.is_object(c.snapshot) or
        h.count(c.snapshot)==0 or not h.integer(c.sequence) or rows[c.sequence+1] ~= c or
        rows[r.sequence+1] ~= r or c.sequence >= r.sequence then
         return "Selected final lane commit shape or order differs"
@@ -97,7 +159,9 @@ function run(p,s)
     if s.family == "baselines" then
         local fixture = baseline_fixture(s.anchor)
         h.edits(fixture,s.edits)
-        return check_baselines(h,fixture)
+        local verdict = check_baselines(h, fixture)
+        verify_selected_baseline(p, fixture, s.operation)
+        return verdict
     end
     local final = s.anchor+57
     local rows = {{kind="authorityCapture",schemaVersion=1,runId=100,sessionId=100,process=201},

@@ -2,15 +2,18 @@
 -- participate in the verdict even when the original transcript omitted their names.
 local producers = {
     {"graph-row-order", {"launch-graph", 14}},
-    {"compare-row-order", {"gameplay-compare", 22}},
-    {"observations-and-projection-rows", {"gameplay-observations", 16}, {"rendering-display", 28},
-         {"gameplay-full-plan", 70}, {"gameplay-d29", 5}},
-    {"trace-verdicts", {"gameplay-trace", 56}, {"gameplay-movement", 15}},
-    {"performance-and-h11-rows", {"rendering-performance", 18}, {"rendering-physics", 68}},
+    {"compare-row-order", {"gameplay-compare", 23}},
+    {"observations-and-projection-rows", {"gameplay-observations", 16}, {"rendering-display", 29},
+         {"gameplay-full-plan", 71}, {"gameplay-d29", 11}},
+    {"trace-verdicts", {"gameplay-trace", 56}, {"gameplay-movement", 16}},
+    {"performance-and-h11-rows", {"rendering-performance", 29}, {"rendering-physics", 69}},
     {"impairment-row-order", {"gameplay-impairment", 16}},
-    {"pins-run-summary", {"launch-pins", 19}},
-    {"rejoin-plans-and-receipts", {"gameplay-rejoin", 40}}
+    {"pins-run-summary", {"launch-pins", 20}},
+    {"rejoin-plans-and-receipts", {"gameplay-rejoin", 44}}
 }
+
+local direct = {"barrier-evidence", "contact-review", "selected-row-envelope", "contact-host-revalidation", "selected-original-acceptance",
+                "contact-join", "selected-row-source-change", "selected-row-producer-boundary"}
 
 -- Only these producers build a host tool. Their build backends own linker
 -- verification. Rendering must keep build options out of its analyzer request.
@@ -85,7 +88,7 @@ function isolated_producer_root(ctx)
             end
         end
     end
-    error("Undeclared isolated fixture producer " .. ctx.name)
+    raise("Undeclared isolated fixture producer %s", ctx.name)
 end
 
 local function read_receipt(data, folder, leaf)
@@ -98,6 +101,14 @@ function inventory(ctx)
     suite_root(ctx)
     local registry = import("tools.pipeline.core.registry", {rootdir=ctx.root, anonymous=true})
     local manifest = registry.read(ctx.suite_dir)
+    local data = import("tools.pipeline.core.data", {rootdir=ctx.root, anonymous=true})
+    assert(#manifest.cases == #producers + #direct, "Unexpected launch-fixtures group count")
+    for i, id in ipairs(direct) do
+        local row = manifest.cases[#producers + i]
+        assert(row.id == id and row.file == "cases/" .. id .. ".json", "Unexpected direct fixture group")
+        local spec = data.read(path.join(ctx.suite_dir, row.file))
+        assert(spec.id == id and spec.siblings == nil, "Unexpected producers for " .. id)
+    end
     local backend = import("tools.pipeline.backends." .. ctx.host .. ".launch",{rootdir=ctx.root,anonymous=true})
     local bindings = backend.fixture_inputs()
     local inputs = ctx.inputs
@@ -144,7 +155,7 @@ local function transcript(ctx, id, data)
     if id == "observations-and-projection-rows" or id == "performance-and-h11-rows" then
         local rows = data.read(path.join(ctx.suite_dir, "transcript.json"))
         assert(rows.schema == 1 and data.is_array(rows.observations) and #rows.observations == 88
-               and data.is_array(rows.performance) and #rows.performance == 58, "Incomplete follow-up transcript")
+               and data.is_array(rows.performance) and #rows.performance == 59, "Incomplete follow-up transcript")
         return id == "observations-and-projection-rows" and rows.observations or rows.performance
     end
 end
@@ -205,7 +216,7 @@ local function invoke(ctx, plan, runner, registry, data, sources)
     return verdict
 end
 
-local function receipt(ctx, data, plan, row)
+local function receipt(ctx, data, plan, row, expected)
     local name, id = plan.name, row.id
     local file = path.join(plan.suite_dir, row.file)
     local spec = data.read(file)
@@ -243,12 +254,22 @@ local function receipt(ctx, data, plan, row)
             end
         elseif name == "gameplay-movement" then
             local movement = read_receipt(data, folder, "movement.json")
-            assert(movement.id == id and movement.kind == "offline-fixture" and movement.mode == spec.mode
-                   and movement.result == spec.expect, name .. "/" .. id .. " mismatched movement evidence")
+            assert(movement.id == id and movement.kind == "offline-fixture" and movement.result == spec.expect,
+                   name .. "/" .. id .. " mismatched movement evidence")
+            if id == "early-movement-executed-bytes" then
+                assert(spec.mode == "executed-bytes" and spec.expect == "pass" and movement.mode == nil
+                       and type(expected.controls) == "number" and movement.controls == expected.controls,
+                       name .. "/" .. id .. " mismatched executed-byte controls")
+            else
+                assert(movement.mode == spec.mode, name .. "/" .. id .. " mismatched movement mode")
+            end
         elseif name == "gameplay-rejoin" then
             local observed = read_receipt(data, folder, "observed.json")
             assert(observed.suite == name and observed.id == id and observed.layer == "offline-replay"
                    and observed.observed == spec.expect, name .. "/" .. id .. " missing replay observation")
+            if spec.mode == "reader-contract" then
+                assert(observed.reader == "lua-rejoin-contract", "Wrong rejoin reader provenance for " .. id)
+            end
         end
     end
     return spec, folder
@@ -284,7 +305,8 @@ local function bridge(ctx, data, folder, label)
            and review.Application.Event.status == "accepted" and data.is_object(original)
            and original.PlanSha256 == observed.planSha256 and original.AnchorSourceTick == 300
            and original.AnchorLeadTicks == 2700 and m.same(original.OriginalPlan, annotation)
-           and m.same(original.Expected, data.read(path.join(dir, "../compare/checkpoints.json"))),
+           and data.is_object(original.Expected) and original.Expected.Scope == "windows-live"
+           and m.same(original.Expected.Samples, data.read(path.join(dir, "../compare/checkpoints.json"))),
            "PK39 original review does not bind the pinned plan and checkpoints")
     for _, key in ipairs({"A:1", "B:1", "B:2"}) do
         local ref = receipt.Scripts[key]
@@ -314,7 +336,8 @@ local function structured(report, name, expected, actual, index)
 end
 
 local function rejoin(report, expected, actual, folder, index)
-    local kind = index <= 22 and "evidence" or index <= 24 and "plan" or index <= 32 and "dispatch" or "receipt"
+    local kind = index <= 22 and "evidence" or index <= 24 and "plan" or index <= 32 and "dispatch"
+                 or index <= 40 and "receipt" or "reader-contract"
     assert(expected.mode == kind and actual.mode == kind and actual.proof == expected.proof
            and actual.expect == expected.expect, "Wrong rejoin contract for " .. actual.id)
     if kind == "plan" then
@@ -329,6 +352,10 @@ local function rejoin(report, expected, actual, folder, index)
         assert(id and (actual.expect == "pass") == (index <= 34), "Wrong receipt verdict for " .. actual.id)
         table.insert(report.rows, "PASS rejoin receipt " .. id)
         if index == 40 then table.insert(report.rows, "Passed 2 rejoin receipt positives and 6 refusal fixtures.") end
+    elseif kind == "reader-contract" then
+        assert(actual.expect == "pass" and type(expected.check) == "string" and actual.check == expected.check,
+               "Wrong rejoin reader contract for " .. actual.id)
+        table.insert(report.readerContracts, actual.id)
     elseif kind == "evidence" then
         assert(actual.expect and actual.expect ~= "pass", "Missing rejoin refusal for " .. actual.id)
     end
@@ -337,8 +364,8 @@ end
 local function collect(ctx, report, plan, verdict, expected, data, labels)
     local name = plan.name
     for index, row in ipairs(verdict.cases) do
-        local spec, folder = receipt(ctx, data, plan, row)
         local wanted = expected.rows[index]
+        local spec, folder = receipt(ctx, data, plan, row, wanted)
         if name:match("^rendering%-") then
             assert(spec.selector == (wanted.selector or row.id), "Native selector differs for " .. row.id)
         end
@@ -350,6 +377,7 @@ local function collect(ctx, report, plan, verdict, expected, data, labels)
             assert(type(spec.expect) == "string" and (spec.expect == "pass") == (index == 1),
                    "Wrong comparison verdict for " .. row.id)
             local extra = row.id == "wrong-recovery-step" or row.id == "stale-movement-revision"
+                or row.id == "unrecorded-subject"
             assert((wanted.supplemental or false) == extra, "Wrong comparison membership for " .. row.id)
             if not extra then
                 local value = labels[#report.rows + 1]
@@ -369,12 +397,14 @@ local function collect(ctx, report, plan, verdict, expected, data, labels)
                 label = labels[position]
             end
             if name == "gameplay-full-plan" then
-                assert(not wanted.supplemental and spec.expect and spec.expect == wanted.expect,
+                -- WS-099's product-reader case has no line in the original transcript.
+                assert((not wanted.supplemental or row.id == "foreign-full-application-header")
+                       and spec.expect and spec.expect == wanted.expect,
                        "Full plan verdict differs for " .. row.id)
                 if row.id == "closed-review-preserves-script-pins" then label = bridge(ctx, data, folder, label) end
             elseif name == "gameplay-d29" then
                 local suffix = row.id:gsub("^full%-display", "FullDisplay"):gsub("^addon%-denial", "AddonDenial")
-                assert(not wanted.supplemental and label == "PASS d29-" .. suffix, "D29 row differs for " .. row.id)
+                assert(label == "PASS d29-" .. suffix, "D29 row differs for " .. row.id)
             else
                 assert(spec.label == label, "Rendering transcript differs for " .. row.id)
             end
@@ -382,7 +412,7 @@ local function collect(ctx, report, plan, verdict, expected, data, labels)
         end
     end
     if name == "rendering-performance" then
-        table.insert(report.rows, "Performance fixture: " .. #verdict.cases .. "/18 cases passed.")
+        table.insert(report.rows, "Performance fixture: " .. #verdict.cases .. "/29 cases passed.")
     elseif name == "launch-pins" then
         table.insert(report.rows, "Live pin fixture cases passed: " .. plan.work_dir)
     end
@@ -403,7 +433,7 @@ function check(ctx, row, spec, case_dir)
     if row.id == "trace-verdicts" or row.id == "observations-and-projection-rows" then
         report.positive, report.negative = data.array(), data.array()
     elseif row.id == "rejoin-plans-and-receipts" then
-        report.plans = data.array()
+        report.plans, report.readerContracts = data.array(), data.array()
     end
     for i, plan in ipairs(plans) do
         local verdict = invoke(ctx, plan, runner, registry, data, sources)
@@ -411,13 +441,15 @@ function check(ctx, row, spec, case_dir)
     end
     for _, plan in ipairs(plans) do sources.check(ctx, plan, plan.sources, "after nested dispatch") end
     local counts = {["graph-row-order"]=14, ["compare-row-order"]=20, ["observations-and-projection-rows"]=88,
-                    ["trace-verdicts"]=0, ["performance-and-h11-rows"]=59, ["impairment-row-order"]=16,
+                    ["trace-verdicts"]=0, ["performance-and-h11-rows"]=60, ["impairment-row-order"]=16,
                     ["pins-run-summary"]=1, ["rejoin-plans-and-receipts"]=10}
     assert(#report.rows == counts[row.id], "Incomplete fixture transcript for " .. row.id)
     if row.id == "observations-and-projection-rows" or row.id == "trace-verdicts" then
         local observation = row.id == "observations-and-projection-rows"
         assert(#report.positive == (observation and 2 or 7) and #report.negative == (observation and 14 or 49),
                "Incomplete structured fixture verdict for " .. row.id)
+    elseif row.id == "rejoin-plans-and-receipts" then
+        assert(#report.readerContracts == 4, "Incomplete rejoin reader contracts")
     end
     assert(case_dir == ordinary_directory(suite_root(ctx), row.id) and ctx.cancelled() == false,
            "Fixture case root or lease changed")

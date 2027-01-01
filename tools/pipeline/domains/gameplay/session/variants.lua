@@ -175,8 +175,11 @@ local function clock_controls(null,held,cutoff)
     assert(outcome=="pass")
     local expiry={Binding={OldPeer=501,NewPeer=502,OldEpoch=701,NewEpoch=702,Player=40,
         ClockInstance=4,ClockEpoch=5},Claim=claim}
+    local snapshot=rows[3].nativeSnapshot
+    assert(live.verify_native(expiry,rows[2],rows[3],rows[4],src))
+    snapshot.lastReceiveBits="0000000000000000"
     local function inspect()
-        return live.verify_native(expiry,rows[2],rows[3],rows[4],src)
+        return live.verify_native(expiry,rows[2],rows[3],rows[4],src,true)
     end
     local function reject(target,key,value,reason)
         local before=target[key]
@@ -185,7 +188,11 @@ local function clock_controls(null,held,cutoff)
         target[key]=before
         assert(not ok and tostring(err):find(reason,1,true),"missing native refusal for "..key)
     end
-    assert(inspect())
+    local passed,timer=inspect()
+    assert(passed and timer.LastReceiveBits=="0000000000000000")
+    reject(snapshot,"lastReceiveBits",nil,"missing native last receive")
+    reject(snapshot,"lastReceiveBits","4023000000000000","native last receive out of order")
+    reject(snapshot,"lastReceiveBits","3FF0000000000000","native last receive disagrees with expiry")
     reject(rows[3],"timeoutSeconds",11,"wrong replacement timeout")
     reject(rows[3],"oldExpiryNs",rows[4].elapsedNs,"contradictory elapsed expiry")
     reject(rows[3],"peer",502,"wrong replacement lineage")
@@ -219,6 +226,39 @@ local function check_inputs(plan, crash)
     elseif not crash then action(original[22],240,"left") end
     action(replacement[1],220,"take")
     action(replacement[2],240,"right")
+end
+
+-- Ask the live collection's own exit check. The fixture supplies one closed
+-- exit and the +150 Host commit on a shared clock, and never compares them.
+local function crash_exit_accepted(s, old, exit_tick)
+    local pcall = import("lib.lua.pcall",{anonymous=true})
+    local lifetime = import("lifetime",{rootdir=os.scriptdir(),anonymous=true})
+    local hz, per_tick, pin = 10000000, 1000, string.rep("A",64)
+    local commit = {kind="laneCommit",tick=s.AnchorTick+150,sequence=82,snapshotStatus="observed",
+        preApplyQpc=(s.AnchorTick+150)*per_tick,preApplyQpcHz=hz}
+    local function supervised(fields)
+        fields.pid, fields.capture, fields.birthId, fields.exitTime = old.pid, "capture.jsonl", "301", "302"
+        fields.startedAt, fields.exitedAt = "2026-12-29T20:00:00.0000000Z", "2026-12-29T20:00:02.0000000Z"
+        fields.exitObservedQpc, fields.exitQpcHz = exit_tick*per_tick, hz
+        return fields
+    end
+    local exit = supervised({schema=1,code=old.exit})
+    local closed = supervised({identity=old.identity,role=old.role,attempt=old.attempt,exit=old.exit,code=old.exit,
+        exitSha256=pin,closed=true,stop="Crash",cleanup_failed=false,substep="complete"})
+    local observer = {ProofId=s.ProofId,RunId=s.RunId,HostProcess=s.HostProcess,SessionId=122,
+        Rows={{Kind="OriginalExited",Order=1,HasExited=old.exited,Process=old.identity,Role=old.role,Attempt=old.attempt,
+            Pid=old.pid,EvidenceId=pin,exitObservedQpc=exit.exitObservedQpc,exitQpcHz=hz}}}
+    local collection = {ProofId=s.ProofId,RunId=s.RunId,HostProcess=s.HostProcess,AnchorTick=s.AnchorTick}
+    local host = {header={kind="authorityCapture",schemaVersion=1,process=s.HostProcess,runId=122,sessionId=122},
+        commits={[commit.tick]=commit},rows={[commit.sequence]=commit}}
+    local ok, result = pcall(lifetime.held_exit,observer,closed,collection,exit,host,pin)
+    if ok then
+        assert(result.Exit == exit.exitObservedQpc and result.BeforeApply == commit.preApplyQpc)
+        return true
+    end
+    -- Any other refusal is a broken fixture, not the cutoff under test.
+    assert(tostring(result):find("original B exit not independently ordered before +150",1,true),tostring(result))
+    return false
 end
 
 local function replay(s, plan, expected, crash, change, null)
@@ -374,11 +414,17 @@ local function replay(s, plan, expected, crash, change, null)
             event("Barrier",role,signal)
         elseif step.Action == "Stop" then
             if step.Mode == "Crash" then
-                assert(crash and role == "BOriginal" and host_tick < step.BeforeTick)
+                assert(crash and role == "BOriginal" and step.BeforeTick == s.AnchorTick+150
+                    and host_tick < step.BeforeTick)
+                times.stopEnteredHostTick = host_tick
                 stamp("stopEntered")
                 stop(role,"Crash")
                 stamp("stopReturned")
-                assert(host_tick < step.BeforeTick)
+                -- Independent fixture sample after exit, not the +94 hold reused.
+                host_tick = s.AnchorTick + (change.postStopOffset or 149)
+                times.stopReturnedHostTick = host_tick
+                assert(host_tick >= times.stopEnteredHostTick)
+                if not crash_exit_accepted(s,old,host_tick) then return "original exit missed exclusive crash cutoff" end
             elseif step.Mode == "CleanIfRunning" then
                 assert(not crash and role == "BOriginal" and s.HostReplacement)
                 event("Barrier",role,"original-stop-state")
@@ -419,6 +465,7 @@ local function lifecycle(data, spec, plan, registry, work, crash, null)
     if spec.change[1] then
         local key, value = spec.change[1], spec.change[2]
         assert((key == "registry" and value == "wrong") or (key == "process" and positive(value))
+            or (crash and key == "postStopOffset" and (value == 150 or value == 151))
             or (value == true and (key == "exitAfter" or key == "atExpiry" or key == "late" or key == "missing")),
             "Unknown lifecycle change")
         assert((spec.expect == "pass") == (key == "exitAfter"), "Unexpected lifecycle control")
@@ -434,6 +481,13 @@ local function lifecycle(data, spec, plan, registry, work, crash, null)
     s.MaterializedPlanSha256 = hash.sha256(material)
     local result, held, cutoff = replay(s,data.read(material),plan.order,crash,change,null)
     s.CollectionComplete = result == "pass"
+    if change.postStopOffset then
+        local t = s.Timing
+        assert(t.stopEnteredHostTick == s.AnchorTick+94 and t.stopReturnedHostTick == s.AnchorTick+change.postStopOffset
+            and t.stopReturned > t.stopEntered and s.Lifecycle.OriginalExitKind == "Crash"
+            and not t.barrier and not t.startEntered and not s.Lifecycle.ReplacementProcess and not s.HostReplacement,
+            "Late original exit received replacement credit")
+    end
     if spec.id=="immediate-after-crash" then clock_controls(null,held,cutoff) end
     if change.missing then
         local t = s.Timing
@@ -476,6 +530,40 @@ local function lifecycle(data, spec, plan, registry, work, crash, null)
     return result
 end
 
+local function closed_control(spec,data)
+    local options = {rootdir=os.scriptdir(),anonymous=true}
+    local pcall = import("lib.lua.pcall",{anonymous=true})
+    local key, value = spec.change[1], spec.change[2]
+    local inspect, mutate, reason
+    if key == "cleanExit" then
+        assert(value == 1)
+        local life = import("lifetime",options)
+        local process = {role="BClean",stop="Clean",exit=0,exitedAt="2026-12-29T00:00:01.0000000Z"}
+        local row = {EvidenceId="process-exit",ExitCode=0,ExitedAt=process.exitedAt,ExitKind="Clean"}
+        inspect = function() life.verify_exit(row,process,"Clean") end
+        mutate = function() row.ExitCode, process.exit = value, value end
+        reason = "Exit and launcher disagree"
+    else
+        assert((key == "peer" and value == 502) or (key == "player" and value == 41))
+        local src = import("sources",options)
+        local json = import("core.base.json",{anonymous=true})
+        local rows = journal(data.decode("null"),false,true)
+        inspect = function()
+            local lines = {}
+            for i,r in ipairs(rows) do lines[i] = json.encode(r,{pure=true}) end
+            local parsed = src.journal(table.concat(lines,"\n").."\n",data,122,22,true)
+            assert(parsed.retired[701].sequence == 2)
+        end
+        mutate = function() rows[3][key] = value end
+        reason = "unmatched retirement"
+    end
+    inspect()
+    mutate()
+    local ok,err = pcall(inspect)
+    assert(not ok and tostring(err):find(reason,1,true),"missing closed rejoin refusal for "..key)
+    return reason
+end
+
 function check(ctx, row, spec, work)
     local data = import("data",{rootdir=path.join(ctx.root,"tools/pipeline/core"),anonymous=true})
     local registry = path.join(ctx.root,"tools/pipeline/domains/gameplay/session/rejoin-plans.json")
@@ -485,7 +573,10 @@ function check(ctx, row, spec, work)
     assert(plan and (crash or spec.proof == "concurrent-same-player") and data.is_array(spec.change)
         and (#spec.change == 0 or #spec.change == 2), "Invalid rejoin fixture")
     local result, rows
-    if spec.phase == "observer" then
+    if spec.phase == "closed" then
+        assert(spec.proof == "crash-rejoin-inside-timeout" and #spec.change == 2)
+        result = closed_control(spec,data)
+    elseif spec.phase == "observer" then
         assert((spec.expect == "pass") == (#spec.change == 0), "Unexpected observer control")
         result, rows = observer_case(crash,spec.change,data.decode("null"))
     else

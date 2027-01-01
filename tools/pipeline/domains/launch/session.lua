@@ -2,10 +2,43 @@
 -- control and independent observations belong to their reviewed providers.
 local pcall = import("lib.lua.pcall", {anonymous=true})
 
+-- The supervisor decodes wide QPC values with its own codec before the
+-- collection writer exists. Keep those exact tokens in a failed prefix.
+function prefix_writer(root, core)
+    local opts = {rootdir=root,anonymous=true}
+    local identity = import("tools.pipeline.domains.gameplay.session.identity",opts)
+    local null = import("core.base.json",{anonymous=true}).purenull
+    return function(file, record)
+        local lossless
+        for _, attempt in ipairs(record.processes) do
+            if identity.wide(attempt.exitObservedQpc) or identity.wide(attempt.exitQpcHz) then
+                lossless = identity.codec(path.join(root,"tools/pipeline/domains/gameplay"),core)
+                break
+            end
+        end
+        if not lossless then return core.write(file,record) end
+        local function copy(value)
+            if type(value) == "number" and value % 1 ~= 0 then
+                return lossless.decode(string.format("%.17g",value),"launch prefix number")
+            end
+            if value == null or type(value) ~= "table" then return value end
+            if identity.wide(value) then
+                return lossless.decode(identity.decimal(value),"launch prefix integer")
+            end
+            local result = core.is_array(value) and core.array() or {}
+            for key,item in pairs(value) do result[key] = copy(item) end
+            return result
+        end
+        return lossless.write(file,copy(record))
+    end
+end
+
 local function refuse(ctx, reason)
     ctx.launch_failure = reason
     raise("%s",reason)
 end
+
+local reason_codes = import("reason",{rootdir=os.scriptdir(),anonymous=true})
 
 local function pin(value)
     return type(value) == "string" and #value == 64 and value:match("^[0-9A-F]+$") ~= nil
@@ -30,6 +63,16 @@ local function check_mode(ctx, flags, mode)
     if mode == "H11" then assert(timing == "1" and not frame,"H11 requires its separate explicit update timing and no frame control") end
     if mode == "LaneLimit" then assert(not local_mode and not frame and not timing,"Unexpected LaneLimit opt-in") end
     if mode == "OfflineLocal" then assert(not local_mode,"Unexpected local qualification opt-in") end
+    if mode == "PendingConnection" then
+        assert(not local_mode and not frame and not timing and not flags.variant and
+               not flags["ordinary-full-fixture-sha256"] and not flags["contact-denial-fixture-sha256"],
+               "Unexpected PendingConnection opt-in")
+    end
+    if mode == "Steady" then
+        assert(not local_mode and not frame and not timing and not flags.variant and
+               not flags["ordinary-full-fixture-sha256"] and not flags["contact-denial-fixture-sha256"],
+               "Unexpected Steady opt-in")
+    end
     if mode == "GameplayZero" or mode == "GameplayImpaired" then
         assert(not local_mode and not frame and not timing and not flags.variant and
                not flags["ordinary-full-fixture-sha256"] and not flags["contact-denial-fixture-sha256"],
@@ -38,7 +81,7 @@ local function check_mode(ctx, flags, mode)
     return tonumber(timeout)*1000, frame == "1"
 end
 
-local function reviewed(ctx,flags,subject,mode,opts)
+local function reviewed(ctx,flags,subject,mode,opts,compact)
     local data = import("tools.pipeline.core.data",opts)
     local function ordinary(name)
         local file = path.absolute(name,ctx.root)
@@ -52,8 +95,15 @@ local function reviewed(ctx,flags,subject,mode,opts)
     local raw = io.readfile(file,{encoding="binary"})
     local pins = data.decode(raw,"reviewed pins")
     assert(hash.sha256(file) == digest,"Session pins changed")
+    assert(pins.CompactRolePublicationSha256 == compact,"Session pins differ from explicit compact publication")
+    if compact then
+        assert(path.filename(file) == "live.pins.json" and
+               path.directory(path.directory(file)) == path.join(ctx.root,".data/testing/experiences/movement/multiplayer"),
+               "Expected compact stage-adjacent pins")
+    end
     local trial = mode == "GameplayZero" or mode == "GameplayImpaired"
-    if trial or mode == "LaneLimit" or mode == "OfflineLocal" or mode == "H11" or mode == "Full" or mode == "ContactDenial" then
+    if trial or mode == "LaneLimit" or mode == "OfflineLocal" or mode == "H11" or mode == "Full" or mode == "ContactDenial" or
+       mode == "PendingConnection" or mode == "Steady" then
         assert(scenario == path.join(plan,"stock.json"), "Expected the reviewed stock scenario")
     end
     if trial then
@@ -174,10 +224,11 @@ local function reviewed(ctx,flags,subject,mode,opts)
     local registry = verify()
     return {mode=mode,trial=trial,trialRoot=trial and path.directory(file) or nil,
             pins=pins,pinsSha256=digest:upper(),scenario=scenario,verify=verify,
+            compactRolePublicationSha256=compact,
             variant=variant,registry=registry,variantRegistrySha256=registry_sha,incompatible=incompatible}
 end
 
-function run(ctx,flags,subject)
+local function perform(ctx,flags,subject)
     local opts = {rootdir=ctx.root,anonymous=true}
     if ctx.command == "live-pin-capture" then
         return import("tools.pipeline.domains.launch.capture",opts).run(ctx,flags,subject)
@@ -187,6 +238,8 @@ function run(ctx,flags,subject)
     record.phase = "validate-session-inputs"
     local mode = flags.mode or "Full"
     local timeout, frame_control = check_mode(ctx,flags,mode)
+    local public = import("tools.pipeline.domains.launch.public",opts)
+    local compact = public.compact_pin(ctx,flags,mode)
     local backend = import("tools.pipeline.backends." .. ctx.host .. ".launch",opts)
     if not backend.graphical_session() then refuse(ctx,"First graphical session requires Windows x64") end
     if ctx.host == "windows" then
@@ -200,7 +253,7 @@ function run(ctx,flags,subject)
             record.phase = "validate-session-inputs"
         end
     end
-    local input = reviewed(ctx,flags,subject,mode,opts)
+    local input = reviewed(ctx,flags,subject,mode,opts,compact)
     ctx.rejoinObserved = nil
     if mode == "Full" then
         -- Claims only. Never derive an exercise from a missing display flag.
@@ -241,8 +294,10 @@ function run(ctx,flags,subject)
     end
     assert(type(prepare) == "function", "Missing reviewed session provider")
     local process = import("tools.pipeline.domains.launch.process",opts)
+    local env = process.environment(ctx)
+    public.bind_compact(ctx,env,compact)
+    record.compactRolePublicationSha256 = compact
     process.prepare(ctx)
-    local public = import("tools.pipeline.domains.launch.public",opts)
     local pins = import("tools.pipeline.domains.launch.pins",opts)
     local function source(phase)
         record.phase = "verify-session-source-" .. phase
@@ -257,12 +312,35 @@ function run(ctx,flags,subject)
     source("before")
     if trial then trial.bind_stage(ctx,input,process.environment(ctx),public,pins) end
     local roles = import("tools.pipeline.domains.launch.live_roles",opts)
+    if input.mode == "RejoinVariant" then
+        ctx.write_prefix = prefix_writer(ctx.root,import("tools.pipeline.core.data",opts))
+    end
     local deadline = os.mclock() + timeout
     record.phase = "approved-session-preparation"
     local function session()
+        local reviewed_inputs = {
+            mode=mode, pinsSha256=input.pinsSha256, stageManifestSha256=input.pins.StageManifestSha256,
+            protocolSha256=input.pins.ProtocolSha256, scenarioSha256=input.pins.ScenarioSha256,
+            hookSha256=input.pins.HookSha256
+        }
         local ok, provider = pcall(prepare,ctx,input,flags,deadline,trial_data)
-        if not ok or type(provider) ~= "table" then refuse(ctx,"Approved session preparation failed") end
-        return roles.supervise(ctx,process,input,provider,deadline,true)
+        if not ok or type(provider) ~= "table" then
+            record.reviewedSessionInputs = reviewed_inputs
+            record.failureCode = record.failureCode or reason_codes.code(ctx.launch_failure or provider)
+            refuse(ctx,"Approved session preparation failed")
+        end
+        if compact then
+            local selected, verify = public.images(env), input.verify
+            input.verify = function()
+                assert(type(provider.images) == "table" and provider.images.client == selected.client and
+                       provider.images.server == selected.server and provider.images.worker == selected.worker,
+                       "Provider role images differ from explicit compact publication")
+                return verify()
+            end
+        end
+        -- A Hostless or steady run has no session collection to hand to the publisher.
+        return roles.supervise(ctx,process,input,provider,deadline,
+                               mode ~= "PendingConnection" and mode ~= "Steady")
     end
     local result, collection, host_selection
     if input.contact then
@@ -275,6 +353,20 @@ function run(ctx,flags,subject)
     end
     assert(result == true,"Missing final session verdict")
     source("after")
+    if mode == "Steady" then
+        record.collectionScope = "windows-live-steady"
+        record.phase = "publish-steady-result"
+        local identity = import("tools.pipeline.domains.gameplay.session.identity",opts)
+        local data = identity.codec(path.join(ctx.root,"tools/pipeline/domains/gameplay"),
+                                    import("tools.pipeline.core.data",opts))
+        import("tools.pipeline.domains.launch.collection",opts).publish_steady(ctx.work_dir,record,data)
+        return result
+    end
+    if mode == "PendingConnection" then
+        -- Its own scope. No reader of a normal session collection accepts it.
+        record.collectionScope = "windows-live-pending-connection"
+        return result
+    end
     if input.trial then
         record.phase = "verify-final-trial-stage"
         trial.bind_stage(ctx,input,process.environment(ctx),public,pins)
@@ -288,5 +380,16 @@ function run(ctx,flags,subject)
     local fields,write = publisher.compose(ctx,input,collection,core)
     for key,value in pairs(fields) do record[key] = value end
     ctx.write_collection = write
+    return result
+end
+
+-- The launcher reports only the phase for an unrecognized failure, so keep a fixed code.
+function run(ctx,flags,subject)
+    local ok, result = pcall(perform,ctx,flags,subject)
+    if not ok then
+        local record = ctx.launch_record
+        if record then record.failureCode = record.failureCode or reason_codes.code(ctx.launch_failure or result) end
+        raise("%s",tostring(result))
+    end
     return result
 end

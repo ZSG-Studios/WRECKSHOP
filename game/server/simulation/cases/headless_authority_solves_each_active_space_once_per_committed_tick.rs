@@ -1,6 +1,21 @@
 #[test]
 fn headless_authority_solves_each_active_space_once_per_committed_tick() {
     let mut app = headless_app();
+    #[cfg(all(windows, debug_assertions))]
+    {
+        let hz = crate::shared::diagnostics::windows_qpc_frequency().unwrap();
+        app.insert_resource(PreApplyClock(hz)).add_systems(
+            FixedPostUpdate,
+            (move |trace: Res<Trace>, mut previous_end: Local<i64>| {
+                let (sample, frequency) = trace.records().back().unwrap().pre_apply_qpc.unwrap();
+                let end = crate::shared::diagnostics::h11_qpc().unwrap();
+                assert_eq!(frequency, hz);
+                assert!(*previous_end <= sample && sample <= end);
+                *previous_end = end;
+            })
+            .after(RecordTick),
+        );
+    }
     app.add_systems(FixedPreUpdate, check_pre_step)
         .add_systems(FixedPostUpdate, observe_solve.after(RecordTick))
         .add_systems(FixedLast, observe_fixed_last);

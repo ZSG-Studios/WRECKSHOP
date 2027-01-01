@@ -2,9 +2,37 @@
   "schema": 1,
   "id": "upstream-check-staleness",
   "expect": {
-    "matched": "current",
-    "stdout": "stale: changed retained upstream Cargo stdout",
-    "stderr": "stale: changed retained upstream Cargo stderr",
-    "nonzeroCargo": "stale: unsuccessful upstream Cargo terminal for workspace"
+    "workspace": {
+      "matched": "current",
+      "stdout": "stale: changed retained upstream Cargo stdout",
+      "stderr": "stale: changed retained upstream Cargo stderr",
+      "cargoReplaced": "stale: changed upstream Cargo executable for workspace",
+      "wrongCommand": "stale: changed upstream Cargo arguments for workspace",
+      "nonzeroCargo": "stale: unsuccessful upstream Cargo terminal for workspace"
+    },
+    "client": {
+      "matched": "current",
+      "stdout": "stale: changed retained upstream Cargo stdout",
+      "stderr": "stale: changed retained upstream Cargo stderr",
+      "cargoReplaced": "stale: changed upstream Cargo executable for client",
+      "wrongCommand": "stale: changed upstream Cargo arguments for client",
+      "nonzeroCargo": "stale: unsuccessful upstream Cargo terminal for client"
+    },
+    "server": {
+      "matched": "current",
+      "stdout": "stale: changed retained upstream Cargo stdout",
+      "stderr": "stale: changed retained upstream Cargo stderr",
+      "cargoReplaced": "stale: changed upstream Cargo executable for server",
+      "wrongCommand": "stale: changed upstream Cargo arguments for server",
+      "nonzeroCargo": "stale: unsuccessful upstream Cargo terminal for server"
+    },
+    "dev": {
+      "matched": "current",
+      "stdout": "stale: changed retained upstream Cargo stdout",
+      "stderr": "stale: changed retained upstream Cargo stderr",
+      "cargoReplaced": "stale: changed upstream Cargo executable for dev",
+      "wrongCommand": "stale: changed upstream Cargo arguments for dev",
+      "nonzeroCargo": "stale: unsuccessful upstream Cargo terminal for dev"
+    }
   }
 }

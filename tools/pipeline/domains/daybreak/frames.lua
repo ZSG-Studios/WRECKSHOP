@@ -1,11 +1,11 @@
+local path_guard=import("path_guard",{rootdir=os.scriptdir(),anonymous=true})
 -- Same request -> extraction -> readback join used at the ordinary clean-stop boundary.
 -- Pixel interpretation and strict PF1 review remain independent; this module cannot grant either verdict.
 local pcall=import("lib.lua.pcall",{anonymous=true})
 function observe(record,fields,core)
     assert(type(record.stdout)=="string" and path.is_absolute(record.stdout),"original rendering log path missing")
     if not os.isfile(record.stdout) then return end
-    local ancestor=record.stdout
-    while ancestor~=path.directory(ancestor) do assert(not os.islink(ancestor),"redirected original rendering log");ancestor=path.directory(ancestor) end
+    path_guard.check(record.stdout,"redirected original rendering log")
     assert(not os.islink(record.stdout) and os.filesize(record.stdout)<=67108864,"original rendering log redirected or oversized")
     local raw=io.readfile(record.stdout,{encoding="binary"})
     local tail=raw:match("([^\n]*)$") or ""
@@ -66,8 +66,7 @@ function observe(record,fields,core)
     local observed,expected=path.absolute(supplied),path.absolute(file)
     if os.host()=="windows" then observed=observed:lower();expected=expected:lower() end
     assert(observed==expected and os.isfile(file) and not os.islink(file),"original PNG path differs")
-    local current=file
-    while current~=path.directory(current) do assert(not os.islink(current),"redirected original PNG");current=path.directory(current) end
+    path_guard.check(file,"redirected original PNG")
     local image=assert(io.open(file,"rb"))
     local read,head=pcall(image.read,image,24)
     local close,closed=pcall(image.close,image)

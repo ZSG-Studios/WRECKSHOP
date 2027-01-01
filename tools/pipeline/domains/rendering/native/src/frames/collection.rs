@@ -19,17 +19,56 @@ fn recorded(row: &V, field: &str, expected: &Path) -> Result<()> {
     Ok(())
 }
 
-fn started<'a>(launcher: &'a V, role: &str, record: &V) -> Result<&'a V> {
+const PORTABLE_LAYER: &str = "launcher-collection";
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum ClosedFormat {
+    Portable,
+    Legacy,
+}
+
+fn closed_format(receipt: &V, launcher: &V) -> Result<ClosedFormat> {
+    match (receipt.get("evidenceLayer"), launcher.get("evidenceLayer")) {
+        (Some(result), Some(manifest)) if result == PORTABLE_LAYER && manifest == PORTABLE_LAYER => {
+            Ok(ClosedFormat::Portable)
+        }
+        (None, None) if ["daybreakEvidence", "collectionScope", "roleIdentities"]
+            .iter().all(|key| launcher.get(*key).is_none())
+            && ["sessionId", "materializedPlan", "materializedPlanSha256"]
+                .iter().all(|key| receipt.get(*key).is_none()) =>
+        {
+            Ok(ClosedFormat::Legacy)
+        }
+        _ => bail!("Mixed or unknown closed frame manifest format"),
+    }
+}
+
+fn frame_control_requested(format: ClosedFormat, child: &V, record: &V, role: &str, mode: &V) -> Result<bool> {
+    let control = match (child.get("frameControlRequested"), record.get("frameControlRequested")) {
+        (None, None) if format == ClosedFormat::Legacy => false,
+        (Some(flag), Some(value)) if flag == value => {
+            flag.as_bool().context("Invalid original frame-control selection")?
+        }
+        _ => bail!("Original launcher and collection frame-control selections differ or are absent"),
+    };
+    ensure!(!control || (role == "A" && mode == "EarlyMovement"),
+        "Ineligible original frame-control selection");
+    Ok(control)
+}
+
+fn started<'a>(launcher: &'a V, role: &str, record: &V, format: ClosedFormat) -> Result<&'a V> {
     let mut rows = launcher["processes"].as_array().context("Missing launcher process list")?
         .iter().filter(|r| r["role"] == role);
     let child = rows.next().context("Missing original client process")?;
     let capture = text(record, "native_capture")?;
     // The closed launcher separates the requested stop from its diagnostics.
     // Earlier supervisor manifests stored the diagnostics directly in stop.
-    let diagnostics = if launcher["evidenceLayer"] == "launcher-collection" {
+    let diagnostics = if format == ClosedFormat::Portable {
         ensure!(child["stop"] == record["stop_mode"], "Different original stop mode");
         &child["stopDiagnostics"]
     } else {
+        ensure!(child["stop"].is_object() && child.get("stopDiagnostics").is_none(),
+            "Expected legacy supervisor stop diagnostics");
         &child["stop"]
     };
     ensure!(rows.next().is_none() && child["directory"] == role && child["capture"] == capture
@@ -167,8 +206,9 @@ pub(super) fn load(root: &Path, role: &str) -> Result<Snapshot> {
         && launcher["command"] == "live-session" && launcher["schema"] == 1 && launcher["result"] == "pass"
         && launcher["released"] == true && launcher["host"] == "windows" && launcher["target"] == "windows"
         && launcher["arch"] == "x86_64", "Expected a closed original Windows session");
+    let format = closed_format(&receipt, &launcher)?;
     let collection_path = root.join("daybreak-collection.json");
-    let bytes = if launcher["evidenceLayer"] == "launcher-collection" {
+    let bytes = if format == ClosedFormat::Portable {
         let evidence = &launcher["daybreakEvidence"];
         ensure!(evidence["path"] == "daybreak-collection.json", "Foreign original collection path");
         original(&collection_path, &evidence["sha256"])?
@@ -184,6 +224,7 @@ pub(super) fn load(root: &Path, role: &str) -> Result<Snapshot> {
         "LaneLimit" => "windows-live-lane-limit",
         "Protocol" => "windows-live-protocol",
         "RejoinVariant" => "windows-live-rejoin-variants",
+        "ContactDenial" => "windows-live-contact-denial",
         _ => bail!("Unsupported closed Movement collection"),
     };
     let plan = original(&root.join("materialized-plan.json"), &collection["planSha256"])?;
@@ -199,7 +240,30 @@ pub(super) fn load(root: &Path, role: &str) -> Result<Snapshot> {
         && session > 0 && record["run"] == session && record["session"] == session
         && session.checked_add(offset) == Some(process) && record["role"] == role
         && (!matches!(role, "Blank" | "BCrash") || collection["mode"] == "Full"), "Collection, plan or client identity differs");
-    let child = started(&launcher, role, record)?;
+    if format == ClosedFormat::Portable {
+        let subject = &plan["Subject"];
+        let mode = &collection["mode"];
+        let launcher_scope = if mode == "Full" { "windows-live" } else { scope };
+        ensure!(receipt["subject"] == *subject && launcher["subject"] == *subject
+            && receipt["run"] == run && launcher["runId"] == run
+            && receipt["sessionId"] == session && launcher["sessionId"] == session
+            && receipt["mode"] == *mode && launcher["mode"] == *mode
+            && launcher["scope"] == launcher_scope && launcher["collectionScope"] == scope,
+            "Closed result, launcher and client collection identity differ");
+        for manifest in [&receipt, &launcher] {
+            ensure!(manifest["materializedPlan"] == "materialized-plan.json"
+                && manifest["materializedPlanSha256"] == collection["planSha256"],
+                "Closed result, launcher and client collection plan pins differ");
+        }
+        ensure!(launcher["anchorTick"] == plan["AnchorTick"]
+            && launcher["roleIdentities"][role] == process,
+            "Closed launcher anchor or client identity differs");
+    }
+    let child = started(&launcher, role, record, format)?;
+    if format == ClosedFormat::Portable {
+        ensure!(child["identity"] == process, "Closed launcher client process identity differs");
+    }
+    let control = frame_control_requested(format, child, record, role, &collection["mode"])?;
     let [stdout, stderr] = logs(&root.join(role), child, record)?;
     let stdout = std::str::from_utf8(&stdout)?;
     let visual = &record["visual"];
@@ -231,13 +295,7 @@ pub(super) fn load(root: &Path, role: &str) -> Result<Snapshot> {
     ensure!(capture.finished && !capture.rows.is_empty() && capture.dropped == 0 && capture.gaps.is_empty()
         && (blank || (record["capture_header"]["originalRaw"] == first && record["capture_end"]["originalRaw"] == last)),
         "Incomplete or changed original PF1 capture");
-    let control = match (child.get("frameControlRequested"), record.get("frameControlRequested")) {
-        (None, None) => false,
-        (Some(flag), Some(value)) if flag == value => flag.as_bool().context("Invalid original frame-control selection")?,
-        _ => bail!("Original launcher and collection frame-control selections differ"),
-    };
-    ensure!(!control || (role == "A" && collection["mode"] == "EarlyMovement"),
-        "Ineligible original frame-control selection");
+
     let mut log = log_rows(stdout.as_bytes(), control, false)?;
     if control { log.extend(log_rows(stderr.as_slice(), true, true)?); }
     let mut report = json!({"schemaVersion":1,"scope":"rendered-window-readback","role":role,
@@ -252,4 +310,72 @@ pub(super) fn load(root: &Path, role: &str) -> Result<Snapshot> {
     }
     let samples = Some(image_candidates(&log, capture.rows));
     Ok(Snapshot {control, log, trace, header, directory, report, samples, images:BTreeMap::new()})
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    include!("cases/closed_movement_collection_fixture.rs");
+    include!("cases/contact_denial_collection_is_read.rs");
+    include!("cases/contact_denial_and_other_scopes_do_not_mix.rs");
+    include!("cases/unknown_collection_mode_is_refused.rs");
+
+    #[test]
+    fn closed_manifests_require_agreed_format_before_reading_capture() -> Result<()> {
+        let portable = json!({"evidenceLayer": PORTABLE_LAYER});
+        let legacy = json!({});
+        let unknown = json!({"evidenceLayer": "other"});
+        let null_layer = json!({"evidenceLayer": null});
+
+        const MIXED: &str = "Mixed or unknown closed frame manifest format";
+        const DIFFER: &str = "Original launcher and collection frame-control selections differ or are absent";
+        const INVALID: &str = "Invalid original frame-control selection";
+        const INELIGIBLE: &str = "Ineligible original frame-control selection";
+        fn refusal<T: std::fmt::Debug>(result: Result<T>) -> String {
+            result.unwrap_err().to_string()
+        }
+
+        assert_eq!(closed_format(&portable, &portable)?, ClosedFormat::Portable);
+        assert_eq!(closed_format(&legacy, &legacy)?, ClosedFormat::Legacy);
+        for (receipt, launcher) in [
+            (&portable, &legacy),
+            (&legacy, &portable),
+            (&portable, &unknown),
+            (&unknown, &unknown),
+            (&null_layer, &legacy),
+        ] {
+            assert_eq!(refusal(closed_format(receipt, launcher)), MIXED);
+        }
+        let requested = json!({"frameControlRequested": true});
+        let ordinary = json!({"frameControlRequested": false});
+        let invalid = json!({"frameControlRequested": "true"});
+        let mode = json!("EarlyMovement");
+        let selection = |child: &V, record: &V| {
+            frame_control_requested(ClosedFormat::Portable, child, record, "A", &mode)
+        };
+        assert!(selection(&requested, &requested)?);
+        assert!(!selection(&ordinary, &ordinary)?);
+        let null = json!({"frameControlRequested": null});
+        for (child, record, expected) in [
+            (&legacy, &legacy, DIFFER), (&legacy, &ordinary, DIFFER), (&ordinary, &legacy, DIFFER),
+            (&requested, &ordinary, DIFFER), (&invalid, &invalid, INVALID), (&null, &null, INVALID),
+        ] {
+            assert_eq!(refusal(selection(child, record)), expected);
+        }
+        assert_eq!(refusal(frame_control_requested(ClosedFormat::Portable, &requested, &requested, "B", &mode)), INELIGIBLE);
+        assert_eq!(refusal(frame_control_requested(ClosedFormat::Portable, &requested, &requested, "A", &json!("Full"))), INELIGIBLE);
+        assert!(!frame_control_requested(ClosedFormat::Legacy, &legacy, &legacy, "A", &mode)?);
+        for key in ["daybreakEvidence", "collectionScope", "roleIdentities"] {
+            let mut launcher = legacy.clone();
+            launcher[key] = json!(null);
+            assert_eq!(refusal(closed_format(&legacy, &launcher)), MIXED);
+        }
+        for key in ["sessionId", "materializedPlan", "materializedPlanSha256"] {
+            let mut receipt = legacy.clone();
+            receipt[key] = json!(null);
+            assert_eq!(refusal(closed_format(&receipt, &legacy)), MIXED);
+        }
+        Ok(())
+    }
 }

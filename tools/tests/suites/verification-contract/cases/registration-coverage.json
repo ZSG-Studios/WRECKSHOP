@@ -2,5 +2,5 @@
   "id": "registration-coverage",
   "check": "coverage",
   "suite": "verification-contract",
-  "count": 61
+  "count": 64
 }

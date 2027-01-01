@@ -1,10 +1,10 @@
 -- Retain the original and supplemental selector sets across source moves.
--- The 83 additional entries also pin the group, physical status and OS gate.
-local count = 123
+-- The 156 additional entries also pin the group, physical status and OS gate.
+local count = 196
 local initial = 40
-local additional = 83
+local additional = 156
 local initial_sha256 = "0F09ABD39410F83CC1D54886326A673B39DD7C159E57EECFE9C884FF191E0048"
-local additional_sha256 = "E21E09B8907DC60A470AF1CC962206B34DBF3EED92470430D660D3D7EA5A4150"
+local additional_sha256 = "9FCD13F396BF2388D13633577140CAAB277723759684670D9C81E9F43972A9F8"
 
 local function groups(ctx)
     local api = import("server_selection",{rootdir=path.join(ctx.root,"tools/pipeline/core"),anonymous=true})

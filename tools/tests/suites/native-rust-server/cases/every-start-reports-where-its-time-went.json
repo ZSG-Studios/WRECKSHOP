@@ -1,0 +1,7 @@
+{
+  "id": "every-start-reports-where-its-time-went",
+  "filter": "runtime::supervisor::tests::every_start_reports_where_its_time_went",
+  "source": "game/runtime/cases/supervisor/every_start_reports_where_its_time_went.rs",
+  "group": "adapter-timing",
+  "windows_only": false
+}

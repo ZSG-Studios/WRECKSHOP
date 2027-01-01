@@ -56,7 +56,9 @@ local function diagnostic_lines(values)
     return count == #values
 end
 
-function stop_failure(role, mode, code, output, errors, epoch)
+-- replaced is the variant and epoch of the Host's replacement record, given only
+-- when the provider held that record before it asked for the stop.
+function stop_failure(role, mode, code, output, errors, epoch, replaced)
     assert(roles[role] and (mode == "Clean" or mode == "Crash"), "unknown role or stop mode")
     if not integer(code) then return "native status unavailable" end
     assert(diagnostic_lines(output) and diagnostic_lines(errors), "missing stop diagnostics")
@@ -78,6 +80,22 @@ function stop_failure(role, mode, code, output, errors, epoch)
         return nil, {verdict = role == "Blank" and "blank-local-exit" or "protocol-local-exit"}
     end
     local request_error = role .. " leave request does not match the observed epoch"
+    -- WS-216: the Host closed this client when it admitted the same player again,
+    -- so its later quit finds no session.
+    if replaced and replaced.variant == "concurrent-same-player" and role == "B" and
+       type(epoch) == "number" and epoch > 0 and epoch % 1 == 0 and replaced.epoch == epoch and
+       #output == 1 and output[1] == "client_leave phase=local_exit scope=no_session epoch=none" then
+        return nil, {verdict = "client-replaced-local-exit", epoch = epoch, hostRetirement = "replacement"}
+    end
+    -- A quit before the first baseline has no epoch to bind. Once a baseline is
+    -- observed, only the epoch-bound lines below are accepted.
+    if epoch == nil and #output == 2 and
+       output[1] == "client_leave phase=requested scope=pending_connection epoch=none tick=none" then
+        if output[2] ~= "client_leave phase=disconnected scope=pending_connection epoch=none" then
+            return role .. " disconnect did not follow the matching leave request"
+        end
+        return nil, {verdict = "client-pending-disconnect", hostRetirement = "pending independent observation"}
+    end
     if type(epoch) ~= "number" or epoch <= 0 or epoch % 1 ~= 0 or #output ~= 2 or type(output[1]) ~= "string" then
         return request_error
     end
@@ -140,11 +158,12 @@ function script_guard(role,attempt,file,launched)
            launched.Script == file and path.is_absolute(file),"Wrong original client script")
     local digest = launched.ScriptSha256
     local function verify()
-        assert(os.isfile(file) and not os.islink(file) and hash.sha256(file):upper() == digest,
-               "Original client script changed")
+        assert(os.isfile(file) and not os.islink(file),"Original client script changed")
+        local checked = hash.sha256(file):upper()
+        assert(checked == digest,"Original client script changed")
+        return checked
     end
-    verify()
-    return verify
+    return verify,verify()
 end
 
 -- Copy the original A input into the public plan before it is serialized. The
@@ -183,6 +202,27 @@ function check_h11(plan, digest, launched, scope)
     return selected
 end
 
+-- An independent reviewer writes this designation. Capture embeds it and the
+-- provider checks it again, so both hold it to the same terms and input pins.
+function h11_selection(selected, pins, data)
+    local refusal = "independently reviewed original H11 designation required"
+    local function pin(value)
+        return type(value) == "string" and #value == 64 and value:match("^[0-9A-F]+$") ~= nil
+    end
+    assert(data.is_object(selected) and selected.SchemaVersion == 1 and selected.Kind == "SupervisedH11" and
+           selected.ScriptParticipant == "A:1" and selected.OpenSeconds == 30 and selected.AlignedTick == 1800 and
+           type(selected.SetupReviewRef) == "string" and selected.SetupReviewRef:match("%S") and
+           #selected.SetupReviewRef <= 256, refusal)
+    local fields = {SchemaVersion=true, Kind=true, ScriptParticipant=true, OpenSeconds=true, AlignedTick=true,
+                    SetupReviewRef=true, ScenarioSha256=true, SourceSha256=true, HookSha256=true}
+    for key in pairs(selected) do assert(fields[key], refusal) end
+    for _, name in ipairs({"ScenarioSha256", "SourceSha256", "HookSha256"}) do
+        assert(pin(selected[name]) and selected[name] == pins[name],
+               "original H11 reviewed input correspondence differs")
+    end
+    return selected
+end
+
 local function append(first, later)
     if first and later then return first .. "; " .. later end
     return first or later
@@ -216,6 +256,7 @@ function cleanup_observation(preparation,release)
     if type(preparation) == "table" and preparation.primary == "failed" then
         report.preparation = "failed"
         report.preparationCleanup = preparation.cleanup_complete == true and "complete" or "unconfirmed"
+        if type(release) ~= "table" then report.release = "unavailable" end
     end
     if type(release) == "table" then
         report.release = release.complete == true and "complete" or "unconfirmed"

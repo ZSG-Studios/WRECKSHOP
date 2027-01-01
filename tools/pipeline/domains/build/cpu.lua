@@ -23,16 +23,33 @@ function graph(ctx,e,work)
     return true
 end
 
+-- Use the existing normal server publication for both images. Its receipt
+-- binds the adjacent worker and the server to the same current build inputs.
+local function server_products(ctx,e)
+    local home = path.join(e.output,"live","server")
+    local server = path.join(home,"wreckshop" .. e.exe_suffix)
+    local worker = path.join(home,"wreckshop-worker" .. e.exe_suffix)
+    local server_hash = e.files.file_hash(server)
+    local proof = module(ctx,"domains.build.private_files").role(ctx,e,server)
+    assert(proof.worker and e.files.file_hash(server) == server_hash and
+        e.files.file_hash(worker) == proof.worker,"Linux server publication changed")
+    return server,worker,{server=server_hash,worker=proof.worker,buildReceipt=proof.receiptSha256}
+end
+
+local function verify_products(ctx,e,expected)
+    local _,_,actual = server_products(ctx,e)
+    assert(actual.server == expected.server and actual.worker == expected.worker and
+        actual.buildReceipt == expected.buildReceipt,"Linux build receipt or image changed")
+end
+
 local function execute(ctx,e,id,spec,work)
     assert(spec.schema == 1 and spec.id == id,"wrong Linux CPU contract")
-    local dir = path.join(e.output,e.target_triple,"debug")
     if id == "role-graph" then
         assert(spec.source == "tools/pipeline/domains/launch/graph.lua" and spec.control == "bevy_render","wrong client control")
         return graph(ctx,e,work)
     elseif id == "check-rust-worker" then
         assert(spec.profile == "direct" and spec.seconds == 600 and spec.source == "addons/rust/movement/shared/src/bridge.rs","wrong Rust control")
-        local worker = path.join(dir,"wreckshop-worker" .. e.exe_suffix)
-        local before = e.files.file_hash(worker)
+        local _,worker,inputs = server_products(ctx,e)
         local wasm = path.join(work,"movement-rust.wasm")
         module(ctx,"domains.build.installation").verify(e,false,{rust=true})
         e.invoke(e,e.rustc,{"--target","wasm32-unknown-unknown","--crate-type","cdylib","--edition","2021",
@@ -41,19 +58,23 @@ local function execute(ctx,e,id,spec,work)
             "-C","link-arg=stack-size=4096","-C","link-arg=--initial-memory=65536","-C","link-arg=--max-memory=65536",
             path.join(ctx.root,spec.source),"-o",wasm})
         local digest = e.files.file_hash(wasm)
+        verify_products(ctx,e,inputs)
+        inputs.module = digest
+        e.files.write_record(path.join(work,"inputs.json"),inputs)
         local output,err = e.invoke(e,worker,{"--check-addon","direct",wasm},{timeout=600000,stdout=path.join(work,"test.log")})
         module(ctx,"domains.build.guests").verdict(ctx,output,err)
-        assert(before == e.files.file_hash(worker) and digest == e.files.file_hash(wasm),"Linux worker or module changed")
+        verify_products(ctx,e,inputs)
+        assert(digest == e.files.file_hash(wasm),"Linux worker module changed")
         if ctx.command == id then e.files.publish(wasm,path.join(e.data,"target/guests/movement-rust.wasm"),digest) end
-        e.files.write_record(path.join(work,"inputs.json"),{worker=before,module=digest})
     elseif id == "startup-blank" then
         assert(spec.experience == "blank" and spec.seconds == 60 and spec.source == "experiences/blank/tests/expected/startup.txt","wrong blank fixture")
         assert(not os.exists(path.join(ctx.root,"experiences/sandbox")),"blank startup requires absent Sandbox")
-        local server = path.join(dir,"wreckshop" .. e.exe_suffix)
-        local before = e.files.file_hash(server)
+        local server,_,inputs = server_products(ctx,e)
+        e.files.write_record(path.join(work,"inputs.json"),inputs)
         local expected = io.readfile(path.join(ctx.root,spec.source)):gsub("\r\n","\n"):gsub("\n$","") .. "\n"
         local output,err = e.invoke(e,server,{"--startup",ctx.root,"blank"},{timeout=60000,stdout=path.join(work,"startup.log")})
-        assert(output == expected and err == "" and before == e.files.file_hash(server),"blank startup output or binary changed")
+        verify_products(ctx,e,inputs)
+        assert(output == expected and err == "","blank startup output changed")
     else raise("Unknown CPU case %s",id) end
     return true
 end
@@ -65,6 +86,9 @@ function verify(ctx)
     return module(ctx,"domains.build.suite").run(ctx,function(current,row,spec,work)
         assert(expected[row.id],"unexpected CPU selector")
         e = e or module(ctx,"core.build").env(ctx)
-        return execute(current,e,row.id,spec,work)
+        if row.id == "role-graph" then return execute(current,e,row.id,spec,work) end
+        return e.files.exclusive(path.join(e.data,"locks/native-products.lock"),function()
+            return execute(current,e,row.id,spec,work)
+        end)
     end)
 end

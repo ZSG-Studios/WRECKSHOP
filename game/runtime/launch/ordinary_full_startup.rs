@@ -23,23 +23,29 @@ pub(crate) fn run_with_ordinary_full_selection(
     let Some(selected) = selection else {
         return crate::server::run(config);
     };
-    let (frontend, mut storage) = select_supervised_ordinary_full(
-        &selected.run_label,
-        selected.actual_host_scope,
-        selected.independently_reviewed_scenario_sha256,
+    let (frontend, mut storage) = crate::server::before_start(
+        &config,
+        select_supervised_ordinary_full(
+            &selected.run_label,
+            selected.actual_host_scope,
+            selected.independently_reviewed_scenario_sha256,
+        ),
     )?;
     // This is the SAME owned fixture-data mechanism, not a second worker.
     // Only the mutually exclusive explicit Full path supplies this job.
-    let mut io = FixtureIoOwner::start(
-        move |cancel| {
-            while !cancel.load(Ordering::Acquire) {
-                storage.service_storage_once()?;
-                // Original fixture data polling cadence; no new deadline or game wait.
-                std::thread::sleep(Duration::from_millis(10));
-            }
-            storage.drain_submitted_result_on_close()
-        },
-        "ordinary Full fixture data owner unavailable",
+    let mut io = crate::server::before_start(
+        &config,
+        FixtureIoOwner::start(
+            move |cancel| {
+                while !cancel.load(Ordering::Acquire) {
+                    storage.service_storage_once()?;
+                    // Original fixture data polling cadence; no new deadline or game wait.
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+                storage.drain_submitted_result_on_close()
+            },
+            "ordinary Full fixture data owner unavailable",
+        ),
     )?;
     // ST42 supplies actual recorder binding and immediate native owned-verdict submit.
     let app = crate::server::run_with_app(config, move || {

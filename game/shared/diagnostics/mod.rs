@@ -1,4 +1,4 @@
-#[cfg(all(windows, debug_assertions))]
+#[cfg(windows)]
 pub(crate) fn h11_qpc() -> Option<i64> {
     #[link(name = "kernel32")]
     unsafe extern "system" {
@@ -10,7 +10,7 @@ pub(crate) fn h11_qpc() -> Option<i64> {
     (ok != 0 && value > 0).then_some(value)
 }
 
-#[cfg(all(windows, debug_assertions))]
+#[cfg(windows)]
 pub(crate) fn windows_qpc_frequency() -> Option<i64> {
     #[link(name = "kernel32")]
     unsafe extern "system" {
@@ -126,6 +126,39 @@ pub enum RecordStatus {
     WriterClosed,
 }
 
+/// QPC reads on both sides of the recorder origin, which lies from count to count + gap.
+#[cfg_attr(not(windows), allow(dead_code))]
+struct OriginQpc {
+    count: i64,
+    gap: i64,
+    hz: i64,
+}
+
+#[cfg(windows)]
+fn read_origin() -> (Instant, Metric<OriginQpc>) {
+    let hz = windows_qpc_frequency();
+    let before = h11_qpc();
+    let origin = Instant::now();
+    let after = h11_qpc();
+    let qpc = match (before, after, hz) {
+        (Some(count), Some(after), Some(hz)) if after >= count => Metric::Measured(OriginQpc {
+            count,
+            gap: after - count,
+            hz,
+        }),
+        _ => Metric::Unavailable(Unavailable::NotSampled),
+    };
+    (origin, qpc)
+}
+
+#[cfg(not(windows))]
+fn read_origin() -> (Instant, Metric<OriginQpc>) {
+    (
+        Instant::now(),
+        Metric::Unavailable(Unavailable::Unsupported),
+    )
+}
+
 struct Record {
     #[cfg(all(windows, debug_assertions))]
     h11_qpc: Option<i64>,
@@ -149,6 +182,7 @@ pub struct Recorder {
     origin: Instant,
     attempted: u64,
     enqueued: u64,
+    last_elapsed: Duration,
     disconnected: bool,
 }
 
@@ -164,10 +198,10 @@ impl Recorder {
         identity: CaptureIdentity,
     ) -> io::Result<Self> {
         let (sender, receiver) = mpsc::sync_channel(QUEUE_CAPACITY);
-        let origin = Instant::now();
+        let (origin, origin_qpc) = read_origin();
         let writer = thread::Builder::new()
             .name("wreckshop-diagnostics".into())
-            .spawn(move || write_capture(output, identity, receiver))?;
+            .spawn(move || write_capture(output, identity, origin_qpc, receiver))?;
         Ok(Self {
             sender,
             writer,
@@ -176,6 +210,7 @@ impl Recorder {
             h11_enabled: false,
             attempted: 0,
             enqueued: 0,
+            last_elapsed: Duration::ZERO,
             disconnected: false,
         })
     }
@@ -189,12 +224,15 @@ impl Recorder {
         self.record_at(sample, self.elapsed())
     }
 
-    fn record_at(&mut self, sample: Sample, elapsed: Duration) -> RecordStatus {
+    /// Submit a sample observed earlier, stamped with Recorder::elapsed at that time.
+    /// A stamp before the last queued one is refused. Like any other loss, it is
+    /// returned as Dropped and written as a gap, so the capture never runs backwards.
+    pub(crate) fn record_at(&mut self, sample: Sample, elapsed: Duration) -> RecordStatus {
         self.attempted = self.attempted.saturating_add(1);
         if self.disconnected {
             return RecordStatus::WriterClosed;
         }
-        if self.enqueued == MAX_WRITTEN_SAMPLES {
+        if self.enqueued == MAX_WRITTEN_SAMPLES || elapsed < self.last_elapsed {
             return RecordStatus::Dropped;
         }
 
@@ -220,6 +258,7 @@ impl Recorder {
         match self.sender.try_send(Message::Sample(record)) {
             Ok(()) => {
                 self.enqueued += 1;
+                self.last_elapsed = elapsed;
                 RecordStatus::Queued
             }
             Err(TrySendError::Full(_)) => RecordStatus::Dropped,
@@ -247,16 +286,24 @@ impl Recorder {
 fn write_capture(
     mut output: impl Write,
     identity: CaptureIdentity,
+    origin_qpc: Metric<OriginQpc>,
     receiver: Receiver<Message>,
 ) -> io::Result<()> {
-    wire::header(&mut output, identity)?;
+    // Rows are built here and handed over in one write, so a buffered output only
+    // flushes whole rows. A killed process then leaves a capture that ends on a row.
+    // Rows still buffered are lost, and there is no `end` row.
+    let mut row = Vec::new();
+    wire::header(&mut row, identity, &origin_qpc)?;
+    output.write_all(&row)?;
     let mut last_sequence = 0;
     let mut written = 0;
     for message in receiver {
+        row.clear();
         match message {
             Message::Sample(record) => {
-                wire::gap(&mut output, last_sequence, record.sequence - 1)?;
-                wire::sample(&mut output, &record)?;
+                wire::gap(&mut row, last_sequence, record.sequence - 1)?;
+                wire::sample(&mut row, &record)?;
+                output.write_all(&row)?;
                 if matches!(
                     &record.sample,
                     Sample::GamePeerConnected { .. }
@@ -269,11 +316,89 @@ fn write_capture(
                 written += 1;
             }
             Message::End { attempted } => {
-                wire::gap(&mut output, last_sequence, attempted)?;
-                wire::end(&mut output, attempted, written)?;
+                wire::gap(&mut row, last_sequence, attempted)?;
+                wire::end(&mut row, attempted, written)?;
+                output.write_all(&row)?;
                 break;
             }
         }
     }
     output.flush()
+}
+
+#[cfg(test)]
+mod writer_tests {
+    use super::*;
+
+    /// Keeps each write that reaches the output, as the file would receive it.
+    #[derive(Default)]
+    struct Writes(Vec<Vec<u8>>);
+
+    impl Write for Writes {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            self.0.push(bytes.to_vec());
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    fn identity() -> CaptureIdentity {
+        CaptureIdentity {
+            run_id: 11,
+            session_id: 22,
+            process: 31,
+            role: Role::Client,
+        }
+    }
+
+    fn origin() -> Metric<OriginQpc> {
+        Metric::Measured(OriginQpc {
+            count: 1,
+            gap: 2,
+            hz: 3,
+        })
+    }
+
+    /// Small, so that rows cross the buffer's end often. No row length divides it.
+    const CAPACITY: usize = 512;
+
+    /// Enough rows to pass 8 KiB several times, with lost ranges.
+    fn sequences() -> impl Iterator<Item = u64> {
+        (1..=400).filter(|sequence| sequence % 10 != 0)
+    }
+
+    fn record(sequence: u64) -> Record {
+        Record {
+            #[cfg(all(windows, debug_assertions))]
+            h11_qpc: None,
+            sequence,
+            elapsed: Duration::from_nanos(sequence),
+            sample: Sample::Link(Link {
+                phase: LinkPhase::Input,
+                epoch: Some(u64::MAX),
+                input_sequence: Some(sequence),
+                request_id: None,
+                tick: Some(sequence),
+                frame: None,
+            }),
+        }
+    }
+
+    /// Queue every record and close the channel, with a footer only when asked.
+    fn queued(end: Option<u64>) -> Receiver<Message> {
+        let (sender, receiver) = mpsc::sync_channel(QUEUE_CAPACITY);
+        for sequence in sequences() {
+            assert!(sender.try_send(Message::Sample(record(sequence))).is_ok());
+        }
+        if let Some(attempted) = end {
+            assert!(sender.try_send(Message::End { attempted }).is_ok());
+        }
+        receiver
+    }
+
+    include!("cases/every_write_to_an_unfinished_capture_ends_a_row.rs");
+    include!("cases/whole_row_writes_keep_the_complete_capture_bytes.rs");
 }

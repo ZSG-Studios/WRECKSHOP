@@ -1,0 +1,7 @@
+{
+  "id": "replacement-generation-overflow-preserves-current-admission",
+  "filter": "server::authority::tests::replacement_generation_overflow_preserves_current_admission",
+  "source": "game/server/authority/cases/tests/replacement_generation_overflow_preserves_current_admission.rs",
+  "group": "applied-input",
+  "windows_only": false
+}

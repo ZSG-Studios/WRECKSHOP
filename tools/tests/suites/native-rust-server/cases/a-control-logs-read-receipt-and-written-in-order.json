@@ -1,0 +1,7 @@
+{
+  "id": "a-control-logs-read-receipt-and-written-in-order",
+  "filter": "server::authority::controls::control_log_tests::a_control_logs_read_receipt_and_written_in_order",
+  "source": "game/server/authority/cases/controls/a_control_logs_read_receipt_and_written_in_order.rs",
+  "group": "control-files",
+  "windows_only": true
+}

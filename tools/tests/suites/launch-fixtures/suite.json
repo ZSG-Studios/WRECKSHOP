@@ -10,6 +10,14 @@
     {"id":"performance-and-h11-rows","file":"cases/performance-and-h11-rows.json"},
     {"id":"impairment-row-order","file":"cases/impairment-row-order.json"},
     {"id":"pins-run-summary","file":"cases/pins-run-summary.json"},
-    {"id":"rejoin-plans-and-receipts","file":"cases/rejoin-plans-and-receipts.json"}
+    {"id":"rejoin-plans-and-receipts","file":"cases/rejoin-plans-and-receipts.json"},
+    {"id":"barrier-evidence","file":"cases/barrier-evidence.json","native_source":"tools/tests/suites/launch-fixtures/cases/barrier-evidence.lua"},
+    {"id":"contact-review","file":"cases/contact-review.json","native_source":"tools/tests/suites/launch-fixtures/cases/contact-review.lua"},
+    {"id":"selected-row-envelope","file":"cases/selected-row-envelope.json","native_source":"tools/tests/suites/launch-fixtures/cases/selected-row-envelope.lua"},
+    {"id":"contact-host-revalidation","file":"cases/contact-host-revalidation.json","native_source":"tools/tests/suites/launch-fixtures/cases/contact-host-revalidation.lua"},
+    {"id":"selected-original-acceptance","file":"cases/selected-original-acceptance.json","native_source":"tools/tests/suites/launch-fixtures/cases/selected-original-acceptance.lua"},
+    {"id":"contact-join","file":"cases/contact-join.json","native_source":"tools/tests/suites/launch-fixtures/cases/contact-join.lua"},
+    {"id":"selected-row-source-change","file":"cases/selected-row-source-change.json","native_source":"tools/tests/suites/launch-fixtures/cases/selected-row-source-change.lua"},
+    {"id":"selected-row-producer-boundary","file":"cases/selected-row-producer-boundary.json","native_source":"tools/tests/suites/launch-fixtures/cases/selected-row-producer-boundary.lua"}
   ]
 }

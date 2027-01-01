@@ -1,0 +1,7 @@
+{
+  "id": "accepted-load-requires-the-original-complete-frame",
+  "filter": "runtime::supervisor::tests::accepted_load_requires_the_original_complete_frame",
+  "source": "game/runtime/cases/supervisor/accepted_load_requires_the_original_complete_frame.rs",
+  "group": "adapter-timing",
+  "windows_only": false
+}

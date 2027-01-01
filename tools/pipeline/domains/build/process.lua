@@ -1,5 +1,38 @@
 local process = import("core.base.process")
 
+function await_exit(wait, opt)
+    if opt.started then opt.started() end
+    local timeout = opt.timeout or -1
+    local finished, status = wait(timeout)
+    if finished == 0 and timeout > 0 and opt.expired then opt.expired() end
+    return finished, status
+end
+
+function stop_pending(kill, wait)
+    local termination_failed
+    try {
+        kill,
+        catch {function () termination_failed = true end}
+    }
+    local reaped, exit = wait(5000)
+    assert(reaped == 1 and type(exit) == "number", "native process reaping unconfirmed")
+    assert(not termination_failed, "native process termination failed")
+end
+
+-- Xmake's scheduler can fail the whole caller on a Windows poller error. An
+-- unregistered coroutine selects the native wait for the same process handle.
+function native_call(action)
+    return coroutine.wrap(action)()
+end
+
+-- Every other pipeline child wait goes through this. Only Windows has the
+-- poller fault. An action must not tail-call os.execv, os.runv or os.iorunv:
+-- Xmake finds their sandbox on the action's own frame.
+function guarded(host, action)
+    if host == "windows" then return native_call(action) end
+    return action()
+end
+
 -- Pass a complete environment block. os.execv's envs option overlays the host.
 function run(e, program, argv, opt)
     opt = opt or {}
@@ -15,12 +48,16 @@ function run(e, program, argv, opt)
     local out, err = opt.stdout or stem .. ".stdout", opt.stderr or stem .. ".stderr"
     assert(not os.exists(out) and not os.exists(err) and not os.islink(out) and not os.islink(err), "capture already exists")
     local proc, finished, status, failure
+    -- Cargo and every other build child runs under a coordinator, so a poller
+    -- abort cannot be allowed to strand one, whichever route started it.
+    local function wait(timeout)
+        return guarded(e.host, function() return proc:wait(timeout) end)
+    end
     try {
         function ()
             proc = assert(process.openv(program, argv, {curdir = opt.curdir or e.root, envs = envs,
                 stdout = out, stderr = err}), "no process handle")
-            if opt.started then opt.started() end
-            finished, status = proc:wait(opt.timeout or -1)
+            finished, status = await_exit(wait, opt)
         end,
         catch {function () failure = true end},
         finally {function ()
@@ -28,12 +65,10 @@ function run(e, program, argv, opt)
                 try {
                     function ()
                         if finished ~= 1 then
-                            proc:kill()
-                            local reaped, exit = proc:wait(5000)
-                            assert(reaped == 1 and type(exit) == "number", "native process reaping unconfirmed")
+                            stop_pending(function () proc:kill() end, wait)
                         end
                     end,
-                    finally {function () proc:close() end}
+                    finally {function () guarded(e.host, function() return proc:close() end) end}
                 }
             end
         end}

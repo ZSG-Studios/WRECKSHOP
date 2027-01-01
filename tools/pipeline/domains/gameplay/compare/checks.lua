@@ -150,6 +150,11 @@ local function change(t, c)
 end
 
 function check(ctx, row, spec, work)
+    if spec.native_source then
+        -- A control that reads files, not a recording edit.
+        local source = path.join(ctx.root, spec.native_source)
+        return import(path.basename(source), {rootdir = path.directory(source), anonymous = true}).run(ctx, work)
+    end
     local dir = path.join(ctx.root, "tools/pipeline/domains/gameplay/compare")
     local t = recording(json.loadfile(path.join(dir, "lanes.json")))
     local oracle = json.loadfile(path.join(dir, "checkpoints.json"))

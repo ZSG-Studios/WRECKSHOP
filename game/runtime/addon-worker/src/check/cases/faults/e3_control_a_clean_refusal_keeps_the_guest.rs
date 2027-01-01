@@ -7,5 +7,8 @@ fn e3_control_a_clean_refusal_keeps_the_guest() {
     let (guest, outcome) = guest.exchange(&request(3, 3), 48).unwrap();
     assert_eq!(outcome, Outcome::Declined);
     assert_eq!(runtime.live_guests(), 1);
-    accept(guest, 3, 3);
+    let guest = accept(guest, 3, 3);
+    assert_eq!(runtime.live_guests(), 1);
+    drop(guest);
+    assert_eq!(runtime.live_guests(), 0);
 }

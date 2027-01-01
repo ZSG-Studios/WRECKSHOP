@@ -3,6 +3,10 @@
 local function starter(line)
     local s = line:lower()
     if s:match("^%s*%-%-") or s:match("^%s*function%s+[%w_]+%(") then return false end
+    -- Skip declaration-only headers and literal-only table entries. Inline
+    -- bodies and expressions can still contain real compiler calls.
+    if s:match("^%s*local%s+function%s+[%w_]+%b()%s*$") or
+       s:match("^%s*'[^']*'%s*,?%s*$") or s:match('^%s*"[^"]*"%s*,?%s*$') then return false end
     if s:match("%f[%w_]cargo%s*%(") or s:match("%f[%w_]rustc%s*%(")
         or s:match("%f[%w_]cargo%.invoke%s*%(") or s:match("%f[%w_]builder%.invoke%s*%(")
         or s:match("build%.cargo['\"]%)%.invoke%s*%(") then return true end

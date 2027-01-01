@@ -1,0 +1,7 @@
+{
+  "id": "a-load-that-outlasts-the-silence-limit-is-refused",
+  "filter": "runtime::supervisor::tests::a_load_that_outlasts_the_silence_limit_is_refused",
+  "source": "game/runtime/cases/supervisor/a_load_that_outlasts_the_silence_limit_is_refused.rs",
+  "group": "adapter-timing",
+  "windows_only": false
+}

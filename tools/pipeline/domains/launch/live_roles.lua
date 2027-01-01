@@ -3,6 +3,7 @@
 local pcall = import("lib.lua.pcall",{anonymous=true})
 local maps = import("maps", {rootdir = os.scriptdir(), anonymous = true})
 local role_order = import("role_order",{rootdir=os.scriptdir(),anonymous=true})
+local reason = import("reason",{rootdir=os.scriptdir(),anonymous=true})
 
 function supervise(ctx,process,input,provider,deadline,collect)
     local opts = {rootdir=ctx.root,anonymous=true}
@@ -11,7 +12,6 @@ function supervise(ctx,process,input,provider,deadline,collect)
     local record = ctx.launch_record
     local started, ordered, active = {}, {}, {}
     local concurrent = input.mode == "RejoinVariant" and input.variant == "concurrent-same-player"
-    local moving_owner = input.mode == "RejoinVariant" and input.variant == "crash-rejoin-moving-owner"
     local observer, observed, rejoin
     if input.mode == "RejoinVariant" then
         observer = import("tools.pipeline.domains.gameplay.session.rejoin_observer",opts)
@@ -23,6 +23,16 @@ function supervise(ctx,process,input,provider,deadline,collect)
     local contact = input.contact and import("tools.pipeline.domains.launch.contact",opts)
     local extended = input.trial or contact or input.mode == "Full" or input.mode == "Protocol" or input.mode == "RejoinVariant"
     local first, collection, host_selection
+    local paired = provider.paired_readiness == true
+    -- The one mode that runs without a Host (WS-184). Test the mode itself,
+    -- never a missing Host.
+    local hostless = input.mode == "PendingConnection"
+    local paired_timing, pending_paired_timing
+    local early_startup
+    if input.mode == "EarlyMovement" and collect then
+        early_startup = {clock="xmake-os.mclock-ms",deadlineMs=deadline,roleStarts={}}
+        record.earlyStartup = early_startup
+    end
     local trial = input.trial and import("tools.pipeline.domains.launch.trial_session",opts)
     local function fail(why)
         first = first or why
@@ -71,8 +81,9 @@ function supervise(ctx,process,input,provider,deadline,collect)
         for _, child in ipairs(ordered) do
             local role = child.role
             if active[role] and role ~= stopping and not completed(child,0) then
+                local diagnostic = {category="active-observation"}
                 local ok, problem = pcall(function()
-                    local pumps = child.handle.log_status(child.pid)
+                    local pumps = child.handle.log_status(child.pid,diagnostic)
                     assert(type(pumps) == "table" and #pumps == 2,"Incomplete stream observations")
                     return status.active_failure(role,{HasExited=false},pumps)
                 end)
@@ -80,7 +91,10 @@ function supervise(ctx,process,input,provider,deadline,collect)
                     -- The readers can reach EOF just before the supervisor
                     -- observes an early child exit. Give its marker priority.
                     local wait = math.max(0,math.min(50,deadline-os.mclock()))
-                    if not completed(child,wait) then fail(ok and problem or role .. " log capture failed") end
+                    if not completed(child,wait) then
+                        child.handle.attempt.activeLogFailure = diagnostic
+                        fail(ok and problem or role .. " log capture failed")
+                    end
                 end
             end
         end
@@ -93,9 +107,39 @@ function supervise(ctx,process,input,provider,deadline,collect)
                (proof.verdict == verdict or (role == "Incompatible" and proof.verdict == "observed-exit")),
                "Prior attempt has no confirmed terminal receipt")
     end
+    local function check_paired_env(role,envs)
+        if ctx.host ~= "windows" then return end
+        local key = "WRECKSHOP_PAIRED_READY"
+        local selected = (paired and (role == "A" or role == "B") or hostless and role == "A") and role or nil
+        local inherited = os.getenv(key)
+        assert(not inherited or inherited == "","Paired readiness requires an original request environment")
+        for name in pairs(envs or {}) do
+            if name:upper() == key then
+                assert(name == key,"Ambiguous paired readiness selector")
+            end
+        end
+        assert((envs or {})[key] == selected,"Unexpected paired readiness selector")
+    end
     local function start(role,attempt,channel)
+        local early_timing
+        if early_startup then
+            early_timing = {attempt=attempt,controllerEnteredMs=os.mclock()}
+            early_startup.roleStarts[role] = early_timing
+        end
+        local native_hash_timing
+        if early_timing and input.compactRolePublicationSha256 then
+            native_hash_timing = {}
+            early_timing.nativeRoleHashTiming = native_hash_timing
+        end
+        local function timed_hashes(phase,action,...)
+            if not native_hash_timing then return action(...) end
+            local totals = {}
+            native_hash_timing[phase] = totals
+            return process.with_live_role_hash_timing(ctx,totals,action,...)
+        end
         assert(not started[role],"Repeated role attempt")
-        if role ~= "Host" then assert(active.Host,"Missing active host") end
+        if hostless then assert(role == "A" and not started.Host,"PendingConnection starts only client A")
+        elseif role ~= "Host" then assert(active.Host,"Missing active host") end
         check()
         record.phase = "verify-role-image"
         if role == "BClean" then
@@ -118,10 +162,13 @@ function supervise(ctx,process,input,provider,deadline,collect)
             record.replacementTiming = record.replacementTiming or {}
             record.replacementTiming[role] = timing
         end
-        local request = provider.request(role,attempt)
+        if early_timing then early_timing.requestEnteredMs = os.mclock() end
+        local request = timed_hashes("request",provider.request,role,attempt)
+        if early_timing then early_timing.requestReturnedMs = os.mclock() end
         if timing then timing.requestReturned = os.mclock() end
         local verify_trial = trial and trial.prepare_request(input,role,request,host_selection)
         local envs = request.envs
+        check_paired_env(role,envs)
         local name = role == "Host" and "server" or "client"
         local image, expected = provider.images[name], input.pins.ArtifactSha256[name]
         if role == "Incompatible" then
@@ -131,11 +178,20 @@ function supervise(ctx,process,input,provider,deadline,collect)
             image, expected = provider.incompatible, input.incompatible
         end
         local verify_script
-        local function verify(queued_image,queued_script)
+        local function verify(queued_image,queued_script,process_attempt)
+            if early_timing then early_timing.verifyEnteredMs = os.mclock() end
             budget()
             input.verify()
-            assert(queued_image == image and request.argv[1] == image and not os.islink(image) and hash.sha256(image):upper() == expected,
-                   "Changed role image")
+            assert(queued_image == image and request.argv[1] == image and not os.islink(image),"Changed role image")
+            if role == "Host" or role == "Incompatible" then
+                local checked_image = hash.sha256(image):upper()
+                assert(checked_image == expected,"Changed role image")
+                if role == "Host" and input.mode == "EarlyMovement" then
+                    process_attempt.checkedRole,process_attempt.checkedAttempt = role,attempt
+                    process_attempt.checkedImageSha256 = checked_image
+                    process_attempt.imageCheckedMs = os.mclock()
+                end
+            end
             if role == "Host" then
                 local worker = provider.images.worker
                 assert(path.directory(worker) == path.directory(image) and not os.islink(worker) and
@@ -147,15 +203,46 @@ function supervise(ctx,process,input,provider,deadline,collect)
             assert(expected_helper and expected_helper == input.pins.PrivateHelperSha256,
                    "Role helper differs from the reviewed setup")
             local build = import("tools.pipeline.core.build",opts)
+            if early_timing then
+                early_timing.packageCheckEnteredMs = os.mclock()
+                if role == "A" then early_startup.firstClientPackageCheckEnteredMs = early_timing.packageCheckEnteredMs end
+            end
             local helper = build.private_role(ctx,process.environment(ctx),image,expected_helper)
-            assert(role == "Incompatible" or helper.receiptSha256 == input.pins.RoleBuildSha256[name],
-                   "Changed role package receipt")
+            if role ~= "Incompatible" then
+                assert(helper.receiptSha256 == input.pins.RoleBuildSha256[name],"Changed role package receipt")
+            end
+            if role ~= "Host" and role ~= "Incompatible" then
+                -- private_role already matches the executable's actual hash
+                -- to its receipt. Read those same pinned receipt bytes to
+                -- join that check to the independent launch image pin.
+                local receipt = image .. ".build.json"
+                assert(os.isfile(receipt) and not os.islink(receipt),"Missing ordinary role package receipt")
+                local raw = io.readfile(receipt,{encoding="binary"})
+                local bytes = import("core.base.bytes",{anonymous=true})
+                assert(hash.sha256(bytes(raw)):upper() == helper.receiptSha256,"Changed role package receipt")
+                local checked_image = data.decode(raw,receipt).program
+                assert(checked_image == expected,"Changed role image")
+                if input.mode == "EarlyMovement" then
+                    -- Only a returned handle and running marker prove native start.
+                    process_attempt.checkedRole,process_attempt.checkedAttempt = role,attempt
+                    process_attempt.checkedImageSha256 = checked_image
+                    process_attempt.imageCheckedMs = os.mclock()
+                end
+            end
+            if early_timing then
+                early_timing.packageCheckReturnedMs = os.mclock()
+                if role == "A" then early_startup.firstClientPackageCheckReturnedMs = early_timing.packageCheckReturnedMs end
+            end
             budget()
-            verify_script = status.script_guard(role,attempt,queued_script,request.launched)
+            local checked_script
+            verify_script,checked_script = status.script_guard(role,attempt,queued_script,request.launched)
+            if input.mode == "EarlyMovement" then process_attempt.checkedScriptSha256 = checked_script end
             if observed then rejoin.script(observed,role,attempt,queued_script,request.launched) end
             if contact then contact.request(input.contact,role,attempt,queued_script,request.launched) end
             if timing then timing.confirmEntered = os.mclock() end
-            assert(provider.confirm_start(role,attempt,request) == true,"Role admission unavailable")
+            if early_timing then early_timing.confirmEnteredMs = os.mclock() end
+            assert(timed_hashes("confirm",provider.confirm_start,role,attempt,request) == true,"Role admission unavailable")
+            if early_timing then early_timing.confirmReturnedMs = os.mclock() end
             if timing then timing.confirmReturned = os.mclock() end
             if verify_trial then verify_trial() end
             assert(request.argv[1] == queued_image and status.script_argument(request.argv) == queued_script,
@@ -163,18 +250,26 @@ function supervise(ctx,process,input,provider,deadline,collect)
             if verify_script then verify_script() end
             assert(request.envs == envs and envs.WRECKSHOP_PRIVATE_HELPER_SHA256 == expected_helper,
                    "Role helper changed during admission")
+            check_paired_env(role,envs)
             check()
+            if early_timing then early_timing.verifyReturnedMs = os.mclock() end
+        end
+        local verify_start = verify
+        if native_hash_timing then
+            verify_start = function(...) return timed_hashes("verify",verify,...) end
         end
         local dir = path.join(ctx.work_dir,role)
         if observed and role == "BClean" and not concurrent then
             observer.sample(observed,"ReplacementStarting",started.B)
         end
         if timing then timing.startEntered = os.mclock() end
+        if early_timing then early_timing.processStartEnteredMs = os.mclock() end
         local handle = process.start(ctx,{argv=request.argv, cwd=request.cwd, envs=envs, dir=dir,
-            replacementTiming=timing, moving_exit_qpc=moving_owner and role == "B" and attempt == 1,
-            verify=verify, deadline=deadline, timeout_ms=math.max(1,math.floor(deadline-os.mclock())),
+            replacementTiming=timing, moving_exit_qpc=rejoin and rejoin.requires_exit_clock(input.variant,role,attempt),
+            verify=verify_start, deadline=deadline, timeout_ms=math.max(1,math.floor(deadline-os.mclock())),
             allow_failure=true,logs_only=true,stream_status=true,lifecycle=channel,
             frame_control_requested=input.frame_control_requested == true and input.mode == "EarlyMovement" and role == "A"})
+        if early_timing then early_timing.processStartReturnedMs = os.mclock() end
         if timing then timing.startReturned = os.mclock() end
         local child = {role=role, handle=handle, attempt=attempt, verify_script=verify_script}
         active[role],started[role] = child,child
@@ -208,7 +303,18 @@ function supervise(ctx,process,input,provider,deadline,collect)
         if timing then
             timing.pid,timing.runningObserved,timing.runningSha256 = child.pid,os.mclock(),handle.attempt.runningSha256
         end
+        if early_timing then
+            early_timing.runningObservedMs = os.mclock()
+            if role == "Host" then
+                early_startup.hostRunningObservedMs = early_timing.runningObservedMs
+                record.phase = "confirm-original-host-start"
+            end
+        end
         assert(provider.started(role,attempt,child.pid,dir) == true,"Unconfirmed role observation")
+        if early_timing then
+            early_timing.startedReturnedMs = os.mclock()
+            if role == "Host" then early_startup.hostStartConfirmedMs = early_timing.startedReturnedMs end
+        end
         if timing then timing.startConfirmed = os.mclock() end
         if observed then observer.event(observed,"start",child) end
         check()
@@ -217,6 +323,50 @@ function supervise(ctx,process,input,provider,deadline,collect)
             child.h11 = {Role=role,Attempt=attempt,Script=request.launched.Script,ScriptSha256=request.launched.ScriptSha256}
         end
         check()
+        if early_timing then early_timing.controllerReturnedMs = os.mclock() end
+        if early_timing and role == "Host" then
+            early_startup.hostStartReturnedMs = early_timing.controllerReturnedMs
+            -- The provider owns the actual readiness observation before it
+            -- requests A. Record the boundary without inventing a barrier.
+            record.phase = "await-provider-first-client"
+        end
+    end
+    local function check_paired_peers()
+        check()
+        local pids,captures = {},{}
+        for _,role in ipairs({"Host","A","B"}) do
+            local child = active[role]
+            local original = child and child.handle.attempt
+            assert(child and child == started[role] and child.attempt == 1 and original.role == role and
+                   original.attempt == 1 and original.runningSha256 and original.capture == child.capture and
+                   child.pid and child.capture and not pids[child.pid] and not captures[child.capture],
+                   "Missing distinct original paired process ownership")
+            pids[child.pid],captures[child.capture] = true,true
+        end
+        budget()
+    end
+    local function paired_boundary(phase,timing,action,...)
+        record.phase = phase
+        pending_paired_timing = timing
+        timing.requestedMs = os.mclock()
+        check_paired_peers()
+        timing.enteredMs = os.mclock()
+        local accepted
+        if input.compactRolePublicationSha256 then
+            -- Retain only the existing native role-hash aggregates inside this callback.
+            -- Peer checks and teardown are outside the scope, including on refusal.
+            local totals = {}
+            timing.nativeRoleHashTiming = totals
+            accepted = process.with_live_role_hash_timing(ctx,totals,action,...)
+        else
+            accepted = action(...)
+        end
+        timing.returnedMs = os.mclock()
+        assert(accepted == true,"Paired readiness boundary refused")
+        check_paired_peers()
+        timing.verifiedMs = os.mclock()
+        pending_paired_timing = nil
+        return true
     end
     local function barrier(role,name)
         local child = assert(active[role],"Missing barrier owner")
@@ -256,6 +406,10 @@ function supervise(ctx,process,input,provider,deadline,collect)
         local child = assert(active[role],"Missing active attempt")
         check()
         record.phase = "request-stop"
+        local attempt = child.handle.attempt
+        -- Keep the original stop verdict separate from the last reached boundary.
+        local progress = {phase="resolve-stop-mode",requestedMode=mode}
+        attempt.stopProgress = progress
         if observed and role == "B" and mode == "Crash" then
             record.rejoinObservations.crashStopEntered = os.mclock()
         end
@@ -268,18 +422,21 @@ function supervise(ctx,process,input,provider,deadline,collect)
             mode = live and "Clean" or "ObservedExit"
             child.may_exit = false
         end
+        progress.mode = mode
         if mode ~= "ObservedExit" then
+            progress.phase = "authorize-stop"
             -- Clean issues the graceful stop. Crash only authorizes the
             -- baseline and time window. Only Launch signals its original child.
             assert(provider.request_stop(role,mode,deadline) == true,"Stop was not authorized")
             if mode == "Crash" then
+                progress.phase = "signal-crash"
                 check()
                 assert(child.handle.observe_client("crash",child.pid),"Crash was not requested")
             end
         end
         -- exit.json is published before the supervisor drains its streams.
         -- Observe the first visible exit, then still require full closure.
-        local attempt = child.handle.attempt
+        progress.phase = "await-terminal"
         if full then full.observe_crash(ctx.work_dir,assert(active.Host),child,data) end
         while true do
             local done = child.handle.poll(50)
@@ -289,6 +446,7 @@ function supervise(ctx,process,input,provider,deadline,collect)
             if done then break end
             check_peers(role)
         end
+        progress.phase = "verify-terminal"
         local terminal = finish(role)
         assert(terminal.pid == child.pid,"Role identity changed")
         if full then
@@ -298,22 +456,30 @@ function supervise(ctx,process,input,provider,deadline,collect)
         end
         if observed and role == "B" and mode == "Crash" then
             local exit = child.handle.attempt
-            if moving_owner then
-                assert(child.attempt == 1 and exit.closed == true and exit.exitSha256 and terminal.code ~= 0 and
+            if rejoin.requires_exit_clock(input.variant,role,child.attempt) then
+                assert(exit.closed == true and exit.exitSha256 and terminal.code ~= 0 and
                     exit.exitObservedQpc and exit.exitQpcHz,"Missing original B exit QPC observation")
             end
             observer.sample(observed,"OriginalExited",child,exit.closed == true and exit.exitSha256 ~= nil,exit.exitSha256)
         end
+        progress.phase = "check-remaining-peers"
         check()
+        progress.phase = "verify-stop-evidence"
         local evidence
         if mode == "ObservedExit" then
             assert(terminal.simulated_crash == nil and child.handle.child_exit(),"Missing original exit")
             evidence = {verdict="observed-exit"}
         else
-            local stdout, stderr, epoch = provider.diagnostics(role,child.pid)
+            progress.phase = "read-stop-diagnostics"
+            local stdout, stderr, epoch, replaced = provider.diagnostics(role,child.pid)
+            progress.phase = "verify-stop-evidence"
             local problem
-            problem,evidence = status.stop_failure(role,mode,terminal.code,stdout,stderr,epoch)
+            problem,evidence = status.stop_failure(role,mode,terminal.code,stdout,stderr,epoch,replaced)
             if problem then fail(problem) end
+            if hostless then
+                assert(evidence.verdict == "client-pending-disconnect" and terminal.code == 0,
+                       "PendingConnection needs a quit before the first baseline")
+            end
             if mode == "Crash" then
                 assert(type(epoch) == "number" and epoch > 0 and epoch % 1 == 0 and terminal.simulated_crash and
                        terminal.simulated_crash.request == attempt.crash_request,"Missing observed crash baseline")
@@ -334,13 +500,17 @@ function supervise(ctx,process,input,provider,deadline,collect)
             end
         end
         attempt.stop = evidence
+        progress.phase = "check-peers-before-stop-confirmation"
         check()
+        progress.phase = "confirm-stop"
         assert(provider.stopped(role,child.pid,mode,evidence) == true,"Missing independent stop observation")
         if observed then observer.event(observed,"stop",child,nil,mode) end
         child.confirmed = true
+        progress.phase = "check-peers-after-stop-confirmation"
         check()
+        progress.phase = "complete"
     end
-    local ok = pcall(function()
+    local ok,cause = pcall(function()
         assert(type(provider.release)=="function" and type(provider.drain_workers)=="function",
                "Missing reviewed cleanup provider")
         budget()
@@ -353,7 +523,18 @@ function supervise(ctx,process,input,provider,deadline,collect)
         end
         record.phase = "session-plan"
         input.verify()
-        local perform,complete = role_order.bind(input)
+        assert(provider.paired_readiness == nil or type(provider.paired_readiness) == "boolean",
+               "Invalid paired readiness selection")
+        if paired then
+            assert(input.mode == "EarlyMovement" and ctx.command == "live-session" and ctx.host == "windows" and
+                   ctx.target == "windows" and ctx.host_arch == "x86_64" and ctx.target_arch == "x86_64" and
+                   not ctx.offline and not ctx.slot and not ctx.data_root and collect and
+                   type(provider.paired_ready) == "function" and type(provider.connect_ready) == "function",
+                   "Missing supervised Windows EarlyMovement readiness binding")
+            paired_timing = {ready={},release={A={},B={}}}
+            early_startup.pairedReadiness = paired_timing
+        end
+        local perform,complete = role_order.bind(input,paired)
         if extended then
             assert(type(provider.confirm_barrier) == "function","Missing original lifecycle barrier provider")
         end
@@ -365,7 +546,25 @@ function supervise(ctx,process,input,provider,deadline,collect)
                 return controls.observe(record,step,name,tick,cutoff)
             end
         end
-        function ops.start(role,attempt) return perform("start",role,attempt,start) end
+        function ops.start(role,attempt)
+            if early_startup and role == "A" and not early_startup.firstClientRequestedMs then
+                early_startup.firstClientRequestedMs = os.mclock()
+                record.phase = "first-client-request"
+            end
+            return perform("start",role,attempt,start)
+        end
+        if paired then
+            function ops.paired_ready()
+                return perform("paired-ready",nil,nil,function()
+                    return paired_boundary("paired-ready",paired_timing.ready,provider.paired_ready)
+                end)
+            end
+            function ops.connect_ready(role)
+                return perform("connect-ready",role,nil,function()
+                    return paired_boundary("connect-ready-" .. role,paired_timing.release[role],provider.connect_ready,role)
+                end)
+            end
+        end
         function ops.stop(role,mode) return perform("stop",role,mode,stop) end
         function ops.barrier(role,name) return perform("barrier",role,name,barrier) end
         assert(provider.execute(ops) == true,"Session plan incomplete")
@@ -375,7 +574,12 @@ function supervise(ctx,process,input,provider,deadline,collect)
             if child.verify_script then child.verify_script() end
         end
         record.phase = "verify-session-completion"
-        assert(complete() and started.Host and maps.empty(active) and provider.complete() == true, "Session roles incomplete")
+        if hostless then
+            assert(complete() and started.A and not started.Host and maps.empty(active) and provider.complete() == true and
+                   provider.credentials_removed() == true, "Session roles incomplete")
+        else
+            assert(complete() and started.Host and maps.empty(active) and provider.complete() == true, "Session roles incomplete")
+        end
         if collect then
             record.phase = "verify-original-closed-collection"
             assert(type(provider.closed_collection) == "function","Missing original provider collection handoff")
@@ -401,6 +605,9 @@ function supervise(ctx,process,input,provider,deadline,collect)
         budget()
     end)
     if not ok then
+        if pending_paired_timing then
+            pending_paired_timing.failureObservedMs = os.mclock()
+        end
         local timings = record.controlTiming
         local pending = timings and timings[#timings]
         if pending and pending.phase == "call-entered" then
@@ -408,8 +615,12 @@ function supervise(ctx,process,input,provider,deadline,collect)
             pending.failureObservedMs = os.mclock()
             pending.phase = "call-failure-observed"
         end
+        record.failureCode = reason.code(first or ctx.launch_failure or cause)
         first = first or ctx.launch_failure or ("Session failed during " .. record.phase)
         record.primaryFailure = {phase=record.phase,reason=first}
+        if early_startup and not early_startup.firstClientRequestedMs then
+            early_startup.failureObservedMs = os.mclock()
+        end
     end
     local cleanup_started = os.mclock()
     -- Signal all owned trees before waiting for any one of them.

@@ -1,0 +1,6 @@
+{
+  "id": "the-largest-module-is-valid-and-fits-the-limit",
+  "filter": "check::measure::tests::the_largest_module_is_valid_and_fits_the_limit",
+  "source": "game/runtime/addon-worker/src/check/cases/measure/the_largest_module_is_valid_and_fits_the_limit.rs",
+  "windows_only": false
+}

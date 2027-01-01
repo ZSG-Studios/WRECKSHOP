@@ -41,6 +41,9 @@ local function test_teardown(status,spec)
     assert(status.cleanup_observation(nil,nil) == nil and
         status.cleanup_observation(nil,{complete=true,failures={}}).release == "complete",
         "Missing provider cleanup mistaken for an observed clean exit")
+    local unavailable = status.cleanup_observation({primary="failed",cleanup_complete=false},nil)
+    assert(unavailable.preparation == "failed" and unavailable.preparationCleanup == "unconfirmed" and
+           unavailable.release == "unavailable","Lost unavailable provider release after failed preparation")
     local function release_case(accepted,report,first,expected)
         local context,count = {},0
         local final = status.teardown(first,{},{},function()
@@ -100,13 +103,49 @@ local function test_publication(status,spec)
     assert(manifest == 1 and receipt == 1 and hashes == spec.hash, "wrong publication count")
 end
 
+local function wide_failure_prefix(ctx, status, spec, work)
+    local opts = {rootdir=ctx.root,anonymous=true}
+    local core = import("tools.pipeline.core.data",opts)
+    local launch = import("tools.pipeline.core.launch",opts)
+    local session = import("tools.pipeline.domains.launch.session",opts)
+    local identity = import("tools.pipeline.domains.gameplay.session.identity",opts)
+    local codec = identity.codec(path.join(ctx.root,"tools/pipeline/domains/gameplay"),core)
+    local digits = "9007199254740993"
+    local attempt = codec.decode('{"exitObservedQpc":' .. digits ..
+        ',"exitQpcHz":10000000,"pid":61,"capture":"original-B","role":"B","attempt":1}')
+    local prefix = {result="fail",phase="replacement-start",processes=core.array({attempt}),
+                    cleanupMs=0.5,prefixNote=digits,closed=core.array()}
+    local state = {work_dir=work,write_prefix=session.prefix_writer(ctx.root,core)}
+    local launcher = path.join(work,"launcher.json")
+    local receipt_path = path.join(work,"result.json")
+    local failure, row = status.publish(spec.primary,prefix,function(record)
+        return launch.write_manifest(state,record)
+    end,function(receipt) core.write(receipt_path,receipt) end)
+    local raw = io.readfile(launcher,{encoding="binary"})
+    assert(raw:find('"exitObservedQpc":' .. digits,1,true), "Wide exit counter is not a numeric token")
+    local retained = codec.decode(raw,"failed launcher prefix")
+    local original = retained.processes[1]
+    local receipt = core.read(receipt_path)
+    assert(failure == spec.primary and row.error == spec.primary and receipt.error == spec.primary
+           and receipt.result == "fail" and receipt.exitCode == 1
+           and receipt.launcherSha256 == hash.sha256(launcher):upper() and receipt.sessionId == nil,
+           "Wide prefix publication replaced the original result")
+    assert(original.exitObservedQpc == attempt.exitObservedQpc and identity.wide(original.exitObservedQpc)
+           and identity.decimal(original.exitObservedQpc) == digits and original.exitQpcHz == 10000000
+           and original.pid == attempt.pid and original.capture == attempt.capture and retained.prefixNote == digits
+           and retained.cleanupMs == codec.decode("0.5") and codec.is_array(retained.closed),
+           "Wide prefix publication changed the original observation")
+end
+
 function check(ctx,row,spec,work)
     local status = import("tools.pipeline.domains.launch.status",{rootdir=ctx.root,anonymous=true})
     if row.id == "startup-stop-preserves-failure" then
         test_startup(status,spec)
         local checks = import("tools.pipeline.domains.launch.role_checks",{rootdir=ctx.root,anonymous=true})
         checks.verify(ctx,spec,work)
-    elseif spec.publication then test_publication(status,spec)
+    elseif spec.publication then
+        test_publication(status,spec)
+        if row.id == "manifest-failure-preserves-primary" then wide_failure_prefix(ctx,status,spec,work) end
     else test_teardown(status,spec) end
     return true
 end

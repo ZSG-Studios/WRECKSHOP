@@ -1,0 +1,7 @@
+{
+  "id": "cancelling-an-unpublished-worker-reports-an-earlier-exit",
+  "filter": "runtime::supervisor::tests::cancelling_an_unpublished_worker_reports_an_earlier_exit",
+  "source": "game/runtime/cases/supervisor/cancelling_an_unpublished_worker_reports_an_earlier_exit.rs",
+  "group": "adapter-timing",
+  "windows_only": false
+}

@@ -15,7 +15,7 @@ local function one(rows,predicate,label)
     return assert(found,"missing "..label)
 end
 
-function verify_native(expiry,old,ret,new,src)
+function verify_native(expiry,old,ret,new,src,require_last_receive)
     local b,c=expiry.Binding,expiry.Claim
     assert(old.kind=="admittedPeer" and ret.kind=="retiredPeer" and new.kind=="admittedPeer" and
         old.sequence<ret.sequence and ret.sequence<new.sequence and ret.reason=="replacement" and
@@ -57,10 +57,25 @@ function verify_native(expiry,old,ret,new,src)
     assert(bits(original.bits)<=retired and not earlier(ret.elapsedNs,old.elapsedNs) and not earlier(new.elapsedNs,ret.elapsedNs),
         "original admission or retirement out of order")
     assert(retired<=admitted and admitted<deadline,"replacement outside exclusive native timeout")
+    local last_receive
+    if require_last_receive or s.lastReceiveBits~=nil then
+        assert(s.lastReceiveBits~=nil,"missing native last receive")
+        last_receive=bits(s.lastReceiveBits)
+        assert(last_receive<=retired and last_receive<deadline,"native last receive out of order")
+        local function seconds(raw)
+            local high=tonumber(raw:sub(1,3),16)
+            local fraction=tonumber(raw:sub(4),16)
+            local significand=fraction/4503599627370496
+            if high==0 then return significand*2^-1022 end
+            return (1+significand)*2^(high-1023)
+        end
+        assert(seconds(last_receive)+ret.timeoutSeconds==seconds(deadline),
+            "native last receive disagrees with expiry")
+    end
     -- Retain the observed timer separately from the launcher's claim.
     return true,{ClockInstance=s.clockInstance,ClockEpoch=s.clockEpoch,TimeoutSeconds=ret.timeoutSeconds,
         OriginalRef=old.sequence,RetirementRef=ret.sequence,AdmissionRef=new.sequence,
-        OriginalBits=original.bits,RetirementBits=retired,AdmissionBits=admitted,DeadlineBits=deadline}
+        OriginalBits=original.bits,LastReceiveBits=last_receive,RetirementBits=retired,AdmissionBits=admitted,DeadlineBits=deadline}
 end
 
 local function sequence(value)
@@ -209,13 +224,40 @@ local function moving_sources(c,j,new,e,recipient,baseline,src,originals)
         WorkerCompletion=completion.sequence,HostExchange=exchange.sequence,Validation=reply.sequence}
 end
 
+function verify_original_baseline(j,admission,client,held,body,src)
+    local baseline=client.baseline
+    assert(src.positive(admission.tick) and admission.tick<=baseline.tick and baseline.tick<held.Tick,
+        "original B admitted after its first baseline or baseline at hold")
+    local state,link=matched(j,admission,client,baseline.tick,src)
+    assert(state.bodyId==body and link.Publication<held.Publication,
+        "original B baseline differs from the held lane or follows its publication")
+    return link
+end
+
+function verify_final_retirement(retired,finish,publication,src,role)
+    assert(not retired or (src.positive(retired.tick) and retired.tick>=finish and
+        sequence(retired.sequence) and retired.sequence>publication),
+        (role or "replacement B").." retired before the final publication")
+    return true
+end
+
+-- The client offers from its latest confirmed tick, which can skip ahead inside
+-- the authored six-tick lead. The offer must cite a snapshot it already had.
+function verify_send_window(input,target,client,label)
+    local confirmed=input and input.confirmedTick
+    local seen=confirmed and client.snapshots[confirmed]
+    assert(confirmed and confirmed>=target-6 and confirmed<target and seen and seen.line<input.line,label)
+    return true
+end
+
 local function moving_offers(anchor,scripts,original,client)
     assert(scripts.BOriginal==nil and #original.inputs==0,"original B is not passive")
     local lines={}
     local function expect(offset,action)
         local target=anchor+offset
         local input=client.byTarget[target]
-        assert(input and input.action==action and input.confirmedTick==target-6,"unexpected moving-owner offer at "..target)
+        verify_send_window(input,target,client,"unexpected moving-owner offer at "..target)
+        assert(input.action==action,"unexpected moving-owner offer at "..target)
         table.insert(lines,string.format("%.0f %.0f %s\n",target-6,target,action))
     end
     expect(30,"take")
@@ -248,7 +290,7 @@ local function moving_release(j,a,client,body,tick,x,src)
         BeforeCommit=before.sequence,Commit=after.sequence}
 end
 
-function verify(proof,c,j,original,replacement,scripts,frame,src,observerA,movingOriginals)
+function verify(proof,c,j,original,replacement,scripts,frame,src,observerA,movingOriginals,require_last_receive)
     local anchor=c.AnchorTick
     local hold,take,move,finish=anchor+94,anchor+220,anchor+240,anchor+254
     local moving=proof=="crash-rejoin-moving-owner"
@@ -259,10 +301,9 @@ function verify(proof,c,j,original,replacement,scripts,frame,src,observerA,movin
     local a
     if moving or proof=="crash-rejoin-inside-timeout" then
         a=assert(j.admissions[observerA.baseline.epoch],"Missing original A admission")
-        local retired=j.retired[a.epoch]
         assert(a.player~=old.player and a.player~=new.player and a.peer~=old.peer and a.peer~=new.peer
             and src.positive(a.tick) and a.tick<=observerA.baseline.tick and observerA.baseline.tick<hold
-            and (not retired or retired.tick>finish) and (moving or #observerA.inputs==0),"Invalid original A")
+            and (moving or #observerA.inputs==0),"Invalid original A")
     end
     for epoch in pairs(j.admissions) do
         assert(epoch==old.epoch or epoch==new.epoch or (a and epoch==a.epoch),"additional peer")
@@ -272,9 +313,9 @@ function verify(proof,c,j,original,replacement,scripts,frame,src,observerA,movin
     end
     assert(old.peer~=new.peer and old.player==new.player and old.epoch<new.epoch and ret.peer==old.peer and
         ret.player==old.player and ret.reason=="replacement" and old.sequence<ret.sequence and ret.sequence<new.sequence and
-        old.tick<=hold and hold<=ret.tick and ret.tick<=new.tick and
+        old.tick<=original.baseline.tick and original.baseline.tick<hold and hold<=ret.tick and ret.tick<=new.tick and
         new.tick<=baseline.tick and baseline.tick<=anchor+210,"ambiguous or late replacement")
-    local _,timer=verify_native(c.NativeExpiry,old,ret,new,src)
+    local _,timer=verify_native(c.NativeExpiry,old,ret,new,src,require_last_receive)
     local b=c.NativeExpiry.Binding
     local h=c.HostReplacement
     assert(h.OriginalEpoch==old.epoch and h.OriginalPeer==old.peer and h.OriginalTick==old.tick and
@@ -292,6 +333,7 @@ function verify(proof,c,j,original,replacement,scripts,frame,src,observerA,movin
     local held,heldLink=matched(j,old,original,hold,src)
     local first,baseLink=matched(j,new,replacement,baseline.tick,src)
     local body=held.bodyId
+    local openingLink=verify_original_baseline(j,old,original,heldLink,body,src)
     local holdOwner,baseOwner=old.player,null
     local holdGeneration,baseGeneration=old.epoch,null
     local baseX=100
@@ -306,12 +348,13 @@ function verify(proof,c,j,original,replacement,scripts,frame,src,observerA,movin
     local refs={NativeTimer=timer,Lifecycle={Presentation=frame,ObserverSha256=c.ObserverSha256,OriginalAdmission=old.sequence,
         Retirement=ret.sequence,ReplacementAdmission=new.sequence,Barrier=h.EvidenceId,
         ReplacementStartOrder=c.Lifecycle.ReplacementStartOrder,OriginalExitOrder=c.Lifecycle.OriginalExitOrder,
-        ReplacementAttemptOrder=c.Lifecycle.ReplacementAttemptOrder},Hold=heldLink,Ticks={}}
+        ReplacementAttemptOrder=c.Lifecycle.ReplacementAttemptOrder},OriginalBaseline=openingLink,Hold=heldLink,Ticks={}}
     local concurrent=proof=="concurrent-same-player"
     if a then
         local initial,initialLink=matched(j,a,observerA,observerA.baseline.tick,src)
         local seen,seenLink=matched(j,a,observerA,hold,src)
         local finalA,finalLink=matched(j,a,observerA,finish,src)
+        verify_final_retirement(j.retired[a.epoch],finish,finalLink.Publication,src,"original A")
         assert(initial.bodyId==body and initialLink.Publication<old.sequence and seen==held and seenLink.Publication<ret.sequence and
             finalA.bodyId==body and finalLink.Publication>new.sequence,"A did not span the original B hold and replacement")
         refs.OriginalA={Process=c.Lifecycle.AProcess,Epoch=a.epoch,Peer=a.peer,Player=a.player,
@@ -321,7 +364,7 @@ function verify(proof,c,j,original,replacement,scripts,frame,src,observerA,movin
         moving_offers(anchor,scripts,original,observerA)
         for _,tick in ipairs({take,move}) do
             local offer=assert(replacement.byTarget[tick],"missing moving-owner replacement offer")
-            assert(offer.confirmedTick==tick-6,"wrong moving-owner replacement send lead")
+            verify_send_window(offer,tick,replacement,"wrong moving-owner replacement send lead")
         end
     else
         offers(scripts.BOriginal,original,concurrent and ret.tick<move-6 and move or nil)
@@ -407,6 +450,7 @@ function verify(proof,c,j,original,replacement,scripts,frame,src,observerA,movin
         table.insert(refs.Ticks,link)
         prev,previousLink=state,link
     end
+    verify_final_retirement(j.retired[new.epoch],finish,previousLink.Publication,src)
     assert(prev.revision>first.revision,"missing revised replacement state")
     local final=replacement.snapshots[finish]
     return {Host={

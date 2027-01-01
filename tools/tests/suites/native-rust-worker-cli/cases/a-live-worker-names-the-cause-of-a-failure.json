@@ -1,0 +1,6 @@
+{
+  "id": "a-live-worker-names-the-cause-of-a-failure",
+  "filter": "a_live_worker_names_the_cause_of_a_failure",
+  "source": "game/runtime/addon-worker/tests/cases/cli/a_live_worker_names_the_cause_of_a_failure.rs",
+  "windows_only": false
+}

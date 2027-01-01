@@ -2,11 +2,39 @@
 
 from collections import Counter
 import math
+import struct
+from types import SimpleNamespace
 
-from foundry_glb import TOLERANCE, check_root, check_transform, near, require
+from foundry_glb import (
+    TOLERANCE, FixtureError, Glb, check_root, check_transform, near, read_receipt, require,
+)
 
 NAME = "wheel-chock"
 RIGIFY = False
+
+
+def check_refused(read, label):
+    try:
+        read()
+    except FixtureError as error:
+        require(str(error) == label, f"expected refusal {label!r}, got {error}")
+    else:
+        raise FixtureError(f"accepted input that needs refusal: {label}")
+
+
+def check_strict_readers():
+    """Ambiguous or nonfinite JSON must be refused by the readers the checks use."""
+    for body, label in (
+        (b'{"asset":{},"asset":{}}', "duplicate GLB JSON field: 'asset'"),
+        (b'{"asset":NaN}', "invalid GLB JSON numeric constant: NaN"),
+        (b'{"asset":1e999}', "nonfinite GLB JSON number: 1e999"),
+    ):
+        document = body + b" " * (-len(body) % 4)
+        data = (struct.pack("<4sIII4s", b"glTF", 2, 28 + len(document), len(document), b"JSON")
+                + document + struct.pack("<I4s", 0, b"BIN\0"))
+        check_refused(lambda: Glb(SimpleNamespace(read_bytes=lambda: data)), label)
+    receipt = SimpleNamespace(read_text=lambda encoding: '{"glb":"first","glb":"second"}')
+    check_refused(lambda: read_receipt(receipt), "duplicate GLB JSON field: 'glb'")
 
 
 def make(add_mesh):
@@ -37,7 +65,7 @@ def make(add_mesh):
 
 def check_geometry(glb, primitive):
     attributes = primitive["attributes"]
-    positions = glb.rows(attributes["POSITION"], "VEC3")
+    positions = glb.bounded_rows(attributes["POSITION"], "VEC3")
     normals = glb.rows(attributes["NORMAL"], "VEC3")
     indices = [index for (index,) in glb.rows(primitive["indices"], "SCALAR", (5121, 5123, 5125))]
     require(len(indices) == 24 and len(normals) == len(positions)
@@ -87,11 +115,13 @@ def check_geometry(glb, primitive):
 
 
 def check(glb):
+    check_strict_readers()
     doc = glb.doc
     ids = glb.nodes_named(("Chock Mount", "Wheel Chock"))
     mount, chock = (doc["nodes"][ids[name]] for name in ("Chock Mount", "Wheel Chock"))
     check_root(doc, ids["Chock Mount"])
-    require(mount.get("children") == [ids["Wheel Chock"]], "chock must retain its parent pivot")
+    require(mount.get("children") == [ids["Wheel Chock"]] and chock.get("children", []) == [],
+            "chock must be a leaf under its parent pivot")
     half_angle = math.sqrt(0.5)
     check_transform(mount, (1, 3, -2), (0, half_angle, 0, half_angle))
     check_transform(chock, (0.25, 0.75, 0.5), scale=(2, 4, 3))

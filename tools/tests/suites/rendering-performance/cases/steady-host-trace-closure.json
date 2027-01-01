@@ -1,0 +1,5 @@
+{
+  "id": "steady-host-trace-closure",
+  "source": "tools/pipeline/domains/rendering/native/src/performance.rs",
+  "selector": "steady-host-trace-closure"
+}

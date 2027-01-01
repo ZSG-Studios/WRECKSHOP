@@ -196,25 +196,30 @@ fn refuse(guest: Guest, case: &Refused) -> Result<Guest, Reason> {
 }
 
 /// Stops at the first failure. Fewer or more cases than expected also fail.
-fn suite<'a>(
+/// `observe` sees the guest after each exchange and the case it belonged to.
+fn observed_suite<'a>(
     mut guest: Guest,
     accepted: impl IntoIterator<Item = &'a Accepted>,
     refused: impl IntoIterator<Item = &'a Refused>,
+    mut observe: impl FnMut(&'static str, &Guest),
 ) -> Result<(Guest, Passed), Failure> {
     let mut counts = Counts::default();
     let mut ids = Vec::new();
     for case in accepted {
         let id = case.id;
         guest = accept(guest, case).map_err(|reason| Failure::Case { id, reason })?;
+        observe(id, &guest);
         counts.accepted += 1;
         ids.push(id);
     }
     for case in refused {
         let id = case.id;
         guest = refuse(guest, case).map_err(|reason| Failure::Case { id, reason })?;
+        observe(id, &guest);
         counts.refused += 1;
         guest =
             accept(guest, &RECOVERY).map_err(|reason| Failure::Recovery { after: id, reason })?;
+        observe(RECOVERY.id, &guest);
         counts.recovered += 1;
         ids.push(id);
     }
@@ -227,7 +232,15 @@ fn suite<'a>(
 
 /// All 86 exchanges on one guest.
 pub(crate) fn run(guest: Guest) -> Result<(Guest, Passed), Failure> {
-    suite(guest, ACCEPTED, REFUSED)
+    run_observed(guest, |_, _| {})
+}
+
+/// The same exchanges, for a caller that reads the guest after each one.
+pub(crate) fn run_observed(
+    guest: Guest,
+    observe: impl FnMut(&'static str, &Guest),
+) -> Result<(Guest, Passed), Failure> {
+    observed_suite(guest, ACCEPTED, REFUSED, observe)
 }
 
 #[cfg(test)]
@@ -237,6 +250,14 @@ pub(crate) mod tests {
     use crate::guest::{OpenError, Profile, Runtime};
     use std::io::{self, Read};
     use wasmtime::Trap;
+
+    fn suite<'a>(
+        guest: Guest,
+        accepted: impl IntoIterator<Item = &'a Accepted>,
+        refused: impl IntoIterator<Item = &'a Refused>,
+    ) -> Result<(Guest, Passed), Failure> {
+        observed_suite(guest, accepted, refused, |_, _| {})
+    }
 
     /// Follows the header. Each rule is one line, so a test can break one.
     pub(crate) const CORRECT: &str = r#"(module

@@ -1,4 +1,4 @@
-use std::borrow::Cow;
+use std::fmt::{Arguments, Write};
 
 use bevy::{prelude::*, text::FontSize, ui::widget::Label};
 
@@ -31,6 +31,12 @@ pub(super) enum Readout {
     Contact,
     Controls,
     Cue,
+}
+
+pub(super) fn format_readout<'a>(buffer: &'a mut String, args: Arguments<'_>) -> &'a str {
+    buffer.clear();
+    buffer.write_fmt(args).expect("formatting into a String");
+    buffer
 }
 
 fn label(text: &str, size: f32, color: Color) -> impl Bundle {
@@ -131,6 +137,7 @@ pub(super) fn update(
     view: Res<ViewState>,
     flash: Res<ContactFlash>,
     mut labels: Query<(&Readout, &mut Text, &mut Node, &mut Label)>,
+    mut formatted: Local<String>,
 ) {
     let confirmed = view
         .confirmed
@@ -138,45 +145,55 @@ pub(super) fn update(
         .filter(|_| view.screen == Screen::Movement);
     for (readout, mut text, mut node, mut accessible_label) in &mut labels {
         let text_value = match readout {
-            Readout::Mode => Cow::Borrowed(match view.screen {
+            Readout::Mode => match view.screen {
                 Screen::Blank => "Blank experience",
                 Screen::Waiting => "Movement session",
                 Screen::Movement => "Movement lane",
-            }),
-            Readout::Connection if confirmed.is_some() => Cow::Borrowed("Connected"),
-            Readout::Connection => Cow::Borrowed(""),
+            },
+            Readout::Connection if confirmed.is_some() => "Connected",
+            Readout::Connection => "",
             Readout::Status => {
                 if (confirmed.is_some() && view.status == "Connected")
                     || (view.screen == Screen::Blank && view.status == "Blank experience")
                 {
-                    Cow::Borrowed("")
+                    ""
                 } else {
-                    Cow::Borrowed(view.status.as_str())
+                    view.status.as_str()
                 }
             }
-            Readout::Confirmation => confirmed.map_or(Cow::Borrowed(""), |state| {
-                Cow::Owned(format!(
-                    "Confirmed tick {} | X {} mm",
-                    state.tick, state.position_mm[0]
-                ))
-            }),
-            Readout::Ownership => confirmed.map_or(Cow::Borrowed(""), |state| {
-                state
-                    .owner
-                    .map_or(Cow::Borrowed("Controller | Unclaimed"), |id| {
-                        Cow::Owned(format!("Controller | Player {id}"))
-                    })
-            }),
-            Readout::Contact => confirmed.map_or(Cow::Borrowed(""), |state| {
-                Cow::Owned(format!("Confirmed sensor entries | {}", state.contacts))
-            }),
-            Readout::Controls => Cow::Borrowed(match view.screen {
+            Readout::Confirmation => match confirmed {
+                Some(state) => format_readout(
+                    &mut formatted,
+                    format_args!(
+                        "Confirmed tick {} | X {} mm",
+                        state.tick, state.position_mm[0]
+                    ),
+                ),
+                None => "",
+            },
+            Readout::Ownership => match confirmed {
+                Some(state) => match state.owner {
+                    Some(id) => {
+                        format_readout(&mut formatted, format_args!("Controller | Player {id}"))
+                    }
+                    None => "Controller | Unclaimed",
+                },
+                None => "",
+            },
+            Readout::Contact => match confirmed {
+                Some(state) => format_readout(
+                    &mut formatted,
+                    format_args!("Confirmed sensor entries | {}", state.contacts),
+                ),
+                None => "",
+            },
+            Readout::Controls => match view.screen {
                 Screen::Blank => "Enter opens a configured session\nI J K L orbit | U / O zoom",
                 Screen::Waiting => "I J K L orbit | U / O zoom",
                 Screen::Movement => {
                     "Space take control | R release\nA / D or left / right arrows move\nI J K L orbit | U / O zoom"
                 }
-            }),
+            },
             Readout::Cue => {
                 let display = if flash.active() {
                     Display::Flex
@@ -189,8 +206,8 @@ pub(super) fn update(
                 continue;
             }
         };
-        if text.0.as_str() != text_value.as_ref() {
-            text.0 = text_value.into_owned();
+        if text.0 != text_value {
+            text_value.clone_into(&mut text.0);
             // Bevy refreshes the access tree on changes to the Label marker.
             accessible_label.set_changed();
         }
@@ -203,4 +220,11 @@ pub(super) fn update(
             node.display = display;
         }
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    include!("cases/hud/hud_rejects_stale_confirmation_without_dirtying_unchanged_labels.rs");
 }

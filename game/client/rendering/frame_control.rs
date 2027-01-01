@@ -157,7 +157,7 @@ impl Control {
             if current.follows_unchanged(first) {
                 self.first = None;
                 self.selected = true;
-                self.log_pair(first, current.app.bevy_frame, "selected", "unchanged");
+                self.log_pair(first, current.app.bevy_frame, "selected", "unchanged", None);
                 return Some(ControlImage::Second(self.pairs_started - 1));
             }
             return None;
@@ -176,7 +176,7 @@ impl Control {
         self.cutoff_extraction
     }
 
-    pub(super) fn end_update(&mut self, frame: u32) -> bool {
+    pub(super) fn end_update(&mut self, frame: u32, preemption: Option<&str>) -> bool {
         if self.finished {
             return false;
         }
@@ -187,15 +187,18 @@ impl Control {
             && first.app.bevy_frame != frame
         {
             self.first = None;
-            let reason = if cutoff {
-                "extraction_cutoff"
+            let (reason, witness) = if cutoff {
+                ("extraction_cutoff", None)
+            } else if let Some(blocker) = preemption {
+                ("successor_preempted", Some(blocker))
             } else {
-                "next_frame_ineligible"
+                ("next_frame_ineligible", None)
             };
-            self.log_pair(first, frame, "rejected", reason);
+            self.log_pair(first, frame, "rejected", reason, witness);
         }
-        self.finished =
-            self.selected || cutoff || (self.pairs_started == MAX_PAIRS && self.first.is_none());
+        // A first request admitted on this update still needs its terminal successor record.
+        self.finished = self.selected
+            || (self.first.is_none() && (cutoff || self.pairs_started == MAX_PAIRS));
         if self.finished {
             let status = if self.selected {
                 "selected"
@@ -210,10 +213,17 @@ impl Control {
         self.finished
     }
 
-    fn log_pair(&self, first: Sample, next_frame: u32, status: &str, reason: &str) {
+    fn log_pair(
+        &self,
+        first: Sample,
+        next_frame: u32,
+        status: &str,
+        reason: &str,
+        preemption: Option<&str>,
+    ) {
         println!(
-            "client_frame_control_candidate pair={:02} status={status} first_frame={} next_frame={next_frame} reason={reason}",
-            self.pairs_started, first.app.bevy_frame,
+            "client_frame_control_candidate pair={:02} status={status} first_frame={} next_frame={next_frame} reason={reason} preemption={}",
+            self.pairs_started, first.app.bevy_frame, preemption.unwrap_or("none"),
         );
     }
 }

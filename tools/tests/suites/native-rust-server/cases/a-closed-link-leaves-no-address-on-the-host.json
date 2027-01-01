@@ -1,0 +1,7 @@
+{
+  "id": "a-closed-link-leaves-no-address-on-the-host",
+  "filter": "shared::networking::connection::tests::a_closed_link_leaves_no_address_on_the_host",
+  "source": "game/shared/networking/cases/connection/a_closed_link_leaves_no_address_on_the_host.rs",
+  "group": "control-files",
+  "windows_only": false
+}

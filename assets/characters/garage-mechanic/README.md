@@ -17,24 +17,30 @@ Open the source in Blender 5.3. Frame 1 is the neutral pose and frame 16 shows
 the peak of the check motion. Select `Mechanic_Rig` and enter Pose Mode to edit
 the animation. The generated Rigify sidebar uses the embedded
 `Mechanic_Rig_ui.py` script. Use Run Script in Blender's Text Editor if you want
-to load that panel for this file. To export again, select the generated rig and
-the six character meshes, use GLB with +Y Up, enable Always Sample Animations
-and Export Deformation Bones Only, and name the merged active animation
-`Mechanic_Check`.
+to load that panel for this file.
+
+To reproduce the original export settings, select `Mechanic_Rig` and the six
+character meshes in Object Mode. Use Blender's glTF 2.0 exporter with **GLB**,
+**Selected Objects** and **+Y Up**. Enable **Apply Modifiers**, disable shape
+key export and choose **JPEG** at quality 90 for opaque textures. In Animation,
+choose **Active actions merged**, name the merged animation `Mechanic_Check`,
+and enable **Always Sample Animations** and **Export Deformation Bones Only**.
 
 ## Verification
 
-Blender 5.3.1 reopened the packed source and imported the GLB into an empty
-scene. At the beginning, peak and end of the motion, the largest difference
-was under 0.001 mm at the three sampled joints and 2.8 mm across the sampled
-mesh surfaces. The GLB contains 31 samples for the clip, the expected mesh and
-joint names, and seven embedded images. A copy with a changed clip name failed
-verification at the expected assertion.
+The tracked GLB matches the export used in the original Blender 5.3.1
+round-trip. That export contained 31 clip samples, all six mesh names, only
+deformation joints, and seven embedded images. At the beginning, peak and end
+of the motion, the largest difference from the earlier authoring file was under
+0.001 mm at three sampled joints and under 2.8 mm across the sampled mesh
+surfaces. The earlier source was visually checked at rest and in motion. A renamed-clip
+negative control failed at the expected assertion on an earlier export.
 
-The source was visually checked at rest and in motion. The asset still needs
-Bevy verification before Sandbox acceptance, including import, playback and
-the appearance of the alpha-blended hair and brows. The sample clip is a rig
-check.
+The tracked Blender file has a different byte identity from the authoring file
+used for that comparison. Reopen the tracked source and repeat the bind pose
+and motion comparison before relying on the measurements for this pair.
+Sandbox acceptance also requires Bevy import, playback and inspection of the
+alpha-blended hair and brows. `Mechanic_Check` is a rig check.
 
 ## Licensing
 

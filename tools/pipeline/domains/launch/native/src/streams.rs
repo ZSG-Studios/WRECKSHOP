@@ -8,6 +8,12 @@ use std::sync::{Arc, OnceLock, atomic::{AtomicBool, AtomicU64, Ordering}};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
+#[cfg(target_os = "windows")]
+mod windows;
+#[cfg(all(test, target_os = "windows"))]
+#[path = "cases/stream_publication.rs"]
+mod stream_publication;
+
 struct Reader {
     name: &'static str,
     worker: Option<JoinHandle<io::Result<()>>>,
@@ -154,23 +160,30 @@ impl Streams {
         if self.published.is_none() {
             record(dir, "streams.json", &body)?;
         } else {
-            let pending = dir.join(".streams.pending");
-            let mut file = new_file(&pending)?;
-            writeln!(file, "{body}")?;
-            file.flush()?;
-            drop(file);
-            let target = dir.join("streams.json");
-            let until = Instant::now() + Duration::from_millis(100);
-            loop {
-                match std::fs::rename(&pending, &target) {
-                    Ok(()) => break,
-                    Err(e) if e.kind() == io::ErrorKind::PermissionDenied && Instant::now() < until =>
-                        thread::sleep(Duration::from_millis(2)),
-                    Err(e) => return Err(e),
-                }
-            }
+            #[cfg(target_os = "windows")]
+            windows::replace_snapshot(dir, &body)?;
+            #[cfg(not(target_os = "windows"))]
+            replace_snapshot(dir, &body)?;
         }
         self.published = Some(Instant::now());
         Ok(())
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn replace_snapshot(dir: &Path, body: &str) -> io::Result<()> {
+    let pending = dir.join(".streams.pending");
+    let mut file = new_file(&pending)?;
+    writeln!(file, "{body}")?;
+    file.flush()?;
+    drop(file);
+    let target = dir.join("streams.json");
+    let until = Instant::now() + Duration::from_millis(100);
+    loop {
+        match std::fs::rename(&pending, &target) {
+            Err(error) if error.kind() == io::ErrorKind::PermissionDenied && Instant::now() < until =>
+                thread::sleep(Duration::from_millis(2)),
+            result => return result,
+        }
     }
 }

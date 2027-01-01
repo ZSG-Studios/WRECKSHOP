@@ -1,5 +1,4 @@
 local bytes = import("core.base.bytes", {anonymous = true})
-local json = import("core.base.json", {anonymous = true})
 local function digest(s) return hash.sha256(bytes.new(s)):upper() end
 local roles = {["A:1"]="A", ["B:1"]="B", ["B:2"]="BClean", ["B:3"]="BCrash"}
 
@@ -16,11 +15,14 @@ function annotation_digest()
 end
 
 function load_inputs(dir)
-    local pins = json.loadfile(path.join(dir,"pins.json"))
+    -- core.base.json reads every integer as a float, and the plan writers then
+    -- spell a tick 1120.0. Decode as the live planner does.
+    local data = import("data", {rootdir = path.join(os.scriptdir(), "../../../core"), anonymous = true})
+    local pins = data.read(path.join(dir,"pins.json"))
     local function read(name, sha)
         local file = path.join(dir,name .. ".json")
         assert(not os.islink(file) and hash.sha256(file):upper() == sha:upper(), "changed gameplay input " .. name)
-        return json.loadfile(file)
+        return data.read(file)
     end
     local stock = read("stock", pins.StockDigest)
     local display = read("display", pins.DisplayDigest)

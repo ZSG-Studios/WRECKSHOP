@@ -95,6 +95,90 @@ pub fn fresh(path: &Path) -> Result<()> {
     ordinary(path, false)
 }
 
+#[cfg(windows)]
+pub fn scratch(root: &Path, spec: &Value) -> Result<PathBuf> {
+    use std::path::Component;
+
+    let work = Path::new(field(spec, "work")?);
+    let verification = root.join(".data/validation/verification");
+    let relative = work.strip_prefix(&verification).map_err(|_| "fixture must be in an owned verification run")?;
+    let parts: Vec<_> = relative.components().map(|part| match part {
+        Component::Normal(value) => value.to_str().ok_or("invalid fixture path component"),
+        _ => Err("unexpected fixture path component"),
+    }).collect::<std::result::Result<_, _>>()?;
+    let (run, selection, case) = match parts.as_slice() {
+        [run, selection, case] => (*run, *selection, Some(*case)),
+        [run, selection] => (*run, *selection, None),
+        _ => return Err("unexpected verification fixture path".into()),
+    };
+    let (index, suite) = selection.split_once('-').ok_or("missing verification selection")?;
+    let index: usize = index.parse()?;
+    require(
+        regex::Regex::new(r"(?i)\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z")?.is_match(run)
+            && index > 0 && selection == format!("{index}-{suite}")
+            && matches!(suite, "build-validation-lifecycle" | "build-notices" | "build-website"),
+        "invalid verification fixture run or selection",
+    )?;
+
+    let run_root = verification.join(run);
+    let selection_root = run_root.join(selection);
+    ordinary(work, false)?;
+    require(!exists(&run_root.join("result.json"))? && !exists(&run_root.join("CANCEL"))?
+        && !exists(&run_root.join(format!("selection-{index}.json")))?, "verification fixture is closed or cancelled")?;
+    let plan = load(&run_root.join("plan.json"))?;
+    let entry = &plan["selections"][index - 1];
+    require(
+        plan["schema"] == 1 && plan["run"] == run && plan["result"] == "incomplete"
+            && plan["offline"] == true && entry["run"] == run && entry["selection"] == index
+            && entry["suite"] == suite && entry["result"] == "unstarted"
+            && matches!(entry["scope"].as_str(), Some("suite" | "case")),
+        "verification fixture plan binding differs",
+    )?;
+    let requested = entry["requested"].as_array().ok_or("missing requested fixture cases")?;
+    let id = field(spec, "id")?;
+    let site_build = suite == "build-website" && id == "build";
+    let valid_case = regex::Regex::new(r"\A[a-z0-9][a-z0-9-]*\z")?;
+    let mut active = None;
+    // The website build is shared by the selected site checks. Its caller supplies the
+    // selection directory, so find the one requested case whose start is still open.
+    for requested_case in requested {
+        let name = requested_case.as_str().ok_or("invalid requested fixture case")?;
+        require(valid_case.is_match(name), "invalid fixture case name")?;
+        if !site_build && (case != Some(name) || id != name) || site_build && name == "missing-lock-receipt" {
+            continue;
+        }
+        let case_root = selection_root.join(name);
+        if case.is_some() && work != case_root { continue; }
+        let started = case_root.join("started.json");
+        if !exists(&started)? || exists(&case_root.join("result.json"))? { continue; }
+        require(active.is_none(), "ambiguous active verification fixture case")?;
+        let start = load(&started)?;
+        let descriptor = format!("cases/{name}.json");
+        let descriptor_path = root.join("tools/tests/suites").join(suite).join(&descriptor);
+        let source_sha = field(&start, "source_sha256")?;
+        require(
+            start["suite"] == suite && start["scope"] == entry["scope"] && start["id"] == name
+                && start["file"] == descriptor && start["result"] == "incomplete"
+                && source_sha.eq_ignore_ascii_case(&hash(&descriptor_path)?),
+            "verification fixture source case differs",
+        )?;
+        active = Some((case_root, name, source_sha.to_owned()));
+    }
+    let (case_root, name, case_sha) = active.ok_or("missing active verification fixture case")?;
+    let token = nonce();
+    let directory = root.join(".data/tmp/lc").join(&token);
+    let pointer = case_root.join(format!("native-{token}.json"));
+    require(!exists(&pointer)?, "verification fixture evidence already claimed")?;
+    fresh(&directory)?;
+    // No fixture content is produced until the create-only case pointer is durable.
+    let ownership = json!({"schema":1,"run":run,"selection":index,"suite":suite,"case":name,
+        "caseSha256":case_sha,"nonce":token,"owner":case_root,"scratch":directory});
+    publish(&pointer, &ownership)?;
+    publish(&directory.join("owner.json"), &ownership)?;
+    Ok(directory)
+}
+
+#[cfg(not(windows))]
 pub fn scratch(root: &Path, spec: &Value) -> Result<PathBuf> {
     let work = PathBuf::from(field(spec, "work")?);
     require(work.starts_with(root.join(".data")) && work.components().all(|part| part != std::path::Component::ParentDir),

@@ -2,7 +2,7 @@
 use std::num::NonZeroU64;
 
 #[cfg(feature = "server")]
-use bevy::prelude::{PreUpdate, Resource, World};
+use bevy::prelude::{AppExit, PreUpdate, Resource, World};
 
 use crate::shared::trial::timeline::Leg;
 
@@ -175,6 +175,11 @@ fn host_selection_update(
                 selection.minimum_anchor_lead,
             ),
         };
+        // A refused selection must not leave the Host running unarmed.
+        if let Err(error) = result {
+            eprintln!("selected gameplay Host refused: {error}");
+            world.write_message(AppExit::error());
+        }
         if let Some(publish) = publish.take() {
             publish(result);
         }
@@ -331,6 +336,8 @@ mod tests {
 
     #[cfg(feature = "server")]
     include!("cases/gameplay/server-selected-update-waits-and-reports-only-the-actual-bind.rs");
+    #[cfg(feature = "server")]
+    include!("cases/gameplay/server-refused-selection-ends-the-host.rs");
 
     #[cfg(all(feature = "client", not(feature = "test-incompatible-client")))]
     include!("cases/gameplay/client-selected-client-requires-an-acceptance-from-its-owner.rs");

@@ -1,7 +1,6 @@
 //! DB102 source proposal. Include only for Windows debug server supervised ordinary Full.
 #![cfg(all(windows, debug_assertions, feature = "server"))]
-#[path = "fixture_owned.rs"]
-mod owned;
+use crate::runtime::launch::fixture_owned as owned;
 use crate::server::live::full_display_handoff::{NativeHostScope, ReadyDisplayRequest};
 use crate::server::live::{
     FullDisplayRequest, FullDisplaySettings, FullDisplaySource, FullDisplayVerdict,
@@ -9,13 +8,12 @@ use crate::server::live::{
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::{
-    fs,
     io::Read,
     num::NonZeroU64,
     path::{Path, PathBuf},
     sync::{
         Mutex, TryLockError,
-        mpsc::{self, Receiver, SyncSender, TryRecvError, TrySendError},
+        mpsc::{self, Receiver, SyncSender, TryRecvError},
     },
 };
 const REQUEST: &str = "full-display-request.json";
@@ -188,23 +186,6 @@ impl OrdinaryFullSelection {
             Err(TryRecvError::Empty) => Ok(None),
             Err(TryRecvError::Disconnected) => Err(err("Full fixture owner closed")),
         }
-    }
-    /// Compatibility for ST40's retained actual native return. Copies ONLY that
-    /// actual typed verdict, never request/Expected. Call immediately between
-    /// updates after native return; a teardown-only caller is too late.
-    pub(crate) fn publish_native_verdict(
-        &mut self,
-        actual: &FullDisplayVerdict,
-    ) -> Result<(), String> {
-        let retained = FullDisplayVerdict {
-            identity: actual.identity,
-            sequence: actual.sequence,
-            tick: actual.tick,
-            source_sha256: actual.source_sha256,
-            scenario_sha256: actual.scenario_sha256,
-            outcome: actual.outcome.clone(),
-        };
-        self.submit_native_verdict(retained)
     }
     /// Move the TRUE returned native verdict once; no clone of requested settings.
     pub(crate) fn submit_native_verdict(
@@ -433,11 +414,5 @@ impl FullFixtureStorage {
                 "Ordinary Full closed without an actual submitted native result",
             )),
         }
-    }
-
-    /// IO-owner acquisition only. A consumer must still decode the actual native
-    /// projection and match the independent original persisted Host journal via DB100.
-    pub(crate) fn acquire_result_bytes(&mut self) -> Result<Option<Vec<u8>>, String> {
-        self.bounded(RESULT)
     }
 }

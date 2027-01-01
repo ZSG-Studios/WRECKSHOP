@@ -170,17 +170,42 @@ fn transitions(binding: &Value, schedule: &Value, rows: &[Value], clients: &Valu
     Ok(accepted)
 }
 
-// Reconcile the public completion selected for the cue with the launcher
-// and the exact journal ordinals before forwarding it to the numeric review.
-fn worker_process(launcher: &Value, host_pid: i64, rows: &[Value], cue: &Value) -> Result<i64> {
-    let worker = positive(&cue["workerProcess"], "worker process")?;
+// The cue worker must have closed cleanly, or be the plan's one qualified
+// deliberate interruption. Returns its pid and, for the second, the loss the
+// numeric review has to find in the journal.
+pub(super) fn cue_worker(launcher: &Value, worker: i64, host: i64, host_pid: i64,
+    incarnation: &Value) -> Result<(i64, Value)> {
     let workers = launcher["workers"].as_array().context("Missing original worker records")?;
     let record = one(workers.iter().filter(|r| r["identity"] == worker), "original display worker")?;
     let pid = positive(&record["pid"], "worker pid")?;
-    ensure!(record["role"] == "Worker" && record["hostPid"] == host_pid && record["log"] == "worker.log"
-        && record["stop"] != "deliberate-interruption" && record["exit"] == 0
-        && workers.iter().filter(|r| r["pid"] == pid).count() == 1,
-        "Expected an independently closed worker for this Host");
+    let owned = record["role"] == "Worker" && record["hostPid"] == host_pid && record["log"] == "worker.log"
+        && workers.iter().filter(|r| r["pid"] == pid).count() == 1;
+    if record["stop"] != "deliberate-interruption" {
+        ensure!(owned && record["exit"] == 0, "Expected an independently closed worker for this Host");
+        return Ok((pid, Value::Null));
+    }
+    let observed = &launcher["workerInterruption"];
+    let controls = launcher["controls"].as_array().context("Missing original controls")?;
+    let applied = one(controls.iter().filter(|c| c["name"] == "worker-interrupted"),
+        "worker interruption control")?;
+    let exit = record["exit"].as_i64().context("Missing interrupted worker exit")?;
+    ensure!(owned && exit != 0 && record["incarnation"] == *incarnation
+        && observed["process"] == worker && observed["pid"] == pid
+        && observed["incarnation"] == *incarnation && observed["hostProcess"] == host
+        && applied["scope"] == "armedOwnedWorkerLoss" && applied["process"] == host
+        && applied["workerIncarnation"] == *incarnation,
+        "Expected the qualified deliberate interruption of the cue worker");
+    let lost = positive(&observed["lostSequence"], "worker loss sequence")?;
+    Ok((pid, json!({"pid":pid,"incarnation":incarnation,"exit":exit,"lostSequence":lost})))
+}
+
+// Reconcile the public completion selected for the cue with the launcher
+// and the exact journal ordinals before forwarding it to the numeric review.
+pub(super) fn worker_process(launcher: &Value, host: i64, host_pid: i64, rows: &[Value], cue: &Value)
+    -> Result<(i64, Value)> {
+    let worker = positive(&cue["workerProcess"], "worker process")?;
+    let (pid, interruption) = cue_worker(launcher, worker, host, host_pid,
+        &cue["exchange"]["incarnation"])?;
     let exchange = &cue["exchange"];
     let completion = &cue["completion"];
     let values = &cue["workerReplyValues"];
@@ -209,7 +234,7 @@ fn worker_process(launcher: &Value, host_pid: i64, rows: &[Value], cue: &Value) 
             .all(|key| values[*key] == completion[*key])
         && ["contact","contactAck","direction","requestId","incarnation","tick"].iter()
             .all(|key| verdict[*key] == native[*key]), "Closed display worker source differs");
-    Ok(worker)
+    Ok((worker, interruption))
 }
 
 pub(super) fn review(input: &Value) -> Result<Value> {
@@ -250,12 +275,13 @@ pub(super) fn review(input: &Value) -> Result<Value> {
     let cue = one(completions.iter().filter(|c| c["validatedWorkerReply"]["contact"].is_object()
         && c["exchange"]["tick"].as_i64().is_some_and(|t| t > anchor + 1361 && t <= anchor + 1376)),
         "independently validated display worker lineage")?;
-    let worker = worker_process(launcher, positive(&records["Host"]["pid"], "Host PID")?, rows, cue)?;
+    let (worker, interruption) = worker_process(launcher, host,
+        positive(&records["Host"]["pid"], "Host PID")?, rows, cue)?;
     let binding = json!({"RunId":session,"SessionId":session,"HostProcess":host,"WorkerProcess":worker,
         "AnchorTick":anchor,"BodyId":body,"Roles":roles});
     let accepted = transitions(&binding, &opened["Schedule"], rows, clients)?;
     let args = json!({"Binding":binding,"Journal":journal,"Accepted":accepted,
-        "Recipients":clients,"WorkerJoin":{"completions":[cue]}});
+        "Recipients":clients,"WorkerJoin":{"completions":[cue],"interruption":interruption}});
     let result = super::viewer::review(&args)?;
     Ok(json!({"PlanSha256":opened["PlanSha256"],"Settings":settings,
         "Numeric":{"Scope":result["Scope"],"AnchorSourceSequence":source["sequence"],

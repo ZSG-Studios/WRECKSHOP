@@ -79,13 +79,17 @@ local function supervise(state, spec, dir, inspect)
         argv_sha256 = state.common.digest(table.concat(argv, "\0")), executable_sha256 = observer,
         probe_sha256 = binary, source = example, host = ctx.host, target = ctx.target
     })
+    local build = import("tools.pipeline.domains.build.process", {rootdir = ctx.root, anonymous = true})
     local handle = process.openv(state.observer, argv, {curdir = dir, stdout = out, stderr = err, envs = env})
+    local function wait(timeout)
+        return build.guarded(ctx.host, function() return handle:wait(timeout) end)
+    end
     local done, status, failure
     try {
         function ()
             local deadline = os.mclock() + (spec.fault == "--hang" and 12000 or 42000)
             repeat
-                done, status = handle:wait(50)
+                done, status = wait(50)
                 assert(done >= 0, "observer wait failed")
                 assert(not ctx.cancelled(), "world observer cancelled")
                 assert(os.mclock() < deadline, "observer deadline exceeded")
@@ -96,19 +100,19 @@ local function supervise(state, spec, dir, inspect)
         finally {function ()
             if done ~= 1 then
                 io.writefile(path.join(dir, "cancel"), "stop\n")
-                done, status = handle:wait(6000)
+                done, status = wait(6000)
                 if done ~= 1 then
                     -- On Unix the probe also carries its own 40s deadline.
                     -- Keep the group owner alive through that deadline.
-                    if not state.backend.kill_on_close() then done, status = handle:wait(42000) end
+                    if not state.backend.kill_on_close() then done, status = wait(42000) end
                     if done ~= 1 then
                         handle:kill()
-                        done, status = handle:wait(5000)
+                        done, status = wait(5000)
                         failure = "Observer required forced cleanup. Probe shutdown unconfirmed."
                     end
                 end
             end
-            if done == 1 then handle:close() end
+            if done == 1 then build.guarded(ctx.host, function() return handle:close() end) end
         end}
     }
     assert(done == 1, "world observer cleanup incomplete")

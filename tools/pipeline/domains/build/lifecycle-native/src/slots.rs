@@ -259,7 +259,7 @@ impl Slot {
             for item in scope.rows(&self.base)? {
                 if item["kind"] == "owned-file" {
                     let path = field(&item,"relative")?;
-                    require(valid_name(path,&self.xmake), "unsafe cleanup path")?;
+                    require(valid_name(&self.root,path,&self.xmake)?, "unsafe cleanup path")?;
                     files.push(json!({"path":path,"sha256":hash(&self.base.join(path))?,"bytes":item["bytes"]}));
                 }
             }
@@ -309,7 +309,7 @@ impl Slot {
         let valid_hash = Regex::new("^[A-F0-9]{64}$")?;
         for item in plan["files"].as_array().ok_or("missing cleanup files")? {
             let name = field(item,"path")?;
-            require(valid_name(name,&self.xmake) && names.insert(scope.key(name)) && scope.owned(name) &&
+            require(valid_name(&self.root,name,&self.xmake)? && names.insert(scope.key(name)) && scope.owned(name) &&
                 valid_hash.is_match(field(item,"sha256")?) && item["bytes"].is_u64(),
                 "unsafe or duplicate cleanup row")?;
             let file = self.base.join(name);

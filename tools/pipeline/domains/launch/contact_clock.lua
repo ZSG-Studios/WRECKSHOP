@@ -2,6 +2,7 @@
 -- These local observations never supply a review or a same-boot verdict.
 local pcall = import("lib.lua.pcall",{anonymous=true})
 local data = import("data",{rootdir=path.join(os.scriptdir(),"../../core"),anonymous=true})
+local reason = import("reason",{rootdir=os.scriptdir(),anonymous=true})
 
 local function positive(n)
     return type(n) == "number" and n > 0 and n % 1 == 0 and n <= 9007199254740991
@@ -68,7 +69,7 @@ function run(ctx,process,deadline,body,input)
         end})
     local attempt = handle.attempt
     local scope,result,collection,selection
-    local ok = pcall(function()
+    local ok,problem = pcall(function()
         record.phase = "observe-contact-clock"
         while not os.isfile(path.join(dir,"clock-start.json")) do
             assert(not ctx.cancelled() and os.mclock() < deadline and not handle.poll(15),
@@ -93,7 +94,7 @@ function run(ctx,process,deadline,body,input)
     end)
     local primary = ctx.launch_failure
     local finishing = false
-    local closed = pcall(function()
+    local closed,shut = pcall(function()
         assert(scope and not handle.child_exit() and not handle.poll(0) and not ctx.cancelled() and
                os.mclock() < deadline,"Missing contact observer at terminal")
         request_terminal(dir,proof)
@@ -115,6 +116,10 @@ function run(ctx,process,deadline,body,input)
     ctx.contact_scope_observation = nil
     proof.closed = closed
     if not ok or not closed then
+        -- Keep the first cause (WS-235): the supervisor's reason, else what ended the session or the observer.
+        local cause = problem
+        if ok then cause = shut end
+        record.failureCode = record.failureCode or reason.code(primary or cause)
         ctx.launch_failure = primary or (ok and "Contact clock closure unavailable" or "Contact session failed during " .. record.phase)
         raise("%s",ctx.launch_failure)
     end

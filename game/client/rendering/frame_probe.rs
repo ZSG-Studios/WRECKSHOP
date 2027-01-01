@@ -3,9 +3,9 @@
 use std::{
     fs::File,
     io::{self, BufWriter, Write},
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{
-        Arc, OnceLock,
+        Arc, Mutex, MutexGuard, OnceLock, PoisonError,
         mpsc::{self, SyncSender},
     },
     time::Instant,
@@ -16,19 +16,54 @@ use bevy::{
     prelude::*,
     render::{
         Extract, ExtractSchedule, Render, RenderApp, RenderSystems,
+        renderer::{RenderGraph, RenderGraphSystems, render_system},
         view::window::{create_surfaces, prepare_windows},
     },
 };
 
-use super::super::play::{FrameControlSample, FrameControlSampleSet};
+use super::super::play::{FrameControlSample, FrameControlSampleSet, RunnerMarks, RunnerTiming};
 
 const WINDOW: u32 = 384;
+const RENDER_SPAN_MARKS: usize = 10;
 const COLUMNS: &str = "stream\tbevy_frame\tpf1_frame\tapp_first_ns\tapp_last_ns\textract_ns\tbefore_windows_ns\tafter_windows_ns\tbefore_render_set_ns\tafter_render_set_ns";
 
 #[derive(Clone, Copy)]
 enum Clock {
-    App { prior: Option<u64>, current: u64 },
-    Render { ordinal: u64, sent: u64 },
+    App {
+        prior: Option<u64>,
+        current: Option<u64>,
+        runner: Option<RunnerNs>,
+    },
+    Render {
+        send: Option<(u64, u64)>,
+        spans: [Option<u64>; RENDER_SPAN_MARKS],
+    },
+}
+
+#[derive(Clone, Copy)]
+struct RunnerNs {
+    ordinal: Option<u64>,
+    redraw_ns: Option<u64>,
+    primary: Option<bool>,
+    entered_ns: Option<u64>,
+    returned: Option<(u64, u64)>,
+}
+
+impl RunnerNs {
+    fn from_marks(marks: RunnerMarks, origin: Instant) -> Self {
+        let ns = |instant: Instant| {
+            u64::try_from(instant.checked_duration_since(origin)?.as_nanos()).ok()
+        };
+        let redraw_ns = marks.redraw_entered.and_then(ns);
+        let entered_ns = marks.update_entered.and_then(ns);
+        Self {
+            ordinal: entered_ns.and(marks.ordinal),
+            redraw_ns,
+            primary: redraw_ns.and(marks.redraw_primary),
+            entered_ns,
+            returned: marks.returned.and_then(|(ordinal, stamp)| Some((ordinal, ns(stamp)?))),
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -86,9 +121,75 @@ impl FixedPhase {
     }
 }
 
+const STREAMS: [&str; 2] = ["app", "render"];
+
+#[derive(Default)]
+struct Stream {
+    rows: Vec<Row>,
+    closed: bool,
+}
+
 struct Shared {
     start: OnceLock<u32>,
     origin: Instant,
+    directory: PathBuf,
+    streams: Mutex<[Stream; 2]>,
+    // Held across the file writes, so a second caller waits for them to finish.
+    written: Mutex<bool>,
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Shared {
+    fn new(directory: PathBuf) -> Self {
+        Self {
+            start: OnceLock::new(),
+            origin: Instant::now(),
+            directory,
+            streams: Mutex::new(std::array::from_fn(|_| Stream {
+                rows: Vec::with_capacity(WINDOW as usize),
+                closed: false,
+            })),
+            written: Mutex::new(false),
+        }
+    }
+
+    // Writes once, for whichever of the writer thread and exit guard asks first.
+    fn seal(&self) {
+        let mut written = lock(&self.written);
+        let Some(&start) = self.start.get() else {
+            return;
+        };
+        if std::mem::replace(&mut *written, true) {
+            return;
+        }
+        let (complete, [app, render]) = {
+            let mut streams = lock(&self.streams);
+            (
+                streams.iter().all(|stream| stream.closed),
+                std::array::from_fn(|slot| Batch {
+                    stream: STREAMS[slot],
+                    rows: std::mem::take(&mut streams[slot].rows),
+                    start,
+                }),
+            )
+        };
+        if let Err(error) = write_probe(&self.directory, &app, &render, complete) {
+            eprintln!("client_frame_phase_probe_error {error}");
+        }
+    }
+}
+
+// The app drops this on an early exit and while unwinding from a panic.
+#[derive(Resource)]
+struct ExitGuard(Arc<Shared>);
+
+impl Drop for ExitGuard {
+    fn drop(&mut self) {
+        self.0.seal();
+    }
 }
 
 struct Batch {
@@ -99,9 +200,9 @@ struct Batch {
 
 struct Recorder {
     shared: Arc<Shared>,
-    rows: Vec<Row>,
-    tx: Option<SyncSender<Batch>>,
-    stream: &'static str,
+    slot: usize,
+    ready: SyncSender<()>,
+    open: bool,
 }
 
 impl Recorder {
@@ -110,13 +211,24 @@ impl Recorder {
     }
 
     fn push(&mut self, row: Row) {
-        if self.tx.is_some() && self.rows.len() < WINDOW as usize {
-            self.rows.push(row);
+        if self.open {
+            let rows = &mut lock(&self.shared.streams)[self.slot].rows;
+            if rows.len() < WINDOW as usize {
+                rows.push(row);
+            }
+        }
+    }
+
+    fn amend_last(&mut self, amend: impl FnOnce(&mut Row)) {
+        if self.open
+            && let Some(row) = lock(&self.shared.streams)[self.slot].rows.last_mut()
+        {
+            amend(row);
         }
     }
 
     fn in_window(&self, frame: u32) -> bool {
-        self.tx.is_some()
+        self.open
             && self.shared.start.get().is_some_and(|start| {
                 frame
                     .checked_sub(*start)
@@ -128,17 +240,15 @@ impl Recorder {
         let Some(&start) = self.shared.start.get() else {
             return;
         };
-        if frame
-            .checked_sub(start)
-            .is_some_and(|offset| offset >= WINDOW - 1)
-            && let Some(tx) = self.tx.take()
+        if self.open
+            && frame
+                .checked_sub(start)
+                .is_some_and(|offset| offset >= WINDOW - 1)
         {
+            self.open = false;
+            lock(&self.shared.streams)[self.slot].closed = true;
             // One slot per producer. Never wait or perform file I/O from a schedule.
-            let _ = tx.try_send(Batch {
-                stream: self.stream,
-                rows: std::mem::take(&mut self.rows),
-                start,
-            });
+            let _ = self.ready.try_send(());
         }
     }
 }
@@ -226,7 +336,7 @@ impl ConfirmationPhase {
 
 impl AppMarks {
     pub(in crate::client) fn confirmation_reader_ran(&mut self) {
-        if self.record.tx.is_some() && self.first.is_some() {
+        if self.record.open && self.first.is_some() {
             self.confirmations.reader_ran = true;
         }
     }
@@ -270,35 +380,30 @@ pub(super) fn install(app: &mut App, directory: PathBuf) {
     let Some(render) = app.get_sub_app_mut(RenderApp) else {
         return;
     };
-    let path = directory.join("frame-phases.tsv");
-    let (tx, rx) = mpsc::sync_channel::<Batch>(2);
+    let shared = Arc::new(Shared::new(directory));
+    let (ready, full) = mpsc::sync_channel::<()>(2);
+    let writer = shared.clone();
     if let Err(error) = std::thread::Builder::new()
         .name("wreckshop-frame-phases".into())
         .spawn(move || {
-            if let (Ok(first), Ok(second)) = (rx.recv(), rx.recv())
-                && let Err(error) = write_probe(path, first, second)
-            {
-                eprintln!("client_frame_phase_probe_error {error}");
+            if full.recv().is_ok() && full.recv().is_ok() {
+                writer.seal();
             }
         })
     {
         eprintln!("client_frame_phase_probe_error {error}");
         return;
     }
-    let shared = Arc::new(Shared {
-        start: OnceLock::new(),
-        origin: Instant::now(),
-    });
-    let recorder = |stream| Recorder {
+    let recorder = |slot| Recorder {
         shared: shared.clone(),
-        rows: Vec::with_capacity(WINDOW as usize),
-        tx: Some(tx.clone()),
-        stream,
+        slot,
+        ready: ready.clone(),
+        open: true,
     };
     render
         .init_resource::<bevy::render::RenderTimeObservation>()
         .insert_resource(RenderMarks {
-            record: recorder("render"),
+            record: recorder(1),
             pending: None,
         })
         .add_systems(ExtractSchedule, extract)
@@ -321,16 +426,60 @@ pub(super) fn install(app: &mut App, directory: PathBuf) {
                 after_phase_sort
                     .after(RenderSystems::PhaseSort)
                     .before(RenderSystems::Prepare),
+                before_resources
+                    .in_set(RenderSystems::Prepare)
+                    .before_ignore_deferred(RenderSystems::PrepareResources),
+                after_resources
+                    .in_set(RenderSystems::Prepare)
+                    .after_ignore_deferred(RenderSystems::PrepareResources)
+                    .before_ignore_deferred(RenderSystems::PrepareResourcesBatchPhases),
+                before_bind_groups
+                    .in_set(RenderSystems::Prepare)
+                    .after_ignore_deferred(RenderSystems::PrepareResourcesFlush)
+                    .before_ignore_deferred(RenderSystems::PrepareBindGroups),
+                after_bind_groups
+                    .in_set(RenderSystems::Prepare)
+                    .after_ignore_deferred(RenderSystems::PrepareBindGroups),
                 before_render_set
                     .after(RenderSystems::Prepare)
                     .before(RenderSystems::Render),
+                before_renderer
+                    .in_set(RenderSystems::Render)
+                    .before_ignore_deferred(render_system),
+                after_renderer
+                    .in_set(RenderSystems::Render)
+                    .after_ignore_deferred(render_system),
                 after_render_set
                     .after(RenderSystems::Render)
                     .before(RenderSystems::Cleanup),
             ),
+        )
+        .add_systems(
+            RenderGraph,
+            (
+                before_graph
+                    .before_ignore_deferred(RenderGraphSystems::Begin)
+                    .before_ignore_deferred(RenderGraphSystems::Render)
+                    .before_ignore_deferred(RenderGraphSystems::Submit)
+                    .before_ignore_deferred(RenderGraphSystems::Finish),
+                before_graph_submit
+                    .after_ignore_deferred(before_graph)
+                    .after_ignore_deferred(RenderGraphSystems::Begin)
+                    .after_ignore_deferred(RenderGraphSystems::Render)
+                    .before_ignore_deferred(RenderGraphSystems::Submit)
+                    .before_ignore_deferred(RenderGraphSystems::Finish),
+                after_graph_submit
+                    .after_ignore_deferred(before_graph_submit)
+                    .after_ignore_deferred(RenderGraphSystems::Submit)
+                    .before_ignore_deferred(RenderGraphSystems::Finish),
+                after_graph
+                    .after_ignore_deferred(after_graph_submit)
+                    .after_ignore_deferred(RenderGraphSystems::Finish),
+            ),
         );
+    app.insert_resource(ExitGuard(shared.clone()));
     app.insert_resource(AppMarks {
-        record: recorder("app"),
+        record: recorder(0),
         first: None,
         fixed: None,
         clock: None,
@@ -356,7 +505,7 @@ fn app_first(frame: Res<FrameCount>, mut marks: ResMut<AppMarks>) {
     marks.clock = None;
     marks.fixed = None;
     marks.confirmations = ConfirmationPhase::default();
-    if marks.record.tx.is_some() {
+    if marks.record.open {
         marks.first = frame
             .0
             .checked_add(1)
@@ -372,7 +521,7 @@ fn before_fixed(
     mut previous: Local<Option<u64>>,
     mut marks: ResMut<AppMarks>,
 ) {
-    if marks.first.is_some() && marks.record.tx.is_some() {
+    if marks.first.is_some() && marks.record.open {
         marks.fixed = Some(FixedPhase {
             before_ns: marks.record.stamp(),
             overstep_ns: fixed.overstep().as_nanos(),
@@ -391,7 +540,8 @@ fn before_fixed(
             .and_then(|elapsed| u64::try_from(elapsed.as_nanos()).ok());
         marks.clock = current.map(|current| Clock::App {
             prior: *previous,
-            current,
+            current: Some(current),
+            runner: None,
         });
         *previous = current;
     }
@@ -424,6 +574,7 @@ fn valid_sample(sample: &FrameControlSample, frame: u32) -> bool {
 fn app_last(
     frame: Res<FrameCount>,
     sample: Option<Res<FrameControlSample>>,
+    runner: Option<Res<RunnerTiming>>,
     mut marks: ResMut<AppMarks>,
 ) {
     if let Some(sample) = sample.filter(|sample| valid_sample(sample, frame.0)) {
@@ -436,7 +587,15 @@ fn app_last(
                 .fixed
                 .filter(|phase| phase.reconciles(sample.fixed_visits, end));
             let confirmations = Some((marks.confirmations, sample.applied_samples));
-            let clock = marks.clock;
+            let origin = marks.record.shared.origin;
+            let runner = runner
+                .and_then(|timing| timing.for_frame(frame.0, sample.pf1_frame))
+                .map(|timing| RunnerNs::from_marks(timing, origin));
+            let (prior, current) = match marks.clock {
+                Some(Clock::App { prior, current, .. }) => (prior, current),
+                _ => (None, None),
+            };
+            let clock = Some(Clock::App { prior, current, runner });
             marks.record.push(Row {
                 clock,
                 bevy: frame.0,
@@ -466,12 +625,16 @@ fn extract(
     if let Some((key, expected)) = *previous
         && let Some((ordinal, instant)) = last
         && ordinal == expected
-        && let Some(row) = marks.record.rows.last_mut()
-        && row.bevy == key
         && let Some(elapsed) = instant.checked_duration_since(origin)
         && let Ok(sent) = u64::try_from(elapsed.as_nanos())
     {
-        row.clock = Some(Clock::Render { ordinal, sent });
+        marks.record.amend_last(|row| {
+            if row.bevy == key
+                && let Some(Clock::Render { send, .. }) = &mut row.clock
+            {
+                *send = Some((ordinal, sent));
+            }
+        });
     }
     *previous = marks
         .record
@@ -482,7 +645,10 @@ fn extract(
         .as_ref()
         .filter(|sample| valid_sample(sample, frame.0) && marks.record.in_window(frame.0))
         .map(|sample| Row {
-            clock: None,
+            clock: Some(Clock::Render {
+                send: None,
+                spans: [None; RENDER_SPAN_MARKS],
+            }),
             bevy: frame.0,
             pf1: sample.pf1_frame,
             marks: [
@@ -517,6 +683,14 @@ impl RenderMarks {
             row.preparation[column] = Some(self.record.stamp());
         }
     }
+
+    fn mark_render_span(&mut self, column: usize) {
+        if let Some(row) = &mut self.pending
+            && let Some(Clock::Render { spans, .. }) = &mut row.clock
+        {
+            spans[column] = Some(self.record.stamp());
+        }
+    }
 }
 
 fn before_windows(mut marks: ResMut<RenderMarks>) {
@@ -537,8 +711,49 @@ fn after_queue(mut marks: ResMut<RenderMarks>) {
 fn after_phase_sort(mut marks: ResMut<RenderMarks>) {
     marks.mark_preparation(2);
 }
+fn before_resources(mut marks: ResMut<RenderMarks>) {
+    marks.mark_render_span(0);
+}
+
+fn after_resources(mut marks: ResMut<RenderMarks>) {
+    marks.mark_render_span(1);
+}
+
+fn before_bind_groups(mut marks: ResMut<RenderMarks>) {
+    marks.mark_render_span(2);
+}
+
+fn after_bind_groups(mut marks: ResMut<RenderMarks>) {
+    marks.mark_render_span(3);
+}
+
 fn before_render_set(mut marks: ResMut<RenderMarks>) {
     marks.mark(5);
+}
+
+fn before_renderer(mut marks: ResMut<RenderMarks>) {
+    marks.mark_render_span(4);
+}
+
+fn after_renderer(mut marks: ResMut<RenderMarks>) {
+    marks.mark_render_span(5);
+}
+
+fn before_graph(mut marks: ResMut<RenderMarks>) {
+    marks.mark_render_span(6);
+}
+
+fn after_graph(mut marks: ResMut<RenderMarks>) {
+    marks.mark_render_span(7);
+}
+
+// Submit includes uncovered swap chains as well as pending command buffers.
+fn before_graph_submit(mut marks: ResMut<RenderMarks>) {
+    marks.mark_render_span(8);
+}
+
+fn after_graph_submit(mut marks: ResMut<RenderMarks>) {
+    marks.mark_render_span(9);
 }
 
 fn after_render_set(mut marks: ResMut<RenderMarks>) {
@@ -549,34 +764,160 @@ fn after_render_set(mut marks: ResMut<RenderMarks>) {
     }
 }
 
-fn write_probe(path: PathBuf, first: Batch, second: Batch) -> io::Result<()> {
-    write_batches(&path, [&first, &second])?;
-    let render = if first.stream == "render" {
-        &first
+type TableWriter<'a> = &'a dyn Fn(&mut BufWriter<File>) -> io::Result<()>;
+
+// An incomplete window gets its own file names and a first line that no
+// full-window header matches. One failed table does not stop the others.
+fn write_probe(directory: &Path, app: &Batch, render: &Batch, complete: bool) -> io::Result<()> {
+    let tables: [(&str, TableWriter); 7] = [
+        ("frame-phases", &|out| write_batches(out, [app, render])),
+        ("frame-prepare", &|out| write_prepare(out, render)),
+        ("frame-fixed-phase", &|out| write_fixed(out, app)),
+        ("frame-confirmation", &|out| write_confirmations(out, app)),
+        ("frame-clock", &|out| write_clock(out, app, render)),
+        ("frame-render-spans", &|out| write_render_spans(out, render)),
+        ("frame-runner", &|out| write_runner(out, app, render)),
+    ];
+    let suffix = if complete { "tsv" } else { "incomplete.tsv" };
+    let mut failed = Vec::new();
+    for (name, write) in tables {
+        let result = (|| {
+            let path = directory.join(format!("{name}.{suffix}"));
+            let mut out = BufWriter::new(File::create_new(path)?);
+            if !complete {
+                writeln!(
+                    out,
+                    "# incomplete\twindow={WINDOW}\tapp_rows={}\trender_rows={}",
+                    app.rows.len(),
+                    render.rows.len()
+                )?;
+            }
+            write(&mut out)?;
+            out.flush()
+        })();
+        if let Err(error) = result {
+            failed.push(format!("{name}: {error}"));
+        }
+    }
+    if failed.is_empty() {
+        Ok(())
     } else {
-        &second
+        Err(io::Error::other(failed.join("; ")))
+    }
+}
+
+fn write_runner(mut out: impl Write, app: &Batch, render: &Batch) -> io::Result<()> {
+    writeln!(out, "# frame-runner-v1\twindow={WINDOW}\tanchor={}", app.start)?;
+    writeln!(
+        out,
+        concat!(
+            "bevy_frame\tpf1_frame\tupdate_ordinal\tredraw_primary\tredraw_enter_ns\tupdate_enter_ns",
+            "\tprior_return_ordinal\tprior_return_ns\tthis_return_ns\tapp_last_ns\tmatching_extract_tap_ns",
+            "\tprimary_redraw_to_update_ns\tprior_return_to_update_ns\tapp_last_to_return_ns",
+            "\tapp_last_to_matching_extract_tap_ns"
+        )
+    )?;
+    let runner = |row: &Row| match row.clock {
+        Some(Clock::App { runner, .. }) => runner,
+        _ => None,
     };
-    let mut out = BufWriter::new(File::create_new(path.with_file_name("frame-prepare.tsv"))?);
-    write_prepare(&mut out, render)?;
-    out.flush()?;
-    let app = if first.stream == "app" {
-        &first
-    } else {
-        &second
-    };
-    let mut out = BufWriter::new(File::create_new(
-        path.with_file_name("frame-fixed-phase.tsv"),
-    )?);
-    write_fixed(&mut out, app)?;
-    out.flush()?;
-    let mut out = BufWriter::new(File::create_new(
-        path.with_file_name("frame-confirmation.tsv"),
-    )?);
-    write_confirmations(&mut out, app)?;
-    out.flush()?;
-    let mut out = BufWriter::new(File::create_new(path.with_file_name("frame-clock.tsv"))?);
-    write_clock(&mut out, app, render)?;
-    out.flush()
+    let span = |start: Option<u64>, end: Option<u64>| end?.checked_sub(start?);
+    for (index, row) in app.rows.iter().enumerate() {
+        let current = runner(row);
+        let ordinal = current.and_then(|sample| sample.ordinal);
+        let redraw = current.and_then(|sample| sample.redraw_ns);
+        let primary = current.and_then(|sample| sample.primary);
+        let entered = current.and_then(|sample| sample.entered_ns);
+        let prior = current.and_then(|sample| sample.returned);
+        let this_return = app
+            .rows
+            .get(index + 1)
+            .and_then(runner)
+            .and_then(|sample| sample.returned)
+            .filter(|(returned, _)| Some(*returned) == ordinal)
+            .map(|(_, stamp)| stamp);
+        let last = row.marks[1];
+        let extract = render
+            .rows
+            .iter()
+            .find(|render| render.bevy == row.bevy && render.pf1 == row.pf1)
+            .and_then(|render| render.marks[2]);
+        write!(out, "{}\t{}\t", row.bevy, row.pf1)?;
+        if let Some(ordinal) = ordinal {
+            write!(out, "{ordinal}")?;
+        }
+        write!(out, "\t")?;
+        if let Some(primary) = primary {
+            write!(out, "{primary}")?;
+        }
+        for value in [
+            redraw,
+            entered,
+            prior.map(|(ordinal, _)| ordinal),
+            prior.map(|(_, stamp)| stamp),
+            this_return,
+            last,
+            extract,
+            span(redraw.filter(|_| primary == Some(true)), entered),
+            span(prior.map(|(_, stamp)| stamp), entered),
+            span(last, this_return),
+            span(last, extract),
+        ] {
+            write!(out, "\t")?;
+            if let Some(value) = value {
+                write!(out, "{value}")?;
+            }
+        }
+        writeln!(out)?;
+    }
+    writeln!(
+        out,
+        "# end\tapp={}\trender={}",
+        app.rows.len(),
+        render.rows.len()
+    )
+}
+
+fn write_render_spans(mut out: impl Write, render: &Batch) -> io::Result<()> {
+    writeln!(
+        out,
+        "# frame-render-spans-v1\twindow={WINDOW}\tanchor={}",
+        render.start
+    )?;
+    writeln!(
+        out,
+        concat!(
+            "bevy_frame\tpf1_frame\tsend_ordinal",
+            "\tbefore_resources_ns\tafter_resources_ns",
+            "\tbefore_bind_groups_ns\tafter_bind_groups_ns",
+            "\tbefore_renderer_ns\tafter_renderer_ns",
+            "\tbefore_graph_ns\tafter_graph_ns",
+            "\tbefore_graph_submit_ns\tafter_graph_submit_ns"
+        )
+    )?;
+    for row in &render.rows {
+        let (send, spans) = match row.clock {
+            Some(Clock::Render { send, spans }) => (send, spans),
+            _ => (None, [None; RENDER_SPAN_MARKS]),
+        };
+        write!(out, "{}\t{}\t", row.bevy, row.pf1)?;
+        if let Some((ordinal, _)) = send {
+            write!(out, "{ordinal}")?;
+        }
+        for stamp in spans {
+            write!(out, "\t")?;
+            if let Some(stamp) = stamp {
+                write!(out, "{stamp}")?;
+            }
+        }
+        writeln!(out)?;
+    }
+    writeln!(
+        out,
+        "# end\trender\trecorded={}\tanchor={}",
+        render.rows.len(),
+        render.start
+    )
 }
 
 // Classify automatic clock samples only inside complete send coverage. The
@@ -590,7 +931,11 @@ fn write_clock(mut out: impl Write, app: &Batch, render: &Batch) -> io::Result<(
     let mut sends = Vec::new();
     for row in &render.rows {
         write!(out, "render\t{}\t{}\t", row.bevy, row.pf1)?;
-        if let Some(Clock::Render { ordinal, sent }) = row.clock {
+        if let Some(Clock::Render {
+            send: Some((ordinal, sent)),
+            ..
+        }) = row.clock
+        {
             sends.push((ordinal, sent));
             writeln!(out, "{sent}\tsent\t{ordinal}")?;
         } else {
@@ -600,7 +945,7 @@ fn write_clock(mut out: impl Write, app: &Batch, render: &Batch) -> io::Result<(
     let ordered = sends.windows(2).all(|w| w[0].1 <= w[1].1 && w[0].0 < w[1].0);
     for row in &app.rows {
         let (prior, current) = match row.clock {
-            Some(Clock::App { prior, current }) => (prior, Some(current)),
+            Some(Clock::App { prior, current, .. }) => (prior, current),
             _ => (None, None),
         };
         for (key, sample) in [("prior", prior), ("current", current)] {
@@ -691,8 +1036,7 @@ fn write_confirmation_observation(
     }
 }
 
-fn write_batches(path: &std::path::Path, batches: [&Batch; 2]) -> io::Result<()> {
-    let mut out = BufWriter::new(File::create_new(path)?);
+fn write_batches(mut out: impl Write, batches: [&Batch; 2]) -> io::Result<()> {
     writeln!(
         out,
         "# frame-phase-v1\twindow={WINDOW}\tanchor={}",
@@ -719,7 +1063,7 @@ fn write_batches(path: &std::path::Path, batches: [&Batch; 2]) -> io::Result<()>
             batch.start
         )?;
     }
-    out.flush()
+    Ok(())
 }
 
 fn write_prepare(mut out: impl Write, render: &Batch) -> io::Result<()> {
@@ -809,4 +1153,8 @@ mod tests {
     include!("cases/frame_probe/preparation_ledger_preserves_keys_and_missing_boundary.rs");
 
     include!("cases/frame_probe/confirmation_ledger_distinguishes_zero_applied_and_missing.rs");
+
+    include!("cases/frame_probe/early_exit_keeps_partial_rows_marked_incomplete.rs");
+
+    include!("cases/frame_probe/reached_window_keeps_full_table_names.rs");
 }

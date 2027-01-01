@@ -1,5 +1,7 @@
 -- One package, one ordered transaction: compiling a payload, checking its
 -- identity, and observing a real worker start and terminal exchange are distinct.
+local pcall = import("lib.lua.pcall", {anonymous=true})
+
 local function lane(ctx, module)
     return import(module, {rootdir=path.join(ctx.root,"tools/pipeline/domains/backlog"),anonymous=true})
 end
@@ -65,7 +67,8 @@ local function package_inputs(ctx,tools,entry)
     end
     assert(table.empty(expected),row.addon .. " missing guest source")
     local inputs = {prefix,"sdk","game/runtime/bindings","game/runtime/addon-worker","Cargo.toml","Cargo.lock",
-        ".cargo","tools/pipeline/domains/backlog","tools/pipeline/domains/build","tools/pipeline/core",
+        ".cargo","game/Cargo.toml","game/shared/world/Cargo.toml",
+        "tools/pipeline/domains/backlog","tools/pipeline/domains/build","tools/pipeline/core",
         "tools/pipeline/backends/" .. ctx.host,"tools/tests/suites/native-guests","tools/tests/suites/native-abi"}
     if row.language == "csharp" then
         inputs = table.join(inputs,{"tools/addons/dotnet/bindings.proj","tools/addons/dotnet/pack/src",
@@ -102,6 +105,101 @@ local function worker(ctx,tools)
     return file,tools.sha256(file)
 end
 
+local function worker_args(profile,module,payload)
+    local args = {"--check-addon",profile,module}
+    if profile ~= "direct" then args[#args+1] = payload end
+    return args
+end
+
+local function check_worker_command(tools,logs,program,worker_hash,profile,module,payload)
+    local command = tools.read_json(path.join(logs,"command.json"))
+    assert(command.program == program,"Recorded worker program differs")
+    local args = worker_args(profile,module,payload)
+    assert(command.executable_sha256 == worker_hash and command.argv_sha256 == tools.digest(table.concat(args,"\0")),
+           "Worker invocation does not match the fixture")
+end
+
+local function check_process_exit(tools,logs,opened,closed)
+    local started = tools.read_json(path.join(logs,"started.json"))
+    assert(started.finished == nil and started.exit_code == nil and started.status == nil and
+           started.interrupted == nil and started.timed_out == nil,"Worker start contains terminal metadata")
+    local exit = tools.read_json(path.join(logs,"exit.json"))
+    assert(started.started == true and exit.started == true and started.start_time == exit.start_time and
+           exit.exit_code == 0 and exit.status == 0 and exit.timed_out == false and not exit.interrupted and
+           type(exit.start_time) == "number" and type(exit.finished) == "number" and
+           exit.start_time >= opened and exit.finished >= exit.start_time and exit.finished <= closed,
+           "Inconsistent native process result")
+    return exit
+end
+
+-- Keep the same resolved build environment and output roots.
+-- Only the mutable lookup and environment maps belong to this compile.
+function compile_context(ctx,env,producers)
+    local task = table.copy(ctx)
+    task.backlog_env = table.copy(env)
+    task.backlog_env.envs = table.copy(env.envs)
+    task.backlog_tools = {}
+    task.backlog_producers = producers
+    return task
+end
+
+-- A worker capture, another guest's compiler or a compiler that finished
+-- after this worker started cannot establish the origin of this payload.
+local function check_compilers(tools,dir,logs,lang,producers,opened,worker_started)
+    assert(type(producers) == "table" and not table.empty(producers),"Missing guest tool evidence")
+    local required = {["guest-" .. lang]=true}
+    if lang == "luau" then
+        required = {["guest-luau-reactor"]=true,["guest-luau-bytecode"]=true}
+    elseif lang == "csharp" then
+        -- Native verification always builds the full reactor and bundle.
+        local work = path.join(path.absolute(dir),"managed")
+        local prefix = "managed-" .. tools.digest(work):sub(1,16) .. "-"
+        required = {}
+        for _,step in ipairs({"bindings","metadata","headers","reactor.c","network-deny.c","driver.c","runtime.c",
+                              "pinvoke.c","stubs.c","synthetic-pthread.c","framework","link","image","check-image",
+                              "assemblies","bundle","check-bundle"}) do
+            required[prefix .. step] = true
+        end
+    end
+
+    for name,digest in pairs(producers) do
+        assert(required[name],"Displaced guest compiler proof")
+        local folder = path.join(path.directory(logs),name)
+        assert(tools.process_proof(folder) == digest,"Changed guest compiler proof")
+        check_process_exit(tools,folder,opened,worker_started)
+        required[name] = nil
+    end
+    assert(table.empty(required),"Incomplete guest compiler proof")
+end
+
+-- A failed evidence read must not replace the producer error or omit the
+-- failure receipt. Only capture fields with the original primitive shape.
+function record_failure(tools,logs,receipt,reason)
+    receipt.result,receipt.finished,receipt.error = "fail",os.time(),tostring(reason)
+    if not receipt.log then return end
+    local errors = {}
+    local exitfile = path.join(logs,"exit.json")
+    if os.isfile(exitfile) then
+        local ok,observed = pcall(tools.read_json,exitfile)
+        if ok and type(observed) == "table" and type(observed.started) == "boolean" and
+           (observed.exit_code == nil or type(observed.exit_code) == "number") and
+           (observed.timed_out == nil or type(observed.timed_out) == "boolean") then
+            receipt.entered,receipt.exit_code,receipt.timed_out = observed.started,observed.exit_code,observed.timed_out
+        else
+            errors.worker_exit = "Unreadable or invalid worker exit record"
+        end
+    end
+    if os.isfile(receipt.log) then
+        local ok,digest = pcall(tools.sha256,receipt.log)
+        if ok and type(digest) == "string" then
+            receipt.log_sha256 = digest
+        else
+            errors.worker_log = "Unreadable worker log"
+        end
+    end
+    if not table.empty(errors) then receipt.evidence_errors = errors end
+end
+
 local function fixture(ctx,tools,entry,exe,worker_hash,engine)
     local row = entry.row
     local dir = path.join(ctx.work_dir,row.id)
@@ -115,13 +213,14 @@ local function fixture(ctx,tools,entry,exe,worker_hash,engine)
     tools.write_json(path.join(dir,"request.json"),receipt)
     local task = "worker-" .. row.language
     local logs = path.join(ctx.work_dir,"native-logs",task)
+
     try {
         function ()
             local before = package_inputs(ctx,tools,entry)
             receipt.inputs_sha256 = before
-            ctx.backlog_producers = {}
-            local module, payload = lane(ctx,"guest_compile").compile(ctx,tools,entry.target,dir)
-            receipt.producers,ctx.backlog_producers = ctx.backlog_producers,nil
+            receipt.producers = {}
+            local task_ctx = compile_context(ctx,tools.build_env(ctx),receipt.producers)
+            local module,payload = lane(ctx,"guest_compile").compile(task_ctx,tools,entry.target,dir)
             assert(type(receipt.producers) == "table" and not table.empty(receipt.producers),"Missing guest tool evidence")
             receipt.module,receipt.artifact = module,payload
             receipt.module_sha256,receipt.artifact_sha256 = tools.sha256(module),tools.sha256(payload)
@@ -132,14 +231,15 @@ local function fixture(ctx,tools,entry,exe,worker_hash,engine)
                     "Worker, module, payload or inputs changed")
             end
             stable()
-            local args = {"--check-addon",row.profile,module}
-            if row.profile ~= "direct" then args[#args+1] = payload end
+            local args = worker_args(row.profile,module,payload)
+            assert(not os.exists(logs) and not os.islink(logs),"Preserving previous guest worker evidence")
             receipt.log = path.join(logs,"stdout.log")
             local stdout,stderr = tools.checked(ctx,exe,args,task,{cwd=dir,timeout=600000})
-            local status = tools.read_json(path.join(logs,"exit.json"))
-            assert(status.started == true and status.exit_code == 0 and status.timed_out == false,"Missing worker exit")
+            local status = check_process_exit(tools,logs,receipt.started,os.time())
+            check_compilers(tools,dir,logs,row.language,receipt.producers,receipt.started,status.start_time)
             receipt.entered,receipt.timed_out = status.started,status.timed_out
             receipt.process_sha256 = tools.process_proof(logs)
+            check_worker_command(tools,logs,path.filename(exe),worker_hash,row.profile,module,payload)
             receipt.log_sha256 = tools.sha256(receipt.log)
             receipt.exit_code = 0
             stable()
@@ -148,13 +248,7 @@ local function fixture(ctx,tools,entry,exe,worker_hash,engine)
             receipt.passed,receipt.executed,receipt.result = 51,51,"pass"
         end,
         catch {function (reason)
-            local exitfile = path.join(logs,"exit.json")
-            if os.isfile(exitfile) then
-                local observed = tools.read_json(exitfile)
-                receipt.entered,receipt.exit_code,receipt.timed_out = observed.started == true,observed.exit_code,observed.timed_out
-            end
-            if receipt.log and os.isfile(receipt.log) then receipt.log_sha256 = tools.sha256(receipt.log) end
-            receipt.result,receipt.finished,receipt.error = "fail",os.time(),tostring(reason)
+            record_failure(tools,logs,receipt,reason)
             tools.write_json(result,receipt)
             raise("%s failed: %s",label,tostring(reason))
         end}
@@ -165,6 +259,30 @@ local function fixture(ctx,tools,entry,exe,worker_hash,engine)
     return receipt
 end
 
+-- Shared by full child replay and the standalone identity controls.
+function verify_worker(tools,dir,logs,expected,row)
+    local modules = {csharp="managed/dotnet.wasm",luau="luau.wasm"}
+    local lang = expected.language
+    assert(row.module == path.join(dir,modules[lang] or "addon.wasm") and not os.islink(path.directory(row.module)) and
+           row.artifact == path.join(dir,payloads[lang] or "addon.wasm") and
+           row.log == path.join(logs,"stdout.log"),"Displaced guest module, payload or worker log")
+    assert(tools.sha256(row.module) == row.module_sha256 and tools.sha256(row.artifact) == row.artifact_sha256,
+           "Changed guest module or payload")
+    local exit = check_process_exit(tools,logs,row.started,row.finished)
+    check_worker_command(tools,logs,expected.program,expected.worker_sha256,expected.profile,row.module,row.artifact)
+    assert(tools.process_proof(logs) == row.process_sha256,"Changed worker invocation proof")
+    local output = io.readfile(row.log,{encoding="binary"})
+    assert(tools.sha256(row.log) == row.log_sha256 and tools.digest(output) == row.log_sha256 and
+           io.readfile(path.join(logs,"stderr.log"),{encoding="binary"}) == "","Changed worker streams")
+    return output,exit.start_time
+end
+
+function verify_execution(tools,dir,logs,expected,row)
+    local output,worker_started = verify_worker(tools,dir,logs,expected,row)
+    check_compilers(tools,dir,logs,expected.language,row.producers,row.started,worker_started)
+    return output
+end
+
 -- Rebind each retained child to its exact worker streams, original compiler
 -- evidence and payload. Focused ABI replay consumes these files read-only.
 local function verify_child(ctx,tools,entry,matrix,row,after)
@@ -172,7 +290,6 @@ local function verify_child(ctx,tools,entry,matrix,row,after)
     local label = ctx.name .. "/" .. id .. " [" .. entry.row.source .. "]"
     local dir = path.join(ctx.work_dir,id)
     local logs = path.join(ctx.work_dir,"native-logs","worker-" .. lang)
-    local modules = {csharp="managed/dotnet.wasm",luau="luau.wasm"}
     for _,folder in ipairs({dir,path.directory(logs),logs}) do
         assert(os.isdir(folder) and not os.islink(folder),label .. " missing or linked evidence directory")
     end
@@ -180,44 +297,29 @@ local function verify_child(ctx,tools,entry,matrix,row,after)
            row.profile == entry.row.profile and row.suite == ctx.name and row.scope == (matrix.scope or ctx.scope) and
            row.run == path.filename(path.directory(ctx.work_dir)) and row.host == ctx.host and
            row.target == ctx.target and row.arch == ctx.target_arch and row.worker_sha256 == matrix.worker_sha256 and
-           row.module == path.join(dir,modules[lang] or "addon.wasm") and not os.islink(path.directory(row.module)) and
-           row.artifact == path.join(dir,payloads[lang] or "addon.wasm") and row.receipt == path.join(dir,"result.json") and
-           row.log == path.join(logs,"stdout.log") and row.finished >= row.started and row.started >= after and
+           row.receipt == path.join(dir,"result.json") and row.finished >= row.started and row.started >= after and
            row.finished <= (matrix.finished or os.time()) and row.schema == 1 and row.entered == true and
            row.result == "pass" and row.exit_code == 0 and row.timed_out == false and row.expected == 51 and
            row.executed == 51 and row.passed == 51,label .. " incomplete or displaced child")
-    assert(tools.sha256(row.receipt) == row.receipt_sha256 and tools.sha256(row.module) == row.module_sha256 and
-           tools.sha256(row.artifact) == row.artifact_sha256 and row.inputs_sha256 == package_inputs(ctx,tools,entry),
-           label .. " changed inputs, receipt, module or payload")
+    assert(tools.sha256(row.receipt) == row.receipt_sha256 and row.inputs_sha256 == package_inputs(ctx,tools,entry),
+           label .. " changed inputs or receipt")
     local saved = tools.read_json(row.receipt)
     for key,value in pairs(row) do
         if key ~= "receipt" and key ~= "receipt_sha256" and key ~= "producers" then
             assert(value == saved[key],label .. " receipt mismatch " .. key)
         end
     end
-    local function exit_record(location)
-        local status = tools.read_json(path.join(location,"exit.json"))
-        assert(status.started == true and status.exit_code == 0 and status.timed_out == false and
-               status.start_time >= row.started and status.start_time <= status.finished and
-               status.finished <= row.finished,label .. " inconsistent native process result")
-    end
+
     assert(type(row.producers) == "table" and not table.empty(row.producers) and
            type(saved.producers) == "table" and not table.empty(saved.producers),label .. " no compiler evidence")
     for name,hash in pairs(row.producers) do
-        assert(name:match("^[%w_.-]+$") and not name:find("..",1,true) and hash == saved.producers[name],
-               label .. " displaced producer")
-        local folder = path.join(path.directory(logs),name)
-        assert(not os.islink(folder) and tools.process_proof(folder) == hash,
-               label .. " changed compiler record")
-        exit_record(folder)
+        assert(hash == saved.producers[name],label .. " displaced producer")
         saved.producers[name] = nil
     end
     assert(table.empty(saved.producers) and tools.sha256(row.receipt) == row.receipt_sha256,label .. " compiler set changed")
-    exit_record(logs)
-    assert(tools.process_proof(logs) == row.process_sha256,label .. " changed worker invocation")
-    local output = io.readfile(row.log,{encoding="binary"})
-    assert(tools.sha256(row.log) == row.log_sha256 and tools.digest(output) == row.log_sha256 and
-           io.readfile(path.join(logs,"stderr.log"),{encoding="binary"}) == "",label .. " changed worker streams")
+    local expected = {language=lang,profile=entry.row.profile,worker_sha256=matrix.worker_sha256,
+                      program="wreckshop-worker" .. tools.host(ctx).exe_suffix}
+    local output = verify_execution(tools,dir,logs,expected,row)
     lane(ctx,"abi").check_guest(tools.lines(output))
 end
 

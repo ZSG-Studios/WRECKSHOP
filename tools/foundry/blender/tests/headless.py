@@ -1,5 +1,6 @@
 """Exercise the installed Foundry operator in an isolated Blender profile."""
 
+import json
 import os
 from pathlib import Path
 import sys
@@ -16,9 +17,21 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "validation"))
 
+from foundry_glb import file_sha256
 from foundry_selection import operation, select
 from installed_cases import CASES
 from installed_cases.fixtures import Fixtures
+
+
+def retain_glb_receipt(directory, fixtures):
+    digests = {}
+    for path, digest in fixtures.glb_digests.items():
+        if file_sha256(path) != digest:
+            raise RuntimeError(f"Installed Foundry GLB changed during validation: {path.name}")
+        digests[path.name] = digest
+    with (directory / "installed-glbs.sha256.json").open("x", encoding="ascii") as stream:
+        json.dump(digests, stream, sort_keys=True)
+        stream.write("\n")
 
 
 def main():
@@ -31,14 +44,24 @@ def main():
         raise RuntimeError(f"Foundry extensions directory is outside the run profile: {root}")
     expected = root / "user_default" / "wreckshop_foundry" / "__init__.py"
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    module, = (m for m in addon_utils.modules() if m.__name__.endswith(".wreckshop_foundry"))
+    candidates = [m for m in addon_utils.modules() if m.__name__.endswith(".wreckshop_foundry")]
+    if len(candidates) != 1:
+        raise RuntimeError(
+            f"Expected one installed Foundry at {expected}, discovered {len(candidates)}"
+        )
+    module, = candidates
     source = Path(module.__file__).resolve(strict=True)
     if source != expected:
         raise RuntimeError(f"Expected installed Foundry at {expected}, discovered {source}")
-    extension = addon_utils.enable(module.__name__)
+    enable_errors = []
+    extension = addon_utils.enable(module.__name__, handle_error=enable_errors.append)
     if extension is None:
-        raise RuntimeError(f"Could not enable installed Foundry at {expected}")
+        cause = enable_errors[0] if enable_errors else None
+        raise RuntimeError(f"Could not enable installed Foundry at {expected}") from cause
+    primary_error = None
     try:
+        if enable_errors:
+            raise RuntimeError(f"Installed Foundry reported an enable error at {expected}") from enable_errors[0]
         source = Path(extension.__file__).resolve(strict=True)
         if source != expected:
             raise RuntimeError(f"Expected installed Foundry at {expected}, loaded {source}")
@@ -46,8 +69,21 @@ def main():
         for name, case in cases.items():
             with operation("PASS", name, case):
                 case.check(fixtures)
+    except BaseException as error:
+        primary_error = error
+        raise
     finally:
-        addon_utils.disable(module.__name__)
+        disable_errors = []
+        try:
+            addon_utils.disable(module.__name__, handle_error=disable_errors.append)
+        except Exception as error:
+            disable_errors.append(error)
+        if disable_errors:
+            if primary_error is None:
+                raise RuntimeError(f"Could not disable installed Foundry at {expected}") from disable_errors[0]
+            for error in disable_errors:
+                primary_error.add_note(f"Foundry disable also failed: {error}")
+    retain_glb_receipt(directory, fixtures)
     if len(cases) == len(CASES):
         print("FOUNDRY HEADLESS PASS", flush=True)
 

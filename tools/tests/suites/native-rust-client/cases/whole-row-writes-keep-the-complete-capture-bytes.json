@@ -1,0 +1,5 @@
+{
+  "id": "whole-row-writes-keep-the-complete-capture-bytes",
+  "filter": "shared::diagnostics::writer_tests::whole_row_writes_keep_the_complete_capture_bytes",
+  "source": "game/shared/diagnostics/cases/whole_row_writes_keep_the_complete_capture_bytes.rs"
+}

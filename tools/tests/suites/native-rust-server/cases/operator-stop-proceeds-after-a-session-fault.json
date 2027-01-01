@@ -1,0 +1,7 @@
+{
+  "id": "operator-stop-proceeds-after-a-session-fault",
+  "filter": "server::sessions::stop::tests::operator_stop_proceeds_after_a_session_fault",
+  "source": "game/server/sessions/cases/stop/operator_stop_proceeds_after_a_session_fault.rs",
+  "group": "timing",
+  "windows_only": false
+}

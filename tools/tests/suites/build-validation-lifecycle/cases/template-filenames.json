@@ -1,14 +1,17 @@
 {
   "schema": 1,
   "id": "template-filenames",
-  "expect": "accepted pinned Visual Studio template leaves only in their Xmake package",
+  "expect": "accept pinned Xmake template leaves and literal manifests at pinned Mono package roots",
   "accept": [
     "build/owned/generated.bin",
     "cache/a+b@1.0",
     "tools/{xmake}/xmake/scripts/vsxmake/vsproj/templates/csproj/#target#.csproj",
     "tools/{xmake}/xmake/scripts/vsxmake/vsproj/templates/sln/ProjConfig(target,mode,arch)",
     "tools/{xmake}/xmake/scripts/vsxmake/vsproj/templates/vcxproj/File.cu(filecu)",
-    "tools/{xmake}/xmake/scripts/vsxmake/vsproj/templates/vcxproj.filters/#target#.vcxproj.filters"
+    "tools/{xmake}/xmake/scripts/vsxmake/vsproj/templates/vcxproj.filters/#target#.vcxproj.filters",
+    "tools/mono/11.0.1/Microsoft.NETCore.App.Runtime.Mono.wasi-wasm/[Content_Types].xml",
+    "tools/mono/11.0.1/Microsoft.NET.Runtime.WebAssembly.Wasi.Sdk/[Content_Types].xml",
+    "tools/mono/11.0.1/Microsoft.NET.Runtime.MonoTargets.Sdk/[Content_Types].xml"
   ],
   "reject": [
     "cache/#target#.csproj",
@@ -24,6 +27,12 @@
     "tools/{xmake}/xmake/scripts/vsxmake/vsproj/templates/sln/../File(x)",
     "tools/{xmake}/xmake/scripts/vsxmake/vsproj/templates/sln/File*(x)",
     "tools/{xmake}/xmake/scripts/vsxmake/vsproj/templates/sln/File(x)\\child",
-    "tools/xmake/0.0.0/xmake/scripts/vsxmake/vsproj/templates/csproj/#target#.csproj"
+    "tools/xmake/0.0.0/xmake/scripts/vsxmake/vsproj/templates/csproj/#target#.csproj",
+    "tools/mono/11.0.0/Microsoft.NET.Runtime.MonoTargets.Sdk/[Content_Types].xml",
+    "tools/mono/11.0.1/other-package/[Content_Types].xml",
+    "tools/mono/11.0.1/Microsoft.NET.Runtime.MonoTargets.Sdk/nested/[Content_Types].xml",
+    "tools/mono/11.0.1/Microsoft.NET.Runtime.MonoTargets.Sdk/[content_types].xml",
+    "tools/mono/11.0.1/Microsoft.NET.Runtime.MonoTargets.Sdk/[Other].xml",
+    "cache/[Content_Types].xml"
   ]
 }

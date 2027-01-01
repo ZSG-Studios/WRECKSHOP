@@ -1,0 +1,6 @@
+{
+  "id": "connecting-close-disconnects-before-successful-exit",
+  "filter": "client::play::leave::tests::connecting_close_disconnects_before_successful_exit",
+  "source": "game/client/play/cases/leave/connecting_close_disconnects_before_successful_exit.rs",
+  "windows_only": false
+}

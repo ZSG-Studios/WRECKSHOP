@@ -20,6 +20,7 @@ enum {
  * A guest refuses a request whose caps has any bit outside WRECK_ALL.
  * The host zeroes inputs outside the grant, and a guest refuses a nonzero one:
  * dx needs WRECK_MOVE, x_mm needs WRECK_READ_X, contact needs WRECK_CONTACT.
+ * A guest also refuses dx outside -1 to 1 and x_mm outside -9000 to 9000.
  * Both reserved words are zero.
  * hits never exceeds steps: an exchange adds one step and at most one hit.
  * steps in a request is below UINT32_MAX, so the reply can hold the next count.

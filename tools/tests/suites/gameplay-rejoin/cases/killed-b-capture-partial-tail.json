@@ -1,0 +1,7 @@
+{
+  "id": "killed-b-capture-partial-tail",
+  "source": "tools/pipeline/domains/gameplay/session/review_controls.lua",
+  "mode": "reader-contract",
+  "check": "killed_b_capture_partial_tail",
+  "expect": "pass"
+}

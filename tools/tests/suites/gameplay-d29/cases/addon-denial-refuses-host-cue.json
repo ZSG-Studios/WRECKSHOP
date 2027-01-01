@@ -1,0 +1,9 @@
+{
+  "id": "addon-denial-refuses-host-cue",
+  "source": "tools/tests/suites/gameplay-d29/denial_readers.lua",
+  "native_source": "tools/tests/suites/gameplay-d29/denial_readers.lua",
+  "reader": "denial",
+  "refusals": [
+    {"change": "host-cue", "reason": "Host emitted a denied or backfilled cue"}
+  ]
+}

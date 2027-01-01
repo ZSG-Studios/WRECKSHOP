@@ -1,0 +1,9 @@
+{
+  "id": "impaired-setup-take-nonzero-request",
+  "source": "tools/tests/suites/gameplay-trial-sources/cases/impaired-setup-take-nonzero-request.ps1",
+  "family": "sources",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "setup-take-nonzero-request",
+  "expected": "Setup Take carries a guest request ID"
+}

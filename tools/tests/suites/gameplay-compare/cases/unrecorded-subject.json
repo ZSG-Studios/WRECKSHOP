@@ -1,0 +1,11 @@
+{
+  "id": "unrecorded-subject",
+  "source": "tools/tests/suites/gameplay-compare/cases/unrecorded-subject.lua",
+  "native_source": "tools/tests/suites/gameplay-compare/cases/unrecorded-subject.lua",
+  "change": [
+    "origin"
+  ],
+  "expect": "refused",
+  "authority": 25,
+  "recipients": 44
+}

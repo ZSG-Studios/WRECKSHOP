@@ -1,0 +1,4 @@
+{
+  "id": "launch-failure-keeps-code",
+  "check": "launch-failure-keeps-code"
+}

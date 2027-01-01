@@ -1,0 +1,11 @@
+{
+  "id": "shifted-start-slow-first-tick",
+  "source": "tools/pipeline/domains/rendering/native/src/performance.rs",
+  "selector": "slowFirstTick",
+  "expected": {
+    "authority": "Fail",
+    "client": "Pass",
+    "authorityReason": "The 60 s window does not hold the declared ticks.",
+    "clientReason": "Stage 1 client timing gates met."
+  }
+}

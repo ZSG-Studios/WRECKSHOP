@@ -1,0 +1,6 @@
+{
+  "id": "rejects-removed-indices-even-when-vertex-count-is-unchanged",
+  "filter": "client::foundry_import::tests::rejects_removed_indices_even_when_vertex_count_is_unchanged",
+  "source": "game/client/foundry_import/cases/rejects_removed_indices_even_when_vertex_count_is_unchanged.rs",
+  "windows_only": false
+}

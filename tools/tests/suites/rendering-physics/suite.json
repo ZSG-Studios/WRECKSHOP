@@ -196,6 +196,10 @@
       "file": "cases/hold-absent-frame-stamp.json"
     },
     {
+      "id": "hold-absent-frame-identity",
+      "file": "cases/hold-absent-frame-identity.json"
+    },
+    {
       "id": "hold-frame-after-resume",
       "file": "cases/hold-frame-after-resume.json"
     },

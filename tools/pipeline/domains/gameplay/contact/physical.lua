@@ -24,7 +24,7 @@ local function witness()
                   DeniedBeginRef="edge-63",RestoredBeginRef="edge-102"}}
 end
 
-local function compare(v, w)
+local function compare_authority(v, w)
     local i, begins = 0, {}
     for _, span in ipairs(v.physical) do
         for t=math.floor(span[1]),math.floor(span[2]) do
@@ -42,6 +42,12 @@ local function compare(v, w)
         end
     end
     if #w.Authority~=i then return "Extra authority rows" end
+    return nil,i,begins
+end
+
+local function compare(v, w)
+    local mismatch,i,begins=compare_authority(v,w)
+    if mismatch then return mismatch end
     local e=w.Evidence
     for _, k in ipairs({"DeniedReadRef","RestoredReadRef","CueCoverageRef"}) do
         if not present(e[k]) then return "Missing external "..k end
@@ -59,6 +65,14 @@ local function compare(v, w)
         seen[c.SourceRef]=true
     end
     return nil,{authority=i,cue=w.Cues[1].Id,schema=w.SchemaVersion}
+end
+
+local function publication_precedes_lane(publication, lane)
+    return publication.sequence < lane.sequence
+end
+
+function matches_original_line(observation, original_line)
+    return observation.line == original_line
 end
 
 -- Journal and recipients have already passed the original public stream readers.
@@ -117,12 +131,12 @@ function native(data,v,plan,f,j,clients)
             end
         end
         assert(publication and publication.id==cue.id and publication.tick==cue.tick and
-            cue.sequence<publication.sequence and publication.sequence<commit.sequence,
+            cue.sequence<publication.sequence and publication_precedes_lane(publication,commit),
             "missing publication before restored lane commit")
         local delivery=client.cues[1]
         assert(#client.cues==1 and delivery.id==cue.id and delivery.tick==cue.tick and
             delivery.deliveredThrough>=cue.tick and delivery.deliveredThrough<=last and
-            delivery.line==lines.CueLine and delivery.line>lines.BaselineLine,"wrong original cue delivery")
+            matches_original_line(delivery,lines.CueLine) and delivery.line>lines.BaselineLine,"wrong original cue delivery")
         local through=0
         for tick,snapshot in pairs(client.snapshots) do
             assert(snapshot.bodyId==b.BodyId and snapshot.epoch==who.Epoch,"foreign recipient snapshot")
@@ -318,7 +332,9 @@ local function cues(f)
         if #found~=1 then return "Expected one recipient publication" end
         local p=found[1]
         if p.id~=c.id or p.tick~=1103 or p.sequence<=c.sequence then return "Wrong publication" end
-        if p.sequence>=lane[1103].sequence then return "Restored cue publication does not precede the +103 lane commit" end
+        if not publication_precedes_lane(p,lane[1103]) then
+            return "Restored cue publication does not precede the +103 lane commit"
+        end
         if not present(original.SourceRef) or original.Process~=who.Process or original.Epoch~=who.Epoch
             or original.BaselineLine<1 or original.CueLine<=original.BaselineLine then return "Missing independent original lines for "..role end
         local line,through,delivery=0,0,nil
@@ -328,13 +344,15 @@ local function cues(f)
             if r.kind=="client_observation" then
                 if r.bodyId~="17" or r.baseline~=(through==0) or r.tick<=through or
                     (r.baseline and (r.tick~=who.BaselineTick or r.tick>1024)) then return "Wrong confirmation" end
-                if r.baseline and line~=original.BaselineLine then return "Original baseline line differs for "..role end
+                if r.baseline and not matches_original_line(r,original.BaselineLine) then
+                    return "Original baseline line differs for "..role
+                end
                 through=r.tick
             elseif r.kind=="client_cue" then
                 if delivery then return "Duplicate delivery" end
                 if r.id~=tostring(c.id) or r.tick~=1103 then return "Wrong delivery" end
                 if through<1103 or through>1110 then return "Outside confirmation window" end
-                if line~=original.CueLine then return "Original cue line differs for "..role end
+                if not matches_original_line(r,original.CueLine) then return "Original cue line differs for "..role end
                 delivery=line
             else return "Unexpected recipient row" end
         end
@@ -415,6 +433,8 @@ function review(m, f, mode, expect)
     local refusal,result=cues(f)
     if refusal then return refusal end
     if mode=="physical" then
+        local mismatch=compare_authority(m.v,{AnchorTick=f.Binding.AnchorTick,BodyId="17",Authority=f.Authority})
+        if mismatch then return mismatch end
         if f.Authority[5].EdgeRef~="authority:5" or result.cues[1].SourceRef~="authority:46"
             or f.Journal.Rows[49].kind~="laneCommit" or f.Journal.Rows[49].tick~=1103 then
             return "Physical/cue interop differs"

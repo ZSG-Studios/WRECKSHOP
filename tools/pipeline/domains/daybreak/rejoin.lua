@@ -82,17 +82,52 @@ function replacement(original,replacement,obs,presentation,by_tick)
         native={OriginalRef=old.sequence,RetirementRef=retired.sequence,AdmissionRef=admitted.sequence,
             DeadlineBits=deadline,RetirementBits=retirement,AdmissionBits=admission},presentation=presentation}
 end
+local function observed_owner(state,obs)
+    if present(state.owner) then return obs.decimal(state.owner) end
+end
+-- Retirement releases the lane before that tick commits. The replacement owns
+-- nothing until its own take, even though both generations share one player.
+local function expected_owner(plan,native,tick,obs)
+    if tick<native.retired.tick then return obs.decimal(native.original.player) end
+    if tick>=plan.AnchorTick+220 then return obs.decimal(native.admitted.player) end
+end
+-- One applied input bound to the exact replacement collection and commit.
+local function replacement_link(link,new,native,target,action,commit,obs)
+    if not present(link.collectedRef) or not present(link.commitRef) then return false end
+    local collected=obs.journal[link.collectedRef]
+    return collected and collected.kind=="host_input_collected" and
+        obs.decimal(link.peer)==obs.decimal(native.admitted.peer) and obs.decimal(link.epoch)==new.baselineEpoch and
+        obs.decimal(link.player)==obs.decimal(native.admitted.player) and link.action==action and link.targetTick==target and
+        obs.decimal(link.commitRef)==obs.decimal(commit.sequence) and
+        obs.decimal(collected.peer)==obs.decimal(link.peer) and obs.decimal(collected.epoch)==obs.decimal(link.epoch) and
+        obs.decimal(collected.player)==obs.decimal(link.player) and obs.decimal(collected.inputSequence)==obs.decimal(link.inputSequence) and
+        obs.decimal(collected.collectOrdinal)==obs.decimal(link.collectOrdinal) and collected.action==link.action and
+        collected.targetTick==target
+end
+-- The shared player ID cannot tell the generations apart. This link does.
+local function replacement_take(plan,new,native,obs)
+    local target=plan.AnchorTick+220
+    local commit=assert(obs.commits[target],"original replacement take commit missing")
+    local link=assert(one(obs.links,function(row) return row.tick==target and not present(row.requestId) end),
+        "original replacement take observation missing")
+    assert(replacement_link(link,new,native,target,"take",commit,obs) and not present(link.beforeOwner) and
+        present(link.afterOwner) and obs.decimal(link.afterOwner)==obs.decimal(native.admitted.player),
+        "original rejoin ownership is not the exact replacement take")
+end
 function effect(plan,new,original,native,final,obs)
-    local owner=obs.decimal(native.original.player)
     local moves=0
     local target=plan.AnchorTick+240
+    assert(original.tick<native.retired.tick and native.retired.tick<plan.AnchorTick+220,
+        "original rejoin retirement is outside the owned interval")
     for tick=original.tick,final.tick do
         local commit=assert(obs.commits[tick],"original rejoin native commit missing")
         local moving=tick==target
         local expected=tick>=target and plan.Expected.MoveXmm or plan.Expected.OriginalXmm
         assert(#commit.snapshot.positionMm==3 and commit.snapshot.positionMm[1]==expected and
-            obs.decimal(commit.snapshot.bodyId)==original.bodyId and obs.decimal(commit.snapshot.owner)==owner and
+            obs.decimal(commit.snapshot.bodyId)==original.bodyId and
             commit.snapshot.contacts==plan.Expected.BaselineHits,"original rejoin trajectory differs")
+        assert(observed_owner(commit.snapshot,obs)==expected_owner(plan,native,tick,obs),
+            "original rejoin owner sequence differs at "..tick)
         if commit.beforeXMm~=commit.afterXMm then
             assert(moving and commit.beforeXMm==plan.Expected.OriginalXmm and commit.afterXMm==plan.Expected.MoveXmm and
                 commit.committedDirection==1 and present(commit.requestId),"extra or wrong-generation original movement")
@@ -107,20 +142,14 @@ function effect(plan,new,original,native,final,obs)
     for _,link in ipairs(obs.links) do
         if link.tick==target and present(link.requestId) then
             assert(present(link.collectedRef) and present(link.commitRef),"original applied movement lineage unavailable")
-            local collected=obs.journal[link.collectedRef]
-            assert(collected and collected.kind=="host_input_collected" and
-                obs.decimal(link.peer)==obs.decimal(native.admitted.peer) and obs.decimal(link.epoch)==new.baselineEpoch and
-                obs.decimal(link.player)==owner and link.action=="right" and link.targetTick==target and
-                obs.decimal(link.requestId)==obs.decimal(commit.requestId) and obs.decimal(link.commitRef)==obs.decimal(commit.sequence) and
-                obs.decimal(collected.peer)==obs.decimal(link.peer) and obs.decimal(collected.epoch)==obs.decimal(link.epoch) and
-                obs.decimal(collected.player)==obs.decimal(link.player) and obs.decimal(collected.inputSequence)==obs.decimal(link.inputSequence) and
-                obs.decimal(collected.collectOrdinal)==obs.decimal(link.collectOrdinal) and collected.action==link.action and
-                collected.targetTick==target,
+            assert(replacement_link(link,new,native,target,"right",commit,obs) and
+                obs.decimal(link.requestId)==obs.decimal(commit.requestId),
                 "original rejoin movement is not the exact replacement collection/commit")
             applied=applied+1
         end
     end
     assert(applied==1,"original replacement same-call movement observation missing or ambiguous")
+    replacement_take(plan,new,native,obs)
     return moves
 end
 -- A is an independently admitted passive recipient, not a substitute owner.
@@ -185,11 +214,11 @@ function verify(plan,records,phases,obs)
         final.positionMm[1]==plan.Expected.MoveXmm and final.contacts==plan.Expected.BaselineHits and
         original.bodyId==baseline.bodyId and baseline.bodyId==final.bodyId and baseline.tick>=native.admitted.tick and
         baseline.epoch==obs.decimal(native.admitted.epoch),"original rejoin fixture outcomes or generation differ")
-    local owner=obs.decimal(native.original.player)
-    assert(original.owner==owner and baseline.owner==owner and final.owner==owner,"original rejoin owner changed")
+    assert(original.owner==obs.decimal(native.original.player) and baseline.owner==nil and
+        final.owner==obs.decimal(native.admitted.player),"original rejoin owner sequence differs")
     for _,sample in ipairs({original,baseline,final}) do
         local row=assert(obs.commits[sample.tick]);local state=row.snapshot
-        assert(obs.decimal(state.bodyId)==sample.bodyId and obs.decimal(state.owner)==sample.owner and
+        assert(obs.decimal(state.bodyId)==sample.bodyId and observed_owner(state,obs)==sample.owner and
             #state.positionMm==3 and #sample.positionMm==3 and state.contacts==sample.contacts and
             obs.decimal(state.revision)==sample.revision,"original rejoin Host/recipient snapshot differs")
         for i=1,3 do assert(state.positionMm[i]==sample.positionMm[i],"original rejoin Host/recipient position differs") end
@@ -203,6 +232,40 @@ function verify(plan,records,phases,obs)
     if original_a then records.A.rejoin_witness=original_a end
     return {status="original-rejoin-sources-retained",native=native.originalRef,presentation=presentation,
         originalStop=old.stop,replacementStop=new.stop,appliedDisplacements=moves,originalA=original_a}
+end
+-- Optional sufficient causal bound, NOT the launcher stop-return tick or an interpolated clock.
+-- Admission may legitimately occur through +210; absence here must not add a +150 admission deadline.
+function post_stop_host(plan,records,obs,earlier)
+    assert(plan.Variant=="crash-rejoin-inside-timeout" and type(earlier)=="function",
+        "unselected B-held post-stop witness")
+    local host,old,new=assert(records.Host),assert(records.B),assert(records.BClean)
+    local exited,started=assert(old.stop),assert(new.stop)
+    assert(host.authority_header and host.authority_end and old.run==host.run and new.run==host.run and
+        old.session==host.session and new.session==host.session and old.identity~=new.identity and
+        old.stop_mode=="Crash" and exited.verdict=="crash-exit" and old.attempt==1 and new.attempt==2 and
+        exited.capture==old.native_capture and started.capture==new.native_capture and
+        exited.terminalSha256==old.terminalSha256 and started.terminalSha256==new.terminalSha256,
+        "original post-stop process custody differs")
+    local oldLife,newLife=assert(exited.lifetime),assert(started.lifetime)
+    assert(earlier(oldLife.created,oldLife.exited) and earlier(oldLife.exited,newLife.created),
+        "original exit did not precede actual replacement creation")
+    local admitted=assert(obs.admissions[new.baselineEpoch])
+    local original=assert(obs.admissions[old.baselineEpoch])
+    assert(obs.journal[admitted.sequence]==admitted and admitted.sequence>original.sequence and
+        obs.decimal(admitted.player)==obs.decimal(original.player) and
+        obs.decimal(admitted.peer)~=obs.decimal(original.peer),"original native replacement identity differs")
+    local witness
+    for _,row in pairs(obs.commits) do
+        if row.tick>=admitted.tick and row.tick<plan.AnchorTick+150 and row.sequence>admitted.sequence and
+            obs.journal[row.sequence]==row and (not witness or row.sequence<witness.sequence) then witness=row end
+    end
+    if not witness then return nil end -- no claim; independent original cutoff evidence remains mandatory
+    return {Kind="exit-before-replacement-creation-before-admission-before-Host-commit",
+        HostProcess=host.identity,Run=host.run,Session=host.session,OriginalProcess=old.identity,
+        ReplacementProcess=new.identity,OriginalTerminalSha256=old.terminalSha256,
+        ReplacementTerminalSha256=new.terminalSha256,OriginalExitedAt=oldLife.exited,
+        ReplacementCreatedAt=newLife.created,AdmissionRef=admitted.originalRef,AdmissionSequence=admitted.sequence,
+        HostRef=witness.originalRef,HostSequence=witness.sequence,HostTick=witness.tick}
 end
 -- Project only facts already retained by the original native reader. This is
 -- NOT a rejoin-collection.json: the independent launcher observer and complete

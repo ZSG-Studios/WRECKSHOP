@@ -3,6 +3,7 @@
 local here = os.scriptdir()
 local sources = import("sources",{rootdir=path.join(here,"../gameplay/session"),anonymous=true})
 local streams = import("streams",{rootdir=here,anonymous=true})
+local process = import("process",{rootdir=here,anonymous=true})
 local control = import("client_control",{rootdir=here,anonymous=true})
 local null = import("core.base.json",{anonymous=true}).purenull
 local roles = {"Host","A","B"}
@@ -93,6 +94,7 @@ local function participant(data,root,attempt,role,pending,inputs,image)
            term.cleanup_failed == false and term.accounting_complete == true and term.started >= 1 and
            term.held == false and data.is_array(term.remaining) and #term.remaining == 0 and
            not term.simulated_crash,"Contact process accounting or exit incomplete")
+    assert(process.post_stop_job_empty(term,pid,capture),"Contact post-stop job empty unconfirmed")
     local logs = {}
     local drained = streams.tracker(data,capture)(term.capture_status,pid,term.elapsed_ms,true)
     for index,item in ipairs(drained) do

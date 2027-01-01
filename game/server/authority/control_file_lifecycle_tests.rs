@@ -2,6 +2,9 @@
 use super::*;
 use std::{fs, os::windows::fs::MetadataExt, time::SystemTime};
 
+// Keep the included backend bound to its existing production worker selector.
+use crate::shared::networking::connection::private_process;
+
 // Reuse only the existing standard fresh-file backend, never credential provisioning.
 #[path = "../../shared/networking/connection/files.rs"]
 mod fixture_files;

@@ -1,0 +1,5 @@
+{
+  "id": "presentmon-refusals",
+  "source": "tools/pipeline/domains/rendering/native/src/performance.rs",
+  "selector": "presentmon-refusals"
+}

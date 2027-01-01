@@ -104,7 +104,9 @@ struct SolverProbe(Option<ProbeCapture>);
 
 #[cfg(debug_assertions)]
 fn arm_probe(world: &mut World) {
-    let capture = ProbeCapture::arm(world).ok();
+    let capture = ProbeCapture::arm(world)
+        .inspect_err(|error| eprintln!("solve_probe_arm phase=failed error={error:?}"))
+        .ok();
     world.insert_resource(SolverProbe(capture));
 }
 

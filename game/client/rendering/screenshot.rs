@@ -1,7 +1,9 @@
 //! Bounded, opt-in functional evidence from Bevy's primary-window readback.
 
 use std::{
+    ffi::OsStr,
     fs,
+    path::{Path, PathBuf},
     sync::{
         Arc,
         atomic::{AtomicU64, Ordering},
@@ -108,17 +110,90 @@ fn publish_scene_ready(
     );
 }
 
+/// Match the portable Launch output to the original trace and client role.
+/// The stage and receipt must belong to the same canonical repository .data.
+fn launcher_frame_destination(
+    cwd: &Path,
+    session_root: &Path,
+    trace_name: &OsStr,
+    run: u64,
+    session: u64,
+    process: u64,
+) -> Option<PathBuf> {
+    if run == 0 || run != session {
+        return None;
+    }
+    let role = match process.checked_sub(session)? {
+        2 => "A",
+        3 => "B",
+        4 => "BClean",
+        5 => "BCrash",
+        6 => "Blank",
+        _ => return None,
+    };
+    if trace_name != OsStr::new(&format!("{role}.trace.jsonl")) {
+        return None;
+    }
+
+    let stage = cwd.parent()?;
+    let runs = stage.parent()?.parent()?;
+    let data = runs.ancestors().nth(4)?;
+    let realm = if role == "Blank" { "blank" } else { "movement" };
+    if cwd.file_name()? != realm || stage.file_name()? != "stage"
+        || data.file_name()? != ".data"
+        || runs.strip_prefix(data).ok()? != Path::new("testing/experiences/movement/multiplayer")
+    {
+        return None;
+    }
+
+    let id = session_root.file_name()?.to_str()?;
+    if id.len() != 36 || !id.bytes().enumerate().all(|(index, byte)| {
+        if matches!(index, 8 | 13 | 18 | 23) { byte == b'-' } else { byte.is_ascii_hexdigit() }
+    }) || session_root != data.join("validation/launch").join(id)
+    {
+        return None;
+    }
+    Some(session_root.join("frames").join(role))
+}
+
+fn frame_output_directory(requested: &Path) -> Option<PathBuf> {
+    let directory = fs::canonicalize(requested).ok()?;
+    if !directory.is_dir() {
+        return None;
+    }
+    if fs::canonicalize(".data")
+        .is_ok_and(|data| directory != data && directory.starts_with(data))
+    {
+        return Some(directory);
+    }
+    if !std::env::var_os("WRECKSHOP_LIVE_TRACE").is_some_and(|value| !value.is_empty()) {
+        return None;
+    }
+    let capture = std::env::var_os("WRECKSHOP_CLIENT_CAPTURE")?;
+    let capture = Path::new(&capture);
+    let session_root = fs::canonicalize(capture.parent()?).ok()?;
+    let cwd = fs::canonicalize(std::env::current_dir().ok()?).ok()?;
+    let read_id = |name| std::env::var(name).ok()?.parse::<u64>().ok();
+    let expected = launcher_frame_destination(
+        &cwd,
+        &session_root,
+        capture.file_name()?,
+        read_id("WRECKSHOP_CAPTURE_RUN_ID")?,
+        read_id("WRECKSHOP_CAPTURE_SESSION_ID")?,
+        read_id("WRECKSHOP_CAPTURE_PROCESS_ID")?,
+    )?;
+    // Preserve the physical containment and process ownership of the writer.
+    // A linked frames tree or redirected role leaf cannot match this path.
+    (directory == expected && fs::symlink_metadata(requested).ok()?.file_type().is_dir())
+        .then_some(directory)
+}
+
 pub(super) fn install(app: &mut App) {
     let Some(dir) = std::env::var_os("WRECKSHOP_FRAME_DIR") else {
         return;
     };
-    let directory = fs::canonicalize(dir)
-        .ok()
-        .zip(fs::canonicalize(".data").ok())
-        .filter(|(dir, data)| dir.is_dir() && dir != data && dir.starts_with(data))
-        .map(|(dir, _)| dir);
-    let Some(directory) = directory else {
-        error!("WRECKSHOP_FRAME_DIR needs an existing process directory under .data");
+    let Some(directory) = frame_output_directory(Path::new(&dir)) else {
+        error!("WRECKSHOP_FRAME_DIR needs an existing local or original launcher frame directory");
         return;
     };
     if app.get_sub_app(RenderApp).is_none() {
@@ -623,6 +698,11 @@ fn save(
     }
 }
 
+fn successor_preemption(blocker: Option<(u32, &'static str)>, frame: u32) -> Option<&'static str> {
+    let (blocked_frame, reason) = blocker?;
+    (blocked_frame == frame && reason != "control_not_selected").then_some(reason)
+}
+
 fn finish_update(
     frame: Res<FrameCount>,
     time: Res<Time<Real>>,
@@ -630,8 +710,9 @@ fn finish_update(
     control: Option<ResMut<Control>>,
     drain: Res<FrameCaptureDrain>,
 ) {
+    let blocker = output.cutoff_trace.as_ref().and_then(|trace| trace.blocker);
     if let Some(mut control) = control
-        && control.end_update(frame.0)
+        && control.end_update(frame.0, successor_preemption(blocker, frame.0))
     {
         drain.ledger().release_controls();
         if let Some(trace) = output.cutoff_trace.take()
@@ -649,4 +730,8 @@ mod tests {
     include!("cases/screenshot/diagnostic_can_yield_after_ordinary_raw_receipt.rs");
 
     include!("cases/screenshot/diagnostic_cannot_yield_before_ordinary_raw_receipt.rs");
+
+    include!("cases/screenshot/staged_movement_uses_original_process_frame_directory.rs");
+
+    include!("cases/screenshot/rejects_unrelated_frame_directory_from_staged_cwd.rs");
 }

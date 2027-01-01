@@ -5,7 +5,9 @@ local build = import("core.build", {rootdir = base, anonymous = true})
 local cargo = import("domains.build.cargo", {rootdir = base, anonymous = true})
 
 function workspace(ctx, work)
-    local dir = f.checkout(ctx, work, {"Cargo.toml", "Cargo.lock", "game", "tools/addons/dotnet/pack"})
+    local policy = import("domains.build.slot_metadata", {rootdir = base, anonymous = true})
+    local src = policy.case_source(work, path.filename(work))
+    local dir = f.checkout(ctx, path.directory(src), {"Cargo.toml", "Cargo.lock", "game", "tools/addons/dotnet/pack"})
     local stub = path.join(dir, "engine/wasmtime/crates/wasmtime")
     f.write(path.join(stub, "Cargo.toml"), '[package]\nname = "wasmtime"\nversion = "0.0.0"\n[workspace]\n')
     f.write(path.join(stub, "src/lib.rs"), "")
@@ -103,7 +105,7 @@ function commands(dir, inventory)
     for id in options:gmatch("([a-z0-9]+)%s*=%s*{") do table.insert(declared, id) end
     local other = {layout=true, ["test-validation-lifecycle"]=true, ["run-history"]=true,
                    ["play-client"]=true, ["play-server"]=true, run=true, catalog=true,
-                   ["test-list"]=true, ["test-suite"]=true, ["test-case"]=true, ["test-batch"]=true}
+                   ["test-list"]=true, ["test-suite"]=true, ["test-case"]=true, ["test-batch"]=true, schedule=true}
     for _, id in ipairs(inventory.Commands.Xmake) do
         if not other[id] and not id:match("^live%-") and not id:match("^test%-live%-") then table.insert(expected, id) end
     end

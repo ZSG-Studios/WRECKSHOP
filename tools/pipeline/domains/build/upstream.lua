@@ -117,6 +117,7 @@ function check(ctx, environment)
             entry.required = {"compiler","linker"}
             entry.stage = "upstream-check"
             local cargo, failure = build("cargo"), nil
+            entry.cargoProgramSha256 = e.files.file_hash(e.cargo)
             try {
                 function()
                     cargo.invoke(ctx,e,argv,{stdout=stdout,stderr=stderr,envs={BEVY_ASSET_ROOT=work},
@@ -130,6 +131,8 @@ function check(ctx, environment)
                 end}
             }
             if failure then raise("%s",failure) end
+            assert(e.files.file_hash(e.cargo) == entry.cargoProgramSha256,
+                   "upstream Cargo executable changed during execution")
             assert(entry.cargoExitCode == 0 and entry.logs.stdout and entry.logs.stderr,
                    "missing upstream Cargo terminal or logs")
         end)

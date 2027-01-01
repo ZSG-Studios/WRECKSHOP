@@ -348,7 +348,7 @@ EGP Technical §2 names `egp_buffer_v2`, `egp_exchange_v2`, `egp_managed_alloc_v
 
 The [lockfile](../../Cargo.lock) resolves Wasmtime 53.0.0-dev through the Rust worker. The [Windows guest tools](../wasm.md) include Rust 1.101.0 and Luau 0.751. EGP's comparison used Wasmtime 52.0.1, Rust 1.90.0 and Luau 0.710. Rebuild comparable inputs and measure again before assigning either performance or compatibility to this workspace.
 
-The development check caps linear memory at 4 MiB for direct and script fixtures and 64 MiB for managed C#. Script payloads are limited to 16 KiB and the managed payload to 4 MiB. These are fixture limits. Fuel accounting and store limits alone do not measure process memory, guarantee a response deadline or demonstrate recovery.
+The development check caps linear memory at one 64 KiB page for direct fixtures, 4 MiB for script fixtures and 64 MiB for managed C#. Script payloads are limited to 16 KiB and the managed payload to 4 MiB. These are fixture limits. Fuel accounting and store limits alone do not measure process memory, guarantee a response deadline or demonstrate recovery.
 
 ## Later experiments
 

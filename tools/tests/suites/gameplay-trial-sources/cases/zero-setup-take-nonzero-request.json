@@ -1,0 +1,9 @@
+{
+  "id": "zero-setup-take-nonzero-request",
+  "source": "tools/tests/suites/gameplay-trial-sources/cases/zero-setup-take-nonzero-request.ps1",
+  "family": "sources",
+  "leg": "zero",
+  "anchor": 1000,
+  "operation": "setup-take-nonzero-request",
+  "expected": "Setup Take carries a guest request ID"
+}

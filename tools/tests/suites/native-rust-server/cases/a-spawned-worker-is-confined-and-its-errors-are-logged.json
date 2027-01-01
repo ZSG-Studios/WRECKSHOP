@@ -1,0 +1,7 @@
+{
+  "id": "a-spawned-worker-is-confined-and-its-errors-are-logged",
+  "filter": "runtime::supervisor::tests::a_spawned_worker_is_confined_and_its_errors_are_logged",
+  "source": "game/runtime/cases/supervisor/a_spawned_worker_is_confined_and_its_errors_are_logged.rs",
+  "group": "adapter-timing",
+  "windows_only": false
+}

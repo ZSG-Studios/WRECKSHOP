@@ -1,0 +1,7 @@
+{
+  "id": "replies-and-ticks-stay-in-time-order",
+  "filter": "server::simulation::network_cost::tests::replies_and_ticks_stay_in_time_order",
+  "source": "game/server/simulation/cases/network_cost/replies_and_ticks_stay_in_time_order.rs",
+  "group": "timing",
+  "windows_only": false
+}

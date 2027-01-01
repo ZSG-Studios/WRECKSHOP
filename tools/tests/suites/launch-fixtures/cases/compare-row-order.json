@@ -25,7 +25,8 @@
         {"id":"string-body-revision","value":"bad-number"},
         {"id":"dropped-trace-records","value":"loss"},
         {"id":"missing-loss-accounting","value":"missing-loss-accounting"},
-        {"id":"wrong-platform","value":"wrong-platform"}
+        {"id":"wrong-platform","value":"wrong-platform"},
+        {"id":"unrecorded-subject","supplemental":true}
       ]
     }
   ]

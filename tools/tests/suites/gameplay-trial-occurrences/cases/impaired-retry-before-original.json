@@ -1,0 +1,10 @@
+{
+  "id": "impaired-retry-before-original",
+  "source": "tools/tests/suites/gameplay-trial-occurrences/run.lua",
+  "native_source": "tools/tests/suites/gameplay-trial-occurrences/run.lua",
+  "family": "occurrences",
+  "leg": "impaired",
+  "anchor": 2000,
+  "operation": "retry-before-original",
+  "expected": "retry before original invocation"
+}

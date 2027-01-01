@@ -1,0 +1,7 @@
+{
+  "id": "control-publication-never-shows-a-partial-file",
+  "filter": "shared::networking::connection::tests::control_publication_never_shows_a_partial_file",
+  "source": "game/shared/networking/cases/connection/control_publication_never_shows_a_partial_file.rs",
+  "group": "control-files",
+  "windows_only": true
+}

@@ -19,10 +19,14 @@
         {
           "key": "WindowsServerFirstFenceSolveProbeUnitTests",
           "prefix": "server::simulation::solve_probe::tests::"
+        },
+        {
+          "key": "ServerNetworkCostUnitTests",
+          "prefix": "server::simulation::network_cost::tests::"
         }
       ],
-      "count": 13,
-      "sha256": "16EB9009022843D3BD36BCC37B899477DE3F37A7BF6F2DE610E39A5F2E24E81C"
+      "count": 21,
+      "sha256": "9853E73E95F06BCB8CEA4CD7B7CA2565B217D48525A1BAE3CFB6F444FD675AB0"
     },
     {
       "name": "presentation",
@@ -50,10 +54,14 @@
         {
           "key": "WindowsSharedScriptLoadWireUnitTests",
           "prefix": "shared::diagnostics::wire::script_load_wire_tests::"
+        },
+        {
+          "key": "ServerSessionProfileUnitTests",
+          "prefix": "server::sessions::profiles::tests::"
         }
       ],
-      "count": 26,
-      "sha256": "354DD386954B83DA995866202400EE5596A1CE30292429D00DDA90460F8E0567"
+      "count": 31,
+      "sha256": "B90B01BD7653FA23D64E3940BBCE694D996BB968E75CF6B94B135110FFF8B7BF"
     },
     {
       "name": "protocol-diagnostics",
@@ -63,8 +71,8 @@
           "prefix": "server::authority::protocol_diagnostics::tests::"
         }
       ],
-      "count": 5,
-      "sha256": "97BB69D9409F67600EF2CD6E8F189C1553D15455F06D5DEB4AC2698330FF42E8"
+      "count": 6,
+      "sha256": "73739E80D26BC95A85C9C74CF6B6EC040C970122384B79F55AF89E11F5D40A9D"
     },
     {
       "name": "control-files",
@@ -72,10 +80,30 @@
         {
           "key": "ServerControlFileUnitTests",
           "prefix": "server::authority::control_files::tests::"
+        },
+        {
+          "key": "ServerIssuerUnitTests",
+          "prefix": "server::authority::issuer::"
+        },
+        {
+          "key": "ServerStartupCleanupUnitTests",
+          "prefix": "server::startup_cleanup::"
+        },
+        {
+          "key": "SharedConnectionUnitTests",
+          "prefix": "shared::networking::connection::tests::"
+        },
+        {
+          "key": "WindowsServerControlLogUnitTests",
+          "prefix": "server::authority::controls::control_log_tests::"
+        },
+        {
+          "key": "ServerUnjoinedUnitTests",
+          "prefix": "server::sessions::unjoined::tests::"
         }
       ],
-      "count": 5,
-      "sha256": "24DEB840557CF0CBF620233EF7257C7530C92E6BC6C995E761F0D16F32026E23"
+      "count": 25,
+      "sha256": "AC4CA1A078CA34EC29DEE3EFE671AC42295038BA463154FF6D1C7D4EB9153272"
     },
     {
       "name": "lifecycle",
@@ -107,8 +135,8 @@
           "prefix": "server::live::shutdown_tests::"
         }
       ],
-      "count": 1,
-      "sha256": "830CF555B1C3F947496825EA87BBC235C41291A8F8895CA8258F4451E1FF44F9"
+      "count": 2,
+      "sha256": "BCC697FF59D43BB21004CDE4F823A20119CBC71C0BA19FD29A4B0471A1329223"
     },
     {
       "name": "restoration-adapter",
@@ -127,10 +155,18 @@
         {
           "key": "WindowsServerAdapterTimingUnitTests",
           "prefix": "server::authority::controls::adapter_timing_tests::"
+        },
+        {
+          "key": "ServerSupervisorUnitTests",
+          "prefix": "runtime::supervisor::tests::"
+        },
+        {
+          "key": "ServerLiveWorkerReadyUnitTests",
+          "prefix": "server::live::"
         }
       ],
-      "count": 6,
-      "sha256": "A059B91DC01C79871E550083E577EC9BADE2F8C9A84DE2B8171F62F5E8989720"
+      "count": 26,
+      "sha256": "2481B5B05120236F91726B385158B821A1BCE96AF87CA35F1A8313CFA4287A21"
     },
     {
       "name": "peer-timing",
@@ -140,8 +176,8 @@
           "prefix": "server::authority::peer_timing::tests::"
         }
       ],
-      "count": 12,
-      "sha256": "36E7843184FA01326C3F483C95F71254A0D87921BD9B6BF3EBC3CAE935AA77E1"
+      "count": 13,
+      "sha256": "EE55DF3A7C75102A79FDB714D1B73CBF78638BB17E4499319C07C94C7EB1BED4"
     },
     {
       "name": "native-timing",
@@ -160,10 +196,14 @@
         {
           "key": "ServerAuthorityUnitTests",
           "prefix": "server::authority::tests::"
+        },
+        {
+          "key": "ServerPeerBoundUnitTests",
+          "prefix": "server::authority::edges::peer_bounds::"
         }
       ],
-      "count": 31,
-      "sha256": "DC8A577A087C855B062C9F6F4481E42222C0989159B871688B0F820C384CA15B"
+      "count": 48,
+      "sha256": "F4B5119F7FE4516EC6EAFCCB64AB94633E9D01CBEEB20486A969780C34D1B410"
     }
   ]
 }
