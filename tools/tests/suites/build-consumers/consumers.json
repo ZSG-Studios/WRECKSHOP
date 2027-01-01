@@ -3453,6 +3453,12 @@
       "Path": "tools/pipeline/domains/rendering/native/src/run_result.rs",
       "Disposition": "keep",
       "Note": "Names the movement validation folder in the failed-run reader cases."
+    },
+    {
+      "Id": "D489",
+      "Path": "tools/tests/suites/launch-terminal/units/early-ticket.lua",
+      "Disposition": "keep",
+      "Note": "Checks the pre-issued replacement ticket and its ordered release in the offline terminal fixture."
     }
   ],
   "Excluded": [
