@@ -2,7 +2,7 @@
 
 Bevy, Rapier, Lightyear, Bevy Replicon, Bevy Steamworks and Wasmtime are squashed Git subtrees. The imported files and local patches are ordinary commits in WRECKSHOP. Each import records its exact upstream SHA in a `git-subtree-split` trailer.
 
-The [upstream reader](../tools/pipeline/domains/build/upstream.lua) uses the current subtree prefixes. The reviewed Bevy split is `46d71dcabb9d3f95c3ad6531ca5c3f1d2af0a37a` and the Wasmtime split is `85de7f208d80ddbce37ae7457bd836ed88af250c`. Consumer verification remains pending.
+The [upstream reader](../tools/pipeline/domains/build/upstream.lua) uses the current subtree prefixes. The reviewed Bevy split is `46d71dcabb9d3f95c3ad6531ca5c3f1d2af0a37a` and the Wasmtime split is `85de7f208d80ddbce37ae7457bd836ed88af250c`. The four [`upstream-check` subjects](#merge-a-reviewed-commit) passed on Windows x64 on 30 December 2026 and must run again after WS-253. The [WRECKSHOP consumer checks](#wreckshop-consumer-checks) remain pending.
 
 ## Review updates
 
@@ -80,6 +80,10 @@ Each row records a local change on top of an import. Commits made before a folde
 | `engine/bevy_replicon/src`: `server.rs`, `server/allow_disabling.rs`, `server/replication_query.rs`, `shared/message/server_event.rs` | `11c39280` | Adapt query access and event triggers to the pinned Bevy. Adds a conflict regression test for diagnosis. | The Replicon pin targets the pinned Bevy API and WRECKSHOP's replication path passes its conflict regression. |
 | `engine/lightyear/crates`: seven files in frame interpolation, sync, deterministic replication, interpolation and prediction | `2ffe6b54` | Register system parameter access through the current Bevy API. | The Lightyear pin targets the pinned Bevy API. |
 | `engine/lightyear/crates/connection/netcode/src/server.rs` and `server_plugin.rs` in the same directory | `668d0c1e` | WS-022. The time a consumer sees a disconnect cannot establish when the retiring peer was last active or when the server observed a timeout. Expose a read-only clock snapshot and typed timeout observations. | The pinned upstream exposes both times on the same clock, identifies resets and lost observations, and passes the WRECKSHOP rejoin regression through that API. |
+| `engine/lightyear/crates/connection/netcode/src/server.rs` and `token.rs` in the same directory | `ba3ed5fd` | WS-253. Expiry was checked only on the connection request, and a pending handshake never ended, so a token could be admitted long after it expired. The challenge now carries the expiry, a late response is refused and the pending entry is removed. The link to which the server issued the challenge owns the admitted connection, so a copied request cannot redirect its timeout or disconnect. | The pinned upstream refuses a response after token expiry, ends pending entries and admits a response only from the link to which it issued the challenge. |
+| `engine/lightyear/crates/connection/netcode/src/server.rs` and `server_plugin.rs` in the same directory | `ba3ed5fd` | WS-255. The host could not tell a client that left from one that vanished. The timeout observations now also record each disconnect packet that arrives on the link that owns its connection, for one update and at most 32 of them. The window is handed over after the packets are read, so a leave is visible in the update that ends its link. | The pinned upstream reports a received disconnect in the same update and keeps it apart from a timeout or a host disconnect. |
+| `engine/lightyear/crates/connection/netcode/src/server.rs` and `token.rs` in the same directory | `ba3ed5fd` | WS-261. The Host accepted a client's challenge answer from any link that had sent a copy of its request, so a copied answer that arrived first took the connection. The Host's challenge now names the link it was sent to, and an answer from another link is ignored. The packet size and the client are unchanged. | The pinned upstream accepts an answer only from the link its challenge was sent to. |
+| `engine/lightyear/crates/io/udp/src/endpoint.rs` | `b0daa9f1` | WS-254. The endpoint kept an entry for every remote address until that address sent again, so datagrams from many addresses grew memory without limit. A link that is closed or despawned now takes its entry with it. The number of links is limited in `game/server/sessions/unjoined.rs`. | The pinned upstream drops the address when its link goes away. |
 | `engine/lightyear/crates/tests`: the manifest and six source files | `f08d2b23` | Make Avian and Leafwing optional so the integration tests build without them. `avian2d` 0.8.0 and `leafwing-input-manager` 0.22.0 do not compile against the pinned Bevy. `lightyear_benches` and `lightyear_benches_divan` turn the default features off, so they now build without physics and their numbers cannot be compared with upstream's. This corrects the commit message's "upstream behaviour is unchanged". | Releases of both compile against the pinned Bevy. |
 | `engine/bevy_steamworks/Cargo.toml` | `66932cb2` | Use the local Bevy 0.20 crates instead of 0.19. | An upstream release supports the pinned Bevy. The path redirect may still be needed. |
 | `engine/wasmtime`: two `.gitmodules` files and three conformance suite references under `tests/` | `2eed6686` | Omit external test data the worker does not build. | A scoped diagnostic needs the omitted data and its approved inputs are available. |
@@ -93,6 +97,17 @@ row in the same commit. Name the upstream issue or fix when one exists. A
 difference with no row fails N0. A row with no difference is removed.
 Verify the patch through the affected WRECKSHOP consumer and record the
 regression it covers. Keep any targeted upstream diagnostic evidence separate.
+
+**Tests inside a patch.** They are upstream diagnostics and belong to no
+registered suite, under [dependency validation](plan/delivery.md#dependency-validation).
+This covers `passive_timing_tests`, `passive_clock_tests` and the four WS-253
+handshake tests and two WS-255 leave tests in Lightyear's netcode crate, the two
+WS-254 address tests in its
+UDP crate and `writer_without_priority_still_conflicts` in Bevy Replicon.
+The registered `server::authority::peer_timing` cases check how the game uses
+the Lightyear values. They do not repeat the patch's own tests, and no
+registered case covers the Replicon conflict check. Review these tests when an
+update changes the patched files.
 
 **List the actual changes.** Compare each subtree with its imported tree. Use a
 full clone. These commits are the current imports.
@@ -183,9 +198,24 @@ Keep the reviewed lock fixed across the following Windows checks.
 [The game entry point](../game/main.rs) requires exactly one role. A workspace
 check with every feature would enable both client and server. Check the
 maximal supported feature sets separately, including all targets for each role.
-The four `upstream-check` subjects below are registered. All four still await
-verification. Keep each result open until verified. Run only under MAIN's
-reviewed release.
+Run the checks below only under MAIN's reviewed release.
+
+The four `upstream-check` subjects passed on Windows x64 on 30 December 2026.
+Each receipt records commit `6cef4912`, a digest of the uncommitted changes at
+the time, a zero Cargo exit code and `Cargo.lock` SHA-256 `15A050C6B206FDF9BBC123D27361EF28F9182F551FDDFCCF29CE20FBF026FC2A`.
+A different lockfile, engine tree or game source needs a fresh result. The WS-253
+repair of 31 December changed all three, so all four subjects must run again.
+
+| Subject | Run | `result.json` SHA-256 |
+| --- | --- | --- |
+| `workspace` | `2026-12-30_17-52-12` | `97A4FD387A83EB46469EE710FE73898765EF848CAEBF60CD897EB9A71405E626` |
+| `client` | `2026-12-30_18-01-24` | `E94D39267B717196B13E1E1BB01666BC3D1CFFCBA14EC0E78740C4D0C1ED7B71` |
+| `server` | `2026-12-30_18-15-21` | `839E61B9363AF9CB4020BAC081A338B356F44001E5F3EFC1313273E1C6B689A9` |
+| `dev` | `2026-12-30_18-21-48` | `460A75AED2FC40F6E0BAB1181C5B8ECE10F49D078228AAFCD7999FF4BE8CC8E0` |
+
+The first three are compile checks. `dev` also ran the game tests. None proves
+consumer behavior or loads the development DLL through the Windows client.
+Keep those checks open.
 
 | Command | Required evidence |
 | --- | --- |
@@ -193,7 +223,7 @@ reviewed release.
 | `xmake ws --offline test` | Locked default workspace tests with the registered case inventory. |
 | `xmake ws --offline upstream-check client` | Locked maximal client check with `--all-targets` and no server feature. |
 | `xmake ws --offline upstream-check server` | Locked maximal server check with `--all-targets`, default features disabled and no client features. |
-| `xmake ws --offline upstream-check dev` | Locked game tests with `dev-remote,dev-dynamic-linking` enabled together on the client. |
+| `xmake ws --offline upstream-check dev` | Locked game tests with `dev-remote,dev-dynamic-linking` enabled together on the client. Verify the development DLL separately through the actual Windows client and record the loaded module path and digest alongside the client image and build receipt. |
 | `xmake ws --offline build-client` | Ordinary client build and published image receipt. |
 | `xmake ws --offline build-server` | Headless server build and matching adjacent worker receipt. |
 
