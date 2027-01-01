@@ -99,6 +99,16 @@ impl UdpEndpoint {
         self.connected_addresses
             .insert(address, LinkOfStatus::Spawned(entity));
     }
+
+    /// Drops the record of `entity` as the link for `address`. A newer link for it is kept.
+    fn forget_link(&mut self, address: SocketAddr, entity: Entity) {
+        if let Entry::Occupied(entry) = self.connected_addresses.entry(address)
+            && let LinkOfStatus::Spawning(link) | LinkOfStatus::Spawned(link) = entry.get()
+            && *link == entity
+        {
+            entry.remove();
+        }
+    }
 }
 
 /// Bevy plugin that integrates the multi-peer UDP endpoint with Lightyear links.
@@ -107,6 +117,7 @@ impl UdpEndpoint {
 /// - [`EndpointLinkPlugin`] for child unlink/despawn and receive-conditioner inheritance;
 /// - a [`LinkStart`] observer that binds the endpoint socket and marks the endpoint [`Linked`];
 /// - an [`Unlink`] observer that closes the socket;
+/// - two observers that forget the address of a child link that was closed or despawned;
 /// - a receive system that creates or finds a child link for each remote address and queues the
 ///   datagram in that child [`Link::recv`];
 /// - a send system that drains each UDP child [`Link::send`] to its [`PeerAddr`].
@@ -137,6 +148,36 @@ impl UdpEndpointPlugin {
         if let Ok(mut udp_endpoint) = query.get_mut(trigger.entity) {
             info!("UDP endpoint socket closed");
             udp_endpoint.socket = None;
+        }
+    }
+
+    /// Forgets the address of a link that was closed, so its next datagram opens a new link.
+    fn forget_closed(
+        trigger: On<Add<Unlinked>>,
+        links: Query<(&LinkOf, &PeerAddr)>,
+        mut endpoints: Query<&mut UdpEndpoint>,
+    ) {
+        Self::forget(trigger.entity, &links, &mut endpoints);
+    }
+
+    /// Forgets the address of a link that was despawned or left the endpoint.
+    fn forget_removed(
+        trigger: On<Remove<LinkOf>>,
+        links: Query<(&LinkOf, &PeerAddr)>,
+        mut endpoints: Query<&mut UdpEndpoint>,
+    ) {
+        Self::forget(trigger.entity, &links, &mut endpoints);
+    }
+
+    fn forget(
+        link: Entity,
+        links: &Query<(&LinkOf, &PeerAddr)>,
+        endpoints: &mut Query<&mut UdpEndpoint>,
+    ) {
+        if let Ok((link_of, address)) = links.get(link)
+            && let Ok(mut endpoint) = endpoints.get_mut(link_of.endpoint)
+        {
+            endpoint.forget_link(address.0, link);
         }
     }
 
@@ -315,6 +356,8 @@ impl Plugin for UdpEndpointPlugin {
         }
         app.add_observer(Self::link);
         app.add_observer(Self::unlink);
+        app.add_observer(Self::forget_closed);
+        app.add_observer(Self::forget_removed);
         app.add_systems(PreUpdate, Self::receive.in_set(LinkSystems::Receive));
         app.add_systems(PostUpdate, Self::send.in_set(LinkSystems::Send));
     }
@@ -420,5 +463,103 @@ mod tests {
         assert_eq!(bound_addr.ip(), requested_addr.ip());
         assert_ne!(bound_addr.port(), 0);
         assert!(app.world().get::<Linked>(endpoint).is_some());
+    }
+
+    /// Sends one datagram from each socket and returns the links they arrived on.
+    fn receive_from(
+        app: &mut App,
+        endpoint: Entity,
+        sockets: &[std::net::UdpSocket],
+    ) -> Vec<Entity> {
+        let address = app.world().get::<LocalAddr>(endpoint).unwrap().0;
+        for socket in sockets {
+            socket.send_to(b"datagram", address).unwrap();
+        }
+        let deadline = std::time::Instant::now() + core::time::Duration::from_secs(5);
+        loop {
+            app.update();
+            let addresses = &app.world().get::<UdpEndpoint>(endpoint).unwrap().connected_addresses;
+            let links: Vec<_> = sockets
+                .iter()
+                .filter_map(|socket| match addresses.get(&socket.local_addr().unwrap()) {
+                    Some(LinkOfStatus::Spawned(link)) => Some(*link),
+                    _ => None,
+                })
+                .collect();
+            if links.len() == sockets.len() {
+                return links;
+            }
+            assert!(std::time::Instant::now() < deadline, "a datagram did not arrive");
+            std::thread::sleep(core::time::Duration::from_millis(1));
+        }
+    }
+
+    fn bound_endpoint() -> (App, Entity) {
+        let mut app = App::new();
+        app.add_plugins(UdpEndpointPlugin);
+        let address = SocketAddr::new(Ipv4Addr::LOCALHOST.into(), 0);
+        let endpoint = app
+            .world_mut()
+            .spawn((LocalAddr(address), UdpEndpoint::default()))
+            .id();
+        app.world_mut().trigger(LinkStart { entity: endpoint });
+        app.world_mut().flush();
+        (app, endpoint)
+    }
+
+    fn client_socket() -> std::net::UdpSocket {
+        std::net::UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap()
+    }
+
+    #[test]
+    fn a_link_that_goes_away_leaves_no_address_behind() {
+        let (mut app, endpoint) = bound_endpoint();
+        let sockets = [client_socket(), client_socket(), client_socket()];
+        let links = receive_from(&mut app, endpoint, &sockets);
+
+        // Two are despawned and one is only closed.
+        app.world_mut().despawn(links[0]);
+        app.world_mut().despawn(links[1]);
+        app.world_mut().trigger(Unlink {
+            entity: links[2],
+            reason: UnlinkReason::UserRequested(None),
+        });
+        app.world_mut().flush();
+
+        let endpoint = app.world().get::<UdpEndpoint>(endpoint).unwrap();
+        assert!(endpoint.connected_addresses.is_empty());
+    }
+
+    #[test]
+    fn an_address_can_open_a_new_link_after_its_link_goes_away() {
+        let (mut app, endpoint) = bound_endpoint();
+        let socket = [client_socket()];
+        let old = receive_from(&mut app, endpoint, &socket)[0];
+        app.world_mut().despawn(old);
+
+        // The first datagram after that opens the new link and is delivered on it.
+        let new = receive_from(&mut app, endpoint, &socket)[0];
+        assert_ne!(new, old);
+        let received = app.world_mut().get_mut::<Link>(new).unwrap().recv.pop();
+        assert_eq!(received.as_deref(), Some(&b"datagram"[..]));
+
+        // A link registered for the same address outlives the one it replaces.
+        let address = socket[0].local_addr().unwrap();
+        let dialed = app
+            .world_mut()
+            .spawn((
+                LinkOf { endpoint },
+                Link::default(),
+                Linked,
+                PeerAddr(address),
+                UdpLinkOfIO,
+            ))
+            .id();
+        app.world_mut()
+            .get_mut::<UdpEndpoint>(endpoint)
+            .unwrap()
+            .register_link(address, dialed);
+        app.world_mut().despawn(new);
+        assert_eq!(receive_from(&mut app, endpoint, &socket), [dialed]);
     }
 }
