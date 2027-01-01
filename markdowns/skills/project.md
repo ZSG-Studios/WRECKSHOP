@@ -101,8 +101,8 @@ this summary falls behind. Bring conflicts to Voice.
   its WRECKSHOP entry point and independently verify the resulting behavior.
   Investigate a library or plugin only after reproducing a failure and
   exhausting relevant checks and fixes on our side. Retest the original
-  product path. Keep compatible checks in one warm checkout and let Cargo
-  decide artifact freshness.
+  product path. Share compatible builds and verify [Cargo freshness](tooling.md#cargo-freshness)
+  before crediting results.
 - Follow the [evidence rules](../../markdowns/plan/acceptance.md#evidence-rules).
   Blocked, skipped, mismatched or missing checks stay open. Include a negative
   control that fails for the expected reason.

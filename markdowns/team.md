@@ -469,13 +469,27 @@ cadence. Reviewers never poll the operator, one another or a future file.
   Record actual UTC times, intervals and gaps. Check once after a delay.
   A bounded issue update or a chat status cannot count as a full audit,
   restart a paused goal or fill a missing interval.
-- During authorized refill, prepare useful follow-ups before completion.
-  As soon as an owner finishes, route the next independent task or record the
-  specific constraint. Separate working, fixing, waiting for pickup, ready,
-  blocked, failed, held and free owners. A terminal turn is available for new
-  compatible work after its reservations and any continuing jobs are reconciled.
-  Keep artifact and input reservations until their last consumer releases them.
-  Do not create busywork or let a single build lock stop unrelated progress.
+- During authorized refill, MAIN prepares the next useful task before
+  completion. On a task's terminal handback, check the current Queue scope,
+  user stop or pause, and stage acceptance before routing. Stop held work
+  immediately. After Stage One acceptance, continue only backlog work the
+  user has separately authorized.
+  1. Match the task, attempt and terminal to the owner handoff. Release
+     only claims the owner handed back and whose last consumer has released
+     them. Keep failed and unstarted attempts distinct. If a claim is still
+     held, record the exact blocker and next release trigger.
+  2. In the same handoff, take the highest-priority eligible item from
+     the live Queue, including later groups with independent inputs. Bind
+     the issue, named owner, action, input revision and release condition.
+     A schedule, prepared packet or priority entry does not authorize a
+     command. Use the existing exact release for execution or record the
+     separate source or evidence assignment that can start now.
+  3. Route that assignment once and verify actual pickup in its owner
+     record. Record terminal, claim release, delivery and pickup UTC for
+     the same attempt. A successful delivery is not pickup. If the next
+     task cannot start, record the named constraint and continue with any
+     eligible independent work. Do not wait for a timer, emit a status-only
+     wave or reserve a path before its actual handback.
 - For product work, Warden may deliver only an exact READY entry delegated by MAIN
   to the named idle owner with user authorization for messaging. Recheck scope,
    prerequisites, current turn, holds and reservations immediately before sending.
@@ -592,7 +606,9 @@ parallel, review the integrated changes, then run independent checks together.
 Share one invocation when it proves several issues. Count each issue once,
 verify its original failure separately and check it off as soon as it passes.
 Return failures to the same owners for repair and a focused rerun. Prepare
-the next five during verification and start them after the batch review.
+the next five during verification and refill as soon as each independent
+assignment or check is eligible. Work that depends on the current batch
+starts after its required review and handback.
 If fewer than five are eligible, run those now. A missing prerequisite
 affects only the work that depends on it.
 
@@ -640,6 +656,15 @@ built-ins, including automatic variables such as `$HOME`. Use task-specific
 local names. Check that helper calls resolve to the intended command or
 function in that session, including alias precedence. Use full cmdlet names
 for evidence readback. A parse-only success does not establish these bindings.
+
+Review the final merged script, including generated helpers. Match changed
+calls to the definitions the child actually loads. If the launcher replaces
+the child environment, compare it with the platform backend's required
+values for the interpreter, compiler and linker. On Windows include the
+system root and system tool paths. Keep private temporary directories and
+compiler settings isolated. Reuse that review while these inputs match.
+If a child fails to initialize, preserve its own exit and error and record
+the commands it never reached.
 
 For scripts that read records, use the invocation's exact reader options to
 check accessed keys and their casing, required and optional fields, and value

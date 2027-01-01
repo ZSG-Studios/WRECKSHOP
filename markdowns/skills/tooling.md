@@ -142,8 +142,9 @@ different evidence.
 
 ## Reuse work without changing what a result proves
 
-Keep compatible commands on the same warm checkout and let Cargo determine
-freshness. On Windows the primary output is `.data/build`. Cargo's download
+Reuse compatible builds in one checkout. Verify [Cargo freshness](#cargo-freshness)
+before crediting a reused executable.
+On Windows the primary output is `.data/build`. Cargo's download
 cache is `.data/cache/cargo`, portable installations are under `.data/tools`
 and archive downloads are under `.data/cache/downloads`. The Linux and
 macOS build backends use `.data/linux/` and `.data/macos/` respectively.
@@ -163,6 +164,22 @@ for the sibling image, source and tool provenance, role receipt and
 native harness copy. A live session requires an independently reviewed
 image digest and Daybreak's provider before each role start. Preserve the
 server feature set and reuse only compatible intermediate outputs.
+
+### Cargo freshness
+
+Cargo decides which units to rebuild. Before crediting a cached native
+executable, connect the selected unit and its compiled inputs to the image
+actually run. Use the runner's existing content hashes and build records.
+A copied source can retain an older timestamp. Cargo's `fresh=true` and
+a clean comparison of the files before and after the test do not prove
+which version was compiled.
+
+If that link is missing, keep the old result with its original inputs.
+Rebuild the affected unit with the current inputs and verify the selected
+executable before rerunning the affected checks. Preserve unrelated caches
+and results. For a freshness repair, change a fixture's behavior while
+keeping file length and timestamp fixed. Verify that the changed program
+runs, then repeat unchanged and verify reuse of the same artifact.
 
 ## Prove an overhead fix
 

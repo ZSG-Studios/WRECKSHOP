@@ -65,8 +65,9 @@ evidence for each applicable requirement before accepting a revised list.
 Group compatible jobs under [`xmake ws`](../skills/tooling.md) in the same
 checkout and Cargo target directory. Follow the [test authoring guide](../testing.md)
 for shared suites and selectors. Reuse the workspace build across consumers. Keep a single writer
-per output and let Cargo rebuild changed inputs. Do not force feature or
-profile changes for cache hits. Run from the main checkout only. Separate
+per output. Verify [Cargo freshness](../skills/tooling.md#cargo-freshness)
+on the selected executable. Do not force feature or profile changes for
+cache hits. Run from the main checkout only. Separate
 output directories for clean builds and concurrent writers. Apply mutation
 controls to disposable fixtures. When a test needs distinct source paths,
 vary the relevant fixture paths and verify that the intended input varies.

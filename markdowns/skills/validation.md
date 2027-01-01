@@ -33,7 +33,14 @@ result by attempt, original role, process ID and capture. Verify the worker's
 load and actual application separately. Keep missing proof open and preserve
 earlier verified results and failed prefixes.
 
-Apply the owning runner's freshness rules. Reuse a matching receipt only after checking revision, dirty inputs, pins, configuration, artifact and fixture hashes, target, role and evidence layer. Share one warm build and let Cargo determine freshness. Follow [capacity rules](../../markdowns/team.md#build-capacity-and-acceptance). Run disjoint checks together only within a released batch. While an actual conflict remains, prepare expected results or inspect the prior failure. Reserve quiet time for the named performance measurement.
+Apply the owning runner's freshness rules. Reuse a matching receipt only
+after checking revision, dirty inputs, pins, configuration, artifact and
+fixture hashes, target, role and evidence layer. Share compatible builds
+and verify [Cargo freshness](tooling.md#cargo-freshness).
+Follow [capacity rules](../../markdowns/team.md#build-capacity-and-acceptance).
+Run disjoint checks together only within a released batch. While an actual
+conflict remains, prepare expected results or inspect the prior failure.
+Reserve quiet time for the named performance measurement.
 
 If only an offline reader or checker is corrected, plan a batch replay of the retained closed inputs after verifying their identities. Refresh that checker and its dependent verdicts; recollect product observations only if the original inputs are missing, mismatched or insufficient. A corrected reader does not turn a failed live run into a pass. Retain both outcomes and the exact observed scope.
 
