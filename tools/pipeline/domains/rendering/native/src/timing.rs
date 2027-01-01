@@ -1,6 +1,7 @@
 //! PF1 evidence shared by synthetic refusal controls and the live-manifest route.
 pub(crate) mod presentmon_health;
 pub(crate) mod presentmon_health_readback;
+pub(crate) mod cadence;
 pub(crate) mod capture;
 pub(crate) mod grades;
 pub(crate) mod presentation;

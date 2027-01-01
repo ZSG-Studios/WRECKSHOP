@@ -63,7 +63,7 @@ struct Role {
     terminal: Bytes,
     stdout: Bytes,
     stderr: Bytes,
-    final_loss: Bytes,
+    final_loss: EmbeddedAccounting,
 }
 
 impl Role {
@@ -114,7 +114,7 @@ impl Role {
         let coverage = Bytes::record(&root, "coverage.json", json!({"nativePid":pid,"birthId":"100",
             "bootQpcId":BOOT,"qpcHz":HZ,"firstQpc":150_000_000_u64,"lastQpc":last_qpc,
             "terminalSha256":terminal.digest,"csvSha256":csv.digest}));
-        let final_loss = Bytes::record(&root, "synthetic-loss.json", json!({"terminalLossAccounted":true,
+        let final_loss = EmbeddedAccounting::from_record(&json!({"terminalLossAccounted":true,
             "terminalSha256":terminal.digest,"stdoutSha256":stdout.digest,"stderrSha256":stderr.digest,
             "eventsLost":0,"buffersLost":0,"overflowedPresents":0}));
         Ok(Self { name,pid:NonZeroU32::new(pid).context("Synthetic PID")?,chain,last_qpc,capture,trace,argv,
@@ -131,7 +131,7 @@ impl Role {
             capture_first_qpc:150_000_000,capture_last_qpc:self.last_qpc,coverage_receipt:self.coverage.artifact(),
             csv:self.csv.artifact(),terminal:self.terminal.artifact(),stdout:self.stdout.artifact(),stderr:self.stderr.artifact(),
             sampled_health:health.map(Bytes::artifact),terminal_loss:final_loss.then(|| TerminalLoss {
-                receipt:self.final_loss.artifact(),terminal_sha256:&self.terminal.digest,stdout_sha256:&self.stdout.digest,
+                receipt:&self.final_loss,terminal_sha256:&self.terminal.digest,stdout_sha256:&self.stdout.digest,
                 stderr_sha256:&self.stderr.digest,events_lost:0,buffers_lost:0,overflowed_presents:0,
             }),
         }
@@ -217,6 +217,186 @@ fn local_marker_controls(run: &Path, role: &Role, argv: &[&str]) -> Result<Value
         "nonzeroLossRefused":true,"partialTerminalRefused":true,"stockImageRefused":true}))
 }
 
+const FILE_LOCAL: &str = "133456789ABCDEF0133456789ABCDEF0133456789ABCDEF0133456789ABCDEF0";
+const FINAL_ZERO: &str = "WRECKSHOP_PRESENTMON_FINAL_V1 eventsLost=0 buffersLost=0 overflowedPresents=0\n";
+
+fn seal_bytes(path: &Path, text: &str) -> Result<Value> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        ensure!(path.as_os_str().encode_wide().count() < 260, "Cadence fixture path exceeds limit");
+    }
+    use std::io::Write;
+    fs::File::create_new(path)?.write_all(text.as_bytes())?;
+    Ok(json!({"path":path,"sha256":strict::digest(text.as_bytes())}))
+}
+
+fn file_role(dir: &Path, role: &Role, csv_text: &str, marker: &str) -> Result<Value> {
+    fs::create_dir(dir)?;
+    let seal = |name: &str, text: &str| seal_bytes(&dir.join(name), text);
+    let csv_path = dir.join("frame.csv");
+    let csv = seal_bytes(&csv_path, csv_text)?;
+    let stdout = seal("tool.out", &format!("{HEALTHY}{marker}"))?;
+    let stderr = seal("tool.err", &role.stderr.text)?;
+    let mut argv = role.argv.clone();
+    argv[3] = csv_path.to_str().context("Synthetic path is not UTF-8")?.to_owned();
+    let terminal = seal("tool.json", &json!({
+        "exitCode":0, "streamsDrained":true, "stopped":null, "argv":argv,
+        "sessionName":role.name, "csvSha256":csv["sha256"], "fileSha256":FILE_LOCAL,
+        "stdoutSha256":stdout["sha256"], "stderrSha256":stderr["sha256"],
+    }).to_string())?;
+    let mut coverage = strict::parse(&role.coverage.text)?;
+    coverage["terminalSha256"] = terminal["sha256"].clone();
+    coverage["csvSha256"] = csv["sha256"].clone();
+    let coverage = seal("cover.json", &coverage.to_string())?;
+    let id = json!({"pid":role.pid.get(),"capture":role.capture,"birthFiletime":100,"exitFiletime":200});
+    Ok(json!({
+        "role":role.name,"attempt":1,"incarnation":id,"tracerIncarnation":id,
+        "pf1TraceSha256":role.trace,"baselineEpoch":1,"verifiedSwapchain":role.chain,
+        "surfaceReceipt":seal("surface.json",&role.surface.text)?,
+        "running":seal("running.json",&role.running.text)?,
+        "nativeExit":seal("exit.json",&role.exit.text)?,
+        "clientTerminal":seal("client.json",&role.client_terminal.text)?,
+        "clientStdout":seal("client.out",&role.client_out.text)?,
+        "clientStderr":seal("client.err",&role.client_err.text)?,
+        "sessionName":role.name,"argv":argv,
+        "captureFirstQpc":150_000_000_u64,"captureLastQpc":role.last_qpc,
+        "coverageReceipt":coverage,"csv":csv,"terminal":terminal,"stdout":stdout,"stderr":stderr,
+    }))
+}
+
+fn ratio_csv(role: &Role, late: u64) -> Result<String> {
+    use std::fmt::Write;
+    let header = role.csv.text.lines().next().context("Missing fixture CSV header")?;
+    let mut csv = format!("{header}\n");
+    let mut qpc = 151_000_000_u64;
+    let pid = role.pid.get();
+    let chain = role.chain;
+    // A left witness, 2,000 measured completions and a right witness.
+    // The compensating short interval preserves the same far edge.
+    for index in 0..=2001 {
+        if index > 0 {
+            qpc += if index <= late { 399_000 }
+                else if late == 21 && index == 22 { 199_000 }
+                else { 299_000 };
+        }
+        writeln!(csv, "fixture.exe,{pid},0x{chain:X},DXGI,1,0,0,Composed: Flip,{qpc},20,1,1,1,1,NA,NA,NA")?;
+    }
+    Ok(csv)
+}
+
+fn file_reader_controls(run: &Path, source: &Bytes, a: &Role, b: &Role,
+                        short: &Role, no_right: &Role) -> Result<Value> {
+    let root = run.join("fc");
+    fs::create_dir(&root)?;
+    let source_ref = seal_bytes(&root.join("source.json"), &source.text)?;
+    let shared = strict::parse(&source.text)?;
+    let original_a = file_role(&root.join("a"), a, &a.csv.text, FINAL_ZERO)?;
+    let original_b = file_role(&root.join("b"), b, &b.csv.text, FINAL_ZERO)?;
+    let args = |other: &Value| json!({
+        "schemaVersion":1,"scope":"steady-os-cadence-input","runDirectory":run,
+        "sourceReceipt":source_ref,"launcherResultSha256":shared["launcherResultSha256"],
+        "hostTraceSha256":shared["hostTraceSha256"],"bootQpcId":BOOT,"qpcHz":HZ,
+        "openingTick":901,"displayHz":144,"reviewedLocalSha256":FILE_LOCAL,"stockSha256":TOOL,
+        "a":original_a,"b":other,
+    });
+    let read = |name: &str, other: &Value, b_verdict: &str| -> Result<Value> {
+        let content = args(other).to_string();
+        let binding = root.join(format!("{name}.json"));
+        let report = root.join(format!("{name}.out"));
+        let pin = seal_bytes(&binding, &content)?;
+        let digest = strict::text(&pin, "sha256")?;
+        crate::timing::cadence::write_report(&binding, digest, &report)?;
+        let verdict = strict::file(&report)?;
+        ensure!(verdict["bindingSha256"] == digest
+            && verdict["clients"][0]["role"] == "A" && verdict["clients"][0]["verdict"] == "Pass"
+            && verdict["clients"][1]["role"] == "B" && verdict["clients"][1]["verdict"] == b_verdict,
+            "Cadence file verdict differs: {verdict}");
+        Ok(verdict)
+    };
+    let pair = read("pair", &original_b, "Fail")?;
+    for (index, original) in [&original_a, &original_b].into_iter().enumerate() {
+        let account = &pair["clients"][index]["finalAccounting"];
+        let receipt = &account["receipt"];
+        let embedded = strict::text(account, "receiptUtf8")?;
+        ensure!(strict::parse(embedded)? == *receipt
+            && receipt["terminalLossAccounted"] == true
+            && receipt["terminalSha256"] == original["terminal"]["sha256"]
+            && receipt["stdoutSha256"] == original["stdout"]["sha256"]
+            && receipt["stderrSha256"] == original["stderr"]["sha256"]
+            && account["sha256"] == strict::digest(embedded.as_bytes())
+            && account["sha256"] == pair["clients"][index]["terminalLossReceiptSha256"]
+            && account["sha256"] != original["terminal"]["sha256"]
+            && account.get("path").is_none(),
+            "Derived final accounting was crossed");
+    }
+    let missing = read("absent", &Value::Null, "Unavailable")?;
+    ensure!(missing["clients"][1]["reason"] == "Original role capture or terminal unavailable",
+        "Missing role received an unrelated verdict");
+    let no_marker = file_role(&root.join("nm"), b, &b.csv.text, "")?;
+    let partial = read("partial", &no_marker, "Unavailable")?;
+    ensure!(partial["clients"][1]["reason"] == "Terminal ETW loss was not independently accounted"
+        && partial["clients"][1].get("finalAccounting").is_none(), "Sampled zeros gained final credit");
+    let loss = file_role(&root.join("lo"), b, &b.csv.text,
+        &FINAL_ZERO.replace("buffersLost=0", "buffersLost=1"))?;
+    let refused = read("loss", &loss, "Refused")?;
+    ensure!(strict::text(&refused["clients"][1], "reason")?.contains("final accounting reported loss"),
+        "Positive final loss refused for an unrelated reason");
+    let mut crossed = original_b.clone();
+    crossed["terminal"]["sha256"] = original_a["terminal"]["sha256"].clone();
+    let wrong = read("cross", &crossed, "Refused")?;
+    ensure!(strict::text(&wrong["clients"][1], "reason")?.contains("Evidence SHA-256 differs"),
+        "Crossed terminal digest refused for an unrelated reason");
+    let edge = file_role(&root.join("ce"), short, &short.csv.text, FINAL_ZERO)?;
+    let edge_result = read("outer", &edge, "Unavailable")?;
+    ensure!(edge_result["clients"][1]["reason"] == "Closed tracer coverage misses a window edge",
+        "Outer capture edge refused for an unrelated reason");
+    let inner = file_role(&root.join("de"), no_right, &no_right.csv.text, FINAL_ZERO)?;
+    let inner_result = read("displayed", &inner, "Unavailable")?;
+    ensure!(inner_result["clients"][1]["reason"] == "The 60-second presentation window lacks displayed coverage."
+        && inner_result["clients"][1]["outerCoverage"]["coversWindow"] == true,
+        "Displayed edge refused for an unrelated reason");
+
+    for (case, late, verdict) in [("equal", 20, "Pass"), ("below", 21, "Fail")] {
+        let threshold = file_role(&root.join(case), b, &ratio_csv(b, late)?, FINAL_ZERO)?;
+        let grade = read(&format!("{case}-rate"), &threshold, verdict)?;
+        ensure!(grade["clients"][1]["samples"] == 2000 && grade["clients"][1]["onTime"] == 2000 - late,
+            "Exact 99-percent threshold denominator or numerator differs");
+    }
+
+    let refuse_pair = |name: &str, other: &Value, reason: &str| -> Result<()> {
+        let binding = root.join(format!("{name}.json"));
+        let report = root.join(format!("{name}.out"));
+        let pin = seal_bytes(&binding, &args(other).to_string())?;
+        let error = crate::timing::cadence::write_report(&binding, strict::text(&pin, "sha256")?, &report)
+            .err().context("Conflicting pair accepted")?;
+        ensure!(error.to_string().contains(reason) && !report.exists(),
+            "Wrong pair-refusal reason or report published: {error:#}");
+        Ok(())
+    };
+    let mut reused = original_b.clone();
+    reused["csv"] = original_a["csv"].clone();
+    refuse_pair("reuse", &reused, "A recorder output has more than one binding")?;
+    let mut session = original_b.clone();
+    session["sessionName"] = json!("a");
+    refuse_pair("session", &session, "A and B reuse a role identity or recorder session")?;
+    let report = root.join("pair.out");
+    let binding = root.join("pair.json");
+    let saved = fs::read(&report)?;
+    let pin = strict::digest(&fs::read(&binding)?);
+    let error = crate::timing::cadence::write_report(&binding, &pin, &report).err()
+        .context("Occupied cadence report overwritten")?;
+    ensure!(error.downcast_ref::<std::io::Error>().is_some_and(|io| io.kind() == std::io::ErrorKind::AlreadyExists)
+        && fs::read(&report)? == saved, "Wrong occupied output failure or original changed");
+    let fresh = root.join("wrong.out");
+    let error = crate::timing::cadence::write_report(&binding, &"0".repeat(64), &fresh).err()
+        .context("Unpinned binding accepted")?;
+    ensure!(error.to_string().contains("Evidence SHA-256 differs") && !fresh.exists(),
+        "Wrong binding digest produced or touched a report");
+    Ok(json!({"syntheticOnly":true,"filePair":true,"missingAndUnqualified":true,
+        "positiveLossRefused":true,"crossedDigestRefused":true,"bindingDigestRefused":true,
+        "threshold":true,"outerAndDisplayedEdges":true,"sharedConflictsRefused":true,"occupiedReportPreserved":true}))
+}
 pub(super) fn exercise(original: &Path, work: &Path) -> Result<Value> {
     const INPUTS: [&str; 10] = [
         "Host.trace.jsonl", "A.trace.jsonl", "B.trace.jsonl", "A.script", "B.script",
@@ -228,7 +408,7 @@ pub(super) fn exercise(original: &Path, work: &Path) -> Result<Value> {
     #[cfg(windows)]
     {
         use std::os::windows::ffi::OsStrExt;
-        for leaf in INPUTS.into_iter().chain(["pair-result.json", "A/synthetic-loss.json", "B/synthetic-loss.json", "local-marker-control-terminal"]) {
+        for leaf in INPUTS.into_iter().chain(["pair-result.json", "local-marker-control-terminal"]) {
             ensure!(run.join(leaf).as_os_str().encode_wide().count() < 260,
                 "Paired fixture path exceeds 260 UTF-16 units including NUL");
         }
@@ -322,6 +502,7 @@ fn exercise_copy(run: &Path) -> Result<Value> {
     ensure!(inner["clients"][1]["reason"] == "The 60-second presentation window lacks displayed coverage."
         && inner["clients"][1]["outerCoverage"]["coversWindow"] == true,
         "Displayed coverage failed for an unrelated reason");
+    let cadence_files = file_reader_controls(run, &source, &a, &b, &short, &no_right)?;
     let lost = HEALTHY.replace("EventsLost=0","EventsLost=1");
     let mut terminal = strict::parse(&b.terminal.text)?;
     terminal["stdoutSha256"] = json!(strict::digest(lost.as_bytes()));
@@ -332,5 +513,5 @@ fn exercise_copy(run: &Path) -> Result<Value> {
     ensure!(error.to_string() == "Paired fixture requires original UTF-8 stdout","Unexpected transport refusal: {error:#}");
     Ok(json!({"syntheticOnly":true,"passFail":true,"sampledOnlyUnavailable":true,
         "crossedHealthRefused":true,"positiveSampledLossRefused":true,"nonUtf8Refused":true,
-        "outerCoverageUnavailable":true,"displayedCoverageUnavailable":true,"localFinalMarker":local_final}))
+        "outerCoverageUnavailable":true,"displayedCoverageUnavailable":true,"localFinalMarker":local_final,"cadenceFiles":cadence_files}))
 }

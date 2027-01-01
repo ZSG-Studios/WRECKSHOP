@@ -29,9 +29,38 @@ pub(crate) struct Incarnation<'a> {
     pub exit_filetime: u64,
 }
 
+// Accounting is embedded by the verifier. Its digest identifies compact UTF-8
+// receipt bytes, while the record itself binds the original terminal and streams.
+pub(crate) struct EmbeddedAccounting {
+    utf8: String,
+    sha256: String,
+}
+
+impl EmbeddedAccounting {
+    pub(crate) fn from_record(record: &Value) -> Self {
+        let utf8 = record.to_string();
+        let sha256 = crate::strict::digest(utf8.as_bytes());
+        Self { utf8, sha256 }
+    }
+
+    pub(crate) fn utf8(&self) -> &str {
+        &self.utf8
+    }
+
+    pub(crate) fn sha256(&self) -> &str {
+        &self.sha256
+    }
+
+    fn record(&self) -> Result<Value> {
+        ensure!(same_digest(&self.sha256, &crate::strict::digest(self.utf8.as_bytes())),
+            "Embedded accounting digest differs");
+        crate::strict::parse(&self.utf8)
+    }
+}
+
 // This is an independently verified receipt, not deserialized tool self-report.
 pub(crate) struct TerminalLoss<'a> {
-    pub receipt: Artifact<'a>,
+    pub receipt: &'a EmbeddedAccounting,
     pub terminal_sha256: &'a str,
     pub stdout_sha256: &'a str,
     pub stderr_sha256: &'a str,
@@ -319,8 +348,7 @@ fn role_report(steady: &SteadySources, common: &Common<'_>, reference: &Value, r
     let Some(loss) = &capture.terminal_loss else {
         return Ok(unqualified("Terminal ETW loss was not independently accounted"));
     };
-    loss.receipt.check()?;
-    let accounting = crate::strict::parse(loss.receipt.text)?;
+    let accounting = loss.receipt.record()?;
     ensure!(accounting["terminalLossAccounted"] == true
         && number(&accounting, "eventsLost")? == loss.events_lost
         && number(&accounting, "buffersLost")? == loss.buffers_lost
@@ -350,7 +378,7 @@ fn role_report(steady: &SteadySources, common: &Common<'_>, reference: &Value, r
         csv: capture.csv.text,
     }))?;
     report["attempt"] = json!(1);
-    report["terminalLossReceiptSha256"] = json!(loss.receipt.sha256);
+    report["terminalLossReceiptSha256"] = json!(loss.receipt.sha256());
     report["referenceSettings"] = surface["reference"].clone();
     report["surfaceReceiptSha256"] = json!(capture.surface_receipt.sha256);
     attach_observed(&mut report, &coverage, capture);

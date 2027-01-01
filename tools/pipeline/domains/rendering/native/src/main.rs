@@ -104,6 +104,14 @@ fn analyze(work: &Path, pin:&str) -> Result<()> {
 fn main() -> Result<()> {
     let mut args = env::args_os().skip(1);
     let input = args.next().context("missing rendering work directory")?;
+    if input == "--steady-os-cadence" {
+        let binding = args.next().context("missing original cadence binding")?;
+        let pin = args.next().and_then(|value| value.into_string().ok())
+            .context("missing original cadence binding digest")?;
+        let report = args.next().context("missing fresh cadence report path")?;
+        ensure!(args.next().is_none(), "unexpected cadence arguments");
+        return timing::cadence::write_report(Path::new(&binding), &pin, Path::new(&report));
+    }
     if input == "--steady-manifest" {
         let out=args.next().context("missing fresh work directory")?;
         let run=args.next().context("missing steady run directory")?;
