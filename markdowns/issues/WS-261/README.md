@@ -38,7 +38,7 @@ Existing proof grouping: the original-to-proof reconciliation dated 2027-01-01 k
 
 [Repair](repair.md) · [Review](review.md) · [Verification](verification.md)
 
-## G2C functional reconciliation
+### G2C functional reconciliation
 
 2027-01-01 G2C closed-original reconciliation: native-rust-server completed 196/196 on original C66C272E-8A46-44E1-82DC-1E6E41AD0F38. Native and outer signed exits were zero, streams drained; carrier finished 13:05:24.5712223 UTC and original owner released 13:06:36.7525044 UTC. Master result SHA-256 4BFA0B223981BF92EEBA400C0ABC46CF308702BA7FE2011D38825C2FF092C687. Original server harness SHA-256 A061E5E9C9D56AA806A8B7CFA0CF961C3A8F8CF886797BE142096C39A62D159F. This reconciliation reuses the closed original and starts no new check.
 

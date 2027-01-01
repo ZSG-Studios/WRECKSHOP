@@ -12,8 +12,6 @@
 
 **Archive UTC** 2027-01-01
 
-2027-01-01 · UTC date correction. The earlier grouped history and archive metadata used 2026-12-31. A12D2E8E finished at 03:01:48 UTC. The saved B9CDE1FB register recorded this closure by 03:16:30 UTC. These records bound the verified closure to 2027-01-01 UTC.
-
 [Repair](repair.md) · [Review](review.md) · [Verification](verification.md)
 
 ## Finding
@@ -31,3 +29,5 @@ The original registered proof covered nine installed postimages, 38 input bindin
 ## History
 
 2026-12-29 01:27:03 UTC: Initial registered-route closure, with a 4974.418-second interval and teardown explicitly outstanding under WS-054. The later migration reopened the isolation proof. 2026-12-31: MAIN and Warden confirmed closure on the portable evidence. WS-150 remains separate.
+
+2027-01-01 · UTC date correction. The earlier grouped history and archive metadata used 2026-12-31. A12D2E8E finished at 03:01:48 UTC. The saved B9CDE1FB register recorded this closure by 03:16:30 UTC. These records bound the verified closure to 2027-01-01 UTC.

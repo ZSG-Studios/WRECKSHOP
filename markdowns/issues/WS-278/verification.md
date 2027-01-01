@@ -56,3 +56,55 @@ Before closure, verify the w16 successor's actual changed reads: a closed issue 
 ## Scheduler proof · 2027-01-01
 
 The reviewed scheduler Lua subset parsed 7/7, receipt 9633A3F3. Ordinary workflow-scheduling run 749B29FE selected 109 cases, observed 108 and committed zero aggregate completions. Master AA42B6A5 and selection 237A3505 retain the final dispatch-restart failure. J20 owns the fixture correction and independent readback precedes any released retry. The parse result and observed prefix do not establish aggregate scheduler acceptance.
+
+## R4, WCLI21 and WARCH22 · 2027-01-01
+
+R4 aggregate EBFF7162 passed 76/76 with signed zero and complete drains. Build terminal 777F3E34 verified executable 2371863F on those pins. WCLI21 terminals 95A69C69, 13A19FBC, D6B872F6, 4358FD75 and 49D7679F accepted the respective refusal controls for missing SHA, wrong SHA, disallowed command, nonexact command and missing offline mode. Each negative retained the carrier rejection and no accepted native CLI start. This does not verify successful public commands against the actual tracker.
+
+WARCH22 terminal E8232D79 records the first real archive command: exit 1, fully drained, zero ZIPs published. The parser refused WS-039 for unexpected text or duplicate metadata outside the issue sections. The date-history placement is being corrected in the assigned overviews without changing the closure and archive dates. The repeat, generator and index adoption gained no credit. Require a fresh accepted tracker roster, successful archive write, idempotent second pass, byte-exact index generation and separate checker proof.
+
+Scheduler 749B29FE remains 109 selected, 108 observed and zero completed in the aggregate; parser 9633A3F3 remains 7/7. J20 owns the final dispatch-restart correction. Neither R4 nor WCLI21 grants scheduler or real archive acceptance.
+
+## In-place startup and issue intake · 2027-01-01
+
+The [startup and issue intake section](../../../AGENTS.md#startup-and-issue-intake) requires public startup in the verified existing checkout and points to Voice's [same-turn issue updates](../../team.md#same-turn-issue-updates) for canonical intake before accepting issue work. It covers newly confirmed defects discovered during non-issue work. Local work can proceed without pairing where authorized. Ownership transfers require pairing and actual destination pickup on the exact assignment, scope and revision.
+
+Source inspection confirmed the startup rule and its link to the shared same-turn section. Execution enforcement is unverified. On an exact MAIN release, bind the current workflow sources and executable and verify that in-place startup works with the real checkout and existing identity, that issue acceptance refuses a missing or unmatched canonical record, and that a defect found in a non-issue turn reaches its canonical folder before the affected work is accepted. Cover the positive intake on the same turn, the local path without pairing, and an actual transfer held until the paired destination picks up the exact current revision. Preserve the original outcomes and confirm the procedure creates no shadow backlog, synthetic ownership or automation. This does not replace the outstanding scheduler, archive or real-tracker proofs.
+
+## Targeted workflow tests · 2027-01-01
+
+WFOC35 passed 27 of 27 Windows cases on the 52 inputs in 035D9116. Each command exited 0 with complete output, no ignored or filtered cases and no visible windows.
+
+| Target | Passed | Original result SHA-256 prefix |
+| --- | ---: | --- |
+| issue_update | 1 | 166DE0F3 |
+| issue_watchdog | 7 | 6144120F |
+| issue_archive | 5 | D2E7D283 |
+| issue_pages | 11 | 4E5EF10C |
+| issue_context | 3 | 78BC9919 |
+
+The issue update test checked that the assigned phase must gain substantive content. It rejected stale records and changes to the wrong issue or phase. The other four targets covered the watcher, archives, issue page validation and issue context in isolated fixtures.
+
+Receipt AEC6FD2F binds the executable produced by the first target (445BA3000CF8CF13D8BE02AF59997A33980FDC40E9D0404E6F15E4F49C7EDDD2) to the same Cargo artifact, both dependency records and all 11 source files. All five test executables referenced that image. The prior R4 image 2371863F was preserved. Real archive publication, repeatability, index generation and checking against the current tracker remain separate checks. The scheduler and advisory workflow checks remain open.
+
+## B16 verification · 2027-01-01
+
+### Executable and test scope
+
+Rehashed the current WFOC35 manifest 035D9116 and all 52 named inputs with zero drift. Join AEC6FD2F and five original passing terminals 166DE0F3, 6144120F, D2E7D283, 4E5EF10C and 78BC9919 bind 27/27 focused cases to current executable 445BA300. The issue_pages original exercises refusal of a future Archive UTC in reads_archive_metadata_and_refuses_inconsistent_lifecycle_dates. The issue_update original demonstrates the unpaired local phase and refusal of a transfer request without the current Claude MAIN identity. It supplies no evidence of an actual transfer or destination pickup.
+
+Rehashed the R4 aggregate terminal EBFF7162 (76/76, signed zero, drained), build terminal 777F3E34 and preserved executable 2371863F. Rehashed predecessor R3 aggregate B4CA4BE2 (71/71, signed zero, drained), build terminal C8B2A64A and postflight C8700D6D binding 89B588D9. Among the 48 pinned Rust source and test inputs, four R4 files now differ (archive, issue pages, CLI dispatch and workspace) and six R3 files differ (those four plus watchdog and its fixture). The R3 and R4 aggregates remain passing evidence for their own pins. The focused WFOC35 wave covers the current changed surfaces. A fresh exhaustive Cargo aggregate on 445BA300 was outside this release.
+
+### Real public phase and scheduling
+
+B16 review phase terminals 345C32CD, CC6F232E and 12AE601E returned signed 0, 1 and 0 with drained streams on executable 445BA300. The first call returned the current review baseline. The unchanged finish reached the exact substantive-record refusal while all four pages held their original bytes. After the scoped review append, finish accepted the same baseline and returned revision F319EEAB, with the other three pages unchanged. This proves the current checkout’s local public phase path. No cross-chat action occurred.
+
+Ordinary offline Windows scheduler DD4AD6D0 (master 2D7677F3, signed terminal EDC8490C) selected 109, observed 101 passing leaves, failed at dispatch-helper-only on ordinal 102 and committed zero completions. The retained failure was Missing reviewed handoff on the helper-only fixture. The reviewed fixture correction D5F974F9 kept existing delivery 33533533, dispatch-bundle 1362861A and dispatch-thread 26005DB6. Corrected run A42B1CB3 (master BB5A16F1, selection BC09F5F4, signed terminal B7953196) passed and committed all 109. The two results describe distinct snapshots.
+
+### Local archives and derived index
+
+The five guarded Warden commands returned signed zero with complete drains and empty stderr on the admitted frozen corpus 6B791F5F. Terminal identities in execution order were FEB28BCC (first archive), E3E4F617 (repeat), 0D6492EA (index generation), B64218DA (stored index check) and 0E9EA7F7 (archive check). The first archived five days. The repeat wrote nothing and preserved all five digests in 9BC3BF5E. Independent readback matched all 896 members to the frozen closed pages, in daily closed counts 26, 64, 49, 47 and 38. The active January 1 archive was provisional. Raw generated stdout and the installed index matched byte-for-byte at 1DED90F3, including the actual archive links. The stored checker read 224 closed and 77 open across 301 issues, including one Stage Two pointer. This establishes the frozen local tracker operation before later issue updates. No external publication occurred.
+
+### Local advisory replay
+
+The released direct watch-issues calls on 445BA300 both exited zero with drained streams and empty stderr. First terminal 2E954A5D (request 8F190B8C, stdout AC86A5E2) returned sync at F319EEAB from the approved historical WATCH23 sealed Entry 5817EB0F. Repeat terminal F32048DA (request 9DA0E131, stdout 01D8B9C2) returned unchanged at the same revision. The repeat carried the first response’s replacement Entry with identical current input and change events. The original J44 intake line 95039F95 is missing. This is a new replay of the retained historical Entry; it provides no reconstruction of that lost intake, persistence of the advisory response or proof of an actual transfer.

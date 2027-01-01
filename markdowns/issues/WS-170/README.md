@@ -3,23 +3,35 @@
 [Issue register](../../issues.md)
 
 **Stage** Stage 1
-**State** Pending live verification
+**State** Closed
 **Owner** Daybreak
-**Next** After current focused prerequisites and MAIN release, prove on-time B admission and complete Host, worker and provider closure in one eligible original.
+**Closed UTC** 2027-01-01
+**Archive UTC** 2027-01-01
 
 ## Finding
 
 Successive supervised startup originals failed at different preparation, observation, publication and shutdown boundaries. These distinct failures are not one established root cause. Historical native empty-job cleanup does not establish a successful worker or provider closure.
 
+
+2027-01-01: A fresh EarlyMovement original stopped before B release publication at Host tick 3710 against exclusive cutoff 3490. B issuance took 8000 ms, including 7812 ms in six pre/post binding checks. The preceding 5625 ms remains separately attributed work. Cleanup and worker/provider closure also failed to complete; those remain distinct causes. The original failure and unchanged 600-tick window are preserved. No transport rejection or successful B admission is inferred.
+
 ## Repair and review
 
 Daybreak Lead owns provider work, Worker Recovery owns worker closure, Startup & Selection owns public release and Evidence owns timing review. Retain the scoped corrections and their independently reviewed controls, not obsolete D40 inputs. The intake records D105B-SHORTPATH-OFF2 exit 0 and D104-B build/artifact proof, but neither is a successful live B admission and full shutdown. Review identities and remaining original causes not explicitly retained below are Unknown. Changed source or artifact bytes invalidate only their affected review/proof; match current inputs before reuse.
 
+The bounded paired-connection hold in tools/pipeline/domains/daybreak/connection.lua (505FD055) and launcher integration are implemented and independently reviewed. The corrected adapter fixture (7574473C) passed one requested, observed and completed offline case in 2F45FBAD (aggregate F2DA24FC, collector 16048152). The provider fixture (BA4148BB) separately passed its exact offline case in 293AB49D (aggregate CE1032E9, collector EDAFF374), with all 179 original source rows matched. These controls exercise the actual extracted release body and provider method with deterministic collaborators, including cutoff refusal, owned close, final binding and failure preservation. They do not establish actual native holder behavior, elapsed-time improvement or live completion. The [repair record](repair.md), [independent review](review.md) and [verification record](verification.md) retain the original failures, integrated inputs and scoped passing evidence.
+
 ## Verification
 
-Next decisive proof is one eligible supervised EarlyMovement original on current reviewed inputs: helper timing, B release/admission inside the original window, successful Host/worker closure and complete provider release. J37 row 2 is diagnostic only, preserving original failures and requiring independent timing, ready-barrier, custody and shutdown review. Credited ordinary proof must include admission/baseline, on-time settlement and original script/image/worker-to-Host/terminal joins. Row 4 additionally requires its own frame-control and strict-pair witnesses. No shared clip, role name, source review, build receipt or empty-job marker establishes full completion. Trigger: MAIN releases matching source/product/setup and focused prerequisites with actual original custody; no new run is authorized by this page.
+Signed verification append completed on baseline v1:WS-170:verification:25336:F60F49EFD00FB19A1ED8DE6EBBCFC9205E22B3D629D5271D213B5FB4B15B511C, returning four-page revision 829EEE52427992C17AFBAA1B2FA54B6CC8F417A32D6D87BE88129DBC5029612B and verification page SHA-256 796B52C33E1B7877FAAC7942C66CEA4983BB898C3ECCB0EBC7C4ACF000803678. This identifies the signed sibling set before this overview-only update; it is not a live verdict.
+
+The signed ordinary Windows same-name EarlyMovement original FCE0AAAF-F281-4624-819C-80D23A217820 completed timing and provider verification. B first reached baseline at tick 3252 at x=100, 233 ticks before the unchanged exclusive cutoff of 3485. The B callback returned in 7,234 ms and both native holders closed. Host, both clients and the same-Host worker exited zero with complete accounting, closed streams and empty jobs. Provider release completed and operator custody returned. Signed ordinary verification 1A0200DC and same-original observations 7262B916 preserve these joins. The earlier failed L17 and diagnostic L58 originals remain retained. Visibility, Full frame controls and Stage One acceptance retain their separate requirements.
 
 ## History
+
+2027-01-01 · Warden verified the signed ordinary evidence on 6611C714 and closed the assigned timing, admission and provider scope under MAIN release L94.
+
+2027-01-01: Overview reconciled after the signed offline verification append on revision 829EEE52. Integrated launcher/provider work and independently reviewed passing adapter/provider controls are now reflected in the current state. Original signed repair, review and verification phase identities are retained; actual runtime timing, B admission, lifecycle, custody and visibility proof remain outstanding. No new execution or issue closure.
 
 2027-01-01: Migrated the complete public intake from the pinned issue register snapshot (SHA-256 43D7AB4AAEEDEAA877EC863FA3A460F76A67B741ACBB8CF3EDBEBFC6721EDB6C). Reconciled the existing original-to-proof map dated 2027-01-01. No new execution or independent live closure is claimed. Earlier intake, including original timestamps, evidence identities, reviewers and historical holds, is retained verbatim below. Historical status and holds describe their original scope; the current state is stated above.
 

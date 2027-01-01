@@ -3,9 +3,9 @@
 [Issue register](../../issues.md)
 
 **Stage** Stage 1
-**State** Integrated pending offline verification
+**State** Pending live verification
 **Owner** Shared
-**Next** On MAIN release, verify the installed launch-entry/ordinary-full-option-refusals control, then verify the two separately released live legs.
+**Next** On separate MAIN releases, verify the closed FullDisplay and AddonDenial originals, including the A-only third cue and the distinct no-cue/no-backfill result.
 
 ## Finding
 
@@ -17,11 +17,12 @@ D-29 assigns distinct requirements to two runs. FullDisplay masks B while preser
 
 ## Verification
 
-G2C EARLY passed all 11 D29 cases (09248338), including viewer and denial refusals. The public live-normalize option intake still needs a matching registered receipt for each half-pair and the mixed pair. The installed Full option fixture lacks those assertions. Use the existing prepared control at the owner source and verification release. Separately require closed FullDisplay and AddonDenial originals under exact MAIN releases. FullDisplay must show the genuine third begin, right count/body/owner, worker/Host and A cue by +1376, and no B delivery or replay. AddonDenial must show its own third begin with no cue or backfill. Preserve restored role state at +1469 and original terminal evidence. The old NET54 original missed the third cue.
+G2C EARLY passed all 11 D29 cases (09248338), including viewer and denial refusals. B/22 selection 4 in `6CDDFE84` passed the adopted live-normalize option intake fixture `8837C1A1`, including the three accepted forms and five refusals. Separately require closed FullDisplay and AddonDenial originals under exact MAIN releases. FullDisplay must show the genuine third begin, right count/body/owner, worker/Host and A cue by +1376, and no B delivery or replay. AddonDenial must show its own third begin with no cue or backfill. Preserve restored role state at +1469 and original terminal evidence. The old NET54 original missed the third cue.
 
 ## History
 
 - 2027-01-01 — Reconciled the original intake with closed G2C evidence. Independent final closure is Unknown.
+- 2027-01-01 — Verified adopted option-intake coverage against the original selection and case receipts. Live proof remains open.
 
 ### Original register entry
 

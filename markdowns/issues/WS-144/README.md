@@ -8,7 +8,7 @@
 
 **Owner** Daybreak
 
-**Next** After WS-256 qualifies, verify publication control and credited Full run 5 step 29 with exact control-8 application.
+**Next** After WS-256 qualifies and MAIN releases the eligible credited Full run 5, verify step 29 with exact control-8 application; retain the matching G2C offline publication pass.
 
 ## Finding
 
@@ -20,13 +20,16 @@ DB141 installed passive failure-category diagnostics and passed 22 inert checks.
 
 ## Verification
 
-MAIN closure requires both control_publication_never_shows_a_partial_file passing on the qualifying correction and credited Full run 5 passing step 29: control-8.json applied; host_control sequence=8 read, receipt and written; bad-worker-reply fixture fired; no issuer stop line. Run 3 is diagnostic only and gives no credit. A step-29 failure keeps this open. Exact matching publication-test terminal and credited run-5 result: Unknown. Trigger: qualifying WS-256 offline controls and on-time Host controls, then existing eligible run 5. Independent closure: Unknown.
+The retained ordinary G2C run `C66C272E-8A46-44E1-82DC-1E6E41AD0F38` passed `native-rust-server/control-publication-never-shows-a-partial-file`; original non-diagnostic leaf `EA878CC9` matches the current affected publication inputs. See [Verification](verification.md) for the exact receipt and input binding. This supplies the offline publication witness only.
+
+MAIN closure still requires credited Full run 5 passing step 29: control-8.json applied; host_control sequence=8 read, receipt and written; bad-worker-reply fixture fired; no issuer stop line. Run 3 is diagnostic only and gives no credit. A step-29 failure keeps this open. Credited run-5 result: Unknown. Trigger: qualifying WS-256 offline controls and on-time Host controls, then the existing eligible run 5 under exact MAIN release. Independent closure: Unknown. The original Full11 cause remains not determinable.
 
 Existing proof grouping: the original-to-proof reconciliation dated 2027-01-01 keeps this issue's distinct offline and live witnesses; no unrelated result supplies closure. Changed bytes invalidate only affected review and proof, not unchanged original evidence.
 
 ## History
 
 - 2027-01-01: Migrated the preserved public register intake into this dedicated page. No new execution or closure. Earlier intake dates and evidence identities remain below. Where not stated, the original finding date is Unknown.
+- 2027-01-01: Reconciled the retained G2C publication-control pass `EA878CC9` with unchanged affected inputs. This supersedes the earlier Unknown offline result without a new test run. WS-256 and credited Full run 5 evidence remain required; the original failure attribution and live gates are unchanged.
 
 ### Preserved prior intake
 

@@ -3,9 +3,11 @@
 [Issue register](../../issues.md)
 
 **Stage** Stage 1
-**State** Pending live verification
+**State** Closed
 **Owner** Client
-**Next** Once current ordinary Client, helper and stage are bound and MAIN announces and releases row 1, verify the original no-epoch PendingConnection quit and clean native exit.
+**Closed UTC** 2027-01-01
+
+**Archive UTC** 2027-01-01
 
 ## Finding
 
@@ -22,13 +24,15 @@ Independent January 1 readback confirmed all four matching G2C offline originals
 - Windows launch-terminal 67/67, master `1C3A6D3CCA149596A7EEF6BC9629288E88E84F50DE67BE6C06668396FC7ED26C`. Pending quit leaf `AE9A1E428749F7F070DE626B6FE51BDC5BDF5175F624D72FDDBE7455D8F70D02` and startup-stop leaf `D0B13B5AB1C5CD43AB674B7639BEB770B2CB6B971E3AEEF5E5DB1F572F13128B` passed. These are newer than the historical 64/64 below.
 - Windows native client-inline 77/77, master `1C0E896DDD6969115C5B65645900BA50926795D00771F88C7C290026BAA7C7B2`. Connecting leaf `55F2143B96F7181997A8EB7B66804AE9D048FC9772D1675AA0E40339A200B68F` and Connected leaf `36D70BE80BECA9DEB7F09D9D956E91E7F787FE1595C38FE96741EB34D265495C` passed. Their current case source hashes still match.
 
-The fresh decisive proof is existing row 1. After current ordinary client, helper, and staged inputs are bound and MAIN announces and releases the one-window run, obtain original A attempt 1 with a real connecting endpoint before any baseline, no epoch, a `UserRequested` disconnect, signed zero native exit, drained empty owned job, and credential removal. This run has no Host, B, or worker. Require release-to-observed-exit below 10 seconds and provisioning-to-stop-return below 60 seconds. Forced cleanup, timeout, or a separate epoch-bound Connected result supplies no closure for this issue. Matching credited live evidence is Unknown.
+The ordinary Windows PendingConnection launch 334BFA47 passed row 1. One visible A client connected before baseline and quit with the matching no-epoch UserRequested disconnect. No Host, B or worker started. The client exited zero, streams drained, the owned job was empty and credentials were removed. Release to observed exit was 5,625 ms and provisioning to stop return was 29,438 ms, within both limits. QA Evidence independently approved the original receipts. [Verification](verification.md) binds the launcher, outer terminal and native cleanup evidence.
 
 ## History
 
 - 2027-01-01 UTC. Reconciled ordinary Windows and registered control originals against matching source. The named live original remains outstanding.
 
 - 2027-01-01 UTC. Split the preserved issue into its own page and reconciled the current Windows evidence with the independent live-proof mapping. No closure or test release was recorded.
+
+- 2027-01-01 UTC. Client & Studio recorded the passing live proof under the released verification phase. Warden matched the evidence and handback before closure.
 
 ### Prior public intake
 

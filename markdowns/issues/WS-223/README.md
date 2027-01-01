@@ -6,9 +6,9 @@
 **State** Closed
 **Owner** Addons & Experiences
 
-**Closed UTC** 2026-12-31
+**Closed UTC** Unknown
 
-**Archive UTC** 2026-12-31
+**Archive UTC** 2027-01-01
 
 ## Finding
 
@@ -26,6 +26,8 @@ The worker suite passed 88/88, including `the-host-limits-bound-each-exchange` a
 
 - 2026-12-31 — Engine accepted the first repair in source. MAIN required the measurements and named cases for closure.
 - 2027-01-01 — The recorded test and measurement results supported MAIN and Warden closure on the measured inputs.
+
+2027-01-01 · Archive date correction. The earlier metadata attributed closure to 2026-12-31. The retained closure proof still marked the issue incomplete at 03:30 UTC on 2027-01-01. Worker receipt `992C057F` finished at 03:17:01.912121 UTC, and the final required Host case `A893A0B6` finished at 03:55:36 UTC, with outer receipt `0E9C073F` confirming exit zero and drained streams. The retained register disposition records closure, but its exact closure day is unproved. Closed UTC remains Unknown; Archive UTC explicitly records initial archive admission on 2027-01-01. The earlier December 31 attribution is superseded without inferring closure from a test timestamp.
 
 
 [Repair](repair.md) · [Review](review.md) · [Verification](verification.md)

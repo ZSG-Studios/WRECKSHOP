@@ -12,8 +12,6 @@
 
 **Archive UTC** 2027-01-01
 
-2027-01-01 · UTC date correction. The earlier grouped history and archive metadata used 2026-12-31. A3E2D856 finished at 00:08:55 UTC and 5D83203B at 00:27:48 UTC. The saved B8CFF8A0 register excluded this issue by the 00:48:59 UTC readback. These records bound the verified closure to 2027-01-01 UTC.
-
 [Repair](repair.md) · [Review](review.md) · [Verification](verification.md)
 
 ## Finding
@@ -32,3 +30,5 @@ Warden joined ordinary Discovery `A3E2D856` and the selected guest-timeout rerun
 
 - 2026-12-30 — The predispatch failure was retained and partial source proof held open pending the packer and timeout verdicts.
 - 2026-12-31 — Warden confirmed the Discovery split and full packer pass and recorded historical closure.
+
+2027-01-01 · UTC date correction. The earlier grouped history and archive metadata used 2026-12-31. A3E2D856 finished at 00:08:55 UTC and 5D83203B at 00:27:48 UTC. The saved B8CFF8A0 register excluded this issue by the 00:48:59 UTC readback. These records bound the verified closure to 2027-01-01 UTC.

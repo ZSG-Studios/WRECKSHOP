@@ -8,9 +8,9 @@
 
 **Owner** Tooling & Builds and Native Guests
 
-**Closed UTC** 2026-12-31
+**Closed UTC** 2027-01-01
 
-**Archive UTC** 2026-12-31
+**Archive UTC** 2027-01-01
 
 ## Finding
 
@@ -26,6 +26,8 @@ The accepted isolated Windows control retained worker receipt `B4B28016` with Ca
 
 ## History
 
-2026-12-30 — Source corrections and replay controls were reviewed, with the real worker-negative proof still outstanding. 2026-12-31 — The actual blocked-guest result satisfied the remaining offline obligation and Warden closed the issue.
+2026-12-30 — Source corrections and replay controls were reviewed, with the real worker-negative proof still outstanding.
+
+2027-01-01 · UTC date correction. The earlier public history attributed the final proof and closure to 2026-12-31. Original worker receipt `B4B28016` and verifier `C5785773` establish 2027-01-01 UTC. MAIN authorized closure at 02:10:46 UTC that day. The closure and archive dates now use that verified day; the original December 31 attribution is retained here as superseded history.
 
 [Repair](repair.md) · [Review](review.md) · [Verification](verification.md)

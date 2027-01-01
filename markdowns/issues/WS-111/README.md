@@ -19,7 +19,7 @@ RP60 independently verified TB64 forwarding and original-mode controls. DB106 ow
 
 ## Verification
 
-The registered [ordinary-full-option-refusals](../../../tools/tests/suites/launch-entry/cases/ordinary-full-option-refusals.lua) check passed offline with matching reviewed sources. The inspected refusal source SHA-256 is 24B50A07D5EF5011D86587502D56D6C20668C055929040437FF93AC9B643A1FE. The option and Full provider source pins are ADD5BC62B3C4A526E55DBEDFB3BE0B7E7BE3DC81D357A846AD2E15B9A05140E2 and 06FA886E08E74660E3C9A12D2F8BFA2EB2D2B61B80D4C7CC93586DCF72F315B5.
+The registered [ordinary-full-option-refusals](../../../tools/tests/suites/launch-entry/cases/ordinary-full-option-refusals.lua) check passed offline with matching reviewed sources. The inspected refusal source SHA-256 is 8837C1A12CE01F25E0B94D592CE61556CF3BCD64E9BB041CCD1F76E0FDFA3F98. The option and Full provider source pins are ADD5BC62B3C4A526E55DBEDFB3BE0B7E7BE3DC81D357A846AD2E15B9A05140E2 and 06FA886E08E74660E3C9A12D2F8BFA2EB2D2B61B80D4C7CC93586DCF72F315B5.
 
 After MAIN releases the ordinary Windows FullDisplay original, prove explicit typed admission with current staged roles, adjacent pins and independent scenario review. Match the selected original Host and B:1 admission to the single native application before the first registered trigger, and match its retained request and result to the closed Host and authority originals. Preserve omitted and wrong-mode control evidence separately. Actual qualifying Full admission is Unknown.
 

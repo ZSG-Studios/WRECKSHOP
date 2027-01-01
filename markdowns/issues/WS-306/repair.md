@@ -1,0 +1,13 @@
+# Repair
+
+[Overview](README.md)
+
+2027-01-01 UTC. The original Full3 preparation passed the general staging rules, then refused the selected run basename at `tools/pipeline/domains/daybreak/launch.lua:250`. The proposed correction replaces the operating packet's root and associated operands with separate eligible Full3 and Full5 labels. It preserves the original failed packet and the existing runtime guards. The correction remains a proposal until the assigned repair phase records the accepted command inputs.
+
+## 2027-01-01 UTC — Corrected operating packet
+
+Original `56002093-7052-4834-8D51-838869D96D2C` has signed outer digest `D6583BE1…`, result `77A01006…` and launcher `E807A156…`. It refused Full3 during approved session preparation with six completed source checks and zero game-role starts. The run leaf `2027-01-01_17-36-00-l62-f3` satisfied the general stage and identity syntax but failed the selected FullDisplay check at `tools/pipeline/domains/daybreak/launch.lua:250`. The old Full5 leaf had the same incompatible suffix pattern, and its capture and live grants were withdrawn before use. The draft preflight had checked the broad stage rule and missed the selected Full rule.
+
+The corrected private setup pairs `E9D1D3E1…` and `60673A09…` select fresh roots `2027-01-01_18-35-00-s1-full3` and `2027-01-01_18-35-01-s1-full5`. The complete rebased plans `693E1FCF…` and `7F0F7CEE…` keep distinct stage, identity, capture, live, normalize, compare and render allocations. Both exact basenames satisfy the timestamp and numeric leg checks at the Lua provider, the native helper and the game fixture. The native paths require each case's actual `stage/movement` working directory, matching selected `run_label` and original project ancestry. The request and result are create-only within that run and must be absent at live preparation. No product or validation rule changed. Compare and rendering bind the corresponding successful normalization original; Full5 remains a distinct credited candidate after the Full3 diagnostic disposition.
+
+The adjacent ordinary stage and identity syntax remains intentional. The selected FullDisplay leg adds the narrower basename rule; EarlyMovement, Protocol and other modes keep their own unchanged routes. Before use, bind each capture to its own fresh signed stage and identity and newly reviewed selection. Equal protocol digests cannot transfer stage or live evidence. Retain the original failure and prove the corrected label through an actual separately released same-root FullDisplay original beyond preparation and into the expected role sequence.

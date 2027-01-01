@@ -2,7 +2,7 @@
 
 [Overview](README.md)
 
-2026-12-31 — The repair applies the reviewed exchange limits at the start of live work and coordinates admission with the Host's silence deadline. The temporary initial allowance remained a separate measurement question until the later review.
+2027-01-01 — The repair applies the reviewed exchange limits at the start of live work and coordinates admission with the Host's silence deadline. The temporary initial allowance remained a separate measurement question until the later review. Date correction: the earlier December 31 repair attribution described the reviewed proposal; the retained closure proof records the part-two save at 02:28:18 UTC on January 1.
 
 
 ## Applied change references
