@@ -32,8 +32,10 @@ xmake ws --offline check
 With prepared dependencies, select the [registered Rust guest](../tools/tests/suites/native-guests/cases/rust-shared-abi-v2.json)
 using `xmake ws --offline test-case native-guests/rust-shared-abi-v2`.
 Use `xmake ws --offline test-suite native-guests` for all nine. Inspect
-the per-case worker log, payload identity and all 51 expected cases.
-Each of the 35 refusals requires a separate successful recovery exchange.
+the per-case worker log, payload identity and all 51 checked exchanges.
+The [Rust walkthrough](../documents/guides/check-an-addon.md) shows where
+to find the worker and run receipts. Each of the 35 refusals requires a
+successful recovery check.
 Use `check-addon movement-<id>` for the separate package command with
 the exact language ID from `list`.
 For example, `xmake ws --offline check-addon movement-cpp` selects just

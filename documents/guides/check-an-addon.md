@@ -5,19 +5,22 @@ description: Select the Rust movement example on Windows x64 and read its worker
 
 The movement experience selects `movement-rust` for both client and
 server. This guide checks the addon in an isolated worker. It needs no
-multiplayer session. The portable Windows pipeline is still under verification.
+multiplayer session.
 
 ## Prepare the Windows checkout
 
-Start in the root of a full Git checkout on Windows x64. Follow the
-repository README for Git, the verified Xmake 3.1.3 distribution and
-the two checkout-local Xmake directories. Keep the initial Xmake outside
-the installation directory. Use `xmake ws test-list` to find
-`native-guests/rust-shared-abi-v2` and its source file before installing
-the guest tools. Listing does not execute the example.
+Start at the root of a full Git checkout on Windows x64. Use Git for
+Windows and a verified Xmake 3.1.3 installed outside the directory setup
+will populate. Set `XMAKE_GLOBALDIR` to the absolute path of
+`.data/cache/xmake` and `XMAKE_CONFIGDIR` to the absolute path of
+`.data/build/xmake` for this shell. Restore their previous values when
+finished.
+
+Run `xmake ws test-list` and find `native-guests/rust-shared-abi-v2`.
+Listing needs neither Cargo nor a guest SDK and runs no cases.
 
 For offline setup, stage verified archives in `.data/cache/downloads/`
-and locked Cargo registry and Git inputs in `.data/cache/cargo/`.
+and locked Cargo registry and Git inputs in `.data/cache/cargo/`. Include the pinned Windows tools and Rust host and Wasm components.
 
 ```text
 xmake ws --offline setup
@@ -48,7 +51,8 @@ the files from that run together.
 1. Open `1-native-guests/rust-shared-abi-v2/result.json`. Look for
    `addon` equal to `movement-rust`, `result` equal to `pass`, and
    `expected`, `executed` and `passed` all equal to 51. Check that
-   `worker_sha256` and `module_sha256` identify the worker and module.
+   `worker_sha256` and `module_sha256` identify the worker and module, and
+   that `log_sha256` matches the SHA-256 of the worker log below.
 2. Compare `1-native-guests/native-logs/worker-rust/stdout.log` with that
    result. The `CASES` line should list `V1` through `V16` followed by
    `R1` through `R35`. These cover 16 accepted requests and 35 deliberate

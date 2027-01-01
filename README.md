@@ -2,24 +2,32 @@
 
 # WRECKSHOP
 
-**A multiplayer game platform in development with Rust and Bevy.** Creators
-assemble games from reusable WebAssembly addons. Sandbox, the first planned
+**A multiplayer game platform in development with Rust and Bevy.** The native
+platform handles rendering, physics and networking. Creators develop and
+package gameplay separately as WebAssembly guests. An experience chooses
+which addons each client and server needs. Sandbox, the first planned
 construction game, will use the same public SDK as community projects.
 
-**Current focus — two players, one shared object.** The [movement experience](experiences/movement/README.md)
-selects a Rust addon. A headless server runs the addon in a separate worker
-and two graphical clients take turns moving the same physics body.
-[Stage 1 verification](markdowns/plan/acceptance.md#stage-1-completion) is
-still open, including what each player sees and how a player rejoins.
+**Current focus · two players, one shared object.** The
+[movement experience](experiences/movement/README.md) selects a Rust addon. A
+headless server runs the addon in a separate worker, and two graphical
+clients take turns moving the same physics body.
 
-[Languages](#supported-addon-languages) · [Project board](#project-board) · [Editor](#the-wreckshop-editor) · [Platform](#building-games-on-wreckshop) · [Windows setup](#windows-x64) · [Named tests](#select-a-test) · [Creator guide](documents/guides/check-an-addon.md) · [Contribute](CONTRIBUTING.md)
+**Windows checkpoint.** All 2,347 ordinary Windows x64 checks passed at
+`48308d0c`. Final Windows checks affected by later changes, dedicated hardware
+checks and [Stage 1 multiplayer acceptance](markdowns/plan/acceptance.md#stage-1-completion)
+remain open.
+
+[Windows setup](#windows-x64) · [Movement example](#try-the-movement-example) · [Named tests](#select-a-test) · [Addon languages](#supported-addon-languages) · [Platform](#how-the-pieces-fit) · [Roadmap](#project-board) · [Contribute](CONTRIBUTING.md)
 
 ## Supported addon languages
 
-Each language has a [registered movement example](tools/tests/suites/native-guests/suite.json).
-The [Stage 0 Windows results](markdowns/plan/results/0B-REF.md) cover isolated
-worker runs on the revisions listed there. Verification of the portable
-pipeline is ongoing. Live multiplayer across all nine is a Stage 3 milestone.
+Each language has a [registered movement example](tools/tests/suites/native-guests/suite.json)
+that can be checked independently in the worker. The
+[Stage 0 Windows results](markdowns/plan/results/0B-REF.md) cover isolated
+worker runs on the revisions listed there. The ordinary Windows checkpoint
+above includes these guest checks. Live multiplayer across all nine remains
+a Stage 3 milestone.
 
 | Execution in the worker | Movement examples |
 | :--- | :--- |
@@ -116,23 +124,23 @@ To explore the checkout before installing Cargo or a guest SDK, use
 `xmake ws list` for addon languages and `xmake ws test-list` for registered
 suites, case IDs and source files. Listing runs no cases.
 
-For offline work, stage the verified archives in `.data/cache/downloads/`
-and the locked Cargo registry and Git dependencies in `.data/cache/cargo/`.
-If downloads are authorized, the [setup options](markdowns/skills/tooling.md#choose-the-smallest-relevant-command)
-cover both tool archives and Cargo dependencies. Check [batch authorization](markdowns/team.md#repair-batch-rule)
-before tests. From the checkout root use the following sequence with
-staged inputs.
+With verified tool archives in `.data/cache/downloads/` and locked Cargo
+registry and Git dependencies in `.data/cache/cargo/`, prepare the tools
+from the checkout root.
 
 ```text
 xmake ws --offline setup
 xmake ws --offline doctor
-xmake ws --offline build
-xmake ws --offline test
 ```
 
-`build` compiles the locked workspace. `test` runs workspace tests and checks
-the catalog. Registered suites have their own selectors below. For isolated
-jobs follow the [slot lifecycle](markdowns/organization.md#validation-scope-and-recovery)
+For authorized downloads, use the [setup options](markdowns/skills/tooling.md#choose-the-smallest-relevant-command)
+for tool archives and Cargo dependencies. Once `doctor` passes, run
+`xmake ws --offline build` to compile the locked workspace. The
+`xmake ws --offline test` command runs workspace tests and checks the
+catalog. Follow the [test release rules](markdowns/team.md#repair-batch-rule)
+before running tests. Registered suites have their own selectors below.
+
+For isolated jobs follow the [slot lifecycle](markdowns/organization.md#validation-scope-and-recovery)
 and [workspace helper requirements](tools/pipeline/domains/build/README.md#selected-workspace-build-and-test).
 
 ### Try the movement example

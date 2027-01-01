@@ -1,17 +1,18 @@
 # WRECKSHOP website
 
-The static site uses Astro, Starlight, Tailwind and Pagefind. Public pages
-come from [documents](../documents/). Author the homepage in `index.md`
-and task guides in `guides/`. The loader excludes the authoring README.
-The site has no dependency on archived projects or their generated pages.
+Astro and Starlight render [the homepage](../documents/index.md) at `/` and
+[the addon guide](../documents/guides/check-an-addon.md) at
+`/guides/check-an-addon/`. Edit the Markdown in [documents](../documents/).
+The content loader includes the homepage and guides. Pagefind indexes the
+built pages.
 
 ## Build on Windows x64
 
-Use the [workspace bootstrap](../markdowns/skills/tooling.md#bootstrap-and-transition).
-The site needs the pinned Node toolchain and cached locked npm inputs
-for offline builds. Stage verified tool archives and the locked Cargo
-cache for the [native build helper](../tools/pipeline/domains/build/lifecycle_bridge.lua).
-Cargo cache preparation does not populate npm.
+Follow the [workspace bootstrap](../markdowns/skills/tooling.md#bootstrap-and-transition).
+The offline build needs the pinned Node toolchain, verified tool archives,
+locked Cargo inputs for the [native build helper](../tools/pipeline/domains/build/lifecycle_bridge.lua)
+and the npm packages pinned in [package-lock.json](package-lock.json).
+Prepare the npm cache separately from Cargo.
 
 ```text
 xmake ws --offline setup
@@ -19,25 +20,25 @@ xmake ws --offline doctor
 xmake ws --offline website
 ```
 
-For a registered check with prepared tools and cached packages, use
-`xmake ws --offline test-suite build-website`. The [site checker](../tools/pipeline/domains/build/website.lua)
-uses a fresh distribution for the homepage, Rust guide and search index.
-The missing-lock case must independently show a refusal.
+The build runs `npm ci` with lifecycle scripts disabled in a fresh run
+directory. A missing cached npm package blocks the offline build. Prepare
+missing packages online only under a separate authorization.
 
-Each site build must install locked packages into an isolated run folder
-with npm scripts disabled. The build provider defaults to offline operation.
-Check cache availability before building. A missing package blocks that
-attempt. Keep any online cache preparation separately authorized.
-Find the generated site in `.data/testing/website/build/<run>/dist/` and
-the corresponding logs and validation receipt under the same subject.
-The build checks the homepage, guide and search files. No deployment is
-configured. A sitemap needs a confirmed public URL.
+| Build output | Location |
+| --- | --- |
+| Static site | `.data/testing/website/build/<run>/dist/` |
+| Install and build logs | `.data/logs/website/build/<run>/` |
+| Validation receipt | `.data/validation/website/build/<run>/result.json` |
 
-## Tooling plan
+## Verify website changes
 
-Use the [root task](../xmake.lua) and the shared build domain for setup,
-build records and retention. Cargo owns Rust dependencies and
-incremental compilation. Keep language-specific compilers in the tool
-catalog. Plan native library management through Xmake for dependencies
-outside Cargo. Verify each platform separately before claiming support or
-build speed improvements.
+Use the registered suite on prepared Windows inputs.
+
+```text
+xmake ws --offline test-suite build-website
+```
+
+The [suite](../tools/tests/suites/build-website/suite.json) checks the homepage,
+Rust guide and search index from a fresh build. Its separate missing-lock case
+checks that the build refuses an input without the lockfile. These commands
+build and verify the static site locally.
