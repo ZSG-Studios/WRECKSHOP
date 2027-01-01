@@ -84,3 +84,9 @@ Follow the [verification order](../team.md#verification-order). These
 examples grant no execution authority.
 
 Follow [run history](../../markdowns/organization.md#run-history) for disposable logs, scratch and JSON. For acceptance, the lead records the command, identities, results, diagnostics and gaps under `markdowns/plan/results/<check-id>.md` with independent review per the [evidence rules](../../markdowns/plan/acceptance.md#evidence-rules).
+
+## Daily issue archive verification
+
+Review the canonical closed issue overview and its repair, review and verification pages before admitting the four public files. Compare the verified closure date with the explicit archive date. When a historical closure date is Unknown, check the first admission date against the actual UTC day. A reopened overview keeps its earlier archive dates and original evidence. Its current files are ineligible while open.
+
+Use the [MAIN bridge archive workflow](../../tools/workflow/main/README.md#daily-issue-archives) for the offline build route and exact issue commands. After an authorized write, check the archive inventory and member bytes, confirm repeats preserve custody, then verify the derived register against the folders and archive links. Preserve existing finished-day bytes. Hand back any mismatch with the exact day, issue ID and member so MAIN can resolve it without assigning an alternative date.

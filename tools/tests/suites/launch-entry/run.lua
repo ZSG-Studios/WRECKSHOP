@@ -20,7 +20,7 @@ function run(ctx)
                not os.getenv("WRECKSHOP_VALIDATION_SLOT"),
                native_case .. " requires primary offline Windows x86_64")
     end
-    return suite.run(ctx,31,function(ctx,row,spec,case_dir)
+    return suite.run(ctx,39,function(ctx,row,spec,case_dir)
         if row.id == "cargo-prebuild-evidence" or row.id == "ordinary-full-option-refusals"
                 or row.id == "trial-helper-layouts" then
             assert(row.native_source == "tools/tests/suites/launch-entry/cases/" .. row.id .. ".lua",

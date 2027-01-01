@@ -228,9 +228,11 @@ impl<'a> Display<'a> {
 
     fn physical(&self, worker_join: &Value) -> Result<Value> {
         let body = &self.binding["BodyId"];
+        let owner = positive(&self.binding["Roles"]["B"]["Player"], "original B player")?;
         for (offset, before, after) in [(1280, -90, -80), (1360, -80, -70)] {
             let edge = self.commit(self.anchor + offset, &format!("physical pre-entry step {offset}"))?;
             ensure!(edge["snapshotStatus"] == "observed" && &edge["snapshot"]["bodyId"] == body
+                && edge["snapshot"]["owner"] == owner
                 && edge["snapshot"]["contacts"] == 2 && edge["beforeXMm"] == before
                 && edge["afterXMm"] == after && edge["began"] == false && edge["ended"] == false
                 && edge["overlapping"] == false, "Viewer display physical pre-entry step differs");
@@ -244,7 +246,8 @@ impl<'a> Display<'a> {
             && begin["beforeXMm"] == -70 && begin["afterXMm"] == -60 && begin["snapshot"]["contacts"] == 3
             && exit["ended"] == true && exit["began"] == false && exit["overlapping"] == false
             && exit["beforeXMm"] == 80 && exit["afterXMm"] == 90 && exit["snapshot"]["contacts"] == 3
-            && &begin["snapshot"]["bodyId"] == body && &exit["snapshot"]["bodyId"] == body,
+            && &begin["snapshot"]["bodyId"] == body && &exit["snapshot"]["bodyId"] == body
+            && begin["snapshot"]["owner"] == owner && exit["snapshot"]["owner"] == owner,
             "Viewer display physical begin or exit differs");
         for edge in self.rows("laneCommit").filter(|r| self.in_window(&r["tick"])) {
             for (flag, expected) in [("began", begin_tick), ("ended", exit_tick)] {
@@ -394,7 +397,7 @@ pub(super) fn exercise_cue_worker(case: &Value) -> Result<Value> {
     };
     let physical = run(case)?;
     let mut refusals = Vec::new();
-    for variant in case["variants"].as_array().filter(|v| v.len() == 5).context("Expected five variants")? {
+    for variant in case["variants"].as_array().filter(|v| v.len() == 6).context("Expected six variants")? {
         let mut changed = case.clone();
         for edit in variant["edits"].as_array().context("Missing variant edits")? {
             let pointer = edit["pointer"].as_str().context("Missing edit pointer")?;

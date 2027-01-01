@@ -6,10 +6,19 @@ description: Use for WRECKSHOP changes, Bevy integration, Wasm SDK work, portabl
 # WRECKSHOP
 
 Read the [project guide](../../../AGENTS.md) and respect the active user scope.
-For a status question, read the latest relevant handoff and original result.
+For an issue status question, read the owning issue overview and the relevant
+repair, review and verification evidence. Check operational authority and
+original results where needed.
 For status alone, answer the requested question and stop there. For action
 requests apply the [follow-through check](../../../markdowns/team.md#follow-through-check)
 and continue through the authorized outcome.
+
+For every assignment wake, including non-issue work, use
+[Short wakes](../../../markdowns/plan/delivery.md#short-wakes). Read the
+assigned file and, on resume, only its changed inputs. Reuse verified
+unchanged inputs. Keep the task body in the assigned file and avoid duplicate
+reads and status pings. Recheck the exact MAIN release and invocation
+requirements before any run.
 
 ## Choose the work
 
@@ -26,8 +35,10 @@ and continue through the authorized outcome.
 ## Work from one backlog
 
 1. Follow [issue recovery](../../../markdowns/team.md#issue-recovery) on pickup
-   or resume. Use the [open register](../../../markdowns/issues.md) and the
-   assigned handoff. Apply the [backlog limit](../../../markdowns/team.md#backlog-limit)
+   or resume. Use the [derived issue register](../../../markdowns/issues.md)
+   to find the assigned `markdowns/issues/WS-###/README.md`. Recover issue
+   facts from that folder and use operational records for authority and pointers.
+   Apply the [backlog limit](../../../markdowns/team.md#backlog-limit)
    on each change. At 16 open issues, stop unrelated work and concentrate on
    fixes and their proof until zero. Keep one backlog. Follow the
    [verification order](../../../markdowns/team.md#verification-order)
@@ -49,14 +60,34 @@ and continue through the authorized outcome.
    through [repair checkoff](../../../markdowns/team.md#repair-checkoff).
    Reassign incomplete returns in the same pass. Warden follows the
    [authorized audit](../../../markdowns/team.md#workflow-audit).
+   During authorized monitoring, use the [Watchdog procedure](../../../markdowns/team.md#continuous-loop-when-requested)
+   for change-only working-set pointers, revisions, intake, pickups and receipt
+   reconciliation. Apply only exact preauthorized transfers and confirm
+   destination pickup before retiring the old entry. Unload superseded or
+   verified closed entries and flag index or archive changes to Warden.
+   Preserve canonical folders and original evidence. MAIN retains execution
+   and release authority. Warden retains closure and the Git handoff.
 4. Every test invocation, including examples, follows the [repair batch rule](../../../markdowns/team.md#repair-batch-rule).
    Check each start separately. MAIN releases ordinary checks as soon as
    their own inputs and prerequisites are ready. For missing observations use
    [diagnostic capture](../../../markdowns/team.md#diagnostic-admission).
    Diagnostics earn no pass. Preserve running jobs on failure. Withdraw only
    dependent unstarted checks and keep independent fixes and proof moving.
-5. Record the integrated change, independent evidence and remaining gaps in
-   the owning handoff. A source patch cannot establish a live pass.
+5. Record issue facts and history only in the owning issue folder. Keep the
+   overview sufficient to resume, with dated evidence in `repair.md`, `review.md`
+   and `verification.md`. Record exact input identity, reviewer, scope, actual
+   results and any changed bytes, superseded evidence or missing proof.
+   An open overview carries the next decisive check and its release trigger.
+   Preserve raw evidence and authorizations and use operational pointers outside
+   the folder. A source patch cannot establish a live pass. Warden derives the
+   register from the authoritative overviews.
+6. Follow the [daily issue archive contract](../../../AGENTS.md#daily-issue-archives)
+   for closure, UTC backfill and reopening. Use verified closure days or an
+   explicit first archive admission day when the historical day is Unknown.
+   Keep canonical folders readable and finished-day snapshots immutable.
+   Archive only verified public issue text and check the archive and derived
+   index before authorized publication. Run the existing offline workflow
+   commands only under an explicit release.
 
 ## Maintain this skill
 

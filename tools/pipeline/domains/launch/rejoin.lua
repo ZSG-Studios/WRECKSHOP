@@ -31,13 +31,19 @@ function verify_original_exit(work_dir, old, data)
         "Original B exit clock proof changed")
 end
 
+-- The reviewed role order selects whether the concurrent plan has A.
+local function client_mode(variant, name)
+    if variant == "concurrent-same-player" and name == "A" then return "passive" end
+    return input_modes[variant][name]
+end
+
 function script(state,role,attempt,file,launched)
     if role == "Host" then
         assert(not file,"Unexpected script on the rejoin Host")
         return
     end
     local client = assert(clients[role],"Unexpected rejoin client")
-    local mode = input_modes[state.ProofId][client.name]
+    local mode = client_mode(state.ProofId,client.name)
     state.Scripts = state.Scripts or {}
     assert(mode and attempt == client.attempt and not state.Scripts[client.name],
         "Unexpected or repeated rejoin client input arguments")
@@ -65,11 +71,12 @@ function compose(ctx,input,joined,roles,retained,plan,data)
         if step.Action == "Start" and step.Role ~= "Host" then
             local name = step.Role
             local observed, start = actual[name], plan.Steps[index]
-            assert(modes[name] and not matched[name] and observed and observed.attempt == step.Attempt and
+            local mode = client_mode(input.variant,name)
+            assert(mode and not matched[name] and observed and observed.attempt == step.Attempt and
                 start.Role == name and start.Action == "Start" and start.Attempt == observed.attempt and
                 start.ScriptSha256 == observed.sha256,"Different original rejoin input or attempt")
             local script = declared.scripts[name]
-            if modes[name] == "scripted" then
+            if mode == "scripted" then
                 assert(script and observed.sha256,"Missing reviewed rejoin script")
                 local bytes = sources.read(observed.path,observed.sha256)
                 assert(bytes == materialize.script(script,joined.anchorTick),
@@ -83,6 +90,9 @@ function compose(ctx,input,joined,roles,retained,plan,data)
     end
     for name in pairs(modes) do
         assert(matched[name],"Missing reviewed rejoin client " .. name)
+    end
+    for name in pairs(actual) do
+        assert(matched[name],"Unexpected original rejoin client " .. name)
     end
     if requires_exit_clock(input.variant,"B",1) then
         verify_original_exit(ctx.work_dir,roles.B,data)

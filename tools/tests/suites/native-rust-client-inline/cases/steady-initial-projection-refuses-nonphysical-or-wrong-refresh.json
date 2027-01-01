@@ -1,0 +1,6 @@
+{
+  "id": "steady-initial-projection-refuses-nonphysical-or-wrong-refresh",
+  "filter": "runtime::launch::selected_start_projection::tests::steady_initial_projection_refuses_nonphysical_or_wrong_refresh",
+  "source": "game/runtime/launch/cases/steady_initial_projection_refuses_nonphysical_or_wrong_refresh.rs",
+  "windows_only": true
+}

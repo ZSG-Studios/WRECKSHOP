@@ -228,12 +228,22 @@ function with_trial_harness(ctx,e,target,executable,options,action)
     return with_harness(ctx,e,dir,options,action,binding)
 end
 
--- The files and folders whose bytes make up a role's recorded source identity.
+local steady_initial_protocol = "tools/pipeline/domains/launch/native/src/steady_initial_protocol.rs"
+
+-- Use the package definitions embedded by game/runtime/addon-host/sources.rs.
+-- Direct file paths avoid pinning unrelated addon sources or generated data.
 local function role_sources(e)
-    return {"Cargo.toml","Cargo.lock",".cargo","game",
+    local sources = {"Cargo.toml","Cargo.lock",".cargo","game",
         "tools/addons/dotnet/pack/Cargo.toml","tools/pipeline/domains/build/roles.lua",
         "tools/pipeline/domains/build/cargo.lua","tools/pipeline/domains/build/private_files.lua",
-        "tools/pipeline/backends/"..e.host}
+        "tools/pipeline/backends/"..e.host,
+        "experiences/movement/experience.toml","experiences/movement/shared/profile.toml",
+        "experiences/movement/client/profile.toml","experiences/movement/server/profile.toml"}
+    for _, language in ipairs({"rust","c","cpp","zig","odin","c3","assemblyscript","csharp","luau"}) do
+        local package = "addons/" .. language .. "/movement/"
+        table.join2(sources,{package .. "addon.toml",package .. "client/profile.toml",package .. "server/profile.toml"})
+    end
+    return sources
 end
 
 -- A supervised role start may reuse one complete role verification while
@@ -387,9 +397,16 @@ end
 -- Both role binaries and the default server worker are Cargo products of
 -- this checkout. Reuse the existing index, working tree and added-file
 -- engine identity so a handoff does not copy or scan every engine asset.
-function role_inputs(ctx,e)
+function role_inputs(ctx,e,stock_client)
     primary(ctx,e)
-    local sources = e.files.snapshot(ctx.root,role_sources(e))
+    if stock_client == nil then
+        stock_client = ctx.command == "build-client" or ctx.command == "build-compact-dev"
+    end
+    local names = role_sources(e)
+    if e.target == "windows" and stock_client then
+        table.insert(names,steady_initial_protocol)
+    end
+    local sources = e.files.snapshot(ctx.root,names)
     -- Three Git processes. Reused only under a holder that watches the engine.
     local start = e.role_start
     if start and not start.common then start = nil end
@@ -445,7 +462,14 @@ function role(ctx,e,program,expected)
     if row.trial then features = (features or "client")..",gameplay-trial" end
     assert(type(row.trial) == "boolean" and file == program and row.target == e.target_triple and
         row.features == (features or "default") and row.program == e.files.file_hash(program),"wrong role image or target")
-    assert(row.inputsSha256 == role_inputs(ctx,e),"role or worker sources changed since packaging")
+    -- The compact manifest binds its pair together. Ordinary receipts
+    -- select the external Windows debug input only for the stock client.
+    local stock_client = compact ~= nil or (role == "client" and not row.trial)
+    if start and e.target == "windows" and stock_client then
+        hold_file(start,path.join(ctx.root,steady_initial_protocol))
+        held(start)
+    end
+    assert(row.inputsSha256 == role_inputs(ctx,e,stock_client),"role or worker sources changed since packaging")
     if role == "server" then
         assert(row.worker == e.files.file_hash(path.join(folder,"wreckshop-worker"..e.exe_suffix)),
                "server worker and role receipt disagree")

@@ -1,0 +1,5 @@
+{
+  "id": "fixed-original-variants-and-default",
+  "filter": "steady_initial_protocol::tests::fixed_original_variants_and_default",
+  "source": "tools/pipeline/domains/launch/native/src/cases/fixed_original_variants_and_default.rs"
+}

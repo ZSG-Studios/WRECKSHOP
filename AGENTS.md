@@ -66,13 +66,19 @@ A timer, skill example or free resource never grants permission.
 - For direct requests, carry out the authorized work and apply the
   [follow-through check](markdowns/team.md#follow-through-check) before
   reporting completion. Reuse existing approvals within their scope.
+- Follow [Short wakes](markdowns/plan/delivery.md#short-wakes) for every
+  assignment wake, including work outside an issue folder. Keep the task body
+  in the assigned file. On resume read only its changed inputs and reuse
+  verified unchanged inputs. Avoid duplicate reads and status pings. A wake
+  grants no authority. Apply the existing invocation checks before any run.
 - Confirm the user's scope and active holds. Read the [WRECKSHOP skill](.agents/skills/wreckshop-workflow/SKILL.md)
   for project work. For status questions read only the relevant current
   records. Do not launch jobs or contact other chats to collect status.
 - Before changing anything, follow [issue recovery](markdowns/team.md#issue-recovery).
   Match the current role, stage, existing reservations and actual jobs to
-  the shared [issue register](markdowns/issues.md) and local queue.
-  On compaction or restart recover from records and actual inputs.
+  the [issue register](markdowns/issues.md), the assigned issue folder and the
+  local queue. On compaction or restart, resume from the issue overview and
+  its evidence, then confirm the actual inputs and operational authority.
   Never start a loop from a file. Treat missing records as unknown.
 - Use the [Codex directory](markdowns/team-codex.md#role-directory) or
   [Claude Code guide](markdowns/team-claude.md) for the app in use.
@@ -102,17 +108,27 @@ untouched. Never stage them or depend on their presence for builds or tests.
   coverage. Use authorized subagents for independent parts of substantial
   work. Record real starts, results and the reason and recheck trigger for
   each serial exception. Carry the decision through the whole assignment.
-  A roster, role or saved goal grants no new authority. Routine handoffs
-  stay in the owning record. Cross-chat messages require explicit user
+  A roster, role or saved goal grants no new authority. Record issue facts
+  in the owning issue folder. Operational handoffs carry pointers, reservations
+  and release identity. Cross-chat messages require explicit user
   authorization for the current task. Never retry a denied send or relay it.
   Monitoring, nudges, refill and persistent goals require explicit scope.
   No automatic schedules.
 - MAIN coordinates product assignments, resolves cross-component conflicts
   and authorizes verification and stage acceptance. Each specialist
   [integrates its own repairs](markdowns/team.md#integration-ownership).
-  Warden owns workflow audits, skill maintenance and the shared issue register in
-  a swarm. In solo work maintain that same register. Voice handles planning
-  and user decisions outside worker rotation. Never create a second backlog.
+  Warden owns workflow audits, skill maintenance and the derived issue register
+  in a swarm. The assigned issue owner writes the issue folder. In solo work
+  maintain the same folders and index. Voice handles planning and user decisions
+  outside worker rotation.
+- During authorized monitoring, Watchdog reconciles only changed working-set
+  pointers and revisions, intake signals, pickups and original receipts. Apply
+  only exact preauthorized moves or transfers and confirm destination pickup
+  before retiring the prior entry. Unload superseded or verified closed
+  entries from the working set and flag affected index or archive entries to
+  Warden. Preserve canonical folders and originals. Follow the
+  [team procedure](markdowns/team.md#continuous-loop-when-requested). MAIN keeps
+  execution and release authority. Warden keeps closure and the Git handoff.
 - Use [one schedule](markdowns/team.md#backlog-coverage) for all findings.
   Dispatch each owner's ordered work once when authorized. Fix independent
   items together. MAIN alone watches shared product releases. Follow
@@ -152,6 +168,54 @@ and the editor separate from player and server. Respect the
 [stage boundary](markdowns/team.md#stage-boundaries). After MAIN records
 `STAGE-1 COMPLETE`, pause until explicitly resumed. The
 [SDK foundation](markdowns/plan/sdk-tests.md#sdk-foundation) precedes Stage 2 features.
+
+## Issue records
+
+- Put all authored issue facts and history in `markdowns/issues/WS-###/`.
+  Each issue has one writer and four files. `README.md` is the self-contained
+  current overview. `repair.md`, `review.md` and `verification.md` hold dated
+  details and link back to the overview without repeating mutable status.
+  Keep raw evidence and authorizations in their original locations. Outside
+  the folder, use operational pointers, hashes and release records.
+- Start the overview with the issue ID and title, then link to the derived
+  [issue register](markdowns/issues.md). Include standalone **Stage**, **State**
+  and **Owner** lines. For an open issue, add **Next** directly after **Owner**
+  with the next decisive action and its trigger. For a closed issue, put
+  **Closed UTC** and **Archive UTC** directly after **Owner**. Open issues omit
+  both current archive fields. An overview can retain **Earlier archives** after
+  its state-specific fields as a comma-separated list of verified UTC dates.
+  Use Finding, Repair and review, Verification and History sections and link
+  to the three detail files.
+  Keep the cause, correction, review scope, input identity, actual results,
+  remaining proof and dated history sufficient for another owner to resume.
+  Keep the public record safe and label missing facts Unknown.
+
+### Daily issue archives
+
+- Set **Closed UTC** to the verified closure day in `YYYY-MM-DD` or to `Unknown`
+  if historical closure is established but its day is unproved. Set
+  **Archive UTC** to the same verified day. For an unproved historical day,
+  record the actual initial archive admission UTC day explicitly in
+  **Archive UTC** and keep **Closed UTC** as `Unknown`. Resolve date mismatches
+  with MAIN using the original evidence before archiving. Never infer a day
+  from a file timestamp or substitute today's date silently.
+- Preserve the readable canonical folder permanently. The daily ZIP at
+  `markdowns/issues/archive/YYYY-MM-DD.zip` holds byte-identical public issue
+  text for the explicitly assigned day. Include only `WS-###/README.md`,
+  `repair.md`, `review.md` and `verification.md` for eligible closed issues.
+  Include eligible public script or patch excerpts in `repair.md` only.
+  Leave binaries, caches and private evidence in their original locations.
+- Treat finished UTC days as immutable. The current UTC day's archive can
+  accumulate closed issues and must be marked provisional in the derived
+  index. Repeating the command must leave an already archived snapshot
+  unchanged. Warden lists actual ZIPs under `## Daily archives` after
+  `## Closed`. For a reopened issue, retain the dated history and its earlier
+  archived bytes. Never include the current files of an open issue.
+- Follow the [archive publication procedure](markdowns/team.md#publish-issue-archives)
+  under the applicable release. Use the approved MAIN executable's SHA-256 in
+  `xmake ws -P tools/workflow/main --offline --cli-sha256=<reviewed-digest> codex <issue-command>`.
+  Run `archive-issues`, then `generate-issue-index`, then `check-issues` and
+  `check-issue-archives` before staging or publishing.
 
 ## Evidence-first repairs
 
@@ -193,11 +257,13 @@ and the editor separate from player and server. Respect the
   issue open with its owner, exact missing evidence, and release trigger. Run
   the check in the first eligible reviewed batch. Follow the existing repair
   batch and release rules for every run. Record the original failure, the
-  integrated change, and the passing result in the existing checkoff, then
+  integrated change and the passing result in the owning issue folder, then
   close the issue and its goal. A failed verification returns to diagnosis
   in the same repair cycle.
-- Once verified, remove the issue from the open register and retain its ID,
-  fix, and passing evidence in the existing closure records for solved issues.
+- Once verified, set the overview to Closed and retain the folder and its
+  scoped passing evidence. Warden updates the derived open and closed index.
+  If inputs change, mark the affected review or result and preserve independent
+  evidence whose inputs still match.
 - Report the passing evidence or the exact blocker. Keep updates brief and
   use the rest of the turn to advance the work.
 

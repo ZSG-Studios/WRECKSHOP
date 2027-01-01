@@ -50,8 +50,70 @@ local function observation_custody()
     refuses("rejoin observations changed before publication",function() publish(true) end)
 end
 
+local function originally_listed_concurrent()
+    local dir=os.scriptdir()
+    local data=import("data",{rootdir=path.join(dir,"../../../core"),anonymous=true})
+    local materializer=import("materialize",{rootdir=path.join(dir,"../plan"),anonymous=true})
+    local file=path.join(dir,"rejoin-plans.json")
+    local registry=data.read(file)
+    local current=hash.sha256(file):upper()
+    local proof,anchor="concurrent-same-player",1526
+    local listed="ACFE0B091662E65BE485558BBA52D329B39E931FA899971AAAD5F11F7CA28F12"
+    local wrong="80CAC0403850E5B07AFAC1FC0B87E760ABDF27C3018471B9F40913475617AF79"
+    local function selection(pin,comparer)
+        local selected=review.verify_registry(proof,pin,current,registry.LegacySources,comparer)
+        return review.comparison_plan(proof,registry,selected),selected
+    end
+    local selected,current_route=selection(current,current)
+    assert(current_route and #selected.steps==14 and selected.steps[3].Role=="A"
+        and selected.steps[4].By==93 and selected.steps[13].Role=="A")
+    local historical,historical_current=selection(listed,current)
+    assert(not historical_current and #historical.steps==11)
+    refuses("unreviewed variant registry",function() selection(wrong,current) end)
+    refuses("unreviewed variant registry",function() selection(listed,wrong) end)
+
+    -- Both terminal NET57/64 originals retained these digests at anchor 1526.
+    local canonical={
+        BOriginal="09C55814F7E20A2F91803181F12DE2FB18A596E6F952A5FA0A9F5EAE196EE713",
+        BReplacement="67C03EE6A0BAF1A049B91613B6D159B64DBB44E26C2B1C9E9E3B80434BE52AFD",
+    }
+    local function verify_canonical(role,text)
+        assert(src.digest(text)==canonical[role],"historical canonical script differs for "..role)
+    end
+    local raw={
+        BOriginalScript=materializer.script(selected.scripts.BOriginal,anchor),
+        BReplacementScript=materializer.script(selected.scripts.BReplacement,anchor),
+    }
+    for _,role in ipairs({"BOriginal","BReplacement"}) do
+        local text=raw[role.."Script"]
+        verify_canonical(role,text)
+        local from,to="left","right"
+        if role=="BReplacement" then from,to="right","left" end
+        local drift,count=text:gsub("1760 1766 "..from.."\n$","1760 1766 "..to.."\n")
+        assert(count==1,"missing original +240 operand for "..role)
+        refuses("historical canonical script differs for "..role,function() verify_canonical(role,drift) end)
+    end
+    local plan={ProofId=proof,AnchorTick=anchor,TimeoutSeconds=10,Steps={
+        {Action="Start",Role="Host"},
+        {Action="Wait",Role="Host",Signal="host-ready",Kind="HostReady"},
+        {Action="Start",Role="BOriginal",Player="B",Attempt=1,ScriptSha256=canonical.BOriginal},
+        {Action="Wait",Role="BOriginal",Signal="original-holds-after-entry",Kind="ConfirmedTick",Tick=1620},
+        {Action="Start",Role="BReplacement",Player="B",Attempt=2,After="observed-original-still-live",
+            ScriptSha256=canonical.BReplacement},
+        {Action="Wait",Role="Host",Signal="overlap-retired-old-generation",Kind="ConcurrentReplacement",ByTick=1736},
+        {Action="Wait",Role="BReplacement",Signal="replacement-first-baseline",Kind="FirstBaseline",ByTick=1736},
+        {Action="Wait",Role="Host",Signal="single-generation-effect",Kind="ConfirmedTick",Tick=1780},
+        {Action="Stop",Role="BOriginal",Mode="CleanIfRunning"},
+        {Action="Stop",Role="BReplacement",Mode="Clean"},
+        {Action="Stop",Role="Host",Mode="Clean"},
+    }}
+    local scripts=review.verify_plan_inputs(proof,anchor,plan,historical,materializer,raw,src,false)
+    assert(scripts.A==nil and scripts.BOriginal==raw.BOriginalScript and scripts.BReplacement==raw.BReplacementScript)
+end
+
 local function registry()
     observation_custody()
+    originally_listed_concurrent()
     local proof="crash-rejoin-inside-timeout"
     local current,old=string.rep("A",64),string.rep("B",64)
     local allow={[old]=true}
@@ -263,6 +325,95 @@ local function killed_b_capture_partial_tail()
     end)
 end
 
+
+local function passive_a_continuity(old,new,closure)
+    local null=import("core.base.json",{anonymous=true}).purenull
+    local a={peer=61,epoch=4,player=10,tick=308,sequence=5}
+    local ret={sequence=24}
+    local c={HostProcess=6,Lifecycle={AProcess=13,OriginalProcess=11,ReplacementProcess=12}}
+    local state={bodyId=9,owner=null,revision=0,contacts=1,positionMm={100,0,0}}
+    local observer={baseline={tick=309,epoch=a.epoch},inputs={},snapshots={}}
+    local j={admissions={[old.epoch]=old,[new.epoch]=new,[a.epoch]=a},retired={},commits={},published={}}
+    local function witness(tick,ordinal,line)
+        j.commits[tick-1]={sequence=ordinal-1}
+        j.commits[tick]={sequence=ordinal+1,snapshot=state}
+        j.published[("%d/%d/%d"):format(a.peer,a.epoch,tick)]={sequence=ordinal,state=state}
+        observer.snapshots[tick]={bodyId=9,owner=null,revision=0,contacts=1,
+            positionMm={100,0,0},epoch=a.epoch,tick=tick,line=line}
+    end
+    witness(309,7,1)
+    witness(394,21,2)
+    witness(554,48,3)
+    local function check(client)
+        local admitted=motion.verify_original_a_admission("concurrent-same-player",c,j,old,new,client,394,src)
+        return motion.verify_original_a_continuity(j,admitted,client,c,old,new,ret,
+            394,554,state.bodyId,state,src)
+    end
+    local function positive()
+        local refs=check(observer)
+        assert(refs.Process==13 and refs.Peer==61 and refs.Epoch==4 and refs.Player==10 and
+            refs.Admission==5 and refs.Baseline.Publication==7 and refs.Hold.Publication==21 and
+            refs.Final.Publication==48 and refs.Final.RecipientLine==3 and
+            closure.Status=="observed" and closure.ClosureSequence<refs.Final.Publication)
+    end
+    positive()
+    refuses("unbound concurrent original A",function() check(nil) end)
+    j.admissions[a.epoch]=nil
+    refuses("Missing original A admission",function() check(observer) end)
+    j.admissions[a.epoch]=a
+    j.admissions[5]={peer=71,epoch=5,player=11,tick=310,sequence=9}
+    refuses("additional peer",function() check(observer) end)
+    j.admissions[5]=nil
+    local key,foreign="61/4/554","51/4/554"
+    j.published[foreign]=j.published[key]
+    j.published[key]=nil
+    refuses("missing rejoin source at 554",function() check(observer) end)
+    j.published[key]=j.published[foreign]
+    j.published[foreign]=nil
+    positive()
+end
+
+
+
+local function passive_a_final_receipt()
+    local data=import("data",{rootdir=path.join(os.scriptdir(),"../../../core"),anonymous=true})
+    local expected={epoch=4,tick=554,line=23}
+    local collected={epoch=4,tick=554,line=23}
+    local c={AnchorTick=300,PassiveA=true,OriginalAFinal=collected,Lifecycle={AProcess=13}}
+    local life={AProcess=13}
+    local records={A={identity=13,baselineEpoch=4}}
+    local a={Process=13,Epoch=4,Final={Tick=554,RecipientLine=23},AfterTransportClosure=true}
+    local obs={SourceRefs={OriginalA=a}}
+    local function check()
+        review.verify_passive_a_final(c,life,records,expected,obs,data)
+    end
+    local function reject(row,key,value,reason)
+        local original=row[key]
+        row[key]=value
+        refuses(reason,check)
+        row[key]=original
+        check()
+    end
+    check()
+    local collection_error="original collection passive A final differs"
+    local recipient_error="selected original A final recipient differs"
+    reject(c,"PassiveA",nil,collection_error)
+    reject(c,"PassiveA","true",collection_error)
+    reject(c,"OriginalAFinal",nil,collection_error)
+    reject(c,"OriginalAFinal","forged",collection_error)
+    reject(collected,"line",24,collection_error)
+    reject(collected,"epoch",5,collection_error)
+    reject(a.Final,"RecipientLine",24,recipient_error)
+    reject(a.Final,"Tick",553,recipient_error)
+    reject(obs.SourceRefs,"OriginalA",nil,"missing selected original A motion")
+    -- Agreement between copied records cannot move the original +254 cutoff.
+    collected.tick,expected.tick,a.Final.Tick=553,553,553
+    refuses(recipient_error,check)
+    collected.tick,expected.tick,a.Final.Tick=554,554,554
+    check()
+end
+
+
 local function old_transport_closure()
     local old={peer=41,epoch=2,player=9,sequence=10}
     local new={peer=51,epoch=3,player=9,sequence=30}
@@ -288,6 +439,25 @@ local function old_transport_closure()
         got.OriginalProcess==11 and got.BeforeCleanupOrder==14)
     local data=import("data",{rootdir=path.join(os.scriptdir(),"../../../core"),anonymous=true})
     assert(review.verify_transport_reference(got,proof({close}),data)=="observed")
+    passive_a_continuity(old,new,got)
+    -- WS216: closure credit must remain tied to the actual same-run old/new B
+    -- and final recipient. Restore each original before the next control.
+    header.sessionId=8
+    refuses("wrong overlap Host stream",function() proof({close}) end)
+    header.sessionId=7
+    assert(proof({close}).Status=="observed","restored Host session refused")
+    original.capture=replacement.capture
+    refuses("wrong overlap original role or epoch",function() proof({close}) end)
+    original.capture="old"
+    assert(proof({close}).Status=="observed","restored original capture refused")
+    phase.process=original.identity
+    refuses("invalid overlap final recipient boundary",function() proof({close}) end)
+    phase.process=replacement.identity
+    assert(proof({close}).Status=="observed","restored replacement recipient refused")
+    original.baselineEpoch=new.epoch
+    refuses("wrong overlap original role or epoch",function() proof({close}) end)
+    original.baselineEpoch=old.epoch
+    assert(proof({close}).Status=="observed","restored original baseline refused")
     local missing=proof({})
     assert(review.verify_transport_reference(missing,proof({}),data)=="unavailable")
     assert(review.verify_transport_reference(nil,nil,data)=="unavailable")
@@ -362,6 +532,9 @@ function check(name)
     local scenarios={registry=registry,baseline=baseline,retirement=retirement,killed_b_capture_partial_tail=killed_b_capture_partial_tail}
     local fn=assert(scenarios[name],"unknown rejoin reader case")
     fn()
-    if name=="retirement" then old_transport_closure() end
+    if name=="retirement" then
+        old_transport_closure()
+        passive_a_final_receipt()
+    end
     return true
 end

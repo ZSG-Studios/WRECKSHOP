@@ -1,13 +1,20 @@
+mod archive;
 mod desk;
 mod grant;
 mod repair;
 mod rpc;
+mod watchdog;
 mod workspace;
 
 use desk::Side;
-use std::path::PathBuf;
+use std::{
+    io::{self, Read},
+    path::PathBuf,
+};
 
 type Result<T> = std::result::Result<T, String>;
+
+const WATCH_REQUEST_MAX_BYTES: usize = 64 * 1024;
 
 fn run() -> Result<()> {
     let mut args = std::env::args().skip(1);
@@ -22,7 +29,7 @@ fn run() -> Result<()> {
         Some("claude") => Side::Claude,
         None | Some("help" | "--help" | "-h") => {
             println!(
-                "wreckshop-main [--root CHECKOUT] codex|claude COMMAND [arguments]\n{}",
+                "wreckshop-main [--root CHECKOUT] codex|claude COMMAND [arguments]\ncheck-issues: validate the public issue index and folders\ngenerate-issue-index: print the derived public index\narchive-issues: archive eligible closed issue text (Codex)\ncheck-issue-archives: verify archived issue text (Codex)\ncodex watch-issues: read one UTF-8 JSON request from stdin (up to 64 KiB, then EOF)\n{}",
                 rpc::help()
             );
             return Ok(());
@@ -34,7 +41,37 @@ fn run() -> Result<()> {
     if action == "mcp" && args.is_empty() {
         return rpc::serve(&root, side);
     }
-    let result = rpc::invoke(&root, side, &action, args)?;
+    let result = match (action.as_str(), args.as_slice()) {
+        ("check-issues", []) => workspace::check_issue_pages(&root)?,
+        ("generate-issue-index", []) => {
+            print!("{}", workspace::generate_issue_index(&root)?);
+            return Ok(());
+        }
+        ("archive-issues" | "check-issue-archives", []) => {
+            side.codex()?;
+            archive::run(&root, action == "archive-issues")?
+        }
+        ("check-issues" | "generate-issue-index" | "archive-issues" | "check-issue-archives", _) => {
+            return Err(format!("{action} takes no arguments"));
+        }
+        ("watch-issues", []) => {
+            side.codex()?;
+            let mut request = String::new();
+            io::stdin()
+                .lock()
+                .take((WATCH_REQUEST_MAX_BYTES + 1) as u64)
+                .read_to_string(&mut request)
+                .map_err(|error| format!("Could not read UTF-8 watch-issues request: {error}"))?;
+            if request.len() > WATCH_REQUEST_MAX_BYTES {
+                return Err("watch-issues request exceeds 64 KiB".into());
+            }
+            watchdog::run(&root, &request)?
+        }
+        ("watch-issues", _) => {
+            return Err("Usage: codex watch-issues (one UTF-8 JSON request on stdin)".into());
+        }
+        _ => rpc::invoke(&root, side, &action, args)?,
+    };
     println!(
         "{}",
         serde_json::to_string(&result).map_err(|e| e.to_string())?

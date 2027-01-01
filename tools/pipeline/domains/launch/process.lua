@@ -371,7 +371,13 @@ function start(ctx, request)
         table.insert(args,request.control)
     else
         assert(type(request.argv) == "table" and #request.argv > 0, "missing executable")
-        table.insert(args,request.lifecycle or (request.stream_status and "live" or "run"))
+        assert(not request.steady_window_mode or
+               (type(ctx.select_steady_initial_windows) == "function" and request.stream_status and
+                not request.lifecycle and request.argv[2] == "--join" and request.argv[3] == "movement"),
+               "Invalid initial Steady window supervisor route")
+        -- Carry the nomination in the existing supervisor mode field. Child argv is unchanged.
+        table.insert(args,request.steady_window_mode or request.lifecycle or
+                     (request.stream_status and "live" or "run"))
         for index, value in ipairs(request.argv) do
             assert(type(value) == "string" and not value:find("%z"), "invalid process argument")
             if index == 1 then

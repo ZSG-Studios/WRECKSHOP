@@ -17,15 +17,19 @@ mod lane;
 mod late_frames;
 mod observation;
 mod screenshot;
+#[cfg(all(windows, debug_assertions, not(any(feature = "gameplay-trial", feature = "test-incompatible-client"))))]
+mod steady_window;
 
 use super::play::ClientPresentation;
 
 pub(in crate::client) use frame_probe::AppMarks;
 pub(super) use frame_writer::FrameCaptureDrain;
 pub use lane::LaneCamera;
+#[cfg(all(windows, debug_assertions, not(any(feature = "gameplay-trial", feature = "test-incompatible-client"))))]
+pub(crate) use steady_window::{MeasuredPrimaryWorkArea, SteadyRole};
 
 pub fn presentation(app: &mut App) {
-    configure_presentation(app, false);
+    configure_presentation(app, false, default_window());
 }
 
 /// Select only for the supervised debug Movement frame-control client.
@@ -38,14 +42,50 @@ pub(super) fn frame_control_presentation(app: &mut App) {
     if armed {
         app.insert_resource(late_frames::Armed);
     }
-    configure_presentation(app, armed);
+    configure_presentation(app, armed, default_window());
 }
 
-fn configure_presentation(app: &mut App, frame_control: bool) {
-    let window = Window {
+/// Only the selected Windows Steady client may call this before window creation.
+/// The owning launch path must refuse if its independent projection is absent.
+#[cfg(all(windows, debug_assertions, not(any(feature = "gameplay-trial", feature = "test-incompatible-client"))))]
+pub(super) fn steady_presentation(
+    app: &mut App,
+    placement: super::initial_window::InitialWindow,
+) -> Result<(), &'static str> {
+    // WindowPlugin creates the ECS descriptor during build. Winit creates the
+    // native window on resume, after this selected owner validates DPI and fit.
+    configure_presentation(app, false, default_window());
+    let work = steady_window::verify_current_projection(placement.work)?;
+    let window = steady_window::window(placement.role, work)?;
+    let bevy::window::WindowPosition::At(expected) = window.position else {
+        return Err("Selected Steady initial position unavailable");
+    };
+    let outer = if window.decorations {
+        [placement.work.decorated_outer_width, placement.work.decorated_outer_height]
+    } else {
+        [1280, 720]
+    };
+    let world = app.world_mut();
+    let mut primary = world.query_filtered::<
+        (&mut Window, Has<bevy::window::RawHandleWrapper>),
+        With<bevy::window::PrimaryWindow>,
+    >();
+    let Ok((mut descriptor, false)) = primary.single_mut(world) else {
+        return Err("Selected Steady primary descriptor is missing, ambiguous or already native");
+    };
+    *descriptor = window;
+    placement.install_observation(app, expected, outer)?;
+    Ok(())
+}
+
+fn default_window() -> Window {
+    Window {
         title: "WRECKSHOP".into(),
         ..default()
-    };
+    }
+}
+
+fn configure_presentation(app: &mut App, frame_control: bool, window: Window) {
     if frame_control {
         // Default Fifo paces frames. Unpaced, the 360-extraction search can end
         // before the readback warm-up does.
@@ -101,4 +141,10 @@ pub fn lane_presentation(app: &mut App) {
         );
     observation::install(app);
     screenshot::install(app);
+}
+
+#[cfg(all(test, windows, debug_assertions, not(any(feature = "gameplay-trial", feature = "test-incompatible-client"))))]
+mod initial_descriptor_tests {
+    use super::*;
+    include!("cases/steady_initial_descriptor_preserves_ordinary_defaults.rs");
 }

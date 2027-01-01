@@ -1,3 +1,7 @@
+// The Windows product builder binds this crate to its reviewed source bytes.
+#[cfg(all(windows, not(test)))]
+const _: Option<&str> = option_env!("WRECKSHOP_PRODUCT_WORKER_INPUT_SHA256");
+
 #[path = "../../bindings/mod.rs"]
 mod bindings;
 mod check;

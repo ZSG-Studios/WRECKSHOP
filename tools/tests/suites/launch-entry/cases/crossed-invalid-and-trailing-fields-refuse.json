@@ -1,0 +1,5 @@
+{
+  "id": "crossed-invalid-and-trailing-fields-refuse",
+  "filter": "steady_initial_protocol::tests::crossed_invalid_and_trailing_fields_refuse",
+  "source": "tools/pipeline/domains/launch/native/src/cases/crossed_invalid_and_trailing_fields_refuse.rs"
+}

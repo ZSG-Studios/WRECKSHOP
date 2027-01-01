@@ -120,6 +120,8 @@ local function exercise(ctx,work,protocol,publication)
             ops.stop("B","Clean")
             ops.stop("A","Clean")
         else
+            ops.start("A",1)
+            ops.barrier("A","variant-a-first-baseline")
             ops.start("B",1)
             ops.barrier("B","variant-original-first-baseline")
             ops.barrier("B","original-holds-after-entry")
@@ -131,6 +133,7 @@ local function exercise(ctx,work,protocol,publication)
             ops.barrier("BClean","variant-replacement-final-recipient")
             ops.stop("B","CleanIfRunning")
             ops.stop("BClean","Clean")
+            ops.stop("A","Clean")
         end
         ops.stop("Host","Clean")
         return true

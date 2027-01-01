@@ -225,6 +225,92 @@ local function check_worker_failure_receipts(common,scope,item)
     end
 end
 
+local ordinary_client_start_sources = {
+    ["tools/pipeline/domains/launch/native/src/steady_initial_protocol.rs"] = true,
+    ["tools/pipeline/domains/launch/native/src/cases/fixed_original_variants_and_default.rs"] = true,
+    ["tools/pipeline/domains/launch/native/src/cases/crossed_invalid_and_trailing_fields_refuse.rs"] = true,
+}
+
+-- Use the same readback bytes as the native request, but exclude runner source,
+-- registry files, unrelated assets and selector order from Cargo freshness.
+local function harness_fingerprint(files,snapshot,client,trial)
+    local material = {}
+    for _,file in ipairs({"Cargo.toml","Cargo.lock",".cargo/config.toml","game/Cargo.toml","game/main.rs"}) do
+        material[file] = assert(snapshot[file],"Missing server compile input " .. file)
+    end
+    for file,digest in pairs(snapshot) do
+        local rust = file:match("^game/server/.*%.rs$") or file:match("^game/shared/.*%.rs$")
+            or file:match("^game/cases/main/.*%.rs$")
+            or (file:match("^game/runtime/.*%.rs$") and not file:match("^game/runtime/addon%-worker/"))
+            or file == "game/runtime/addon-worker/src/job.rs"
+        local package = file:match("^addons/[^/]+/movement/addon%.toml$")
+            or file:match("^addons/[^/]+/movement/[^/]+/profile%.toml$")
+            or file:match("^experiences/movement/experience%.toml$")
+            or file:match("^experiences/movement/[^/]+/profile%.toml$")
+        local presenter = "game/client/play/cases/presenter_order/"
+        local client_source = client and (file:match("^game/client/.*%.rs$")
+            or file == presenter .. "presenter_a.txt" or file == presenter .. "presenter_b.txt"
+            or (not trial and ordinary_client_start_sources[file]))
+        if rust or package or client_source then material[file] = digest end
+    end
+    return files.fingerprint(material)
+end
+
+function server_harness_fingerprint(files,snapshot)
+    return harness_fingerprint(files,snapshot,false)
+end
+
+function client_harness_fingerprint(files,snapshot,trial)
+    return harness_fingerprint(files,snapshot,true,trial)
+end
+
+-- Hold the exact Cargo-selected image while its create-only receipts are written.
+function with_held_harness(job,env,image,expected,publish)
+    local private = import("tools.pipeline.domains.build.private_files",{rootdir=job.root,anonymous=true})
+    local pcall = import("lib.lua.pcall",{anonymous=true})
+    assert(not job.cancelled() and not env.role_start,"Inactive or shared Rust receipt hold")
+    local start = env.role_start
+    local function confirm()
+        assert(start and env.role_start == start and os.isfile(image) and not os.islink(image),"Rust receipt hold changed")
+        private.confirm_role_start(env)
+    end
+    local function check()
+        assert(not job.cancelled(),"Rust receipt publication cancelled")
+        confirm()
+        assert(not job.cancelled(),"Rust receipt publication cancelled")
+    end
+    local ok,result = pcall(function()
+        assert(os.isdir(path.directory(image)) and not os.islink(path.directory(image)),
+            "Rust receipt harness directory unavailable or linked")
+        private.begin_role_start(job,env)
+        start = env.role_start
+        assert(start,"Rust receipt holder unavailable")
+        start.holder.hold("tree",path.directory(image))
+        start.holder.hold("file",image)
+        check()
+        assert(env.files.file_hash(image) == expected,"Rust harness changed before held receipts")
+        return publish(check)
+    end)
+    -- Errors and cancellation still need the final digest, confirmation by the
+    -- original holder and confirmed release. Preserve the original error first.
+    local errors = {}
+    if not ok then table.insert(errors,tostring(result)) end
+    local function finish(label,action)
+        local done,reason = pcall(action)
+        if not done then table.insert(errors,label .. ": " .. tostring(reason)) end
+    end
+    if start then
+        finish("Rust harness end digest",function()
+            assert(env.files.file_hash(image) == expected,"Rust harness changed during held receipts")
+        end)
+        finish("Rust harness end hold",confirm)
+        finish("Rust harness release",function() private.end_role_start(env) end)
+    end
+    if #errors > 0 then raise("%s",table.concat(errors,"\n")) end
+    assert(not job.cancelled(),"Rust receipt publication cancelled")
+    return result
+end
+
 local function run_selected(ctx, common, spec, triple, output, records, profile, sibling)
     local scope = path.join(ctx.work_dir,"rust-" .. profile)
     assert(not os.exists(scope) and not os.islink(scope),"Preserving previous native evidence")
@@ -242,11 +328,32 @@ local function run_selected(ctx, common, spec, triple, output, records, profile,
                    "tools/pipeline/backends/" .. ctx.host,"tools/pipeline/domains/backlog","tools/tests/suites/" .. ctx.name,
                    "tools/addons/dotnet/pack/Cargo.toml"}
     if ctx.host == "windows" then table.insert(paths,"tools/windows/zig.rs") end
+    if ctx.host == "windows" and ctx.target == "windows" and
+        (profile == "client" or profile == "client-inline") then
+        for file in pairs(ordinary_client_start_sources) do table.insert(paths,file) end
+    end
     if not spec.package then table.insert(paths,"tools/pipeline/domains/daybreak/native") end
     if sibling then table.insert(paths,sibling.path) end
+    local opts = {rootdir=ctx.root,anonymous=true}
+    local hold = false
+    if not spec.package and ctx.name == "native-rust-" .. profile then
+        local verification = import("tools.pipeline.core.verification_sources",opts)
+        hold = verification.receipt_holder_eligible(ctx, ctx.name, ctx.scope)
+        if hold then table.join2(paths,verification.receipt_holder_inputs()) end
+    end
     local files = common.build_env(ctx).files
     local snapshot = files.snapshot(ctx.root,paths)
     local inputs,engine = files.fingerprint(snapshot),common.engine(ctx)
+    local harness_input,harness_variable
+    if ctx.host == "windows" and not ctx.slot and ctx.name == "native-rust-" .. profile then
+        if profile == "server" or profile == "trial-server" then
+            harness_input = server_harness_fingerprint(files,snapshot)
+            harness_variable = "WRECKSHOP_TEST_SERVER_INPUT_SHA256"
+        elseif profile == "client" or profile == "client-inline" or profile == "trial-client" then
+            harness_input = client_harness_fingerprint(files,snapshot,profile == "trial-client")
+            harness_variable = "WRECKSHOP_TEST_CLIENT_INPUT_SHA256"
+        end
+    end
     local sources = import("rust_source",{rootdir=path.join(ctx.root,"tools/pipeline/domains/backlog"),anonymous=true})
     local refs, ids, selected = {}, {}, {}
     for _, row in ipairs(records) do
@@ -265,10 +372,12 @@ local function run_selected(ctx, common, spec, triple, output, records, profile,
     end
     assert(not sibling or common.snapshot(ctx,{sibling.path}) == sibling.digest,"Sibling native inventory changed")
     common.write_json(path.join(scope,"request.json"),{profile=profile, target=triple, cases=selected,
-                      inputs=inputs,engine_sha256=engine,scope=ctx.scope,result="incomplete"})
+                      inputs=inputs,engine_sha256=engine,scope=ctx.scope,result="incomplete",
+                      harness_input_sha256=harness_input})
     local assets = path.join(scope,"assets")
     os.mkdir(assets)
     local envs = {BEVY_ASSET_ROOT=assets}
+    if harness_variable then envs[harness_variable] = harness_input end
     local worker_root
     if profile == "worker-check" then
         assert(ctx.name == "native-rust-worker-check" and path.is_absolute(scope),
@@ -278,8 +387,19 @@ local function run_selected(ctx, common, spec, triple, output, records, profile,
         os.mkdir(worker_root)
         envs.WRECKSHOP_WORKER_CHECK_ROOT = worker_root
     end
-    local harness,image,worker
+    local harness,image,worker,job,env
     with_native_receipts(common,scope,refs,selected,worker_root,function ()
+        if hold then
+            local process = import("tools.pipeline.domains.launch.process",opts)
+            job = table.copy(ctx)
+            job._launch_environment = nil
+            job.work_dir = path.join(ctx.work_dir,"rh")
+            job.launch_record = {processes=import("tools.pipeline.core.data",opts).array()}
+            assert(not os.exists(job.work_dir) and not os.islink(job.work_dir),"Preserving prior Rust holder")
+            os.mkdir(job.work_dir)
+            process.prepare(job)
+            env = process.environment(job)
+        end
         local out, err = common.checked(ctx,"cargo",flags,"rust-" .. profile,{envs=envs})
         harness,image,worker = artifact(ctx,common,profile,output,triple,out,err,records)
         assert(inputs == common.snapshot(ctx,paths) and engine == common.engine(ctx),"Rust inputs changed during execution")
@@ -292,21 +412,37 @@ local function run_selected(ctx, common, spec, triple, output, records, profile,
             end
         end
     end)
-    local passed = {}
-    for _, item in ipairs(selected) do
-        assert(not ctx.cancelled(),ctx.name .. "/" .. item.id .. " cancelled before evidence publication")
-        assert(common.sha256(image) == harness,"Rust harness changed before receipt " .. item.filter)
-        item.result,item.harness_sha256,item.harness = "pass",harness,image
-        if worker then
-            assert(common.sha256(worker.path) == worker.sha256,"Worker CLI executable changed")
-            item.worker = worker
+    local function publish(check)
+        local passed = {}
+        for _, item in ipairs(selected) do
+            assert(not ctx.cancelled(),ctx.name .. "/" .. item.id .. " cancelled before evidence publication")
+            if check then check()
+            else assert(common.sha256(image) == harness,"Rust harness changed before receipt " .. item.filter) end
+            item.result,item.harness_sha256,item.harness = "pass",harness,image
+            if worker then
+                assert(common.sha256(worker.path) == worker.sha256,"Worker CLI executable changed")
+                item.worker = worker
+            end
+            item.diagnostic = ctx.diagnostic == true
+            common.write_json(path.join(scope,item.id,"result.json"),item)
+            if check then check() end
+            passed[#passed+1] = {id=item.id,file=item.file,result="pass"}
+            if not check and ctx.name ~= "native-world" and ctx.on_case then ctx.on_case(passed[#passed]) end
         end
-        item.diagnostic = ctx.diagnostic == true
-        common.write_json(path.join(scope,item.id,"result.json"),item)
-        passed[#passed+1] = {id=item.id,file=item.file,result="pass"}
-        if ctx.name ~= "native-world" and ctx.on_case then ctx.on_case(passed[#passed]) end
+        return passed
     end
-    return passed
+    if hold then
+        local passed = with_held_harness(job,env,image,harness,publish)
+        -- The retained leaves are observations until the hold and release pass.
+        if ctx.on_case then
+            for _, item in ipairs(passed) do
+                assert(not ctx.cancelled(),"Rust receipt publication cancelled")
+                ctx.on_case(item)
+            end
+        end
+        return passed
+    end
+    return publish()
 end
 
 function run_batch(ctx, records, profile, sibling, collect)

@@ -1,0 +1,6 @@
+{
+  "id": "steady-initial-descriptor-preserves-ordinary-defaults",
+  "filter": "client::rendering::initial_descriptor_tests::steady_initial_descriptor_preserves_ordinary_defaults",
+  "source": "game/client/rendering/cases/steady_initial_descriptor_preserves_ordinary_defaults.rs",
+  "windows_only": true
+}

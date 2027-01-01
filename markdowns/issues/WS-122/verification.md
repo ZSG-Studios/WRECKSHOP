@@ -1,0 +1,15 @@
+# Verification
+
+[Overview](README.md)
+
+- BATCH-R2 passed `native-rust-server/contact-denial-slots-name-each-admitted-player` (3DF48D11). The independently reviewed First server original (master 339F0C51, case 883994D7) additionally covers both exact admitted slot facts through worker renewal. This is evidence for the slot producer, with genuine live witness conversion still due.
+- Next decisive check, after MAIN releases the qualifying row 7 ContactDenial original: use the exact A slot publication before passive B is requested, independently join the corresponding A registration, original A connection and typed witness on the same Host/run/session, then bind B's separate slot and both original baselines before the first offer. Retain the original references, complete Host capture and clean role terminals. [WS-121](../WS-121/README.md) owns the related pre-B delivery proof.
+- An independently reviewed qualifying live two-player witness is Unknown.
+
+## Closed Windows receipt readback
+
+First196-E supersedes FP1 First for the changed, individually matched server inputs. The 2027-01-01 Windows x64 run 69403343-2FDC-4430-853F-64F133AD4489 finished at 09:08:31 UTC with 196/196 ordinary passes (master C4E02837, selection 71DC4A91, harness 793893CD). The existing slot case appeared in requested, observed and completed, and its non-diagnostic result FDA4A1086 matched body 3B937363 and declaration 6DD67CD6. Readback matched the selection's authority edges (2AE6C87E), server live module (6800CD9D) and recorder (0498AE78) to the installed source. The selection does not separately list each transitive source file. The leaf covers the typed slot producer through worker renewal. It does not execute the original live A registration-to-connection join in the installed F72FBDEA reader. The genuine row 7 typed witness and both retained baselines remain due.
+
+## p18 receipt handback
+
+2027-01-01 14:20:32 UTC: The later closed G2C native-rust-server original C66C272E-8A46-44E1-82DC-1E6E41AD0F38 completed 196/196 with master 4BFA0B223981BF92EEBA400C0ABC46CF308702BA7FE2011D38825C2FF092C687, native/outer zero exits and drained streams. The owner released at 2027-01-01 13:06:36.7525044 UTC. Its non-diagnostic slot-producer leaf DC71EC8DF0D487F8A77B4D8CDEA747E394A7E11F86300436D0E0266775068AD8 matches current body 3B937363023F6D78FE51B19A98FD54333BFFCDED9C86D931508332D3380E39A0 and declaration 6DD67CD64AF0A0676E401ED0ABDCD653C62828BE1962BBD83C7B300BFCB579D4 at the public paths recorded in [WS-121 verification](../WS-121/verification.md). Harness identity A061E5E9C9D56AA806A8B7CFA0CF961C3A8F8CF886797BE142096C39A62D159F remains original to this pass. Daybreak independently matched the retained leaf hash and current body/declaration. This proves that selected offline slot operation only, not the live registration-to-connection conversion, typed retained A witness, pre-B transfer or both live baselines. Preserve First196-E as a distinct original. No independently closed qualifying ContactDenial witness was established here; those original row-7 joins and existing release conditions remain.

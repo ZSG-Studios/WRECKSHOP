@@ -13,6 +13,22 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+#[path = "issue_pages.rs"]
+mod issue_pages;
+pub(crate) use issue_pages::{check as check_issue_pages, generate as generate_issue_index};
+
+pub(crate) fn watch_inputs(root: &Path, id: &str) -> Result<(String, bool, bool, bool)> {
+    issue_pages::watch_inputs(root, id)
+}
+
+pub(crate) fn archive_inputs(
+    root: &Path,
+) -> Result<BTreeMap<String, ([String; 4], Option<String>, Vec<String>)>> {
+    Ok(issue_pages::load_all(root)?.into_iter()
+        .map(|(id, issue)| (id, issue_pages::into_archive_input(issue)))
+        .collect())
+}
+
 pub const BOX: &str = ".data/team/Main";
 const QUEUE: &str = ".data/team/Queue.md";
 const ROSTER: &str = ".data/team/Sessions.md";
@@ -176,6 +192,7 @@ fn mains(text: &str) -> Result<Pair> {
 pub struct Workspace {
     root: PathBuf,
     pub rows: BTreeMap<String, String>,
+    canonical_issues: Option<issue_pages::Issues>,
     pub pair: Pair,
     pub queue: String,
     pub queue_id: String,
@@ -213,11 +230,35 @@ impl Workspace {
         let pair = mains(&read(&root, ROSTER)?)?;
         let queue = read(&root, QUEUE)?;
         let queue_id = text_key(&queue);
-        let rows = issues(&read(&root, REGISTER)?)?;
+        let index = read(&root, REGISTER)?;
+        // Only the historical synthetic mail fixtures omit the issue directory.
+        let legacy_fixture = std::env::var_os("WS_MAIN_TMP").is_some()
+            && index.lines().any(|line| line.trim() == "| ID | Finding |")
+            && [
+                ".git/config",
+                "markdowns/issues",
+                "Cargo.toml",
+                "tools/workflow/main/Cargo.toml",
+            ]
+            .iter()
+            .all(|path| {
+                fs::symlink_metadata(root.join(path))
+                    .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound)
+            });
+        let (rows, canonical_issues) = if legacy_fixture {
+            (issues(&index)?, None)
+        } else {
+            let canonical = issue_pages::checked(&root, &index)?;
+            let rows = canonical.iter()
+                .filter_map(|(id, issue)| issue.context(id).map(|row| (id.clone(), row)))
+                .collect();
+            (rows, Some(canonical))
+        };
         Ok(Self {
             root,
             pair,
             rows,
+            canonical_issues,
             queue,
             queue_id,
             _lock: lock,
@@ -256,10 +297,33 @@ impl Workspace {
         Ok(text_key(&format!("{}\n{row}", self.queue_id)))
     }
 
+    pub fn tracked(&self, id: &str) -> bool {
+        self.canonical_issues
+            .as_ref()
+            .is_some_and(|issues| issues.contains_key(id))
+    }
+
+    pub fn has_issue_folders(&self) -> bool {
+        self.canonical_issues.is_some()
+    }
+
+    pub fn issue_document(&self, id: &str) -> Option<Value> {
+        self.canonical_issues.as_ref()?.get(id).map(|issue| issue.document())
+    }
+
     pub fn check_live(&self, id: &str) -> Result<()> {
+        let issue_changed = if id.is_empty() {
+            false
+        } else {
+            let index = read(&self.root, REGISTER)?;
+            match &self.canonical_issues {
+                Some(issues) => issues.get(id) != Some(&issue_pages::check_entry(&self.root, &index, id)?),
+                None => self.rows.get(id) != issues(&index)?.get(id),
+            }
+        };
         if self.queue != read(&self.root, QUEUE)?
             || self.pair != mains(&read(&self.root, ROSTER)?)?
-            || self.rows.get(id) != issues(&read(&self.root, REGISTER)?)?.get(id)
+            || issue_changed
         {
             return Err(
                 "Queue, roster or issue changed. Read the current status and issue.".into(),

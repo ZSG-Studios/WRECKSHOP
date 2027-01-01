@@ -1,6 +1,6 @@
 use crate::{
     Result,
-    workspace::{Workspace, digest, now, text_key},
+    workspace::{Workspace, digest, issue_id, now, text_key},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -67,6 +67,8 @@ pub struct Fix {
     pub summary: String,
     #[serde(default)]
     pub build: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub issue_revision: Option<String>,
 }
 impl Fix {
     pub fn binding(&self) -> String {
@@ -127,6 +129,42 @@ pub fn note(s: &str) -> Result<String> {
         return Err("Expected a short nonempty message (at most 4096 UTF-8 bytes)".into());
     }
     Ok(s.trim().to_owned())
+}
+
+pub(crate) fn operational_reference(issue: Option<&str>, text: &str) -> bool {
+    let text = text.trim();
+    if let Some(path) = text.strip_prefix("markdowns/issues/") {
+        return path.split_once('/').is_some_and(|(id, file)| {
+            id.len() == 6
+                && issue_id(id)
+                && issue.is_none_or(|expected| expected == id)
+                && matches!(file, "README.md" | "repair.md" | "review.md" | "verification.md")
+        });
+    }
+    if let Some((kind, value)) = text.split_once(':') {
+        return match kind {
+            "sha256" => value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit()),
+            "release" => {
+                !value.is_empty()
+                    && value.len() <= 96
+                    && value.bytes().all(|byte| {
+                        byte.is_ascii_uppercase() || byte.is_ascii_digit() || byte == b'-'
+                    })
+            }
+            _ => false,
+        };
+    }
+    (text.starts_with(".data/team/")
+        || text.starts_with(".data/validation/")
+        || text.starts_with(".data/tmp/"))
+        && text.split('/').all(|part| {
+            !part.is_empty()
+                && !matches!(part, "." | "..")
+                && part.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte))
+        })
+        && text.rsplit_once('.').is_some_and(|(_, extension)| {
+            matches!(extension, "json" | "jsonl" | "log" | "sha256")
+        })
 }
 
 impl Desk {
@@ -190,6 +228,11 @@ impl Desk {
     }
 
     pub fn send(&mut self, to: Side, issue: Option<&str>, text: String) -> Result<u64> {
+        let text = self.operational_note(issue, &text)?;
+        self.record_message(to, issue, text)
+    }
+
+    fn record_message(&mut self, to: Side, issue: Option<&str>, text: String) -> Result<u64> {
         let id = self.serial()?;
         self.state.messages.push(Message {
             id,
@@ -201,6 +244,42 @@ impl Desk {
             read: None,
         });
         Ok(id)
+    }
+
+    fn operational_note(&self, issue: Option<&str>, text: &str) -> Result<String> {
+        let text = note(text)?;
+        if !self.w.has_issue_folders() {
+            return Ok(text);
+        }
+        if let Some((id, _)) = text
+            .strip_prefix("markdowns/issues/")
+            .and_then(|path| path.split_once('/'))
+            && !self.canonical_issue(id)
+        {
+            return Err("Issue document is outside the tracked issue folders".into());
+        }
+        let mut topic = issue.map(str::to_owned);
+        for word in text.split(|ch: char| !ch.is_ascii_alphanumeric() && ch != '-') {
+            if word.len() != 6 {
+                continue;
+            }
+            let id = word.to_ascii_uppercase();
+            if issue_id(&id) && self.canonical_issue(&id) {
+                if topic.as_ref().is_some_and(|named| named != &id) {
+                    return Err("Operational reference names a different tracked issue".into());
+                }
+                topic = Some(id);
+            }
+        }
+        let canonical_topic = topic.as_deref().filter(|id| self.canonical_issue(id));
+        if !operational_reference(canonical_topic, &text) {
+            return Err("Use markdowns/issues/ for issue notes. Record only an issue document or operational reference.".into());
+        }
+        Ok(text)
+    }
+
+    fn canonical_issue(&self, id: &str) -> bool {
+        self.w.tracked(id)
     }
 
     fn handoff_key(&self) -> Option<String> {
@@ -259,7 +338,7 @@ impl Desk {
             }
             let t = now();
             let q=Request{version:1,request:format!("WS-MAIN-{t}"),codex:self.w.pair.codex.clone(),
-                claude:self.w.pair.claude.clone(),from:Side::Codex,to:Side::Claude,body:note(&a[0])?,
+                claude:self.w.pair.claude.clone(),from:Side::Codex,to:Side::Claude,body:self.operational_note(None,&a[0])?,
                 reply:"Respond with reply REQUEST acknowledged|released BATCH EVIDENCE PENDING. Preserve running work and release in Queue.md first.".into(),
                 sent_utc:format!("{t} ms since Unix epoch")};
             self.w.check_live("")?;
@@ -286,9 +365,9 @@ impl Desk {
                     request: q.request.clone(),
                     from: self.w.pair.claude.clone(),
                     state: a[1].clone(),
-                    batch: note(&a[2])?,
-                    evidence: note(&a[3])?,
-                    pending: note(&a[4])?,
+                    batch: self.operational_note(None, &a[2])?,
+                    evidence: self.operational_note(None, &a[3])?,
+                    pending: self.operational_note(None, &a[4])?,
                 };
                 self.w.check_live("")?;
                 self.w.save("reply.json", &r)?;
@@ -304,7 +383,12 @@ impl Desk {
                     return Err("Require the current released reply and reviewed queue, accepted exactly once".into());
                 }
                 self.state.accepted = self.handoff_key();
-                self.send(Side::Claude,None,format!("Accepted future build and test coordination for {}. Individual releases still required.",a[0]))?;
+                let message = if self.w.has_issue_folders() {
+                    "authority:accepted".into()
+                } else {
+                    format!("Accepted future build and test coordination for {}. Individual releases still required.",a[0])
+                };
+                self.record_message(Side::Claude, None, message)?;
                 self.commit("")?;
                 Ok(json!({"build_lead":"codex","accepted":a[0]}))
             }
@@ -378,11 +462,12 @@ impl Desk {
             attempted: Vec::new(),
         };
         self.state.claims.insert(id.to_string(), c);
-        self.send(
-            self.side.peer(),
-            Some(id),
-            format!("Checked out {id} for {}", paths.join(", ")),
-        )?;
+        let reference = if self.canonical_issue(id) {
+            format!("markdowns/issues/{id}/README.md")
+        } else {
+            format!("Checked out {id} for {}", paths.join(", "))
+        };
+        self.send(self.side.peer(), Some(id), reference)?;
         self.commit(id)?;
         self.issue(id)
     }

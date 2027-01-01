@@ -1,6 +1,10 @@
 //! One supervisor per actual invocation. Never accept a shell command, process
 //! ID to terminate, or a path to an existing receipt.
 mod streams;
+#[cfg(target_os = "windows")]
+mod steady_initial;
+#[cfg(target_os = "windows")]
+mod steady_initial_protocol;
 mod lifecycle;
 #[cfg(test)]
 #[path = "cases/pin_publication.rs"]
@@ -8,6 +12,9 @@ mod pin_publication;
 #[cfg(test)]
 #[path = "cases/observation_failure.rs"]
 mod observation_failure;
+#[cfg(all(test, target_os = "windows"))]
+#[path = "cases/windows_census.rs"]
+mod windows_census;
 #[cfg(target_os = "windows")]
 mod contact_clock;
 #[cfg(target_os = "windows")]
@@ -232,7 +239,11 @@ fn supervise(args: &[String]) -> io::Result<bool> {
     }
     let tree_control = args[5] == "control";
     let mut lifecycle = Lifecycle::for_client(&args[5], &dir, &args[6..])?;
-    let live = args[5] == "live" || lifecycle.is_some();
+    #[cfg(target_os = "windows")]
+    let selected = steady_initial::selected(&args[5], &dir, &args[6..])?;
+    #[cfg(not(target_os = "windows"))]
+    let selected: Option<()> = None;
+    let live = args[5] == "live" || lifecycle.is_some() || selected.is_some();
     let argv = if tree_control {
         if args.len() != 7 || !matches!(args[6].as_str(), "leftover-process" | "leftover-grandchild" | "extra-process") {
             return Err(io::Error::other("unknown startup control"));
@@ -265,6 +276,11 @@ fn supervise(args: &[String]) -> io::Result<bool> {
     };
     // Pipe readers share this origin and may see output before Tree::start returns.
     let begin = live.then(|| start.elapsed());
+    #[cfg(target_os = "windows")]
+    let launched = if let Some(nomination)=selected {
+        platform::Tree::start_steady(&argv,cwd,&dir,deadline,writers,parent,nomination,capture)
+    } else {platform::Tree::start(&argv,cwd,&dir,deadline,tree_control,writers,parent)};
+    #[cfg(not(target_os = "windows"))]
     let launched = platform::Tree::start(&argv, cwd, &dir, deadline, tree_control, writers, parent);
     if let Some(begin) = begin {
         logs.record_native_start(begin, start.elapsed());

@@ -3459,6 +3459,30 @@
       "Path": "tools/tests/suites/launch-terminal/units/early-ticket.lua",
       "Disposition": "keep",
       "Note": "Checks the pre-issued replacement ticket and its ordered release in the offline terminal fixture."
+    },
+    {
+      "Id": "D490",
+      "Path": "game/client/initial_window.rs",
+      "Disposition": "keep",
+      "Note": "Checks typed initial placement and installs its observation."
+    },
+    {
+      "Id": "D491",
+      "Path": "game/runtime/launch/steady_initial_start.rs",
+      "Disposition": "keep",
+      "Note": "Validates the selected original Start and passes typed placement to the client."
+    },
+    {
+      "Id": "D492",
+      "Path": "tools/pipeline/domains/launch/native/src/steady_initial.rs",
+      "Disposition": "keep",
+      "Note": "Validates the supervisor nomination before client start."
+    },
+    {
+      "Id": "D493",
+      "Path": "tools/pipeline/domains/launch/steady_initial_window.lua",
+      "Disposition": "keep",
+      "Note": "Binds the original Start nomination to the admitted launch role request."
     }
   ],
   "Excluded": [

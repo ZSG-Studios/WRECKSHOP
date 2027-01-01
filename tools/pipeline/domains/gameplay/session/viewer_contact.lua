@@ -17,7 +17,8 @@ local function edge(v,offset,before,after,hits,began,ended,overlap)
     local tick=v.anchor+offset
     local r=v.state.journal.commits[tick]
     assert(r and r.tick==tick and r.snapshotStatus=="observed" and r.snapshot.bodyId==v.body and
-        r.snapshot.contacts==hits and r.beforeXMm==before and r.afterXMm==after and
+        r.snapshot.owner==v.roles.B.Player and r.snapshot.contacts==hits and
+        r.beforeXMm==before and r.afterXMm==after and
         r.began==began and r.ended==ended and r.overlapping==overlap,"wrong Full viewer physical step +"..offset)
     return r
 end

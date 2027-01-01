@@ -9,6 +9,7 @@ function supervise(ctx,process,input,provider,deadline,collect)
     local opts = {rootdir=ctx.root,anonymous=true}
     local status = import("tools.pipeline.domains.launch.status",opts)
     local data = import("tools.pipeline.core.data",opts)
+    local initial_window = import("tools.pipeline.domains.launch.steady_initial_window",opts)
     local record = ctx.launch_record
     local started, ordered, active = {}, {}, {}
     local concurrent = input.mode == "RejoinVariant" and input.variant == "concurrent-same-player"
@@ -167,6 +168,7 @@ function supervise(ctx,process,input,provider,deadline,collect)
         if early_timing then early_timing.requestReturnedMs = os.mclock() end
         if timing then timing.requestReturned = os.mclock() end
         local verify_trial = trial and trial.prepare_request(input,role,request,host_selection)
+        local steady_window_mode = initial_window.native_mode(ctx,input.mode,role,attempt,request,channel)
         local envs = request.envs
         check_paired_env(role,envs)
         local name = role == "Host" and "server" or "client"
@@ -245,6 +247,8 @@ function supervise(ctx,process,input,provider,deadline,collect)
             if early_timing then early_timing.confirmReturnedMs = os.mclock() end
             if timing then timing.confirmReturned = os.mclock() end
             if verify_trial then verify_trial() end
+            assert(initial_window.native_mode(ctx,input.mode,role,attempt,request,channel) == steady_window_mode,
+                   "Initial Steady window changed during role admission")
             assert(request.argv[1] == queued_image and status.script_argument(request.argv) == queued_script,
                    "Queued role arguments changed during admission")
             if verify_script then verify_script() end
@@ -267,7 +271,7 @@ function supervise(ctx,process,input,provider,deadline,collect)
         local handle = process.start(ctx,{argv=request.argv, cwd=request.cwd, envs=envs, dir=dir,
             replacementTiming=timing, moving_exit_qpc=rejoin and rejoin.requires_exit_clock(input.variant,role,attempt),
             verify=verify_start, deadline=deadline, timeout_ms=math.max(1,math.floor(deadline-os.mclock())),
-            allow_failure=true,logs_only=true,stream_status=true,lifecycle=channel,
+            allow_failure=true,logs_only=true,stream_status=true,lifecycle=channel,steady_window_mode=steady_window_mode,
             frame_control_requested=input.frame_control_requested == true and input.mode == "EarlyMovement" and role == "A"})
         if early_timing then early_timing.processStartReturnedMs = os.mclock() end
         if timing then timing.startReturned = os.mclock() end

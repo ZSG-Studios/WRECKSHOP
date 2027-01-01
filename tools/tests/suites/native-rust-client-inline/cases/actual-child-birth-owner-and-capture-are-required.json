@@ -1,0 +1,6 @@
+{
+  "id": "actual-child-birth-owner-and-capture-are-required",
+  "filter": "runtime::launch::steady_initial_start::delivery_tests::actual_child_birth_owner_and_capture_are_required",
+  "source": "game/runtime/launch/cases/steady_initial_start/actual_child_birth_owner_and_capture_are_required.rs",
+  "windows_only": true
+}

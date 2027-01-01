@@ -25,9 +25,23 @@
       "sdk/runtimes/dotnet/framework.s",
       ".globl core_image",
       "# .globl core_image"
+    ],
+    [
+      "replace",
+      "game/client/mod.rs",
+      "finish_graphical_app(&mut app, install_network, install_play);",
+      "// finish_graphical_app(&mut app, install_network, install_play);"
+    ],
+    [
+      "replace",
+      "tools/pipeline/domains/launch/native/src/main.rs",
+      "let selected = steady_initial::selected(&args[5], &dir, &args[6..])?;",
+      "// let selected = steady_initial::selected(&args[5], &dir, &args[6..])?;"
     ]
   ],
   "expect": [
+    "anchor:client presentation",
+    "anchor:native supervisor selection",
     "anchor:shim symbol core_image",
     "anchor:worker vector: move and contact reply",
     "anchor:worker vector: move and contact request",

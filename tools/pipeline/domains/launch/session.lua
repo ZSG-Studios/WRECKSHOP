@@ -158,7 +158,7 @@ local function reviewed(ctx,flags,subject,mode,opts,compact)
     local rejoin_steps = {
         ["crash-rejoin-inside-timeout"] = 14,
         ["crash-rejoin-moving-owner"] = 14,
-        ["concurrent-same-player"] = 11
+        ["concurrent-same-player"] = 14
     }
     local incompatible = flags["incompatible-sha256"] and flags["incompatible-sha256"]:upper()
     local function verify()
@@ -270,6 +270,9 @@ local function perform(ctx,flags,subject)
     end
     local owner = import("tools.pipeline.domains.daybreak.launch",opts)
     local prepare, trial, trial_data = owner.prepare
+    if ctx.steady_initial_window_entry~=nil then
+        prepare=import("tools.pipeline.domains.daybreak.steady_initial_entry",opts).select_prepare(ctx,mode,owner)
+    end
     if mode == "ContactDenial" then
         prepare = owner.prepare_contact
         if type(prepare) ~= "function" then

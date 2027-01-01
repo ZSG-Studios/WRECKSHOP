@@ -11,6 +11,9 @@ MAIN records the user request, limits, finish condition and permitted actions in
 `.data/team/Queue.md`. Distinguish delegation, cross-chat delivery, monitoring,
 nudges and refill. A one-off assignment ends with its handoff. If sending is
 unavailable, record the undelivered assignment and keep authorized work moving.
+Use [Short wakes](plan/delivery.md#short-wakes) for authorized direct-chat
+and cross-chat delivery. Keep work scope and instructions in the assigned
+file, including assignments without an issue ID.
 
 Follow the guide for the app in use. Each covers its own chats and models.
 
@@ -32,7 +35,7 @@ verification differ.
 | MAIN | Architecture, scope, integration decisions, queue and acceptance |
 | Voice | Voice-mode planning with the user, decisions and open questions |
 | Warden | Check MAIN, audit and repair authorized workflows, handle assigned Git checkpoints |
-| Watchdog | Flag changed ready work and missed pickups for MAIN during authorized monitoring |
+| Watchdog | Track changed operational intake, exact pickups and preauthorized transfers for MAIN |
 | Engine | Bevy, Rapier, Wasmtime integration and upstream patches |
 | Shared | Contracts, ABI, schemas, bindings and shared types |
 | Server | Authoritative simulation, server build and operation, game rules, persistence and hosted services |
@@ -108,7 +111,8 @@ an accepted milestone or final handoff. No timer or background job is needed.
 
 1. Verify the repository, branch, current commit, changed files, staged files
    and writer reservations. Match the accepted scope and test evidence.
-2. Review the diff, stage explicit paths and run `git diff --cached --check`.
+2. Apply [Publish issue archives](#publish-issue-archives) for issue publication.
+   Review the diff, stage explicit paths and run `git diff --cached --check`.
    Preserve other writers' edits and commits. Stop on overlapping ownership.
 3. Commit one coherent change at a time. For an authorized sync, verify the
    WRECKSHOP origin, fetch its main branch and check for divergence. Push only
@@ -125,20 +129,21 @@ live identities. Preserve existing records and reconcile them before resuming.
 | File | Sole writer | Contents |
 | --- | --- | --- |
 | Sessions.md | MAIN | Project, root, thread or session IDs, roles, models and path exceptions |
-| Queue.md | MAIN | Scope, assignments, reservations, blockers and acceptance |
-| Execution/Status.md | MAIN | Latest outcomes, open gates and next actions |
+| Queue.md | MAIN | Scope, assignment and issue locators, reservations, release conditions and acceptance decisions |
+| Execution/Status.md | MAIN | Operational stage gates and links to authoritative receipts and issue folders |
 | Execution/Dispatch.md | MAIN | READY tasks reserved exclusively for Warden delivery |
-| Execution/Watchdog.md | Watchdog | Current intake signals keyed to existing assignments and inputs, plus measured wake times |
+| Execution/Watchdog.md | Watchdog | Changed assignment and issue pointers, revisions, pickup and preauthorized transfer receipts, plus actual wake times |
 | Execution/Main-health.md | MAIN | UTC check, own goal, Warden state and last check |
 | Warden.md | Warden | UTC pass, elapsed interval, coverage, exceptions, workflow reservations and release, mutual health |
-| Execution/Warden-ledger.md | Warden | Task, observed turn, delivery, pickup or restriction |
-| Assigned path under `Execution/`, e.g. `Execution/S1/S1-<id>.md` | Assigned worker | Changes, evidence paths, result and gaps |
+| Execution/Warden-ledger.md | Warden | Preserve historical entries. New entries carry operational task and issue locators, delivery, pickup and release only |
+| Assigned path under `Execution/`, e.g. `Execution/S1/S1-<id>.md` | Assigned worker | Operational pickup, release and references to original evidence and issue folders |
 
 ## Assign and verify
 
 1. MAIN coordinates product assignments. Warden coordinates workflow repairs
    within the [authorized audit](#workflow-audit) and MAIN's reservations.
-   The coordinating owner gives each task a unique ID, objective, owner, input
+   In the assigned file the coordinating owner gives each task a unique ID,
+   objective, owner, input
    revision and local changes, prerequisites, allowed files and outputs,
    risk decision, command or
    check, expected result, reviewer and stop condition. Reserve write paths
@@ -153,12 +158,13 @@ live identities. Preserve existing records and reconcile them before resuming.
 3. Record READY, SENT and WORKING separately. Require a matching new turn and
    evidence of pickup against the assignment. A queued message, active chat
    title or old reply is insufficient. Record unknown status if inaccessible.
-4. Workers stay inside their assignment. Report FIXING, BLOCKED, FAILED or
-   READY FOR REVIEW with evidence. Identify the missing input, provider and
-   recheck trigger. Flag NEED_NEXT near the end of an authorized chain. Leave
-   the result in the owning chat and record. Release completed writer reservations; keep inputs and artifacts reserved for any remaining consumers.
-5. The coordinating owner reads each assigned result and verifies pickup and
-   evidence. Return failures with the observed error. Reconcile changed inputs,
+4. Workers stay inside their assignment. Update the owning record when work
+   materially changes, with evidence or the missing input, provider and
+   recheck trigger. Flag NEED_NEXT near the end of an authorized chain.
+   Release completed writer reservations. Keep inputs and artifacts reserved
+   for remaining consumers.
+5. The coordinating owner checks new or changed assigned results and verifies
+   pickup and evidence. Record the observed error for each failure. Reconcile changed inputs,
    mark affected results SUPERSEDED and verify the integrated revision.
    Warden records workflow verification and release; MAIN alone accepts product
    results and stages. Reuse the same handoff instead of requesting a second report.
@@ -259,8 +265,9 @@ another attempt, a changed issue ID, compaction or a new session.
    queue sections and prerequisite evidence. It cannot assign, approve,
    launch or release work. Record changes once.
 
-4. Record first failure, integrated edit and focused verdict UTC times in
-   the existing handoff with issue, owner, affected inputs and evidence.
+4. Record first failure, integration, focused verdict and any timing
+   correction in the [issue folder](#issue-records), with the original UTC
+   timestamps, owner, affected inputs and evidence references.
    Keep explicit offsets and fractional seconds when reading timestamps.
    Normalize instants to UTC before subtraction. Never parse a displayed
    local date as a UTC instant or attach a local offset to UTC clock text.
@@ -338,7 +345,9 @@ current gate. Stage 0 ends before live movement.
 - MAIN checks each required outcome and negative control, records independent
   review and resolves failures. Missing evidence keeps the stage open.
   Preserve lasting results without machine details or private paths in
-  [the results directory](plan/results/). Check the full outgoing history
+  [the results directory](plan/results/) for stage-level decisions and
+  evidence links. Keep individual findings, repairs and verification
+  history in their [issue folders](#issue-records). Check the full outgoing history
   before any authorized public push.
 - Once all required checks and the authorized Git handoff are verified, MAIN
   records the accepted revision, releases reservations and reports the result.
@@ -391,8 +400,8 @@ MAIN edits product files only on explicit user direction.
 
 Each active repair keeps its named owner until the change is integrated
 and checked off against the original defect. Use the existing schedule
-and owner handoff. Record the exact changed inputs, independent review,
-required verification and outcome. A proposal, partial patch, finished
+and operational handoff. Record the exact changed inputs, independent review,
+required verification and outcome in the [issue folder](#issue-records). A proposal, partial patch, finished
 chat or successful dispatch never closes the repair. Keep source readiness
 separate from a verified fix and stage acceptance.
 
@@ -408,10 +417,12 @@ mandatory holds. Review readiness below governs evidence-only work.
 
 ### Reporting results
 
-Use MAIN's existing observations. For each finished turn, match the
-assignment to its final reply and evidence before reusing the owner.
-Check the previous turn even when the same chat already started another.
-Record its outcome and any remaining step in the existing local handoff.
+Use MAIN's existing observations. Before reusing an owner, reconcile any
+unread completion against the exact assignment and evidence, including
+when the same chat has begun another turn. Reuse a verified disposition
+while its inputs and scope match.
+Put issue outcomes and remaining proof in the [issue folder](#issue-records).
+Use the handoff for operational pickup and release and evidence locators.
 Report the chat name, what changed and what passed or failed once in
 the next relevant update. Follow the user's requested scope and brevity.
 Distinguish finished reviews and proposed patches from integrated fixes.
@@ -428,8 +439,9 @@ MAIN keeps one release watch per product run in the existing loop. The
 operator owns process supervision. Warden audits exceptions on its own
 cadence. Reviewers never poll the operator, one another or a future file.
 
-1. Record the run, needed evidence, distinct question, owner and reviewer
-   in the existing queue. A future assignment is dormant. It holds no
+1. Give the exact question, evidence and reviewer in the issue folder when
+   the review concerns an issue. The queue carries the assignment and run
+   locators and operational prerequisites. A future assignment is dormant. It holds no
    writer, starts no turn and needs no acknowledgement. Merge duplicate
    questions on identical inputs while retaining independent verification.
 2. Start only work with a usable input now. A reviewer may prepare frozen
@@ -444,6 +456,27 @@ cadence. Reviewers never poll the operator, one another or a future file.
    assignment as running. If a second watcher appears, end its wait at
    the next safe boundary without interrupting any live job.
 
+### Watchdog intake and transfers
+
+Watchdog reads changed operational events and canonical issue pointers within
+the existing authorized scope. Key each intake signal to the assignment,
+exact input revision, owner and trigger. Record only the pointer, operational
+status and matching pickup or receipt. Preserve issue facts and closure
+decisions in the canonical folder and use the existing schedule.
+
+For movement already authorized by MAIN, retain the transfer receipt and
+verify the named destination's actual pickup against the exact assignment,
+revision and scope before accepting the operational transfer. Until then
+keep the transfer pending and preserve existing ownership and holds. A
+delivery receipt, idle flag or silence alone does not establish pickup.
+
+Retire superseded or verified-closed work from active intake once the
+replacement or Warden's closure is confirmed. Preserve the original
+assignments, failure and release evidence, and transfer receipts. MAIN
+retains dispatch authority, grants and tests. Warden retains closure, index
+and Git ownership. Watchdog continues within existing stop, hold, messaging
+and monitoring limits.
+
 ## Continuous loop when requested
 
 - MAIN acts on completion and failure immediately. The **once per live
@@ -456,11 +489,10 @@ cadence. Reviewers never poll the operator, one another or a future file.
   MAIN reads routine worker results from their records. Do not copy worker
   messages, logs or reports to Warden.
 - **Every 30 seconds** during authorized Stage One monitoring, Watchdog
-  checks changed queue entries and expected pickups only. Record newly
-  ready unclaimed work or a confirmed missed pickup once per assignment,
-  input, owner and trigger in the intake record. Clear superseded signals.
-  Silence alone is inconclusive. Skip valid waits and running jobs.
-  Watchdog cannot assign writers, message workers or release tests.
+  applies [Watchdog intake and transfers](#watchdog-intake-and-transfers)
+  to changed operational pointers and expected pickups only. Skip valid
+  waits and running jobs. Watchdog cannot assign writers, message workers
+  or release tests.
   Pause on a user stop, pause or Stage One acceptance. Record actual
   intervals separately from requested cadence. Never replay missed ticks.
 - **Every five minutes** Warden applies the [workflow audit](#workflow-audit)
@@ -493,12 +525,14 @@ cadence. Reviewers never poll the operator, one another or a future file.
 - For product work, Warden may deliver only an exact READY entry delegated by MAIN
   to the named idle owner with user authorization for messaging. Recheck scope,
    prerequisites, current turn, holds and reservations immediately before sending.
-  Log the delivery ID once and verify pickup. MAIN must not also send it.
+  Use [Short wakes](plan/delivery.md#short-wakes) with the delegated assignment
+  file. Log the delivery ID once and verify pickup. MAIN must not also send it.
   Warden cannot change product scope, reassign active work or accept results.
 - MAIN consolidates worker gaps lasting a minute. Warden records exceptions
   on its own interval. If nudges and messaging
   are authorized, send one actionable request to MAIN for missed routing or to
-  an idle owner for unfinished assigned work. Deduplicate by task and observed
+  an idle owner for unfinished assigned work. Use the short-wake route for
+  the existing assignment. Deduplicate by task and observed
   state. Never interrupt active work, wake completed work without new scope,
   retry a denial or send routine reports. Record restrictions locally.
 - **Every five minutes** each checks its own goal during its normal pass.
@@ -528,12 +562,36 @@ Preflight, preparation, an unrelated review and the Warden interval
 never reserve the machine. Keep approvals, ownership and stop conditions
 in force. Recheck current facts at launch and release each resource promptly.
 
+Reserve shared helpers before dispatch for each command that reaches them,
+including work that runs before a test starts. On primary Windows the ordinary
+server, client, inline client and both trial suites prepare the same launch
+supervisor. Reserve that target for one job at a time. Checking that its lock
+is free at preflight does not reserve future access. Keep the native lock check
+and refusal in force.
+
+Release the supervisor reservation after verifying the matching run-private
+copy, cooperative unlock and the end of shared access for that command segment.
+A fresh run-scoped native log directory can help identify the post-preparation
+stage. A file timestamp or private image alone cannot prove unlock. If the
+earlier release cannot be verified, use signed terminal and writer handback.
+
+Track the shared private-file helper target separately. Its run-scoped
+`native-logs/rust-<profile>/private-files.json` follows the verified copy into the
+selected harness. Match the run, suite, helper hash and selected harness against
+the handback. The Cargo prebuild exit precedes the copy. Require confirmed
+release of shared access and account for any later shared access before handing
+the target to the next job. If the runner cannot reserve individual steps,
+retain both claims through the verified handback for both helpers or through
+signed terminal and writer release. The first suite may keep running its
+private tests after handback. Keep independent jobs moving and leave lock files
+in place.
+
 ### Issue recovery
 
 On startup, compaction or handoff, apply [parallel assignment](#parallel-assignment)
 and check the latest user scope, stage,
 pauses and limits. Confirm the role in the applicable [session guide](#set-up-a-session).
-Check the queue header and [open list](issues.md). Reconcile active workflow
+Check the queue header, [open list](issues.md) and the linked issue pages. Reconcile active workflow
 reservations and assignments with the exact handoff named for each affected
 task. A displayed summary can lag both sections. Use the controlling decision,
 actual turn, running jobs, changed inputs and original evidence. Preserve
@@ -544,6 +602,122 @@ needed state from the open list, verified project chats, source and receipts.
 Do not duplicate an active assignment or assume an old authorization is
 still active. On an authorized resume, continue from the first incomplete
 step. A closed app may interrupt execution. Do not count missed passes.
+
+### Issue records
+
+Use one canonical folder at `markdowns/issues/WS-###/` for every issue.
+On intake assign or reuse a stable ID. Its named writer creates and maintains
+`README.md`, `repair.md`, `review.md` and `verification.md` through closure.
+
+Begin `README.md` with `# WS-### — short title` and
+`[Issue register](../../issues.md)`. Give the actual stage as
+`**Stage** Stage 1` where applicable, followed by standalone `**State**`
+and `**Owner**` lines. For open issues, put one standalone `**Next**` line
+directly after the owner. Give the decisive action and its trigger without
+a pipe character. A Closed overview instead records `**Closed UTC**`
+and `**Archive UTC**` immediately after Owner. Closed UTC is the verified
+`YYYY-MM-DD` or `Unknown`. Archive UTC is the same verified date or the
+explicit actual initial UTC archive admission date when closure is unproved.
+Open overviews omit both fields. A reopened issue may list known previous
+archive dates as `**Earlier archives** YYYY-MM-DD, YYYY-MM-DD` after its
+status fields. Preserve those dates and their original archives. Use exactly
+one state:
+Needs repair, Repairing, Review, Integrated pending offline verification,
+Pending live verification, Verifying, Awaiting prerequisite, or Closed.
+
+Keep the overview self-contained in this order:
+
+- `## Finding` preserves the original public symptom, relevant earlier
+  details and established cause.
+- `## Repair and review` records the correction, named integrator, actual
+  integration, exact reviewed input and attempt or revision identity,
+  reviewer, scope and decision. Link `[Repair](repair.md)` and `[Review](review.md)`
+  using these relative destinations in each issue overview.
+- `## Verification` records matching proof, passes, failures, superseded
+  evidence, remaining scope, blockers and release conditions. Link
+  `[Verification](verification.md)` and distinguish offline from live proof.
+- `## History` dates state and owner transitions, decisions, correction of
+  earlier facts, failed and passing results, reopening and independent closure.
+
+The supporting files start with `# Repair`, `# Review` and `# Verification`
+respectively and link back with `[Overview](README.md)`. Keep detailed
+evidence and dated records there. Each file relies on the overview for
+current state and owner. In repair.md give the applied fix and script
+changes, repo-relative paths and verified revision or before/after hashes.
+Use a safe diff excerpt or immutable source reference when available.
+Mark unavailable identities or originals Unknown. Link between issues with `../WS-###/README.md`.
+Reuse a review only while its inputs and scope match. Review the affected
+delta after a change and retain the applicable earlier verdict.
+
+All authored issue facts and history belong in this folder. Write Unknown
+for missing facts. Preserve legacy records and original machine evidence
+where they are. Outside the folder, use issue IDs, links, evidence locators
+and hashes, and the operational records needed for assignments, pickup,
+reservations and release. Publish only safe technical facts and role names.
+Keep machine paths, private data, unpublished details, credentials and
+protection internals out of the issue documents.
+
+Warden derives the [issue register](issues.md) from the overviews. Under
+`## Open`, give one row per unresolved ID with bare ID, short title linked
+to `issues/WS-###/README.md`, owner, state and the overview's Next value.
+Keep progress and exact open counts by stage and all seven open states
+outside that section. Under `## Closed` retain only compactly grouped
+linked IDs. Retain the closed issue folders.
+
+After failed verification return the issue to repair and record the original
+failure and affected review scope in the same folder. Close only after named
+integration and required independent proof. Date the decision in the folder,
+then derive the Closed link and updated open counts. Reopen the original ID
+for recurrence or invalidated proof, recording the changed inputs and next
+decisive check.
+
+### Publish issue archives
+
+Warden prepares the permanent public daily archives at the authorized Git
+handoff. From the verified main checkout, use the released workflow CLI
+image digest and the offline Xmake route:
+
+```text
+xmake ws -P tools/workflow/main --offline --cli-sha256=<released-digest> codex <issue-command>
+```
+
+Use only `archive-issues`, `generate-issue-index`, `check-issues` and
+`check-issue-archives`. The route verifies the approved image and preserves
+its output and exit status. Index generation prints to stdout for Warden's
+write. Use the approved direct CLI route only where its release applies
+while the Xmake forwarding route is pending verification.
+
+1. Review each admission against the issue overview, verified closure and
+   original evidence. Use the UTC date of the verified closure. Convert a
+   recorded timestamp using its explicit offset. When the closure date is
+   unproved, keep Closed UTC as Unknown and explicitly record the actual
+   initial UTC archive admission as Archive UTC. Resolve conflicting dates
+   before admission. The CLI's current UTC day distinguishes the active
+   archive from finished days.
+2. Run `archive-issues` with archive writer ownership. It reads canonical
+   closed folders and their Archive UTC values directly. Catch up eligible
+   missing days on the same publication pass. A day's archive is
+   `markdowns/issues/archive/YYYY-MM-DD.zip`. The active UTC day's archive
+   accumulates closed snapshots without duplicates. Keep finished day
+   archives immutable. If reconciliation needs an addition to or change in
+   a finished archive, stop that publication scope and report the exact
+   discrepancy. Never silently shift a date or substitute a different
+   day's archive.
+3. Archive only byte-identical public `WS-###/README.md`, `repair.md`,
+   `review.md` and `verification.md`. Store permitted public script or
+   patch excerpts inside repair.md. Keep binaries, caches, private
+   artifacts, raw evidence and workspace paths outside the ZIP. Preserve
+   earlier archive bytes and the dated issue history on reopening. An open
+   issue's current files are ineligible for archiving.
+4. Generate the derived index after archive creation with
+   `generate-issue-index`. Keep `## Daily archives` after `## Closed` when
+   archives exist, link actual days and label the active UTC day provisional.
+   Before staging, run `check-issues` and `check-issue-archives`, resolve
+   discrepancies and verify the staged issue and archive scope. Retain the
+   readable canonical folders alongside their archived snapshots.
+
+Use the existing publication handoff. The UTC date establishes archive
+grouping and does not trigger a timer, daemon or independent release.
 
 ### Backlog limit
 
@@ -564,10 +738,9 @@ Never hide a new defect to meet the limit. At capacity, fix a new finding
 immediately with its owner. Record any excess truthfully in the same register
 until proved. Repeated observations of one failure retain the original ID.
 Keep distinct failures separate even when one fix addresses several.
-Apply [repair checkoff](#repair-checkoff) to each. Move only verified
-resolutions to the existing closure record with the original failure,
-changed inputs, review and passing evidence. Reconcile the count against the
-remaining open IDs. A handoff, source edit or diagnostic cannot lower it.
+Apply [repair checkoff](#repair-checkoff) and [issue records](#issue-records)
+to each. Reconcile the count against the remaining open IDs. A handoff,
+source edit or diagnostic cannot lower it.
 
 ### Verification order
 
@@ -577,7 +750,8 @@ Start those owners together and give ready checks the first eligible
 resources. Use matching ordinary results first. Otherwise group independent
 unit, script, tool, package, build and replay checks by their actual inputs.
 Verify the original failure condition and the expected successful path.
-Record the observed result, independent review and closure promptly.
+Record the observed result, independent review and closure promptly in
+the issue folder.
 
 For mixed issues, finish the non-game part now and keep the exact remaining
 live requirement open. Reserve game launches for evidence that cannot be
@@ -618,13 +792,21 @@ descendants, generated inventories, helper builds, shared caches and outputs.
 Reserve those actual paths through the final comparison even if the launcher
 lists fewer files. Isolate conflicting outputs or sequence only the conflict.
 
+Before recording final inputs for a command, check changed first-party text
+that the command or its descendants actually read, including new files outside
+the index. Check for whitespace errors and mixed line endings while preserving
+the repository's expected line endings. Git's ordinary diff omits untracked
+files. Check applicable new files against an empty file without staging them.
+Correct only affected text before execution. Preserve byte-exact fixtures and
+vendored files. Reuse the check while the applicable file hashes match.
+
 Use the [issue register](issues.md) as the single work list. Apply
 [parallel assignment](#parallel-assignment) before dispatch. Divide one batch by
-responsibility and send each needed owner their whole ordered list once
-under existing messaging authority. Include dependencies and expected
-evidence. Owners work through ready items without returning for a new
-assignment per row. Append changes to the same record. No repeated
-broadcasts, status requests, acknowledgements or full-register rereads.
+responsibility and put each owner's ordered list, dependencies and expected
+evidence in the assigned file. Use one [Short wake](plan/delivery.md#short-wakes)
+under existing messaging authority. Owners continue through ready items in
+that file and read only changed material on return. Append changes to the
+same record. Avoid repeated broadcasts, acknowledgements and status requests.
 Interrupt only for a material change, failure, conflict or user stop.
 
 Use the combined review to trace each changed execution path from the producer
@@ -799,9 +981,10 @@ does not start new work.
 MAIN and the regular project owners operate this workflow without the
 temporary pipeline repair chats. At retirement use the [source family
 map](testing.md#first-party-ownership-map) to identify a regular recipient.
-Preserve existing issue IDs, original failure times, changes, review status,
-evidence, reservations and next trigger in the owning handoff. If regular
-work is paused, leave pickup pending there. On authorized recovery MAIN
+Preserve issue IDs, original failure times, changes, review status and
+next proof in their [issue folders](#issue-records). Keep reservations and
+pickup or release pointers in the handoff. If regular work is paused,
+leave pickup pending in the schedule. On authorized recovery MAIN
 reconciles actual releases before reassigning writes and records the
 receiving owner in the same schedule. Warden reconciles the same issues.
 Exclude retired chats from routing and capacity. A handoff cannot establish
@@ -938,9 +1121,10 @@ For cross-chat assignments under explicit authority, after verification
 use the [active-turn coordinator](../tools/pipeline/domains/scheduling/README.md).
 MAIN submits the reviewed queue on each changed dependency and before waiting.
 The coordinator records the union of `Plan.ByOwner` and `Plan.ByHelper`
-as one envelope per parent. Deliver each new `Handoff.Ready` envelope
-once through the authorized app, record its receipt and record each
-actual start and return separately. Reconcile uncertain delivery before
+as one envelope per parent. Keep the envelope and scope in the assigned
+file. Wake each newly eligible parent or directly assigned helper once
+through the authorized app using [Short wakes](plan/delivery.md#short-wakes).
+Record delivery, observed pickup and return separately. Reconcile uncertain delivery before
 another offer. Never replay a saved message. Start the assigned primary
 and helper slices together, including helper-only assignments. Bind each
 slice to one writer and exact paths within the parent's reservation.
@@ -985,18 +1169,17 @@ or user direction. Use the existing loop and records only.
 ### Automatic issue assignment
 
 During a user-authorized issue loop, schedule every finding on discovery.
-The reporting owner records it at once in the existing handoff. Warden
-merges it into the open list on receipt and reconciles missed intake at
-the next pass. Reuse an existing ID for the same failure. MAIN dispatches
+The reporting owner records it at once in the assigned issue folder.
+Warden derives the open list from those folders and reconciles missed
+intake at the next pass. Reuse an existing ID for the same failure. MAIN dispatches
 product work and Warden dispatches workflow repairs. Name one dispatcher
 and accountable lead per issue and one writer per disjoint slice. Record
-state, next action, reviewer and decisive check. Keep private details local
-and stable IDs unique across restarts and closures.
+state, next action, reviewer and decisive check in the canonical folder.
+Keep stable IDs unique across restarts and closures.
 
 Check changes anywhere in both active sections identified in
 [issue recovery](#issue-recovery), including edits to existing rows. Compare
-each finding with the open list and closure ledger by
-failure and required proof. A reservation that cites an existing issue can
+each finding with the canonical issue folders by failure and required proof. A reservation that cites an existing issue can
 also report a separate defect. For example, reducing compiler probes and
 detecting incorrect compiler identities need different checks. Track both.
 On recovery reconcile outstanding reservations once, then read changes only.
@@ -1006,10 +1189,8 @@ Record any unmatched finding before reporting a clear pass.
 
 Use [backlog coverage](#backlog-coverage) to schedule repairs and the
 [batch rule](#repair-batch-rule) to authorize verification. Keep failures,
-blocked items and verification-only rows open. Warden closes only after
-integration and independent proof. Preserve the ID, revision, correction
-and evidence in the existing ledger or result, with a non-sensitive
-reference for durable decisions. Reopen recurrences under the original ID.
+blocked items and verification-only rows open. Apply the page and index
+transitions in [issue records](#issue-records).
 
 Use existing stage loops and authorized messaging only. No new polling job,
 automatic stage advance or implicit permission follows from an open issue.
@@ -1027,9 +1208,10 @@ inputs. Skip unchanged records. Never request routine status copies.
 Prioritize the delay holding up the next required result. Separate queue
 wait, implementation, build, test and cleanup time where measurements
 allow. During a swarm Warden is the single writer for the
-[issue register](issues.md). Reconcile new findings in changed handoffs
-on every pass, including low-priority and deferred work. Use the same ID
-in the local ledger for private evidence, reservations and the next check.
+[issue register](issues.md). Reconcile changed issue folders and operational
+pointers on each pass, including low-priority and deferred work. Keep the
+same ID on reservations and evidence locators. Record the next check and
+its trigger in the issue folder.
 Keep unverified reports open for diagnosis. If authorized, notify only
 the affected owner or MAIN when action is needed. Immediately before a notice,
 recheck the current assignment and pickup for that finding. If repair is already
@@ -1041,12 +1223,15 @@ the relevant [dedicated workflow chat](team-codex.md#role-directory).
 Route Bevy and SDK technical corrections through the applicable feature
 owners. Warden updates the [integrated skill](../.agents/skills/wreckshop-workflow/SKILL.md)
 or its relevant reference when a verified lesson changes the procedure.
-Keep domain examples in `markdowns/skills/` so the consumer inventory
+Link the issue for the correction history and evidence. Keep
+issue facts and history in the issue folder. Keep domain examples in `markdowns/skills/` so the consumer inventory
 and receipt inputs cover them. Reserve the owner and
 outputs with MAIN before edits or dispatch. With explicit user authority
 for workflow delegation and messaging, Warden may originate and send
-independent repairs to available qualified chats in parallel. Record
-each delivery once, confirm pickup and avoid any second dispatch by MAIN.
+independent repairs to available qualified chats in parallel. Keep the
+scope in each assigned file and use [Short wakes](plan/delivery.md#short-wakes).
+Record delivery once, confirm pickup from actual work and avoid a second
+dispatch by MAIN.
 Use existing owners for active paths. Keep product decisions and stage
 acceptance with MAIN and sensitive work with Daybreak.
 
@@ -1054,8 +1239,8 @@ Correct the cause in the affected instructions, plan, scripts, tests or
 tooling. Keep related documents consistent. Prepare patches during input
 freezes. Verify the affected behavior and failure case, preserve required
 coverage and obtain independent review. Compare equivalent runs or count
-the duplicate operations removed. Record the observed result or outstanding
-verification. Do not add a second monitoring loop or a stage gate.
+the duplicate operations removed. Record any issue's observed result,
+measurement and outstanding verification in its folder. Do not add a second monitoring loop or a stage gate.
 
 ### Live test turnaround
 

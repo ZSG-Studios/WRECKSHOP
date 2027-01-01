@@ -86,7 +86,7 @@ pub fn folders(ctx:&Context)->Vec<String>{
     if let Some(home)=ctx.request["home"].as_str().filter(|v|!v.is_empty()){out.push(home.to_owned())}
     out
 }
-pub fn has_path(bytes:&[u8],folders:&[String])->Result<bool>{
+fn build_path_regex(folders:&[String])->Result<Regex>{
     let mut patterns=vec![
         r"\\\\\?\\UNC\\[^\\\x00-\x1f]+\\[^\\\x00-\x1f]+".to_owned(),
         r#"(?-u:\b)[A-Za-z]:[\\/]{1,2}[^\\/:*?"<>|\x00-\x1f\x7f]{1,255}(?:[\\/]|\.[A-Za-z0-9]{1,8}\b)"#.to_owned(),
@@ -102,13 +102,18 @@ pub fn has_path(bytes:&[u8],folders:&[String])->Result<bool>{
         }else{parts.insert(0,String::new());}
         patterns.push(format!(r"(?i:{})",parts.join(r"[\\/]{1,2}")));
     }
-    let re=Regex::new(&patterns.join("|"))?;
-    if re.is_match(&bytes.iter().copied().map(char::from).collect::<String>()){return Ok(true)}
+    Ok(Regex::new(&patterns.join("|"))?)
+}
+fn contains_build_path(bytes:&[u8],re:&Regex)->bool{
+    if re.is_match(&bytes.iter().copied().map(char::from).collect::<String>()){return true}
     for offset in 0..2.min(bytes.len()){
         let words=bytes[offset..].chunks_exact(2).map(|p|u16::from_le_bytes([p[0],p[1]]));
-        if re.is_match(&char::decode_utf16(words).map(|c|c.unwrap_or(char::REPLACEMENT_CHARACTER)).collect::<String>()){return Ok(true)}
+        if re.is_match(&char::decode_utf16(words).map(|c|c.unwrap_or(char::REPLACEMENT_CHARACTER)).collect::<String>()){return true}
     }
-    Ok(false)
+    false
+}
+pub fn has_path(bytes:&[u8],folders:&[String])->Result<bool>{
+    Ok(contains_build_path(bytes,&build_path_regex(folders)?))
 }
 pub struct Output{pub exit:Option<i32>,pub stdout:Vec<u8>,pub stderr:String,pub timeout:bool}
 impl Output{
@@ -194,7 +199,11 @@ pub fn run(ctx:&Context,id:&str,spec:&V)->Result<V>{
         "no-build-paths"=>{
             let paths=items.iter().flat_map(|p|[&p.payload,&p.module]).collect::<BTreeSet<_>>();
             require!(spec["files"].as_u64()==Some(paths.len() as u64),"file coverage differs");
-            for p in paths{require!(!has_path(&fs::read(p)?,&folders(ctx))?,"build path in {}",p.display());observations.push(json!(path(p)));}
+            let regex=build_path_regex(&folders(ctx))?;
+            for p in paths{
+                require!(!contains_build_path(&fs::read(p)?,&regex),"build path in {}",p.display());
+                observations.push(json!(path(p)));
+            }
         },
         "startup-catalog"=>{
             let exe=binary(ctx,"wreckshop")?;

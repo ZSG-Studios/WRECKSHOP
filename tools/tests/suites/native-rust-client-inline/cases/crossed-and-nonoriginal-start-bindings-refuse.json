@@ -1,0 +1,6 @@
+{
+  "id": "crossed-and-nonoriginal-start-bindings-refuse",
+  "filter": "runtime::launch::steady_initial_start::tests::crossed_and_nonoriginal_start_bindings_refuse",
+  "source": "game/runtime/launch/cases/steady_initial_start/crossed_and_nonoriginal_start_bindings_refuse.rs",
+  "windows_only": true
+}

@@ -101,8 +101,9 @@ local function capture(rows, session, process, crashed)
     end
 end
 
-local function baseline(lines, record)
+local function baseline(lines, record, passive_tick)
     local first, view, ticks, previous = nil, nil, {}, -1
+    local passive_snapshot
     for index,line in ipairs(lines) do
         assert(type(line) == "string" and not line:find("[\r\n%z]"), "Invalid client log line")
         if line:find("client_observation ",1,true) == 1 then
@@ -113,6 +114,7 @@ local function baseline(lines, record)
                 and (owner == "None" or owner:match("^Some%(%d+%)$")) and initial == tostring(first == nil),
                 "Malformed, repeated or unordered client baseline or snapshot")
             if not first then first = {epoch=epoch, tick=tick, line=index} end
+            if tick == passive_tick then passive_snapshot = {epoch=epoch, tick=tick, line=index} end
             ticks[tick], previous = body, tick
         elseif line:find("client_view ",1,true) == 1 then
             local ep,t,body = line:match("^client_view phase=movement local_us=%d+ epoch=(%d+) tick=(%d+) body_id=(%d+)$")
@@ -122,6 +124,7 @@ local function baseline(lines, record)
             local ep,t = line:match("^client_cue local_us=%d+ epoch=(%d+) tick=(%d+) id=%d+$")
             assert(ep and first and tonumber(ep) == first.epoch and tonumber(t) <= previous, "Unconfirmed client cue")
         elseif line:find("client_input ",1,true) == 1 then
+            assert(not passive_tick, "Concurrent observer A submitted movement input")
             local ep,t,action = line:match("^client_input local_us=%d+ epoch=(%d+) sequence=%d+ " ..
                 "confirmed_tick=(%d+) target_tick=%d+ action=(%a+)$")
             assert(ep and first and tonumber(ep) == first.epoch and tonumber(t) == previous and
@@ -131,7 +134,8 @@ local function baseline(lines, record)
     end
     assert(first and view and view.epoch == first.epoch and ticks[view.tick] == view.body,
            "Missing client baseline or movement view confirmation")
-    return first
+    assert(not passive_tick or passive_snapshot, "Missing concurrent observer A final snapshot")
+    return first, passive_snapshot
 end
 
 local function presentation(lines, record, first, original)
@@ -215,7 +219,7 @@ function verify_exit(row,process,expected)
     return true
 end
 
-local function events(collection, records, logs, original, frame, crash)
+local function events(collection, records, logs, original, frame, crash, passive_a)
     local history, order = collection.Events, collection.Lifecycle
     local old, new = records.B, records.BClean
     local roles = {Host=records.Host, A=records.A, BOriginal=old, BReplacement=new}
@@ -249,10 +253,12 @@ local function events(collection, records, logs, original, frame, crash)
     local host = consume("Host","Started")
     assert(host.EvidenceId == "host-process" and host.Pid == records.Host.pid)
     consume("Host","Barrier","host-ready")
-    if crash then
+    local passive_snapshot
+    if crash or passive_a then
         started("A","A")
         local a=records.A
-        local firstA=baseline(logs.A,a)
+        local firstA, snapshot=baseline(logs.A,a,passive_a and collection.AnchorTick+254 or nil)
+        passive_snapshot=snapshot
         local signal="variant-a-first-baseline"
         local ready=consume("A","Barrier",signal)
         local observed=phase(collection,signal,a,firstA.tick,logs.A)
@@ -309,12 +315,13 @@ local function events(collection, records, logs, original, frame, crash)
         end
     end
     exited("BReplacement","Clean")
-    if crash then exited("A","Clean") end
+    if crash or passive_a then exited("A","Clean") end
     exited("Host","Clean")
     assert(index == #history, "Unexpected events after Host exit")
+    return passive_snapshot
 end
 
-function verify(proof, observer, records, logs, captures, collection, originalExit, journal, exitPin)
+function verify(proof, observer, records, logs, captures, collection, originalExit, journal, exitPin, passive_a)
     local crash = proof == "crash-rejoin-inside-timeout" or proof == "crash-rejoin-moving-owner"
     local host, old, new = records.Host, records.B, records.BClean
     assert((crash or proof == "concurrent-same-player") and collection.SchemaVersion == 1
@@ -324,8 +331,11 @@ function verify(proof, observer, records, logs, captures, collection, originalEx
         and positive(observer.SessionId) and observer.HostProcess == host.identity and observer.Clock == "launcher-stopwatch"
         and positive(observer.TicksPerSecond) and text(collection.ObserverSha256) and #collection.ObserverSha256 == 64
         and collection.ObserverSha256:match("^[A-F0-9]+$"), "Missing pinned launcher observer")
-    assert((records.A~=nil)==crash,"Wrong original A setup")
-    for _,name in ipairs(crash and {"Host","A","B","BClean"} or {"Host","B","BClean"}) do
+    assert(passive_a == nil or (passive_a == true and proof == "concurrent-same-player"),
+           "Unexpected passive concurrent A selection")
+    local has_a = crash or passive_a == true
+    assert((records.A~=nil)==has_a,"Wrong original A setup")
+    for _,name in ipairs(has_a and {"Host","A","B","BClean"} or {"Host","B","BClean"}) do
         local p = records[name]
         assert(p.role == name and p.attempt == (name == "BClean" and 2 or 1) and positive(p.identity)
             and positive(p.pid) and integer(p.exit) and utc(p.startedAt) <= utc(p.exitedAt), "Invalid process " .. name)
@@ -346,13 +356,20 @@ function verify(proof, observer, records, logs, captures, collection, originalEx
         end
     end
     assert(matched.Host and matched.B and matched.BClean, "Missing closed process records")
-    if crash then
+    if has_a then
         local a=records.A
         assert(matched.A and a.exit==0 and a.stop=="Clean" and positive(a.baselineEpoch)
             and text(a.log) and text(a.trace),"Missing original A closure")
         for _,other in ipairs({host,old,new}) do
             assert(a.identity~=other.identity and a.pid~=other.pid and a.log~=other.log and a.trace~=other.trace,
                 "Original A shares a process or source")
+        end
+        if passive_a then
+            assert(a.baselineEpoch~=old.baselineEpoch and a.baselineEpoch~=new.baselineEpoch
+                and text(a.capture) and a.capture~=host.capture and a.capture~=old.capture and a.capture~=new.capture
+                and a.closed==true and a.cleanup_failed==false and a.substep=="complete"
+                and a.postStopJobEmpty==true and a.outer==0,
+                "Missing distinct original A terminal or capture")
         end
         capture(captures.A,observer.SessionId,a.identity,false)
     end
@@ -365,11 +382,11 @@ function verify(proof, observer, records, logs, captures, collection, originalEx
     local original = baseline(logs.B,old)
     local replacement = baseline(logs.BClean,new)
     local frame = presentation(logs.BClean,new,replacement,original)
-    events(collection,records,logs,original,frame,crash)
+    local passive_snapshot=events(collection,records,logs,original,frame,crash,passive_a)
     witness(observer,old,new,frame,crash)
     local timing
     if proof=="crash-rejoin-inside-timeout" then
         timing=held_exit(observer,old,collection,originalExit,journal,exitPin)
     end
-    return collection.Lifecycle, frame, timing
+    return collection.Lifecycle, frame, timing, passive_snapshot
 end

@@ -58,7 +58,10 @@ local function providers(ctx, declared)
         'if not os%.isfile%(adapter%) or os%.islink%(adapter%) then%s+' ..
         'refuse%(ctx,"Reviewed Daybreak connection, role admission and observation provider unavailable"%)%s+end%s+' ..
         'local owner = import%("tools%.pipeline%.domains%.daybreak%.launch",opts%)%s+' ..
-        'local prepare, trial, trial_data = owner%.prepare%s+if mode == "ContactDenial" then', session)
+        'local prepare, trial, trial_data = owner%.prepare%s+' ..
+        'if ctx%.steady_initial_window_entry~=nil then%s+' ..
+        'prepare=import%("tools%.pipeline%.domains%.daybreak%.steady_initial_entry",opts%)%.select_prepare%(ctx,mode,owner%)%s+' ..
+        'end%s+if mode == "ContactDenial" then', session)
     local contact, trial = launch:match('if mode == "ContactDenial" then%s+(prepare = owner%.prepare_contact.-)' ..
         'elseif input%.trial then%s+(prepare = owner%.prepare_trial.-)' ..
         'end%s+assert%(type%(prepare%) == "function", "Missing reviewed session provider"%)')

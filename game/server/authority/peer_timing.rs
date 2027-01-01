@@ -64,6 +64,16 @@ impl PeerTiming {
             idle_milliseconds: native_idle_millis(sample.now_seconds, sample.last_receive_seconds),
         });
     }
+    #[cfg(test)]
+    pub(super) fn observe_timeout_for_test(
+        &mut self,
+        event: &TimeoutObserved,
+        admitted: Admitted,
+        native_now: f64,
+    ) {
+        self.event(event, admitted, native_now);
+    }
+
     pub(super) fn take(&mut self, peer: Entity, admitted: Admitted) -> Option<TimeoutProof> {
         if self.unavailable {
             return None;

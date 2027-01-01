@@ -1,8 +1,21 @@
 local json = import("core.base.json",{anonymous=true})
 local pcall = import("lib.lua.pcall", {anonymous = true})
 
+-- Only the newly selected fourteen-step concurrent registry carries passive A.
+local function passive_shape(proof,steps)
+    if proof~="concurrent-same-player" or #steps~=14 then return nil end
+    local start,baseline,stop=steps[3],steps[4],steps[13]
+    assert(start.Action=="Start" and start.Role=="A" and start.Player=="A" and start.Attempt==1 and
+        baseline.Action=="Wait" and baseline.Role=="A" and baseline.Signal=="variant-a-first-baseline" and baseline.By==93 and
+        stop.Action=="Stop" and stop.Role=="A" and stop.Mode=="Clean","wrong passive A registry shape")
+    local count=0
+    for _,step in ipairs(steps) do if step.Role=="A" then count=count+1 end end
+    assert(count==3,"extra passive A registry operation")
+    return true
+end
 local function write_plan(plan,proof,work,materializer)
     local ordered, inputs = {}, {}
+    local passive_a=passive_shape(proof,plan.steps)
     local moving = proof == "crash-rejoin-moving-owner"
     local crash = moving or proof == "crash-rejoin-inside-timeout"
     assert(not plan.scripts[moving and "BOriginal" or "A"],"passive participant has a script")
@@ -22,7 +35,7 @@ local function write_plan(plan,proof,work,materializer)
                 if step.Signal == "host-ready" then ready = true end
                 if step.Signal == "original-holds-after-entry" then assert(step.Tick == 94 and ready); barrier=true end
                 if step.Signal == "variant-a-first-baseline" then
-                    assert(crash and role == "A" and ready and step.By == 93)
+                    assert((crash or passive_a) and role == "A" and ready and step.By == 93)
                     assert(ordered[#ordered] == "Start A")
                 elseif step.By then assert(step.By == 210) end
                 table.insert(ordered,step.Signal)
@@ -52,10 +65,10 @@ local function write_plan(plan,proof,work,materializer)
     assert(not execute(observed))
     local trace = table.concat(ordered, "|")
     assert(trace:find(plan.order[2] .. "|Start BReplacement",1,true))
-    if crash then
+    if crash or passive_a then
         assert(trace:find("host-ready|Start A|variant-a-first-baseline|Start BOriginal",1,true))
         assert(trace:find("Stop BReplacement Clean|Stop A Clean|Stop Host Clean",1,true))
-        assert(trace:find("Stop BOriginal Crash|observed-crash-exit",1,true))
+        if crash then assert(trace:find("Stop BOriginal Crash|observed-crash-exit",1,true)) end
         local refusal = execute(function(signal)
             if signal ~= "variant-a-first-baseline" then return observed(signal) end
         end)

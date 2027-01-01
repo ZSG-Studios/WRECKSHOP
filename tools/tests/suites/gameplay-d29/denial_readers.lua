@@ -259,6 +259,19 @@ local function viewer(ctx, change)
     local _, opt, data, src = modules(ctx)
     local built = timeline(true,change)
     local journal = src.journal(text(built.journal),data,data.decode(session),data.decode(host),true)
+    -- Isolate the viewer reader from journal-decoder refusals.
+    if change == "viewer-third-contact-count" or change == "viewer-third-contact-body"
+        or change == "viewer-third-contact-owner" then
+        local commit = assert(journal.commits[begin],"missing fixture third-contact commit")
+        assert(commit.snapshot.contacts==3 and commit.snapshot.bodyId==1 and commit.snapshot.owner==2,"wrong fixture third-contact state")
+        if change == "viewer-third-contact-count" then
+            commit.snapshot.contacts=2
+        elseif change == "viewer-third-contact-body" then
+            commit.snapshot.bodyId=2
+        else
+            commit.snapshot.owner=1
+        end
+    end
     local recipients = {}
     for _,role in ipairs({"A","B"}) do recipients[role] = {Observations=src.client(built.clients[role],data)} end
     -- Join each retained worker word to its own exchange and validation.
@@ -278,7 +291,7 @@ local function viewer(ctx, change)
     return import("session.viewer_contact",opt).verify({state={journal=journal},src=src,data=data,anchor=anchor,body=1,
         host=data.decode(host),recipients=recipients,roles={
             A={Process=data.decode("639341386182508669"),Peer=data.decode(peers.A),Epoch=1},
-            B={Process=data.decode("639341386182508671"),Peer=data.decode(peers.B),Epoch=2}}},links)
+            B={Process=data.decode("639341386182508671"),Peer=data.decode(peers.B),Epoch=2,Player=2}}},links)
 end
 
 function check(ctx, row, spec, work)

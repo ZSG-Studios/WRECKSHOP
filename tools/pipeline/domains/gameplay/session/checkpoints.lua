@@ -1,4 +1,5 @@
-local identity=import("identity",{rootdir=os.scriptdir(),anonymous=true})
+local script_dir=os.scriptdir()
+local identity=import("identity",{rootdir=script_dir,anonymous=true})
 -- Map the frozen Full checkpoints to the original journal and per-attempt
 -- captures. Preserve disagreements and replayed cues for independent comparison.
 local order={"A","B","BClean","BCrash"}
@@ -206,6 +207,29 @@ local function recipients(s,projection,trace,sample,tick)
     end
 end
 
+function verify_clean_retirement(s,src,away_tick)
+    local original=s.records.B
+    local admission=s.clients.B.binding
+    local replacement=s.clients.BClean.binding
+    local output={}
+    for _,line in ipairs(s.traceLines.B) do
+        if line:match("^client_leave ") or line:match("^host_stop ") then table.insert(output,line) end
+    end
+    local status=import("status",{rootdir=path.join(script_dir,"../../launch"),anonymous=true})
+    local failure,stop=status.stop_failure("B","Clean",original.exit,output,{},admission.epoch)
+    local retired=s.journal.retired[admission.epoch]
+    assert(original.attempt==1 and original.stop=="Clean" and original.exit==0 and
+        not failure and stop and stop.verdict=="client-local-disconnect" and
+        s.data.is_object(original.stopDiagnostics) and original.stopDiagnostics.verdict==stop.verdict and
+        original.stopDiagnostics.epoch==stop.epoch and original.stopDiagnostics.requestedTick==stop.requestedTick and
+        retired and retired.epoch==admission.epoch and retired.peer==admission.peer and
+        retired.player==admission.player and retired.reason=="clean" and
+        src.positive(retired.tick) and stop.requestedTick<=retired.tick and retired.tick<=away_tick and
+        admission.sequence<retired.sequence and retired.sequence<replacement.sequence and
+        src.positive(replacement.tick) and away_tick<replacement.tick,
+        "Original Full clean stop and Host retirement differ")
+end
+
 function project(ctx,state,src,trace,expected)
     local s=state
     assert(s.data.is_array(expected) and #expected==25 and s.data.is_object(trace.processes)
@@ -224,6 +248,9 @@ function project(ctx,state,src,trace,expected)
         seen[sample.Id]=true
         local commit=checkpoint(s,src,sample.Id,last,null)
         local tick=commit.tick
+        if s.launcher.command=="live-session" and sample.Id=="b-clean-away" then
+            verify_clean_retirement(s,src,tick)
+        end
         if not trace.bodyId then trace.bodyId=id(commit.snapshot.bodyId) end
         local cues=s.data.array()
         for _,cue in ipairs(s.journal.cues) do

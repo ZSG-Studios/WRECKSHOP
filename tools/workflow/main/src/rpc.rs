@@ -1,7 +1,7 @@
 use crate::{
     Result,
-    desk::{Desk, Side, note},
-    workspace::{Workspace, now},
+    desk::{Desk, Side, note, operational_reference},
+    workspace::{Workspace, issue_id, now},
 };
 use serde_json::{Value, json};
 use std::{
@@ -16,17 +16,45 @@ const ACTIONS: &[&str] = &[
 pub fn help() -> &'static str {
     "Local WRECKSHOP MAIN inbox. One argument per field. No commands run from messages.
 status | issues [ID] | inbox | history [ID] | send TEXT [ID] | ack MESSAGE_ID
+For tracked issues, send an exact issue-document or operational receipt path. Author issue notes in the issue folder.
 checkout ID REVISION PATH... | ready ID TOKEN SELECTOR SUMMARY [BUILD_NOTE]
 SELECTOR is an exact ordered SUITE/CASE[+SUITE/CASE...] list of distinct selectors, up to 4096 bytes total. Pass it as one argument for one batch.
 Declaration order binds the ready/grant string. Proof indices are returned in request order.
 The batch may deduplicate claims, run in a different order, or cover cases via a suite.
 refresh ID TOKEN REVISION | release ID TOKEN REASON
+After refreshing a stale receipt: release ID TOKEN REVIEW_PATH CURRENT_REVISION (relinquishes without verification credit).
 Codex only: request TEXT | accept REQUEST REPLY_KEY QUEUE
 Claude only: reply REQUEST acknowledged|released BATCH EVIDENCE PENDING
 Codex only: plan | link ID TOKEN RELEASE (draft association, no approval)
 Codex only: take ID TOKEN QUEUE RELEASE | pass ID TOKEN RELEASE RESULT_PATH | fail ID TOKEN RELEASE REASON
 Check the current queue and holds before editing, releasing or running. A checkout records intent only.
 A pass links an ordinary receipt for review. The register and project launchers remain separate."
+}
+
+fn message_topic(workspace: &Workspace, explicit: Option<&str>, text: &str) -> Result<Option<String>> {
+    if workspace.has_issue_folders()
+        && let Some(path) = text.strip_prefix("markdowns/issues/")
+    {
+        let (id, _) = path.split_once('/').ok_or("Expected an exact issue document path")?;
+        if explicit.is_some_and(|expected| expected != id) {
+            return Err("Operational reference names a different tracked issue".into());
+        }
+        if !workspace.tracked(id) || !operational_reference(Some(id), text) {
+            return Err("Expected an exact document path for a tracked issue".into());
+        }
+        return Ok(Some(id.to_owned()));
+    }
+    let mut topic = explicit.map(str::to_owned);
+    for word in text.split(|ch: char| !ch.is_ascii_alphanumeric() && ch != '-') {
+        let candidate = word.to_ascii_uppercase();
+        if issue_id(&candidate) && workspace.tracked(&candidate) {
+            if topic.as_ref().is_some_and(|named| named != &candidate) {
+                return Err("Operational reference names a different tracked issue".into());
+            }
+            topic = Some(candidate);
+        }
+    }
+    Ok(topic)
 }
 
 pub fn invoke(root: &Path, side: Side, cmd: &str, args: Vec<String>) -> Result<Value> {
@@ -49,14 +77,32 @@ pub fn invoke(root: &Path, side: Side, cmd: &str, args: Vec<String>) -> Result<V
         ("issues", []) => {
             let ids:Vec<_>=desk.w.rows.keys().map(|id|json!({
                 "id":id,"revision":desk.w.revision(id).ok(),"checkout":desk.state.claims.get(id).map(|c|c.owner),
-                "summary":desk.w.rows[id].split('|').nth(2).unwrap_or("").trim().chars().take(112).collect::<String>()
+                "summary":desk.w.rows[id].lines().next().unwrap_or("").split('|').nth(2).unwrap_or("").trim().chars().take(112).collect::<String>()
             })).collect();
             Ok(json!({"open":ids.len(),"issues":ids,"queue":desk.w.queue_id}))
         }
-        ("issues", [id]) if !desk.w.rows.contains_key(id) && desk.state.claims.contains_key(id) => {
-            Ok(json!({"id":id,"open":false,"claim":desk.state.claims[id]}))
+        ("issues", [id]) => {
+            if let Some(row) = desk.w.rows.get(id) {
+                let mut result = desk.issue(id)?;
+                result["open"] = json!(true);
+                if let Some((_, context)) = row.split_once('\n') {
+                    result["context"] = json!(context);
+                    result["document"] = json!(desk.w.issue_document(id));
+                }
+                Ok(result)
+            } else if let Some(document) = desk.w.issue_document(id) {
+                let context = ["overview", "repair", "review", "verification"]
+                    .into_iter()
+                    .filter_map(|section| document[section].as_str())
+                    .collect::<Vec<_>>()
+                    .join("\n\n");
+                Ok(json!({"id":id,"open":false,"claim":desk.state.claims.get(id),"context":context,"document":document}))
+            } else if let Some(claim) = desk.state.claims.get(id) {
+                Ok(json!({"id":id,"open":false,"claim":claim}))
+            } else {
+                desk.issue(id)
+            }
         }
-        ("issues", [id]) => desk.issue(id),
         ("inbox", []) => {
             let s = desk.status();
             Ok(
@@ -64,11 +110,15 @@ pub fn invoke(root: &Path, side: Side, cmd: &str, args: Vec<String>) -> Result<V
             )
         }
         ("send", [text, ..]) if args.len() <= 2 => {
-            let id = args.get(1).map(String::as_str);
-            if let Some(key) = id {
+            let text = note(text)?;
+            let topic = message_topic(&desk.w, args.get(1).map(String::as_str), &text)?;
+            let id = topic.as_deref();
+            if let Some(key) = id
+                && !desk.w.tracked(key)
+            {
                 desk.w.revision(key)?;
             }
-            let n = desk.send(side.peer(), id, note(text)?)?;
+            let n = desk.send(side.peer(), id, text)?;
             desk.commit(id.unwrap_or(""))?;
             Ok(json!({"posted":n,"to":side.peer()}))
         }

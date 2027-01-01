@@ -328,6 +328,14 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
         provider.incompatible_binding=build.private_role(ctx,e,provider.incompatible,pins.PrivateHelperSha256)
     end
     provider.paired_readiness=paired
+    -- Supplied only by the trusted launcher for the announced PairPermitF run.
+    -- This fixed creation tag is not an environment, argv or file-based selector.
+    local initial_window_selector=ctx.select_steady_initial_windows
+    if initial_window_selector~=nil then
+        assert(input.mode=="Steady" and not special and type(initial_window_selector)=="function",
+            "original Steady initial-window selection differs")
+        assert(ctx.open_selected_steady_pair==nil,"initial and mounted Steady routes cannot be combined")
+    end
     local function expected_attempt(role) return input.mode=="Protocol" and role=="B" and 2 or attempts[role] end
     provider.runtime_signals={}
     if input.mode=="Full" then
@@ -565,6 +573,14 @@ local function prepare_owned(ctx,input,flags,deadline,data,special)
         assert(os.isdir(cwd) and not os.islink(cwd),"original staged working directory missing")
         local request={argv=argv,cwd=cwd,envs=env,quit=quit,trace=trace,issuedEvidenceId=issue_reference,ticket=role~="Host" and role~="Blank" and argv[5] or nil,
             launched=step and {Role=role,Attempt=attempt,Script=step.Script,ScriptSha256=step.ScriptSha256} or nil}
+        if initial_window_selector and (role=="A" or role=="B") then
+            assert(attempt==1 and not requests[role] and provider.plan and
+                records.Host.latest_tick<provider.plan.AnchorTick,"original Steady initial window is late or repeated")
+            assert(initial_window_selector({run=run,session=run,label=label,role=role,attempt=attempt,
+                identity=captures[role]},request)==true,"original Steady initial-window scope unavailable")
+            request.steadyInitialWindow={variant=role=="A" and "OriginalSteadyLeft" or "OriginalSteadyRight",
+                run=run,session=run,role=role,attempt=1,identity=captures[role],width=1280,height=720}
+        end
         if special then special.role_request(role,request) end
         connection.expect(role);requests[role]=request
         -- After B's own role check and issue, before its complete input check.
@@ -1457,6 +1473,36 @@ local function preparation_call(ctx,input,flags,deadline,data,selected)
 end
 function prepare(ctx,input,flags,deadline)
     return preparation_call(ctx,input,flags,deadline)
+end
+-- Internal launcher choice for the specifically approved PairPermitF run only.
+-- The ordinary prepare entry never selects presentation from environment or argv.
+function prepare_steady_initial_windows(ctx,input,flags,deadline)
+    assert(input.mode=="Steady" and ctx.host=="windows" and not ctx.slot and
+        ctx.select_steady_initial_windows==nil and ctx.open_selected_steady_pair==nil,
+        "original selected Steady initial-window entry differs")
+    local next_role,first,seen="A",nil,{}
+    local function select_original(original,request)
+        assert(type(original)=="table" and original.role==next_role and original.attempt==1 and
+            type(original.run)=="number" and original.run>0 and original.run%1==0 and
+            original.session==original.run and type(original.identity)=="number" and
+            original.identity>0 and original.identity%1==0 and type(original.label)=="string" and
+            type(request)=="table" and request.launched and request.launched.Role==original.role and
+            request.launched.Attempt==1 and request.argv[2]=="--join" and not seen[request],
+            "original selected Steady creation request differs")
+        if first then
+            assert(original.run==first.run and original.session==first.session and original.label==first.label and
+                original.identity~=first.identity,"original selected Steady pair identity differs")
+        else
+            first={run=original.run,session=original.session,label=original.label,identity=original.identity}
+        end
+        seen[request]=true
+        next_role=next_role=="A" and "B" or nil
+        return true
+    end
+    ctx.select_steady_initial_windows=select_original
+    local ok,result=pcall(preparation_call,ctx,input,flags,deadline)
+    if not ok then ctx.select_steady_initial_windows=nil;raise("%s",result) end
+    return result
 end
 function prepare_trial(ctx,input,flags,deadline,data)
     return preparation_call(ctx,input,flags,deadline,data,"trial")

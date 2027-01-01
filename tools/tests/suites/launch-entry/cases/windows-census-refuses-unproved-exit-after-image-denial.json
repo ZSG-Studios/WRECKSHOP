@@ -1,0 +1,5 @@
+{
+  "id": "windows-census-refuses-unproved-exit-after-image-denial",
+  "filter": "windows_census::windows_census_refuses_unproved_exit_after_image_denial",
+  "source": "tools/pipeline/domains/launch/native/src/cases/windows_census_refuses_unproved_exit_after_image_denial.rs"
+}

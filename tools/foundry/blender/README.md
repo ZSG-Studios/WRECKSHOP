@@ -5,7 +5,7 @@ Blender's bundled glTF 2.0 exporter.
 
 ## Install and export
 
-1. From the WRECKSHOP root, build the extension ZIP with the command below.
+1. From the WRECKSHOP root in PowerShell 7, build the extension ZIP with the command below.
    In Blender, open **Edit → Preferences → Get Extensions**, choose
    **Install from Disk** from the menu, and select the ZIP.
 2. Author at one metre per Blender unit and set **Unit Scale** to **1**.
@@ -21,12 +21,87 @@ Blender's bundled glTF 2.0 exporter.
    texture appearance, clip list, and motion.
 
 ```powershell
-$foundryOutput = Join-Path $PWD ('.data/testing/foundry/0/' + [guid]::NewGuid().ToString('N'))
+$checkout = (Get-Location).ProviderPath
+for ($folder = Get-Item -LiteralPath $checkout -ErrorAction Stop; $folder; $folder = $folder.Parent) {
+    $ordinary = Get-Item -LiteralPath $folder.FullName -ErrorAction Stop
+    if (!$ordinary.PSIsContainer -or ($ordinary.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw "Not an ordinary checkout ancestor: $($folder.FullName)"
+    }
+}
+$foundryRoot = $checkout
+foreach ($segment in '.data','testing','foundry','0') {
+    $foundryRoot = Join-Path $foundryRoot $segment
+    if (!(Test-Path -LiteralPath $foundryRoot)) {
+        New-Item -ItemType Directory -Path $foundryRoot -ErrorAction Stop | Out-Null
+    }
+    $folder = Get-Item -LiteralPath $foundryRoot -ErrorAction Stop
+    if (!$folder.PSIsContainer -or ($folder.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw "Not an ordinary Foundry output ancestor: $foundryRoot"
+    }
+}
+$foundryOutput = Join-Path $foundryRoot ([guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $foundryOutput -ErrorAction Stop | Out-Null
-$blender = (Get-Command blender -ErrorAction Stop).Source
+$foundrySource = Join-Path $foundryOutput 'extension-src'
+New-Item -ItemType Directory -Path $foundrySource -ErrorAction Stop | Out-Null
+$checkoutSource = Get-Item -LiteralPath (Join-Path $checkout 'tools/foundry/blender') -ErrorAction Stop
+if ($checkoutSource.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Linked Foundry source folder' }
+$pending = [System.Collections.Generic.Queue[System.IO.DirectoryInfo]]::new()
+$pending.Enqueue($checkoutSource)
+while ($pending.Count -gt 0) {
+    $folder = $pending.Dequeue()
+    foreach ($entry in Get-ChildItem -LiteralPath $folder.FullName -Force -ErrorAction Stop) {
+        $relative = [IO.Path]::GetRelativePath($checkoutSource.FullName, $entry.FullName)
+        if ($entry.PSIsContainer -and ($relative -ceq 'tests' -or $entry.Name -ceq '__pycache__')) { continue }
+        if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Linked Foundry source: $relative" }
+        if ($entry.PSIsContainer) {
+            $pending.Enqueue($entry)
+        } elseif ($entry.Extension -ceq '.py' -or $relative -cin 'blender_manifest.toml','README.md') {
+            $destination = Join-Path $foundrySource $relative
+            [IO.Directory]::CreateDirectory((Split-Path -Parent $destination)) | Out-Null
+            Copy-Item -LiteralPath $entry.FullName -Destination $destination -ErrorAction Stop
+        }
+    }
+}
+foreach ($name in '__init__.py','blender_manifest.toml','README.md') {
+    if (!(Test-Path -LiteralPath (Join-Path $foundrySource $name) -PathType Leaf)) { throw "Missing Foundry package input: $name" }
+}
+$license = Get-Item -LiteralPath (Join-Path $checkout 'LICENSES/MIT.txt') -ErrorAction Stop
+if ($license.PSIsContainer -or !$license.Length -or ($license.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+    throw 'Missing, empty or linked Foundry license source'
+}
+Copy-Item -LiteralPath $license.FullName -Destination (Join-Path $foundrySource 'LICENSE.txt') -ErrorAction Stop
+$blender = (Get-Command blender -CommandType Application -ErrorAction Stop).Source
 $foundryZip = Join-Path $foundryOutput 'wreckshop_foundry.zip'
-& $blender --background --factory-startup --offline-mode --command extension build --source-dir tools/foundry/blender --output-filepath $foundryZip
-if ($LASTEXITCODE -ne 0) { throw 'Foundry extension build failed' }
+$foundryTemp = Join-Path $foundryOutput 'tmp'
+New-Item -ItemType Directory -Path $foundryTemp -ErrorAction Stop | Out-Null
+
+function Invoke-FoundryOffline([string[]]$NativeArguments) {
+    $launch = [Diagnostics.ProcessStartInfo]::new($blender)
+    $launch.WorkingDirectory = $checkout
+    $launch.UseShellExecute = $false
+    foreach ($name in @($launch.Environment.Keys)) {
+        if ($name -match '^(BLENDER_|PYTHON)' -or $name -ieq 'WRECKSHOP_FOUNDRY_GATE') {
+            [void]$launch.Environment.Remove($name)
+        }
+    }
+    $launch.Environment['BLENDER_USER_RESOURCES'] = $foundryOutput
+    foreach ($key in 'CONFIG','EXTENSIONS','SCRIPTS','DATAFILES') {
+        $launch.Environment["BLENDER_USER_$key"] = Join-Path $foundryOutput $key.ToLowerInvariant()
+    }
+    foreach ($name in 'TEMP','TMP','TMPDIR') { $launch.Environment[$name] = $foundryTemp }
+    $launch.Environment['PYTHONDONTWRITEBYTECODE'] = '1'
+    foreach ($arg in (@('--background','--factory-startup','--offline-mode') + $NativeArguments)) {
+        $launch.ArgumentList.Add($arg)
+    }
+    $native = [Diagnostics.Process]::Start($launch)
+    try {
+        $native.WaitForExit()
+        if ($native.ExitCode -ne 0) { throw "Foundry Blender command failed with exit $($native.ExitCode)" }
+    } finally { $native.Dispose() }
+}
+
+Invoke-FoundryOffline -NativeArguments @('--command','extension','build',
+    '--source-dir',$foundrySource,'--output-filepath',$foundryZip)
 ```
 
 The GLB uses Y up and carries object names, parent/child relationships, UVs,
@@ -61,26 +136,19 @@ mesh's attachment and weights on its deformation joint. The separate
 [source operator checks](../validation/README.md) exercise different fixtures.
 
 ```powershell
-$previous = @{}
-try {
-    foreach ($key in 'RESOURCES','CONFIG','EXTENSIONS','SCRIPTS','DATAFILES') {
-        $name = "BLENDER_USER_$key"
-        $previous[$name] = [Environment]::GetEnvironmentVariable($name)
-        $path = if ($key -eq 'RESOURCES') { $foundryOutput } else { Join-Path $foundryOutput $key.ToLowerInvariant() }
-        [Environment]::SetEnvironmentVariable($name, $path)
-    }
-    $zip = (Resolve-Path $foundryZip -ErrorAction Stop).Path
-    & $blender --background --factory-startup --offline-mode --command extension install-file --repo user_default --no-prefs $zip
-    if ($LASTEXITCODE -ne 0) { throw 'Foundry extension installation failed' }
-    & $blender --background --factory-startup --offline-mode --python-exit-code 1 --python tools/foundry/blender/tests/headless.py -- $foundryOutput
-    if ($LASTEXITCODE -ne 0) { throw 'Foundry installed extension check failed' }
-} finally {
-    foreach ($name in $previous.Keys) { [Environment]::SetEnvironmentVariable($name, $previous[$name]) }
-}
+$zip = (Resolve-Path -LiteralPath $foundryZip -ErrorAction Stop).Path
+$driver = Join-Path $checkout 'tools/foundry/blender/tests/headless.py'
+Invoke-FoundryOffline -NativeArguments @('--command','extension','install-file',
+    '--repo','user_default','--no-prefs',$zip)
+Invoke-FoundryOffline -NativeArguments @('--python-exit-code','1',
+    '--python',$driver,'--',$foundryOutput)
 ```
 
-Append `--case installed-rig-skin` after `$foundryOutput` on the
-`headless.py` line to select only rig attachment and weights. Omit the
-selector for all installed cases. Each run needs a fresh directory.
-The package excludes tests. Run the script from the checkout so it can use
-the [shared fixture reader](../validation/foundry_glb.py).
+To focus on the skeleton, append '--case','installed-rig-skin','--case',
+'installed-rig-travel' after $foundryOutput in the final argument array.
+The skin case checks attachment and vertex weights. The travel case checks
+nine samples at 24 Hz on the deformation joint and continuous forward motion.
+The isolated rig selection writes foundry-rig.glb and its digest receipt, with
+no prop fixture required. Omit both selectors for all installed cases.
+Each run needs a fresh directory. The package excludes tests. The driver
+runs from the checkout and uses the [shared fixture reader](../validation/foundry_glb.py).

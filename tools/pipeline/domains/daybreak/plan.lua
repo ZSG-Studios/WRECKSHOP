@@ -205,7 +205,7 @@ function make(ctx,input,stock,anchor,source_tick)
         local selected=assert(input.registry.Variants[input.variant])
         local moving=input.variant=="crash-rejoin-moving-owner"
         local crash=input.variant=="crash-rejoin-inside-timeout" or moving
-        assert(#selected.steps==(crash and 14 or 11) and (moving and selected.scripts.A and not selected.scripts.BOriginal or not moving and selected.scripts.BOriginal) and selected.scripts.BReplacement,"original variant inventory differs")
+        assert(#selected.steps==14 and (moving and selected.scripts.A and not selected.scripts.BOriginal or not moving and selected.scripts.BOriginal and not selected.scripts.A) and selected.scripts.BReplacement,"original variant inventory differs")
         p.Variant=input.variant;p.ProofId=input.variant;p.TimeoutSeconds=input.registry.TimeoutSeconds
         p.PreIssuedReplacement=true
         p.Expected=copy(selected.expected);p.BeforeB="original-holds-after-entry"
@@ -220,7 +220,7 @@ function make(ctx,input,stock,anchor,source_tick)
             if row.Before then row.BeforeTick=anchor+row.Before;row.Before=nil end
             if row.Action=="Start" and row.Role~="Host" then
                 if (row.Role=="A" and not moving) or (row.Role=="BOriginal" and moving) then
-                    assert(crash and not row.Script and not row.ScriptSha256 and not p.Scripts[row.Role],
+                    assert(not row.Script and not row.ScriptSha256 and not p.Scripts[row.Role],
                         "original rejoin observer must remain passive")
                     row.Script=nil;row.ScriptSha256=nil
                 else

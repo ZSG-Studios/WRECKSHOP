@@ -1,4 +1,10 @@
 local filters = {
+    ["inherited-selected-original-a-and-b-close-cleanly"] = "steady_initial::inherited_tests::inherited_selected_original_a_and_b_close_cleanly",
+    ["inherited-default-remains-nul-and-closes-cleanly"] = "steady_initial::inherited_tests::inherited_default_remains_nul_and_closes_cleanly",
+    ["inherited-invalid-nomination-refuses-and-closes-cleanly"] = "steady_initial::inherited_tests::inherited_invalid_nomination_refuses_and_closes_cleanly",
+    ["fixed-original-variants-and-default"] = "steady_initial_protocol::tests::fixed_original_variants_and_default",
+    ["crossed-invalid-and-trailing-fields-refuse"] = "steady_initial_protocol::tests::crossed_invalid_and_trailing_fields_refuse",
+    ["ordinary-native-modes-do-not-consume-selected-metadata"] = "steady_initial::tests::ordinary_native_modes_do_not_consume_selected_metadata",
     ["stream-publication-original-open-snapshot"] =
         "streams::stream_publication::stream_publication_keeps_the_original_open_snapshot",
     ["stream-publication-existing-pending-refusal"] =
@@ -9,6 +15,8 @@ local filters = {
         "observation_failure::observation_failure_does_not_substitute_a_stop_error_for_the_first_error",
     ["observation-failure-unavailable-job-accounting"] =
         "observation_failure::observation_failure_leaves_unavailable_job_accounting_absent",
+    ["windows-census-accepts-confirmed-exit-after-image-denial"] = "windows_census::windows_census_accepts_confirmed_exit_after_image_denial",
+    ["windows-census-refuses-unproved-exit-after-image-denial"] = "windows_census::windows_census_refuses_unproved_exit_after_image_denial",
     ["role-hold-refuses-writes"] = "hold_custody::hold_refuses_writes_while_held",
     ["role-hold-refuses-unowned-input"] = "hold_custody::hold_refuses_inputs_it_cannot_own",
     ["role-hold-reports-added-input"] = "hold_custody::hold_reports_an_added_input",
@@ -31,7 +39,7 @@ function check(ctx, row, spec, work)
     local cargo = import("tools.pipeline.domains.build.cargo",opts)
     local source = path.join(ctx.root,"tools/pipeline/domains/launch/native")
     local manifest = path.join(source,"Cargo.toml")
-    local target = path.join(path.directory(ctx.work_dir),"launch-native-tests")
+    local target = path.join(path.directory(ctx.work_dir),"nt")
     local argv = {"test","--offline","--locked","--manifest-path",manifest,"--target",e.target_triple,
                   "--target-dir",target,"--message-format=json-render-diagnostics","--bin","wreckshop-launch",
                   "--",filter,"--exact","--test-threads=1"}

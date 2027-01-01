@@ -89,7 +89,7 @@ a menu entry. A missing provider or unimplemented handler blocks that step.
    A compatibility command may forward to the shared implementation.
    A shared implementation must never require the adapter. Retire old
    producers only after tracing callers and preserving independent rollback
-   evidence. Record unresolved parity against the existing issue or handoff.
+   evidence. Record unresolved parity in the owning issue folder.
    Never remove a held input or repurpose a prior receipt.
 
 ## Choose the smallest relevant command
@@ -216,11 +216,12 @@ work. Keep archive verification, compiler checks, lifecycle ownership and
 retention protections with Daybreak when they are the affected mechanism.
 Do not introduce a timestamp-only shortcut or weaken a failed-input check.
 
-Use the [run-history layout](../organization.md#run-history) for new
-evidence. Preserve failed attempts. Record the revision, relevant working
-changes, candidate/input hashes, focused positive and negative results, and
-remaining integration checks in the assigned handoff. Obtain an independent
-review before adoption; distinguish a prepared patch from an integrated fix.
+Use the [run-history layout](../organization.md#run-history) for raw
+evidence and preserve failed attempts. Record the revision, relevant working
+changes, candidate and input hashes, focused results, and remaining integration
+checks in the [owning issue folder](../team.md#issue-records). Use the handoff
+for pickup, release and evidence pointers. Obtain an independent review before
+adoption and distinguish a prepared patch from an integrated fix.
 
 For mixed-line-ending patches, let `git diff --output=<absolute-path>` write
 the patch directly to a fresh file. Keep diagnostics separate and avoid text

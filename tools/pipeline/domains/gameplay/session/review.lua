@@ -34,6 +34,25 @@ function verify_launcher_command(current_registry,command)
     return portable
 end
 
+-- Compare listed historical concurrent evidence against the reviewed B-only
+-- shape. The original registry is still read and pinned as opaque bytes:
+-- the existing allowlist includes a historical PowerShell data file.
+function comparison_plan(proof,registry,current_registry)
+    local declared=registry.Variants[proof]
+    if proof~="concurrent-same-player" or current_registry then return declared end
+    local steps={}
+    assert(#declared.steps==14 and declared.scripts.A==nil,"wrong concurrent comparer plan")
+    for i,step in ipairs(declared.steps) do
+        if i==3 or i==4 or i==13 then
+            assert(step.Role=="A","wrong concurrent comparer A operation")
+        else
+            assert(step.Role~="A","unexpected concurrent comparer A operation")
+            table.insert(steps,step)
+        end
+    end
+    return {steps=steps,scripts=declared.scripts}
+end
+
 local function copied(ctx,proof,request,src,data,dir)
     assert(data.is_object(request) and request.ProofId==proof and data.is_object(request.Paths) and
            data.is_object(request.Reviewed),"expected ProofId, Paths and Reviewed")
@@ -46,6 +65,29 @@ local function copied(ctx,proof,request,src,data,dir)
         local sha = assert(p.Comparers[relative],"missing independently reviewed comparator " .. relative)
         src.read(file,sha)
         hashes[relative]=sha
+    end
+    local portable=path.join(dir,"session/rejoin-plans.json")
+    local current=hash.sha256(portable):upper()
+    local registry=data.read(portable)
+    local current_registry=verify_registry(proof,p.RegistrySha256,current,registry.LegacySources,
+        p.Comparers["session/rejoin-plans.json"])
+    hashes["session/rejoin-plans.json"]=current
+    assert(registry.SchemaVersion==1 and registry.Scope=="windows-live-rejoin-variants" and registry.Experience=="movement"
+        and registry.TickRateHz==60 and registry.InputLeadTicks==6 and registry.TimeoutSeconds==10)
+    captured.declared=comparison_plan(proof,registry,current_registry)
+    local passive_a=false
+    if proof=="concurrent-same-player" and current_registry then
+        local a_start
+        for _,step in ipairs(captured.declared.steps) do
+            if step.Action=="Start" and step.Role=="A" then
+                assert(not a_start and step.Attempt==1 and not step.Script and not step.ScriptSha256,
+                    "invalid selected passive A start")
+                a_start=step
+            end
+        end
+        passive_a=a_start~=nil
+        assert(not passive_a or (#captured.declared.steps==14 and captured.declared.scripts.A==nil),
+            "invalid selected passive A registry")
     end
     local names={"Result","Launcher","Collection","MaterializedPlan","Registry","Journal","Host","BOriginalCapture",
                  "BReplacementCapture","BOriginalLog","BReplacementLog","BReplacementScript","Observer"}
@@ -61,7 +103,7 @@ local function copied(ctx,proof,request,src,data,dir)
         assert(type(request.Paths.Worker)=="string" and path.filename(request.Paths.Worker)=="worker.log",
             "wrong moving-owner source")
     end
-    if crash(proof) then
+    if crash(proof) or passive_a then
         require_a_pins(p)
         local passive=proof==moving and "BOriginalScript" or "AScript"
         assert(not request.Paths[passive] and not p[passive.."Sha256"],"unexpected passive script")
@@ -81,19 +123,10 @@ local function copied(ctx,proof,request,src,data,dir)
         captured[name] = raw
     end
     assert(path.filename(request.Paths.Observer)=="rejoin-observer.json")
-    local portable=path.join(dir,"session/rejoin-plans.json")
-    local current=hash.sha256(portable):upper()
-    local registry=data.read(portable)
-    local current_registry=verify_registry(proof,p.RegistrySha256,current,registry.LegacySources,
-        p.Comparers["session/rejoin-plans.json"])
-    hashes["session/rejoin-plans.json"]=current
-    assert(registry.SchemaVersion==1 and registry.Scope=="windows-live-rejoin-variants" and registry.Experience=="movement"
-        and registry.TickRateHz==60 and registry.InputLeadTicks==6 and registry.TimeoutSeconds==10)
-    captured.declared=registry.Variants[proof]
-    return captured,hashes,current_registry
+    return captured,hashes,current_registry,passive_a
 end
 
-local function plan_inputs(proof,anchor,plan,declared,materializer,raw,src)
+function verify_plan_inputs(proof,anchor,plan,declared,materializer,raw,src,passive_a)
     assert(plan.ProofId==proof and plan.AnchorTick==anchor and plan.TimeoutSeconds==10 and #plan.Steps==#declared.steps)
     local kinds = {["host-ready"]="HostReady",["replacement-first-baseline"]="FirstBaseline",
                    ["variant-a-first-baseline"]="FirstBaseline",
@@ -110,7 +143,7 @@ local function plan_inputs(proof,anchor,plan,declared,materializer,raw,src)
         end
         if want.Action=="Wait" then assert(got.Kind==(kinds[want.Signal] or "ConfirmedTick")) end
         if want.Action=="Start" and want.Role==(proof==moving and "BOriginal" or "A") then
-            assert(crash(proof) and got.Attempt==1 and got.Player==(proof==moving and "B" or "A")
+            assert((crash(proof) or passive_a) and got.Attempt==1 and got.Player==(proof==moving and "B" or "A")
                 and declared.scripts[want.Role]==nil and got.ScriptSha256==nil and got.Script==nil,
                 "Unexpected passive script or attempt")
         elseif want.Action=="Start" and want.Role~="Host" then
@@ -123,7 +156,7 @@ local function plan_inputs(proof,anchor,plan,declared,materializer,raw,src)
     return scripts
 end
 
-local function closed(proof,raw,p,data,src,current_registry)
+local function closed(proof,raw,p,data,src,current_registry,passive_a)
     local result = data.decode(raw.Result,"result")
     local l = data.decode(raw.Launcher,"launcher")
     local c = data.decode(raw.Collection,"collection")
@@ -146,7 +179,7 @@ local function closed(proof,raw,p,data,src,current_registry)
         and result.launcher=="launcher.json" and result.variantCollection=="rejoin-collection.json"
         and result.materializedPlan=="materialized-plan.json" and l.schemaVersion==1 and l.variant==proof
         and result.subject=="experiences/movement/multiplayer" and data.is_array(l.processes)
-        and #l.processes==(crash(proof) and 4 or 3)
+        and #l.processes==((crash(proof) or passive_a) and 4 or 3)
         and l.scope=="windows-live-rejoin-variant" and l.mode==result.mode and l.subject==result.subject
         and result.run==p.RunId and l.runId==p.RunId and result.sessionId==p.SessionId and l.sessionId==p.SessionId
         and result.launcherSha256==p.LauncherSha256 and l.materializedPlan==result.materializedPlan
@@ -177,7 +210,7 @@ local function closed(proof,raw,p,data,src,current_registry)
         assert(r.identity==identity and r.attempt==(role=="BClean" and 2 or 1) and type(r.exit)=="number")
         records[role]=r
     end
-    if crash(proof) then
+    if crash(proof) or passive_a then
         local a=one(l.processes,function(row) return row.role=="A" end,"original A")
         assert(src.positive(a.identity) and not seen[a.identity] and a.identity==p.Roles.A
             and a.identity==l.roleIdentities.A and a.attempt==1,"Unbound original A")
@@ -254,6 +287,19 @@ function verify_tick_references(ticks,retained,data)
     end
 end
 
+function verify_passive_a_final(c,life,records,a_final,obs,data)
+    local collected=c.OriginalAFinal
+    assert(c.PassiveA==true and data.is_object(collected) and a_final and
+        collected.epoch==a_final.epoch and collected.tick==a_final.tick and collected.line==a_final.line,
+        "original collection passive A final differs")
+    local a=assert(obs.SourceRefs.OriginalA,"missing selected original A motion")
+    assert(life.AProcess==records.A.identity and life.AProcess==c.Lifecycle.AProcess and
+        a.Process==life.AProcess and a.Epoch==records.A.baselineEpoch and a_final and
+        a_final.epoch==a.Epoch and a_final.tick==c.AnchorTick+254 and
+        a.Final.Tick==a_final.tick and a.Final.RecipientLine==a_final.line and type(a.AfterTransportClosure)=="boolean",
+        "selected original A final recipient differs")
+end
+
 -- The independent result must never grant closure from a changed publication
 -- or from an otherwise passing rejoin with no positive closure observation.
 function verify_transport_reference(expected,retained,data)
@@ -286,14 +332,14 @@ end
 
 function verify(ctx,proof,request,src,data,dir)
     assert(ctx.offline==true and (crash(proof) or proof=="concurrent-same-player"))
-    local raw,hashes,current_registry=copied(ctx,proof,request,src,data,dir)
+    local raw,hashes,current_registry,passive_a=copied(ctx,proof,request,src,data,dir)
     local p = request.Reviewed
-    local launcher,c,records,portable=closed(proof,raw,p,data,src,current_registry)
+    local launcher,c,records,portable=closed(proof,raw,p,data,src,current_registry,passive_a)
     local declared=raw.declared
     raw.declared=nil
     local opt={rootdir=dir,anonymous=true}
-    local scripts=plan_inputs(proof,launcher.anchorTick,data.decode(raw.MaterializedPlan,"materialized plan"),
-        declared,import("plan.materialize",opt),raw,src)
+    local scripts=verify_plan_inputs(proof,launcher.anchorTick,data.decode(raw.MaterializedPlan,"materialized plan"),
+        declared,import("plan.materialize",opt),raw,src,passive_a)
     local files={Host={"Host","trace"},Journal={"Host","authority"},BOriginalCapture={"B","trace"},
         BReplacementCapture={"BClean","trace"},BOriginalLog={"B","log"},BReplacementLog={"BClean","log"}}
     if records.A then files.ACapture={"A","trace"}; files.ALog={"A","log"} end
@@ -325,13 +371,13 @@ function verify(ctx,proof,request,src,data,dir)
     -- Use the complete journal and raw original exit for the B-held cutoff.
     local j=src.journal(raw.Journal,data,p.SessionId,p.Roles.Host,true)
     assert(j.footer.lastTick>=c.AnchorTick+254,"journal closes before the final rejoin tick")
-    local life,frame,windows_qpc
+    local life,frame,windows_qpc,a_final
     if proof=="crash-rejoin-inside-timeout" then
         local exit=data.decode(raw.BOriginalExit,"original B exit")
         life,frame,windows_qpc=lifetime.verify(proof,observer,records,logs,captures,c,exit,j,p.BOriginalExitSha256)
         assert(data.is_object(windows_qpc),"missing original B cutoff clock evidence")
     else
-        life,frame=lifetime.verify(proof,observer,records,logs,captures,c)
+        life,frame,windows_qpc,a_final=lifetime.verify(proof,observer,records,logs,captures,c,nil,nil,nil,passive_a or nil)
     end
     for _,k in ipairs({"OriginalProcess","ReplacementProcess","OriginalStartOrder","OriginalExitOrder",
         "ReplacementStartOrder","ReplacementAttemptOrder","OriginalExitKind"}) do
@@ -350,6 +396,7 @@ function verify(ctx,proof,request,src,data,dir)
     end
     local obs=motion.verify(proof,c,j,src.client(logs.B,data),src.client(logs.BClean,data),scripts,frame,src,
         logs.A and src.client(logs.A,data),originals,current_registry,transport)
+    if passive_a then verify_passive_a_final(c,life,records,a_final,obs,data) end
     -- The process witness is on the launcher clock, never the Host timer.
     local witness={Clock=observer.Clock,TicksPerSecond=observer.TicksPerSecond}
     for _,row in ipairs(observer.Rows) do witness[row.Kind]=row.At end
@@ -383,6 +430,10 @@ function verify(ctx,proof,request,src,data,dir)
             and verified.Lifecycle.AProcess==a.Process and a.Peer==obs.SourceRefs.OriginalA.Peer
             and a.Player==obs.SourceRefs.OriginalA.Player and a.Admission==obs.SourceRefs.OriginalA.Admission,
             "Original A identity differs on reread")
+        if passive_a then
+            assert(a.AfterTransportClosure==obs.SourceRefs.OriginalA.AfterTransportClosure,
+                "Original A closure relation differs on reread")
+        end
         for _,sample in ipairs({"Baseline","Hold","Final"}) do
             for key,value in pairs(obs.SourceRefs.OriginalA[sample]) do
                 assert(a[sample][key]==value,"Original A source differs on reread")
@@ -404,5 +455,6 @@ function verify(ctx,proof,request,src,data,dir)
     return {ProofId=proof,RunId=p.RunId,SessionId=p.SessionId,EvidenceLayer="independent-rejoin-comparison",
             Result="pass",ResultSha256=p.ResultSha256,LauncherSha256=p.LauncherSha256,CollectionSha256=p.CollectionSha256,
             TransportClosureStatus=proof=="concurrent-same-player" and transport_status or nil,
+            OriginalAContinuityStatus=passive_a and (transport_status=="observed" and verified.SourceRefs.OriginalA.AfterTransportClosure==true and "observed" or "unavailable") or nil,
             JournalSha256=p.JournalSha256,EvidenceSha256=evidenceSha256,ComparerSha256=hashes,ReviewedInputs=p}
 end

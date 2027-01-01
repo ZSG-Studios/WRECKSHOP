@@ -294,6 +294,8 @@ local function boundaries(ctx)
     refused("Moving-owner accepted unscripted original A","Missing actual rejoin script",inputs.script,moving_inputs,"A",1)
 
     local overlap,overlap_done = begin("RejoinVariant","concurrent-same-player")
+    assert(overlap("start","A",1) == nil)
+    overlap("barrier","A","variant-a-first-baseline")
     assert(overlap("start","B",1) == "live-overlap")
     overlap("barrier","B","variant-original-first-baseline")
     overlap("barrier","B","original-holds-after-entry")

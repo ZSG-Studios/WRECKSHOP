@@ -4,6 +4,14 @@
 ))]
 compile_error!("build wreckshop with exactly one role feature: client or server");
 
+// Track the registered server input snapshot even if replacement source bytes
+// retain timestamps older than Cargo's persisted fingerprint.
+#[cfg(all(test, windows, feature = "server"))]
+const _SERVER_TEST_INPUT_SHA256: Option<&str> = option_env!("WRECKSHOP_TEST_SERVER_INPUT_SHA256");
+
+#[cfg(all(test, windows, feature = "client"))]
+const _CLIENT_TEST_INPUT_SHA256: Option<&str> = option_env!("WRECKSHOP_TEST_CLIENT_INPUT_SHA256");
+
 #[cfg(feature = "client")]
 mod client;
 mod runtime;
@@ -112,6 +120,10 @@ fn main() -> Result<(), String> {
         Launch::Join(config) => {
             // A joined client begins in the same Blank shell before selecting movement.
             runtime::selection::resolve("blank")?;
+            #[cfg(all(windows, debug_assertions, feature = "client", not(any(feature = "gameplay-trial", feature = "test-incompatible-client"))))]
+            if let Some(selected) = runtime::launch::steady_initial_start::take(&config)? {
+                return runtime::launch::run_selected_steady_initial(config, selected);
+            }
             #[cfg(all(target_os = "windows", debug_assertions))]
             if let Some(selection) =
                 runtime::launch::contact_denial_startup::take_presenter_selection(&config)?

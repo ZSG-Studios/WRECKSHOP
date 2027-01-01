@@ -141,6 +141,13 @@ local function recheck(files)
     end
 end
 
+local function runtime_module(source)
+    local module = source:match("^blender/(.+%.py)$")
+    if module and not module:match("^tests/") and not ("/" .. module):find("/__pycache__/", 1, true) then
+        return module
+    end
+end
+
 local function installed_files(state, directory)
     local profile = path.join(directory, "blender-user")
     local extensions = path.join(profile, "extensions")
@@ -151,8 +158,8 @@ local function installed_files(state, directory)
     end
     local expected = {["blender_manifest.toml"] = state.record.sources["blender/blender_manifest.toml"]}
     for file, sha in pairs(state.record.sources) do
-        local module = file:match("^blender/(.+%.py)$")
-        if module and not module:match("^tests/") then expected[module] = sha end
+        local module = runtime_module(file)
+        if module then expected[module] = sha end
     end
     local observed = {["blender_manifest.toml"] = path.join(installed_root, "blender_manifest.toml")}
     for _, file in ipairs(os.files(path.join(installed_root, "**.py"))) do
@@ -235,9 +242,33 @@ local function installed(state, cases)
     local directory = path.join(state.dir, "installed")
     local env = native.profile(directory)
     local source = path.join(state.foundry, "blender")
+    local package_source = path.join(directory, "extension-src")
+    assert(not os.exists(package_source) and not os.islink(package_source), "Foundry extension source already exists")
+    for _, file in ipairs({"blender/README.md", "blender/blender_manifest.toml", "LICENSES/MIT.txt"}) do
+        assert(state.record.sources[file], "Missing Foundry package input " .. file)
+    end
+    os.mkdir(package_source)
+    local documents = {
+        ["blender/README.md"] = "README.md",
+        ["blender/blender_manifest.toml"] = "blender_manifest.toml",
+        ["LICENSES/MIT.txt"] = "LICENSE.txt",
+    }
+    for file, sha in pairs(state.record.sources) do
+        local name = documents[file] or runtime_module(file)
+        if name then
+            local original = file == "LICENSES/MIT.txt" and path.join(state.ctx.root, file)
+                                                         or path.join(state.foundry, file)
+            local copy = path.join(package_source, name)
+            os.mkdir(path.directory(copy))
+            assert(not os.exists(copy) and not os.islink(copy), "Foundry extension source copy already exists")
+            assert(digest(original) == sha, "Changed Foundry package input " .. file)
+            os.cp(original, copy)
+            assert(digest(copy) == sha, "Foundry package source copy differs " .. name)
+        end
+    end
     local zip = path.join(directory, "wreckshop_foundry-0.1.0.zip")
     native.execute(state, "build", state.blender, blender_args("--command", "extension", "build",
-        "--source-dir", source, "--output-dir", directory), env, cases)
+        "--source-dir", package_source, "--output-dir", directory), env, cases)
     pin(state, "artifacts", "installedArchive", zip)
     native.execute(state, "install", state.blender, blender_args("--command", "extension", "install-file",
         "--repo", "user_default", "--no-prefs", zip), env, cases)
@@ -368,6 +399,8 @@ local function sources(state)
             pins[path.relative(file, state.foundry):gsub("\\", "/")] = hash.sha256(file):upper()
         end
     end
+    pins["blender/README.md"] = digest(path.join(state.foundry, "blender", "README.md"))
+    pins["LICENSES/MIT.txt"] = digest(path.join(state.ctx.root, "LICENSES", "MIT.txt"))
     assert(pins["blender/__init__.py"] and pins["blender/blender_manifest.toml"]
            and pins["validation/foundry_selection.py"], "Incomplete Foundry source inventory")
     return pins

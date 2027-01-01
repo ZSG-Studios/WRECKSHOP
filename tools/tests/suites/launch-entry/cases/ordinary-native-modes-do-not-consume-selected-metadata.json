@@ -1,0 +1,5 @@
+{
+  "id": "ordinary-native-modes-do-not-consume-selected-metadata",
+  "filter": "steady_initial::tests::ordinary_native_modes_do_not_consume_selected_metadata",
+  "source": "tools/pipeline/domains/launch/native/src/cases/ordinary_native_modes_do_not_consume_selected_metadata.rs"
+}

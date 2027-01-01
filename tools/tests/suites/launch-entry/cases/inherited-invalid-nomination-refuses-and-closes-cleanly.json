@@ -1,0 +1,5 @@
+{
+  "id": "inherited-invalid-nomination-refuses-and-closes-cleanly",
+  "filter": "steady_initial::inherited_tests::inherited_invalid_nomination_refuses_and_closes_cleanly",
+  "source": "tools/pipeline/domains/launch/native/src/cases/inherited_invalid_nomination_refuses_and_closes_cleanly.rs"
+}

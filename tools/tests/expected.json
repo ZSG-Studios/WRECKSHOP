@@ -164,7 +164,8 @@
       "WindowsClientScriptLoadWitnessUnitTests",
       "WindowsSharedScriptLoadWireUnitTests",
       "WindowsClientPresenterUnitTests",
-      "WindowsRuntimeSelectionUnitTests"
+      "WindowsRuntimeSelectionUnitTests",
+      "WindowsSteadyInitialUnitTests"
     ],
     "linux": [
       "SharedPeerWireUnitTests"
@@ -207,7 +208,7 @@
     "gameplay-trial-sources": 47,
     "gameplay-trial-terminal": 16,
     "gameplay-variants": 24,
-    "launch-entry": 31,
+    "launch-entry": 39,
     "launch-fixtures": 16,
     "launch-graph": 14,
     "launch-pins": 20,
@@ -221,7 +222,7 @@
     "native-abi": 6,
     "native-guests": 9,
     "native-rust-client": 39,
-    "native-rust-client-inline": 65,
+    "native-rust-client-inline": 77,
     "native-rust-server": 196,
     "native-rust-trial-client": 31,
     "native-rust-trial-server": 9,
@@ -2755,6 +2756,20 @@
       "Version": "0.1.0",
       "Id": "movement-luau"
     }
+  ],
+  "WindowsSteadyInitialUnitTests": [
+    "runtime::launch::steady_initial_dispatch_tests::steady_initial_dispatch_keeps_selected_role_and_measured_work",
+    "runtime::launch::steady_initial_dispatch_tests::steady_initial_dispatch_propagates_projection_refusal",
+    "runtime::launch::selected_start_projection::tests::steady_initial_projection_refuses_nonphysical_or_wrong_refresh",
+    "client::rendering::steady_window::tests::decorated_exact_fit_uses_disjoint_initial_positions",
+    "client::rendering::steady_window::tests::removes_decorations_only_when_stock_frames_do_not_fit",
+    "client::rendering::steady_window::tests::refuses_ineligible_projection_without_a_window",
+    "client::rendering::steady_window::tests::measures_frame_delta_and_refuses_stale_or_inconsistent_projection",
+    "client::rendering::initial_descriptor_tests::steady_initial_descriptor_preserves_ordinary_defaults",
+    "runtime::launch::steady_initial_start::tests::absent_selection_preserves_default_and_partial_selection_refuses",
+    "runtime::launch::steady_initial_start::tests::exact_original_roles_accept_without_starting_a_client",
+    "runtime::launch::steady_initial_start::tests::crossed_and_nonoriginal_start_bindings_refuse",
+    "runtime::launch::steady_initial_start::delivery_tests::actual_child_birth_owner_and_capture_are_required"
   ],
   "WindowsRuntimeSelectionUnitTests": [
     "runtime::selection::tests::a_linked_export_is_refused"

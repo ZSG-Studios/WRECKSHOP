@@ -122,6 +122,12 @@ On failure withdraw only dependent unstarted checks. Preserve running jobs,
 independent releases, original results and teardown evidence. Reconcile expected, selected,
 executed and passing cases in one review. Unstarted, skipped and inconclusive
 requirements stay open. A diagnostic, listing or compiled target earns no pass.
+Find the issue through the [derived issue register](issues.md). Follow
+[repair checkoff](team.md#repair-checkoff). Record the scoped verdict and
+evidence pointers in the issue folder's verification page, and update the
+overview with the current result and next check. Preserve raw receipts in
+their original locations. Before any retry, recheck the exact inputs and
+current MAIN release at [invocation](team.md#invocation-check).
 
 ## First-party ownership map
 
@@ -202,8 +208,9 @@ A family name grants no capacity or authority.
 ### Trace a remaining dependency
 
 Follow the caller to the actual file read or executable. Classify each
-reference before retiring a script. Keep the evidence and the original
-failure in the existing handoff.
+reference before retiring a script. Preserve the raw failure evidence in
+its original location and record the finding in the owning issue folder.
+Carry the issue and evidence pointers in the handoff.
 
 | Boundary | What to inspect |
 | --- | --- |

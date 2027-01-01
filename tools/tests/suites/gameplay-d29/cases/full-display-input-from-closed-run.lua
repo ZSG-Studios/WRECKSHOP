@@ -57,7 +57,14 @@ local function closed_run(ctx, work, name, change)
         validatedWorkerReply={sourceSequence=1}}})
     local state = {data=data,paths=paths,pins=pins,files=files,launcher=data.read(paths.Launcher),
         receipt=data.read(paths.Receipt),plan=data.read(paths.Plan),records=records,clients=clients,captures=captures,
-        journal={header={kind="authorityCapture"},rows={{sequence=1,kind="hostStop"}},footer={kind="end"}}}
+        journal={header={kind="authorityCapture"},rows={
+            {sequence=1,kind="viewerDisplaySettings",tick=anchor+1,result="accepted",viewer=23,anchorTick=anchor},
+            {sequence=2,kind="viewerDisplayScheduled",step="hidePosition",player=23,admissionSequence=1,
+                anchorTick=anchor,stagedAfterTick=anchor+1240,targetTick=anchor+1241},
+            {sequence=3,kind="viewerDisplay",step="hidePosition",player=23,anchorTick=anchor,
+                targetTick=anchor+1241,tick=anchor+1241,outcome="applied"},
+            {sequence=4,kind="hostStop",tick=anchor+1242}},
+            footer={kind="end",attempted=4,written=4,droppedRecords=0}}}
 
     if change=="plan-changed" then io.writefile(paths.Plan,'{"AnchorTick":3486}',{encoding="binary"}) end
     if change=="review-changed" then io.writefile(review,"{}",{encoding="binary"}) end
@@ -90,6 +97,22 @@ function check(ctx, row, spec, work)
     local bytes = io.readfile(paths.Plan,{encoding="binary"})
     assert(#input.Review.PlanBytes==#bytes,"plan byte count differs")
     for i=1,#bytes do assert(input.Review.PlanBytes[i]==bytes:byte(i),"plan bytes differ") end
+    local rows = input.Journal.Rows
+    assert(data.is_array(rows) and #rows==4 and input.Journal.Footer.written==4,
+        "display authority rows or footer did not survive the projection")
+    local settings, scheduled, applied = rows[1], rows[2], rows[3]
+    assert(settings.kind=="viewerDisplaySettings" and settings.sequence==1 and settings.tick==anchor+1 and
+        settings.result=="accepted" and settings.viewer==23 and settings.anchorTick==anchor,
+        "native display settings changed in the projection")
+    assert(scheduled.kind=="viewerDisplayScheduled" and scheduled.sequence==2 and scheduled.step=="hidePosition" and
+        scheduled.player==23 and scheduled.admissionSequence==1 and scheduled.anchorTick==anchor and
+        scheduled.stagedAfterTick==anchor+1240 and scheduled.targetTick==anchor+1241,
+        "native display scheduling changed in the projection")
+    assert(applied.kind=="viewerDisplay" and applied.sequence==3 and applied.step=="hidePosition" and
+        applied.player==23 and applied.anchorTick==anchor and applied.targetTick==anchor+1241 and
+        applied.tick==anchor+1241 and applied.outcome=="applied" and
+        rows[4].kind=="hostStop" and rows[4].sequence==4 and rows[4].tick==anchor+1242,
+        "native display application or terminal row changed in the projection")
     local a, b = input.Recipients.A.Observations, input.Recipients.B.Observations
     assert(identity.decimal(input.Launcher.sessionId)==session and a.baseline.bodyId==session and
         a.baseline.owner==data.decode("null") and b.baseline.owner==ids.B and

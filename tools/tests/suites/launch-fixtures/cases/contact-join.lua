@@ -264,5 +264,30 @@ function check(ctx,row,spec,work)
         assert(not ok and tostring(reason):find(refusal[1],1,true),
             "Wrong contact refusal " .. i .. ": " .. tostring(reason))
     end
-    return {result="pass",unit=row.id,positive=1,refusals=#refusals}
+    -- Give each negative its own pinned copy. Keep the accepted log intact.
+    local function presenter_refusal(role,name,reason,change)
+        local open,last = opening(),retained()
+        local original = sources.read(last[role].Log.Path,last[role].Log.Sha256,false,67108864)
+        local first = assert(original:find("client_d29_presenter_v1 ",1,true))
+        assert(first > 1 and original:sub(first-1,first-1) == "\n","Wrong fixture presenter line")
+        local prefix,line = original:sub(1,first-1),original:sub(first)
+        assert(line:match("^client_d29_presenter_v1 [^\n]+\n$"),"Expected one terminal fixture presenter line")
+        last[role].Log = write("presenter-" .. role .. "-" .. name .. ".log",prefix .. change(line))
+        local ok,problem = pcall(sources.contact_originals,data,selection,anchor,open,last)
+        assert(not ok and tostring(problem):find(reason,1,true),
+            "Wrong original presenter refusal " .. role .. "/" .. name .. ": " .. tostring(problem))
+    end
+    for _,role in ipairs({"A","B"}) do
+        presenter_refusal(role,"missing","missing original presenter result",function() return "" end)
+        presenter_refusal(role,"duplicate","malformed or duplicate original presenter return",
+            function(line) return line .. line end)
+    end
+    presenter_refusal("A","late-after-tick","Unavailable original A first offer and passive B.",function(line)
+        local changed,count = line:gsub('("after_tick":)(%d+)',function(key,tick)
+            return key .. (tonumber(tick)+1)
+        end)
+        assert(count == 1,"Expected one original after_tick")
+        return changed
+    end)
+    return {result="pass",unit=row.id,positive=1,refusals=#refusals+5}
 end

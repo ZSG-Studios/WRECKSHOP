@@ -347,16 +347,21 @@ local function moving_release(j,a,client,body,tick,x,src)
         BeforeCommit=before.sequence,Commit=after.sequence}
 end
 
-function verify(proof,c,j,original,replacement,scripts,frame,src,observerA,movingOriginals,require_last_receive,transport)
-    local anchor=c.AnchorTick
-    local hold,take,move,finish=anchor+94,anchor+220,anchor+240,anchor+254
+function verify_original_a_admission(proof,c,j,old,new,observerA,hold,src)
     local moving=proof=="crash-rejoin-moving-owner"
-    local absentMove,release=anchor+150,anchor+214
-    local baseline=replacement.baseline
-    local old,new=j.admissions[original.baseline.epoch],j.admissions[baseline.epoch]
-    local ret=j.retired[old.epoch]
+    local concurrent=proof=="concurrent-same-player"
+    local concurrent_a=concurrent and c.Lifecycle.AProcess~=nil
+    if concurrent then
+        assert(concurrent_a==(observerA~=nil),"unbound concurrent original A")
+        if concurrent_a then
+            local process=c.Lifecycle.AProcess
+            assert(src.positive(process) and process~=c.Lifecycle.OriginalProcess and
+                process~=c.Lifecycle.ReplacementProcess and process~=c.HostProcess,
+                "concurrent original A shares a role identity")
+        end
+    end
     local a
-    if moving or proof=="crash-rejoin-inside-timeout" then
+    if moving or proof=="crash-rejoin-inside-timeout" or concurrent_a then
         a=assert(j.admissions[observerA.baseline.epoch],"Missing original A admission")
         assert(a.player~=old.player and a.player~=new.player and a.peer~=old.peer and a.peer~=new.peer
             and src.positive(a.tick) and a.tick<=observerA.baseline.tick and observerA.baseline.tick<hold
@@ -365,6 +370,29 @@ function verify(proof,c,j,original,replacement,scripts,frame,src,observerA,movin
     for epoch in pairs(j.admissions) do
         assert(epoch==old.epoch or epoch==new.epoch or (a and epoch==a.epoch),"additional peer")
     end
+    return a,concurrent_a,concurrent
+end
+
+function verify_original_a_continuity(j,a,observerA,c,old,new,ret,hold,finish,body,held,src)
+    local initial,initialLink=matched(j,a,observerA,observerA.baseline.tick,src)
+    local seen,seenLink=matched(j,a,observerA,hold,src)
+    local finalA,finalLink=matched(j,a,observerA,finish,src)
+    verify_final_retirement(j.retired[a.epoch],finish,finalLink.Publication,src,"original A")
+    assert(initial.bodyId==body and initialLink.Publication<old.sequence and seen==held and seenLink.Publication<ret.sequence and
+        finalA.bodyId==body and finalLink.Publication>new.sequence,"A did not span the original B hold and replacement")
+    return {Process=c.Lifecycle.AProcess,Epoch=a.epoch,Peer=a.peer,Player=a.player,
+        Admission=a.sequence,Baseline=initialLink,Hold=seenLink,Final=finalLink}
+end
+
+function verify(proof,c,j,original,replacement,scripts,frame,src,observerA,movingOriginals,require_last_receive,transport)
+    local anchor=c.AnchorTick
+    local hold,take,move,finish=anchor+94,anchor+220,anchor+240,anchor+254
+    local moving=proof=="crash-rejoin-moving-owner"
+    local absentMove,release=anchor+150,anchor+214
+    local baseline=replacement.baseline
+    local old,new=j.admissions[original.baseline.epoch],j.admissions[baseline.epoch]
+    local ret=j.retired[old.epoch]
+    local a,concurrent_a,concurrent=verify_original_a_admission(proof,c,j,old,new,observerA,hold,src)
     for _,r in ipairs({old,new,ret}) do
         for _,k in ipairs({"peer","epoch","player","tick","elapsedNs"}) do assert(src.positive(r[k])) end
     end
@@ -406,16 +434,8 @@ function verify(proof,c,j,original,replacement,scripts,frame,src,observerA,movin
         Retirement=ret.sequence,ReplacementAdmission=new.sequence,Barrier=h.EvidenceId,
         ReplacementStartOrder=c.Lifecycle.ReplacementStartOrder,OriginalExitOrder=c.Lifecycle.OriginalExitOrder,
         ReplacementAttemptOrder=c.Lifecycle.ReplacementAttemptOrder},OriginalBaseline=openingLink,Hold=heldLink,Ticks={}}
-    local concurrent=proof=="concurrent-same-player"
     if a then
-        local initial,initialLink=matched(j,a,observerA,observerA.baseline.tick,src)
-        local seen,seenLink=matched(j,a,observerA,hold,src)
-        local finalA,finalLink=matched(j,a,observerA,finish,src)
-        verify_final_retirement(j.retired[a.epoch],finish,finalLink.Publication,src,"original A")
-        assert(initial.bodyId==body and initialLink.Publication<old.sequence and seen==held and seenLink.Publication<ret.sequence and
-            finalA.bodyId==body and finalLink.Publication>new.sequence,"A did not span the original B hold and replacement")
-        refs.OriginalA={Process=c.Lifecycle.AProcess,Epoch=a.epoch,Peer=a.peer,Player=a.player,
-            Admission=a.sequence,Baseline=initialLink,Hold=seenLink,Final=finalLink}
+        refs.OriginalA=verify_original_a_continuity(j,a,observerA,c,old,new,ret,hold,finish,body,held,src)
     end
     if moving then
         moving_offers(anchor,scripts,original,observerA)
@@ -475,6 +495,10 @@ function verify(proof,c,j,original,replacement,scripts,frame,src,observerA,movin
     local acquisition=effect(take,new,replacement,"take","ReplacementTake")
     local motion=effect(move,new,replacement,"right","ReplacementMotion")
     for _,e in ipairs(j.effects) do
+        if concurrent_a and e.tick<=finish then
+            assert(e.peer~=a.peer and e.epoch~=a.epoch and e.player~=a.player,
+                "passive concurrent original A applied an input")
+        end
         if moving and e.tick<=finish then
             local opening=e.epoch==a.epoch and e.peer==a.peer and e.player==a.player and
                 (e.tick==anchor+30 or (e.tick>=anchor+60 and e.tick<=anchor+79) or e.tick==absentMove)
@@ -509,7 +533,12 @@ function verify(proof,c,j,original,replacement,scripts,frame,src,observerA,movin
     end
     verify_final_retirement(j.retired[new.epoch],finish,previousLink.Publication,src)
     if concurrent and transport then
-        refs.OldTransportClosure=old_transport_closure(j,old,new,previousLink,transport)
+        local closure=old_transport_closure(j,old,new,previousLink,transport)
+        refs.OldTransportClosure=closure
+        if concurrent_a then
+            refs.OriginalA.AfterTransportClosure=closure.Status=="observed" and
+                closure.ClosureSequence<refs.OriginalA.Final.Publication
+        end
     end
     assert(prev.revision>first.revision,"missing revised replacement state")
     local final=replacement.snapshots[finish]

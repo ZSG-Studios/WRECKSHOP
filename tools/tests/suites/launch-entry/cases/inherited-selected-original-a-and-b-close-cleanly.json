@@ -1,0 +1,5 @@
+{
+  "id": "inherited-selected-original-a-and-b-close-cleanly",
+  "filter": "steady_initial::inherited_tests::inherited_selected_original_a_and_b_close_cleanly",
+  "source": "tools/pipeline/domains/launch/native/src/cases/inherited_selected_original_a_and_b_close_cleanly.rs"
+}

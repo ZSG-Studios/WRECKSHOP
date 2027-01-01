@@ -229,6 +229,67 @@ local function with_game_harness(ctx,e,private,argv,output,opt,command)
     return output_text,error_text
 end
 
+-- rustc records these two crate-local environment dependencies in dep-info.
+-- Only the primary Windows product routes set them, after caller env validation.
+local function product_fingerprints(e, argv)
+    if e.host ~= "windows" or e.slot or (argv[1] ~= "build" and argv[1] ~= "run") then return {} end
+    local game, worker
+    local defaults, dev, features = true, true, {}
+    for i, arg in ipairs(argv) do
+        if arg == "--" then break end
+        if arg == "--no-default-features" then defaults = false end
+        if arg == "--release" or arg == "-r" then dev = false end
+        local profile = arg == "--profile" and argv[i + 1] or arg:match("^%-%-profile=(.+)$")
+        if profile and profile ~= "dev" then dev = false end
+        if arg == "--all-features" then features["test-incompatible-client"] = true end
+        local requested = (arg == "--features" or arg == "-F") and argv[i + 1]
+            or arg:match("^%-%-features=(.+)$")
+        if requested then
+            for feature in requested:gmatch("[^,%s]+") do
+                features[feature:gsub("^wreckshop/", "")] = true
+            end
+        end
+        if arg == "--workspace" then
+            game, worker = true, true
+        elseif arg == "-p" or arg == "--package" then
+            game = game or argv[i + 1] == "wreckshop"
+            worker = worker or argv[i + 1] == "wreckshop-worker"
+        elseif arg == "--package=wreckshop" then
+            game = true
+        elseif arg == "--package=wreckshop-worker" then
+            worker = true
+        end
+    end
+    local result = {}
+    if game then
+        local paths = {"Cargo.toml", "Cargo.lock", ".cargo", "game",
+            "experiences/movement/experience.toml", "experiences/movement/shared/profile.toml",
+            "experiences/movement/client/profile.toml", "experiences/movement/server/profile.toml"}
+        -- steady_initial_start is compiled only by the ordinary Windows debug client.
+        if dev and (defaults or features.client) and not features.server and
+            not features["gameplay-trial"] and not features["test-incompatible-client"] then
+            table.insert(paths, "tools/pipeline/domains/launch/native/src/steady_initial_protocol.rs")
+        end
+        -- These are the exact package definitions embedded by addon-host/sources.rs.
+        for _, language in ipairs({"rust", "c", "cpp", "zig", "odin", "c3", "assemblyscript", "csharp", "luau"}) do
+            local package = "addons/" .. language .. "/movement/"
+            table.join2(paths, {package .. "addon.toml", package .. "client/profile.toml", package .. "server/profile.toml"})
+        end
+        local inputs = e.files.snapshot(e.root, paths)
+        local shared_job = "game/runtime/addon-worker/src/job.rs"
+        for key in pairs(inputs) do
+            if key ~= shared_job and key:match("^game/runtime/addon%-worker/") then inputs[key] = nil end
+        end
+        result.WRECKSHOP_PRODUCT_GAME_INPUT_SHA256 = e.files.fingerprint(inputs)
+    end
+    if worker then
+        local inputs = e.files.snapshot(e.root, {"Cargo.toml", "Cargo.lock", ".cargo",
+            "game/runtime/addon-worker", "game/runtime/bindings"})
+        result.WRECKSHOP_PRODUCT_WORKER_INPUT_SHA256 = e.files.fingerprint(inputs)
+    end
+    return result
+end
+
 function invoke(ctx,e,argv,opt)
     opt = opt or {}
     local worker_root = opt.envs and opt.envs.WRECKSHOP_WORKER_CHECK_ROOT
@@ -254,8 +315,20 @@ function invoke(ctx,e,argv,opt)
         opt.envs.CARGO_NET_OFFLINE = "false"
     end
     local function command(opt)
+        local fingerprints = product_fingerprints(e, argv)
+        if fingerprints.WRECKSHOP_PRODUCT_GAME_INPUT_SHA256 or fingerprints.WRECKSHOP_PRODUCT_WORKER_INPUT_SHA256 then
+            opt = table.copy(opt)
+            opt.envs = table.copy(opt.envs or {})
+            for key, value in pairs(fingerprints) do opt.envs[key] = value end
+        end
         local stdout, stderr = e.invoke(e,e.cargo,argv,opt)
         assert(not ctx.cancelled or not ctx.cancelled(), "cancelled during Cargo")
+        if fingerprints.WRECKSHOP_PRODUCT_GAME_INPUT_SHA256 or fingerprints.WRECKSHOP_PRODUCT_WORKER_INPUT_SHA256 then
+            local current = product_fingerprints(e, argv)
+            for key, value in pairs(fingerprints) do
+                assert(current[key] == value, "Product package inputs changed during Cargo")
+            end
+        end
         return stdout, stderr
     end
     if argv[1] == "test" then

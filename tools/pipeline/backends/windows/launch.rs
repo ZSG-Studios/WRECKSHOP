@@ -106,14 +106,39 @@ fn quote(arg: &str) -> String {
     out
 }
 
-fn image(pid: u32) -> io::Result<String> {
-    let process = own(unsafe { OpenProcess(0x1000, 0, pid) })?;
+fn image(process: &OwnedHandle) -> io::Result<String> {
     let mut buf = vec![0u16; 32768];
     let mut len = buf.len() as u32;
     checked(unsafe { QueryFullProcessImageNameW(process.as_raw_handle(), 0, buf.as_mut_ptr(), &mut len) })?;
     let name = String::from_utf16_lossy(&buf[..len as usize]);
     Ok(Path::new(&name).file_stem().ok_or_else(|| io::Error::other("missing process name"))?
         .to_string_lossy().to_lowercase())
+}
+
+pub(super) fn census_after_image_error(
+    error: io::Error,
+    started: usize,
+    accounting: impl FnOnce() -> io::Result<(usize, usize)>,
+) -> io::Result<Census> {
+    // A process can terminate between the job's PID list and its image lookup.
+    // Use only a fresh empty observation of this same job, before termination.
+    if matches!(error.raw_os_error(), Some(5 | 87)) {
+        if let Ok((total, 0)) = accounting() {
+            if total >= started {
+                return Ok(Census { started: total, complete: true, remaining: Vec::new() });
+            }
+        }
+    }
+    Err(error)
+}
+
+pub(super) fn complete_process_count(header: usize, capacity: usize) -> io::Result<usize> {
+    let assigned = header as u32 as usize;
+    let count = header >> 32;
+    if count != assigned || count > capacity {
+        return Err(io::Error::other("truncated process list"));
+    }
+    Ok(count)
 }
 
 pub struct Tree {
@@ -125,7 +150,27 @@ pub struct Tree {
 impl Tree {
     pub fn start(argv: &[String], cwd: &Path, dir: &Path, deadline: Instant, _: bool,
                  writers: [io::PipeWriter; 2], parent: u32) -> io::Result<Self> {
-        let stdin = std::fs::File::open("NUL")?;
+        Self::start_inner(argv,cwd,dir,deadline,writers,parent,None)
+    }
+
+    pub fn start_steady(argv: &[String], cwd: &Path, dir: &Path, deadline: Instant,
+        writers: [io::PipeWriter;2], parent:u32, nomination:crate::steady_initial::Nomination,
+        capture:&str) -> io::Result<Self> {
+        Self::start_inner(argv,cwd,dir,deadline,writers,parent,Some((nomination,capture)))
+    }
+
+    fn start_inner(argv:&[String],cwd:&Path,dir:&Path,deadline:Instant,
+        writers:[io::PipeWriter;2],parent:u32,
+        selected:Option<(crate::steady_initial::Nomination,&str)>) -> io::Result<Self> {
+        use std::io::Write;
+        // Ordinary stdin remains NUL. Selected stdin is a single bounded,
+        // anonymous own-child bootstrap; no argv/env selector or named endpoint.
+        let ordinary_stdin = if selected.is_none() {Some(std::fs::File::open("NUL")?)} else {None};
+        let (selected_stdin, mut delivery) = if selected.is_some() {
+            let (reader,writer)=io::pipe()?;
+            checked(unsafe {SetHandleInformation(writer.as_raw_handle(),1,0)})?;
+            (Some(reader),Some(writer))
+        } else {(None,None)};
         let application: Vec<_> = argv[0].encode_utf16().chain([0]).collect();
         let directory: Vec<_> = cwd.as_os_str().encode_wide().chain([0]).collect();
         let command = argv.iter().map(|arg| quote(arg)).collect::<Vec<_>>().join(" ");
@@ -139,7 +184,7 @@ impl Tree {
             let mut startup: Startup = zeroed();
             startup.size = size_of::<Startup>() as u32;
             startup.flags = 0x100;
-            startup.stdin = stdin.as_raw_handle();
+            startup.stdin = selected_stdin.as_ref().map(|r|r.as_raw_handle()).unwrap_or_else(|| ordinary_stdin.as_ref().unwrap().as_raw_handle());
             startup.stdout = writers[0].as_raw_handle();
             startup.stderr = writers[1].as_raw_handle();
             for handle in [startup.stdin, startup.stdout, startup.stderr] {
@@ -152,7 +197,8 @@ impl Tree {
                 SUSPENDED | NO_WINDOW, null_mut(), directory.as_ptr(), &mut startup, &mut info))?;
             // The suspended child now owns its copies. Only descendants may keep the pipes open.
             drop(writers);
-            drop(stdin);
+            drop(selected_stdin);
+            drop(ordinary_stdin);
             let process = own(info.process)?;
             let abort = |error: io::Error| {
                 // Keep the start error. Even if termination fails, the child may have already exited.
@@ -165,6 +211,20 @@ impl Tree {
             };
             let thread = own(info.thread).map_err(&abort)?;
             checked(AssignProcessToJobObject(job.as_raw_handle(), process.as_raw_handle())).map_err(&abort)?;
+            if let Some((nomination,capture))=selected {
+                let [mut created,mut exited,mut kernel,mut user]=[FileTime::default();4];
+                checked(GetProcessTimes(process.as_raw_handle(),&mut created,&mut exited,&mut kernel,&mut user))
+                    .map_err(&abort)?;
+                let message=crate::steady_initial_protocol::Delivery {nomination,pid:info.pid,
+                    created:created.ticks(),supervisor:std::process::id(),native_capture:capture.into()}.encode();
+                if created.ticks()==0 || message.len()>crate::steady_initial_protocol::LIMIT {
+                    return Err(abort(io::Error::other("Initial Steady bootstrap bound differs")));
+                }
+                delivery.as_mut().unwrap().write_all(message.as_bytes()).map_err(&abort)?;
+                // Writer never reaches the child. Complete bytes and EOF precede
+                // ResumeThread; a child cannot wait on an open parent writer.
+                drop(delivery.take());
+            }
             if crate::cancelled(dir, parent) {
                 return Err(abort(io::Error::other("resume cancelled")));
             }
@@ -255,13 +315,28 @@ impl Tree {
             let mut ids = vec![0usize; active + 32];
             checked(unsafe { QueryInformationJobObject(self.job.as_raw_handle(), 3, ids.as_mut_ptr().cast(),
                 (ids.len() * size_of::<usize>()) as u32, null_mut()) })?;
-            let count = ids[0] >> 32;
-            if count >= ids.len() { return Err(io::Error::other("truncated process list")); }
+            let count = complete_process_count(ids[0], ids.len() - 1)?;
+            if count == 0 {
+                let (total, active) = self.accounting()?;
+                if active != 0 {
+                    return Err(io::Error::other("owned job remains active after empty process list"));
+                }
+                if total < started {
+                    return Err(io::Error::other("owned job process total regressed after empty process list"));
+                }
+                return Ok(Census { started: total, complete: true, remaining });
+            }
             for id in &ids[1..1+count] {
-                match image(*id as u32) {
+                let pid = u32::try_from(*id).map_err(|_| io::Error::other("invalid job process ID"))?;
+                if pid == self.pid {
+                    remaining.push(image(&self.process)?);
+                    continue;
+                }
+                let name = own(unsafe { OpenProcess(0x1000, 0, pid) })
+                    .and_then(|process| image(&process));
+                match name {
                     Ok(name) => remaining.push(name),
-                    Err(error) if error.raw_os_error() == Some(87) => continue, // exited after query
-                    Err(error) => return Err(error),
+                    Err(error) => return census_after_image_error(error, started, || self.accounting()),
                 }
             }
         }

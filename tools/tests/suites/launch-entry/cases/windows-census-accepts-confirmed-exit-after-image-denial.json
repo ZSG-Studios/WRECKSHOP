@@ -1,0 +1,5 @@
+{
+  "id": "windows-census-accepts-confirmed-exit-after-image-denial",
+  "filter": "windows_census::windows_census_accepts_confirmed_exit_after_image_denial",
+  "source": "tools/pipeline/domains/launch/native/src/cases/windows_census_accepts_confirmed_exit_after_image_denial.rs"
+}

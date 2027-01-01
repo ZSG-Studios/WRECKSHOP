@@ -1,0 +1,6 @@
+{
+  "id": "exact-original-roles-accept-without-starting-a-client",
+  "filter": "runtime::launch::steady_initial_start::tests::exact_original_roles_accept_without_starting_a_client",
+  "source": "game/runtime/launch/cases/steady_initial_start/exact_original_roles_accept_without_starting_a_client.rs",
+  "windows_only": true
+}

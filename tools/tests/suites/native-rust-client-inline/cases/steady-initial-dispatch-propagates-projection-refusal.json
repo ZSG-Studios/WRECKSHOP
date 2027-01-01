@@ -1,0 +1,6 @@
+{
+  "id": "steady-initial-dispatch-propagates-projection-refusal",
+  "filter": "runtime::launch::steady_initial_dispatch_tests::steady_initial_dispatch_propagates_projection_refusal",
+  "source": "game/runtime/launch/cases/steady_initial_dispatch_propagates_projection_refusal.rs",
+  "windows_only": true
+}

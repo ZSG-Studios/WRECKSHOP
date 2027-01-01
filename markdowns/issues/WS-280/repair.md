@@ -1,0 +1,7 @@
+# Repair
+
+[Overview](README.md)
+
+2027-01-01 · The [inherited fixture](../../../tools/pipeline/domains/launch/native/src/steady_initial_inherited_tests.rs) assumed one lifetime job member. The [Windows startup contract](../../../tools/pipeline/backends/windows/launch.lua#L2) expects a normal total of two and identifies the Windows console host as a job member. The [Windows backend](../../../tools/pipeline/backends/windows/launch.rs) uses the same job path for ordinary and selected starts. Its cleanup returns total processes after observing zero active processes.
+
+Startup updated only the inherited fixture. The original B22 plan pinned SHA256 `056450ED3087533732D190EF0E7DA0E0778A0ED132FE29FA168858334024C5B7`. Installed fixture SHA256 is `A571F5CA7B24A731450BFE2E364BA1DF4ED0AD93E5CDA1378609CAE998BBDD27`. In a fresh case directory, the original child signals that it is running and waits within the fixture timeout for the parent census. The parent records the census and requires a complete result with exactly the harness image stem and `conhost`, with lifetime count equal to those members. It then requires an empty job with the same total and retains the original exit and streams. Selected A and B each require their own exact success marker. The default and invalid cases retain their original outcome requirements. Unknown members, unexpected totals and incomplete process observations fail the fixture.

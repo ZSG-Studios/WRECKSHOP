@@ -52,6 +52,24 @@ function restore(api, review, saved)
     return checkpoint
 end
 
+function recovery(api, request, ledger, revision, parent)
+    local result = {Revision=revision, Parent=parent}
+    if request.Thread == nil then
+        assert(request.Lookup == nil, "Recovery lookup requires a target thread")
+        return result
+    end
+    assert(type(request.Thread) == "string" and request.Thread:find("%S"),
+           "Expected an exact recovery target thread")
+    assert(request.Lookup == nil or (type(request.Lookup) == "string" and request.Lookup:find("%S")),
+           "Expected a recovery lookup key")
+    local delivery = import("delivery", {rootdir=path.join(api.root, "tools", "pipeline", "domains", "scheduling"),
+                                         anonymous=true})
+    assert(type(delivery.lookup) == "function", "Assignment recovery reader unavailable")
+    result.Assignments = assert(delivery.lookup(api, ledger, request.Thread, request.Lookup),
+                                "No unique active assignment for this recovery lookup")
+    return result
+end
+
 function run(root, request, file, digest)
     local api = handoff.create(root)
     local data = import("core.data", {rootdir=path.join(root, "tools", "pipeline"), anonymous=true})
@@ -69,7 +87,8 @@ function run(root, request, file, digest)
     local recover = request.Recover == true
     if recover then
         for key in pairs(request) do
-            assert(key == "Stage" or key == "Recover", "Recovery is read-only")
+            assert(key == "Stage" or key == "Recover" or key == "Thread" or key == "Lookup",
+                   "Recovery is read-only")
         end
         assert(#revisions > 0, "No delivery history to recover")
     end
@@ -96,8 +115,9 @@ function run(root, request, file, digest)
             parent = api.fingerprint(saved)
         end
         if recover then
+            local response = recovery(api, request, saved.Ledger, n, parent)
             assert(hash.sha256(file) == digest, "Scheduling input changed")
-            print("%s", json.encode({Revision=n, Parent=parent}, {pure=true, orderkeys=true}))
+            print("%s", json.encode(response, {pure=true, orderkeys=true}))
             return
         end
         assert(parent == request.Parent and request.Fresh ~= true, "Schedule history mismatch")

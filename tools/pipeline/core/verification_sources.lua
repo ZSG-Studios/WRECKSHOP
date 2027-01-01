@@ -43,6 +43,39 @@ local function private_sources(files, root)
     end
 end
 
+-- Use the native hold only for the reviewed ordinary primary selections.
+local held_harness_suites = {
+    ["native-rust-client"] = true,
+    ["native-rust-client-inline"] = true,
+    ["native-rust-server"] = true,
+    ["native-rust-trial-client"] = true,
+    ["native-rust-trial-server"] = true,
+}
+
+function receipt_holder_eligible(ctx, suite, scope)
+    return held_harness_suites[suite] == true and scope == "suite"
+        and ctx.host == "windows" and ctx.target == "windows" and ctx.host_arch == "x86_64"
+        and ctx.target_arch == "x86_64" and ctx.offline == true and not ctx.diagnostic
+        and not ctx.compact_role_publication_sha256 and not ctx.slot and not ctx.data_root
+        and not os.getenv("WRECKSHOP_VALIDATION_SLOT")
+        and not os.getenv("WRECKSHOP_VALIDATION_JOB") and not os.getenv("WRECKSHOP_VALIDATION_DATA")
+        and not os.getenv("WRECKSHOP_VALIDATION_STEP")
+end
+
+function receipt_holder_inputs()
+    local inputs = {}
+    for _, name in ipairs({"process.lua","workspace.lua","maps.lua","client_control.lua","streams.lua",
+                           "native/holder.lua","native/Cargo.toml","native/Cargo.lock","native/src/main.rs",
+                           "native/src/steady_initial.rs","native/src/steady_initial_protocol.rs",
+                           "native/src/group.rs","native/src/hold.rs","native/src/streams.rs",
+                           "native/src/streams/windows.rs","native/src/lifecycle.rs","native/src/contact_clock.rs"}) do
+        table.insert(inputs,"tools/pipeline/domains/launch/" .. name)
+    end
+    table.join2(inputs,{"tools/pipeline/backends/windows/launch.lua",
+                        "tools/pipeline/backends/windows/launch.rs","tools/windows/zig.rs"})
+    return inputs
+end
+
 local guest_languages = {"rust","c","cpp","zig","odin","c3","assemblyscript","csharp","luau"}
 
 function guest_inputs(cases)
@@ -186,6 +219,8 @@ local function collect(options, plan, files)
         elseif plan.name == "launch-entry" and row.id == "refused-role-checked-identity" then
             native(files, root, "tools/pipeline/domains/backlog/common.lua")
         elseif plan.name == "launch-entry" and row.id == "role-input-holder-native" then
+            pin_inputs(files, root, receipt_holder_inputs())
+            native(files, root, "tools/pipeline/domains/backlog/rust.lua")
             private_sources(files, root)
             native(files, root, ".cargo/config.toml")
             for _, source in ipairs({"tools/pipeline/domains/launch/process.lua",
@@ -223,6 +258,18 @@ local function collect(options, plan, files)
                                     "src/streams/windows.rs", "src/lifecycle.rs", "src/contact_clock.rs",
                                     "src/cases/pin_publication.rs", "src/cases/stream_publication.rs",
                                     "src/cases/observation_failure.rs", "src/hold.rs", "src/cases/hold_custody.rs",
+                                    "src/steady_initial.rs",
+                                    "src/steady_initial_protocol.rs",
+                                    "src/steady_initial_inherited_tests.rs",
+                                    "src/cases/fixed_original_variants_and_default.rs",
+                                    "src/cases/crossed_invalid_and_trailing_fields_refuse.rs",
+                                    "src/cases/ordinary_native_modes_do_not_consume_selected_metadata.rs",
+                                    "src/cases/inherited_selected_original_a_and_b_close_cleanly.rs",
+                                    "src/cases/inherited_default_remains_nul_and_closes_cleanly.rs",
+                                    "src/cases/inherited_invalid_nomination_refuses_and_closes_cleanly.rs",
+                                    "src/cases/windows_census.rs",
+                                    "src/cases/windows_census_accepts_confirmed_exit_after_image_denial.rs",
+                                    "src/cases/windows_census_refuses_unproved_exit_after_image_denial.rs",
                                     "src/cases/hold_refuses_inputs_it_cannot_own.rs",
                                     "src/cases/hold_refuses_writes_while_held.rs",
                                     "src/cases/hold_releases_when_its_launcher_is_gone.rs",
@@ -503,12 +550,46 @@ local function collect(options, plan, files)
         include(files, path.join(foundry, "blender"), "**.py")
         include(files, path.join(foundry, "validation"), "**.py")
         native(files, root, "tools/foundry/blender/blender_manifest.toml")
+        native(files, root, "tools/foundry/blender/README.md")
+        native(files, root, "LICENSES/MIT.txt")
+    end
+    if receipt_holder_eligible(options, plan.name, plan.scope) then
+        pin_inputs(files, root, receipt_holder_inputs())
     end
     if game_harness[plan.name] or plan.name == "layout" then private_sources(files, root) end
     if plan.name == "native-rust-client" or plan.name == "native-rust-client-inline" then
         -- Rust compiles the shared startup tests before applying either harness's exact filter.
         native(files, root, "game/runtime/startup.rs")
+        if options.host == "windows" then
+            native(files, root, "tools/pipeline/domains/launch/native/src/steady_initial_protocol.rs")
+            native(files, root, "tools/pipeline/domains/launch/native/src/cases/fixed_original_variants_and_default.rs")
+            native(files, root, "tools/pipeline/domains/launch/native/src/cases/crossed_invalid_and_trailing_fields_refuse.rs")
+            native(files, root, "game/client/steady_projection.rs")
+        end
         native(files, root, "game/runtime/cases/startup/a_task_cancelled_before_it_ran_counts_until_its_values_drop.rs")
+    end
+    if options.host == "windows" and not options.slot and
+       (plan.name == "native-rust-client" or plan.name == "native-rust-client-inline" or
+        plan.name == "native-rust-trial-client") then
+        -- The client harness embeds these literals before libtest applies its filter.
+        for _, role in ipairs({"a", "b"}) do
+            native(files, root, "game/client/play/cases/presenter_order/presenter_" .. role .. ".txt")
+        end
+    end
+    if options.host == "windows" and not options.slot and
+       (plan.name == "native-rust-client" or plan.name == "native-rust-client-inline" or
+        plan.name == "native-rust-trial-client" or plan.name == "native-rust-server" or
+        plan.name == "native-rust-trial-server") then
+        include(files, path.join(root, "game/cases/main"), "**.rs")
+        -- Keep the game crate's embedded Movement documents pinned through final readback.
+        for _, name in ipairs({"experience.toml", "shared/profile.toml", "client/profile.toml", "server/profile.toml"}) do
+            native(files, root, "experiences/movement/" .. name)
+        end
+        for _, lang in ipairs(guest_languages) do
+            for _, name in ipairs({"addon.toml", "client/profile.toml", "server/profile.toml"}) do
+                native(files, root, "addons/" .. lang .. "/movement/" .. name)
+            end
+        end
     end
     if plan.name == "discovery" or plan.name == "layout" then
         for _, name in ipairs({"Cargo.toml", "Cargo.lock", "markdowns/plan/delivery.md",

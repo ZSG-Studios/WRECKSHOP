@@ -1,0 +1,6 @@
+{
+  "id": "removes-decorations-only-when-stock-frames-do-not-fit",
+  "filter": "client::rendering::steady_window::tests::removes_decorations_only_when_stock_frames_do_not_fit",
+  "source": "game/client/rendering/cases/steady_window/removes_decorations_only_when_stock_frames_do_not_fit.rs",
+  "windows_only": true
+}

@@ -277,6 +277,18 @@
         },
         {
           "Action": "Start",
+          "Role": "A",
+          "Player": "A",
+          "Attempt": 1
+        },
+        {
+          "Action": "Wait",
+          "Role": "A",
+          "Signal": "variant-a-first-baseline",
+          "By": 93
+        },
+        {
+          "Action": "Start",
           "Role": "BOriginal",
           "Player": "B",
           "Attempt": 1
@@ -320,6 +332,11 @@
         {
           "Action": "Stop",
           "Role": "BReplacement",
+          "Mode": "Clean"
+        },
+        {
+          "Action": "Stop",
+          "Role": "A",
           "Mode": "Clean"
         },
         {

@@ -5,6 +5,9 @@
   "reader": "viewer",
   "refusals": [
     {"change": "viewer-b-cue", "reason": "original B received or replayed a hidden contact cue"},
-    {"change": "early-begin", "reason": "viewer cue lacks its physical begin"}
+    {"change": "early-begin", "reason": "viewer cue lacks its physical begin"},
+    {"change": "viewer-third-contact-count", "reason": "wrong Full viewer physical step +1361"},
+    {"change": "viewer-third-contact-body", "reason": "wrong Full viewer physical step +1361"},
+    {"change": "viewer-third-contact-owner", "reason": "wrong Full viewer physical step +1361"}
   ]
 }

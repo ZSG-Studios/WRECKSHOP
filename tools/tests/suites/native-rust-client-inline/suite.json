@@ -67,6 +67,18 @@
     {"id": "unconfirmed-backlog-beyond-the-buffer-fails-the-stream", "file": "cases/unconfirmed-backlog-beyond-the-buffer-fails-the-stream.json", "native_source": "game/shared/networking/replication.rs"},
     {"id": "a-linked-export-is-refused", "file": "cases/a-linked-export-is-refused.json", "native_source": "game/runtime/selection.rs"},
     {"id": "frame-control-refuses-an-unfit-display", "file": "cases/frame-control-refuses-an-unfit-display.json", "native_source": "game/client/play/capture.rs"},
-    {"id": "contact-denial-decoded-originals-select-typed-presenters", "file": "cases/contact-denial-decoded-originals-select-typed-presenters.json", "native_source": "game/runtime/launch/contact_denial_startup.rs"}
+    {"id": "contact-denial-decoded-originals-select-typed-presenters", "file": "cases/contact-denial-decoded-originals-select-typed-presenters.json", "native_source": "game/runtime/launch/contact_denial_startup.rs"},
+    {"id":"decorated-exact-fit-uses-disjoint-initial-positions","file":"cases/decorated-exact-fit-uses-disjoint-initial-positions.json","native_source":"game/client/rendering/steady_window.rs"},
+    {"id":"removes-decorations-only-when-stock-frames-do-not-fit","file":"cases/removes-decorations-only-when-stock-frames-do-not-fit.json","native_source":"game/client/rendering/steady_window.rs"},
+    {"id":"refuses-ineligible-projection-without-a-window","file":"cases/refuses-ineligible-projection-without-a-window.json","native_source":"game/client/rendering/steady_window.rs"},
+    {"id":"measures-frame-delta-and-refuses-stale-or-inconsistent-projection","file":"cases/measures-frame-delta-and-refuses-stale-or-inconsistent-projection.json","native_source":"game/client/rendering/steady_window.rs"},
+    {"id":"steady-initial-descriptor-preserves-ordinary-defaults","file":"cases/steady-initial-descriptor-preserves-ordinary-defaults.json","native_source":"game/client/rendering/mod.rs"},
+    {"id":"absent-selection-preserves-default-and-partial-selection-refuses","file":"cases/absent-selection-preserves-default-and-partial-selection-refuses.json","native_source":"game/runtime/launch/steady_initial_start.rs"},
+    {"id":"exact-original-roles-accept-without-starting-a-client","file":"cases/exact-original-roles-accept-without-starting-a-client.json","native_source":"game/runtime/launch/steady_initial_start.rs"},
+    {"id":"crossed-and-nonoriginal-start-bindings-refuse","file":"cases/crossed-and-nonoriginal-start-bindings-refuse.json","native_source":"game/runtime/launch/steady_initial_start.rs"},
+    {"id":"actual-child-birth-owner-and-capture-are-required","file":"cases/actual-child-birth-owner-and-capture-are-required.json","native_source":"game/runtime/launch/steady_initial_start.rs"},
+    {"id":"steady-initial-dispatch-keeps-selected-role-and-measured-work","file":"cases/steady-initial-dispatch-keeps-selected-role-and-measured-work.json","native_source":"game/runtime/launch/mod.rs"},
+    {"id":"steady-initial-dispatch-propagates-projection-refusal","file":"cases/steady-initial-dispatch-propagates-projection-refusal.json","native_source":"game/runtime/launch/mod.rs"},
+    {"id":"steady-initial-projection-refuses-nonphysical-or-wrong-refresh","file":"cases/steady-initial-projection-refuses-nonphysical-or-wrong-refresh.json","native_source":"game/runtime/launch/mod.rs"}
   ]
 }

@@ -22,6 +22,36 @@
         "required:D456",
         "unlisted:tools/tests/suites/launch-fixtures/cases/contact-host-revalidation.lua"
       ]
+    },
+    {
+      "changes": [
+        [
+          "remove",
+          "/Consumers/508"
+        ],
+        [
+          "remove",
+          "/Consumers/507"
+        ],
+        [
+          "remove",
+          "/Consumers/506"
+        ],
+        [
+          "remove",
+          "/Consumers/505"
+        ]
+      ],
+      "expect": [
+        "required:D490",
+        "required:D491",
+        "required:D492",
+        "required:D493",
+        "unlisted:game/client/initial_window.rs",
+        "unlisted:game/runtime/launch/steady_initial_start.rs",
+        "unlisted:tools/pipeline/domains/launch/native/src/steady_initial.rs",
+        "unlisted:tools/pipeline/domains/launch/steady_initial_window.lua"
+      ]
     }
   ]
 }

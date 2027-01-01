@@ -42,6 +42,24 @@ function check(ctx,row,spec)
     end
     refused("Unexpected --"..name,options.check_live,"live-compare",{[name]=digest},"run")
 
+    -- The two independent live-normalize reviews each require a complete option pair.
+    local full_review,denial_review="full-display-review-input","review-input"
+    local function normalize(selected)
+        selected["log-directory"]="closed-logs"
+        options.check_live("live-normalize",selected,"closed-run")
+    end
+    normalize({})
+    for _,review in ipairs({full_review,denial_review}) do
+        local pin=review.."-sha256"
+        normalize({[review]="review.json",[pin]=digest})
+        local message="Missing or inapplicable --"..pin
+        refused(message,normalize,{[review]="review.json"})
+        refused(message,normalize,{[pin]=digest})
+    end
+    refused("Cannot combine Full display and AddonDenial reviews",normalize,
+        {[full_review]="full.json",[full_review.."-sha256"]=digest,
+         [denial_review]="denial.json",[denial_review.."-sha256"]=digest})
+
     -- The admission selector binds the option to the reviewed D29 case.
     local core={is_object=function(value) return type(value)=="table" end}
     local function input(case)

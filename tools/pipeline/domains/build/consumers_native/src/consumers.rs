@@ -118,6 +118,16 @@ impl Snapshot {
         for (letter,n) in [("C",16),("D",456)] {
             for i in 1..=n {let id=format!("{letter}{i:02}");if !ids.contains(id.as_str()){out.insert(format!("required:{id}"));}}
         }
+        for (id,path) in [
+            ("D490","game/client/initial_window.rs"),
+            ("D491","game/runtime/launch/steady_initial_start.rs"),
+            ("D492","tools/pipeline/domains/launch/native/src/steady_initial.rs"),
+            ("D493","tools/pipeline/domains/launch/steady_initial_window.lua"),
+        ] {
+            if !rows.iter().any(|row| row["Id"]==id && row["Path"]==path && row["Disposition"]=="keep") {
+                out.insert(format!("required:{id}"));
+            }
+        }
         for row in adapters.iter().chain(excluded){covered.insert(string(&row["Path"])?);}
         let owned=array(&self.inv["Packages"])?.iter().chain(array(&self.inv["Experiences"])?).filter(|r|r["State"]=="current")
             .map(|r|format!("{}/",field(r,"Path"))).collect::<Vec<_>>();

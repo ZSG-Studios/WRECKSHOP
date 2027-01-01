@@ -1,3 +1,49 @@
+-- Ordinary stock roles are independently verified by Build.private_role below.
+-- Only compact publications intentionally bind one shared source fingerprint.
+local function verify_publication_pair(server,client,compact_sha)
+    assert(server.role == "server" and client.role == "client", "Crossed role cost results")
+    local function pin(value)
+        return type(value)=="string" and #value==64 and value:match("^[0-9A-F]+$")
+    end
+    assert(pin(server.inputsSha256) and pin(client.inputsSha256),"Role publication input digest missing")
+    assert(server.before and client.before and pin(server.before.helperSha256) and
+        server.before.helperSha256 == client.before.helperSha256,"Server and client helper inputs differ")
+    if compact_sha then
+        assert(server.inputsSha256 == client.inputsSha256,"Compact server and client publication inputs differ")
+    end
+    return true
+end
+
+-- Inert controls of the exact pair predicate used by role-verification-cost.
+-- Production receipt freshness and per-role source checks remain in Build.
+local function check_publication_pairs(verify,protected)
+    local a,b,helper=string.rep("A",64),string.rep("B",64),string.rep("C",64)
+    local function pair()
+        return {role="server",inputsSha256=a,before={helperSha256=helper}},
+            {role="client",inputsSha256=b,before={helperSha256=helper}}
+    end
+    local function refusal(server,client,compact,reason)
+        local ok,err=protected(verify,server,client,compact)
+        assert(not ok and tostring(err):find(reason,1,true),"Expected exact role cost refusal: "..reason)
+    end
+    local server,client=pair()
+    assert(verify(server,client,nil)==true) -- real ordinary role-specific relation
+    refusal(server,client,a,"Compact server and client publication inputs differ")
+    client.inputsSha256=a
+    assert(verify(server,client,nil)==true) -- equality is also valid for ordinary roles
+    assert(verify(server,client,a)==true) -- compact shared relation retained
+    client.before.helperSha256=b
+    refusal(server,client,nil,"Server and client helper inputs differ")
+    refusal(server,client,a,"Server and client helper inputs differ")
+    server,client=pair()
+    refusal(client,server,nil,"Crossed role cost results")
+    client.inputsSha256=nil
+    refusal(server,client,nil,"Role publication input digest missing")
+    server,client=pair()
+    assert(verify(server,client,nil)==true)
+    return true
+end
+
 function check(ctx,row,spec,case_dir)
     assert(ctx.name == "launch-entry" and (ctx.scope == "case" or ctx.scope == "suite") and ctx.offline == true and
         ctx.host == "windows" and ctx.target == "windows" and ctx.host_arch == "x86_64" and
@@ -12,6 +58,8 @@ function check(ctx,row,spec,case_dir)
             "Expected an explicit compact publication SHA-256 for the focused role cost case")
     end
     local opts = {rootdir=ctx.root,anonymous=true}
+    local protected=import("lib.lua.pcall",{anonymous=true})
+    check_publication_pairs(verify_publication_pair,protected)
     local build = import("tools.pipeline.core.build",opts)
     local process = import("tools.pipeline.domains.launch.process",opts)
     local reference = import("tools.pipeline.domains.build.files",opts)
@@ -157,8 +205,7 @@ function check(ctx,row,spec,case_dir)
 
     local server = measure("server")
     local client = measure("client")
-    assert(server.inputsSha256 == client.inputsSha256 and server.before.helperSha256 == client.before.helperSha256,
-        "Server and client publication inputs differ")
+    verify_publication_pair(server,client,compact_sha)
     return {result="pass",diagnostic=ctx.diagnostic == true,target=env.target_triple,
         compactRolePublicationSha256=compact_sha,
         server=server,client=client}

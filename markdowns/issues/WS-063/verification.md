@@ -1,0 +1,7 @@
+# Verification
+
+[Overview](README.md)
+
+- The Windows offline rendering-performance run passed all 29 cases, including steady-host-trace-closure. Synthetic controls refused missing, changed and crossed capture bindings and checked paired terminal accounting and unavailable coverage. The cadence boundary accepted 1,980 on-time intervals out of 2,000 and refused 1,979 out of 2,000. This establishes offline reader and accounting behavior.
+- After MAIN binds the approved build, window workload, recorder and current launch inputs, run the existing measured 144 Hz reference. Use the pinned ordinary development build, one 60 Hz headless Host with a Rust worker, and two native 1280×720 Vulkan clients on loopback. Begin the shared 60-second interval after both original baselines and the 15-second settle. Require 3,600 completed Host ticks with zero boundary debt and the declared server critical-work limit. Both original clients need lossless physical presentation coverage, continuously visible and unoccluded surfaces, and stable focus. Apply the 99% on-time rule at 1/30 second and the 100 ms interval and edge-gap limits.
+- Unknown: the qualifying reference run's display and frame coverage, and its server result. Scripted input-to-visible response and the crowded workload are unavailable at Stage 1. Physical responsiveness, the proposed minimum profile, the 144 Hz stretch workload and dedicated-server qualification remain open under the [performance method](../../plan/acceptance.md#performance-method).

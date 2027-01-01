@@ -1,0 +1,6 @@
+{
+  "id": "steady-initial-dispatch-keeps-selected-role-and-measured-work",
+  "filter": "runtime::launch::steady_initial_dispatch_tests::steady_initial_dispatch_keeps_selected_role_and_measured_work",
+  "source": "game/runtime/launch/cases/steady_initial_dispatch_keeps_selected_role_and_measured_work.rs",
+  "windows_only": true
+}

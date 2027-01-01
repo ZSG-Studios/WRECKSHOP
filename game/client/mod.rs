@@ -2,6 +2,15 @@ pub mod play;
 pub mod rendering;
 
 mod paired_ready;
+#[cfg(all(windows, debug_assertions, not(any(feature = "gameplay-trial", feature = "test-incompatible-client"))))]
+pub(crate) mod initial_window;
+
+#[cfg(all(
+    windows,
+    debug_assertions,
+    not(any(feature = "gameplay-trial", feature = "test-incompatible-client"))
+))]
+pub(crate) mod steady_projection;
 
 #[cfg(all(
     test,
@@ -65,6 +74,32 @@ pub(crate) fn run(config: ClientConfig) -> Result<(), String> {
             Ok(app)
         },
     )
+}
+
+/// The approved Steady owner selects this typed route for each original independently.
+#[cfg(all(windows, debug_assertions, not(any(feature = "gameplay-trial", feature = "test-incompatible-client"))))]
+pub(crate) fn run_steady_initial_window(
+    config: ClientConfig, placement: initial_window::InitialWindow,
+) -> Result<(), String> {
+    if !live_supervised() || config.experience != "movement" || config.script.is_none()
+        || ["WRECKSHOP_FRAME_CONTROL", "WRECKSHOP_PAIRED_READY", "WRECKSHOP_H11_SELECTION",
+            "WRECKSHOP_ORDINARY_FULL_SELECTION", "WRECKSHOP_CONTACT_DENIAL_SELECTION"]
+            .iter().any(|key| std::env::var_os(key).is_some())
+    {
+        return Err("Initial window requires the selected ordinary Steady client".into());
+    }
+    placement.verify()?;
+    run_with_app_script_loader(config, None, play::Script::read_movement, move |supervised, script| {
+        let mut app = App::new();
+        app.add_plugins(platform_services);
+        rendering::steady_presentation(&mut app, placement)?;
+        finish_graphical_app(
+            &mut app,
+            |app| { app.add_plugins(networking::register); },
+            |app| { play::install(app, true, supervised, script); },
+        );
+        Ok(app)
+    })
 }
 
 fn startup_trace_requested(supervised: bool) -> bool {
@@ -324,10 +359,18 @@ fn compose_graphical_app(
     };
 
     app.add_plugins((platform_services, presentation));
-    install_network(&mut app);
-    install_play(&mut app);
-    rendering::lane_presentation(&mut app);
+    finish_graphical_app(&mut app, install_network, install_play);
     app
+}
+
+fn finish_graphical_app(
+    app: &mut App,
+    install_network: impl FnOnce(&mut App),
+    install_play: impl FnOnce(&mut App),
+) {
+    install_network(app);
+    install_play(app);
+    rendering::lane_presentation(app);
 }
 
 fn run_app(mut app: App, movement: bool, supervised: bool) -> Result<(), String> {

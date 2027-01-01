@@ -110,6 +110,14 @@
     {"id": "private-helper-binding-cost-held", "file": "cases/private-helper-binding-cost-held.json", "native_source": "tools/tests/suites/launch-entry/cases/private-helper-binding-cost.lua"},
     {"id": "role-input-holder-native", "file": "cases/role-input-holder-native.json", "native_source": "tools/tests/suites/launch-entry/cases/role-input-holder-native.lua"},
     {"id": "private-helper-release-stages", "file": "cases/private-helper-release-stages.json", "native_source": "tools/tests/suites/launch-entry/cases/private-helper-release-stages.lua"},
-    {"id": "trial-helper-layouts", "file": "cases/trial-helper-layouts.json", "native_source": "tools/tests/suites/launch-entry/cases/trial-helper-layouts.lua"}
+    {"id": "trial-helper-layouts", "file": "cases/trial-helper-layouts.json", "native_source": "tools/tests/suites/launch-entry/cases/trial-helper-layouts.lua"},
+    {"id": "windows-census-accepts-confirmed-exit-after-image-denial", "file": "cases/windows-census-accepts-confirmed-exit-after-image-denial.json", "native_source": "tools/tests/suites/launch-entry/fixtures/stream-publication-native.lua"},
+    {"id": "windows-census-refuses-unproved-exit-after-image-denial", "file": "cases/windows-census-refuses-unproved-exit-after-image-denial.json", "native_source": "tools/tests/suites/launch-entry/fixtures/stream-publication-native.lua"},
+    {"id":"fixed-original-variants-and-default","file":"cases/fixed-original-variants-and-default.json","native_source":"tools/tests/suites/launch-entry/fixtures/stream-publication-native.lua"},
+    {"id":"crossed-invalid-and-trailing-fields-refuse","file":"cases/crossed-invalid-and-trailing-fields-refuse.json","native_source":"tools/tests/suites/launch-entry/fixtures/stream-publication-native.lua"},
+    {"id":"ordinary-native-modes-do-not-consume-selected-metadata","file":"cases/ordinary-native-modes-do-not-consume-selected-metadata.json","native_source":"tools/tests/suites/launch-entry/fixtures/stream-publication-native.lua"},
+    {"id":"inherited-selected-original-a-and-b-close-cleanly","file":"cases/inherited-selected-original-a-and-b-close-cleanly.json","native_source":"tools/tests/suites/launch-entry/fixtures/stream-publication-native.lua"},
+    {"id":"inherited-default-remains-nul-and-closes-cleanly","file":"cases/inherited-default-remains-nul-and-closes-cleanly.json","native_source":"tools/tests/suites/launch-entry/fixtures/stream-publication-native.lua"},
+    {"id":"inherited-invalid-nomination-refuses-and-closes-cleanly","file":"cases/inherited-invalid-nomination-refuses-and-closes-cleanly.json","native_source":"tools/tests/suites/launch-entry/fixtures/stream-publication-native.lua"}
   ]
 }

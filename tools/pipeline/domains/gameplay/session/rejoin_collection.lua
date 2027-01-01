@@ -7,6 +7,19 @@ local motion=import("review_motion",opt)
 local lifetime=import("lifetime",opt)
 local aliases={Host="Host",A="A",B="BOriginal",BClean="BReplacement"}
 
+-- Only the newly selected fourteen-step concurrent registry carries passive A.
+local function passive_shape(proof,steps,anchor)
+    if proof~="concurrent-same-player" or #steps~=14 then return nil end
+    local start,baseline,stop=steps[3],steps[4],steps[13]
+    assert(start.Action=="Start" and start.Role=="A" and start.Player=="A" and start.Attempt==1 and
+        baseline.Action=="Wait" and baseline.Role=="A" and baseline.Signal=="variant-a-first-baseline" and
+        ((anchor and baseline.ByTick==anchor+93 and baseline.By==nil) or (not anchor and baseline.By==93)) and
+        stop.Action=="Stop" and stop.Role=="A" and stop.Mode=="Clean","wrong passive A registry shape")
+    local count=0
+    for _,step in ipairs(steps) do if step.Role=="A" then count=count+1 end end
+    assert(count==3,"extra passive A registry operation")
+    return true
+end
 local function history(state,roles,frame,native,proof,phases,data)
     local rows,order=data.array(),{}
     local function add(role,kind,id,signal)
@@ -78,7 +91,14 @@ function compose(ctx,input,l,roles,retained,plan,data)
     local proof=input.variant
     local host,old,new=roles.Host,roles.B,roles.BClean
     local crash=proof=="crash-rejoin-inside-timeout" or proof=="crash-rejoin-moving-owner"
-    assert(l.mode=="RejoinVariant" and #l.processes==(crash and 4 or 3) and (roles.A~=nil)==crash and host and old and new and
+    local passive_a=passive_shape(proof,plan.Steps,plan.AnchorTick)
+    assert(passive_shape(proof,input.registry.Variants[proof].steps)==passive_a,"registry and materialized passive A differ")
+    if passive_a then
+        assert(not input.registry.Variants[proof].scripts.A and not plan.Scripts.A and
+            not plan.Steps[3].Script and not plan.Steps[3].ScriptSha256,"passive concurrent A has a script")
+    end
+    local has_a=crash or passive_a==true
+    assert(l.mode=="RejoinVariant" and #l.processes==(has_a and 4 or 3) and (roles.A~=nil)==has_a and host and old and new and
         plan.Variant==proof and plan.ProofId==proof and plan.TimeoutSeconds==10 and
         input.registry.TimeoutSeconds==10 and sources.pin(input.variantRegistrySha256))
     local function read(name)
@@ -164,14 +184,18 @@ function compose(ctx,input,l,roles,retained,plan,data)
             ActivationSequence=b.sequence,ActivationTick=b.tick,ActivatedAtNs=b.elapsedNs,
             EvidenceId=host.barriers[signal],Claim=claim},CollectionComplete=true}
     local logs,captures={},{}
-    for _,role in ipairs(crash and {"A","B","BClean"} or {"B","BClean"}) do
+    for _,role in ipairs(has_a and {"A","B","BClean"} or {"B","BClean"}) do
         logs[role]=sources.lines(read(roles[role].log))
         captures[role]=read_client_capture(read,data,proof,role,roles[role])
     end
     if proof=="crash-rejoin-inside-timeout" then
         lifetime.verify(proof,observed,roles,logs,captures,collection,exit,journal,exit_sha)
     else
-        lifetime.verify(proof,observed,roles,logs,captures,collection)
+        local _,_,_,a_final=lifetime.verify(proof,observed,roles,logs,captures,collection,nil,nil,nil,passive_a)
+        if passive_a then
+            assert(a_final,"missing verified passive A final snapshot")
+            collection.PassiveA,collection.OriginalAFinal=true,a_final
+        end
     end
     l.variant,l.variantRegistrySha256=proof,input.variantRegistrySha256
     l.scope,l.evidenceLayer="windows-live-rejoin-variant","rejoin-variant-collection"

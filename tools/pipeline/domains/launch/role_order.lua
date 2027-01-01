@@ -52,9 +52,10 @@ local variants = {
     ["crash-rejoin-inside-timeout"] = crash_rejoin,
     ["crash-rejoin-moving-owner"] = crash_rejoin,
     ["concurrent-same-player"] = {
-        host,ready,start("B",1,"live-overlap"),baseline,original,start("BClean",2,"live-replacement"),
+        host,ready,a,wait("A","variant-a-first-baseline"),start("B",1,"live-overlap"),baseline,original,
+        start("BClean",2,"live-replacement"),
         frame,wait("Host","overlap-retired-old-generation"),joined,wait("Host","single-generation-effect"),
-        wait("BClean","variant-replacement-final-recipient"),stop("B","CleanIfRunning"),stop("BClean"),leave_host
+        wait("BClean","variant-replacement-final-recipient"),stop("B","CleanIfRunning"),stop("BClean"),leave_a,leave_host
     }
 }
 

@@ -1,7 +1,11 @@
 # Contributing to WRECKSHOP
 
-Bug reports, fixes and ideas are welcome. Open an issue before a large change so
-the work fits the [plan](markdowns/plan/README.md).
+Bug reports, fixes and ideas are welcome. Check the
+[issue register](markdowns/issues.md) before proposing a large change or reporting
+a bug. Use the existing issue folder for matching work. For a new issue, follow
+the [issue-record procedure](markdowns/team.md#issue-records) so the assigned
+owner can create the canonical record and align the work with the
+[plan](markdowns/plan/README.md).
 
 ## Prepare a change
 

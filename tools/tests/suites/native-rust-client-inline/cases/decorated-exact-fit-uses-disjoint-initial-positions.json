@@ -1,0 +1,6 @@
+{
+  "id": "decorated-exact-fit-uses-disjoint-initial-positions",
+  "filter": "client::rendering::steady_window::tests::decorated_exact_fit_uses_disjoint_initial_positions",
+  "source": "game/client/rendering/cases/steady_window/decorated_exact_fit_uses_disjoint_initial_positions.rs",
+  "windows_only": true
+}

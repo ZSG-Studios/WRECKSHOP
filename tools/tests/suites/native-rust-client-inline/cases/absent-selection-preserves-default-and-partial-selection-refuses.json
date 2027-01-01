@@ -1,0 +1,6 @@
+{
+  "id": "absent-selection-preserves-default-and-partial-selection-refuses",
+  "filter": "runtime::launch::steady_initial_start::tests::absent_selection_preserves_default_and_partial_selection_refuses",
+  "source": "game/runtime/launch/cases/steady_initial_start/absent_selection_preserves_default_and_partial_selection_refuses.rs",
+  "windows_only": true
+}

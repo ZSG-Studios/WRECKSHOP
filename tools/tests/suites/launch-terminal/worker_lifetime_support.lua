@@ -31,17 +31,33 @@ local function role_package(ctx,work)
     local pcall=import("lib.lua.pcall",{anonymous=true})
     local project="tools/pipeline/domains/daybreak/native"
     local folder=path.join(work,"live","server")
+    local manifests={
+        "experiences/movement/experience.toml",
+        "addons/luau/movement/server/profile.toml",
+    }
     local package={private=private,engine="engine-original",git=0,hashed=0,hashes={},sources={},
         program=path.join(folder,"wreckshop.exe"),worker=path.join(folder,"wreckshop-worker.exe"),
         sibling=path.join(folder,"wreckshop-private-files.exe")}
     os.mkdir(folder);io.writefile(package.sibling,"synthetic helper");io.writefile(package.worker,"synthetic worker")
-    local e={host="windows",exe_suffix=".exe",target_triple="x86_64-pc-windows-gnullvm",output=work,temp=work,
+    package.manifests={}
+    for _,name in ipairs(manifests) do
+        local file=path.join(work,"embedded",name)
+        os.mkdir(path.directory(file))
+        io.writefile(file,"# isolated source fixture: "..name.."\n",{encoding="binary"})
+        package.manifests[name]=file
+    end
+    local e={host="windows",target="windows",exe_suffix=".exe",target_triple="x86_64-pc-windows-gnullvm",output=work,temp=work,
         git="git",rustc="rustc",linker="linker",files={}}
     function e.files.file_hash(file) package.hashed=package.hashed+1;return package.hashes[file] or string.rep("A",64) end
     function e.files.entries() return {} end
     function e.files.snapshot(_,names)
         local map={}
-        for _,name in ipairs(names) do map[name]=package.sources[name] or "original" end
+        for _,name in ipairs(names) do
+            assert(name~="tools/pipeline/domains/launch/native/src/steady_initial_protocol.rs",
+                "synthetic server unexpectedly bound the client protocol")
+            local isolated=package.manifests[name]
+            map[name]=isolated and files.file_hash(isolated) or package.sources[name] or "original"
+        end
         for _,name in ipairs({"/Cargo.toml","/Cargo.lock","/src/main.rs"}) do map[project..name]="original" end
         return map
     end
@@ -167,6 +183,16 @@ local function role_holder_missing(ctx,work)
         assert(problem and problem:find(expected,1,true),"changed input not refused for its reason: "..key)
         map[key]=nil
         assert(p.verified(),"restored input still refused: "..key)
+    end
+    for name,file in pairs(p.manifests) do
+        local original=assert(io.readfile(file,{encoding="binary"}),"isolated manifest unavailable")
+        local sha=hash.sha256(file):upper()
+        io.writefile(file,original.."# changed\n",{encoding="binary"})
+        local refused=p.refusal()
+        io.writefile(file,original,{encoding="binary"})
+        assert(hash.sha256(file):upper()==sha,"isolated manifest restore differs: "..name)
+        assert(says(refused,stale),"changed manifest bytes not refused for their reason: "..name)
+        assert(p.verified(),"restored manifest still refused: "..name)
     end
     p.engine="engine-changed"
     local problem=p.refusal()

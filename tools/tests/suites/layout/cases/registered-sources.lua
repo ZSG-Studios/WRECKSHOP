@@ -5,6 +5,12 @@ local stream_cases = {
     ["observation-failure-job-accounting-on-drain-failure"] = true,
     ["observation-failure-first-error-precedence"] = true,
     ["observation-failure-unavailable-job-accounting"] = true,
+    ["fixed-original-variants-and-default"] = true,
+    ["crossed-invalid-and-trailing-fields-refuse"] = true,
+    ["ordinary-native-modes-do-not-consume-selected-metadata"] = true,
+    ["inherited-selected-original-a-and-b-close-cleanly"] = true,
+    ["inherited-default-remains-nul-and-closes-cleanly"] = true,
+    ["inherited-invalid-nomination-refuses-and-closes-cleanly"] = true,
 }
 
 local function require_source(dir, relative)

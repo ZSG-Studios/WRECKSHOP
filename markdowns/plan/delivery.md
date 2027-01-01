@@ -93,6 +93,28 @@ Follow the [live procedure](../team.md#live-test-turnaround) for frozen
 inputs and the [capacity rules](../team.md#build-capacity-and-acceptance)
 for resource conflicts. At handoff reconcile open issues against the stage
 criteria. Keep proposals, integrated fixes and live proof distinct.
+Use the [derived issue register](../issues.md) to find the owning
+issue overview. Keep the finding, repair, review, verification and history
+in that folder. Operational handoffs carry the issue and evidence pointers,
+the active reservation and the release identity.
+
+## Short wakes
+
+Send one keyword and, when needed, the shortest key that identifies the
+assignment uniquely. Use its path and owner anchor when a shorter key is
+ambiguous. Keep the instructions in the assigned file.
+
+- **Read** takes or resumes the assignment by reading the named file.
+- **Check** independently verifies the scope named in that file.
+- **Run** checks the exact current MAIN release and executes only that command.
+- **Sync** handles the authorized pointer or publication work.
+
+A wake grants no new authority. Preserve active and transferred work,
+existing holds and the original assignment. Avoid duplicate dispatch,
+copied issue text and status pings. Verify pickup against the assignment
+and inputs through [Watchdog intake and transfers](../team.md#watchdog-intake-and-transfers).
+Follow [Warden's workflow audit](../team.md#workflow-audit) for issue and
+closure records and the [invocation check](../team.md#invocation-check) for runs.
 
 ## First run and parallel work
 
@@ -370,3 +392,43 @@ dependency or failed case, identify affected consumers and invalidate their
 stale results. Correct all known defects and queue affected cases for the next
 MAIN-released batch against the corrected inputs. Continue independent work only within
 its authorized scope. A plan entry never grants approval to publish.
+
+### Publishing daily issue archives
+
+Follow the [team issue-record procedure](../team.md#issue-records) for
+closure, reopening and the [derived issue register](../issues.md). Keep the
+readable canonical issue folder. After independent verification supports
+closure, record the verified date in **Closed UTC** and use that date for
+**Archive UTC**. For historical closures whose date cannot be proved, record
+**Closed UTC** as Unknown and use the actual first archive admission date
+in UTC. Keep prior archived dates in **Earlier archives** when applicable.
+An open issue's current files are ineligible for archiving.
+
+Publish one ZIP per UTC day at `markdowns/issues/archive/YYYY-MM-DD.zip`.
+Include only the four public Markdown files from each eligible closed
+folder, with their bytes unchanged. Include eligible script changes and
+diff excerpts as text in `repair.md`. Leave raw evidence, binaries,
+generated files and private records in their existing locations. Preserve
+completed days and earlier archived copies on reopen. The archive for the
+current UTC day can accumulate closures and must be marked provisional in
+the register. Repeating the same admission leaves one snapshot per issue
+for that day.
+
+For authorized publication, follow the [team publication procedure](../team.md#publish-issue-archives).
+From the verified main checkout, use the same released CLI SHA-256 for
+each offline command, replacing `<released-digest>` with the full digest.
+
+```text
+xmake ws -P tools/workflow/main --offline --cli-sha256=<released-digest> codex archive-issues
+xmake ws -P tools/workflow/main --offline --cli-sha256=<released-digest> codex check-issue-archives
+xmake ws -P tools/workflow/main --offline --cli-sha256=<released-digest> codex generate-issue-index
+xmake ws -P tools/workflow/main --offline --cli-sha256=<released-digest> codex check-issues
+```
+
+Run in that order. Verify the archives before deriving the index. Capture
+generator stdout byte-for-byte in a fresh temporary file with stderr
+separate. After a zero exit and review, Warden replaces the derived index
+with those exact bytes under the writer release. Preserve the prior index
+and diagnostics if generation fails. Run `check-issues` against the saved
+index and publish only after all four commands succeed and the Git handoff
+authorizes publication.

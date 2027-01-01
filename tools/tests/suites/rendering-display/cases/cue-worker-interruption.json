@@ -9,7 +9,7 @@
     "HostProcess": 10,
     "WorkerProcess": 30,
     "BodyId": 1,
-    "Roles": {"A": {"Peer": 5, "Epoch": 1}}
+    "Roles": {"A": {"Peer": 5, "Epoch": 1}, "B": {"Player": 2}}
   },
   "launcher": {
     "workers": [
@@ -23,16 +23,16 @@
   },
   "rows": [
     {"kind": "laneCommit", "sequence": 10, "tick": 5280, "snapshotStatus": "observed",
-     "snapshot": {"bodyId": 1, "contacts": 2}, "beforeXMm": -90, "afterXMm": -80,
+     "snapshot": {"bodyId": 1, "owner": 2, "contacts": 2}, "beforeXMm": -90, "afterXMm": -80,
      "began": false, "ended": false, "overlapping": false},
     {"kind": "laneCommit", "sequence": 11, "tick": 5360, "snapshotStatus": "observed",
-     "snapshot": {"bodyId": 1, "contacts": 2}, "beforeXMm": -80, "afterXMm": -70,
+     "snapshot": {"bodyId": 1, "owner": 2, "contacts": 2}, "beforeXMm": -80, "afterXMm": -70,
      "began": false, "ended": false, "overlapping": false},
     {"kind": "laneCommit", "sequence": 12, "tick": 5361, "snapshotStatus": "observed",
-     "snapshot": {"bodyId": 1, "contacts": 3}, "beforeXMm": -70, "afterXMm": -60,
+     "snapshot": {"bodyId": 1, "owner": 2, "contacts": 3}, "beforeXMm": -70, "afterXMm": -60,
      "began": true, "ended": false, "overlapping": true},
     {"kind": "laneCommit", "sequence": 60, "tick": 5454, "snapshotStatus": "observed",
-     "snapshot": {"bodyId": 1, "contacts": 3}, "beforeXMm": 80, "afterXMm": 90,
+     "snapshot": {"bodyId": 1, "owner": 2, "contacts": 3}, "beforeXMm": 80, "afterXMm": 90,
      "began": false, "ended": true, "overlapping": false},
     {"kind": "workerReady", "sequence": 20, "incarnation": 1, "workerPid": 300},
     {"kind": "worker", "sequence": 38, "tick": 5370, "requestId": 7, "incarnation": 1,
@@ -76,6 +76,9 @@
     ]},
     {"name": "decoded steps disagree with the original reply", "refusal": "Closed display worker source differs", "edits": [
       {"pointer": "/join/completions/0/workerReplyValues/steps", "value": 2}
+    ]},
+    {"name": "wrong owner at physical begin", "refusal": "Viewer display physical begin or exit differs", "edits": [
+      {"pointer": "/rows/2/snapshot/owner", "value": 1}
     ]},
     {"name": "zero exit code", "refusal": "qualified deliberate interruption of the cue worker", "edits": [
       {"pointer": "/launcher/workers/0/exit", "value": 0}

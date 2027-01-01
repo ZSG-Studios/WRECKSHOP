@@ -25,10 +25,15 @@ request. On completion refresh claims and availability and submit the changed
 Review immediately. A proposal clears the prior settled checkpoint. The
 ledger and cumulative event history survive that change.
 
-After interrupted output, submit only `{"Stage":1,"Recover":true}` through
-the same command. It checks the numbered history and each parent link,
-then returns the current Revision and Parent without writing or offering
-messages. The coordinator publishes completed snapshots from a sibling
+After interrupted output, use the same command to recover the checked
+numbered history and parent links. For revision-only recovery, submit
+`{"Stage":1,"Recover":true}` to obtain the current Revision and Parent.
+For assignment recovery, scope the lookup to the exact target thread
+and any supplied assignment key. Return only its matching active
+envelope and slice locators from the saved ledger. Ambiguity or a
+conflicting binding must stop lookup. Recovery writes no revision
+and offers no messages or other threads' assignments.
+The coordinator publishes completed snapshots from a sibling
 `.pending` file. A leftover temporary file is retained evidence and
 consumes no revision. Compare the returned pair with any retained receipt.
 Check the latest snapshot against actual deliveries, pickups and releases. A consistent
@@ -55,7 +60,7 @@ for an advisory plan only. For delivery, MAIN supplies these facts.
 | `review.Delivery` | `By = "MAIN"`, absolute `Root`, `Stage`, `BatchId`, `QueuePin`, `RosterPin` matching this review and `AuthorityPin` for the current user decision. Require explicit `ActiveTurn`, `Reconciled`, `Delegation` and `CrossChat` true. Only `Helpers = true` permits helper seats. |
 | `Delivery.Targets[queueKey]` | Verify the exact project, role, current thread and permission independently. Record `Thread`, the observed turn before delivery in `BeforeTurn`, and `Verified = true`. The thread must match the current roster. Exclude Warden-reserved deliveries. |
 | `Delivery.Ledger` | The full stage history saved with the schedule. Use an empty object only for a verified fresh start. Preserve every attempt. Rebuild missing history from real records before setting `Reconciled`. |
-| Each work row's `Dispatch` | `By = "MAIN"`, `Approved = true`, `Reserved = true`, the exact `InputPin`, and text fields `Objective`, `Reviewer`, `Stop` and `Record`. Identify the existing handoff. Bind the revision and allowed outputs in the reviewed scope. Keep the reviewer independent. |
+| Each work row's `Dispatch` | `By = "MAIN"`, `Approved = true`, `Reserved = true`, the exact `InputPin`, and text fields `Objective`, `Reviewer` and `Stop`. Bind `Record` to the recipient's assigned file, with a slice anchor when needed. Keep assignment prose in that file. Bind the revision and allowed outputs in the reviewed scope. Keep the reviewer independent. |
 
 ```lua
 local api = import("queue_handoff", {rootdir = scheduling_dir, anonymous = true}).create(root)
@@ -67,12 +72,23 @@ local envelopes = turn.Handoff.Ready
 
 MAIN saves the entire returned ledger in the existing assignment record
 **before** any delivery. Do not act on a failed save, stale copy or prior
-proposal. Check current authorization and inputs immediately before each
-app action. Deliver each new envelope's `Message` once to its exact `Thread`
-through the authorized active turn. The envelope includes every selected
-primary and helper slice for that owner. A helper-only owner gets one
-envelope as well. Never send the raw plan in addition. Record any blocker
-in `Held`, `Deferred` or `Plan.Unmatched` with the next trigger.
+proposal. Check current authorization, inputs and reservations immediately
+before each app action. Keep the envelope's scope, prerequisites, output
+paths and stop conditions in the assigned file. Use the owning issue folder
+for issue facts. Each envelope points to one assigned file for its recipient.
+Put all selected primary and helper slices for that recipient in that file,
+including helper-only work. Use anchors in the same file to identify
+individual slices when needed.
+
+In the authorized active turn, notify the exact thread once using the
+[short-wake format](../../../../markdowns/plan/delivery.md#short-wakes).
+Resolve the proposed `Message` against the exact target thread and active
+ledger. The optional key must identify one active envelope for that thread.
+Read the recipient's assigned file and any relevant slice anchors. Use the
+plan's explicit locator form when a shorter reference is ambiguous, and
+reconcile any conflicting binding before delivery. Apply the same process to direct-chat
+and non-issue assignments. Record any blocker in `Held`, `Deferred` or
+`Plan.Unmatched` with its next trigger.
 
 ## Apply real observations
 
@@ -99,6 +115,11 @@ Check the actual thread, root, dependencies and disposition on the next
 authorized change. Reconcile pending and promised capacity once before
 each turn. Keep claims even when the inputs or roster change. A confirmed
 start does not supply independent coverage, a result or a test release.
+Confirm uptake from the assigned thread's first matching action or dated
+handoff on the assigned inputs. Apply this to issue and non-issue work.
+Reuse verified records for unchanged inputs and reconcile only changed
+assignments or missing evidence. Keep active claims and avoid duplicate
+dispatch.
 Settled checkpoints bind the original envelope for every attempt. The
 coordinator restores that binding for older stored revisions from their
 saved ledger. Direct callers with unbound checkpoints must reconcile from

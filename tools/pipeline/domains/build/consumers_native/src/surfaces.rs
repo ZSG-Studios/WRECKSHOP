@@ -139,7 +139,8 @@ pub fn inspect(s:&Snapshot,out:&mut Findings)->Result<()>{
             "client presentation" => &[
                 "compose_graphical_app(App::new(), movement_available, supervised, |app| { app.add_plugins(networking::register); },",
                 "let presentation: fn(&mut App) = if frame_control { rendering::frame_control_presentation } else { rendering::presentation };",
-                "app.add_plugins((platform_services, presentation)); install_network(&mut app); install_play(&mut app); rendering::lane_presentation(&mut app);",
+                "app.add_plugins((platform_services, presentation)); finish_graphical_app(&mut app, install_network, install_play);",
+                "fn finish_graphical_app(app: &mut App, install_network: impl FnOnce(&mut App), install_play: impl FnOnce(&mut App),) { install_network(app); install_play(app); rendering::lane_presentation(app); }",
             ],
             "live client dispatch" => &[
                 r#"Launch::Join(config) => { runtime::selection::resolve("blank")?;"#,
@@ -158,6 +159,17 @@ pub fn inspect(s:&Snapshot,out:&mut Findings)->Result<()>{
             current.iter().all(|part| src.contains(&compact(part)))
         };
         if !present { out.insert(format!("anchor:{what}")); }
+    }
+    for (what,file,call) in [
+        ("client initial window","game/client/mod.rs",r#"placement.verify()?;"#),
+        ("selected client dispatch","game/main.rs",r#"if let Some(selected) = runtime::launch::steady_initial_start::take(&config)? { return runtime::launch::run_selected_steady_initial(config, selected); }"#),
+        ("selected client placement","game/runtime/launch/steady_initial_start.rs",r#"Some(placement) => crate::client::run_steady_initial_window(config, placement),"#),
+        ("native supervisor selection","tools/pipeline/domains/launch/native/src/main.rs",r#"let selected = steady_initial::selected(&args[5], &dir, &args[6..])?;"#),
+        ("launch role window selection","tools/pipeline/domains/launch/live_roles.lua",r#"local initial_window = import("tools.pipeline.domains.launch.steady_initial_window",opts)"#),
+        ("launch role window revalidation","tools/pipeline/domains/launch/live_roles.lua",r#"assert(initial_window.native_mode(ctx,input.mode,role,attempt,request,channel) == steady_window_mode,"#),
+    ] {
+        let src=cache.entry(file).or_insert_with(||compact(&code(file,s.files.get(file).map(String::as_str).unwrap_or(""))));
+        if !src.contains(&compact(call)) { out.insert(format!("anchor:{what}")); }
     }
     if sha(text.join("\n"))!="68CD8FE215C6AE869815D61AEC5E26681ADB083D4CDE534DCAEB284AADD2CF75"{out.insert("anchors".into());}
     let symbols=Regex::new(string(&names["SymbolPattern"])?)?;

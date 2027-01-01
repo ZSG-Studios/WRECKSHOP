@@ -213,7 +213,7 @@ local function check_inputs(plan, crash)
         assert(role == owner or role == "BReplacement", "Unexpected rejoin input sender")
     end
     assert(#original == (moving and 23 or crash and 21 or 22) and #replacement == 2
-        and #plan.Steps == (crash and 14 or 11))
+        and #plan.Steps == 14)
     local function action(row, tick, name)
         assert(row.target == plan.AnchorTick+tick and row.send == row.target-6 and row.action == name,
             "Rejoin action or target tick differs")
@@ -315,11 +315,11 @@ local function replay(s, plan, expected, crash, change, null)
                 assert(#s.Events == 0)
                 start(role,22,"Host",1)
             elseif role == "A" then
-                assert(crash and step.Player == "A" and step.Attempt == 1 and #s.Events == 2
+                assert(step.Player == "A" and step.Attempt == 1 and #s.Events == 2
                     and s.Events[2].Signal == "host-ready")
                 start(role,30,"A",1)
             elseif role == "BOriginal" then
-                assert(not crash or (active.A and active.A.epoch == 700))
+                assert(active.A and active.A.epoch == 700)
                 assert(active.Host and host_tick < plan.AnchorTick and step.Player == "B" and step.Attempt == 1)
                 order.OriginalStartOrder = start(role,31,"B",1)
                 old = active[role]
@@ -346,7 +346,7 @@ local function replay(s, plan, expected, crash, change, null)
                 assert(role == "Host")
                 phase(role,signal,host_tick)
             elseif signal == "variant-a-first-baseline" then
-                assert(crash and role == "A" and active.A and not active.A.epoch
+                assert(role == "A" and active.A and not active.A.epoch
                     and step.ByTick == plan.AnchorTick+93)
                 active.A.epoch, host_tick = 700, host_tick+1
                 assert(host_tick <= step.ByTick)
@@ -431,13 +431,13 @@ local function replay(s, plan, expected, crash, change, null)
                 stop(role,old.exited and "ObservedExit" or "Clean")
             else
                 assert(step.Mode == "Clean" and (role == "BReplacement" or
-                    (role == "A" and crash and new and new.exited and new.exit == 0 and observed[#observed] == final) or
+                    (role == "A" and new and new.exited and new.exit == 0 and observed[#observed] == final) or
                     (role == "Host" and not active.A and not active.BOriginal and not active.BReplacement)))
                 stop(role,"Clean")
             end
         else raise("Unexpected rejoin step") end
     end
-    assert(same(observed,expected) and #s.Processes == (crash and 4 or 3) and s.Events[#s.Events].Role == "Host"
+    assert(same(observed,expected) and #s.Processes == 4 and s.Events[#s.Events].Role == "Host"
         and s.Events[#s.Events].Kind == "Exited" and s.NativeStatus == "provisional")
     for _,p in ipairs(s.Processes) do assert(p.exited and p.exit ~= nil) end
     assert(order.OriginalStartOrder < order.ReplacementStartOrder and order.ReplacementStartOrder < order.ReplacementAttemptOrder)
@@ -500,7 +500,7 @@ local function lifecycle(data, spec, plan, registry, work, crash, null)
         data.write(terminal,journal(null,change.atExpiry,true))
         local closed = data.read(terminal)
         local verdict, claim = authority(closed,null,held,cutoff,frame(),true)
-        local original, replacement = s.Processes[crash and 3 or 2], s.Processes[crash and 4 or 3]
+        local original, replacement = s.Processes[3], s.Processes[4]
         assert(verdict == "pass" and same(s.Claim,claim) and closed[2].epoch == original.epoch
             and closed[4].epoch == replacement.epoch and s.NativeStatus == "provisional")
         for n,row in ipairs(s.HostReplacement) do assert(same(row,closed[n]), "Changed completed authority") end

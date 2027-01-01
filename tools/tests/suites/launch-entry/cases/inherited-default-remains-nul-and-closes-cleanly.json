@@ -1,0 +1,5 @@
+{
+  "id": "inherited-default-remains-nul-and-closes-cleanly",
+  "filter": "steady_initial::inherited_tests::inherited_default_remains_nul_and_closes_cleanly",
+  "source": "tools/pipeline/domains/launch/native/src/cases/inherited_default_remains_nul_and_closes_cleanly.rs"
+}

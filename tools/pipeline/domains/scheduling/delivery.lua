@@ -5,6 +5,37 @@ local function text(value)
         and not value:find("^%s") and not value:find("%s$")
 end
 
+-- The record is a repository-relative text file with an optional section
+-- anchor. MAIN verifies the assigned file before publishing the handoff.
+local function locator(value)
+    if not text(value) then return end
+    local file, anchor = value:match("^([^#]+)#([A-Za-z0-9_%-]+)$")
+    if not file then file = value end
+    if not file:find("/", 1, true) or file:find("[^A-Za-z0-9_./%-]") or file:find("^/") or file:find("//") then return end
+    for component in file:gmatch("[^/]+") do
+        if component == "." or component:sub(-1) == "." then return end
+    end
+    local extension = file:match("%.([a-z]+)$")
+    if extension ~= "md" and extension ~= "json" and extension ~= "txt" then return end
+    return file, anchor
+end
+
+local function active_item(item)
+    local event = item.Events[#item.Events]
+    return not event or event.State == "SENT" or event.State == "WORKING"
+end
+
+local function reserve_active(api, w, ids, writers, owners)
+    local id, thread, owner = w.Id:lower(), w.Thread:lower(), w.Owner:lower()
+    if ids[id] or (owners[thread] and owners[thread] ~= owner) then return false end
+    ids[id], owners[thread] = true, owner
+    for file in pairs(api.file_set(w.WritePaths)) do
+        if writers[file] then return false end
+        writers[file] = true
+    end
+    return true
+end
+
 local function observation(api, attempt, work, event)
     return api.is_object(event) and event.Attempt == attempt and event.Id == work.Id
         and event.Owner == work.Owner and event.Thread == work.Thread and event.InputPin == work.InputPin
@@ -123,6 +154,7 @@ function recover(api, review, members, previous)
     end
 
     local claims, active, inputs, blocked = {}, {}, {}, {}
+    local active_writers, active_owners = {}, {}
     for _, row in ipairs(review.Work) do
         if not api.is_object(row) or not text(row.Id) then return end
         inputs[row.Id:lower()] = row.InputPin
@@ -151,8 +183,7 @@ function recover(api, review, members, previous)
         elseif phase == "DENIED" then
             blocked[id] = "denied"
         else
-            if active[id] then return end
-            active[id] = true
+            if not reserve_active(api, w, active, active_writers, active_owners) then return end
             -- Preserve the old writer even when the roster, input or batch
             -- changed, or MAIN has not yet materialized the claim in Claims.
             local claim = claims[id]
@@ -184,12 +215,17 @@ end
 -- Filter only the offers. The coordinating parent, actual claims, paths,
 -- prerequisite checks and net allocation budget still use the full review.
 function eligible(api, review, members, ready, handoff, excluded, deferred)
-    local result = {}
+    local result, active_owners = {}, {}
+    for _, item in pairs(handoff.Ledger) do
+        if active_item(item) then
+            active_owners[item.Work.Thread:lower()] = item.Work.Owner:lower()
+        end
+    end
     for _, row in ipairs(ready) do
         local spec, reason = row.Dispatch, nil
         if not api.is_object(spec) or spec.By ~= "MAIN" or spec.Approved ~= true or spec.Reserved ~= true
             or spec.InputPin ~= row.InputPin or not text(spec.Objective) or not text(spec.Reviewer)
-            or not text(spec.Stop) or not text(spec.Record) then
+            or not text(spec.Stop) or not locator(spec.Record) then
             reason = "dispatch-scope"
         else
             local skip = excluded[row.Id:lower()] or {}
@@ -197,7 +233,8 @@ function eligible(api, review, members, ready, handoff, excluded, deferred)
             for _, name in ipairs(row.EligibleOwners) do
                 if not skip[name:lower()] and name:lower() ~= spec.Reviewer:lower()
                     and target(api, review.Delivery, members, name) then
-                    table.insert(owners, name)
+                    local prior = active_owners[members[name]:lower()]
+                    if not prior or prior == name:lower() then table.insert(owners, name) end
                 end
             end
             if #owners == 0 then reason = "dispatch-owner"
@@ -211,9 +248,75 @@ function eligible(api, review, members, ready, handoff, excluded, deferred)
     return result
 end
 
+-- Recovery uses the persisted ledger, not the transient Ready output.
+-- Historical pins participate in keyed matching so a stale prefix cannot
+-- silently resolve to a different active envelope.
+function lookup(api, ledger, thread, key)
+    if not text(thread) or (key ~= nil and (not text(key) or #key > 64 or key:find("[^0-9A-F]"))) then
+        return nil, "lookup-scope"
+    end
+    if not api.is_object(ledger) or not envelopes(api, ledger) then return nil, "lookup-ledger" end
+    local ids, writers, owners, candidates, files = {}, {}, {}, {}, {}
+    for _, attempt in ipairs(api.sorted_keys(ledger)) do
+        local item = ledger[attempt]
+        local work, pin = item.Work, item.Envelope
+        local active = active_item(item)
+        if active and not reserve_active(api, work, ids, writers, owners) then return nil, "lookup-conflict" end
+        if work.Thread == thread then
+            local file = locator(work.Record)
+            local previous = files[pin]
+            if not file or previous == false or (previous and previous ~= file) then
+                files[pin] = false
+            else
+                files[pin] = file
+            end
+        end
+        if work.Thread == thread and ((not key and active) or (key and pin:sub(1, #key) == key)) then
+            local candidate = candidates[pin]
+            if not candidate then
+                candidate = {Envelope=pin, Owner=work.Owner, Thread=thread, Slices=api.array()}
+                candidates[pin] = candidate
+            end
+            if active then
+                local file, anchor = locator(work.Record)
+                if not file then return nil, "lookup-record" end
+                table.insert(candidate.Slices, {Attempt=attempt, Id=work.Id, Record=work.Record,
+                    File=file, Anchor=anchor})
+            end
+        end
+    end
+    local pins = api.sorted_keys(candidates)
+    if #pins > 1 then return nil, "lookup-ambiguous" end
+    local result = pins[1] and candidates[pins[1]]
+    if not result or #result.Slices == 0 then return nil, "lookup-missing" end
+    result.File = files[result.Envelope]
+    if not result.File then return nil, "lookup-record" end
+    return result
+end
+
+local function unique_prefix(history, pin)
+    local length = 0
+    for other in pairs(history or {}) do
+        if other ~= pin then
+            local common = 0
+            while pin:sub(common + 1, common + 1) == other:sub(common + 1, common + 1) do
+                common = common + 1
+            end
+            length = math.max(length, common + 1)
+        end
+    end
+    if length > 0 then return pin:sub(1, length) end
+end
+
 function prepare(api, review, plan, ready, handoff)
     if not plan then return handoff end
-    local rows, owners = {}, {}
+    local rows, owners, active, history = {}, {}, {}, {}
+    for _, item in pairs(handoff.Ledger) do
+        local thread = item.Work.Thread
+        history[thread] = history[thread] or {}
+        history[thread][item.Envelope] = true
+        if active_item(item) then active[thread] = true end
+    end
     for _, row in ipairs(ready) do rows[row.Id] = row end
     for owner in pairs(plan.ByOwner) do owners[owner] = true end
     for owner in pairs(plan.ByHelper) do owners[owner] = true end
@@ -221,15 +324,13 @@ function prepare(api, review, plan, ready, handoff)
     for _, owner in ipairs(api.sorted_keys(owners)) do
         local actor = d.Targets[owner]
         local envelope = {Owner=owner, Thread=actor.Thread, Slices=api.array()}
-        local lines = {"MAIN source assignment " .. review.BatchId .. " for " .. owner .. " in " .. api.root,
-                       "Record each actual start and release in the named handoff. Return one combined result.",
-                       "Keep existing holds and independent review. No tests or cross-chat forwarding."}
-        if plan.ByHelper[owner] then
-            table.insert(lines, "Start the marked helper slices together within the approved allocation.")
-        end
+        local writable, mixed = false, false
         local function add(id, helper)
             local row = rows[id]
             local spec = row.Dispatch
+            local file = locator(spec.Record)
+            if not file or (envelope.File and envelope.File ~= file) then mixed = true end
+            envelope.File = envelope.File or file
             local work = {
                 Stage=review.Stage, BatchId=review.BatchId, Root=api.root, QueuePin=review.QueuePin,
                 RosterPin=review.RosterPin, AuthorityPin=d.AuthorityPin, Owner=owner, Thread=actor.Thread,
@@ -239,38 +340,35 @@ function prepare(api, review, plan, ready, handoff)
             }
             local key = api.fingerprint(work)
             if handoff.Ledger[key] then raise("Duplicate delivery attempt for %s", id) end
-            handoff.Ledger[key] = {Work=work, Events=api.array()}
-            handoff.Status[key] = "READY"
-            table.insert(envelope.Slices, {Attempt=key, Work=api.clone(work),
+            table.insert(envelope.Slices, {Attempt=key, Work=work,
                 IntegrationOwner=#work.WritePaths > 0 and work.Owner or false})
-            -- Derive integration responsibility from the actual allocation.
-            -- Parent coordinates the combined result, never inherits file rights.
-            local integration = "read-only; report findings to " .. work.Parent
-            if #work.WritePaths > 0 then
-                integration = "Integration owner: " .. work.Owner ..
-                    ". Land the change on the reserved paths and verify the installed source." ..
-                    " A patch alone is incomplete. Report any conflicting writer and release trigger." ..
-                    " Coordinate the combined result with " .. work.Parent
-            end
-            table.insert(lines, table.concat({
-                helper and "Helper" or "Primary", id, work.Assignment, work.Objective,
-                integration, "inputs " .. work.InputPin,
-                "writes " .. (#work.WritePaths == 0 and "none" or table.concat(work.WritePaths, ", ")),
-                "requires " .. (#work.Requires == 0 and "none" or table.concat(work.Requires, ", ")),
-                "review " .. work.Reviewer, "stop " .. work.Stop, "record " .. work.Record, "attempt " .. key
-            }, " | "))
+            writable = writable or #work.WritePaths > 0
         end
         if plan.ByOwner[owner] then add(plan.ByOwner[owner], false) end
         for _, id in ipairs(plan.ByHelper[owner] or {}) do add(id, true) end
-        local keys = {}
-        for _, slice in ipairs(envelope.Slices) do keys[slice.Attempt] = true end
-        envelope.Envelope = api.fingerprint(api.sorted_keys(keys))
-        for _, slice in ipairs(envelope.Slices) do
-            slice.Envelope = envelope.Envelope
-            handoff.Ledger[slice.Attempt].Envelope = envelope.Envelope
+        if mixed then
+            -- The plan is advisory. Keep each proposed obligation visible,
+            -- but publish no READY attempt or partial wake for this owner.
+            for _, slice in ipairs(envelope.Slices) do
+                handoff.Held[slice.Work.Id] = "dispatch-record-conflict"
+            end
+        else
+            local keys = {}
+            for _, slice in ipairs(envelope.Slices) do keys[slice.Attempt] = true end
+            envelope.Envelope = api.fingerprint(api.sorted_keys(keys))
+            for _, slice in ipairs(envelope.Slices) do
+                slice.Envelope = envelope.Envelope
+                handoff.Ledger[slice.Attempt] = {Work=api.clone(slice.Work), Events=api.array(),
+                    Envelope=envelope.Envelope}
+                handoff.Status[slice.Attempt] = "READY"
+            end
+            if active[actor.Thread] then
+                envelope.Lookup = unique_prefix(history[actor.Thread], envelope.Envelope)
+            end
+            local wake = writable and "Read" or "Check"
+            envelope.Message = envelope.Lookup and (wake .. " " .. envelope.Lookup) or wake
+            table.insert(handoff.Ready, envelope)
         end
-        envelope.Message = table.concat(lines, "\n")
-        table.insert(handoff.Ready, envelope)
     end
     return handoff
 end

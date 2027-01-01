@@ -14,11 +14,19 @@ function create(t)
             three={Thread="thread-3", BeforeTurn="prior-3", Verified=true}
         }
     }
+    f.bundle_file = ".data/team/Main/joint/dispatch-fixture-ac.md"
+    f.single_file = ".data/team/Main/joint/dispatch-fixture-b.md"
+    local records = {A = f.bundle_file, B = f.single_file, C = f.bundle_file .. "#helper-c"}
     for _, row in ipairs({f.a, f.b, f.c}) do
         row.Dispatch = {By="MAIN", Approved=true, Reserved=true, Objective="Update " .. row.Id,
-                        Record="existing handoff", Reviewer="reader", Stop="release source", InputPin=row.InputPin}
+                        Record=records[row.Id], Reviewer="reader", Stop="release source", InputPin=row.InputPin}
     end
     f.delivery = review.Delivery
+    local base = path.join(t.api.root, "tools", "pipeline")
+    local delivery = import("domains.scheduling.delivery", {rootdir = base, anonymous = true})
+    function f.lookup(thread, key, ledger)
+        return delivery.lookup(t.api, ledger or f.delivery.Ledger, thread, key)
+    end
     function f.persist()
         local result = f.turn()
         assert(not result.Reconcile and result.Handoff, "Missing reviewed handoff")

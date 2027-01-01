@@ -29,10 +29,19 @@ function run(t)
     local next_turn = f.persist()
     if #next_turn.Ready ~= 1 or next_turn.Ready[1].Thread ~= "thread-3" then return false end
     local moved = next_turn.Ready[1].Slices[1]
+    local stale, stale_reason = f.lookup(original.Ready[2].Thread, b.Envelope)
+    local transferred = f.lookup(next_turn.Ready[1].Thread, moved.Envelope)
+    if stale or stale_reason ~= "lookup-missing" or not transferred or #transferred.Slices ~= 1
+        or transferred.File ~= f.single_file or transferred.Slices[1].Attempt ~= moved.Attempt
+        or transferred.Slices[1].Record ~= f.b.Dispatch.Record then return false end
     return moved.Work.Id == "B" and moved.Work.Parent == "two" and moved.Work.Owner == "three"
         and moved.IntegrationOwner == "three"
-        and next_turn.Ready[1].Message:find("Integration owner: three.", 1, true)
-        and next_turn.Ready[1].Message:find("combined result with two", 1, true)
+        and next_turn.Ready[1].Message == "Read"
+        and moved.Work.Thread == "thread-3" and moved.Work.Assignment == "B"
+        and moved.Work.InputPin == t.waiterPin and moved.Work.WritePaths[1] == "src/b.rs"
+        and moved.Work.Requires[1] == f.b.Requires[1] and moved.Work.Objective == "Update B"
+        and moved.Work.Record == f.b.Dispatch.Record and moved.Work.Reviewer == "reader"
+        and moved.Work.Stop == "release source"
         and moved.Attempt ~= b.Attempt and next_turn.Status[a.Attempt] == "WORKING"
         and next_turn.Status[b.Attempt] == "MISSED" and #f.turn().Handoff.Ready == 0
 end

@@ -9,7 +9,24 @@ parts, each parent must dispatch permitted subagents together. Respect
 explicit permission requirements for the current task, pauses and role
 limits. Record any exception in the owning handoff. Verify pickup from
 actual work and consolidate results once without polling. Cross-chat
-messaging requires separate explicit authorization.
+messaging requires separate explicit authorization. Use [Short wakes](plan/delivery.md#short-wakes)
+for direct chat and authorized cross-chat delivery, including Warden, helper
+and non-issue assignments. Keep scope, instructions and evidence in the
+assigned file and consult only changes on resume.
+
+For issue work, follow [issue records](team.md#issue-records). The assigned
+writer keeps the current overview, repair, review, verification and dated
+history in `markdowns/issues/WS-###/`. Warden derives the index from those
+overviews. Use existing Codex handoffs, workflow crew records and the queue
+for assignment, pickup, release and evidence locators. Preserve historical
+records and original receipts. Put new issue facts, measurements and later
+corrections in the issue folder. Stage acceptance can link its closed proof.
+At an authorized publication handoff, Warden applies [Publish issue archives](team.md#publish-issue-archives).
+Confirm UTC admissions from the canonical overviews, archive eligible closed
+text, derive the index, and check both before staging. Finished-day archives
+stay immutable and the current UTC day is provisional. Use the released
+image digest with `xmake ws -P tools/workflow/main --offline --cli-sha256=<released-digest> codex <issue-command>`.
+No timer is needed.
 
 ### Dispatch during an authorized stage
 
@@ -21,8 +38,9 @@ producer, keep the original issue open and schedule the missing producer
 immediately.
 During a [repair batch](team.md#repair-batch-rule), assign independent
 producer and consumer source work together. Use retained receipts to prepare
-the next consumer while its fresh input is pending. Record the exact
-prerequisite and release trigger on the blocked step only. MAIN checks the
+the next consumer while its fresh input is pending. Give the issue's next
+check and release trigger in its overview. Link it from the blocked step
+and retain the operational prerequisite in the schedule. MAIN checks the
 current release before execution.
 In the same active turn, MAIN matches newly ready work against free owners
 and authorized helper capacity. Start the independent work before waiting.
@@ -30,15 +48,20 @@ When cross-chat delivery is unavailable, use permitted in-thread subagents
 for disjoint work within the current owner's scope. Keep restricted work
 with its authorized owner. Do not resend or route around a denied action.
 
-Record the actual start or the precise dependency and next trigger for
-every ready slice in the existing schedule. A proposed assignment or a
+Record the actual start or operational dependency for every ready slice in
+the existing schedule, with its issue or evidence locator. A proposed assignment or a
 completed review alone cannot establish pickup. Before ending an authorized
 turn, reconcile any newly returned work and account for unstarted slices.
 This procedure runs inside an active turn. It does not wake an idle chat.
 
 Apply [coordinator-only execution](team.md#coordinator-only-execution)
-before dispatch. Watchdog checks ready work and missed pickups for MAIN
-during authorized monitoring. Keep it outside the schedulable worker pool.
+before dispatch. Watchdog applies [operational intake and transfers](team.md#watchdog-intake-and-transfers)
+within authorized monitoring. It reads only changed pointers, matches
+revision and pickup, and accepts a preauthorized transfer only after actual
+pickup at the exact destination. It retires superseded or verified-closed
+signals while preserving their originals. Keep it outside the schedulable
+worker pool. MAIN retains grants and tests. Warden retains closure, index
+and Git ownership.
 
 ## Role directory
 
@@ -126,7 +149,7 @@ At pickup MAIN reconciles the four Daybreak chats by exact project and title
 against the local roster. Match only unarchived chats. When an ID changes,
 verify the unique replacement and refresh the roster before routing. Never
 transfer an active claim by title alone. Keep their configured models.
-Include the verified checkout and role in each assignment. For any different
+Record the verified checkout and role in the assigned file. For any different
 default folder, explicitly target the project root on every command and
 confirm the Git root and branch before edits. Preserve active writers.
 Route independent ordinary work directly to the appropriate specialist or

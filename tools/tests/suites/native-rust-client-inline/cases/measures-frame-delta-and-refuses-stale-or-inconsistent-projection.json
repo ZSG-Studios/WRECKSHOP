@@ -1,0 +1,6 @@
+{
+  "id": "measures-frame-delta-and-refuses-stale-or-inconsistent-projection",
+  "filter": "client::rendering::steady_window::tests::measures_frame_delta_and_refuses_stale_or_inconsistent_projection",
+  "source": "game/client/rendering/cases/steady_window/measures_frame_delta_and_refuses_stale_or_inconsistent_projection.rs",
+  "windows_only": true
+}
